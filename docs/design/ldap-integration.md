@@ -99,7 +99,7 @@ flowchart LR
 
 六个权限码前缀为 `system:identity-source:`：`list`、`manage`、`mapping`、`test`、`sync`、`bind`。保存完整配置同时需要 manage 和 mapping；确认应用同时需要 sync 和 mapping。权限由后端复验。
 
-加密复用任务配置的 AES-GCM 封装，使用 tenant、记录 ID、用途作为关联数据。部署使用 `VOGO_JOB_CENTER_AES_KEY`，不能在管理员页面更换根密钥。轮换时保留旧版本密钥，重新保存来源配置后再移除已不用的旧密钥。
+来源配置里的密码等用信封加密，密文绑定租户、记录 ID 和用途。加密主密钥由平台在后台「系统管理 → 系统配置 → 加密主密钥」配置；没配置时不能保存来源配置。换主密钥后由「重新加密全部密文」把旧密文改用新主密钥，不用重新保存来源配置（见 `deploy/README.md`「更换加密主密钥」）。
 
 ## 企业侧准备
 

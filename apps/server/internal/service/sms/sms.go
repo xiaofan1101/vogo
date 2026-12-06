@@ -2,9 +2,6 @@ package sms
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"regexp"
 	"sort"
@@ -31,7 +28,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/tenancy"
@@ -369,11 +366,10 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	prepared := SmsPreparedSend{LogID: utility.GenID(), RequestID: requestID, Variables: copyStringMap(input.Variables)}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		key, err := jobpayload.Key(ctx)
+		phoneHash, err := HashSMSPhone(ctx, phone)
 		if err != nil {
 			return err
 		}
-		phoneHash := HashSMSPhone(key, phone)
 		useExisting := func(existing *entity.SmsSendLog) error {
 			// 只复用自己的请求：别人用过的请求标识一律拒绝，不比对号码，否则重放别人的标识、换一个猜测的号码，
 			// 就能从“复用成功”和“被拒”判断该号码是否收过短信。系统发送（通知、会员）的操作人都是 0。
@@ -672,8 +668,11 @@ func MaskSMSPhone(phone string) string {
 	return string(runes[:prefix]) + strings.Repeat("*", len(runes)-prefix-suffix) + string(runes[len(runes)-suffix:])
 }
 
-func HashSMSPhone(key []byte, phone string) string {
-	mac := hmac.New(sha256.New, key)
-	_, _ = mac.Write([]byte(normalizeSMSPhone(phone)))
-	return hex.EncodeToString(mac.Sum(nil))
+// smsPhoneHashPurpose 是短信发送记录手机号指纹（sms_send_log.phone_hash）的签名用途。
+const smsPhoneHashPurpose = "sms.phone_hash"
+
+// HashSMSPhone 返回手机号的指纹（十六进制 HMAC-SHA256）：按号码查发送记录、统计发送额度用，不存号码原文。
+// 只保留数字和加号后计算，同一号码的不同写法得到同一个值。没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
+func HashSMSPhone(ctx context.Context, phone string) (string, error) {
+	return envelope.MAC(ctx, smsPhoneHashPurpose, normalizeSMSPhone(phone))
 }

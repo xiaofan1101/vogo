@@ -17,25 +17,35 @@ import (
 	"vogo/utility"
 )
 
-// newCodeTestSubject 准备 Redis 测试：设置签发密钥，返回一个不与其他测试共用的账号标识，测试结束删除它的键。
+// newCodeTestSubject 准备 Redis 测试：返回一个不与其他测试共用的账号标识，测试结束删除它的键。
+// 签名子密钥来自测试二进制自带的内存主密钥，不需要另外准备。
 func newCodeTestSubject(t *testing.T) (context.Context, Subject) {
 	t.Helper()
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires Redis integration service")
 	}
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("p", 32))
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", utility.GenID()%250)})
 	subject := Subject{Realm: RealmAdmin, TenantID: "default", Account: fmt.Sprintf("reset_%d", utility.GenID())}
 	t.Cleanup(func() {
-		key, err := macKey(ctx)
+		digest, err := subjectDigest(ctx, subject)
 		if err != nil {
 			return
 		}
 		for _, kind := range []string{"code", "cooldown", "daily"} {
-			_, _ = g.Redis().Do(context.Background(), "DEL", subjectKey(key, kind, subject))
+			_, _ = g.Redis().Do(context.Background(), "DEL", subjectKey(digest, kind))
 		}
 	})
 	return ctx, subject
+}
+
+// testSubjectKey 返回账号某类数据在 Redis 里的键名。
+func testSubjectKey(t *testing.T, ctx context.Context, subject Subject, kind string) string {
+	t.Helper()
+	digest, err := subjectDigest(ctx, subject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return subjectKey(digest, kind)
 }
 
 // 同一账号 60 秒内只能发一次；计数窗口内最多 DailyLimit 次，超过后即使冷却结束也不能再发。
@@ -47,19 +57,16 @@ func TestReserveEnforcesCooldownAndDailyLimitRedis(t *testing.T) {
 	if err := Reserve(ctx, subject); !errors.Is(err, ErrTooFrequent) {
 		t.Fatalf("a second send inside the cooldown must be rejected, got %v", err)
 	}
-	key, err := macKey(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cooldown := testSubjectKey(t, ctx, subject, "cooldown")
 	for sent := 1; sent < DailyLimit; sent++ {
-		if _, err := g.Redis().Do(ctx, "DEL", subjectKey(key, "cooldown", subject)); err != nil {
+		if _, err := g.Redis().Do(ctx, "DEL", cooldown); err != nil {
 			t.Fatal(err)
 		}
 		if err := Reserve(ctx, subject); err != nil {
 			t.Fatalf("send %d after the cooldown must be allowed: %v", sent+1, err)
 		}
 	}
-	if _, err := g.Redis().Do(ctx, "DEL", subjectKey(key, "cooldown", subject)); err != nil {
+	if _, err := g.Redis().Do(ctx, "DEL", cooldown); err != nil {
 		t.Fatal(err)
 	}
 	if err := Reserve(ctx, subject); !errors.Is(err, ErrTooFrequent) {
@@ -127,18 +134,15 @@ func TestCodeExpiresAndIsBoundToTheAccountRedis(t *testing.T) {
 	if err := Verify(ctx, other, 9, code); !errors.Is(err, ErrInvalidCode) {
 		t.Fatalf("a code issued in another tenant must be rejected, got %v", err)
 	}
-	key, err := macKey(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ttl, err := g.Redis().Do(ctx, "PTTL", subjectKey(key, "code", subject))
+	codeKey := testSubjectKey(t, ctx, subject, "code")
+	ttl, err := g.Redis().Do(ctx, "PTTL", codeKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ttl.Int64() <= 0 || ttl.Int64() > CodeTTL.Milliseconds() {
 		t.Fatalf("code must expire within %s, ttl=%dms", CodeTTL, ttl.Int64())
 	}
-	if _, err := g.Redis().Do(ctx, "PEXPIRE", subjectKey(key, "code", subject), 1); err != nil {
+	if _, err := g.Redis().Do(ctx, "PEXPIRE", codeKey, 1); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)

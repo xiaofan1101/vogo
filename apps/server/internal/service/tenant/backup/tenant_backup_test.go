@@ -12,7 +12,9 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 
 	"vogo/internal/security/agentsecret"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
+	"vogo/internal/service/agentmanager"
+	"vogo/internal/service/jobcenter"
 	"vogo/internal/snapshot"
 	"vogo/internal/tenancy"
 )
@@ -45,10 +47,9 @@ func TestTenantBackupUsesOnlyNestedFormalConfigurationKeys(t *testing.T) {
 			t.Fatalf("tenant backup must not read removed configuration key %q", removedKey)
 		}
 	}
-	for _, formalKey := range []string{`tenant.backup.path`} {
-		if !strings.Contains(text, formalKey) {
-			t.Fatalf("tenant backup must read formal configuration key %q", formalKey)
-		}
+	// 租户备份放在数据目录的 backups/ 下，不再由配置文件指定目录。
+	if strings.Contains(text, `tenant.backup.path`) || !strings.Contains(text, `datadir.Path(datadir.Backups)`) {
+		t.Fatal("tenant backup must store files under the data directory, not read tenant.backup.path")
 	}
 }
 
@@ -113,11 +114,11 @@ func TestTenantRestoreRewriterRewritesTenantIdsAndReferences(t *testing.T) {
 			return seq
 		})
 
-		users, err := rewriter.rewriteRows("admin_user", json.RawMessage(`[{"id":11,"tenant_id":"tenant_a","username":"admin"}]`))
+		users, err := rewriter.rewriteRows(context.Background(), "admin_user", json.RawMessage(`[{"id":11,"tenant_id":"tenant_a","username":"admin"}]`))
 		t.AssertNil(err)
-		roles, err := rewriter.rewriteRows("admin_role", json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","name":"管理员"}]`))
+		roles, err := rewriter.rewriteRows(context.Background(), "admin_role", json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","name":"管理员"}]`))
 		t.AssertNil(err)
-		userRoles, err := rewriter.rewriteRows("admin_user_role", json.RawMessage(`[{"id":31,"tenant_id":"tenant_a","user_id":11,"role_id":21}]`))
+		userRoles, err := rewriter.rewriteRows(context.Background(), "admin_user_role", json.RawMessage(`[{"id":31,"tenant_id":"tenant_a","user_id":11,"role_id":21}]`))
 		t.AssertNil(err)
 
 		// 跨租户恢复清空二次验证（见 account_mfa_backup.go），改写后的账号行带着清空后的二次验证字段。
@@ -162,7 +163,7 @@ func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
 		"config_instance":          json.RawMessage(`[{"id":50,"tenant_id":"tenant_a","app_id":41,"environment_id":42}]`),
 	}
 
-	rewritten, err := rewriter.rewriteTableSet(tables, tenancy.TenantScopedTableNames())
+	rewritten, err := rewriter.rewriteTableSet(context.Background(), tables, tenancy.TenantScopedTableNames())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +229,7 @@ func TestTenantRestoreValidatesDictDataNaturalTypeReference(t *testing.T) {
 
 func TestTenantRestoreRewriterRejectsMissingStrongParent(t *testing.T) {
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { return 4001 })
-	_, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+	_, err := rewriter.rewriteTableSet(context.Background(), map[string]json.RawMessage{
 		"cms_article": json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","category_id":999}]`),
 	}, tenancy.TenantScopedTableNames())
 	if err == nil {
@@ -242,7 +243,7 @@ func TestTenantRestoreRewriterRewritesDynamicReferences(t *testing.T) {
 		seq++
 		return seq
 	})
-	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+	rewritten, err := rewriter.rewriteTableSet(context.Background(), map[string]json.RawMessage{
 		"admin_post":           json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
 		"admin_user":           json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","dept_id":0,"post_ids":"11"}]`),
 		"auth_session_version": json.RawMessage(`[{"tenant_id":"tenant_a","principal_type":"admin","principal_id":12,"version":3}]`),
@@ -277,9 +278,9 @@ func TestTenantRestoreRewriterRewritesPublicUniqueKeys(t *testing.T) {
 			return seq
 		})
 
-		orders, err := rewriter.rewriteRows("tenant_order", json.RawMessage(`[{"id":"ord_1","tenant_id":"tenant_a","order_no":"ORD001"}]`))
+		orders, err := rewriter.rewriteRows(context.Background(), "tenant_order", json.RawMessage(`[{"id":"ord_1","tenant_id":"tenant_a","order_no":"ORD001"}]`))
 		t.AssertNil(err)
-		payments, err := rewriter.rewriteRows("tenant_payment", json.RawMessage(`[{"id":"pay_1","tenant_id":"tenant_a","order_id":"ord_1","provider":"offline","provider_trade_no":"trade_1","callback_id":"offline:trade_1"}]`))
+		payments, err := rewriter.rewriteRows(context.Background(), "tenant_payment", json.RawMessage(`[{"id":"pay_1","tenant_id":"tenant_a","order_id":"ord_1","provider":"offline","provider_trade_no":"trade_1","callback_id":"offline:trade_1"}]`))
 		t.AssertNil(err)
 
 		t.Assert(string(orders), `[{"id":"1001","order_no":"ORD001-tenant_b","tenant_id":"tenant_b"}]`)
@@ -288,6 +289,26 @@ func TestTenantRestoreRewriterRewritesPublicUniqueKeys(t *testing.T) {
 }
 
 func TestTenantRestoreRewriterRewritesJobCenterReferences(t *testing.T) {
+	tables := map[string]json.RawMessage{
+		"agent_runtime_environment": json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
+		"agent_configuration":       json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
+		"agent_node":                json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
+		"agent_certificate_authority": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 14, "tenant_id": "tenant_a", "runtime_environment_id": 11, "private_key_ciphertext": sealedTestCAPrivateKey(t, "tenant_a", 14, "ca-key"),
+		}}),
+		"agent_node_certificate":  json.RawMessage(`[{"id":15,"tenant_id":"tenant_a","runtime_environment_id":11,"node_id":13,"certificate_authority_id":14}]`),
+		"agent_diagnostic_sample": json.RawMessage(`[{"id":16,"tenant_id":"tenant_a","runtime_environment_id":11,"node_id":13}]`),
+		"job_definition":          mustRestoreRowsJSON(t, []map[string]any{sealedTestJobDefinition(t, 17, map[string]any{"runtime_environment_id": 11})}),
+		"job_dependency":          json.RawMessage(`[{"id":18,"tenant_id":"tenant_a","parent_job_id":17,"child_job_id":17}]`),
+		"job_execution": mustRestoreRowsJSON(t, []map[string]any{sealedTestJobExecution(t, 19, 17, map[string]any{
+			"runtime_environment_id": 11, "parent_execution_id": nil,
+		})}),
+		"job_execution_shard":   json.RawMessage(`[{"id":20,"tenant_id":"tenant_a","execution_id":19,"preferred_agent_id":13,"assigned_agent_id":13}]`),
+		"job_execution_attempt": json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","execution_id":19,"shard_id":20,"agent_id":13,"retry_of":null}]`),
+		"job_log_chunk":         json.RawMessage(`[{"id":22,"tenant_id":"tenant_a","execution_id":19,"shard_id":20,"attempt_id":21}]`),
+		"job_alert_rule":        json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","job_id":17}]`),
+		"job_alert_event":       mustRestoreRowsJSON(t, []map[string]any{sealedTestAlertEvent(t, 24, 23, 17, 19, map[string]any{})}),
+	}
 	gtest.C(t, func(t *gtest.T) {
 		seq := int64(2000)
 		rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 {
@@ -295,24 +316,7 @@ func TestTenantRestoreRewriterRewritesJobCenterReferences(t *testing.T) {
 			return seq
 		})
 
-		tables := map[string]json.RawMessage{
-			"agent_runtime_environment":   json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
-			"agent_configuration":         json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
-			"agent_node":                  json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
-			"agent_certificate_authority": json.RawMessage(`[{"id":14,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
-			"agent_node_certificate":      json.RawMessage(`[{"id":15,"tenant_id":"tenant_a","runtime_environment_id":11,"node_id":13,"certificate_authority_id":14}]`),
-			"agent_diagnostic_sample":     json.RawMessage(`[{"id":16,"tenant_id":"tenant_a","runtime_environment_id":11,"node_id":13}]`),
-			"job_definition":              json.RawMessage(`[{"id":17,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
-			"job_dependency":              json.RawMessage(`[{"id":18,"tenant_id":"tenant_a","parent_job_id":17,"child_job_id":17}]`),
-			"job_execution":               json.RawMessage(`[{"id":19,"tenant_id":"tenant_a","job_id":17,"runtime_environment_id":11,"parent_execution_id":null}]`),
-			"job_execution_shard":         json.RawMessage(`[{"id":20,"tenant_id":"tenant_a","execution_id":19,"preferred_agent_id":13,"assigned_agent_id":13}]`),
-			"job_execution_attempt":       json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","execution_id":19,"shard_id":20,"agent_id":13,"retry_of":null}]`),
-			"job_log_chunk":               json.RawMessage(`[{"id":22,"tenant_id":"tenant_a","execution_id":19,"shard_id":20,"attempt_id":21}]`),
-			"job_alert_rule":              json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","job_id":17}]`),
-			"job_alert_event":             json.RawMessage(`[{"id":24,"tenant_id":"tenant_a","rule_id":23,"job_id":17,"execution_id":19}]`),
-		}
-
-		rewritten, err := rewriter.rewriteTableSet(tables, tenancy.TenantScopedTableNames())
+		rewritten, err := rewriter.rewriteTableSet(context.Background(), tables, tenancy.TenantScopedTableNames())
 		t.AssertNil(err)
 		assertRestoredReference := func(table, column string, expected float64) {
 			var rows []map[string]interface{}
@@ -339,11 +343,9 @@ func TestTenantRestoreRewriterInvalidatesClonedJobCredentials(t *testing.T) {
 		"agent_node": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 12, "tenant_id": "tenant_a", "token_id": "aaaaaaaaaaaaaaaaaaaaaaaa", "secret_hash": strings.Repeat("b", 64), "status": "online",
 		}}),
-		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 13, "tenant_id": "tenant_a", "api_trigger_enabled": true,
-		}}),
+		"job_definition": mustRestoreRowsJSON(t, []map[string]any{sealedTestJobDefinition(t, 13, map[string]any{"api_trigger_enabled": true})}),
 	}
-	rewritten, err := rewriter.rewriteTableSet(tables, tenancy.TenantScopedTableNames())
+	rewritten, err := rewriter.rewriteTableSet(context.Background(), tables, tenancy.TenantScopedTableNames())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +363,7 @@ func TestTenantRestoreRewriterInvalidatesClonedJobCredentials(t *testing.T) {
 func TestTenantRestoreRewriterRevokesEnrollmentTickets(t *testing.T) {
 	seq := int64(5000)
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+	rewritten, err := rewriter.rewriteTableSet(context.Background(), map[string]json.RawMessage{
 		"agent_runtime_environment": json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
 		"agent_configuration":       json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
 		"agent_enrollment_ticket":   json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","runtime_environment_id":11,"configuration_id":12,"status":"consumed","used_at":"2026-08-14T00:00:00Z","used_machine_id":"machine-a","used_agent_id":"agent-a"}]`),
@@ -377,36 +379,30 @@ func TestTenantRestoreRewriterRevokesEnrollmentTickets(t *testing.T) {
 	}
 }
 
-func TestTenantRestoreRewriterReencryptsCAPrivateKeyForTargetAAD(t *testing.T) {
-	key := []byte("12345678901234567890123456789012")
-	keyring := agentsecret.Keyring{PrimaryID: "v1", Primary: key, Previous: map[string][]byte{}}
-	privateKey := []byte("-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----")
-	envelope, err := agentsecret.EncryptWithKeyring(keyring, "tenant_a", 14, agentsecret.PurposeCAPrivateKey, privateKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestTenantRestoreRewriterReencryptsCAPrivateKeyForTargetBinding(t *testing.T) {
+	ctx := context.Background()
+	privateKey := "-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----"
 	seq := int64(6000)
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	rewriter.agentSecretKeyring = keyring
-	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+	rewritten, err := rewriter.rewriteTableSet(ctx, map[string]json.RawMessage{
 		"agent_certificate_authority": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 14, "tenant_id": "tenant_a", "private_key_ciphertext": envelope,
+			"id": 14, "tenant_id": "tenant_a", "private_key_ciphertext": sealedTestCAPrivateKey(t, "tenant_a", 14, privateKey),
 		}}),
 	}, tenancy.TenantScopedTableNames())
 	if err != nil {
 		t.Fatal(err)
 	}
 	row := decodeTestRestoreRows(t, rewritten["agent_certificate_authority"])[0]
-	reencrypted, err := restoreAgentSecretEnvelope(row["private_key_ciphertext"])
-	if err != nil {
-		t.Fatal(err)
+	sealed, ok := envelope.JSONEnvelope(snapshot.RestoreJSONObject(row["private_key_ciphertext"]))
+	if !ok {
+		t.Fatalf("restored CA private key is not stored as an envelope: %#v", row["private_key_ciphertext"])
 	}
-	plain, _, err := agentsecret.DecryptWithKeyring(keyring, "tenant_b", 6001, agentsecret.PurposeCAPrivateKey, reencrypted)
-	if err != nil || string(plain) != string(privateKey) {
+	plain, err := envelope.Decrypt(ctx, sealed, envelope.Binding{TenantID: "tenant_b", EntityID: 6001, Purpose: agentmanager.PurposeCAPrivateKey})
+	if err != nil || string(plain) != privateKey {
 		t.Fatalf("restored CA private key did not bind to target tenant and ID: %v", err)
 	}
-	if _, _, err = agentsecret.DecryptWithKeyring(keyring, "tenant_a", 14, agentsecret.PurposeCAPrivateKey, reencrypted); err == nil {
-		t.Fatal("restored CA ciphertext still accepted the source AAD")
+	if _, err = envelope.Decrypt(ctx, sealed, envelope.Binding{TenantID: "tenant_a", EntityID: 14, Purpose: agentmanager.PurposeCAPrivateKey}); err == nil {
+		t.Fatal("restored CA ciphertext still accepted the source binding")
 	}
 }
 
@@ -414,12 +410,12 @@ func TestTenantRestoreRewriterMakesJobCenterSnapshotInert(t *testing.T) {
 	seq := int64(5000)
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
 	tables := map[string]json.RawMessage{
-		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 13, "tenant_id": "tenant_a", "status": "enabled", "next_trigger_at": "2026-08-13T00:00:00Z",
-		}}),
-		"job_execution": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 15, "tenant_id": "tenant_a", "job_id": 13, "status": "running", "finished_at": nil,
-		}}),
+		"job_definition": mustRestoreRowsJSON(t, []map[string]any{sealedTestJobDefinition(t, 13, map[string]any{
+			"status": "enabled", "next_trigger_at": "2026-08-13T00:00:00Z",
+		})}),
+		"job_execution": mustRestoreRowsJSON(t, []map[string]any{sealedTestJobExecution(t, 15, 13, map[string]any{
+			"status": "running", "finished_at": nil,
+		})}),
 		"job_execution_shard": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 16, "tenant_id": "tenant_a", "execution_id": 15, "status": "dispatching", "finished_at": nil,
 		}}),
@@ -430,11 +426,9 @@ func TestTenantRestoreRewriterMakesJobCenterSnapshotInert(t *testing.T) {
 		"job_alert_rule": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 19, "tenant_id": "tenant_a", "job_id": 13, "status": "enabled",
 		}}),
-		"job_alert_event": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 20, "tenant_id": "tenant_a", "rule_id": 19, "job_id": 13, "execution_id": 15, "status": "sending",
-		}}),
+		"job_alert_event": mustRestoreRowsJSON(t, []map[string]any{sealedTestAlertEvent(t, 20, 19, 13, 15, map[string]any{"status": "sending"})}),
 	}
-	rewritten, err := rewriter.rewriteTableSet(tables, tenancy.TenantScopedTableNames())
+	rewritten, err := rewriter.rewriteTableSet(context.Background(), tables, tenancy.TenantScopedTableNames())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,7 +457,7 @@ func TestTenantRestoreRewriterMakesJobCenterSnapshotInert(t *testing.T) {
 func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *testing.T) {
 	seq := int64(7000)
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+	rewritten, err := rewriter.rewriteTableSet(context.Background(), map[string]json.RawMessage{
 		"agent_configuration": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 12, "tenant_id": "tenant_a", "status": "enabled",
 			"settings": map[string]any{
@@ -482,81 +476,58 @@ func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *
 	}
 }
 
-func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetAAD(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "12345678901234567890123456789012")
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "v1")
-	key, err := jobpayload.Key(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetBinding(t *testing.T) {
+	ctx := context.Background()
 	handlerPlain := map[string]any{"env": map[string]any{"TOKEN": "secret"}}
 	triggerPlain := map[string]any{"batch": float64(7)}
-	handler, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeJobHandlerParams, handlerPlain)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshotHandler, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeExecutionHandlerParams, handlerPlain)
-	if err != nil {
-		t.Fatal(err)
-	}
-	trigger, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeTriggerParams, triggerPlain)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ruleReceiver, err := jobpayload.EncryptText(key, "tenant_a", 19, jobpayload.PurposeAlertRuleReceiver, "ops@example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	eventReceiver, err := jobpayload.EncryptText(key, "tenant_a", 20, jobpayload.PurposeAlertEventReceiver, "ops@example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
 	tables := map[string]json.RawMessage{
-		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{"id": 13, "tenant_id": "tenant_a", "handler_params": handler}}),
+		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 13, "tenant_id": "tenant_a", "handler_params": sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeJobHandlerParams, handlerPlain),
+		}}),
 		"job_execution": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 15, "tenant_id": "tenant_a", "job_id": 13,
-			"definition_snapshot": map[string]any{"handlerParams": snapshotHandler, "deptId": 2}, "trigger_params": trigger,
+			"definition_snapshot": map[string]any{"handlerParams": sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeExecutionHandlerParams, handlerPlain), "deptId": 2},
+			"trigger_params":      sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeTriggerParams, triggerPlain),
 		}}),
-		"job_alert_rule": mustRestoreRowsJSON(t, []map[string]any{{"id": 19, "tenant_id": "tenant_a", "job_id": 13, "receivers": []string{ruleReceiver}}}),
-		"job_alert_event": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 20, "tenant_id": "tenant_a", "rule_id": 19, "job_id": 13, "execution_id": 15,
-			"event_type": "failed", "channel": "email", "receiver": eventReceiver,
-			"dedupe_key": "source", "payload": map[string]any{"receiverFingerprint": "source"},
+		"job_alert_rule": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 19, "tenant_id": "tenant_a", "job_id": 13, "receivers": []string{sealedTestText(t, "tenant_a", 19, jobcenter.PurposeAlertRuleReceiver, "ops@example.com")},
 		}}),
+		"job_alert_event": mustRestoreRowsJSON(t, []map[string]any{sealedTestAlertEvent(t, 20, 19, 13, 15, map[string]any{
+			"event_type": "failed", "channel": "email", "dedupe_key": "source", "payload": map[string]any{"receiverFingerprint": "source"},
+		})}),
 	}
 	seq := int64(3000)
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	rewriter.jobPayloadKey = key
-	rewritten, err := rewriter.rewriteTableSet(tables, tenancy.TenantScopedTableNames())
+	rewritten, err := rewriter.rewriteTableSet(ctx, tables, tenancy.TenantScopedTableNames())
 	if err != nil {
 		t.Fatal(err)
 	}
 	rows := decodeTestRestoreRows(t, rewritten["job_definition"])
 	newJobID := int64(rows[0]["id"].(float64))
-	plain, encrypted, err := jobpayload.DecryptJSONObject(key, "tenant_b", newJobID, jobpayload.PurposeJobHandlerParams, rows[0]["handler_params"].(map[string]any))
-	if err != nil || !encrypted || fmt.Sprint(plain["env"]) != fmt.Sprint(handlerPlain["env"]) {
-		t.Fatalf("job handler payload was not rebound to target AAD: %#v %v %v", plain, encrypted, err)
+	plain, err := envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeJobHandlerParams, rows[0]["handler_params"].(map[string]any))
+	if err != nil || fmt.Sprint(plain["env"]) != fmt.Sprint(handlerPlain["env"]) {
+		t.Fatalf("job handler payload was not rebound to the target binding: %#v %v", plain, err)
 	}
 	executionRows := decodeTestRestoreRows(t, rewritten["job_execution"])
 	snapshot := executionRows[0]["definition_snapshot"].(map[string]any)
-	if _, encrypted, err = jobpayload.DecryptJSONObject(key, "tenant_b", newJobID, jobpayload.PurposeExecutionHandlerParams, snapshot["handlerParams"].(map[string]any)); err != nil || !encrypted {
-		t.Fatalf("snapshot handler payload was not rebound: %v %v", encrypted, err)
+	if _, err = envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeExecutionHandlerParams, snapshot["handlerParams"].(map[string]any)); err != nil {
+		t.Fatalf("snapshot handler payload was not rebound: %v", err)
 	}
-	if _, encrypted, err = jobpayload.DecryptJSONObject(key, "tenant_b", newJobID, jobpayload.PurposeTriggerParams, executionRows[0]["trigger_params"].(map[string]any)); err != nil || !encrypted {
-		t.Fatalf("trigger params were not rebound: %v %v", encrypted, err)
+	if _, err = envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeTriggerParams, executionRows[0]["trigger_params"].(map[string]any)); err != nil {
+		t.Fatalf("trigger params were not rebound: %v", err)
 	}
 	ruleRows := decodeTestRestoreRows(t, rewritten["job_alert_rule"])
 	newRuleID := int64(ruleRows[0]["id"].(float64))
 	storedRuleReceiver := ruleRows[0]["receivers"].([]any)[0].(string)
-	if receiver, encrypted, err := jobpayload.DecryptText(key, "tenant_b", newRuleID, jobpayload.PurposeAlertRuleReceiver, storedRuleReceiver); err != nil || !encrypted || receiver != "ops@example.com" {
-		t.Fatalf("rule receiver was not rebound: %q %v %v", receiver, encrypted, err)
+	if receiver, err := envelope.DecryptText(ctx, "tenant_b", newRuleID, jobcenter.PurposeAlertRuleReceiver, storedRuleReceiver); err != nil || receiver != "ops@example.com" {
+		t.Fatalf("rule receiver was not rebound: %q %v", receiver, err)
 	}
 	eventRows := decodeTestRestoreRows(t, rewritten["job_alert_event"])
 	newEventID := int64(eventRows[0]["id"].(float64))
-	if receiver, encrypted, err := jobpayload.DecryptText(key, "tenant_b", newEventID, jobpayload.PurposeAlertEventReceiver, eventRows[0]["receiver"].(string)); err != nil || !encrypted || receiver != "ops@example.com" {
-		t.Fatalf("event receiver was not rebound: %q %v %v", receiver, encrypted, err)
+	if receiver, err := envelope.DecryptText(ctx, "tenant_b", newEventID, jobcenter.PurposeAlertEventReceiver, eventRows[0]["receiver"].(string)); err != nil || receiver != "ops@example.com" {
+		t.Fatalf("event receiver was not rebound: %q %v", receiver, err)
 	}
-	targetFingerprint, err := jobpayload.AlertReceiverFingerprint(key, "tenant_b", newRuleID, "email", "ops@example.com")
+	targetFingerprint, err := jobcenter.AlertReceiverFingerprint(ctx, "tenant_b", newRuleID, "email", "ops@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -564,6 +535,74 @@ func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetAAD(t *testing
 	if payload["receiverFingerprint"] != targetFingerprint || !strings.HasSuffix(eventRows[0]["dedupe_key"].(string), ":receiver:"+targetFingerprint) {
 		t.Fatalf("alert event identity was not rebound to target scope: %#v", eventRows[0])
 	}
+}
+
+// sealedTestObject 按源租户加密一个 JSON 对象，作为备份里存信封的列。
+func sealedTestObject(t *testing.T, tenantID string, entityID int64, purpose string, value map[string]any) map[string]any {
+	t.Helper()
+	sealed, err := envelope.EncryptJSONObject(context.Background(), tenantID, entityID, purpose, value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sealed
+}
+
+// sealedTestText 按源租户加密一段文本。
+func sealedTestText(t *testing.T, tenantID string, entityID int64, purpose, value string) string {
+	t.Helper()
+	sealed, err := envelope.EncryptText(context.Background(), tenantID, entityID, purpose, value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sealed
+}
+
+// sealedTestCAPrivateKey 是 agent_certificate_authority.private_key_ciphertext 的存法 {"$vogoEncrypted": 信封}。
+func sealedTestCAPrivateKey(t *testing.T, tenantID string, authorityID int64, privateKey string) map[string]any {
+	t.Helper()
+	sealed, err := envelope.Encrypt(context.Background(), []byte(privateKey),
+		envelope.Binding{TenantID: tenantID, EntityID: authorityID, Purpose: agentmanager.PurposeCAPrivateKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]any{envelope.JSONKey: sealed}
+}
+
+// sealedTestJobDefinition 返回租户 tenant_a 的一条任务定义，处理参数已加密；fields 覆盖其他列。
+func sealedTestJobDefinition(t *testing.T, id int64, fields map[string]any) map[string]any {
+	t.Helper()
+	row := map[string]any{"id": id, "tenant_id": "tenant_a", "handler_params": sealedTestObject(t, "tenant_a", id, jobcenter.PurposeJobHandlerParams, map[string]any{})}
+	for key, value := range fields {
+		row[key] = value
+	}
+	return row
+}
+
+// sealedTestJobExecution 返回租户 tenant_a 的一次执行，快照里的处理参数和触发参数已加密；fields 覆盖其他列。
+func sealedTestJobExecution(t *testing.T, id, jobID int64, fields map[string]any) map[string]any {
+	t.Helper()
+	row := map[string]any{
+		"id": id, "tenant_id": "tenant_a", "job_id": jobID,
+		"definition_snapshot": map[string]any{"handlerParams": sealedTestObject(t, "tenant_a", jobID, jobcenter.PurposeExecutionHandlerParams, map[string]any{})},
+		"trigger_params":      sealedTestObject(t, "tenant_a", jobID, jobcenter.PurposeTriggerParams, map[string]any{}),
+	}
+	for key, value := range fields {
+		row[key] = value
+	}
+	return row
+}
+
+// sealedTestAlertEvent 返回租户 tenant_a 的一条告警事件，接收人已加密；fields 覆盖其他列。
+func sealedTestAlertEvent(t *testing.T, id, ruleID, jobID, executionID int64, fields map[string]any) map[string]any {
+	t.Helper()
+	row := map[string]any{
+		"id": id, "tenant_id": "tenant_a", "rule_id": ruleID, "job_id": jobID, "execution_id": executionID,
+		"receiver": sealedTestText(t, "tenant_a", id, jobcenter.PurposeAlertEventReceiver, "ops@example.com"),
+	}
+	for key, value := range fields {
+		row[key] = value
+	}
+	return row
 }
 
 func mustRestoreRowsJSON(t *testing.T, rows []map[string]any) json.RawMessage {

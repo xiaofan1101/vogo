@@ -532,5 +532,7 @@
   "menu.status_invalid": "The menu status is invalid.",
   "menu.title_required": "Enter a menu title.",
   "menu.title_too_long": "The menu title cannot exceed 64 characters.",
-  "menu.type_invalid": "The menu type is invalid."
+  "menu.type_invalid": "The menu type is invalid.",
+  "menu.seed.EncryptionView": "View Encryption Master Key",
+  "menu.seed.EncryptionManage": "Manage Encryption Master Key"
 }

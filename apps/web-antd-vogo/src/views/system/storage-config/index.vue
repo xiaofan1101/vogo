@@ -349,11 +349,16 @@ onMounted(loadData);
             :options="DRIVERS.map((value) => ({ label: value.toUpperCase(), value }))"
           />
         </a-form-item>
-        <a-form-item v-if="isLocal" :label="$t('system.texts.localPath')" name="localPath">
+        <a-form-item
+          v-if="isLocal"
+          :extra="$t('system.texts.localPathHint')"
+          :label="$t('system.texts.localPath')"
+          name="localPath"
+        >
           <a-input
             v-model:value="form.localPath"
             :disabled="locationLocked"
-            placeholder="./resource/upload"
+            placeholder="default"
           />
         </a-form-item>
         <template v-else>

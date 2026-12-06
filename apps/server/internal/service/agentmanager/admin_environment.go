@@ -512,17 +512,13 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 	}
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return 0, err
-	}
 	status := "disabled"
 	if input.Enabled {
 		status = "enabled"
 	}
 	requestedID := input.Id
 	configurationID := utility.GenID()
-	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var environment entity.AgentRuntimeEnvironment
 		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
 			Where(do.AgentRuntimeEnvironment{Id: input.RuntimeEnvironmentId, TenantId: tenantID}).LockUpdate().Scan(&environment)); err != nil {
@@ -559,14 +555,13 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 				return err
 			}
 		}
-		var existingSettings map[string]any
+		existingSettings := map[string]any{}
 		if existing.Id > 0 {
-			existingSettings, err = jsonObject(existing.Settings)
-			if err != nil {
-				return err
+			parsed, parseErr := jsonObject(existing.Settings)
+			if parseErr != nil {
+				return parseErr
 			}
-		} else {
-			existingSettings = map[string]any{}
+			existingSettings = parsed
 		}
 		existingSecrets, err := parseStoredSecretSettings(existingSettings)
 		if err != nil {
@@ -582,7 +577,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		if existing.Id > 0 {
 			configurationID = existing.Id
 		}
-		storedSecrets, err := applySecretSettingsModeWithKeyring(keyring, tenantID, configurationID,
+		storedSecrets, err := applySecretSettingsMode(txCtx, tenantID, configurationID,
 			input.SecretSettingsMode, input.SecretSettings, existingSecrets)
 		if err != nil {
 			return err

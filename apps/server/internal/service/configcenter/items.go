@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -133,7 +134,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 		if err = dao.ConfigItem.Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
-		if current.Id == 0 || !current.IsSecret || !strings.HasPrefix(current.Value, encryptedValuePrefix) {
+		if current.Id == 0 || !current.IsSecret || !envelope.IsEnvelope(current.Value) {
 			return 0, configCenterError("config_center.keep_secret_not_secret")
 		}
 		if current.ValueType != valueType {

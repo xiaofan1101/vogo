@@ -12,7 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 )
 
 type leasedLogAttempt struct {
@@ -36,7 +36,6 @@ func newLeasedLogFixture(t *testing.T, shardCount int) leasedLogFixture {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
 	}
-	useJobPayloadTestKey(t)
 	ctx := context.Background()
 	base := time.Now().UnixNano() / 100
 	environmentID, configurationID, agentID, jobID := base+1, base+2, base+3, base+4
@@ -70,11 +69,7 @@ func newLeasedLogFixture(t *testing.T, shardCount int) leasedLogFixture {
 		VALUES($1,'default',$2,$3,'task',$4,'r9a log cap',$5,$6,'["http"]',$7,$7,'online')`,
 		agentID, environmentID, fmt.Sprintf("r9a-machine-%d", agentID), fmt.Sprintf("r9a-agent-%d", agentID),
 		fmt.Sprintf("r9a-token-%d", agentID), fmt.Sprintf("%064d", agentID), shardCount)
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	handlerParams, err := jobpayload.EncryptJSONObject(key, "default", jobID, jobpayload.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
+	handlerParams, err := envelope.EncryptJSONObject(ctx, "default", jobID, PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

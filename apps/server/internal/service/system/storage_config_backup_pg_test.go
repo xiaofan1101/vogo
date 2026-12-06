@@ -22,7 +22,6 @@ import (
 func backupStorageTestContext(t *testing.T) context.Context {
 	t.Helper()
 	pgtest.RequireDB(t)
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
@@ -44,7 +43,7 @@ func createTestStorage(t *testing.T, ctx context.Context, name, driver string, s
 	t.Helper()
 	input := model.StorageConfigEditInput{Name: name, Driver: driver, Status: status}
 	if driver == "local" {
-		input.LocalPath = t.TempDir()
+		input.LocalPath = uploadTestDir(t)
 	} else {
 		input.Endpoint, input.Bucket, input.Region, input.AccessKey, input.SecretKey = "https://s3.example.com", "backups", "us-east-1", "AK", "SK"
 	}

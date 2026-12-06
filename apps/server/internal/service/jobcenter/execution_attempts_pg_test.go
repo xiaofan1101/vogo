@@ -85,7 +85,6 @@ func attemptRange(from, to int) []int {
 
 // 修复前执行详情返回执行全部分片的全部尝试：1000 个分片、每个分片最多 101 次尝试时一次详情约 10 万行，详情抽屉每秒还会刷新一次。
 func TestExecutionDetailReturnsRecentAttemptsPerShardPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		fixture, err := insertRetriedShardsTx(ctx, tx, f, executionDetailAttemptsPerShard+5)
 		if err != nil {
@@ -124,7 +123,6 @@ func shardAttemptsPage(ctx context.Context, executionID, shardID int64, page, pa
 
 // 详情只带每个分片最近几次尝试，完整记录按分片分页读取：总数和每页都只含该分片未删除的尝试，按尝试序号升序。
 func TestExecutionShardAttemptsPagesOneShardPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		fixture, err := insertRetriedShardsTx(ctx, tx, f, 7)
 		if err != nil {
@@ -166,7 +164,6 @@ func TestExecutionShardAttemptsPagesOneShardPostgres(t *testing.T) {
 
 // 分片尝试分页与执行详情使用同一个数据范围判断：部门范围的用户读不到未归属部门任务的尝试。
 func TestExecutionShardAttemptsFollowExecutionDataScopePostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if _, _, err := insertDeptsTx(ctx, tx, f.Actor); err != nil {
 			return err

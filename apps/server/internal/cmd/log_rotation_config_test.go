@@ -53,7 +53,7 @@ func mergeLogPath(logger map[string]any, logPath string) map[string]any {
 	return merged
 }
 
-// 开发配置和两套部署模板里，每个写文件（path 非空）的 logger 都必须开启轮转：按大小或按时间切分、
+// 开发配置和两套部署模板里，每个写文件的 logger 都必须开启轮转：按大小或按时间切分、
 // 限制备份数量和保留时长、压缩备份。按 glog 实际解析配置后的结果判断，写错单位（例如 30x）也会失败。
 func TestLoggersWritingFilesRotate(t *testing.T) {
 	sources := map[string][]byte{"manifest/config/config.yaml": nil}
@@ -82,14 +82,14 @@ func TestLoggersWritingFilesRotate(t *testing.T) {
 		collectLoggerNodes("", config.Map(), &nodes)
 		fileLoggers := 0
 		for _, node := range nodes {
-			if gconv.String(node.config["path"]) == "" {
+			// 默认 logger 没配 path 时写到数据目录的 logs/（main.go），同样是写文件；其他 logger 只有配了 path 才写文件。
+			if node.path != "logger" && gconv.String(node.config["path"]) == "" {
 				continue
 			}
 			fileLoggers++
 			assertLoggerRotates(t, name+" "+node.path, node.config)
 		}
-		// 开发配置写 ./logs，物理机模板写 /var/log/vogo；Docker 模板只输出到标准输出。
-		if name != "deploy/config.example.yaml" && fileLoggers == 0 {
+		if fileLoggers == 0 {
 			t.Errorf("%s 应当至少有一个写文件的 logger", name)
 		}
 	}

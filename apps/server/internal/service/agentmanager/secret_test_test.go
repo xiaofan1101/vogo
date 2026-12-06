@@ -10,19 +10,18 @@ import (
 
 	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/kms"
 )
 
 func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T) {
-	key := []byte("12345678901234567890123456789012")
-	keyring := testSecretKeyring(key)
-	stored, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, secretTestInput(), nil)
+	ctx := context.Background()
+	stored, err := prepareSecretSettings(ctx, "tenant-a", 42, secretTestInput(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	item := stored.Items[0]
-	provider, err := testStoredSecret(context.Background(), keyringSecretCryptor(keyring), "tenant-a", 42, item,
-		func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) {
+	provider, err := testStoredSecret(ctx, "tenant-a", 42, item,
+		func(context.Context, kms.Config, []byte) ([]byte, error) {
 			return []byte("resolved-secret"), nil
 		})
 	if err != nil || provider != "aws" {
@@ -33,8 +32,8 @@ func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T)
 	}
 
 	rawCause := errors.New("AWS KMS AccessDeniedException requestId=req-1 secretAccessKey=must-not-log")
-	_, err = testStoredSecret(context.Background(), keyringSecretCryptor(keyring), "tenant-a", 42, item,
-		func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) { return nil, rawCause })
+	_, err = testStoredSecret(ctx, "tenant-a", 42, item,
+		func(context.Context, kms.Config, []byte) ([]byte, error) { return nil, rawCause })
 	code, message, cause := classifySecretTestError(err)
 	if code != secretTestCodeKMSDecryptionFailed || message.Key != "agent.secret_test_kms_decrypt_failed" || !errors.Is(cause, rawCause) {
 		t.Fatalf("unsafe KMS failure classification: code=%q message=%v cause=%v", code, message, cause)

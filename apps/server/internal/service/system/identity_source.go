@@ -23,7 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -37,6 +37,11 @@ func IdentitySource() *sIdentitySource { return identitySourceService }
 
 const IdentityConfigPurpose = "identity_source.settings"
 const IdentitySnapshotPurpose = "identity_source.snapshot"
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.admin_identity_source", Column: "settings", JSON: true})
+	envelope.RegisterField(envelope.Field{Table: "shared.admin_identity_sync_run", Column: "snapshot", JSON: true})
+}
 
 // identityError 创建身份源相关的参数报错；key 是翻译表里的编码。
 func identityError(key string) error {
@@ -79,11 +84,7 @@ func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.
 	if s.Settings == nil {
 		return cfg, identityError("identity.config_missing")
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return cfg, err
-	}
-	raw, _, err := jobpayload.DecryptJSONObject(key, s.TenantId, s.Id, IdentityConfigPurpose, s.Settings.Map())
+	raw, err := envelope.DecryptJSONObject(ctx, s.TenantId, s.Id, IdentityConfigPurpose, s.Settings.Map())
 	if err != nil {
 		return cfg, identityError("identity.config_decrypt_failed")
 	}
@@ -98,10 +99,6 @@ func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.
 	return cfg, err
 }
 func identityJSON(ctx context.Context, tenant string, id int64, purpose string, value any) (*gjson.Json, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, err
-	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
@@ -110,7 +107,7 @@ func identityJSON(ctx context.Context, tenant string, id int64, purpose string, 
 	if err = json.Unmarshal(raw, &data); err != nil {
 		return nil, err
 	}
-	sealed, err := jobpayload.EncryptJSONObject(key, tenant, id, purpose, data)
+	sealed, err := envelope.EncryptJSONObject(ctx, tenant, id, purpose, data)
 	if err != nil {
 		return nil, err
 	}

@@ -15,18 +15,14 @@ import { isPreviewableImage } from '../../cms/site/section-schema';
 import ConfigChanges from './changes.vue';
 import ChecklistEditor from './checklist-editor.vue';
 import { configHint } from './config-labels';
+import EncryptionPanel from './encryption/panel.vue';
 import ExtensionsEditor from './extensions-editor.vue';
 import IpAllowlistEditor from './ip-allowlist-editor.vue';
 import MarkdownSettingEditor from './markdown-setting-editor.vue';
 import ObservabilityStatus from './observability-status.vue';
+import { useConfigGroups } from './use-config-groups';
 
 defineOptions({ name: 'ConfigManagement' });
-
-interface ConfigGroup {
-  group: string;
-  items: ConfigApi.Setting[];
-  title: string;
-}
 
 // 颜色选择器不能为空；没有设置颜色时显示默认主色，保存时仍为空。
 const DEFAULT_PICKER_COLOR = '#1677ff';
@@ -99,24 +95,11 @@ async function loadStorageConfigs() {
     storageConfigs.value = [];
   }
 }
-const activeGroupKey = ref('');
 const savedState = ref<Record<string, string>>({});
 const formState = reactive<Record<string, string>>({});
-
-// 分组顺序和标题由服务端返回（标题按界面语言翻译）。
-const configGroups = computed<ConfigGroup[]>(() =>
-  groups.value.map((group) => ({
-    group: group.key,
-    items: settings.value.filter((item) => item.group === group.key),
-    title: group.title,
-  })),
-);
-
-const activeGroup = computed(
-  () =>
-    configGroups.value.find((group) => group.group === activeGroupKey.value) ??
-    configGroups.value[0],
-);
+const { activeGroup, activeGroupKey, configGroups, isEncryptionGroup, selectGroup } =
+  useConfigGroups(groups, settings);
+const encryptionPanel = ref<InstanceType<typeof EncryptionPanel>>();
 
 const changedValues = computed(() =>
   Object.fromEntries(
@@ -127,6 +110,10 @@ const changedValues = computed(() =>
 );
 
 const isDirty = computed(() => Object.keys(changedValues.value).length > 0);
+// 加密主密钥分组的表单有没有没保存的改动（面板切到别的分组时仍保留，见模板里的 KeepAlive）。
+const encryptionDirty = ref(false);
+// 配置项或加密主密钥有没保存的改动时，离开页面前要确认。
+const hasUnsavedChanges = computed(() => isDirty.value || encryptionDirty.value);
 
 // 平台开启了病毒扫描、扫描上限却小于上传大小上限时，超过扫描上限的文件都传不上去；只提醒，不拦截保存。
 const antivirusSizeWarning = computed(() => {
@@ -227,8 +214,8 @@ function restoreSetting(item: ConfigApi.Setting) {
   });
 }
 
-function confirmDiscardChanges(onOk: () => void) {
-  if (!isDirty.value) {
+function confirmDiscardChanges(dirty: boolean, onOk: () => void) {
+  if (!dirty) {
     onOk();
     return;
   }
@@ -244,13 +231,20 @@ function confirmDiscardChanges(onOk: () => void) {
 }
 
 function handleReload() {
-  confirmDiscardChanges(() => {
+  confirmDiscardChanges(isDirty.value, () => {
     loadData();
   });
 }
 
+// 加密主密钥的刷新会按最新配置重建表单，丢掉没保存的改动。
+function handleEncryptionReload() {
+  confirmDiscardChanges(encryptionDirty.value, () => {
+    encryptionPanel.value?.reload();
+  });
+}
+
 function handleBeforeUnload(event: BeforeUnloadEvent) {
-  if (!isDirty.value) {
+  if (!hasUnsavedChanges.value) {
     return;
   }
   event.preventDefault();
@@ -267,7 +261,7 @@ onBeforeUnmount(() => {
 });
 
 onBeforeRouteLeave((_to, _from, next) => {
-  if (!isDirty.value) {
+  if (!hasUnsavedChanges.value) {
     next();
     return;
   }
@@ -297,7 +291,7 @@ onBeforeRouteLeave((_to, _from, next) => {
               :class="{ 'is-active': activeGroup?.group === group.group }"
               class="system-config-tab"
               type="button"
-              @click="activeGroupKey = group.group"
+              @click="selectGroup(group.group)"
             >
               {{ group.title }}
             </button>
@@ -307,8 +301,22 @@ onBeforeRouteLeave((_to, _from, next) => {
             <div class="system-config-toolbar">
               <h2 class="system-config-group-title">{{ activeGroup?.title }}</h2>
 
+              <!-- 加密主密钥分组用自己的刷新和保存，不和配置项的保存混在一起。 -->
+              <a-space v-if="isEncryptionGroup">
+                <a-button :loading="encryptionPanel?.loading" @click="handleEncryptionReload">
+                  {{ $t('system.texts.refresh') }}
+                </a-button>
+                <a-button
+                  v-if="encryptionPanel?.canSave"
+                  data-test="encryption-save"
+                  type="primary"
+                  @click="encryptionPanel?.save()"
+                >
+                  {{ $t('system.encryption.save') }}
+                </a-button>
+              </a-space>
               <!-- 未保存提示放在工具栏里，出现和消失都不改变下方表单的位置。 -->
-              <a-space>
+              <a-space v-else>
                 <template v-if="isDirty">
                   <a-tooltip
                     :title="
@@ -343,7 +351,16 @@ onBeforeRouteLeave((_to, _from, next) => {
               </a-space>
             </div>
 
-            <a-spin :spinning="loading">
+            <!-- 切到别的分组时保留加密主密钥面板，表单里没保存的改动切回来还在。 -->
+            <KeepAlive>
+              <EncryptionPanel
+                v-if="isEncryptionGroup"
+                ref="encryptionPanel"
+                class="system-config-encryption"
+                @dirty-change="encryptionDirty = $event"
+              />
+            </KeepAlive>
+            <a-spin v-if="!isEncryptionGroup" :spinning="loading">
               <a-form
                 v-if="activeGroup"
                 :key="activeGroup.group"
@@ -668,7 +685,8 @@ onBeforeRouteLeave((_to, _from, next) => {
   }
 }
 
-.system-config-form {
+.system-config-form,
+.system-config-encryption {
   padding: 16px;
 }
 

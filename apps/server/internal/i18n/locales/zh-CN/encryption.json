@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "填写的内容过长",
+  "encryption.fields.cacheExtendSeconds": "每次使用延长（秒）",
+  "encryption.fields.cacheInitialSeconds": "解密缓存首次过期时长（秒）",
+  "encryption.fields.cacheMaxAgeSeconds": "解密缓存最长保留（秒）",
+  "encryption.fields.cacheMaxEntries": "解密缓存最多条数",
+  "encryption.fields.maxUses": "每把数据密钥最多加密次数",
+  "encryption.fields.reuseSeconds": "数据密钥复用时长（秒）",
+  "encryption.fingerprint_invalid": "本地主密钥指纹应为 16 位十六进制字符",
+  "encryption.history_in_use": "这把历史主密钥可能还有密文在用：请先在它被换下之后跑完一次重新加密，并确认统计里它已经没有密文",
+  "encryption.history_not_found": "没有找到这把历史主密钥",
+  "encryption.kms_config_invalid": "KMS 配置不正确：{reason}",
+  "encryption.local_key_missing_on_node": "处理本次请求的服务器上没有指纹为 {fingerprint} 的本地主密钥文件，请先把主密钥文件放到每台服务器的本地主密钥目录",
+  "encryption.master_key_missing": "未配置加密主密钥，请平台管理员在「系统管理 → 系统配置 → 加密主密钥」中配置后再使用此功能",
+  "encryption.mode_invalid": "主密钥来源只能是外部 KMS 或本地主密钥",
+  "encryption.number_out_of_range": "{name}应在 {min} 到 {max} 之间",
+  "encryption.provider_invalid": "KMS 服务商只能是 AWS、阿里云、腾讯云、华为云、Azure 或 Google Cloud",
+  "encryption.rewrap_running": "已有重新加密任务在运行，请等它完成",
+  "encryption.self_test_failed": "主密钥自检失败（加密后解不开）：{reason}",
+  "encryption.signing_key_still_readable": "签名密钥还能解开，不需要重置；去掉「重置签名密钥」后再保存",
+  "encryption.signing_key_unavailable": "签名密钥用原来的主密钥解不开：原主密钥可能已经丢失，或处理请求的服务器缺少主密钥文件。能找回原主密钥时，先把它放回去（本地主密钥文件放回各服务器；KMS 恢复访问权限）再保存；确认再也找不回来时，选择「重置签名密钥」后保存"
+}

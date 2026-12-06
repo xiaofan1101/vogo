@@ -16,11 +16,9 @@ dist.zip
 .idea
 .vscode
 
-# Server 本地配置（含开发库口令）、日志、上传文件、租户备份与临时资源代码
+# Server 本地配置（含开发库口令）、开发环境的数据目录（日志、附件、租户备份、本地主密钥）与临时资源代码
 apps/server/hack/config.yaml
-apps/server/logs
-apps/server/storage
-apps/server/resource/upload
+apps/server/vogo
 apps/server/internal/packed/zz_build_pack_data.go
 
 # 部署目录里运维者生成的文件：环境变量、运行配置、数据和备份

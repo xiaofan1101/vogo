@@ -16,14 +16,12 @@ import (
 
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
-	"vogo/internal/security/agentsecret"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -52,17 +50,13 @@ func TestEnrollAgentCreatesNodeCredentialAndConfiguredCertificate(t *testing.T) 
 	cleanup()
 	t.Cleanup(cleanup)
 
-	const masterKey = "0123456789abcdef0123456789abcdef"
-	t.Setenv("VOGO_AGENT_MANAGER_AES_KEY", masterKey)
 	ca, caKey := testCertificateAuthority(t)
 	caKeyDER, err := x509.MarshalPKCS8PrivateKey(caKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	caKeyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: caKeyDER})
-	envelope, err := agentsecret.EncryptWithKeyring(agentsecret.Keyring{
-		PrimaryID: "v1", Primary: []byte(masterKey), Previous: map[string][]byte{},
-	}, "default", authorityID, agentsecret.PurposeCAPrivateKey, caKeyPEM)
+	privateKeyCiphertext, err := sealCAPrivateKey(ctx, "default", authorityID, caKeyPEM)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +84,7 @@ func TestEnrollAgentCreatesNodeCredentialAndConfiguredCertificate(t *testing.T) 
 	if err = service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
 		_, insertErr := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Data(do.AgentCertificateAuthority{
 			Id: authorityID, TenantId: "default", RuntimeEnvironmentId: environmentID,
-			Name: "enrollment CA", CertificatePem: caPEM, PrivateKeyCiphertext: gjson.New(envelope),
+			Name: "enrollment CA", CertificatePem: caPEM, PrivateKeyCiphertext: privateKeyCiphertext,
 			Fingerprint: x509Fingerprint(ca), SerialNumber: ca.SerialNumber.String(),
 			NotBefore: gtime.New(ca.NotBefore), NotAfter: gtime.New(ca.NotAfter), Status: "enabled",
 		}).Insert()

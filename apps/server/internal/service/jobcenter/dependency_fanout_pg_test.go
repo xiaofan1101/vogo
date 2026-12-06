@@ -14,7 +14,6 @@ import (
 
 // 修复前一个父任务能挂的子任务数没有上限：父任务每结束一次都要对每个子任务做一整套触发前查询。
 func TestParentJobChildCountIsCappedPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -47,7 +46,6 @@ func TestParentJobChildCountIsCappedPostgres(t *testing.T) {
 
 // 修复前一次依赖级联没有总量上限：被 discard_later 跳过的子执行当场结算，又同步触发自己的子任务，层层展开。
 func TestDependencyCascadeStopsAtTheTriggerBudgetPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

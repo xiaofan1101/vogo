@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -57,14 +57,10 @@ func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminId
 }
 func identitySnapshot(ctx context.Context, row entity.AdminIdentitySyncRun) (directory.Snapshot, error) {
 	var snap directory.Snapshot
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return snap, err
-	}
 	if row.Snapshot == nil {
 		return snap, directory.ErrIncomplete
 	}
-	raw, _, err := jobpayload.DecryptJSONObject(key, row.TenantId, row.Id, IdentitySnapshotPurpose, row.Snapshot.Map())
+	raw, err := envelope.DecryptJSONObject(ctx, row.TenantId, row.Id, IdentitySnapshotPurpose, row.Snapshot.Map())
 	if err != nil {
 		return snap, err
 	}

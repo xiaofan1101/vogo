@@ -16,7 +16,7 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/kms"
 )
 
 const (
@@ -56,14 +56,10 @@ func (s *Service) ConfigurationSecretTest(ctx context.Context, configurationID i
 		TestedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		TraceId:  traceIDFromContext(ctx),
 	}
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	tenantID := tenantIDFromContext(ctx)
 	var selected storedSecretSetting
 	selectedFound := false
-	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var configuration entity.AgentConfiguration
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID}).Scan(&configuration)); scanErr != nil {
@@ -101,7 +97,7 @@ func (s *Service) ConfigurationSecretTest(ctx context.Context, configurationID i
 		return result, err
 	}
 	result.Provider = selected.Provider
-	provider, testErr := testStoredSecret(ctx, keyringSecretCryptor(keyring), tenantID, configurationID, selected, agentsecret.DecryptKMS)
+	provider, testErr := testStoredSecret(ctx, tenantID, configurationID, selected, kms.Decrypt)
 	result.Provider = provider
 	if testErr == nil {
 		result.Success = true
@@ -114,13 +110,13 @@ func (s *Service) ConfigurationSecretTest(ctx context.Context, configurationID i
 	return result, nil
 }
 
-func testStoredSecret(ctx context.Context, cryptor secretCryptor, tenantID string, configurationID int64, item storedSecretSetting, decryptKMS kmsDecryptFunc) (string, error) {
+func testStoredSecret(ctx context.Context, tenantID string, configurationID int64, item storedSecretSetting, decryptKMS kmsDecryptFunc) (string, error) {
 	provider := strings.ToLower(strings.TrimSpace(item.Provider))
 	if provider == "plaintext" {
-		if item.ValueEnvelope == nil {
+		if item.ValueEnvelope == "" {
 			return provider, newStoredSecretTestError(secretTestCodeKMSDecryptionFailed, i18n.M("agent.secret_test_decrypt_failed"), fmt.Errorf("plaintext secret value envelope is missing"))
 		}
-		plaintext, err := cryptor.decrypt(tenantID, configurationID, secretValuePurpose(item.Key), *item.ValueEnvelope)
+		plaintext, err := decryptSecretValue(ctx, tenantID, configurationID, item)
 		if err != nil {
 			return provider, newStoredSecretTestError(secretTestCodeKMSDecryptionFailed, i18n.M("agent.secret_test_decrypt_failed"), err)
 		}
@@ -132,12 +128,12 @@ func testStoredSecret(ctx context.Context, cryptor secretCryptor, tenantID strin
 	if !supportedSecretTestProvider(provider) {
 		return provider, newStoredSecretTestError(secretTestCodeKMSProviderUnavailable, i18n.M("agent.secret_test_provider_unavailable"), fmt.Errorf("unsupported KMS provider %q", provider))
 	}
-	auth, err := decryptStoredAuthWithCryptor(cryptor, tenantID, configurationID, item)
+	auth, err := decryptStoredAuth(ctx, tenantID, configurationID, item)
 	if err != nil {
 		return provider, newStoredSecretTestError(secretTestCodeKMSAuthenticationFailed, i18n.M("agent.secret_test_auth_unusable"), err)
 	}
 	config := item.kmsConfig(auth)
-	if err = agentsecret.ValidateKMSConfig(config); err != nil {
+	if err = kms.ValidateTenantConfig(config); err != nil {
 		return provider, newStoredSecretTestError(secretTestCodeKMSAuthenticationFailed, i18n.M("agent.secret_test_auth_unusable"), err)
 	}
 	ciphertext, err := base64.StdEncoding.DecodeString(item.Ciphertext)

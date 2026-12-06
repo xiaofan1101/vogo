@@ -14,7 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/i18n"
 	"vogo/internal/security/clientip"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/memberoauth"
 )
 
@@ -49,7 +49,7 @@ var (
 	ErrTooFrequent = errors.New("password reset requested too frequently")
 	// ErrInvalidCode 表示验证码错误、已过期、已使用或已因输错过多作废。
 	ErrInvalidCode = errors.New("password reset code is invalid or expired")
-	// ErrUnavailable 表示 Redis 或密钥不可用，无法处理找回密码。
+	// ErrUnavailable 表示 Redis 或签名密钥不可用，无法处理找回密码。未配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
 	ErrUnavailable = errors.New("password reset is unavailable")
 )
 
@@ -64,6 +64,13 @@ type Subject struct {
 }
 
 const keyPrefix = "vogo:pwreset:"
+
+// 签名用途：Redis 键名里的账号摘要、验证码校验值、来源 IP 段计数键各用一把签名子密钥，互不通用。
+const (
+	subjectPurpose = "password_reset.subject"
+	codePurpose    = "password_reset.code"
+	ipPurpose      = "password_reset.ip"
+)
 
 // reserveScript 在冷却期内返回 0，超过计数窗口上限返回 -1，否则占用一次发送名额并返回 1。
 const reserveScript = `if redis.call('EXISTS',KEYS[1])==1 then return 0 end
@@ -113,34 +120,52 @@ func evalInt(ctx context.Context, script string, keys []string, args ...any) (in
 	return value.Int(), nil
 }
 
-// macKey 读取签发验证码 HMAC 用的服务端密钥。
-func macKey(ctx context.Context) ([]byte, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		g.Log().Errorf(ctx, "password reset key unavailable: %v", err)
-		return nil, ErrUnavailable
+// mac 用某个用途的签名子密钥算 HMAC。未配置加密主密钥时原样返回 envelope.ErrMasterKeyMissing，其余失败报 ErrUnavailable。
+func mac(ctx context.Context, purpose string, fields ...string) (string, error) {
+	value, err := envelope.MAC(ctx, purpose, fields...)
+	if err == nil || errors.Is(err, envelope.ErrMasterKeyMissing) {
+		return value, err
 	}
-	return key, nil
+	g.Log().Errorf(ctx, "password reset signing key unavailable purpose=%s: %v", purpose, err)
+	return "", ErrUnavailable
 }
 
-// subjectKey 用 HMAC 隐去 Redis 键名里的租户和账号，不同 realm 的键互不重合。
-func subjectKey(key []byte, kind string, subject Subject) string {
-	return keyPrefix + kind + ":" + memberoauth.MAC(key, "password-reset-subject", subject.Realm, subject.TenantID, subject.Account)
+// subjectDigest 用 HMAC 隐去 Redis 键名里的租户和账号，不同 realm 的摘要互不重合。
+func subjectDigest(ctx context.Context, subject Subject) (string, error) {
+	return mac(ctx, subjectPurpose, subject.Realm, subject.TenantID, subject.Account)
+}
+
+// subjectKey 是账号某类数据（code、cooldown、daily）在 Redis 里的键名。
+func subjectKey(digest, kind string) string {
+	return keyPrefix + kind + ":" + digest
 }
 
 // codeMAC 把验证码绑定到账号标识、目标和账号 ID：账号被删除后重建，旧验证码不能用于新账号；换了目标的验证码也不能通过。
-func codeMAC(key []byte, subject Subject, principalID int64, code string) string {
-	return memberoauth.MAC(key, "password-reset-code", subject.Realm, subject.TenantID, subject.Account, subject.Target, strconv.FormatInt(principalID, 10), code)
+func codeMAC(ctx context.Context, subject Subject, principalID int64, code string) (string, error) {
+	return mac(ctx, codePurpose, subject.Realm, subject.TenantID, subject.Account, subject.Target, strconv.FormatInt(principalID, 10), code)
+}
+
+// codeKeyAndMAC 返回账号验证码在 Redis 里的键名和提交的验证码的校验值。
+func codeKeyAndMAC(ctx context.Context, subject Subject, principalID int64, code string) (string, string, error) {
+	digest, err := subjectDigest(ctx, subject)
+	if err != nil {
+		return "", "", err
+	}
+	value, err := codeMAC(ctx, subject, principalID, code)
+	if err != nil {
+		return "", "", err
+	}
+	return subjectKey(digest, "code"), value, nil
 }
 
 // Reserve 占用一次发送名额：同一账号标识 ResendInterval 内只能发一次，DailyWindow 内最多 DailyLimit 次。
 // 名额按提交的账号标识计数，账号不存在时同样计数，调用方据此无法区分账号是否存在。
 func Reserve(ctx context.Context, subject Subject) error {
-	key, err := macKey(ctx)
+	digest, err := subjectDigest(ctx, subject)
 	if err != nil {
 		return err
 	}
-	result, err := evalInt(ctx, reserveScript, []string{subjectKey(key, "cooldown", subject), subjectKey(key, "daily", subject)},
+	result, err := evalInt(ctx, reserveScript, []string{subjectKey(digest, "cooldown"), subjectKey(digest, "daily")},
 		int(ResendInterval/time.Second), DailyLimit, int(DailyWindow/time.Second))
 	if err != nil {
 		return err
@@ -153,15 +178,15 @@ func Reserve(ctx context.Context, subject Subject) error {
 
 // Issue 为账号签发一个新的 6 位验证码并返回明文；旧验证码随之作废。明文只交给投递方，不得写日志。
 func Issue(ctx context.Context, subject Subject, principalID int64) (string, error) {
-	key, err := macKey(ctx)
-	if err != nil {
-		return "", err
-	}
 	code, err := memberoauth.OTP()
 	if err != nil {
 		return "", err
 	}
-	if _, err := evalInt(ctx, issueScript, []string{subjectKey(key, "code", subject)}, codeMAC(key, subject, principalID, code), int(CodeTTL/time.Second)); err != nil {
+	codeKey, codeValue, err := codeKeyAndMAC(ctx, subject, principalID, code)
+	if err != nil {
+		return "", err
+	}
+	if _, err := evalInt(ctx, issueScript, []string{codeKey}, codeValue, int(CodeTTL/time.Second)); err != nil {
 		return "", err
 	}
 	return code, nil
@@ -169,11 +194,11 @@ func Issue(ctx context.Context, subject Subject, principalID int64) (string, err
 
 // Verify 核对验证码但不消费。错误时累计输错次数，满 MaxAttempts 次验证码作废。
 func Verify(ctx context.Context, subject Subject, principalID int64, code string) error {
-	key, err := macKey(ctx)
+	codeKey, codeValue, err := codeKeyAndMAC(ctx, subject, principalID, code)
 	if err != nil {
 		return err
 	}
-	result, err := evalInt(ctx, verifyScript, []string{subjectKey(key, "code", subject)}, codeMAC(key, subject, principalID, code), MaxAttempts)
+	result, err := evalInt(ctx, verifyScript, []string{codeKey}, codeValue, MaxAttempts)
 	if err != nil {
 		return err
 	}
@@ -185,11 +210,11 @@ func Verify(ctx context.Context, subject Subject, principalID int64, code string
 
 // Consume 消费验证码：只有仍然有效且一致时才成功，之后同一验证码不能再用。
 func Consume(ctx context.Context, subject Subject, principalID int64, code string) error {
-	key, err := macKey(ctx)
+	codeKey, codeValue, err := codeKeyAndMAC(ctx, subject, principalID, code)
 	if err != nil {
 		return err
 	}
-	result, err := evalInt(ctx, consumeScript, []string{subjectKey(key, "code", subject)}, codeMAC(key, subject, principalID, code))
+	result, err := evalInt(ctx, consumeScript, []string{codeKey}, codeValue)
 	if err != nil {
 		return err
 	}
@@ -201,12 +226,11 @@ func Consume(ctx context.Context, subject Subject, principalID int64, code strin
 
 // LimitIP 按来源 IP 段限制找回密码请求，防止同一来源轮换账号批量发送或猜测验证码。
 func LimitIP(ctx context.Context, realm, action string, limit int, window time.Duration) error {
-	key, err := macKey(ctx)
+	digest, err := mac(ctx, ipPurpose, realm, action, clientip.Bucket(bizctx.ClientIP(ctx)))
 	if err != nil {
 		return err
 	}
-	bucket := keyPrefix + "ip:" + memberoauth.MAC(key, "password-reset-ip", realm, action, clientip.Bucket(bizctx.ClientIP(ctx)))
-	count, err := evalInt(ctx, ipLimitScript, []string{bucket}, int(window/time.Second))
+	count, err := evalInt(ctx, ipLimitScript, []string{keyPrefix + "ip:" + digest}, int(window/time.Second))
 	if err != nil {
 		return err
 	}

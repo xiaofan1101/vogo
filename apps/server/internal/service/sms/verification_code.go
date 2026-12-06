@@ -16,7 +16,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -79,7 +78,7 @@ func VerificationCodeSMSReady(ctx context.Context, tenant, templateCode string) 
 // SendVerificationCode 用租户短信渠道发送一条验证码短信。kind 是发送记录请求标识里的小写场景名。
 // 发送记录只保存打码后的内容和变量，验证码本身不落库、不写日志。
 func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone, code string) error {
-	key, err := jobpayload.Key(ctx)
+	phoneHash, err := HashSMSPhone(ctx, phone)
 	if err != nil {
 		return err
 	}
@@ -107,7 +106,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 			TemplateCode: config.template.Code, ProviderTemplateID: config.template.ProviderTemplateId, Signature: config.template.Signature,
 			Content: rendered, Variables: map[string]string{"code": code}, VariableOrder: SmsTemplateVariablesInOrder(config.template.Content)}
 		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: prepared.RequestID,
-			TemplateId: config.template.Id, TemplateCode: config.template.Code, PhoneMasked: MaskSMSPhone(phone), PhoneHash: HashSMSPhone(key, phone),
+			TemplateId: config.template.Id, TemplateCode: config.template.Code, PhoneMasked: MaskSMSPhone(phone), PhoneHash: phoneHash,
 			TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": redactedCode}), Provider: channel.Provider, Status: "sending"}).Insert())
 	})
 	if err != nil {

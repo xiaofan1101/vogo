@@ -10,7 +10,6 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -40,11 +39,11 @@ func newSmsSecurityFixture(t *testing.T) smsSecurityFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := jobpayload.Key(ctx)
+	phoneHash, err := HashSMSPhone(ctx, smsTestPhone)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return smsSecurityFixture{ctx: ctx, tenantID: tenantID, templateID: templateID, phoneHash: HashSMSPhone(key, smsTestPhone)}
+	return smsSecurityFixture{ctx: ctx, tenantID: tenantID, templateID: templateID, phoneHash: phoneHash}
 }
 
 // insertSendLogs 直接写入 count 条发给同一号码的发送记录。
@@ -96,13 +95,13 @@ func TestSmsRequestIDsOnlyReuseTheCallersOwnSendsPostgres(t *testing.T) {
 func TestSmsLogPhoneFilterMatchesTheMaskedNumberPostgres(t *testing.T) {
 	fx := newSmsSecurityFixture(t)
 	fx.insertSendLogs(t, 1, "first-phone-key-", 0)
-	key, err := jobpayload.Key(fx.ctx)
+	const sameMask = "13899998000"
+	sameMaskHash, err := HashSMSPhone(fx.ctx, sameMask)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const sameMask = "13899998000"
 	if _, err := g.DB().Exec(fx.ctx, `INSERT INTO shared.sms_send_log (id, tenant_id, request_id, template_id, template_code, phone_masked, phone_hash, variables, status)
-		VALUES ($1, $2, 'second-phone-key-0', $3, 'notice', $4, $5, '{}'::jsonb, 'sent')`, utility.GenID(), fx.tenantID, fx.templateID, MaskSMSPhone(sameMask), HashSMSPhone(key, sameMask)); err != nil {
+		VALUES ($1, $2, 'second-phone-key-0', $3, 'notice', $4, $5, '{}'::jsonb, 'sent')`, utility.GenID(), fx.tenantID, fx.templateID, MaskSMSPhone(sameMask), sameMaskHash); err != nil {
 		t.Fatal(err)
 	}
 	list, err := SMS().LogList(fx.ctx, &model.SmsLogListInput{Page: 1, PageSize: 10, Phone: smsTestPhone})

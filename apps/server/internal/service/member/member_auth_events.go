@@ -254,16 +254,12 @@ func memberEventURL(cfg memberoauth.Config, id int64, scope string) string {
 	return u.Scheme + "://" + u.Host + "/api/v1/member/oauth/events/" + cfg.Provider + "/" + strconv.FormatInt(id, 10) + "/" + url.PathEscape(scope)
 }
 
-func memberEventSubjectHash(cfg memberoauth.Config, subject string) (string, error) {
-	key, err := memberIdentityHashKey()
-	if err != nil {
-		return "", err
-	}
+func memberEventSubjectHash(ctx context.Context, cfg memberoauth.Config, subject string) (string, error) {
 	namespace := memberIdentityNamespace(cfg)
 	if cfg.Provider == "apple" {
 		namespace = cfg.TeamID + ":" + cfg.PrimaryAppID
 	}
-	return memberoauth.MAC(key, "upstream-event", cfg.Provider, namespace, subject), nil
+	return memberMAC(ctx, memberUpstreamEventPurpose, cfg.Provider, namespace, subject)
 }
 func memberStoreEventWatermarkTx(ctx context.Context, tx gdb.TX, tenant string, cfg memberoauth.Config, event memberUpstreamEvent) error {
 	var providers []entity.TenantMemberOauthProvider
@@ -288,7 +284,7 @@ func memberStoreEventWatermarkTx(ctx context.Context, tx gdb.TX, tenant string, 
 	if !relevant {
 		return nil
 	}
-	hash, err := memberEventSubjectHash(cfg, event.Subject)
+	hash, err := memberEventSubjectHash(ctx, cfg, event.Subject)
 	if err != nil {
 		return err
 	}
@@ -312,7 +308,7 @@ func memberCheckEventWatermarkTx(ctx context.Context, tx gdb.TX, f entity.Tenant
 	if cfg.Provider != "apple" && cfg.Provider != "alipay" {
 		return nil
 	}
-	hash, err := memberEventSubjectHash(cfg, subject)
+	hash, err := memberEventSubjectHash(ctx, cfg, subject)
 	if err != nil {
 		return err
 	}

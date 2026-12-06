@@ -22,9 +22,6 @@ var deployDir = filepath.Join("..", "..", "..", "..", "deploy")
 // deployConfigTemplates 是两套部署方案的配置模板：Docker Compose（密钥来自 .env）与物理机 systemd（密钥来自 vogo.env）。
 var deployConfigTemplates = []string{"config.example.yaml", filepath.Join("systemd", "config.example.yaml")}
 
-// standaloneSecretEnvs 是不经 configenv 绑定、由各模块直接读取的必填密钥环境变量。
-var standaloneSecretEnvs = []string{"VOGO_JOB_CENTER_AES_KEY", "VOGO_AGENT_MANAGER_AES_KEY", "VOGO_ACCOUNT_MFA_AES_KEY", "VOGO_MEMBER_IDENTITY_HASH_KEY"}
-
 func readDeployFile(t *testing.T, name string) []byte {
 	t.Helper()
 	content, err := os.ReadFile(filepath.Join(deployDir, name))
@@ -96,7 +93,7 @@ func TestDeployConfigTemplateHasNoRemovedKeys(t *testing.T) {
 
 // 模板不能带任何密钥；同源部署不需要跨域白名单，可信代理由 compose 或 systemd 的环境变量注入。
 func TestDeployConfigTemplateHoldsNoSecrets(t *testing.T) {
-	keys := []string{"jobCenter.configAesKey", "agentManager.encryption.aesKey", "accountMfa.aesKey"}
+	var keys []string
 	for _, binding := range configenv.SecretBindings() {
 		keys = append(keys, binding.Key)
 	}
@@ -109,7 +106,7 @@ func TestDeployConfigTemplateHoldsNoSecrets(t *testing.T) {
 				t.Errorf("deploy/%s 的 %s 必须留空，由环境变量注入", name, key)
 			}
 		}
-		for _, key := range []string{"server.cors.allowedOrigins", "server.trustedProxyCidrs", "jobCenter.configAesPreviousKeys", "agentManager.encryption.previousKeys", "accountMfa.aesPreviousKeys"} {
+		for _, key := range []string{"server.cors.allowedOrigins", "server.trustedProxyCidrs"} {
 			if !template.Get(key).IsEmpty() {
 				t.Errorf("deploy/%s 的 %s 必须为空", name, key)
 			}
@@ -123,7 +120,7 @@ func TestDeployFilesInjectEverySecret(t *testing.T) {
 	envExample := string(readDeployFile(t, ".env.example"))
 	systemdEnvExample := string(readDeployFile(t, filepath.Join("systemd", "vogo.env.example")))
 	compose := string(readDeployFile(t, "docker-compose.yml"))
-	names := append([]string(nil), standaloneSecretEnvs...)
+	var names []string
 	for _, binding := range configenv.SecretBindings() {
 		names = append(names, binding.Env)
 	}
@@ -140,18 +137,11 @@ func TestDeployFilesInjectEverySecret(t *testing.T) {
 	}
 }
 
-// 按部署手册：模板 + .env 注入的随机密钥，必须通过支付、配置中心密钥和跨域白名单的生产启动检查。
+// 按部署手册：模板 + .env 注入的随机密钥，必须通过跨域白名单等生产启动检查。
 func TestDeployConfigTemplatePassesProductionChecks(t *testing.T) {
-	environment := map[string]string{
-		"VOGO_PAYMENT_CONFIG_AES_KEY": "0123456789abcdef0123456789abcdef",
-		"VOGO_CONFIG_CENTER_AES_KEY":  "fedcba9876543210fedcba9876543210",
-	}
+	environment := map[string]string{}
 	previous := g.Cfg().GetAdapter()
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
-	// 二次验证密钥不经 configenv 绑定，由模块直接读取环境变量。
-	t.Setenv("VOGO_ACCOUNT_MFA_AES_KEY", "00112233445566778899aabbccddeeff")
-	t.Setenv("VOGO_ACCOUNT_MFA_AES_KEY_ID", "")
-	t.Setenv("VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS", "")
 	for _, name := range deployConfigTemplates {
 		base, err := gcfg.NewAdapterContent(string(readDeployFile(t, name)))
 		if err != nil {

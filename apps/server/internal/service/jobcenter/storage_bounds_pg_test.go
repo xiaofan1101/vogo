@@ -49,7 +49,6 @@ func setJobBlockStrategyTx(ctx context.Context, tx gdb.TX, jobID int64, strategy
 
 // 修复前取消、重试的原因没有长度上限，会原样写进执行、全部未结束的分片和尝试以及重试的触发参数。
 func TestExecutionActionsRejectOversizedReasonPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -93,7 +92,6 @@ func TestExecutionActionsRejectOversizedReasonPostgres(t *testing.T) {
 
 // 修复前执行列表和详情原样返回执行、分片和尝试的错误文本，长错误按页、按分片被成倍放大。
 func TestExecutionListAndDetailTruncateErrorTextPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -153,7 +151,6 @@ func TestExecutionListAndDetailTruncateErrorTextPostgres(t *testing.T) {
 
 // 修复前 discard_later 跳过和 cover_early 覆盖产生的执行不计配额：活动执行数始终很低，每次触发都照样写入一条执行。
 func TestTriggerRateQuotaCountsSkippedAndCoveredExecutionsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -211,7 +208,6 @@ func TestTriggerRateQuotaCountsSkippedAndCoveredExecutionsPostgres(t *testing.T)
 
 // 修复前分片总量只按未结束分片计：大分片执行结束得快时，每分钟可以无限新建分片。
 func TestTriggerRateQuotaBoundsShardsPerWindowPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -244,7 +240,6 @@ func TestTriggerRateQuotaBoundsShardsPerWindowPostgres(t *testing.T) {
 
 // 修复前日志接口按条数分页，一页最多 1000 块、每块 64 KiB，单次响应可达 64 MiB。
 func TestExecutionLogsPageIsBoundedByBytesPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

@@ -16,7 +16,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/memberoauth"
 	smsservice "vogo/internal/service/sms"
 	systemservice "vogo/internal/service/system"
@@ -99,12 +98,14 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 	}
 	fx.member.Phone = contactPhone
 	// 登录手机号：一个当前使用，一个换绑前的旧号（身份已解绑，号码密文还在）。
-	lookupKey, err := memberIdentityHashKey()
+	phone, oldPhone := memberResetPhone(), memberResetPhone()
+	if fx.phoneHash, err = memberPhoneHash(ctx, tenant, phone); err != nil {
+		return fx, err
+	}
+	oldPhoneHash, err := memberPhoneHash(ctx, tenant, oldPhone)
 	if err != nil {
 		return fx, err
 	}
-	phone, oldPhone := memberResetPhone(), memberResetPhone()
-	fx.phoneHash = memberPhoneHash(lookupKey, tenant, phone)
 	activeID, oldID := utility.GenID(), utility.GenID()
 	activeCipher, err := memberSeal(ctx, tenant, activeID, "login-phone", phone)
 	if err != nil {
@@ -116,7 +117,7 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 	}
 	for _, row := range []do.TenantMemberPhoneIdentity{
 		{Id: activeID, TenantId: tenant, MemberId: member.Id, PhoneCipher: activeCipher, PhoneHash: fx.phoneHash, HashKeyVersion: "test", PhoneMasked: "+86***1111", Status: "active", VerifiedAt: gtime.Now()},
-		{Id: oldID, TenantId: tenant, MemberId: member.Id, PhoneCipher: oldCipher, PhoneHash: memberPhoneHash(lookupKey, tenant, oldPhone), HashKeyVersion: "test", PhoneMasked: "+86***2222", Status: "unlinked", VerifiedAt: gtime.Now()},
+		{Id: oldID, TenantId: tenant, MemberId: member.Id, PhoneCipher: oldCipher, PhoneHash: oldPhoneHash, HashKeyVersion: "test", PhoneMasked: "+86***2222", Status: "unlinked", VerifiedAt: gtime.Now()},
 	} {
 		if _, err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(row).Insert(); err != nil {
 			return fx, err
@@ -147,9 +148,13 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 		return fx, err
 	}
 	// 短信发送记录：发到登录手机号的、发到旧号国内写法的、会员短信验证发出的（号码不同）、发给别人的。
-	smsKey, err := jobpayload.Key(ctx)
-	if err != nil {
-		return fx, err
+	smsHashes := make([]string, 0, 3)
+	for _, target := range []string{phone, strings.TrimPrefix(oldPhone, "+86"), "+8613700002222"} {
+		hash, err := smsservice.HashSMSPhone(ctx, target)
+		if err != nil {
+			return fx, err
+		}
+		smsHashes = append(smsHashes, hash)
 	}
 	smsLog := func(phoneHash string) (int64, error) {
 		id := utility.GenID()
@@ -158,10 +163,10 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 		return id, err
 	}
 	for target, hash := range map[*int64]string{
-		&fx.toMemberPhone: smsservice.HashSMSPhone(smsKey, phone),
-		&fx.toOldPhone:    smsservice.HashSMSPhone(smsKey, strings.TrimPrefix(oldPhone, "+86")),
+		&fx.toMemberPhone: smsHashes[0],
+		&fx.toOldPhone:    smsHashes[1],
 		&fx.fromChallenge: "challenge-phone-hash",
-		&fx.toOther:       smsservice.HashSMSPhone(smsKey, "+8613700002222"),
+		&fx.toOther:       smsHashes[2],
 	} {
 		if *target, err = smsLog(hash); err != nil {
 			return fx, err

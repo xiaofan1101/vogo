@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
@@ -81,16 +81,16 @@ func loadTaskConfigurationTx(
 }
 
 // definitionSnapshot 复制执行需要的任务定义字段，写进每次执行。只在任务详情展示的描述不进入快照。
-func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, effectiveRoute string) (map[string]any, error) {
+func definitionSnapshot(ctx context.Context, tenantID string, job entity.JobDefinition, effectiveRoute string) (map[string]any, error) {
 	handlerParams := map[string]any{}
 	if job.HandlerParams != nil {
 		var err error
-		handlerParams, _, err = jobpayload.DecryptJSONObject(key, tenantID, job.Id, jobpayload.PurposeJobHandlerParams, job.HandlerParams.Map())
+		handlerParams, err = envelope.DecryptJSONObject(ctx, tenantID, job.Id, PurposeJobHandlerParams, job.HandlerParams.Map())
 		if err != nil {
 			return nil, err
 		}
 	}
-	encryptedHandlerParams, err := jobpayload.EncryptJSONObject(key, tenantID, job.Id, jobpayload.PurposeExecutionHandlerParams, handlerParams)
+	encryptedHandlerParams, err := envelope.EncryptJSONObject(ctx, tenantID, job.Id, PurposeExecutionHandlerParams, handlerParams)
 	if err != nil {
 		return nil, err
 	}
@@ -309,15 +309,11 @@ func (s *Service) triggerJobTx(
 	}
 	output.ExecutionId = utility.GenID()
 	now := gtime.Now()
-	key, err := jobpayload.Key(ctx)
+	snapshot, err := definitionSnapshot(ctx, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))
 	if err != nil {
 		return nil, err
 	}
-	snapshot, err := definitionSnapshot(key, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))
-	if err != nil {
-		return nil, err
-	}
-	encryptedTriggerParams, err := jobpayload.EncryptJSONObject(key, tenantId, job.Id, jobpayload.PurposeTriggerParams, normalizedJSONObject(params))
+	encryptedTriggerParams, err := envelope.EncryptJSONObject(ctx, tenantId, job.Id, PurposeTriggerParams, normalizedJSONObject(params))
 	if err != nil {
 		return nil, err
 	}

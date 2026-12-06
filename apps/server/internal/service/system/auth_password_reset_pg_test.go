@@ -58,7 +58,6 @@ func passwordResetTestContext(t *testing.T) context.Context {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("r", 32))
 	skipPasswordResetCaptcha(t)
 	id := utility.GenID()
 	return bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, (id/250)%250), TraceID: "pwreset-test"})

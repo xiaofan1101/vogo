@@ -24,7 +24,6 @@ import (
 	"github.com/gorilla/websocket"
 
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/agentsecret"
 )
 
 type fakeProvider struct{}
@@ -60,7 +59,6 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV1(t *testing.T
 	t.Setenv("VOGO_AGENT_MANAGER_CLIENT_CA_FILE", files.caCert)
 
 	service := New()
-	service.encryptionMigrator = func(context.Context, agentsecret.Keyring) error { return nil }
 	service.certificateVerifier = func(context.Context, agentmodel.Identity, *x509.Certificate) error { return nil }
 	service.certificateStateVerifier = func(context.Context, agentmodel.Identity) error { return nil }
 	if err := service.RegisterProvider(fakeProvider{}); err != nil {

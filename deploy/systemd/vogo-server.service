@@ -1,11 +1,12 @@
 # Vogo Server（物理机 systemd 部署）。安装步骤见 deploy/README.md「物理机部署」。
 #
-# 目录约定（改动时同步改 config.yaml 和本文件的 ReadWritePaths）：
+# 目录约定（改动时同步改本文件的 ReadWritePaths）：
 #   /opt/vogo/vogo-server         程序（属主 root，vogo 用户只读）
 #   /etc/vogo/config.yaml         配置（root:vogo 640，模板 deploy/systemd/config.example.yaml）
 #   /etc/vogo/vogo.env            密钥环境变量（root 600，由 systemd 读取后注入，vogo 用户读不到文件本身）
-#   /var/lib/vogo                 工作目录；resource/upload 为本地上传文件，tenant-backups 为租户备份
-#   /var/log/vogo                 日志文件（LogsDirectory= 创建，按 config.yaml 的 logger 轮转）
+#   /var/lib/vogo                 工作目录（只读的前端资源等）
+#   /data/vogo                    数据目录（vogo:vogo 700）：logs/ 日志、upload/ 附件、backups/ 租户备份、
+#                                 master-keys/ 本地主密钥、log-forward/、tmp/；服务启动时自己建子目录
 #
 # 安装：
 #   install -m 644 vogo-server.service /etc/systemd/system/
@@ -43,15 +44,14 @@ TimeoutStopSec=30s
 LimitNOFILE=65536
 UMask=0027
 
-# 日志目录：/var/log/vogo，属于 vogo 用户。
-LogsDirectory=vogo
-LogsDirectoryMode=0750
+# 日志写在数据目录的 /data/vogo/logs/。GoFrame 配置里用 logger.path 另外指定日志目录时，
+# 要把那个目录也加进下面的 ReadWritePaths。
 
 # ===== 加固 =====
 NoNewPrivileges=yes
-# 整个文件系统只读，只放行上传、租户备份和日志三个目录（必须事先存在，见 README.md）。
+# 整个文件系统只读，只放行数据目录 /data/vogo（必须事先存在，见 README.md）。
 ProtectSystem=strict
-ReadWritePaths=/var/lib/vogo/resource/upload /var/lib/vogo/tenant-backups /var/log/vogo
+ReadWritePaths=/data/vogo
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

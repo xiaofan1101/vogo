@@ -12,13 +12,34 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
 )
 
-const testStorageSecretKey = "0123456789abcdef0123456789abcdef"
+// newUploadTestDir 在数据目录的 upload/ 下建一个空子目录，返回本地存储配置里要填的相对路径和它的绝对路径。
+func newUploadTestDir(t *testing.T) (string, string) {
+	t.Helper()
+	uploadRoot, err := datadir.Ensure(datadir.Upload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(uploadRoot, "storage-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return filepath.Base(dir), dir
+}
+
+// uploadTestDir 和 newUploadTestDir 一样，只返回相对路径。
+func uploadTestDir(t *testing.T) string {
+	t.Helper()
+	rel, _ := newUploadTestDir(t)
+	return rel
+}
 
 func storageItem(items []model.StorageConfigItem, id int64) (model.StorageConfigItem, bool) {
 	for _, item := range items {
@@ -30,7 +51,6 @@ func storageItem(items []model.StorageConfigItem, id int64) (model.StorageConfig
 }
 
 func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		input := model.StorageConfigEditInput{Name: "测试 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "files", Region: "us-east-1", AccessKey: "AK", SecretKey: "SK", Status: 1}
 		id, err := StorageConfig().Edit(ctx, input)
@@ -66,7 +86,7 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		}
 
 		// 设为默认要先通过连通性测试，这里用本地临时目录代替无法访问的 S3。
-		local, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "本地默认", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		local, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "本地默认", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
@@ -106,10 +126,9 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 }
 
 func TestStorageConfigConnectivityForLocalDirectoryPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		root := t.TempDir()
-		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "临时目录", Driver: "local", LocalPath: root, Status: 1})
+		rel, root := newUploadTestDir(t)
+		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "临时目录", Driver: "local", LocalPath: rel, Status: 1})
 		if err != nil {
 			return err
 		}
@@ -134,7 +153,7 @@ func TestStorageConfigConnectivityForLocalDirectoryPostgres(t *testing.T) {
 		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 			return err
 		}
-		broken, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "坏目录", Driver: "local", LocalPath: file, Status: 1})
+		broken, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "坏目录", Driver: "local", LocalPath: filepath.Join(rel, "not-a-dir"), Status: 1})
 		if err != nil {
 			return err
 		}
@@ -146,7 +165,6 @@ func TestStorageConfigConnectivityForLocalDirectoryPostgres(t *testing.T) {
 }
 
 func TestAttachmentsUseTheirRecordedStorageConfigPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		root := t.TempDir()
 		driver, err := attachmentDriverFor(storageConfig{Id: 77, Driver: "local", LocalPath: root})
@@ -188,9 +206,8 @@ func TestAttachmentsUseTheirRecordedStorageConfigPostgres(t *testing.T) {
 
 // 上传先写文件、后记录配置已被使用；这期间配置被改位置或删除，这次上传必须失败，由补偿队列清理已写入的文件。
 func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "上传中", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "上传中", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
@@ -198,7 +215,7 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		if _, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: id, Name: "上传中", Driver: "local", LocalPath: t.TempDir(), Status: 1}); err != nil {
+		if _, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: id, Name: "上传中", Driver: "local", LocalPath: uploadTestDir(t), Status: 1}); err != nil {
 			return err
 		}
 		if err := markStorageConfigInUseTx(ctx, tx, snapshot); err == nil {
@@ -212,7 +229,7 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 			return err
 		}
 
-		removed, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "将删除", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		removed, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "将删除", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}
@@ -242,14 +259,14 @@ func TestStorageConfigChangesLockTheConfigRow(t *testing.T) {
 
 // 默认配置决定所有租户的新上传，不能把连不通的配置设为默认，也不能把默认配置改成连不通的设置。
 func TestDefaultStorageMustPassConnectivityPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", testStorageSecretKey)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		before, err := defaultStorageConfig(ctx)
 		if err != nil {
 			return err
 		}
-		notADir := filepath.Join(t.TempDir(), "file")
-		if err := os.WriteFile(notADir, []byte("x"), 0o600); err != nil {
+		dirRel, dirAbs := newUploadTestDir(t)
+		notADir := filepath.Join(dirRel, "file")
+		if err := os.WriteFile(filepath.Join(dirAbs, "file"), []byte("x"), 0o600); err != nil {
 			return err
 		}
 		broken, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "坏目录", Driver: "local", LocalPath: notADir, Status: 1})
@@ -263,7 +280,7 @@ func TestDefaultStorageMustPassConnectivityPostgres(t *testing.T) {
 			return fmt.Errorf("the default must stay unchanged, got %+v %v", current, err)
 		}
 
-		good, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "好目录", Driver: "local", LocalPath: t.TempDir(), Status: 1})
+		good, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "好目录", Driver: "local", LocalPath: uploadTestDir(t), Status: 1})
 		if err != nil {
 			return err
 		}

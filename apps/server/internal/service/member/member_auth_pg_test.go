@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/memberoauth"
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
@@ -32,8 +31,6 @@ import (
 
 func memberAuthTestEnvironment(t *testing.T) {
 	t.Helper()
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("t", 32))
-	t.Setenv("VOGO_MEMBER_IDENTITY_HASH_KEY", strings.Repeat("h", 32))
 	t.Setenv("VOGO_MEMBER_LOGIN_ORIGIN", "https://login.member-test.invalid")
 	t.Setenv("VOGO_MEMBER_DEV_HOSTS", `{"localhost:5178":"default"}`)
 }
@@ -198,19 +195,26 @@ func TestMemberSMSFailedAttemptsCommitAndReplayFailsPostgres(t *testing.T) {
 		if err := saveMemberSMSConfigTx(ctx, tx, "default", sms); err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
+		phoneHash, err := memberPhoneHash(ctx, "default", "+8613800001234")
 		if err != nil {
 			return err
 		}
-		lookup, _ := memberIdentityHashKey()
+		keyVersion, err := memberPhoneKeyVersion(ctx)
+		if err != nil {
+			return err
+		}
 		verifier, _ := memberoauth.Random()
 		id := utility.GenID()
-		c := entity.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: memberPhoneHash(lookup, "default", "+8613800001234"), KeyVersion: memberoauth.Hash(string(lookup)), Purpose: "login", Generation: 1, ExpiresAt: memberSafeExpiry(time.Now(), 300)}
+		c := entity.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: phoneHash, KeyVersion: keyVersion, Purpose: "login", Generation: 1, ExpiresAt: memberSafeExpiry(time.Now(), 300)}
 		cipher, err := memberSeal(ctx, "default", id, "sms-phone", memberSMSPrivate{Phone: "+8613800001234"})
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: c.PhoneHash, KeyVersion: c.KeyVersion, PhoneCipher: cipher, Purpose: "login", Generation: 1, CodeMac: memberSMSMAC(key, c, "123456"), BrowserChallenge: memberoauth.Hash(verifier), ConfigVersion: 1, RequestId: fmt.Sprint(id), SendLogId: 1, DeliveryStatus: "sent", ExpiresAt: c.ExpiresAt}).Insert()); err != nil {
+		codeMAC, err := memberSMSMAC(ctx, c, "123456")
+		if err != nil {
+			return err
+		}
+		if err = dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: c.PhoneHash, KeyVersion: c.KeyVersion, PhoneCipher: cipher, Purpose: "login", Generation: 1, CodeMac: codeMAC, BrowserChallenge: memberoauth.Hash(verifier), ConfigVersion: 1, RequestId: fmt.Sprint(id), SendLogId: 1, DeliveryStatus: "sent", ExpiresAt: c.ExpiresAt}).Insert()); err != nil {
 			return err
 		}
 		for i := 1; i <= 5; i++ {
@@ -349,10 +353,6 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: challenge.Id, Verifier: verifier, Code: code}); err == nil {
 			t.Fatal("valid code was accepted twice")
 		}
-		// Envelope rotation must not change the durable phone lookup namespace.
-		t.Setenv("VOGO_JOB_CENTER_AES_PREVIOUS_KEYS", `{"v1":"`+strings.Repeat("t", 32)+`"}`)
-		t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "rotated")
-		t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("r", 32))
 		docs, err := systemconfig.Config().LegalDocumentsForTenantTx(ctx, tx, "default")
 		if err != nil {
 			return err

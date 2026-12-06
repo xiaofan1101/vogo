@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -27,6 +28,10 @@ const (
 	storageSecretTenant        = "platform"
 	defaultStorageRegion       = "us-east-1"
 )
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "public.sys_storage_config", Column: "secret_cipher", Platform: true})
+}
 
 // storageConfig 是一套存储配置；SecretKey 为解密后的值，只在服务端使用。
 type storageConfig struct {
@@ -98,11 +103,7 @@ func decodeStorageConfig(ctx context.Context, row storageConfigRow) (storageConf
 	if row.SecretCipher == "" {
 		return config, nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return storageConfig{}, err
-	}
-	secret, _, err := jobpayload.DecryptText(key, storageSecretTenant, row.Id, storageSecretPurpose, row.SecretCipher)
+	secret, err := envelope.DecryptText(ctx, storageSecretTenant, row.Id, storageSecretPurpose, row.SecretCipher)
 	if err != nil {
 		return storageConfig{}, err
 	}
@@ -352,11 +353,7 @@ func encryptStorageSecret(ctx context.Context, id int64, secret string) (string,
 	if secret == "" {
 		return "", nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return "", err
-	}
-	return jobpayload.EncryptText(key, storageSecretTenant, id, storageSecretPurpose, secret)
+	return envelope.EncryptText(ctx, storageSecretTenant, id, storageSecretPurpose, secret)
 }
 
 func normalizeStorageConfigInput(in model.StorageConfigEditInput) model.StorageConfigEditInput {
@@ -386,6 +383,10 @@ func validateStorageConfigInput(in model.StorageConfigEditInput) error {
 	case "local":
 		if in.LocalPath == "" {
 			return inputerror.Invalid("storage.local_path_missing")
+		}
+		// 本地存储只能放在数据目录的 upload/ 下：填相对它的子目录，不能是绝对路径或用 .. 跳出去。
+		if !filepath.IsLocal(in.LocalPath) {
+			return inputerror.Invalid("storage.local_path_outside_data_dir")
 		}
 		return nil
 	case "s3", "minio", "oss":

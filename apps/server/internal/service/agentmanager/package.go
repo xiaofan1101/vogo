@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -25,7 +24,7 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/envelope"
 )
 
 const maxAgentTemplateBytes = 512 * 1024 * 1024
@@ -181,12 +180,8 @@ func (s *Service) ConfigurationPackageReadiness(ctx context.Context, configurati
 
 func (s *Service) loadAgentPackageReadinessState(ctx context.Context, tenantID string, configurationID int64) (agentPackageReadinessState, error) {
 	state := agentPackageReadinessState{}
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return state, err
-	}
 	var authority entity.AgentCertificateAuthority
-	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var configuration entity.AgentConfiguration
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID}).Scan(&configuration)); scanErr != nil {
@@ -229,69 +224,50 @@ func (s *Service) loadAgentPackageReadinessState(ctx context.Context, tenantID s
 	if err != nil || !state.AuthorityConfigured {
 		return state, err
 	}
-	return s.validateAgentPackageAuthority(ctx, tenantID, configurationID, keyring, state, authority)
+	return validateAgentPackageAuthority(ctx, tenantID, configurationID, state, authority), nil
 }
 
-func (s *Service) validateAgentPackageAuthority(
+func validateAgentPackageAuthority(
 	ctx context.Context,
 	tenantID string,
 	configurationID int64,
-	keyring agentsecret.Keyring,
 	state agentPackageReadinessState,
 	authority entity.AgentCertificateAuthority,
-) (agentPackageReadinessState, error) {
+) agentPackageReadinessState {
 	if authority.Id == 0 || authority.Status != "enabled" || authority.NotBefore == nil || authority.NotAfter == nil ||
 		authority.NotBefore.After(gtime.Now()) || !authority.NotAfter.After(gtime.Now()) {
-		return state, nil
+		return state
 	}
 	certificate, _, parseErr := parseCACertificate(authority.CertificatePem)
 	if parseErr != nil {
 		g.Log().Errorf(ctx, "解析 Agent CA 证书失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
-		return state, nil
+		return state
 	}
 	state.AuthorityAvailable = true
 	if authority.PrivateKeyCiphertext == nil || strings.TrimSpace(authority.PrivateKeyCiphertext.String()) == "" {
-		return state, nil
+		return state
 	}
-	envelope, parseErr := decodeSecretEnvelope(authority.PrivateKeyCiphertext)
+	sealed, parseErr := caPrivateKeyEnvelope(authority.PrivateKeyCiphertext)
 	if parseErr != nil {
 		g.Log().Errorf(ctx, "解析 Agent CA 私钥密文失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
-		return state, nil
+		return state
 	}
-	plaintext, needsRotation, decryptErr := agentsecret.DecryptWithKeyring(keyring, tenantID, authority.Id, agentsecret.PurposeCAPrivateKey, envelope)
+	plaintext, decryptErr := envelope.Decrypt(ctx, sealed, caPrivateKeyBinding(tenantID, authority.Id))
 	if decryptErr != nil {
 		g.Log().Errorf(ctx, "解密 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(decryptErr))
-		return state, nil
+		return state
 	}
 	defer clear(plaintext)
-	if needsRotation {
-		rotated, encryptErr := agentsecret.EncryptWithKeyring(keyring, tenantID, authority.Id, agentsecret.PurposeCAPrivateKey, plaintext)
-		if encryptErr != nil {
-			return state, encryptErr
-		}
-		if err := s.rotateAgentPackageAuthorityKey(ctx, tenantID, authority.Id, rotated); err != nil {
-			return state, err
-		}
-	}
 	signer, parseErr := parsePrivateKey(string(plaintext))
 	if parseErr != nil || !publicKeysEqual(certificate.PublicKey, signer.Public()) {
 		if parseErr == nil {
 			parseErr = fmt.Errorf("Agent CA private key does not match certificate")
 		}
 		g.Log().Errorf(ctx, "校验 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
-		return state, nil
+		return state
 	}
 	state.PrivateKeyAvailable = true
-	return state, nil
-}
-
-func (s *Service) rotateAgentPackageAuthorityKey(ctx context.Context, tenantID string, authorityID int64, rotated agentsecret.Envelope) error {
-	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: tenantID}).
-			Data(do.AgentCertificateAuthority{PrivateKeyCiphertext: gjson.New(rotated)}).Update()
-		return err
-	})
+	return state
 }
 
 func buildAgentPackageReadiness(ctx context.Context, state agentPackageReadinessState, version string) *agentmodel.ConfigurationPackageReadinessOutput {

@@ -147,10 +147,6 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 	if err != nil {
 		return nil, err
 	}
-	keyring, err := systemservice.MfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var member entity.TenantMember
 	codeFailed := false
 	err = withMemberAuthTenant(ctx, pending.Tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -167,7 +163,7 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 		if !systemservice.SessionVersionsMatch(version, pending.Version) {
 			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
-		data, _, ok, err := systemservice.MatchMfaCode(ctx, keyring, memberMfaSubject(member), in.Code, true)
+		data, _, ok, err := systemservice.MatchMfaCode(ctx, memberMfaSubject(member), in.Code, true)
 		if err != nil {
 			return err
 		}

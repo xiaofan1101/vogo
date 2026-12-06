@@ -68,7 +68,7 @@ func TestAgentHandlerNameIsDerivedOnlyAtTheWireBoundary(t *testing.T) {
 func TestTriggerParamsRemainAuditOnly(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
 	if !strings.Contains(execution, "TriggerParams: gjson.New(encryptedTriggerParams)") ||
-		!strings.Contains(execution, "jobpayload.PurposeTriggerParams") {
+		!strings.Contains(execution, "envelope.EncryptJSONObject(ctx, tenantId, job.Id, PurposeTriggerParams") {
 		t.Fatal("trigger params must remain encrypted at rest for execution audit")
 	}
 	agent := readJobCenterServiceSource(t, "agent.go")
@@ -458,7 +458,7 @@ func TestBroadcastPlansOneShardForEveryOnlineCapableAgent(t *testing.T) {
 func TestResolvedRouteStrategyIsSnapshottedAndDynamicRetriesReplan(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
 	for _, expected := range []string{
-		`definitionSnapshot(key, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))`,
+		`definitionSnapshot(ctx, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))`,
 		`"routeStrategy": effectiveRoute`,
 	} {
 		if !strings.Contains(execution, expected) {
@@ -613,8 +613,8 @@ func TestExpectedClientFailuresDoNotUseUncodedErrors(t *testing.T) {
 func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	for _, expected := range []string{
-		`jobpayload.EncryptJSONObject(key, tenantId, input.Id, jobpayload.PurposeJobHandlerParams, input.HandlerParams)`,
-		`jobpayload.DecryptJSONObject(key, tenantId, row.Id, jobpayload.PurposeJobHandlerParams, row.HandlerParams.Map())`,
+		`envelope.EncryptJSONObject(ctx, tenantId, input.Id, PurposeJobHandlerParams, input.HandlerParams)`,
+		`envelope.DecryptJSONObject(ctx, tenantId, row.Id, PurposeJobHandlerParams, row.HandlerParams.Map())`,
 	} {
 		if !strings.Contains(job, expected) {
 			t.Fatalf("job handler payload encryption boundary missing %q", expected)
@@ -622,8 +622,8 @@ func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testi
 	}
 	execution := readJobCenterServiceSource(t, "execution.go")
 	for _, expected := range []string{
-		`jobpayload.PurposeExecutionHandlerParams`,
-		`jobpayload.PurposeTriggerParams`,
+		`PurposeExecutionHandlerParams`,
+		`PurposeTriggerParams`,
 		`DefinitionSnapshot: gjson.New(snapshot)`,
 		`TriggerParams: gjson.New(encryptedTriggerParams)`,
 	} {
@@ -632,28 +632,12 @@ func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testi
 		}
 	}
 	agent := readJobCenterServiceSource(t, "agent.go")
-	if !strings.Contains(agent, `jobpayload.DecryptJSONObject(key, identity.TenantId, row.JobId, jobpayload.PurposeExecutionHandlerParams`) {
+	if !strings.Contains(agent, `envelope.DecryptJSONObject(ctx, identity.TenantId, row.JobId, PurposeExecutionHandlerParams`) {
 		t.Fatal("Agent assignment must transparently decrypt the immutable handler payload")
 	}
 	detail := readJobCenterServiceSource(t, "admin_execution.go")
-	if !strings.Contains(detail, "jobpayload.DecryptJSONObject(key, tenantIdFromContext(ctx), item.JobId, jobpayload.PurposeTriggerParams") {
+	if !strings.Contains(detail, "envelope.DecryptJSONObject(ctx, tenantIdFromContext(ctx), item.JobId, PurposeTriggerParams") {
 		t.Fatal("execution detail must transparently decrypt trigger audit params")
-	}
-	startup := readJobCenterServiceSource(t, "scheduler.go")
-	migration := readJobCenterServiceSource(t, "encryption_migration.go")
-	if !strings.Contains(startup, "s.rotateEncryptedPayloads(ctx, key)") ||
-		!strings.Contains(migration, "func (s *Service) rotateEncryptedPayloads") ||
-		strings.Contains(migration, "backfill") {
-		t.Fatal("startup must only rotate already encrypted payloads")
-	}
-}
-
-func TestStartupPayloadMigrationDoesNotRunSchemaDDL(t *testing.T) {
-	migration := readJobCenterServiceSource(t, "encryption_migration.go")
-	for _, forbidden := range []string{"DROP INDEX", "CREATE UNIQUE INDEX"} {
-		if strings.Contains(migration, forbidden) {
-			t.Fatalf("application startup must not require table-owner DDL privileges: found %s", forbidden)
-		}
 	}
 }
 

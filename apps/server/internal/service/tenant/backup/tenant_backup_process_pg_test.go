@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
+	"vogo/internal/datadir"
 	"vogo/internal/testutil/processcheck"
 )
 
@@ -20,7 +21,7 @@ func TestTenantBackupProcessKillAfterFileBeforeCommitPostgres(t *testing.T) {
 	ctx, create := tenantBackupWorkerFixture(t)
 	queued := create("manual")
 	dir := t.TempDir()
-	env := map[string]string{"VOGO_BACKUP_PROCESS_DIR": dir, "VOGO_BACKUP_PROCESS_ROOT": g.Cfg().MustGet(ctx, "tenant.backup.path").String(), "VOGO_BACKUP_PROCESS_MODE": "controlled"}
+	env := map[string]string{"VOGO_BACKUP_PROCESS_DIR": dir, "VOGO_BACKUP_PROCESS_ROOT": datadir.Root(), "VOGO_BACKUP_PROCESS_MODE": "controlled"}
 	crashed := processcheck.Start(t, "TestTenantBackupProcessWorker", "backup-crash", env)
 	processcheck.WaitFile(t, filepath.Join(dir, "claimed"))
 	first := backupTestRecord(t, ctx, queued)
@@ -90,11 +91,9 @@ func TestTenantBackupProcessWorker(t *testing.T) {
 	}
 	processcheck.Require(t, processcheck.EnabledEnv)
 	dir := os.Getenv("VOGO_BACKUP_PROCESS_DIR")
-	raw, err := json.Marshal(map[string]any{"tenant": map[string]any{"backup": map[string]any{"path": os.Getenv("VOGO_BACKUP_PROCESS_ROOT"), "driver": "local"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	adapter, err := gcfg.NewAdapterContent(string(raw))
+	// 子进程沿用父进程的数据目录，备份文件写在同一个 backups/ 下；配置用空配置，不读本地配置文件。
+	datadir.UseRootForTest(os.Getenv("VOGO_BACKUP_PROCESS_ROOT"))
+	adapter, err := gcfg.NewAdapterContent("{}")
 	if err != nil {
 		t.Fatal(err)
 	}

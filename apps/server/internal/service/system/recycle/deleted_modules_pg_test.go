@@ -18,7 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/agentmanager"
 	"vogo/internal/service/configcenter"
 	"vogo/internal/service/jobcenter"
@@ -175,8 +175,6 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 }
 
 func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "deleted-test")
 	withDeletedModuleFixture(t, func(ctx context.Context, tx gdb.TX, actor int64) error {
 		env, config, parent, child, dependency := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 		if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: env, TenantId: consts.DefaultTenantId, Code: fmt.Sprintf("job-restore-%d", env), Name: "Job environment", CreatedBy: actor}).Insert(); err != nil {
@@ -185,12 +183,8 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 		if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{Id: config, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, AgentType: "task", CreatedBy: actor}).Insert(); err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
 		for _, id := range []int64{parent, child} {
-			params, err := jobpayload.EncryptJSONObject(key, consts.DefaultTenantId, id, jobpayload.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
+			params, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, id, jobcenter.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
 			if err != nil {
 				return err
 			}

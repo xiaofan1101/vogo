@@ -12,7 +12,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
 )
 
 func boundedJobSaveInput() jobmodel.JobSaveInput {
@@ -100,12 +99,7 @@ func TestValidateJobSaveBoundsEveryTextAndCollectionField(t *testing.T) {
 
 // 修复前描述会复制进每次执行的快照；执行侧没有任何地方读取它。
 func TestDefinitionSnapshotOmitsDescription(t *testing.T) {
-	useJobPayloadTestKey(t)
-	key, err := jobpayload.Key(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := definitionSnapshot(key, "default", entity.JobDefinition{Id: 1, Code: "job", Name: "job", Description: strings.Repeat("d", 4096)}, "first")
+	snapshot, err := definitionSnapshot(context.Background(), "default", entity.JobDefinition{Id: 1, Code: "job", Name: "job", Description: strings.Repeat("d", 4096)}, "first")
 	if err != nil {
 		t.Fatal(err)
 	}

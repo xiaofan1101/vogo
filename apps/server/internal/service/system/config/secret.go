@@ -3,29 +3,29 @@ package config
 import (
 	"context"
 
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 )
 
-// 密文配置（KindSecret）用任务中心的配置根密钥加密后存进 sys_config.value，与平台存储配置的凭据相同；
+// 密文配置（KindSecret）用信封加密后存进 sys_config.value；
 // 密文绑定租户和配置键，拷到其他租户或其他配置项无法解密。
 
-func secretPurpose(key string) string {
-	return "sys_config:" + key
+// secretPurposePrefix 是密文配置的用途前缀，后接配置键。
+const secretPurposePrefix = "sys_config:"
+
+func init() {
+	// 密文配置整列就是信封；同一列里支付渠道配置也是整列信封，Agent 网关证书则是 JSON、信封在其中某个值里，
+	// 所以三处都按 JSON 登记（重新加密时整列是信封就按字符串处理），登记相同只算一次。
+	envelope.RegisterField(envelope.Field{Table: "shared.sys_config", Column: "value", JSON: true})
+}
+
+func SecretPurpose(key string) string {
+	return secretPurposePrefix + key
 }
 
 func encryptConfigSecret(ctx context.Context, tenant, key, value string) (string, error) {
-	aesKey, err := jobpayload.Key(ctx)
-	if err != nil {
-		return "", err
-	}
-	return jobpayload.EncryptText(aesKey, tenant, 0, secretPurpose(key), value)
+	return envelope.EncryptText(ctx, tenant, 0, SecretPurpose(key), value)
 }
 
 func decryptConfigSecret(ctx context.Context, tenant, key, cipher string) (string, error) {
-	aesKey, err := jobpayload.Key(ctx)
-	if err != nil {
-		return "", err
-	}
-	plain, _, err := jobpayload.DecryptText(aesKey, tenant, 0, secretPurpose(key), cipher)
-	return plain, err
+	return envelope.DecryptText(ctx, tenant, 0, SecretPurpose(key), cipher)
 }

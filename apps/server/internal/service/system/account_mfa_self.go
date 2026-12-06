@@ -59,12 +59,8 @@ func (s *sAccountMfa) Status(ctx context.Context) (*model.AccountMfaStatus, erro
 // 确认一次动态码（Enable）后才真正开启；已开启时要先关闭才能换绑。
 func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	keyring, err := accountMfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var out model.AccountMfaSetup
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -75,11 +71,7 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 		if state.enabled() {
 			return inputerror.Invalid("auth.mfa_already_enabled_rebind")
 		}
-		secret, err := accountmfa.GenerateSecret()
-		if err != nil {
-			return err
-		}
-		sealed, err := accountmfa.EncryptSecret(keyring, tenantId, userId, secret)
+		secret, sealed, err := NewMfaSecret(ctx, tenantId, userId)
 		if err != nil {
 			return err
 		}
@@ -113,12 +105,8 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 	if err := accountMfaRate(ctx, tenantId, userId); err != nil {
 		return nil, err
 	}
-	keyring, err := accountMfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var codes []string
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -132,14 +120,14 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 		if state.MfaSecret == "" {
 			return inputerror.Invalid("auth.mfa_setup_first")
 		}
-		data, ok, err := matchAccountTotp(ctx, keyring, state, strings.TrimSpace(code))
+		data, ok, err := matchAccountTotp(ctx, state, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return accountMfaCodeError()
 		}
-		plain, hashes, err := hashRecoveryCodes(keyring, state)
+		plain, hashes, err := hashRecoveryCodes(ctx, state)
 		if err != nil {
 			return err
 		}
@@ -171,10 +159,6 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 		return err
 	}
 	defer release()
-	keyring, err := accountMfaKeyring(ctx)
-	if err != nil {
-		return err
-	}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
@@ -186,7 +170,7 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 		if !passwordcheck.Matches(state.Password, in.Password) {
 			return inputerror.New(consts.CodePasswordWrong, "auth.current_password_incorrect")
 		}
-		_, ok, err := verifyAccountMfaCodeTx(ctx, tx, keyring, state, in.Code, true)
+		_, ok, err := verifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
 		if err != nil {
 			return err
 		}
@@ -208,12 +192,8 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 	if err := accountMfaRate(ctx, tenantId, userId); err != nil {
 		return nil, err
 	}
-	keyring, err := accountMfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var codes []string
-	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
@@ -221,14 +201,14 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 		if !state.enabled() {
 			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
-		data, ok, err := matchAccountTotp(ctx, keyring, state, strings.TrimSpace(code))
+		data, ok, err := matchAccountTotp(ctx, state, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return accountMfaCodeError()
 		}
-		plain, hashes, err := hashRecoveryCodes(keyring, state)
+		plain, hashes, err := hashRecoveryCodes(ctx, state)
 		if err != nil {
 			return err
 		}

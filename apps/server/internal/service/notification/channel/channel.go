@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 )
 
 func ValidateNotificationChannel(in model.NotificationChannelInput) error {
@@ -53,9 +53,16 @@ func NotificationBotConfig(in model.NotificationChannelInput) notification.BotCo
 	return notification.BotConfig{Channel: in.Channel, Endpoint: in.Endpoint, Token: in.Token, Secret: in.Secret, ChatID: in.ChatID}
 }
 
+// NotificationChannelPurpose 是通知渠道配置密文（notification_channel.settings）绑定的用途，对象编号是渠道编号。
 const NotificationChannelPurpose = "notification_channel.settings"
 
+// NotificationPayloadPurpose 是通知投递载荷密文（notification_delivery.payload）绑定的用途，对象编号是投递编号。
 const NotificationPayloadPurpose = "notification_delivery.payload"
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.notification_channel", Column: "settings", JSON: true})
+	envelope.RegisterField(envelope.Field{Table: "shared.notification_delivery", Column: "payload", JSON: true})
+}
 
 func NotificationChannelTx(ctx context.Context, tx gdb.TX, tenant, channel string) (entity.NotificationChannel, model.NotificationChannelInput, error) {
 	var row entity.NotificationChannel
@@ -67,11 +74,7 @@ func NotificationChannelTx(ctx context.Context, tx gdb.TX, tenant, channel strin
 	if row.Id == 0 {
 		return row, config, nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return row, config, err
-	}
-	plain, _, err := jobpayload.DecryptJSONObject(key, tenant, row.Id, NotificationChannelPurpose, row.Settings.Map())
+	plain, err := envelope.DecryptJSONObject(ctx, tenant, row.Id, NotificationChannelPurpose, row.Settings.Map())
 	if err != nil {
 		return row, config, err
 	}

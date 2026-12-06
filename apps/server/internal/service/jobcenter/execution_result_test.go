@@ -81,7 +81,6 @@ func prepareLargeShardOutputsTx(ctx context.Context, tx gdb.TX, operator int64) 
 // 修复前汇总把所有分片的完整 result 读进内存再整体写回 job_execution.result：
 // 300 片 × 64 KiB 会写回约 19 MiB，最大规格（10000 片 × 1 MiB）可达 10 GiB。
 func TestTerminalAggregationBoundsResultForLargeShardOutputsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		executionID, err := prepareLargeShardOutputsTx(ctx, tx, f.Actor)
 		if err != nil {
@@ -114,7 +113,6 @@ func TestTerminalAggregationBoundsResultForLargeShardOutputsPostgres(t *testing.
 }
 
 func TestExecutionSummaryReadsOnlyExcerptsAndShardResultKeepsFullOutputPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		executionID, err := prepareLargeShardOutputsTx(ctx, tx, f.Actor)
 		if err != nil {

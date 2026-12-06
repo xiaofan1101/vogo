@@ -16,7 +16,6 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/safelog"
 	smsservice "vogo/internal/service/sms"
 	systemservice "vogo/internal/service/system"
@@ -186,15 +185,14 @@ func memberSmsPhoneHashesTx(ctx context.Context, tx gdb.TX, member entity.Tenant
 		}
 		phones = append(phones, phone)
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, memberAuthError("member_auth.member_auth_unavailable")
-	}
 	seen := map[string]bool{}
 	var hashes []string
 	for _, phone := range phones {
 		for _, form := range memberPhoneWritings(phone) {
-			hash := smsservice.HashSMSPhone(key, form)
+			hash, err := smsservice.HashSMSPhone(ctx, form)
+			if err != nil {
+				return nil, memberEnvelopeError(ctx, err)
+			}
 			if !seen[hash] {
 				seen[hash] = true
 				hashes = append(hashes, hash)

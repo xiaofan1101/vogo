@@ -36,11 +36,11 @@ func memberVerifiedSMSTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 	if !cfg.Enabled || cfg.ConfigVersion != c.ConfigVersion {
 		return c, private, memberAuthError("member_auth.sms_login_disabled")
 	}
-	key, err := memberIdentityHashKey()
+	keyVersion, err := memberPhoneKeyVersion(ctx)
 	if err != nil {
 		return c, private, err
 	}
-	if c.KeyVersion != memberoauth.Hash(string(key)) {
+	if c.KeyVersion != keyVersion {
 		return c, private, memberAuthError("member_auth.sms_code_invalid_or_expired")
 	}
 	err = memberOpen(ctx, tenant, c.Id, "sms-phone", c.PhoneCipher, &private)

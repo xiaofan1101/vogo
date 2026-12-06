@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/alertmail"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/testutil/bizfixture"
@@ -37,12 +37,8 @@ func failExecutionTx(ctx context.Context, tx gdb.TX, executionID int64) error {
 
 // insertQueuedAlertEventTx 写入一条待投递的告警事件，接收人按真实格式加密。
 func insertQueuedAlertEventTx(ctx context.Context, tx gdb.TX, channel, receiver string) (int64, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return 0, err
-	}
 	id := utility.GenID()
-	encrypted, err := jobpayload.EncryptText(key, consts.DefaultTenantId, id, jobpayload.PurposeAlertEventReceiver, receiver)
+	encrypted, err := envelope.EncryptText(ctx, consts.DefaultTenantId, id, PurposeAlertEventReceiver, receiver)
 	if err != nil {
 		return 0, err
 	}
@@ -68,7 +64,6 @@ func setUserEmailTx(ctx context.Context, tx gdb.TX, userID int64) (string, error
 
 // 修复前全局规则写入 job_id=0，生成事件时只匹配 job_id IS NULL OR job_id=?，全局失败告警一封也不发。
 func TestGlobalAlertRuleMatchesEveryJobPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -105,7 +100,6 @@ func TestGlobalAlertRuleMatchesEveryJobPostgres(t *testing.T) {
 
 // 修复前告警规则条数没有上限：配合每条 20 个接收人，单次失败产生的外发量可以无限放大；回收站恢复也不计数。
 func TestAlertRuleCountIsCappedPerTenantPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		existing, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Where(do.JobAlertRule{TenantId: consts.DefaultTenantId}).Count()
 		if err != nil {
@@ -147,7 +141,6 @@ func TestAlertRuleCountIsCappedPerTenantPostgres(t *testing.T) {
 
 // 修复前告警邮件没有发送量上限：自建用户填外部邮箱、再建多条规则，平台 SMTP 会持续向这些地址发信。
 func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		email, err := setUserEmailTx(ctx, tx, f.User)
 		if err != nil {
@@ -204,7 +197,6 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 
 // 修复前邮件接收人只在生成事件时过滤：事件排队或重试期间用户被停用、改了邮箱，旧地址仍会收到告警。
 func TestAlertEmailDispatchSkipsReceiversNoLongerTenantUsersPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		email, err := setUserEmailTx(ctx, tx, f.User)
 		if err != nil {
@@ -242,7 +234,6 @@ func TestAlertEmailDispatchSkipsReceiversNoLongerTenantUsersPostgres(t *testing.
 
 // 任务中心告警和系统监控告警经同一个平台发件账户发信，每小时额度按租户合计：监控告警已经用满额度时，任务中心的告警邮件也不再发送。
 func TestAlertEmailBudgetIsSharedWithMonitorAlertsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		email, err := setUserEmailTx(ctx, tx, f.User)
 		if err != nil {

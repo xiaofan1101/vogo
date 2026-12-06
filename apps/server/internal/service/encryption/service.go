@@ -1,0 +1,363 @@
+package encryption
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gmode"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
+	"vogo/internal/operlog"
+	"vogo/internal/runmode"
+	"vogo/internal/security/envelope"
+	"vogo/internal/security/kms"
+	"vogo/internal/security/safelog"
+	"vogo/internal/service/notification/inbox"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy"
+)
+
+// 各数值的取值范围（拟）：复用和缓存最长 30 天；加密次数上限低于 AES-GCM 随机 nonce 的 2³² 次安全上限。
+const (
+	minWindowSeconds = 60
+	maxWindowSeconds = 30 * 24 * 60 * 60
+	maxUsesLimit     = 1_000_000_000
+	maxEntriesLimit  = 1_000_000
+	selfTestPurpose  = "encryption.self_test"
+)
+
+var fingerprintPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+// Start 注册加密配置的读取函数，没配置主密钥时打警告日志，并开始上报本节点持有的本地主密钥。
+func Start(ctx context.Context) {
+	envelope.SetLoader(loadSettings)
+	if !envelope.Configured(ctx) {
+		g.Log().Warning(ctx, "未配置加密主密钥：需要加密的功能（短信、存储、支付、身份源等的密钥保存、二次验证、手机号登录、找回密码等）不可用，请在后台「系统管理 → 系统配置 → 加密主密钥」配置")
+	}
+	startHeartbeat(ctx)
+}
+
+// Status 是「加密主密钥」页显示的状态。
+type Status struct {
+	Settings   envelope.Settings
+	Configured bool
+	// SigningKeyState 是签名密钥状态，见 SigningKeyMissing 等。
+	SigningKeyState string
+	Nodes           []NodeKeys
+	LocalKeys       []envelope.LocalKey
+	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径），页面提示运维把主密钥文件放在哪里。
+	LocalKeyDir string
+}
+
+// GetStatus 返回当前配置、各节点持有的本地主密钥和本节点的本地主密钥（不含密钥内容）。
+func GetStatus(ctx context.Context) (Status, error) {
+	settings, err := loadSettings(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	// 重新扫描本节点的主密钥目录并马上上报：运维刚放进新文件时，刷新页面就能选到，各节点表也是最新的。
+	localKeys := envelope.ReloadLocalKeys(ctx)
+	report(ctx)
+	nodes, err := listNodes(ctx)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取各节点本地主密钥失败 error=%s", safelog.DiagnosticError(err))
+	}
+	return Status{Settings: settings, Configured: settings.Current != nil, SigningKeyState: signingKeyState(ctx, settings),
+		Nodes: nodes, LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
+}
+
+// SaveInput 是保存加密配置的输入；Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。
+type SaveInput struct {
+	Master              envelope.MasterKeyConfig
+	ReuseSeconds        int64
+	MaxUses             int64
+	CacheInitialSeconds int64
+	CacheExtendSeconds  int64
+	CacheMaxAgeSeconds  int64
+	CacheMaxEntries     int
+	// ResetSigningKey 表示原来的主密钥已经找不回来、签名密钥解不开，确认生成新的签名密钥（见 signingKeyFor）。
+	ResetSigningKey bool
+	Password        string
+	Code            string
+}
+
+// Save 校验、自检后保存加密配置。主密钥变了：旧的进历史主密钥（继续用来解开旧信封），签名密钥改用新主密钥加密；
+// 第一次配置时生成签名密钥。保存后给全部平台管理员发站内信。
+func Save(ctx context.Context, in SaveInput) error {
+	if err := operlog.Require(ctx); err != nil {
+		return err
+	}
+	if err := VerifyOperator(ctx, in.Password, in.Code); err != nil {
+		return err
+	}
+	master, err := normalizeMaster(ctx, in.Master)
+	if err != nil {
+		return err
+	}
+	if err := checkNumbers(in); err != nil {
+		return err
+	}
+	before, err := loadSettings(ctx)
+	if err != nil {
+		return err
+	}
+	after := before
+	after.ReuseSeconds, after.MaxUses = in.ReuseSeconds, in.MaxUses
+	after.CacheInitialSeconds, after.CacheExtendSeconds = in.CacheInitialSeconds, in.CacheExtendSeconds
+	after.CacheMaxAgeSeconds, after.CacheMaxEntries = in.CacheMaxAgeSeconds, in.CacheMaxEntries
+	changed := before.Current == nil || before.Current.Ref() != master.Ref() || before.Current.Endpoint != master.Endpoint
+	if changed {
+		master.AddedAt = time.Now().UTC().Format(time.RFC3339)
+		after.Current, after.History = &master, historyAfterChange(before, master)
+	}
+	if err := selfTest(ctx, after); err != nil {
+		return err
+	}
+	signingKey, reset, err := signingKeyFor(ctx, before, after, in.ResetSigningKey)
+	if err != nil {
+		return err
+	}
+	after.SigningKey = signingKey
+	userID := bizctx.UserID(ctx)
+	err = tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		return saveSettingsTx(ctx, tx, after, userID)
+	})
+	if err != nil {
+		return err
+	}
+	envelope.Invalidate()
+	afterView := auditView(after)
+	if reset {
+		afterView["signingKeyReset"] = true
+		g.Log().Warningf(ctx, "签名密钥已重置（原主密钥解不开） user=%d key=%s", userID, master.Ref())
+	}
+	operlog.Record(ctx, "encryption_settings", "save", settingsKey, auditView(before), afterView)
+	if changed || reset {
+		g.Log().Infof(ctx, "加密主密钥已修改 user=%d key=%s", userID, master.Ref())
+		notifyPlatformAdmins(ctx, master, userID, reset)
+	}
+	return nil
+}
+
+// normalizeMaster 校验主密钥配置：本地模式的主密钥文件必须在本节点上；KMS 只接受默认凭据链（云厂商角色）。
+func normalizeMaster(ctx context.Context, in envelope.MasterKeyConfig) (envelope.MasterKeyConfig, error) {
+	switch in.Mode {
+	case envelope.ModeLocal:
+		fingerprint := strings.ToLower(strings.TrimSpace(in.Fingerprint))
+		if !fingerprintPattern.MatchString(fingerprint) {
+			return in, inputerror.Invalid("encryption.fingerprint_invalid")
+		}
+		for _, key := range envelope.ReloadLocalKeys(ctx) {
+			if key.Fingerprint == fingerprint {
+				return envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprint}, nil
+			}
+		}
+		return in, inputerror.Invalid("encryption.local_key_missing_on_node", i18n.Params{"fingerprint": fingerprint})
+	case envelope.ModeKMS:
+		master := envelope.MasterKeyConfig{Mode: envelope.ModeKMS, Provider: strings.TrimSpace(in.Provider), Region: strings.TrimSpace(in.Region),
+			KeyID: strings.TrimSpace(in.KeyID), KeyVersion: strings.TrimSpace(in.KeyVersion), Endpoint: strings.TrimSpace(in.Endpoint)}
+		if _, ok := envelope.ProviderByName(master.Provider); !ok {
+			return in, inputerror.Invalid("encryption.provider_invalid")
+		}
+		config := kms.Config{Provider: master.Provider, KeyID: master.KeyID, Region: master.Region, Endpoint: master.Endpoint, KeyVersion: master.KeyVersion}
+		if master.Provider == "azure" {
+			config.VaultURL, config.Region = master.Region, ""
+		}
+		if err := kms.ValidatePlatformConfig(config); err != nil {
+			return in, inputerror.Invalid("encryption.kms_config_invalid", i18n.Params{"reason": err.Error()})
+		}
+		return master, nil
+	default:
+		return in, inputerror.Invalid("encryption.mode_invalid")
+	}
+}
+
+func checkNumbers(in SaveInput) error {
+	checks := []struct {
+		name          string
+		value, lo, hi int64
+	}{
+		{"reuseSeconds", in.ReuseSeconds, minWindowSeconds, maxWindowSeconds},
+		{"maxUses", in.MaxUses, 1, maxUsesLimit},
+		{"cacheMaxAgeSeconds", in.CacheMaxAgeSeconds, minWindowSeconds, maxWindowSeconds},
+		{"cacheInitialSeconds", in.CacheInitialSeconds, 1, in.CacheMaxAgeSeconds},
+		{"cacheExtendSeconds", in.CacheExtendSeconds, 0, in.CacheMaxAgeSeconds},
+		{"cacheMaxEntries", int64(in.CacheMaxEntries), 1, maxEntriesLimit},
+	}
+	for _, check := range checks {
+		if check.value < check.lo || check.value > check.hi {
+			return inputerror.Invalid("encryption.number_out_of_range", i18n.Params{
+				"name": i18n.M("encryption.fields." + check.name), "min": check.lo, "max": check.hi,
+			})
+		}
+	}
+	return nil
+}
+
+// historyAfterChange 把原来的主密钥放进历史（去重），新的主密钥若在历史里就移出。
+func historyAfterChange(before envelope.Settings, current envelope.MasterKeyConfig) []envelope.MasterKeyConfig {
+	var history []envelope.MasterKeyConfig
+	seen := map[string]bool{current.Ref().String(): true}
+	add := func(config envelope.MasterKeyConfig) {
+		if ref := config.Ref().String(); !seen[ref] {
+			seen[ref] = true
+			history = append(history, config)
+		}
+	}
+	if before.Current != nil {
+		retired := *before.Current
+		retired.RetiredAt = time.Now().UTC().Format(time.RFC3339)
+		add(retired)
+	}
+	for _, config := range before.History {
+		add(config)
+	}
+	return history
+}
+
+// selfTest 用新配置加密再解开一段数据，确认主密钥可用（KMS 的地址、权限、本地主密钥文件）。
+func selfTest(ctx context.Context, settings envelope.Settings) error {
+	binding := envelope.Binding{TenantID: consts.DefaultTenantId, Purpose: selfTestPurpose}
+	sealed, err := envelope.EncryptWith(ctx, settings, []byte("vogo"), binding)
+	if err == nil {
+		_, err = envelope.DecryptWith(ctx, settings, sealed, binding)
+	}
+	if err != nil {
+		g.Log().Warningf(ctx, "加密主密钥自检失败 error=%s", safelog.DiagnosticError(err))
+		return inputerror.Invalid("encryption.self_test_failed", i18n.Params{"reason": safelog.PublicText(err.Error(), 300)})
+	}
+	return nil
+}
+
+// signingKeyFor 第一次配置时生成签名密钥；主密钥换了就改用新主密钥加密（签名密钥本身不变）。
+// 原来的主密钥都用不了、签名密钥解不开时，只有明确选择重置才生成新的签名密钥：用它算出的手机号摘要、恢复码、
+// 告警接收人指纹等都会对不上。签名密钥还能解开时不允许重置，免得误操作。
+func signingKeyFor(ctx context.Context, before, after envelope.Settings, reset bool) (string, bool, error) {
+	if before.SigningKey == "" {
+		key, err := envelope.NewSigningKey(ctx, after)
+		return key, false, err
+	}
+	moved, _, err := envelope.NewRewrapper(after).Rewrap(ctx, before.SigningKey)
+	switch {
+	case err == nil && reset:
+		return "", false, inputerror.Invalid("encryption.signing_key_still_readable")
+	case err == nil:
+		return moved, false, nil
+	case !reset:
+		g.Log().Warningf(ctx, "签名密钥用原来的主密钥解不开 error=%s", safelog.DiagnosticError(err))
+		return "", false, inputerror.Invalid("encryption.signing_key_unavailable")
+	}
+	key, err := envelope.NewSigningKey(ctx, after)
+	return key, err == nil, err
+}
+
+// 签名密钥状态：未配置主密钥、可用、解不开（主密钥丢失或本节点缺少主密钥文件）。
+const (
+	SigningKeyMissing    = "missing"
+	SigningKeyOK         = "ok"
+	SigningKeyUnreadable = "unreadable"
+)
+
+// signingKeyState 试着解开签名密钥（解开后常驻内存，不会每次调用 KMS）。
+func signingKeyState(ctx context.Context, settings envelope.Settings) string {
+	if settings.Current == nil || settings.SigningKey == "" {
+		return SigningKeyMissing
+	}
+	if _, err := envelope.SigningKey(ctx, selfTestPurpose); err != nil {
+		return SigningKeyUnreadable
+	}
+	return SigningKeyOK
+}
+
+// auditView 是写进操作日志的配置，不含签名密钥。
+func auditView(settings envelope.Settings) map[string]any {
+	view := map[string]any{
+		"reuseSeconds": settings.ReuseSeconds, "maxUses": settings.MaxUses, "cacheInitialSeconds": settings.CacheInitialSeconds,
+		"cacheExtendSeconds": settings.CacheExtendSeconds, "cacheMaxAgeSeconds": settings.CacheMaxAgeSeconds,
+		"cacheMaxEntries": settings.CacheMaxEntries, "history": len(settings.History),
+	}
+	if settings.Current != nil {
+		view["current"] = settings.Current.Ref().String()
+	}
+	return view
+}
+
+// notifyPlatformAdmins 给平台租户的全部管理员各发一条站内信；重置了签名密钥时发另一种更醒目的通知。
+func notifyPlatformAdmins(ctx context.Context, master envelope.MasterKeyConfig, userID int64, reset bool) {
+	operator := bizctx.Username(ctx)
+	stamp := master.AddedAt
+	err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		admins, err := systemservice.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
+		if err != nil {
+			return err
+		}
+		event := "encryption_master_key_changed"
+		if reset {
+			event = "encryption_signing_key_reset"
+		}
+		text := inbox.SystemText{TitleKey: "inbox." + event + "_title", ContentKey: "inbox." + event + "_content",
+			Params: i18n.Params{"operator": operator, "key": master.Ref().String()}}
+		for _, admin := range admins {
+			key := fmt.Sprintf("encryption:%s:%s:%d:%d", event, stamp, userID, admin)
+			if _, err := inbox.RecordSystemOnceTx(ctx, tx, consts.DefaultTenantId, "system", key, admin, text); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		g.Log().Warningf(ctx, "给平台管理员发加密主密钥修改通知失败 error=%s", safelog.DiagnosticError(err))
+	}
+}
+
+// GeneratedLocalKey 是新生成的本地主密钥：Key 只返回这一次。Saved 表示已写进本节点的主密钥目录 Dir。
+type GeneratedLocalKey struct {
+	Key         string
+	Fingerprint string
+	Saved       bool
+	Dir         string
+}
+
+// GenerateLocalKey 生成一把本地主密钥。生产环境只返回一次、不保存，由运维放到每台服务器；其他环境同时写进本节点的
+// 主密钥目录（同一台机器上的开发节点共用这个目录），生成后就能选用。
+func GenerateLocalKey(ctx context.Context) (GeneratedLocalKey, error) {
+	if err := operlog.Require(ctx); err != nil {
+		return GeneratedLocalKey{}, err
+	}
+	generated, err := generateLocalKey(ctx, runmode.IsProduct(gmode.Mode()))
+	if err != nil {
+		return GeneratedLocalKey{}, err
+	}
+	operlog.Record(ctx, "encryption_settings", "generate_local_key", generated.Fingerprint, nil,
+		map[string]any{"fingerprint": generated.Fingerprint, "saved": generated.Saved})
+	return generated, nil
+}
+
+func generateLocalKey(ctx context.Context, product bool) (GeneratedLocalKey, error) {
+	key, fingerprint, err := envelope.GenerateLocalKey()
+	if err != nil {
+		return GeneratedLocalKey{}, err
+	}
+	generated := GeneratedLocalKey{Key: key, Fingerprint: fingerprint, Dir: envelope.LocalKeyDir()}
+	if product {
+		return generated, nil
+	}
+	// 写不进去时仍返回主密钥，页面按生产环境的步骤提示手动放。
+	if _, err = envelope.SaveLocalKey(key); err != nil {
+		g.Log().Warningf(ctx, "生成的本地主密钥没能写进主密钥目录，需要手动放入 dir=%s error=%v", generated.Dir, err)
+		return generated, nil
+	}
+	generated.Saved = true
+	return generated, nil
+}
+
+// VerifyOperator 核对当前账号的密码和两步验证码；测试里替换。
+var VerifyOperator = systemservice.VerifyCurrentAdmin

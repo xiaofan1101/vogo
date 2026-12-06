@@ -61,7 +61,6 @@ func callbackSAMLSource(name, redirect, acs string) (model.IdentitySourceInput, 
 // 授权回调（OIDC redirect_uri、SAML ACS）的归属只按服务端登记的数据判断：请求 Host 由客户端控制，
 // 伪造成外部域名也不能让指向该域名的回调通过保存校验；平台配置的前端地址、租户登记的域名不受请求 Host 影响。
 func TestIdentityCallbackIgnoresForgedHostPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
 	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin+",https://"+callbackOtherDomain)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "evil.example"})
@@ -196,7 +195,6 @@ func authorizeRejectedByCallback(ctx context.Context, tx gdb.TX, id int64) error
 // 回调地址只在保存时校验过：之后租户域名被修改、删除或转给其他租户，部署配置去掉了前端地址，
 // 已保存的回调就不再属于该租户。发起企业登录时必须按当前数据复查全部回调地址，授权码和 SAML 结果不能送到别人的地址。
 func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
 	onDomain := "https://" + callbackPlatformDomain + "/auth/identity-callback"
 	onOrigin := callbackPlatformOrigin + "/auth/identity-callback"
 	moveDomainToOtherTenant := func(t *testing.T, tx gdb.TX) error {
@@ -262,7 +260,6 @@ func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
 
 // 回调地址仍属于租户时照常发起企业登录：OAuth 2.0 带上已保存的 redirect_uri，SAML 在本地签名请求，都写入一张登录票据。
 func TestIdentityAuthorizeKeepsTrustedCallbacksPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
 	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = callbackLoginContext(ctx)
@@ -311,7 +308,6 @@ func TestIdentityAuthorizeKeepsTrustedCallbacksPostgres(t *testing.T) {
 
 // SAML 断言回来后跳转到返回页面之前也要复查回调地址：回调已不属于租户时不暂存登录结果、不跳转；回调恢复可信后照常暂存并跳转。
 func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
 	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = callbackLoginContext(ctx)
@@ -375,7 +371,6 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 // 域名可能已经被删除或转给别的租户，拿到授权码和票据的新域名持有人照样能兑换登录。兑换时必须再复查一次，
 // 失效时拒绝并作废票据；回调仍可信时照常进入登录。
 func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
 	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = callbackLoginContext(ctx)

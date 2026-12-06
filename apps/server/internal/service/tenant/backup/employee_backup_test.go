@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestEmployeeRestoreRewritesOrganizationAndAccountSeparately(t *testing.T) {
 	r.idMaps["admin_employee"] = map[string]interface{}{"3": int64(103)}
 	r.idMaps["admin_user"] = map[string]interface{}{"1": int64(101)}
 	r.idMaps["admin_dept"] = map[string]interface{}{"2": int64(102)}
-	raw, err := r.rewriteRows("admin_employee", json.RawMessage(`[{"id":3,"tenant_id":"source","user_id":1,"primary_identity_id":null,"primary_dept_id":2,"merged_into_id":0}]`))
+	raw, err := r.rewriteRows(context.Background(), "admin_employee", json.RawMessage(`[{"id":3,"tenant_id":"source","user_id":1,"primary_identity_id":null,"primary_dept_id":2,"merged_into_id":0}]`))
 	if err != nil {
 		t.Fatal(err)
 	}

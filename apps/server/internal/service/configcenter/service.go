@@ -2,28 +2,17 @@ package configcenter
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
-	"fmt"
-	"io"
 	"regexp"
-	"strings"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/lib/pq"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
-	"vogo/internal/runmode"
+	"vogo/internal/security/envelope"
 )
-
-const encryptedValuePrefix = "aesgcm:v1:"
 
 var (
 	appCodePattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$`)
@@ -79,88 +68,23 @@ func normalizePage(page, pageSize int) (int, int) {
 	return page, pageSize
 }
 
-// repositoryDefaultAESKey 是仓库配置文件里的开发密钥，生产环境必须覆盖。
-const repositoryDefaultAESKey = "12345678901234567890123456789012"
-
-func configCenterEncryptionKey(ctx context.Context) ([]byte, error) {
-	return configCenterKeyForMode(gmode.Mode(), g.Cfg().MustGet(ctx, "configCenter.configAesKey", "").String())
-}
-
-func configCenterKeyForMode(mode, key string) ([]byte, error) {
-	key = strings.TrimSpace(key)
-	switch len(key) {
-	case 16, 24, 32:
-	default:
-		return nil, configCenterError("config_center.aes_key_length_invalid")
-	}
-	if runmode.IsProduct(mode) && key == repositoryDefaultAESKey {
-		return nil, configCenterError("config_center.aes_key_default_in_production")
-	}
-	return []byte(key), nil
-}
-
-// configCenterValueAAD 把密文绑定到租户和配置键：复制到其他租户或其他配置键的密文无法解密。
+// configCenterValuePurpose 是敏感配置值的用途前缀，后接配置键：密文绑定租户和配置键，复制到其他租户或其他配置键的密文无法解密。
 // 同步、回滚等在同一租户内按相同配置键复制密文的流程不受影响；把密文带到其他环境或其他应用另需“下发加密配置”权限，见 secret_scope.go。
-func configCenterValueAAD(tenantID, itemKey string) []byte {
-	return []byte("vogo:config-center:item:v1\x00" + tenantID + "\x00" + itemKey)
+const configCenterValuePurpose = "config_center.item"
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.config_item", Column: "value"})
+	envelope.RegisterField(envelope.Field{Table: "shared.config_release", Column: "snapshot", JSON: true})
+}
+
+func ItemPurpose(itemKey string) string {
+	return configCenterValuePurpose + ":" + itemKey
 }
 
 func encryptConfigCenterValue(ctx context.Context, tenantID, itemKey, plain string) (string, error) {
-	key, err := configCenterEncryptionKey(ctx)
-	if err != nil {
-		return "", err
-	}
-	return sealConfigCenterValue(key, tenantID, itemKey, plain)
+	return envelope.EncryptText(ctx, tenantID, 0, ItemPurpose(itemKey), plain)
 }
 
 func decryptConfigCenterValue(ctx context.Context, tenantID, itemKey, encrypted string) (string, error) {
-	key, err := configCenterEncryptionKey(ctx)
-	if err != nil {
-		return "", err
-	}
-	return openConfigCenterValue(key, tenantID, itemKey, encrypted)
-}
-
-func sealConfigCenterValue(key []byte, tenantID, itemKey, plain string) (string, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return "", err
-	}
-	aead, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, aead.NonceSize())
-	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", err
-	}
-	sealed := aead.Seal(nil, nonce, []byte(plain), configCenterValueAAD(tenantID, itemKey))
-	payload := append(nonce, sealed...)
-	return encryptedValuePrefix + base64.RawStdEncoding.EncodeToString(payload), nil
-}
-
-func openConfigCenterValue(key []byte, tenantID, itemKey, encrypted string) (string, error) {
-	if !strings.HasPrefix(encrypted, encryptedValuePrefix) {
-		return "", configCenterError("config_center.ciphertext_invalid")
-	}
-	payload, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(encrypted, encryptedValuePrefix))
-	if err != nil {
-		return "", configCenterError("config_center.ciphertext_invalid")
-	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return "", err
-	}
-	aead, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	if len(payload) <= aead.NonceSize() {
-		return "", configCenterError("config_center.ciphertext_invalid")
-	}
-	plain, err := aead.Open(nil, payload[:aead.NonceSize()], payload[aead.NonceSize():], configCenterValueAAD(tenantID, itemKey))
-	if err != nil {
-		return "", fmt.Errorf("解密配置值失败: %w", err)
-	}
-	return string(plain), nil
+	return envelope.DecryptText(ctx, tenantID, 0, ItemPurpose(itemKey), encrypted)
 }

@@ -329,19 +329,11 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 
 // seedAccountMfaTx 直接写入一份已开启的二次验证（与绑定流程相同的加密和哈希），用于回滚事务里的测试。
 func seedAccountMfaTx(ctx context.Context, tx gdb.TX, tenantID string, userID int64) error {
-	keyring, err := accountMfaKeyring(ctx)
+	_, sealed, err := NewMfaSecret(ctx, tenantID, userID)
 	if err != nil {
 		return err
 	}
-	secret, err := accountmfa.GenerateSecret()
-	if err != nil {
-		return err
-	}
-	sealed, err := accountmfa.EncryptSecret(keyring, tenantID, userID, secret)
-	if err != nil {
-		return err
-	}
-	_, hashes, err := hashRecoveryCodes(keyring, accountMfaState{Id: userID, TenantId: tenantID})
+	_, hashes, err := hashRecoveryCodes(ctx, accountMfaState{Id: userID, TenantId: tenantID})
 	if err != nil {
 		return err
 	}

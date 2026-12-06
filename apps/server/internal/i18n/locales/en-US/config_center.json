@@ -1,7 +1,5 @@
 {
   "config_center.access_scope_changed": "The configuration access scope has changed. Send the request again.",
-  "config_center.aes_key_default_in_production": "Production environments must replace the repository's default configuration center AES key.",
-  "config_center.aes_key_length_invalid": "The configuration center AES key must be 16, 24, or 32 bytes.",
   "config_center.app_code_exists": "The application code already exists.",
   "config_center.app_code_immutable": "The application code cannot be changed after creation.",
   "config_center.app_code_invalid": "The application code must be 2 to 64 letters, digits, dots, underscores, or hyphens.",
@@ -16,7 +14,6 @@
   "config_center.app_select_required": "Choose the configuration applications.",
   "config_center.app_status_invalid": "The configuration application status is invalid.",
   "config_center.apps_partially_not_found": "Some configuration applications do not exist.",
-  "config_center.ciphertext_invalid": "The encrypted configuration format is invalid.",
   "config_center.client_app_id_required": "The appId parameter is required.",
   "config_center.client_app_id_too_long": "The appId parameter cannot exceed 64 characters.",
   "config_center.client_cluster_too_long": "The cluster parameter cannot exceed 64 characters.",

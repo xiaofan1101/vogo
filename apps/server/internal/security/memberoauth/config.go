@@ -2,12 +2,10 @@
 package memberoauth
 
 import (
-	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math/big"
@@ -181,16 +179,6 @@ func ValidChallenge(value string) bool {
 }
 func Equal(a, b string) bool {
 	return a != "" && b != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
-}
-func MAC(key []byte, fields ...string) string {
-	m := hmac.New(sha256.New, key)
-	for _, field := range fields {
-		var size [8]byte
-		binary.BigEndian.PutUint64(size[:], uint64(len(field)))
-		_, _ = m.Write(size[:])
-		_, _ = m.Write([]byte(field))
-	}
-	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 func OTP() (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1000000))

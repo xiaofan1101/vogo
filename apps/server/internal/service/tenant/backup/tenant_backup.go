@@ -23,6 +23,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -32,9 +33,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/relations"
 	"vogo/internal/security/agentsecret"
-	"vogo/internal/security/jobpayload"
 	commerceservice "vogo/internal/service/commerce"
-	notificationchannel "vogo/internal/service/notification/channel"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/snapshot"
@@ -58,12 +57,10 @@ type restoredTenantMetadata struct {
 }
 
 type tenantRestoreRewriter struct {
-	oldTenantId        string
-	newTenantId        string
-	nextId             func() int64
-	idMaps             map[string]map[string]interface{}
-	jobPayloadKey      []byte
-	agentSecretKeyring agentsecret.Keyring
+	oldTenantId string
+	newTenantId string
+	nextId      func() int64
+	idMaps      map[string]map[string]interface{}
 }
 
 // tenantBackupStorageResult 是备份同步到存储后的定位；对象存储里的备份是私有对象，下载时临时签名，不保存公开地址。
@@ -333,7 +330,7 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 	}
 	now := time.Now().UTC()
 	backupId := fmt.Sprintf("%d", utility.GenID())
-	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+	root := datadir.Path(datadir.Backups)
 	path, err := tenantBackupPath(root, options.tenantId, backupId, now)
 	if err != nil {
 		return tenantBackupExportJob{}, err
@@ -424,7 +421,7 @@ func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransfe
 		}
 		return model.TenantBackupDownloadOutput{Url: signed, FileName: fileName}, nil
 	}
-	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+	root := datadir.Path(datadir.Backups)
 	path, err := validateTenantBackupDownloadPath(root, record.Path)
 	if err != nil {
 		return model.TenantBackupDownloadOutput{}, err
@@ -708,19 +705,11 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	tenantTables := snapshot.TenantTables
 	if sourceTenantId != targetTenantId {
 		rewriter := newTenantRestoreRewriter(sourceTenantId, targetTenantId, utility.GenID)
-		rewriter.jobPayloadKey, err = jobpayload.Key(ctx)
+		publicTables, err = rewriter.rewriteTableSet(ctx, snapshot.PublicTables, tenantBackupPublicArrayTables)
 		if err != nil {
 			return err
 		}
-		rewriter.agentSecretKeyring, err = agentsecret.ResolveKeyring(ctx)
-		if err != nil {
-			return err
-		}
-		publicTables, err = rewriter.rewriteTableSet(snapshot.PublicTables, tenantBackupPublicArrayTables)
-		if err != nil {
-			return err
-		}
-		tenantTables, err = rewriter.rewriteTableSet(snapshot.TenantTables, tenancy.TenantScopedTableNames())
+		tenantTables, err = rewriter.rewriteTableSet(ctx, snapshot.TenantTables, tenancy.TenantScopedTableNames())
 		if err != nil {
 			return err
 		}
@@ -977,7 +966,7 @@ func newTenantRestoreRewriter(oldTenantId, newTenantId string, nextId func() int
 	}
 }
 
-func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessage, order []string) (map[string]json.RawMessage, error) {
+func (r *tenantRestoreRewriter) rewriteTableSet(ctx context.Context, tables map[string]json.RawMessage, order []string) (map[string]json.RawMessage, error) {
 	rowsByTable := map[string][]map[string]interface{}{}
 	for _, table := range order {
 		rawRows, ok := tables[table]
@@ -989,7 +978,7 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 			return nil, err
 		}
 		rowsByTable[table] = rows
-		if err = r.decryptSourceSensitivePayloads(table, rows); err != nil {
+		if err = r.decryptSourceSensitivePayloads(ctx, table, rows); err != nil {
 			return nil, err
 		}
 		r.registerRows(table, rows)
@@ -1009,7 +998,7 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 		if err := r.rewriteReferences(table, rows); err != nil {
 			return nil, err
 		}
-		if err := r.encryptTargetSensitivePayloads(table, rows); err != nil {
+		if err := r.encryptTargetSensitivePayloads(ctx, table, rows); err != nil {
 			return nil, err
 		}
 		raw, err := json.Marshal(rows)
@@ -1021,19 +1010,19 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 	return result, nil
 }
 
-func (r *tenantRestoreRewriter) rewriteRows(table string, rawRows json.RawMessage) (json.RawMessage, error) {
+func (r *tenantRestoreRewriter) rewriteRows(ctx context.Context, table string, rawRows json.RawMessage) (json.RawMessage, error) {
 	rows, err := snapshot.DecodeRestoreRows(rawRows)
 	if err != nil {
 		return nil, err
 	}
-	if err = r.decryptSourceSensitivePayloads(table, rows); err != nil {
+	if err = r.decryptSourceSensitivePayloads(ctx, table, rows); err != nil {
 		return nil, err
 	}
 	r.registerRows(table, rows)
 	if err = r.rewriteReferences(table, rows); err != nil {
 		return nil, err
 	}
-	if err = r.encryptTargetSensitivePayloads(table, rows); err != nil {
+	if err = r.encryptTargetSensitivePayloads(ctx, table, rows); err != nil {
 		return nil, err
 	}
 	return json.Marshal(rows)
@@ -1293,200 +1282,6 @@ func restoreJobExecutionActive(status string) bool {
 	default:
 		return false
 	}
-}
-
-func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, rows []map[string]interface{}) error {
-	if table == "agent_certificate_authority" && len(r.agentSecretKeyring.Primary) > 0 {
-		for _, row := range rows {
-			entityID := snapshot.RestoreInt64(row["id"])
-			envelope, err := restoreAgentSecretEnvelope(row["private_key_ciphertext"])
-			if err != nil {
-				return fmt.Errorf("decrypt source Agent CA %d: %w", entityID, err)
-			}
-			plain, _, err := agentsecret.DecryptWithKeyring(r.agentSecretKeyring, r.oldTenantId, entityID, agentsecret.PurposeCAPrivateKey, envelope)
-			if err != nil {
-				return fmt.Errorf("decrypt source Agent CA %d: %w", entityID, err)
-			}
-			row["private_key_ciphertext"] = string(plain)
-		}
-	}
-	if len(r.jobPayloadKey) == 0 {
-		return nil
-	}
-	for _, row := range rows {
-		entityID := snapshot.RestoreInt64(row["id"])
-		switch table {
-		case "admin_external_identity":
-			payload := snapshot.RestoreJSONObject(row["snapshot"])
-			if len(payload) == 0 {
-				continue
-			}
-			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, systemservice.IdentityEmployeePurpose, payload)
-			if err != nil {
-				return err
-			}
-			row["snapshot"] = plain
-		case "admin_identity_source", "admin_identity_sync_run", "notification_channel", "notification_delivery":
-			column, purpose := "settings", notificationchannel.NotificationChannelPurpose
-			if table == "admin_identity_source" {
-				purpose = systemservice.IdentityConfigPurpose
-			}
-			if table == "admin_identity_sync_run" {
-				column, purpose = "snapshot", systemservice.IdentitySnapshotPurpose
-			}
-			if table == "notification_delivery" {
-				column, purpose = "payload", notificationchannel.NotificationPayloadPurpose
-			}
-			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, purpose, snapshot.RestoreJSONObject(row[column]))
-			if err != nil {
-				return err
-			}
-			row[column] = plain
-		case "job_definition":
-			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeJobHandlerParams, snapshot.RestoreJSONObject(row["handler_params"]))
-			if err != nil {
-				return fmt.Errorf("decrypt source job definition %d: %w", entityID, err)
-			}
-			row["handler_params"] = plain
-		case "job_execution":
-			jobID := snapshot.RestoreInt64(row["job_id"])
-			definition := snapshot.RestoreJSONObject(row["definition_snapshot"])
-			plainHandler, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, jobID, jobpayload.PurposeExecutionHandlerParams, snapshot.RestoreJSONObject(definition["handlerParams"]))
-			if err != nil {
-				return fmt.Errorf("decrypt source execution %d definition: %w", entityID, err)
-			}
-			definition["handlerParams"] = plainHandler
-			plainTrigger, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, jobID, jobpayload.PurposeTriggerParams, snapshot.RestoreJSONObject(row["trigger_params"]))
-			if err != nil {
-				return fmt.Errorf("decrypt source execution %d trigger: %w", entityID, err)
-			}
-			row["definition_snapshot"], row["trigger_params"] = definition, plainTrigger
-		case "job_alert_rule":
-			receivers := snapshot.RestoreStringSlice(row["receivers"])
-			for index, stored := range receivers {
-				plain, _, err := jobpayload.DecryptText(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeAlertRuleReceiver, stored)
-				if err != nil {
-					return fmt.Errorf("decrypt source alert rule %d: %w", entityID, err)
-				}
-				receivers[index] = plain
-			}
-			row["receivers"] = receivers
-		case "job_alert_event":
-			plain, _, err := jobpayload.DecryptText(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeAlertEventReceiver, snapshot.StringFromJSON(row["receiver"]))
-			if err != nil {
-				return fmt.Errorf("decrypt source alert event %d: %w", entityID, err)
-			}
-			row["receiver"] = plain
-		}
-	}
-	return nil
-}
-
-func (r *tenantRestoreRewriter) encryptTargetSensitivePayloads(table string, rows []map[string]interface{}) error {
-	if table == "agent_certificate_authority" && len(r.agentSecretKeyring.Primary) > 0 {
-		for _, row := range rows {
-			entityID := snapshot.RestoreInt64(row["id"])
-			envelope, err := agentsecret.EncryptWithKeyring(r.agentSecretKeyring, r.newTenantId, entityID, agentsecret.PurposeCAPrivateKey, []byte(snapshot.StringFromJSON(row["private_key_ciphertext"])))
-			if err != nil {
-				return err
-			}
-			row["private_key_ciphertext"] = envelope
-		}
-	}
-	if len(r.jobPayloadKey) == 0 {
-		return nil
-	}
-	for _, row := range rows {
-		entityID := snapshot.RestoreInt64(row["id"])
-		switch table {
-		case "admin_external_identity":
-			payload := snapshot.RestoreJSONObject(row["snapshot"])
-			if len(payload) == 0 {
-				continue
-			}
-			sealed, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, systemservice.IdentityEmployeePurpose, payload)
-			if err != nil {
-				return err
-			}
-			row["snapshot"] = sealed
-		case "admin_identity_source", "admin_identity_sync_run", "notification_channel", "notification_delivery":
-			column, purpose := "settings", notificationchannel.NotificationChannelPurpose
-			if table == "admin_identity_source" {
-				purpose = systemservice.IdentityConfigPurpose
-			}
-			if table == "admin_identity_sync_run" {
-				column, purpose = "snapshot", systemservice.IdentitySnapshotPurpose
-			}
-			if table == "notification_delivery" {
-				column, purpose = "payload", notificationchannel.NotificationPayloadPurpose
-			}
-			encrypted, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, purpose, snapshot.RestoreJSONObject(row[column]))
-			if err != nil {
-				return err
-			}
-			row[column] = encrypted
-		case "job_definition":
-			encrypted, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeJobHandlerParams, snapshot.RestoreJSONObject(row["handler_params"]))
-			if err != nil {
-				return err
-			}
-			row["handler_params"] = encrypted
-		case "job_execution":
-			jobID := snapshot.RestoreInt64(row["job_id"])
-			definition := snapshot.RestoreJSONObject(row["definition_snapshot"])
-			encryptedHandler, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, jobID, jobpayload.PurposeExecutionHandlerParams, snapshot.RestoreJSONObject(definition["handlerParams"]))
-			if err != nil {
-				return err
-			}
-			definition["handlerParams"] = encryptedHandler
-			encryptedTrigger, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, jobID, jobpayload.PurposeTriggerParams, snapshot.RestoreJSONObject(row["trigger_params"]))
-			if err != nil {
-				return err
-			}
-			row["definition_snapshot"], row["trigger_params"] = definition, encryptedTrigger
-		case "job_alert_rule":
-			receivers := snapshot.RestoreStringSlice(row["receivers"])
-			for index, receiver := range receivers {
-				encrypted, err := jobpayload.EncryptText(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeAlertRuleReceiver, receiver)
-				if err != nil {
-					return err
-				}
-				receivers[index] = encrypted
-			}
-			row["receivers"] = receivers
-		case "job_alert_event":
-			plainReceiver := snapshot.StringFromJSON(row["receiver"])
-			encrypted, err := jobpayload.EncryptText(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeAlertEventReceiver, plainReceiver)
-			if err != nil {
-				return err
-			}
-			row["receiver"] = encrypted
-			ruleID := snapshot.RestoreInt64(row["rule_id"])
-			channel := snapshot.StringFromJSON(row["channel"])
-			fingerprint, err := jobpayload.AlertReceiverFingerprint(r.jobPayloadKey, r.newTenantId, ruleID, channel, plainReceiver)
-			if err != nil {
-				return err
-			}
-			payload := snapshot.RestoreJSONObject(row["payload"])
-			payload["receiverFingerprint"] = fingerprint
-			row["payload"] = payload
-			row["dedupe_key"] = fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s",
-				snapshot.RestoreInt64(row["execution_id"]), snapshot.StringFromJSON(row["event_type"]), ruleID, fingerprint)
-		}
-	}
-	return nil
-}
-
-func restoreAgentSecretEnvelope(value interface{}) (agentsecret.Envelope, error) {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return agentsecret.Envelope{}, err
-	}
-	var envelope agentsecret.Envelope
-	if err = json.Unmarshal(raw, &envelope); err != nil {
-		return envelope, err
-	}
-	return envelope, nil
 }
 
 func (r *tenantRestoreRewriter) lookupReference(table string, value interface{}) (interface{}, bool) {

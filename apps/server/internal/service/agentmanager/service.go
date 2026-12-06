@@ -26,7 +26,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
 )
@@ -35,9 +34,7 @@ const websocketPathPrefix = "/api/v1/agent/ws/"
 
 type Service struct {
 	mu                              sync.RWMutex
-	secretMu                        sync.Mutex
 	gatewaySaveMu                   sync.Mutex
-	secretKeys                      agentsecret.Keyring
 	providers                       map[string]Provider
 	registry                        *Registry
 	server                          *http.Server
@@ -50,9 +47,7 @@ type Service struct {
 	gatewayStartReason              string
 	gatewayListen                   func(string, string) (net.Listener, error)
 	gatewayTLSLoader                func(context.Context, Config) (*tls.Config, error)
-	encryptionMigrator              func(context.Context, agentsecret.Keyring) error
 	gatewayRecordLoader             func(context.Context) (gatewayCertificateRecord, bool, error)
-	gatewayRecordRotator            func(context.Context, gatewayCertificateRecord, gatewayCertificateRecord) (bool, error)
 	gatewayCertificate              *tls.Certificate
 	gatewayCertificateSource        string
 	gatewayCertificateRecordVersion string
@@ -80,9 +75,7 @@ func New() *Service {
 		gatewayListen:        net.Listen,
 	}
 	service.gatewayTLSLoader = service.loadManagedMutualTLSConfig
-	service.encryptionMigrator = service.migrateAgentManagerEncryptionKeyring
 	service.gatewayRecordLoader = loadGatewayCertificateRecord
-	service.gatewayRecordRotator = rotateGatewayCertificateRecord
 	service.certificateVerifier = service.verifyClientCertificate
 	service.certificateStateVerifier = service.verifyClientCertificateState
 	return service
@@ -113,14 +106,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if !config.Enabled {
 		return nil
 	}
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return err
-	}
 	_, gatewayLoadErr := s.gatewayTLSLoader(ctx, config)
-	if err = s.encryptionMigrator(ctx, keyring); err != nil {
-		return err
-	}
 	s.mu.Lock()
 	if s.gatewayInitialized {
 		s.mu.Unlock()

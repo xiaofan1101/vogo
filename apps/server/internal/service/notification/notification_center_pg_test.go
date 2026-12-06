@@ -29,7 +29,6 @@ import (
 )
 
 func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		config := model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls", Username: "fixture", Password: "fixture-secret-never-return"}
 		if err := NotificationCenter().SaveChannel(ctx, config); err != nil {
@@ -154,7 +153,6 @@ func TestNotificationTaskSourceDedupeAndPermissionPostgres(t *testing.T) {
 }
 
 func TestNotificationMissingAddressRetryAndUnknownOutcomePostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls"}); err != nil {
 			return err
@@ -311,7 +309,6 @@ func TestNotificationWorkerRejectsAmbientTransactionPostgres(t *testing.T) {
 }
 
 func TestNotificationPublicationRollbackPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "email", Status: 1, Host: "smtp.example.invalid", Port: 587, From: "notice@example.invalid", TLSMode: "starttls"}); err != nil {
 			return err

@@ -16,7 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -26,15 +26,10 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	actor, role, job, environment := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 	code := fmt.Sprintf("managed-job-%d", job)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	params, err := jobpayload.EncryptJSONObject(key, consts.DefaultTenantId, job, jobpayload.PurposeJobHandlerParams, map[string]any{"url": "https://example.invalid"})
+	params, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, job, PurposeJobHandlerParams, map[string]any{"url": "https://example.invalid"})
 	if err != nil {
 		t.Fatal(err)
 	}

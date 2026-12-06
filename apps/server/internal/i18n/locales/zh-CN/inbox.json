@@ -16,5 +16,9 @@
   "inbox.member_mfa_reset_content": "商家已重置您账号的二次验证，所有已登录的会话均已退出。登录后可以在「安全设置」里重新开启。如果不是您本人申请的，请立即联系商家。",
   "inbox.member_mfa_reset_title": "二次验证已被重置",
   "inbox.password_reset_content": "您的登录密码已通过找回密码重置，所有已登录的会话均已退出。如果不是您本人操作，请立即联系管理员。",
-  "inbox.password_reset_title": "登录密码已重置"
+  "inbox.password_reset_title": "登录密码已重置",
+  "inbox.encryption_master_key_changed_title": "加密主密钥已修改",
+  "inbox.encryption_master_key_changed_content": "{operator} 修改了加密主密钥，现在使用：{key}。新保存的密文都由这把主密钥保护；如果不是你们团队的操作，请立即检查账号和主密钥配置。",
+  "inbox.encryption_signing_key_reset_title": "签名密钥已重置",
+  "inbox.encryption_signing_key_reset_content": "{operator} 在原加密主密钥找不回来的情况下重置了签名密钥，现在使用的主密钥：{key}。原来的会员手机号摘要、二次验证恢复码、告警接收人指纹和进行中的验证码都已失效，原主密钥加密的数据也无法再解开。如果不是你们团队的操作，请立即检查。"
 }

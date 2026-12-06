@@ -19,7 +19,6 @@ import (
 // 未归属部门的任务只有全部数据范围的用户能看到和修改，告警规则跟随所属任务的范围。字段守卫对范围外的任务和
 // 告警规则也比对只读字段的话，猜对猜错会得到不同的错误；它必须先给出与写入时相同的范围检查结果。
 func TestFieldGuardAnswersOutOfScopeJobsAndAlertRulesLikeTheServicePostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

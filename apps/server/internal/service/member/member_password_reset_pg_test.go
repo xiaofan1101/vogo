@@ -80,7 +80,7 @@ func createMemberResetFixture(ctx context.Context, tx gdb.TX, in memberResetFixt
 	if in.phone == "" {
 		return id, username, nil
 	}
-	lookupKey, err := memberIdentityHashKey()
+	phoneHash, err := memberPhoneHash(ctx, consts.DefaultTenantId, in.phone)
 	if err != nil {
 		return 0, "", err
 	}
@@ -89,7 +89,7 @@ func createMemberResetFixture(ctx context.Context, tx gdb.TX, in memberResetFixt
 		status = "active"
 	}
 	_, err = dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: utility.GenID(), TenantId: consts.DefaultTenantId, MemberId: id,
-		PhoneCipher: "test-cipher", PhoneHash: memberPhoneHash(lookupKey, consts.DefaultTenantId, in.phone), HashKeyVersion: "test", PhoneMasked: "+86***",
+		PhoneCipher: "test-cipher", PhoneHash: phoneHash, HashKeyVersion: "test", PhoneMasked: "+86***",
 		Status: status, VerifiedAt: gtime.Now()}).Insert()
 	return id, username, err
 }

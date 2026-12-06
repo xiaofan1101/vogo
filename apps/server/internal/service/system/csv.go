@@ -18,6 +18,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	"vogo/internal/datadir"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
@@ -179,7 +180,12 @@ func prepareCSVDownload(ctx context.Context, build func(*CsvDownloadWriter) erro
 	if err != nil {
 		return nil, 0, err
 	}
-	file, err := os.CreateTemp("", "vogo-csv-export-*")
+	tmpDir, err := datadir.Ensure(datadir.Tmp)
+	if err != nil {
+		release()
+		return nil, 0, gerror.Wrap(err, "创建 CSV 导出临时目录失败")
+	}
+	file, err := os.CreateTemp(tmpDir, "csv-export-*")
 	if err != nil {
 		release()
 		return nil, 0, gerror.Wrap(err, "创建 CSV 导出临时文件失败")

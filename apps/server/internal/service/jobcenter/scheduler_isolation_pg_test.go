@@ -17,7 +17,6 @@ import (
 // 修复前一个到期任务调度出错（例如处理器参数无法解密）就让整个租户的调度事务回滚：同租户其他到期任务、
 // 超时标记和租约回收都不执行，下一轮它还排在最前，调度永久卡住。现在只回滚出错的任务，并按它自己的周期推迟到下一次。
 func TestOneBrokenScheduledJobDoesNotStopTheTenantSchedulerPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

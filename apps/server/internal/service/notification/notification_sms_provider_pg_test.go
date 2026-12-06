@@ -19,7 +19,6 @@ import (
 
 // 云短信渠道：AccessKey Secret（SecretKey）加密保存、不回显，列表只返回是否已配置；切换服务商后必须重新填写密钥。
 func TestSMSCloudProviderChannelSecretsAreWriteOnlyPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
 		const aliyunSecret = "fixture-aliyun-secret-never-return"
 		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "aliyun",

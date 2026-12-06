@@ -1,22 +1,23 @@
 package commerce
 
 import (
-	"strings"
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
+
+	"vogo/internal/security/envelope"
 )
 
-func TestPaymentConfigAesEncryptDecrypt(t *testing.T) {
+func TestPaymentConfigEncryptDecrypt(t *testing.T) {
 	gtest.C(t, func(gt *gtest.T) {
-		key := "12345678901234567890123456789012"
-
-		encrypted, err := encryptPaymentConfigValue("secret-value", key, "payment.alipay.privateKey")
+		ctx := context.Background()
+		encrypted, err := encryptPaymentConfigValue(ctx, "payment.alipay.privateKey", "secret-value")
 		gt.AssertNil(err)
-		gt.AssertNE(encrypted, "secret-value")
-		gt.Assert(strings.HasPrefix(encrypted, paymentConfigEncryptedPrefix), true)
+		gt.Assert(envelope.IsEnvelope(encrypted), true)
 
-		plain, err := decryptPaymentConfigValue(encrypted, key, "payment.alipay.privateKey")
+		plain, err := decryptPaymentConfigValue(ctx, "payment.alipay.privateKey", encrypted)
 		gt.AssertNil(err)
 		gt.Assert(plain, "secret-value")
 	})
@@ -25,40 +26,22 @@ func TestPaymentConfigAesEncryptDecrypt(t *testing.T) {
 // 密文绑定所属的配置项：拷贝到其他配置项的密文无法解密。
 func TestPaymentConfigCiphertextIsBoundToItsConfigKey(t *testing.T) {
 	gtest.C(t, func(gt *gtest.T) {
-		key := "12345678901234567890123456789012"
-		encrypted, err := encryptPaymentConfigValue("secret-value", key, "payment.alipay.privateKey")
+		ctx := context.Background()
+		encrypted, err := encryptPaymentConfigValue(ctx, "payment.alipay.privateKey", "secret-value")
 		gt.AssertNil(err)
 
-		_, err = decryptPaymentConfigValue(encrypted, key, "payment.wechat_pay.apiV3Key")
+		_, err = decryptPaymentConfigValue(ctx, "payment.wechat_pay.apiV3Key", encrypted)
 		gt.AssertNE(err, nil)
 	})
 }
 
-func TestPaymentConfigAesEncryptRequiresKey(t *testing.T) {
+// 未配置主密钥时保存支付配置返回「未配置加密主密钥」。
+func TestPaymentConfigEncryptRequiresMasterKey(t *testing.T) {
+	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
+	t.Cleanup(func() { envelope.SetLoader(nil) })
 	gtest.C(t, func(gt *gtest.T) {
-		_, err := encryptPaymentConfigValue("secret-value", "", "payment.alipay.privateKey")
-		gt.AssertNE(err, nil)
-
-		_, err = encryptPaymentConfigValue("secret-value", "short", "payment.alipay.privateKey")
-		gt.AssertNE(err, nil)
-	})
-}
-
-// 生产环境不能使用仓库配置文件里的默认密钥，否则拿到数据库备份就能解出支付私钥。
-func TestPaymentConfigKeyRejectsTheRepositoryDefaultInProduction(t *testing.T) {
-	gtest.C(t, func(gt *gtest.T) {
-		// GF_GMODE 写成 production 也是生产模式，不能借这种写法绕过默认密钥检查。
-		for _, mode := range []string{"product", "production", "Production"} {
-			_, err := paymentConfigKeyForMode(mode, "12345678901234567890123456789012")
-			gt.AssertNE(err, nil)
-		}
-		_, err := paymentConfigKeyForMode("product", "")
-		gt.AssertNE(err, nil)
-		key, err := paymentConfigKeyForMode("product", "abcdefghijklmnopqrstuvwxyz012345")
-		gt.AssertNil(err)
-		gt.Assert(key, "abcdefghijklmnopqrstuvwxyz012345")
-		_, err = paymentConfigKeyForMode("develop", "12345678901234567890123456789012")
-		gt.AssertNil(err)
+		_, err := encryptPaymentConfigValue(context.Background(), "payment.alipay.privateKey", "secret-value")
+		gt.Assert(errors.Is(err, envelope.ErrMasterKeyMissing), true)
 	})
 }
 

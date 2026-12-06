@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -25,7 +24,7 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/jobcenter"
 	"vogo/utility"
 )
@@ -227,10 +226,6 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	if err != nil {
 		return nil, err
 	}
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var result *agentEnrollmentResult
 	var identity agentmodel.Identity
 	err = s.withTenant(ctx, auth.TenantID, func(txCtx context.Context, tx gdb.TX) error {
@@ -319,24 +314,13 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		if parseErr != nil {
 			return parseErr
 		}
-		envelope, parseErr := decodeSecretEnvelope(authority.PrivateKeyCiphertext)
+		sealed, parseErr := caPrivateKeyEnvelope(authority.PrivateKeyCiphertext)
 		if parseErr != nil {
 			return parseErr
 		}
-		plain, needsRotation, decryptErr := agentsecret.DecryptWithKeyring(keyring, auth.TenantID, authority.Id, agentsecret.PurposeCAPrivateKey, envelope)
+		plain, decryptErr := envelope.Decrypt(txCtx, sealed, caPrivateKeyBinding(auth.TenantID, authority.Id))
 		if decryptErr != nil {
 			return fmt.Errorf("decrypt Agent enrollment CA private key: %w", decryptErr)
-		}
-		if needsRotation {
-			rotated, encryptErr := agentsecret.EncryptWithKeyring(keyring, auth.TenantID, authority.Id, agentsecret.PurposeCAPrivateKey, plain)
-			if encryptErr != nil {
-				return fmt.Errorf("rotate Agent enrollment CA private key: %w", encryptErr)
-			}
-			if _, updateErr := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-				Where(do.AgentCertificateAuthority{Id: authority.Id, TenantId: auth.TenantID}).
-				Data(do.AgentCertificateAuthority{PrivateKeyCiphertext: gjson.New(rotated)}).Update(); updateErr != nil {
-				return updateErr
-			}
 		}
 		caSigner, parseErr := parsePrivateKey(string(plain))
 		if parseErr != nil {

@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 func TestDeletedParentSnapshotsAreRewrittenDuringTenantRestore(t *testing.T) {
 	seq := int64(7000)
 	r := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	data, err := r.rewriteTableSet(map[string]json.RawMessage{
+	data, err := r.rewriteTableSet(context.Background(), map[string]json.RawMessage{
 		"sys_dict_type": json.RawMessage(`[{"id":3,"tenant_id":"tenant_a","type":"type"}]`),
 		"sys_dict_data": json.RawMessage(`[{"id":4,"tenant_id":"tenant_a","dict_type":"type","delete_parent_id":3,"deleted_at":"2026-09-06T00:00:00Z"}]`),
 	}, tenancy.TenantScopedTableNames())

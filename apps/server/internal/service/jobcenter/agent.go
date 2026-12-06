@@ -22,7 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
 	"vogo/utility"
 )
@@ -581,10 +581,6 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	if limit <= 0 {
 		return []jobmodel.AgentAssignment{}, nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, err
-	}
 	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", fmt.Sprintf("%s:job-environment:%d", identity.TenantId, identity.RuntimeEnvironmentId)); err != nil {
 		return nil, err
 	}
@@ -698,7 +694,7 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 		handlerType, handlerParams, timeoutSeconds := "", gjson.New(map[string]any{}), 0
 		if row.Definition != nil {
 			handlerType = row.Definition.Get("handlerType", handlerType).String()
-			plainHandlerParams, _, decryptErr := jobpayload.DecryptJSONObject(key, identity.TenantId, row.JobId, jobpayload.PurposeExecutionHandlerParams, row.Definition.Get("handlerParams", map[string]any{}).Map())
+			plainHandlerParams, decryptErr := envelope.DecryptJSONObject(ctx, identity.TenantId, row.JobId, PurposeExecutionHandlerParams, row.Definition.Get("handlerParams", map[string]any{}).Map())
 			if decryptErr != nil {
 				return nil, decryptErr
 			}
@@ -995,10 +991,6 @@ func dependencyMatches(condition, parentStatus string) bool {
 // 不包含 Agent 上报的错误文本：该文本可能来自被调用的目标服务，不能经平台发件账户转发给接收人。
 func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, execution entity.JobExecution, eventType string, occurredAt time.Time) error {
 	jobID, executionID := execution.JobId, execution.Id
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
 	var rules []entity.JobAlertRule
 	// 全局规则的 job_id 为 0（列为 NOT NULL DEFAULT 0），匹配本租户所有任务。
 	if err := tx.Model(dao.JobAlertRule.Table()).Ctx(ctx).
@@ -1021,7 +1013,7 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 		if !jsonArrayContains(rule.EventTypes, eventType) {
 			continue
 		}
-		receivers, receiversErr := alertRuleReceiversTx(ctx, tx, key, tenantID, rule, executionID)
+		receivers, receiversErr := alertRuleReceiversTx(ctx, tx, tenantID, rule, executionID)
 		if receiversErr != nil {
 			return receiversErr
 		}
@@ -1032,11 +1024,14 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 				return nil
 			}
 			eventID := utility.GenID()
-			encryptedReceiver, encryptErr := jobpayload.EncryptText(key, tenantID, eventID, jobpayload.PurposeAlertEventReceiver, receiver)
+			encryptedReceiver, encryptErr := envelope.EncryptText(ctx, tenantID, eventID, PurposeAlertEventReceiver, receiver)
 			if encryptErr != nil {
 				return encryptErr
 			}
-			receiverFingerprint := alertReceiverFingerprint(key, tenantID, rule.Id, rule.Channel, receiver)
+			receiverFingerprint, fingerprintErr := AlertReceiverFingerprint(ctx, tenantID, rule.Id, rule.Channel, receiver)
+			if fingerprintErr != nil {
+				return fingerprintErr
+			}
 			dedupeKey := fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s", executionID, eventType, rule.Id, receiverFingerprint)
 			payload := gjson.New(map[string]any{
 				"executionId": strconv.FormatInt(executionID, 10), "jobName": execution.JobName, "status": eventType,
@@ -1067,11 +1062,6 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 		}
 	}
 	return nil
-}
-
-func alertReceiverFingerprint(key []byte, tenantID string, ruleID int64, channel, receiver string) string {
-	fingerprint, _ := jobpayload.AlertReceiverFingerprint(key, tenantID, ruleID, channel, receiver)
-	return fingerprint
 }
 
 func validateAgentRequest(identity jobmodel.AgentIdentity, agentID, environment string) error {

@@ -15836,6 +15836,314 @@
         },
         "type": "object"
       },
+      "admin.system.EncryptionGenerateKeyReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionGenerateKeyRes": {
+        "properties": {
+          "dir": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.EncryptionHistoryRemoveReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 1024,
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "admin.system.EncryptionHistoryRemoveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionMasterKeyItem": {
+        "properties": {
+          "addedAt": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "keyVersion": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "retiredAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.EncryptionNodeItem": {
+        "properties": {
+          "fingerprints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "node": {
+            "type": "string"
+          },
+          "seenAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.EncryptionRewrapItem": {
+        "properties": {
+          "done": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fields": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "remaining": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "rewrapped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "startedBy": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.EncryptionRewrapReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionRewrapRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionSaveReq": {
+        "properties": {
+          "cacheExtendSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheInitialSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheMaxAgeSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheMaxEntries": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "fingerprint": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "keyId": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "keyVersion": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "maxUses": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "kms",
+              "local"
+            ],
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "region": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "resetSigningKey": {
+            "type": "boolean"
+          },
+          "reuseSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "password"
+        ],
+        "type": "object"
+      },
+      "admin.system.EncryptionSaveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionStatusReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionStatusRes": {
+        "properties": {
+          "cacheExtendSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheInitialSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheMaxAgeSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cacheMaxEntries": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "current": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.EncryptionMasterKeyItem"
+              }
+            ],
+            "nullable": true
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.EncryptionMasterKeyItem"
+            },
+            "type": "array"
+          },
+          "localFingerprints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "localKeyDir": {
+            "type": "string"
+          },
+          "maxUses": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.EncryptionNodeItem"
+            },
+            "type": "array"
+          },
+          "reuseSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rewrap": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.EncryptionRewrapItem"
+              }
+            ],
+            "nullable": true
+          },
+          "signingKeyState": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.ExportTaskCancelReq": {
         "properties": {
           "id": {
@@ -39081,6 +39389,431 @@
         "x-permission": "system:dict-type:status",
         "x-request-type": "DictTypeStatusReq",
         "x-response-type": "DictTypeStatusRes"
+      }
+    },
+    "/api/v1/admin/encryption/history-remove": {
+      "post": {
+        "operationId": "EncryptionHistoryRemove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.EncryptionHistoryRemoveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.EncryptionHistoryRemoveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除历史主密钥",
+        "tags": [
+          "加密主密钥"
+        ],
+        "x-permission": "system:encryption:manage",
+        "x-request-type": "EncryptionHistoryRemoveReq",
+        "x-response-type": "EncryptionHistoryRemoveRes"
+      }
+    },
+    "/api/v1/admin/encryption/local-key": {
+      "post": {
+        "operationId": "EncryptionGenerateKey",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.EncryptionGenerateKeyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "生成本地主密钥",
+        "tags": [
+          "加密主密钥"
+        ],
+        "x-permission": "system:encryption:manage",
+        "x-request-type": "EncryptionGenerateKeyReq",
+        "x-response-type": "EncryptionGenerateKeyRes"
+      }
+    },
+    "/api/v1/admin/encryption/rewrap": {
+      "post": {
+        "operationId": "EncryptionRewrap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.EncryptionRewrapRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "启动重新加密",
+        "tags": [
+          "加密主密钥"
+        ],
+        "x-permission": "system:encryption:manage",
+        "x-request-type": "EncryptionRewrapReq",
+        "x-response-type": "EncryptionRewrapRes"
+      }
+    },
+    "/api/v1/admin/encryption/save": {
+      "post": {
+        "operationId": "EncryptionSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.EncryptionSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.EncryptionSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存加密主密钥",
+        "tags": [
+          "加密主密钥"
+        ],
+        "x-permission": "system:encryption:manage",
+        "x-request-type": "EncryptionSaveReq",
+        "x-response-type": "EncryptionSaveRes"
+      }
+    },
+    "/api/v1/admin/encryption/status": {
+      "get": {
+        "operationId": "EncryptionStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.EncryptionStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取加密主密钥状态",
+        "tags": [
+          "加密主密钥"
+        ],
+        "x-permission": "system:encryption:list",
+        "x-request-type": "EncryptionStatusReq",
+        "x-response-type": "EncryptionStatusRes"
       }
     },
     "/api/v1/admin/export-task/cancel": {

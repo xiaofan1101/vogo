@@ -1,5 +1,5 @@
-// Package accountmfa 是后台账号二次验证用到的算法与密钥：TOTP（RFC 6238 / RFC 4226）、恢复码、
-// TOTP 密钥的加密存储（专用 AES Key：VOGO_ACCOUNT_MFA_AES_KEY）。不依赖数据库，业务流程在 service/system。
+// Package accountmfa 是二次验证用到的算法：TOTP（RFC 6238 / RFC 4226）和恢复码。TOTP 密钥用信封加密存储
+// （用途 SecretPurpose），恢复码存签名密钥派生的 HMAC。不依赖数据库，业务流程在 service/system。
 package accountmfa
 
 import (
@@ -26,6 +26,8 @@ const (
 	StepSeconds = 30
 	// SkewSteps 是验证时允许前后偏差的时间步数，容忍手机与服务器的时钟误差。
 	SkewSteps = 1
+	// SecretPurpose 是 TOTP 密钥密文（mfa_secret 列）的信封用途；密文还绑定主体的租户标识和编号，搬到别的账号解不开。
+	SecretPurpose = "account_mfa.secret"
 )
 
 // secretEncoding 是认证器 App 通用的 base32 写法：大写、不带填充。

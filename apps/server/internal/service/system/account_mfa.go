@@ -13,8 +13,6 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/security/accountmfa"
-	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -64,16 +62,6 @@ func loadAccountMfaStateTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	return state, nil
 }
 
-// accountMfaKeyring 读取二次验证密钥；配置错误只写诊断日志，接口不返回密钥细节。
-func accountMfaKeyring(ctx context.Context) (accountmfa.Keyring, error) {
-	keyring, err := accountmfa.ResolveKeyring(ctx)
-	if err != nil {
-		g.Log().Errorf(ctx, "二次验证密钥配置无效 error=%s", safelog.DiagnosticError(err))
-		return keyring, accountMfaUnavailableError()
-	}
-	return keyring, nil
-}
-
 func accountMfaUnavailableError() error {
 	return inputerror.New(consts.CodeParamInvalid, "auth.mfa_unavailable")
 }
@@ -84,14 +72,14 @@ func (s accountMfaState) subject() MfaSubject {
 }
 
 // matchAccountTotp 核对后台账号的动态码，规则见 MatchMfaTotp。
-func matchAccountTotp(ctx context.Context, keyring accountmfa.Keyring, state accountMfaState, code string) (data g.Map, ok bool, err error) {
-	return MatchMfaTotp(ctx, keyring, state.subject(), code)
+func matchAccountTotp(ctx context.Context, state accountMfaState, code string) (data g.Map, ok bool, err error) {
+	return MatchMfaTotp(ctx, state.subject(), code)
 }
 
 // verifyAccountMfaCodeTx 校验已开启账号提交的动态码，allowRecovery 时也接受恢复码；通过后在同一事务里记下用过的时间步，
 // 或删除用掉的恢复码，保证同一个码只能用一次。usedRecovery 表示用的是恢复码。
-func verifyAccountMfaCodeTx(ctx context.Context, tx gdb.TX, keyring accountmfa.Keyring, state accountMfaState, code string, allowRecovery bool) (usedRecovery, ok bool, err error) {
-	data, usedRecovery, ok, err := MatchMfaCode(ctx, keyring, state.subject(), code, allowRecovery)
+func verifyAccountMfaCodeTx(ctx context.Context, tx gdb.TX, state accountMfaState, code string, allowRecovery bool) (usedRecovery, ok bool, err error) {
+	data, usedRecovery, ok, err := MatchMfaCode(ctx, state.subject(), code, allowRecovery)
 	if err != nil || !ok {
 		return false, false, err
 	}
@@ -99,20 +87,8 @@ func verifyAccountMfaCodeTx(ctx context.Context, tx gdb.TX, keyring accountmfa.K
 }
 
 // hashRecoveryCodes 生成一组新的恢复码，返回明文（只给用户看一次）和要保存的哈希。
-func hashRecoveryCodes(keyring accountmfa.Keyring, state accountMfaState) ([]string, []string, error) {
-	codes, err := accountmfa.GenerateRecoveryCodes()
-	if err != nil {
-		return nil, nil, err
-	}
-	hashes := make([]string, 0, len(codes))
-	for _, code := range codes {
-		hash, err := accountmfa.HashRecoveryCode(keyring, state.TenantId, state.Id, code)
-		if err != nil {
-			return nil, nil, err
-		}
-		hashes = append(hashes, hash)
-	}
-	return codes, hashes, nil
+func hashRecoveryCodes(ctx context.Context, state accountMfaState) ([]string, []string, error) {
+	return newMfaRecoveryCodes(ctx, state.TenantId, state.Id)
 }
 
 // recoveryCodesJSON 把恢复码哈希写成 JSON 数组；没有恢复码时写空数组而不是 null。

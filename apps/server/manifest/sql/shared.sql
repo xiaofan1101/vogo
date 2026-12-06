@@ -2108,7 +2108,7 @@ COMMENT ON TABLE shared.agent_node IS '通用 Agent 节点、运行状态与凭�
 COMMENT ON COLUMN shared.agent_node.machine_id IS '宿主机器稳定标识，同一机器上的不同 Agent 实例共享';
 COMMENT ON COLUMN shared.agent_node.agent_id IS '具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例';
 COMMENT ON COLUMN shared.agent_node.secret_hash IS '完整 Bearer token 的 SHA-256 哈希，不保存明文凭证';
-COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥仅保存 AES-GCM 密文';
+COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥只保存用平台加密主密钥信封加密的密文';
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
 COMMENT ON TABLE shared.agent_diagnostic_sample IS 'Agent 性能与运行诊断时序样本';
 COMMENT ON TABLE shared.job_definition IS '任务定义；调度类型与触发来源分离';
@@ -2184,7 +2184,7 @@ COMMENT ON COLUMN shared.admin_user.locked_until IS '管理员手动锁定截止
 COMMENT ON COLUMN shared.admin_user.login_failure_reset_at IS '登录失败计数重置点，由解除锁定、找回密码和平台重置租户管理员密码写入；之前各 IP 的登录失败不再计入，为空表示从未解除';
 COMMENT ON COLUMN shared.admin_user.last_login_at IS '最近一次登录成功的时间；登录不计为修改账号';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
-COMMENT ON COLUMN shared.admin_user.mfa_secret IS '二次验证（TOTP）密钥密文，使用二次验证专用 AES Key 加密并绑定租户和账号；NULL 表示没有密钥';
+COMMENT ON COLUMN shared.admin_user.mfa_secret IS '二次验证（TOTP）密钥密文，用平台加密主密钥信封加密并绑定租户和账号；NULL 表示没有密钥';
 COMMENT ON COLUMN shared.admin_user.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
 COMMENT ON COLUMN shared.admin_user.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
 COMMENT ON COLUMN shared.admin_user.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
@@ -2265,7 +2265,7 @@ COMMENT ON COLUMN shared.log_forward_target.tenant_scope IS '租户范围：own 
 COMMENT ON COLUMN shared.log_forward_target.scope_tenant_ids IS 'include、exclude 时的租户编号列表';
 COMMENT ON COLUMN shared.log_forward_target.include_bodies IS '是否带请求参数、响应和变更前后';
 COMMENT ON COLUMN shared.log_forward_target.settings IS '连接设置（不含密钥）：地址、topic、索引、认证方式等';
-COMMENT ON COLUMN shared.log_forward_target.secret_ciphertext IS '密码、令牌、API Key 的密文，用任务中心配置根密钥加密，绑定租户和目标编号';
+COMMENT ON COLUMN shared.log_forward_target.secret_ciphertext IS '密码、令牌、API Key 的密文，用平台加密主密钥信封加密，绑定租户和目标编号';
 COMMENT ON COLUMN shared.log_forward_target.revision IS '外发设置版本：日志种类、租户范围、类型、名称、启停变化时加 1，用于给租户管理员发通知';
 COMMENT ON COLUMN shared.log_forward_target.effective_from IS '从这个时间之后的日志开始外发；启用、重新发送时更新';
 COMMENT ON COLUMN shared.log_forward_target.last_error IS '最近一次发送失败的原因（翻译编码），与 last_error_params 一起按查看人语言显示';
@@ -2299,7 +2299,7 @@ COMMENT ON COLUMN shared.tenant_member.avatar_attachment_id IS '会员头像附�
 COMMENT ON COLUMN shared.tenant_member.anonymized_at IS '删除满保留年数后清除个人数据的时间；为空表示资料完整，本人注销的会员可以用原登录方式恢复';
 COMMENT ON COLUMN shared.tenant_member.login_failure_reset_at IS '登录失败计数重置点，由找回密码和管理员重置密码写入；之前各 IP 的密码登录失败不再计入，为空表示从未重置';
 COMMENT ON COLUMN shared.tenant_member.password_history IS '之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数';
-COMMENT ON COLUMN shared.tenant_member.mfa_secret IS '二次验证（TOTP）密钥密文，使用二次验证专用 AES Key 加密并绑定租户和会员；NULL 表示没有密钥';
+COMMENT ON COLUMN shared.tenant_member.mfa_secret IS '二次验证（TOTP）密钥密文，用平台加密主密钥信封加密并绑定租户和会员；NULL 表示没有密钥';
 COMMENT ON COLUMN shared.tenant_member.mfa_enabled_at IS '二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）';
 COMMENT ON COLUMN shared.tenant_member.mfa_last_used_step IS '最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）';
 COMMENT ON COLUMN shared.tenant_member.mfa_recovery_codes IS '尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文';
@@ -2475,6 +2475,8 @@ VALUES
   (20602, 'default', 206, 3, '0/200/206/', 'DictTypeExport', 'menu.seed.DictTypeExport', '', '', '', 3, 'system:dict-type:export', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2070, 'default', 207, 3, '0/200/207/', 'ConfigList', 'menu.seed.ConfigList', '', '', '', 3, 'system:config:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2072, 'default', 207, 3, '0/200/207/', 'ConfigEdit', 'menu.seed.ConfigEdit', '', '', '', 3, 'system:config:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2073, 'default', 207, 3, '0/200/207/', 'EncryptionView', 'menu.seed.EncryptionView', '', '', '', 3, 'system:encryption:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2074, 'default', 207, 3, '0/200/207/', 'EncryptionManage', 'menu.seed.EncryptionManage', '', '', '', 3, 'system:encryption:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13100, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterAppList', 'menu.seed.ConfigCenterAppList', '', '', '', 3, 'config-center:app:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13101, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterAppManage', 'menu.seed.ConfigCenterAppManage', '', '', '', 3, 'config-center:app:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (13102, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterNamespaceManage', 'menu.seed.ConfigCenterNamespaceManage', '', '', '', 3, 'config-center:namespace:manage', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2923,6 +2925,11 @@ INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at
 FROM shared.admin_role_menu
 WHERE tenant_id = 'default' AND role_id = 1;
+-- 系统配置里的「加密主密钥」能决定全部密文由谁解开，只预授超管。
+INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
+SELECT id + 2000000, tenant_id, 1, id, NOW()
+FROM shared.admin_menu
+WHERE tenant_id = 'default' AND id IN (2073, 2074);
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES

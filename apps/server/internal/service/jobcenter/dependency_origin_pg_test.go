@@ -68,7 +68,6 @@ func expectExecutionCountTx(ctx context.Context, tx gdb.TX, jobID int64, want in
 
 // 修复前没有脚本任务权限的人手动触发 HTTP 父任务，结束后会自动带起脚本子任务，绕过“触发脚本任务需要脚本权限”。
 func TestManualTriggerWithoutScriptPermissionSkipsScriptChildrenPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		chain, err := newScriptChainTx(ctx, tx)
 		if err != nil {
@@ -93,7 +92,6 @@ func TestManualTriggerWithoutScriptPermissionSkipsScriptChildrenPostgres(t *test
 
 // 有脚本任务权限的人触发父任务时，脚本子任务照常执行。
 func TestManualTriggerWithScriptPermissionStartsScriptChildrenPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		chain, err := newScriptChainTx(ctx, tx)
 		if err != nil {
@@ -115,7 +113,6 @@ func TestManualTriggerWithScriptPermissionStartsScriptChildrenPostgres(t *testin
 
 // 修复前把 HTTP 父任务发布成公开接口，匿名调用就能经依赖链反复执行脚本任务；中间隔几层 HTTP 任务也一样。
 func TestOpenAPITriggerNeverStartsScriptDescendantsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		chain, err := newScriptChainTx(ctx, tx)
 		if err != nil {
@@ -157,7 +154,6 @@ func mustJobEnvironmentTx(ctx context.Context, tx gdb.TX, jobID int64) int64 {
 
 // 修复前没有脚本任务权限的人给带脚本后代的任务加上调度（或启用带调度的任务），调度触发就会定期带起脚本任务。
 func TestSchedulingAJobWithScriptDescendantsRequiresScriptPermissionPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		chain, err := newScriptChainTx(ctx, tx)
 		if err != nil {

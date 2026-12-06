@@ -33,7 +33,6 @@ func deliveryStatus(t *testing.T, id int64) string {
 
 // 进程在发送途中重启后，停在「发送中」的投递超时后要重新排队，不能永远不发。
 func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "0123456789abcdef0123456789abcdef")
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
 	ctx := context.Background()
@@ -58,7 +57,6 @@ func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
 
 // 一条规则评估出错时，同租户的其他规则、其他租户和告警投递照常进行，最后再汇总报错。
 func TestOneFailingAlertRuleDoesNotStopTheOthersPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "0123456789abcdef0123456789abcdef")
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
 	ctx := context.Background()

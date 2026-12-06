@@ -9,7 +9,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
 	"math/big"
 	"net/url"
@@ -26,41 +25,10 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/agentsecret"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
-
-func (s *Service) encryptionKey(ctx context.Context) ([]byte, error) {
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return append([]byte(nil), keyring.Primary...), nil
-}
-
-func (s *Service) encryptionKeyring(ctx context.Context) (agentsecret.Keyring, error) {
-	s.secretMu.Lock()
-	defer s.secretMu.Unlock()
-	if len(s.secretKeys.Primary) > 0 {
-		return cloneAgentSecretKeyring(s.secretKeys), nil
-	}
-	keyring, err := agentsecret.ResolveKeyring(ctx)
-	if err != nil {
-		return agentsecret.Keyring{}, err
-	}
-	s.secretKeys = cloneAgentSecretKeyring(keyring)
-	return cloneAgentSecretKeyring(keyring), nil
-}
-
-func cloneAgentSecretKeyring(keyring agentsecret.Keyring) agentsecret.Keyring {
-	result := agentsecret.Keyring{PrimaryID: keyring.PrimaryID, Primary: append([]byte(nil), keyring.Primary...), Previous: make(map[string][]byte, len(keyring.Previous))}
-	for id, key := range keyring.Previous {
-		result.Previous[id] = append([]byte(nil), key...)
-	}
-	return result
-}
 
 func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel.CertificateAuthorityListInput) (*agentmodel.CertificateAuthorityListOutput, error) {
 	if err := requireAllDataScope(ctx); err != nil {
@@ -131,10 +99,6 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 			return 0, adminInputError("agent.ca_private_key_mismatch")
 		}
 	}
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return 0, err
-	}
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
 	status := "disabled"
@@ -149,11 +113,10 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 	}
 	var encrypted *gjson.Json
 	if signer != nil {
-		envelope, encryptErr := agentsecret.EncryptWithKeyring(keyring, tenantID, input.Id, agentsecret.PurposeCAPrivateKey, []byte(strings.TrimSpace(input.PrivateKeyPem)))
-		if encryptErr != nil {
-			return 0, encryptErr
+		encrypted, err = sealCAPrivateKey(ctx, tenantID, input.Id, []byte(strings.TrimSpace(input.PrivateKeyPem)))
+		if err != nil {
+			return 0, err
 		}
-		encrypted = gjson.New(envelope)
 	}
 	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var environment entity.AgentRuntimeEnvironment
@@ -370,14 +333,6 @@ func publicKeysEqual(left, right any) bool {
 func x509Fingerprint(certificate *x509.Certificate) string {
 	digest := sha256.Sum256(certificate.Raw)
 	return strings.ToUpper(hex.EncodeToString(digest[:]))
-}
-
-func decodeSecretEnvelope(value *gjson.Json) (agentsecret.Envelope, error) {
-	var envelope agentsecret.Envelope
-	if value == nil || json.Unmarshal([]byte(value.String()), &envelope) != nil {
-		return envelope, adminBusinessError("agent.ca_private_key_ciphertext_invalid")
-	}
-	return envelope, nil
 }
 
 type issuedCertificate struct {

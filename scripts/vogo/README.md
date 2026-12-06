@@ -122,7 +122,7 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 - 固定基础配置只包含所有租户共享的 SaaS WSS 地址、Server Name、运行限制和本地相对路径；
   禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token 或 `caFile`。
 - `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的 GoFrame 配置目录（`GF_GCFG_PATH` 只接受目录）。运行 Server
-  时，需要在该运行时配置中启用 `agentManager.enabled` 并提供 `agentManager.encryption` 主密钥来源。
+  时，需要在该运行时配置中启用 `agentManager.enabled`，并在后台「系统管理 → 系统配置 → 加密主密钥」配置好主密钥。
   管理 Server 可以在没有 Gateway 证书时先启动；平台管理员随后在 Agent中心 UI 上传服务端
   Fullchain 和私钥并核对根指纹，客户端 CA 则按运行环境保存。文件证书仅作为启动回退。
 - 生产 Server 通过 `VOGO_AGENT_TEMPLATE_DIR` 读取 Agent 基础模板；未设置时默认指向
@@ -166,8 +166,9 @@ Caddy 提供 TLS 和反向代理，步骤、密钥清单和整库备份见 [depl
 
 ```text
 .dev/
-├── server/
-│   └── vogo-server
+├── server/              # Server 的运行目录
+│   ├── vogo-server
+│   └── vogo/            # Server 的数据目录：日志文件、附件、租户备份、本地主密钥等
 ├── templates/
 │   └── vogo-agent-<类型>-<os>-<arch>
 ├── agents/

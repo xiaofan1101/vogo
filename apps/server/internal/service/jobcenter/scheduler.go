@@ -14,7 +14,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
@@ -38,13 +37,6 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	maintenanceConfig, err := loadMaintenanceRuntimeConfig(ctx)
 	if err != nil {
-		return err
-	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
-	if err = s.rotateEncryptedPayloads(ctx, key); err != nil {
 		return err
 	}
 	s.startOnce.Do(func() {

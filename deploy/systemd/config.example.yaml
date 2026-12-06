@@ -86,23 +86,9 @@ redis:
     db: 0
 
 configCenter:
-  # 配置中心密文的 AES Key：VOGO_CONFIG_CENTER_AES_KEY（16/24/32 字节）。
-  configAesKey: ""
   longPollTimeoutSeconds: 30
 
-accountMfa:
-  # 后台账号二次验证密钥和恢复码哈希的 AES Key：只从 VOGO_ACCOUNT_MFA_AES_KEY 读取（16/24/32 字节）。
-  # 轮换：VOGO_ACCOUNT_MFA_AES_KEY_ID 换新编号、旧编号和旧密钥放进 VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS（JSON），见 README.md。
-  aesKeyId: "v1"
-  aesKey: ""
-  aesPreviousKeys: {}
-
 jobCenter:
-  # 任务中心敏感配置的 AES 密钥（也加密附件存储的 SecretKey）：只从 VOGO_JOB_CENTER_AES_KEY 读取（16/24/32 字节）。
-  # 轮换：VOGO_JOB_CENTER_AES_KEY_ID 换新编号、旧编号和旧密钥放进 VOGO_JOB_CENTER_AES_PREVIOUS_KEYS（JSON），见 README.md。
-  configAesKeyId: "v1"
-  configAesKey: ""
-  configAesPreviousKeys: {}
   schedulerIntervalMs: 1000
   misfireGraceMs: 2000
   schedulerBatchSize: 50
@@ -154,22 +140,9 @@ agentManager:
   packaging:
     templateDir: "./agents"
     version: ""
-  encryption:
-    # Agent 中心根密钥：只从 VOGO_AGENT_MANAGER_AES_KEY 读取（16/24/32 字节）。网关不启用时，
-    # 跨租户恢复租户备份也会用到它，所以部署时一并生成。
-    keyId: "v1"
-    aesKey: ""
-    previousKeys: {}
-
-payment:
-  # 支付渠道配置的 AES Key：VOGO_PAYMENT_CONFIG_AES_KEY（16/24/32 字节）。
-  configAesKey: ""
 
 tenant:
   mode: "saas"
-  backup:
-    # 租户备份文件目录，属于 vogo 用户；vogo-server.service 的 ReadWritePaths 放行写入，整库备份一起打包。
-    path: "/var/lib/vogo/tenant-backups"
 
 security:
   outboundHttp:
@@ -195,9 +168,8 @@ jwt:
   memberAccessSecret: ""
 
 logger:
-  # 日志目录：按天一个文件 /var/log/vogo/YYYY-MM-DD.log（JSON 每行一条）。目录由 vogo-server.service 的
-  # LogsDirectory=vogo 创建并交给 vogo 用户，同时在 ReadWritePaths 里放行写入；改目录时两处一起改。
-  path: "/var/log/vogo"
+  # 日志写到数据目录的 logs/（/data/vogo/logs/，按天一个文件，JSON 每行一条），同时输出到标准输出；
+  # 要放到别处时在这里配置 path。所有落盘内容（日志、附件、租户备份、本地主密钥）都在 /data/vogo 下。
   level: "info"
   format: "json"
   # 同时输出到标准输出，由 journald 收集：systemctl status vogo-server、journalctl -u vogo-server 能直接看到

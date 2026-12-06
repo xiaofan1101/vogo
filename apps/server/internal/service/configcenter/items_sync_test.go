@@ -80,9 +80,9 @@ func TestConfigCenterSyncItemNeedsUpdate(t *testing.T) {
 		t.Fatal("changed values must be synchronized")
 	}
 
-	secretSource := configCenterSyncItem{Key: "token", Value: "aesgcm:v1:source", ValueType: "string", IsSecret: true, Status: 1}
+	secretSource := configCenterSyncItem{Key: "token", Value: "vogo:e1:source", ValueType: "string", IsSecret: true, Status: 1}
 	secretTarget := secretSource
-	secretTarget.Value = "aesgcm:v1:target"
+	secretTarget.Value = "vogo:e1:target"
 	if !configCenterSyncItemNeedsUpdate(secretSource, secretTarget) {
 		t.Fatal("different encrypted values must be synchronized without decrypting them")
 	}

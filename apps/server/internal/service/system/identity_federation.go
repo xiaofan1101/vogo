@@ -16,11 +16,15 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 )
 
 const identitySAMLPurpose = "identity_ticket.saml"
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.admin_identity_ticket", Column: "payload", JSON: true})
+}
 
 type identitySAMLResult struct {
 	User       directory.User `json:"user"`
@@ -153,11 +157,7 @@ func identitySAMLUser(ctx context.Context, ticket entity.AdminIdentityTicket) (d
 	if ticket.Payload == nil {
 		return directory.User{}, directory.ErrCredentials
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return directory.User{}, err
-	}
-	raw, _, err := jobpayload.DecryptJSONObject(key, ticket.TenantId, ticket.Id, identitySAMLPurpose, ticket.Payload.Map())
+	raw, err := envelope.DecryptJSONObject(ctx, ticket.TenantId, ticket.Id, identitySAMLPurpose, ticket.Payload.Map())
 	if err != nil {
 		return directory.User{}, directory.ErrCredentials
 	}

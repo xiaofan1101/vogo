@@ -14,7 +14,6 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/memberoauth"
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
@@ -41,13 +40,13 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		if err := MemberAuth().SMSSave(ctx, config); err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
 		sentLog := func(phone, kind string, age time.Duration) error {
 			id := utility.GenID()
-			if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: id, TenantId: "default", RequestId: smsservice.SystemSmsRequestID(kind, id), TemplateCode: "otp", PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsservice.HashSMSPhone(key, phone), Status: "sent"}).Insert()); err != nil {
+			phoneHash, err := smsservice.HashSMSPhone(ctx, phone)
+			if err != nil {
+				return err
+			}
+			if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: id, TenantId: "default", RequestId: smsservice.SystemSmsRequestID(kind, id), TemplateCode: "otp", PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: phoneHash, Status: "sent"}).Insert()); err != nil {
 				return err
 			}
 			if age == 0 {
@@ -58,7 +57,10 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		count := func(phone string, window time.Duration) (int, error) {
 			phoneHash := ""
 			if phone != "" {
-				phoneHash = smsservice.HashSMSPhone(key, phone)
+				var err error
+				if phoneHash, err = smsservice.HashSMSPhone(ctx, phone); err != nil {
+					return 0, err
+				}
 			}
 			return countMemberAuthSMSTx(ctx, tx, "default", phoneHash, time.Now().Add(-window))
 		}

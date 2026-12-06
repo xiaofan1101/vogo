@@ -100,6 +100,8 @@ var routeClasses = map[string]Class{
 	// 测试日志外发目标会连外部的 Kafka、ES、Splunk 或 HTTP 地址。
 	"POST /api/v1/admin/log-forward/test":                          ClassAdminCostlyWrite,
 	"POST /api/v1/admin/storage-config/test":                       ClassAdminCostlyWrite,
+	"POST /api/v1/admin/encryption/save":                           ClassAdminCostlyWrite,
+	"POST /api/v1/admin/encryption/rewrap":                         ClassAdminCostlyWrite,
 	"POST /api/v1/admin/identity-source/test":                      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/agent-manager/configurations/secrets/test": ClassAdminCostlyWrite,
 	// 高成本写：打包下载，读取并压缩整批文件。

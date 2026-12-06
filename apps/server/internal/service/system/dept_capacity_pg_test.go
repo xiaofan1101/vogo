@@ -44,7 +44,6 @@ func isDeptCapacityError(err error) bool {
 // 修复前部门数没有上限：手工新建和身份源同步可以把部门做到任意多，部门列表一次返回整棵树，开销随之无界增长。
 // 上限按未删除的部门计，正好到上限可以，超出时新建和同步都被拒绝。
 func TestTenantDeptCountIsCappedPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("e", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dept:add"}); err != nil {
 			return err

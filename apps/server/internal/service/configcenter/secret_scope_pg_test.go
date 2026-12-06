@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/container/gvar"
@@ -19,6 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
@@ -286,8 +286,8 @@ func TestKeepingTheSecretCannotClearTheSensitiveFlagPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if !stored["is_secret"].Bool() || !strings.HasPrefix(stored["value"].String(), encryptedValuePrefix) {
-			return fmt.Errorf("the secret item changed to is_secret=%v, encrypted=%v", stored["is_secret"].Bool(), strings.HasPrefix(stored["value"].String(), encryptedValuePrefix))
+		if !stored["is_secret"].Bool() || !envelope.IsEnvelope(stored["value"].String()) {
+			return fmt.Errorf("the secret item changed to is_secret=%v, encrypted=%v", stored["is_secret"].Bool(), envelope.IsEnvelope(stored["value"].String()))
 		}
 		return nil
 	})

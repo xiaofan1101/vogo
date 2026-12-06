@@ -32,7 +32,6 @@ func toFullwidth(value string) string {
 
 // 同一目录账号换全角、大小写写法不能各有一份失败计数：锁定后换写法照样被拒绝。
 func TestIdentityPasswordLoginLockCoversEquivalentSpellingsPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := utility.GenID()
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
@@ -55,7 +54,6 @@ func TestIdentityPasswordLoginLockCoversEquivalentSpellingsPostgres(t *testing.T
 
 // 带控制字符、格式字符的用户名不交给目录：目录可能忽略这些字符匹配到同一账号，计数却按另一个字符串算。
 func TestIdentityPasswordLoginRejectsInvisibleCharactersPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := utility.GenID()
 		ip := fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)
@@ -83,7 +81,6 @@ func TestIdentityPasswordLoginRejectsInvisibleCharactersPostgres(t *testing.T) {
 
 // 失败记录是失败锁定的计数依据：写不进登录日志时不能当作普通的凭据错误返回，否则失败永远不会累计。
 func TestIdentityPasswordLoginFailsWhenTheFailureCannotBeRecordedPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		sourceID, err := insertGuardLDAPSource(ctx, tx)
 		if err != nil {

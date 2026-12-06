@@ -25,7 +25,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
@@ -52,6 +52,19 @@ const (
 	// monitorAlertDetailDeliveryLimit 是事件详情返回的最近投递条数。持续告警的事件会不断新增投递，详情只看最近的。
 	monitorAlertDetailDeliveryLimit = 100
 )
+
+// 系统监控告警存数据库的密文绑定的用途：同一份密文换了用途、租户或对象编号就解不开。租户备份恢复到新租户时按同样的用途重新加密，所以导出。
+const (
+	// PurposeMonitorAlertRuleReceiver 是告警规则的接收人列表（monitor_alert_rule.receivers），对象编号是规则编号。
+	PurposeMonitorAlertRuleReceiver = "monitor_alert_rule.receivers"
+	// PurposeMonitorAlertDeliveryReceiver 是投递的接收人（monitor_alert_delivery.receiver_ciphertext），对象编号是投递编号。
+	PurposeMonitorAlertDeliveryReceiver = "monitor_alert_delivery.receiver"
+)
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.monitor_alert_rule", Column: "receivers", JSON: true})
+	envelope.RegisterField(envelope.Field{Table: "shared.monitor_alert_delivery", Column: "receiver_ciphertext"})
+}
 
 var monitorAlertComparators = map[string]struct{}{">": {}, ">=": {}, "<": {}, "<=": {}, "=": {}, "!=": {}}
 var monitorAlertChannels = map[string]struct{}{"inbox": {}, "email": {}, "webhook": {}}
@@ -215,11 +228,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 	if ruleId <= 0 {
 		ruleId = utility.GenID()
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return 0, err
-	}
-	encrypted, err := jobpayload.EncryptJSONObject(key, tenantId, ruleId, jobpayload.PurposeMonitorAlertRuleReceiver, map[string]any{"values": receivers})
+	encrypted, err := envelope.EncryptJSONObject(ctx, tenantId, ruleId, PurposeMonitorAlertRuleReceiver, map[string]any{"values": receivers})
 	if err != nil {
 		return 0, err
 	}
@@ -437,11 +446,7 @@ func decryptMonitorRuleReceivers(ctx context.Context, row entity.MonitorAlertRul
 	if row.Receivers == nil {
 		return []string{}, nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, err
-	}
-	plain, _, err := jobpayload.DecryptJSONObject(key, row.TenantId, row.Id, jobpayload.PurposeMonitorAlertRuleReceiver, row.Receivers.Map())
+	plain, err := envelope.DecryptJSONObject(ctx, row.TenantId, row.Id, PurposeMonitorAlertRuleReceiver, row.Receivers.Map())
 	if err != nil {
 		return nil, err
 	}

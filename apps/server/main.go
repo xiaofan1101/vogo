@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
 	_ "github.com/gogf/gf/contrib/nosql/redis/v2"
 
@@ -12,6 +14,7 @@ import (
 
 	"vogo/internal/cmd"
 	"vogo/internal/configenv"
+	"vogo/internal/datadir"
 	logforwardservice "vogo/internal/service/logforward"
 )
 
@@ -23,6 +26,17 @@ func main() {
 	// 环境变量提供的密钥要在任何配置读取（数据库、Redis 连接）之前叠加上去。
 	if keys := configenv.Install(g.Cfg()); len(keys) > 0 {
 		g.Log().Infof(ctx, "以下配置项使用环境变量的值: %v", keys)
+	}
+	// 日志默认写到数据目录的 logs/；GoFrame 配置里 logger.path 另外指定时按配置。
+	if strings.TrimSpace(g.Cfg().MustGet(ctx, "logger.path").String()) == "" {
+		// 先由 datadir 建目录（权限 700），不让 GoFrame 按默认权限建出数据目录。
+		logDir, err := datadir.Ensure(datadir.Logs)
+		if err == nil {
+			err = g.Log().SetPath(logDir)
+		}
+		if err != nil {
+			g.Log().Fatalf(ctx, "设置日志目录失败: %v", err)
+		}
 	}
 	migrate, err := cmd.NewMigrateCommand()
 	if err == nil {

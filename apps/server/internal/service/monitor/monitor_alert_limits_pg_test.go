@@ -13,12 +13,10 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
-
-const monitorAlertTestKey = "0123456789abcdef0123456789abcdef"
 
 type monitorAlertTenant struct {
 	id    string
@@ -30,7 +28,6 @@ type monitorAlertTenant struct {
 // newMonitorAlertTenant 建一个启用的租户和一个带邮箱的启用用户，返回以该用户身份操作的上下文。
 func newMonitorAlertTenant(t *testing.T) monitorAlertTenant {
 	t.Helper()
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", monitorAlertTestKey)
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
 	user := utility.GenID()
@@ -76,11 +73,7 @@ func insertQueuedMonitorEmail(t *testing.T, tenant, receiver string) int64 {
 		VALUES($1,$2,1,'cron.failed_count','firing',5,1,$3,$4,NOW(),NOW())`, incident, tenant, fmt.Sprint(incident), "失败任务数 5 > 1"); err != nil {
 		t.Fatal(err)
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ciphertext, err := jobpayload.EncryptText(key, tenant, delivery, jobpayload.PurposeMonitorAlertDeliveryReceiver, receiver)
+	ciphertext, err := envelope.EncryptText(ctx, tenant, delivery, PurposeMonitorAlertDeliveryReceiver, receiver)
 	if err != nil {
 		t.Fatal(err)
 	}

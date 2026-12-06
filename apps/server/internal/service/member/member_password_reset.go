@@ -133,7 +133,7 @@ func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target mem
 	var account memberPasswordResetAccount
 	memberQuery := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id, password, email, email_verified_at IS NOT NULL AS email_verified, status, local_login_enabled")
 	if target.channel == passwordreset.ChannelSMS {
-		lookupKey, err := memberIdentityHashKey()
+		phoneHash, err := memberPhoneHash(ctx, target.tenant, target.phone)
 		if err != nil {
 			return account, err
 		}
@@ -142,7 +142,7 @@ func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target mem
 			MemberId int64 `json:"member_id"`
 		}
 		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Fields("id, member_id").
-			Where(do.TenantMemberPhoneIdentity{TenantId: target.tenant, PhoneHash: memberPhoneHash(lookupKey, target.tenant, target.phone), Status: "active"}).
+			Where(do.TenantMemberPhoneIdentity{TenantId: target.tenant, PhoneHash: phoneHash, Status: "active"}).
 			Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
 			return account, err
 		}

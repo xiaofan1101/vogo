@@ -17,7 +17,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 )
 
 const (
@@ -112,11 +112,7 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 		return nil, err
 	}
 	if payload.TriggerParams != nil {
-		key, keyErr := jobpayload.Key(ctx)
-		if keyErr != nil {
-			return nil, keyErr
-		}
-		plainTriggerParams, _, decryptErr := jobpayload.DecryptJSONObject(key, tenantIdFromContext(ctx), item.JobId, jobpayload.PurposeTriggerParams, payload.TriggerParams.Map())
+		plainTriggerParams, decryptErr := envelope.DecryptJSONObject(ctx, tenantIdFromContext(ctx), item.JobId, PurposeTriggerParams, payload.TriggerParams.Map())
 		if decryptErr != nil {
 			return nil, decryptErr
 		}

@@ -18,7 +18,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/clientip"
-	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/memberoauth"
 	"vogo/utility"
 )
@@ -42,12 +41,17 @@ type memberFlowLocator struct {
 func memberRouteKey(kind, proof string) string {
 	return "vogo:member:route:" + kind + ":" + memberoauth.Hash(proof)
 }
+
+// memberRouteMAC 是 Redis 里授权路由定位信息的校验值：绑定路由种类、浏览器证明、租户和记录编号。
+func memberRouteMAC(ctx context.Context, kind, proof, tenant string, id int64) (string, error) {
+	return memberMAC(ctx, memberRoutePurpose, kind, proof, tenant, strconv.FormatInt(id, 10))
+}
 func memberPutRoute(ctx context.Context, kind, proof, tenant string, id int64, ttl int) error {
-	key, err := jobpayload.Key(ctx)
+	routeMAC, err := memberRouteMAC(ctx, kind, proof, tenant, id)
 	if err != nil {
-		return memberAuthError("member_auth.member_auth_unavailable")
+		return err
 	}
-	locator := memberFlowLocator{Tenant: tenant, ID: id, Proof: memberoauth.MAC(key, "route", kind, proof, tenant, strconv.FormatInt(id, 10))}
+	locator := memberFlowLocator{Tenant: tenant, ID: id, Proof: routeMAC}
 	raw, err := json.Marshal(locator)
 	if err != nil {
 		return err
@@ -69,11 +73,11 @@ func memberGetRoute(ctx context.Context, kind, proof string) (memberFlowLocator,
 	if json.Unmarshal([]byte(value.String()), &out) != nil || out.Tenant == "" || out.ID <= 0 {
 		return out, memberAuthError("member_auth.authorization_expired")
 	}
-	key, err := jobpayload.Key(ctx)
+	routeMAC, err := memberRouteMAC(ctx, kind, proof, out.Tenant, out.ID)
 	if err != nil {
-		return out, memberAuthError("member_auth.member_auth_unavailable")
+		return out, err
 	}
-	if !memberoauth.Equal(out.Proof, memberoauth.MAC(key, "route", kind, proof, out.Tenant, strconv.FormatInt(out.ID, 10))) {
+	if !memberoauth.Equal(out.Proof, routeMAC) {
 		return out, memberAuthError("member_auth.authorization_expired")
 	}
 	return out, nil

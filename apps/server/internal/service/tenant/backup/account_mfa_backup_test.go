@@ -11,7 +11,7 @@ func TestCrossTenantRestoreClearsAccountMfa(t *testing.T) {
 	rewriter := newTenantRestoreRewriter("source", "target", func() int64 { return 900 })
 	rows := []map[string]interface{}{{
 		"id": int64(7), "tenant_id": "source", "username": "admin", "post_ids": "",
-		"mfa_secret": "vogo:mfa:aesgcm:v1:sealed", "mfa_enabled_at": "2026-01-01T00:00:00Z",
+		"mfa_secret": "vogo:e1:sealed", "mfa_enabled_at": "2026-01-01T00:00:00Z",
 		"mfa_last_used_step": int64(123), "mfa_recovery_codes": []interface{}{"v1:abc"},
 	}}
 	rewriter.registerRows("admin_user", rows)

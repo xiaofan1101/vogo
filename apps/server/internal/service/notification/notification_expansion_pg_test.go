@@ -16,14 +16,13 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 )
 
 func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		for _, channel := range []string{"telegram", "lark", "wecom", "dingtalk", "webhook"} {
 			config := model.NotificationChannelInput{Channel: channel, Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123", Secret: "signing-secret"}
@@ -85,15 +84,11 @@ func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
 		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "new group", ChatID: "-999"}); err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
 		for _, row := range rows {
 			if row.Channel != "telegram" {
 				continue
 			}
-			plain, _, err := jobpayload.DecryptJSONObject(key, row.TenantId, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
+			plain, err := envelope.DecryptJSONObject(ctx, row.TenantId, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
 			if err != nil {
 				return err
 			}

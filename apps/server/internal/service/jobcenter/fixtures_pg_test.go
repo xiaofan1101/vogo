@@ -3,8 +3,6 @@ package jobcenter
 import (
 	"context"
 	"fmt"
-	"strings"
-	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -12,15 +10,9 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/utility"
 )
-
-// useJobPayloadTestKey 设置任务载荷加密测试密钥；需要加解密任务参数的 PG 用例先调用它。
-func useJobPayloadTestKey(t *testing.T) {
-	t.Helper()
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
-}
 
 // insertTaskEnvironmentTx 创建一个启用的运行环境及其 Task Agent 配置，返回环境 ID。
 func insertTaskEnvironmentTx(ctx context.Context, tx gdb.TX, trusted bool) (int64, error) {
@@ -53,10 +45,6 @@ type testJob struct {
 // insertTestJobTx 创建一个启用的任务，处理器参数按真实格式加密，返回任务 ID。
 func insertTestJobTx(ctx context.Context, tx gdb.TX, job testJob) (int64, error) {
 	jobID := utility.GenID()
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return 0, err
-	}
 	params := job.Params
 	if params == nil {
 		params = map[string]any{"url": "https://example.invalid", "headers": map[string]any{"Authorization": "Bearer secret"}}
@@ -64,7 +52,7 @@ func insertTestJobTx(ctx context.Context, tx gdb.TX, job testJob) (int64, error)
 			params = map[string]any{"script": "echo ok"}
 		}
 	}
-	encrypted, err := jobpayload.EncryptJSONObject(key, consts.DefaultTenantId, jobID, jobpayload.PurposeJobHandlerParams, params)
+	encrypted, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, jobID, PurposeJobHandlerParams, params)
 	if err != nil {
 		return 0, err
 	}

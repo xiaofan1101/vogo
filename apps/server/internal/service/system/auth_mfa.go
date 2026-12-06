@@ -118,10 +118,6 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 	if err != nil {
 		return nil, err
 	}
-	keyring, err := accountMfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	codeFailed, usedRecovery, auditRecorded := false, false, false
 	defer func() {
 		if auditRecorded {
@@ -154,7 +150,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		if err := checkAdminLoginAccountTx(ctx, tx, claim.tenantId, user, 0); err != nil {
 			return err
 		}
-		recovery, ok, err := verifyAccountMfaCodeTx(ctx, tx, keyring, state, in.Code, true)
+		recovery, ok, err := verifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
 		if err != nil {
 			return err
 		}

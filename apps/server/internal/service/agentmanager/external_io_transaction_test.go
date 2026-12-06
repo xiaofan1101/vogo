@@ -60,7 +60,6 @@ func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *test
 	for _, functionName := range []string{
 		"loadGatewayCertificateRecord",
 		"storeGatewayCertificateRecord",
-		"rotateGatewayCertificateRecord",
 	} {
 		if body := agentManagerFunctionBody(t, source, functionName); !strings.Contains(body, "withGatewayCertificateTx(") {
 			t.Fatalf("%s must use an independent short transaction through withGatewayCertificateTx", functionName)

@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -50,11 +50,10 @@ func inboxRuleWithEventsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture)
 }
 
 func eventForReceiverTx(ctx context.Context, events []entity.JobAlertEvent, ruleID int64, receiver string) (int64, error) {
-	key, err := jobpayload.Key(ctx)
+	want, err := AlertReceiverFingerprint(ctx, consts.DefaultTenantId, ruleID, alertChannelInbox, receiver)
 	if err != nil {
 		return 0, err
 	}
-	want := alertReceiverFingerprint(key, consts.DefaultTenantId, ruleID, alertChannelInbox, receiver)
 	for _, event := range events {
 		if gjson.New(event.Payload).Get("receiverFingerprint").String() == want {
 			return event.Id, nil
@@ -70,7 +69,6 @@ func setAlertEventStatusTx(ctx context.Context, tx gdb.TX, id int64, status stri
 
 // 修复前删除或停用规则后，排队中和等待重试的旧事件照样发往规则里的地址（包括已经泄露、刚被管理员撤掉的地址）。
 func TestDeletingAnAlertRuleCancelsItsPendingEventsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		rule, events, err := inboxRuleWithEventsTx(ctx, tx, f)
 		if err != nil {
@@ -97,7 +95,6 @@ func TestDeletingAnAlertRuleCancelsItsPendingEventsPostgres(t *testing.T) {
 
 // 修复前从规则里去掉接收人、或停用规则后，旧事件仍可被手动重试，重试次数还会清零。
 func TestRetryRequiresAnEnabledRuleThatStillHasTheReceiverPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		rule, events, err := inboxRuleWithEventsTx(ctx, tx, f)
 		if err != nil {
@@ -156,7 +153,6 @@ func TestRetryRequiresAnEnabledRuleThatStillHasTheReceiverPostgres(t *testing.T)
 // 修复前有管理权限的人能在规则列表里读到 Webhook 的完整地址，里面通常带机器人令牌。现在一律只显示掩码，
 // 编辑时原样提交掩码就保留原地址。
 func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -166,13 +162,9 @@ func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
 		const secretURL = "https://1.1.1.1/robot/send?access_token=secret-token"
 		ruleID := utility.GenID()
-		encrypted, err := jobpayload.EncryptText(key, consts.DefaultTenantId, ruleID, jobpayload.PurposeAlertRuleReceiver, secretURL)
+		encrypted, err := envelope.EncryptText(ctx, consts.DefaultTenantId, ruleID, PurposeAlertRuleReceiver, secretURL)
 		if err != nil {
 			return err
 		}
@@ -200,7 +192,7 @@ func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
 		if err = dao.JobAlertRule.Ctx(ctx).TX(tx).Where(do.JobAlertRule{TenantId: consts.DefaultTenantId, Id: ruleID}).Scan(&stored); err != nil {
 			return err
 		}
-		receiver, _, err := jobpayload.DecryptText(key, consts.DefaultTenantId, ruleID, jobpayload.PurposeAlertRuleReceiver, jsonStringArray(stored.Receivers)[0])
+		receiver, err := envelope.DecryptText(ctx, consts.DefaultTenantId, ruleID, PurposeAlertRuleReceiver, jsonStringArray(stored.Receivers)[0])
 		if err != nil {
 			return err
 		}

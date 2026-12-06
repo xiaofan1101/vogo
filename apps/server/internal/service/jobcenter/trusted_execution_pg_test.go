@@ -15,18 +15,14 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
 
 // insertQueuedScriptExecutionTx 写入一个按旧快照仍是 shell 处理器、正在排队的执行（单分片）。
 func insertQueuedScriptExecutionTx(ctx context.Context, tx gdb.TX, environmentID, jobID int64) (int64, int64, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return 0, 0, err
-	}
-	params, err := jobpayload.EncryptJSONObject(key, consts.DefaultTenantId, jobID, jobpayload.PurposeExecutionHandlerParams, map[string]any{"script": "echo old"})
+	params, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, jobID, PurposeExecutionHandlerParams, map[string]any{"script": "echo old"})
 	if err != nil {
 		return 0, 0, err
 	}
@@ -56,7 +52,6 @@ func insertQueuedScriptExecutionTx(ctx context.Context, tx gdb.TX, environmentID
 
 // 修复前派发不看当前受信执行配置：关闭受信执行后，已排队或按旧快照重试的脚本尝试仍会派发给 Agent。
 func TestClaimCancelsQueuedScriptAttemptAfterTrustedExecutionDisabledPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -106,7 +101,6 @@ func TestClaimCancelsQueuedScriptAttemptAfterTrustedExecutionDisabledPostgres(t 
 
 // 修复前关闭受信执行只统计任务定义：任务改成 HTTP 后，按旧快照排队的脚本执行不会阻止关闭。
 func TestDisablingTrustedExecutionRejectsUnfinishedScriptExecutionsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, true)
 		if err != nil {

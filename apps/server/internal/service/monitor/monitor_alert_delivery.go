@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
@@ -72,17 +72,13 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 		return err
 	}
 	channels := jsonStrings(rule.Channels)
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
 	for _, channel := range channels {
 		for _, receiver := range receivers {
 			if notificationreceiver.MonitorReceiverChannel(receiver) != channel {
 				continue
 			}
 			deliveryId := utility.GenID()
-			ciphertext, err := jobpayload.EncryptText(key, rule.TenantId, deliveryId, jobpayload.PurposeMonitorAlertDeliveryReceiver, receiver)
+			ciphertext, err := envelope.EncryptText(ctx, rule.TenantId, deliveryId, PurposeMonitorAlertDeliveryReceiver, receiver)
 			if err != nil {
 				return err
 			}
@@ -192,16 +188,16 @@ func sortMonitorAlertDeliveries(deliveries []entity.MonitorAlertDelivery) {
 // screenMonitorAlertEmailsTx 按 alertmail.ScreenTx 复核已领取的邮件，不再发送的取消并写明原因（alertmail 给的原因原样写入，
 // 读出时按编码渲染，没登记的原样显示）；日志只记数量，不记邮箱。
 func screenMonitorAlertEmailsTx(ctx context.Context, tx gdb.TX, tenantId string, deliveries []entity.MonitorAlertDelivery, used int) ([]entity.MonitorAlertDelivery, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, err
-	}
 	candidates := make([]alertmail.Candidate, 0, len(deliveries))
 	for _, delivery := range deliveries {
 		if delivery.Channel != "email" {
 			continue
 		}
-		receiver, _, decryptErr := jobpayload.DecryptText(key, tenantId, delivery.Id, jobpayload.PurposeMonitorAlertDeliveryReceiver, delivery.ReceiverCiphertext)
+		// 只有密文本身解不开才算接收人无效、取消投递；主密钥未配置、KMS 不可达时整批放弃，等恢复后再处理。
+		receiver, decryptErr := envelope.DecryptText(ctx, tenantId, delivery.Id, PurposeMonitorAlertDeliveryReceiver, delivery.ReceiverCiphertext)
+		if decryptErr != nil && !errors.Is(decryptErr, envelope.ErrMalformed) {
+			return nil, decryptErr
+		}
 		candidates = append(candidates, alertmail.Candidate{ID: delivery.Id, Receiver: receiver, Decrypted: decryptErr == nil})
 	}
 	screening, err := alertmail.ScreenTx(ctx, tx, tenantId, candidates, used)
@@ -255,11 +251,7 @@ func releaseMonitorAlertDeliveries(ctx context.Context, tenantId string, deliver
 }
 
 func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelivery) error {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
-	receiver, _, err := jobpayload.DecryptText(key, delivery.TenantId, delivery.Id, jobpayload.PurposeMonitorAlertDeliveryReceiver, delivery.ReceiverCiphertext)
+	receiver, err := envelope.DecryptText(ctx, delivery.TenantId, delivery.Id, PurposeMonitorAlertDeliveryReceiver, delivery.ReceiverCiphertext)
 	if err != nil {
 		return err
 	}
@@ -349,12 +341,8 @@ func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery e
 // reserveMonitorTestEmail 在租户发信额度锁内复核测试邮件的接收人和本小时额度，并登记一条“发送中”的投递（计入额度），
 // 返回登记的 ID。发送在事务外进行，结束后由 finishMonitorTestEmail 改为已发送或已取消。
 func reserveMonitorTestEmail(ctx context.Context, tenantId, receiver string) (int64, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return 0, err
-	}
 	deliveryId := utility.GenID()
-	ciphertext, err := jobpayload.EncryptText(key, tenantId, deliveryId, jobpayload.PurposeMonitorAlertDeliveryReceiver, receiver)
+	ciphertext, err := envelope.EncryptText(ctx, tenantId, deliveryId, PurposeMonitorAlertDeliveryReceiver, receiver)
 	if err != nil {
 		return 0, err
 	}

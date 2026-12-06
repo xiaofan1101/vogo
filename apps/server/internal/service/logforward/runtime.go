@@ -24,6 +24,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	forward "vogo/internal/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -31,7 +32,7 @@ import (
 )
 
 // 服务运行日志：平时由日志处理函数把每一行放进内存队列，每秒发给平台目标；发不出去或队列超过上限时丢掉内存队列，
-// 改从日志文件按「已发到的时间点」补发，追上后切回内存。只打标准输出、不写日志文件的部署无法补发，丢弃的行数显示在页面上。
+// 改从日志文件按「已发到的时间点」补发，追上后切回内存。没有日志目录时（只在测试里出现）无法补发，丢弃的行数显示在页面上。
 const (
 	// runtimeQueueLimit 是每个目标的内存队列上限。
 	runtimeQueueLimit = 10000
@@ -39,8 +40,8 @@ const (
 	runtimeRefresh = 5 * time.Second
 	// runtimeSuccessInterval 是运行日志把最近成功时间写库的最短间隔；从失败恢复时立即写。
 	runtimeSuccessInterval = time.Minute
-	// runtimeStateFile 是放在日志目录里的「已发到的时间点」。
-	runtimeStateFile = ".log-forward-state.json"
+	// runtimeStateFile 是「已发到的时间点」，放在数据目录的 log-forward/ 下。
+	runtimeStateFile = "runtime-state.json"
 	// runtimeResendKey 是 Redis 里各目标「从某时间重新发送运行日志」的请求（哈希：目标编号 → 「请求编号:起始 Unix 毫秒」）。
 	runtimeResendKey = "log-forward:runtime-resend"
 	// runtimeDroppedKey 是各节点各目标丢弃的运行日志行数（哈希：目标编号|节点 → 行数），页面显示合计。
@@ -182,7 +183,7 @@ func (r *runtimeForwarder) refresh(ctx context.Context) error {
 	stale := version.String() != r.version || time.Since(r.loaded) >= runtimeRefresh
 	if r.node == "" {
 		r.node, _ = os.Hostname()
-		r.logDir = strings.TrimSpace(g.Cfg().MustGet(ctx, "logger.path").String())
+		r.logDir = strings.TrimSpace(g.Log().GetPath())
 	}
 	r.mu.Unlock()
 	if stale {
@@ -521,13 +522,13 @@ func lineTime(line []byte) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// loadStates 读取日志目录里保存的「已发到的时间点」。
+// loadStates 读取保存的「已发到的时间点」；没有日志目录时没有可补发的文件，不保存。
 func (r *runtimeForwarder) loadStates() map[int64]runtimeSavedState {
 	states := map[int64]runtimeSavedState{}
 	if r.logDir == "" {
 		return states
 	}
-	content, err := os.ReadFile(filepath.Join(r.logDir, runtimeStateFile))
+	content, err := os.ReadFile(datadir.Path(datadir.LogForward, runtimeStateFile))
 	if err != nil {
 		return states
 	}
@@ -557,7 +558,11 @@ func (r *runtimeForwarder) saveStates() {
 	if err != nil {
 		return
 	}
-	path := filepath.Join(r.logDir, runtimeStateFile)
+	dir, err := datadir.Ensure(datadir.LogForward)
+	if err != nil {
+		return
+	}
+	path := filepath.Join(dir, runtimeStateFile)
 	if os.WriteFile(path+".tmp", content, 0o600) == nil {
 		_ = os.Rename(path+".tmp", path)
 	}

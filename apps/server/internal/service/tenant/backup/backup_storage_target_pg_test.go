@@ -31,8 +31,6 @@ import (
 	"vogo/utility"
 )
 
-const backupStorageTestAESKey = "0123456789abcdef0123456789abcdef"
-
 // fakeS3 记录收到的 PUT 请求路径，回复 200。
 type fakeS3 struct {
 	mu   sync.Mutex
@@ -127,7 +125,6 @@ func loadBackupRecord(t *testing.T, ctx context.Context, id string) entity.Tenan
 // 这条备份的下载仍然指向当初的存储。选中的存储配置一被备份引用就标记为已使用，不能再删除。
 func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", backupStorageTestAESKey)
 	root := useBackupStorageTestConfig(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
 	t.Cleanup(func() { chooseBackupStorage(t, ctx, 0) })

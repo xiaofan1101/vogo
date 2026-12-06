@@ -31,7 +31,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
+	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
@@ -53,7 +54,6 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			t.Error(err)
 		}
 	})
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	for _, test := range []struct {
 		name           string
 		providerStatus int
@@ -177,11 +177,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			})
 			ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
 			templateID, channelID := utility.GenID(), utility.GenID()
-			key, err := jobpayload.Key(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			settings, err := jobpayload.EncryptJSONObject(key, tenant, channelID, "notification_channel.settings", map[string]any{"provider": "http", "endpoint": endpoint, "token": "test-gateway-token"})
+			settings, err := envelope.EncryptJSONObject(ctx, tenant, channelID, notificationchannel.NotificationChannelPurpose, map[string]any{"provider": "http", "endpoint": endpoint, "token": "test-gateway-token"})
 			if err != nil {
 				t.Fatal(err)
 			}

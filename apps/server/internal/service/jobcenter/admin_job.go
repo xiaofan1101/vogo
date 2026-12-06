@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/relations"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
 	recycleservice "vogo/internal/service/system/recycle"
@@ -296,11 +296,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 	}
 	params := map[string]any{}
 	if row.HandlerParams != nil {
-		key, keyErr := jobpayload.Key(ctx)
-		if keyErr != nil {
-			return nil, keyErr
-		}
-		params, _, err = jobpayload.DecryptJSONObject(key, tenantId, row.Id, jobpayload.PurposeJobHandlerParams, row.HandlerParams.Map())
+		params, err = envelope.DecryptJSONObject(ctx, tenantId, row.Id, PurposeJobHandlerParams, row.HandlerParams.Map())
 		if err != nil {
 			return nil, err
 		}
@@ -380,11 +376,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	if input.Id == 0 {
 		input.Id = utility.GenID()
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return 0, err
-	}
-	encryptedHandlerParams, err := jobpayload.EncryptJSONObject(key, tenantId, input.Id, jobpayload.PurposeJobHandlerParams, input.HandlerParams)
+	encryptedHandlerParams, err := envelope.EncryptJSONObject(ctx, tenantId, input.Id, PurposeJobHandlerParams, input.HandlerParams)
 	if err != nil {
 		return 0, err
 	}

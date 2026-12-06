@@ -22,7 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	smsservice "vogo/internal/service/sms"
@@ -149,10 +149,6 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 	if err := validateNoticeExternalSettingsTx(ctx, tx, tenant, settings); err != nil {
 		return err
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
 	for _, channel := range settings.Channels {
 		if !notification.IsSharedChannel(channel) {
 			continue
@@ -168,7 +164,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 		// Pin the destination and credentials to the publication; later configuration
 		// changes must never redirect an already queued confidential notification.
 		payload := map[string]any{"content": notice.Content, "botConfig": gconv.Map(config)}
-		encrypted, err := jobpayload.EncryptJSONObject(key, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
+		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
 		if err != nil {
 			return err
 		}
@@ -208,7 +204,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 			}
 			id := utility.GenID()
 			payload := map[string]any{"receiver": receiver, "content": notice.Content, "smsTemplateId": settings.SMSTemplateId, "smsVariables": settings.SMSVariables}
-			encrypted, err := jobpayload.EncryptJSONObject(key, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
+			encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
 			if err != nil {
 				return err
 			}
@@ -302,11 +298,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
-		plain, _, err := jobpayload.DecryptJSONObject(key, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
+		plain, err := envelope.DecryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
 		if err != nil {
 			return err
 		}
@@ -322,7 +314,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 		if row.Attempts == 0 {
 			plain["receiver"] = receiver
 		}
-		encrypted, err := jobpayload.EncryptJSONObject(key, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, plain)
+		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, plain)
 		if err != nil {
 			return err
 		}

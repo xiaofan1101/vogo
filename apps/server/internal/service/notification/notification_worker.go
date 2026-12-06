@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/notification"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
@@ -165,11 +165,7 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 		if err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
-		payload, _, err = jobpayload.DecryptJSONObject(key, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
+		payload, err = envelope.DecryptJSONObject(ctx, tenant, row.Id, notificationchannel.NotificationPayloadPurpose, row.Payload.Map())
 		return err
 	})
 	if err != nil || row.Id == 0 {

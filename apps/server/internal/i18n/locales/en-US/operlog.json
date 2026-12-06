@@ -223,5 +223,12 @@
   "operlog.targets.tenant": "Tenant",
   "operlog.targets.tenant_backup": "Tenant backup",
   "operlog.targets.tenant_package": "Package",
-  "operlog.title": "{module} - {action}"
+  "operlog.title": "{module} - {action}",
+  "operlog.modules.encryption": "Encryption Master Key",
+  "operlog.actions.local-key": "Generate Local Master Key",
+  "operlog.actions.generate_local_key": "Generate Local Master Key",
+  "operlog.targets.encryption_settings": "Encryption Settings",
+  "operlog.actions.rewrap": "Re-encrypt",
+  "operlog.actions.history-remove": "Remove History Master Key",
+  "operlog.actions.remove_history": "Remove History Master Key"
 }

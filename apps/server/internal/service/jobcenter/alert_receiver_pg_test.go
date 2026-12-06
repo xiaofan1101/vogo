@@ -14,14 +14,13 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
 
 // 修复前邮件接收人只在保存规则时校验：保存后把用户停用或改掉邮箱，告警仍发往规则里的旧地址。
 func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		kept := utility.GenID()
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
@@ -78,13 +77,9 @@ func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(
 		if err = dao.JobAlertEvent.Ctx(ctx).TX(tx).Where(do.JobAlertEvent{TenantId: consts.DefaultTenantId, ExecutionId: output.ExecutionId}).Scan(&events); err != nil {
 			return err
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
 		receivers := make([]string, 0, len(events))
 		for _, event := range events {
-			receiver, _, decryptErr := jobpayload.DecryptText(key, consts.DefaultTenantId, event.Id, jobpayload.PurposeAlertEventReceiver, event.Receiver)
+			receiver, decryptErr := envelope.DecryptText(ctx, consts.DefaultTenantId, event.Id, PurposeAlertEventReceiver, event.Receiver)
 			if decryptErr != nil {
 				return decryptErr
 			}

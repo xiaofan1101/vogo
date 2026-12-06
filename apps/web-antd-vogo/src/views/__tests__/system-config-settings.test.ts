@@ -12,7 +12,15 @@ vi.mock('#/locales', () => ({
     params ? [key, ...Object.values(params)].join(' ') : key,
   $te: () => true,
 }));
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn() }));
+vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: vi.fn(),
+  useRoute: () => ({ name: 'ConfigManagement', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+// 加密主密钥分组只对平台里有权限的账号显示，在 system-config-encryption 测试里单独覆盖；这里都是租户账号。
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { tenantId: 'acme' } }) }));
+vi.mock('#/api/system/encryption', () => ({ getEncryptionStatusApi: vi.fn() }));
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: defineComponent({

@@ -12,11 +12,18 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/security/accountmfa"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 )
 
+func init() {
+	// 二次验证密钥密文：后台账号和会员各一列，换主密钥后由重新加密任务按登记扫描。
+	envelope.RegisterField(envelope.Field{Table: "shared.admin_user", Column: "mfa_secret"})
+	envelope.RegisterField(envelope.Field{Table: "shared.tenant_member", Column: "mfa_secret"})
+}
+
 // MfaSubject 是二次验证（TOTP）的主体和它的四列：后台账号（admin_user）和会员（tenant_member）的列名相同。
-// 密钥密文和恢复码哈希绑定 AADTenant 和 Id：后台账号用租户 ID，会员用 MemberMfaTenant 加前缀，两类主体的密文不能互换。
+// 密钥密文（信封）和恢复码哈希绑定 AADTenant 和 Id：后台账号用租户 ID，会员用 MemberMfaTenant 加前缀，两类主体的密文不能互换。
 type MfaSubject struct {
 	AADTenant        string
 	Id               int64
@@ -44,18 +51,18 @@ func (s MfaSubject) RecoveryHashes() []string {
 	return s.MfaRecoveryCodes.Var().Strings()
 }
 
-// MfaKeyring 读取二次验证密钥；配置错误只写诊断日志，接口不返回密钥细节。
-func MfaKeyring(ctx context.Context) (accountmfa.Keyring, error) {
-	return accountMfaKeyring(ctx)
+// mfaSecretBinding 是 TOTP 密钥信封绑定的对象。
+func mfaSecretBinding(aadTenant string, id int64) envelope.Binding {
+	return envelope.Binding{TenantID: aadTenant, EntityID: id, Purpose: accountmfa.SecretPurpose}
 }
 
-// MatchMfaTotp 核对动态码：只接受上次用过的时间步之后的码（防重放）。密文由旧密钥加密时一并改用主密钥重新加密。
+// MatchMfaTotp 核对动态码：只接受上次用过的时间步之后的码（防重放）。
 // 返回需要写回的列；不匹配时 ok 为 false。密钥无法解密时只写诊断日志，接口返回通用错误。
-func MatchMfaTotp(ctx context.Context, keyring accountmfa.Keyring, subject MfaSubject, code string) (data g.Map, ok bool, err error) {
+func MatchMfaTotp(ctx context.Context, subject MfaSubject, code string) (data g.Map, ok bool, err error) {
 	if subject.MfaSecret == "" || !accountmfa.LooksLikeCode(code) {
 		return nil, false, nil
 	}
-	secret, rotate, err := accountmfa.DecryptSecret(keyring, subject.AADTenant, subject.Id, subject.MfaSecret)
+	secret, err := envelope.Decrypt(ctx, subject.MfaSecret, mfaSecretBinding(subject.AADTenant, subject.Id))
 	if err != nil {
 		g.Log().Errorf(ctx, "二次验证密钥无法解密 subject=%s id=%d error=%s", subject.AADTenant, subject.Id, safelog.DiagnosticError(err))
 		return nil, false, accountMfaUnavailableError()
@@ -64,26 +71,17 @@ func MatchMfaTotp(ctx context.Context, keyring accountmfa.Keyring, subject MfaSu
 	if !ok {
 		return nil, false, nil
 	}
-	columns := dao.AdminUser.Columns()
-	data = g.Map{columns.MfaLastUsedStep: step}
-	if rotate {
-		sealed, encryptErr := accountmfa.EncryptSecret(keyring, subject.AADTenant, subject.Id, secret)
-		if encryptErr != nil {
-			return nil, false, encryptErr
-		}
-		data[columns.MfaSecret] = sealed
-	}
-	return data, true, nil
+	return g.Map{dao.AdminUser.Columns().MfaLastUsedStep: step}, true, nil
 }
 
 // MatchMfaCode 核对已开启主体提交的动态码，allowRecovery 时也接受恢复码。通过时返回要在同一事务里写回的列
 // （用过的时间步，或删掉用掉的恢复码），保证同一个码只能用一次；usedRecovery 表示用的是恢复码。
-func MatchMfaCode(ctx context.Context, keyring accountmfa.Keyring, subject MfaSubject, code string, allowRecovery bool) (data g.Map, usedRecovery, ok bool, err error) {
+func MatchMfaCode(ctx context.Context, subject MfaSubject, code string, allowRecovery bool) (data g.Map, usedRecovery, ok bool, err error) {
 	code = strings.TrimSpace(code)
 	if !subject.Enabled() || code == "" {
 		return nil, false, false, nil
 	}
-	data, matched, err := MatchMfaTotp(ctx, keyring, subject, code)
+	data, matched, err := MatchMfaTotp(ctx, subject, code)
 	if err != nil || matched {
 		return data, false, matched, err
 	}
@@ -91,21 +89,22 @@ func MatchMfaCode(ctx context.Context, keyring accountmfa.Keyring, subject MfaSu
 		return nil, false, false, nil
 	}
 	hashes := subject.RecoveryHashes()
-	index, matched := accountmfa.MatchRecoveryCode(keyring, subject.AADTenant, subject.Id, hashes, code)
-	if !matched {
-		return nil, false, false, nil
+	index, matched, err := accountmfa.MatchRecoveryCode(ctx, subject.AADTenant, subject.Id, hashes, code)
+	if err != nil || !matched {
+		return nil, false, false, err
 	}
 	remaining := slices.Delete(slices.Clone(hashes), index, index+1)
 	return g.Map{dao.AdminUser.Columns().MfaRecoveryCodes: recoveryCodesJSON(remaining)}, true, true, nil
 }
 
-// NewMfaSecret 生成新的 TOTP 密钥，返回明文（只用于生成扫码链接）和要保存的密文。
-func NewMfaSecret(keyring accountmfa.Keyring, aadTenant string, id int64) ([]byte, string, error) {
+// NewMfaSecret 生成新的 TOTP 密钥，返回明文（只用于生成扫码链接）和要保存的信封。
+// 没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
+func NewMfaSecret(ctx context.Context, aadTenant string, id int64) ([]byte, string, error) {
 	secret, err := accountmfa.GenerateSecret()
 	if err != nil {
 		return nil, "", err
 	}
-	sealed, err := accountmfa.EncryptSecret(keyring, aadTenant, id, secret)
+	sealed, err := envelope.Encrypt(ctx, secret, mfaSecretBinding(aadTenant, id))
 	if err != nil {
 		return nil, "", err
 	}
@@ -113,20 +112,29 @@ func NewMfaSecret(keyring accountmfa.Keyring, aadTenant string, id int64) ([]byt
 }
 
 // NewMfaRecoveryCodes 生成一组新的恢复码，返回明文（只给用户看一次）和要保存的哈希 JSON。
-func NewMfaRecoveryCodes(keyring accountmfa.Keyring, aadTenant string, id int64) ([]string, string, error) {
-	codes, err := accountmfa.GenerateRecoveryCodes()
+func NewMfaRecoveryCodes(ctx context.Context, aadTenant string, id int64) ([]string, string, error) {
+	codes, hashes, err := newMfaRecoveryCodes(ctx, aadTenant, id)
 	if err != nil {
 		return nil, "", err
 	}
+	return codes, recoveryCodesJSON(hashes), nil
+}
+
+// newMfaRecoveryCodes 生成一组新的恢复码，返回明文和每个码的哈希。
+func newMfaRecoveryCodes(ctx context.Context, aadTenant string, id int64) ([]string, []string, error) {
+	codes, err := accountmfa.GenerateRecoveryCodes()
+	if err != nil {
+		return nil, nil, err
+	}
 	hashes := make([]string, 0, len(codes))
 	for _, code := range codes {
-		hash, err := accountmfa.HashRecoveryCode(keyring, aadTenant, id, code)
+		hash, err := accountmfa.HashRecoveryCode(ctx, aadTenant, id, code)
 		if err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 		hashes = append(hashes, hash)
 	}
-	return codes, recoveryCodesJSON(hashes), nil
+	return codes, hashes, nil
 }
 
 // ClearedMfaColumns 是关闭或重置二次验证时写入的值：清空密钥、开启时间、恢复码和防重放记录。

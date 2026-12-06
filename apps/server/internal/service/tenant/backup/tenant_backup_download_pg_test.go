@@ -24,7 +24,6 @@ import (
 // 只有“查看备份”权限的人也能匿名下载全量备份。现在对象私有，下载时校验权限后再签一个 300 秒的临时地址。
 func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", backupStorageTestAESKey)
 	raw, _ := json.Marshal(map[string]any{"tenant": map[string]any{"backup": map[string]any{"path": t.TempDir()}}})
 	adapter, err := gcfg.NewAdapterContent(string(raw))
 	if err != nil {

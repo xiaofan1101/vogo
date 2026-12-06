@@ -12,21 +12,43 @@ import (
 	"testing"
 	"time"
 
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 )
 
 func TestAlertReceiverFingerprintIsStableTenantScopedAndOpaque(t *testing.T) {
-	key := []byte("12345678901234567890123456789012")
-	first := alertReceiverFingerprint(key, "tenant-a", 17, "email", "Ops@Example.com")
-	canonical := alertReceiverFingerprint(key, "tenant-a", 17, "email", "ops@example.com")
-	otherTenant := alertReceiverFingerprint(key, "tenant-b", 17, "email", "ops@example.com")
-	otherRule := alertReceiverFingerprint(key, "tenant-a", 18, "email", "ops@example.com")
+	ctx := context.Background()
+	fingerprint := func(tenantID string, ruleID int64, channel, receiver string) string {
+		t.Helper()
+		value, err := AlertReceiverFingerprint(ctx, tenantID, ruleID, channel, receiver)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	first := fingerprint("tenant-a", 17, "email", " Ops@Example.com ")
+	canonical := fingerprint("tenant-a", 17, "email", "ops@example.com")
+	otherTenant := fingerprint("tenant-b", 17, "email", "ops@example.com")
+	otherRule := fingerprint("tenant-a", 18, "email", "ops@example.com")
+	webhookCase := fingerprint("tenant-a", 17, "webhook", "https://hooks.example.com/A")
+	webhookLower := fingerprint("tenant-a", 17, "webhook", "https://hooks.example.com/a")
 	if first != canonical || first == otherTenant || first == otherRule {
 		t.Fatalf("unexpected fingerprint scoping: %q %q %q %q", first, canonical, otherTenant, otherRule)
+	}
+	if webhookCase == webhookLower {
+		t.Fatal("only email receivers are case-insensitive")
 	}
 	decoded, err := hex.DecodeString(first)
 	if err != nil || len(decoded) != 32 || strings.Contains(first, "ops") {
 		t.Fatalf("fingerprint must be a full opaque SHA-256 value: %q", first)
+	}
+}
+
+func TestAlertReceiverFingerprintRequiresMasterKey(t *testing.T) {
+	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
+	t.Cleanup(func() { envelope.SetLoader(nil) })
+	if _, err := AlertReceiverFingerprint(context.Background(), "tenant-a", 17, "email", "ops@example.com"); !errors.Is(err, envelope.ErrMasterKeyMissing) {
+		t.Fatalf("fingerprint without a master key = %v, want ErrMasterKeyMissing", err)
 	}
 }
 
@@ -41,7 +63,7 @@ func TestAlertCooldownAndDedupeNeverCompareRandomizedCiphertext(t *testing.T) {
 		}
 	}
 	if strings.Contains(source, "previous.receiver=$8") {
-		t.Fatal("random AES-GCM receiver ciphertext cannot define cooldown equality")
+		t.Fatal("randomized receiver ciphertext cannot define cooldown equality")
 	}
 }
 

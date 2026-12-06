@@ -2,7 +2,6 @@ package system
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -17,7 +16,6 @@ import (
 
 // 角色映射指向的角色被删除后，修改身份源的其他设置仍能保存；只有这次新增的映射需要校验角色。
 func TestIdentitySourceSavesAfterAMappedRoleIsDeletedPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("g", 32))
 	// 回调地址只认部署配置的前端地址或租户登记的域名，不看请求 Host。
 	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "http://localhost:8888")
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

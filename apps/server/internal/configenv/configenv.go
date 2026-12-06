@@ -20,15 +20,12 @@ type SecretBinding struct {
 	Env string
 }
 
-// secretBindings 列出可由环境变量覆盖的配置项。任务中心、Agent 中心、二次验证的根密钥和会员身份哈希密钥
-// 一直只从各自的环境变量读取（VOGO_JOB_CENTER_AES_KEY、VOGO_AGENT_MANAGER_AES_KEY、VOGO_ACCOUNT_MFA_AES_KEY、
-// VOGO_MEMBER_IDENTITY_HASH_KEY），不在此表。
+// secretBindings 列出可由环境变量覆盖的配置项。存储加密不用环境变量：主密钥在后台「系统配置 → 加密主密钥」配置
+// （外部 KMS，或数据目录 master-keys/ 里的本地主密钥文件）。
 var secretBindings = []SecretBinding{
 	{Key: "jwt.accessSecret", Env: "VOGO_JWT_ACCESS_SECRET"},
 	{Key: "jwt.memberAccessSecret", Env: "VOGO_JWT_MEMBER_ACCESS_SECRET"},
 	{Key: "openApi.credentialSecret", Env: "VOGO_OPENAPI_CREDENTIAL_SECRET"},
-	{Key: "payment.configAesKey", Env: "VOGO_PAYMENT_CONFIG_AES_KEY"},
-	{Key: "configCenter.configAesKey", Env: "VOGO_CONFIG_CENTER_AES_KEY"},
 	{Key: "database.default.pass", Env: "VOGO_DB_PASSWORD"},
 	{Key: "database.ddl.pass", Env: "VOGO_DB_DDL_PASSWORD"},
 	{Key: "database.admin.pass", Env: "VOGO_DB_ADMIN_PASSWORD"},

@@ -55,7 +55,6 @@ func listedSyncItems(ctx context.Context, runID int64) (string, int, error) {
 // 同步明细和组织单元按操作人的数据范围过滤：人员按员工主部门（人事源）或绑定账号（登录源），部门按映射到的本地部门；
 // 归属不到部门的明细（新出现的人员、未映射的部门）只有全部数据范围能看到。
 func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		inside, outside := utility.GenID(), utility.GenID()

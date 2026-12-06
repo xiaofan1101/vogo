@@ -95,7 +95,6 @@ func TestAlertInboxTextRendersInEachLanguage(t *testing.T) {
 
 // 修复前冷却可以为 0，邮件接收人可以是任意外部地址。
 func TestAlertRuleSaveRequiresCooldownAndTenantUserEmailsPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		email := fmt.Sprintf("r7e-%d@example.com", f.User)
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.User}).Data(do.AdminUser{Email: email}).Update(); err != nil {
@@ -129,7 +128,6 @@ func TestAlertRuleSaveRequiresCooldownAndTenantUserEmailsPostgres(t *testing.T) 
 
 // 修复前告警载荷带 Agent 上报的 error，Webhook 与邮件都会转发这段外部可控文本。
 func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -200,7 +198,6 @@ func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 
 // 修复前所有租户串行投递，每条最长等待 SendTimeout；修复后单个租户超过时间预算时把剩余事件放回队列。
 func TestAlertDispatchReleasesClaimedEventsAfterTenantBudgetPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ids := []int64{utility.GenID(), utility.GenID(), utility.GenID()}
 		for index, id := range ids {

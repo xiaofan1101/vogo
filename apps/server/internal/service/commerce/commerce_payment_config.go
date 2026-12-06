@@ -2,11 +2,6 @@ package commerce
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
-	"io"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,20 +9,26 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/operlog"
-	"vogo/internal/runmode"
+	"vogo/internal/security/envelope"
 	"vogo/utility"
 )
 
 const (
-	paymentConfigEncryptedPrefix = "aesgcm:v1:"
-	paymentConfigGroupName       = "payment"
+	paymentConfigGroupName = "payment"
+	// paymentConfigPurposePrefix 是支付配置的用途前缀，后接配置键：密文绑定所属的配置项，拷贝到其他配置项无法解密。
+	paymentConfigPurposePrefix = "payment_config:"
 )
+
+func init() {
+	// 支付配置存在平台的 sys_config.value（整列就是信封）；与系统参数密文、Agent 网关证书登记相同，只算一次。
+	envelope.RegisterField(envelope.Field{Table: "shared.sys_config", Column: "value", JSON: true})
+}
 
 var paymentConfigSecretFields = map[string]bool{
 	"alipayPublicKey":    true,
@@ -93,10 +94,6 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 		}
 	}
 	values := paymentProviderConfigSaveValues(req)
-	key, err := paymentConfigKey(ctx)
-	if err != nil {
-		return nil, err
-	}
 	before, err := paymentProviderConfigFromCtx(ctx, code)
 	if err != nil {
 		return nil, err
@@ -115,7 +112,7 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePa
 		if value == "" && paymentConfigSecretFields[field] {
 			continue
 		}
-		if encrypted, err := encryptPaymentConfigValue(value, key, paymentProviderConfigKey(code, field)); err != nil {
+		if encrypted, err := encryptPaymentConfigValue(ctx, paymentProviderConfigKey(code, field), value); err != nil {
 			return nil, err
 		} else {
 			value = encrypted
@@ -206,88 +203,22 @@ func paymentProviderConfigName(providerCode, field string) string {
 	return definition.Name + "." + field
 }
 
-// paymentConfigAAD 把密文绑定到所属的配置项，拷贝到其他配置项的密文无法解密。
-func paymentConfigAAD(configKey string) []byte {
-	return []byte("vogo:payment-config:v1\x00" + configKey)
+func paymentConfigPurpose(configKey string) string {
+	return paymentConfigPurposePrefix + configKey
 }
 
-// repositoryDefaultAESKey 是仓库配置文件里的开发密钥，生产环境必须覆盖。
-const repositoryDefaultAESKey = "12345678901234567890123456789012"
-
-func paymentConfigKey(ctx context.Context) (string, error) {
-	return paymentConfigKeyForMode(gmode.Mode(), g.Cfg().MustGet(ctx, "payment.configAesKey", "").String())
+// encryptPaymentConfigValue 加密一个支付配置值；支付配置只属于平台（默认租户）。
+func encryptPaymentConfigValue(ctx context.Context, configKey, plain string) (string, error) {
+	return envelope.EncryptText(ctx, consts.DefaultTenantId, 0, paymentConfigPurpose(configKey), plain)
 }
 
-func paymentConfigKeyForMode(mode, key string) (string, error) {
-	key = strings.TrimSpace(key)
-	if key == "" {
-		return "", paymentConfigError("commerce.config_aes_key_missing")
-	}
-	if runmode.IsProduct(mode) && key == repositoryDefaultAESKey {
-		return "", paymentConfigError("commerce.config_aes_key_default")
-	}
-	return key, nil
-}
-
-func encryptPaymentConfigValue(plain, key, configKey string) (string, error) {
-	block, err := paymentConfigAesBlock(key)
-	if err != nil {
-		return "", err
-	}
-	aesGCM, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, aesGCM.NonceSize())
-	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", err
-	}
-	cipherText := aesGCM.Seal(nil, nonce, []byte(plain), paymentConfigAAD(configKey))
-	return paymentConfigEncryptedPrefix +
-		base64.StdEncoding.EncodeToString(nonce) + ":" +
-		base64.StdEncoding.EncodeToString(cipherText), nil
-}
-
-func decryptPaymentConfigValue(value, key, configKey string) (string, error) {
-	value = strings.TrimSpace(value)
-	if value == "" || !strings.HasPrefix(value, paymentConfigEncryptedPrefix) {
-		return value, nil
-	}
-	parts := strings.Split(strings.TrimPrefix(value, paymentConfigEncryptedPrefix), ":")
-	if len(parts) != 2 {
-		return "", paymentConfigError("commerce.config_ciphertext_invalid")
-	}
-	nonce, err := base64.StdEncoding.DecodeString(parts[0])
-	if err != nil {
-		return "", paymentConfigError("commerce.config_nonce_invalid")
-	}
-	cipherText, err := base64.StdEncoding.DecodeString(parts[1])
-	if err != nil {
-		return "", paymentConfigError("commerce.config_ciphertext_invalid")
-	}
-	block, err := paymentConfigAesBlock(key)
-	if err != nil {
-		return "", err
-	}
-	aesGCM, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	plain, err := aesGCM.Open(nil, nonce, cipherText, paymentConfigAAD(configKey))
+// decryptPaymentConfigValue 解开支付配置值；失败时提示「支付配置解密失败」。
+func decryptPaymentConfigValue(ctx context.Context, configKey, value string) (string, error) {
+	plain, err := envelope.DecryptText(ctx, consts.DefaultTenantId, 0, paymentConfigPurpose(configKey), value)
 	if err != nil {
 		return "", paymentConfigError("commerce.config_decrypt_failed")
 	}
-	return string(plain), nil
-}
-
-func paymentConfigAesBlock(key string) (cipher.Block, error) {
-	key = strings.TrimSpace(key)
-	switch len([]byte(key)) {
-	case 16, 24, 32:
-		return aes.NewCipher([]byte(key))
-	default:
-		return nil, paymentConfigError("commerce.config_aes_key_length")
-	}
+	return plain, nil
 }
 
 // paymentConfigError 创建支付配置不对的报错；key 是翻译表里的编码（commerce.*）。
@@ -369,17 +300,9 @@ func loadPaymentProviderConfigOverrides(ctx context.Context, cfg *paymentProvide
 		if !ok {
 			continue
 		}
-		value := row.Value
-		if strings.HasPrefix(value, paymentConfigEncryptedPrefix) {
-			key, err := paymentConfigKey(ctx)
-			if err != nil {
-				return err
-			}
-			decrypted, err := decryptPaymentConfigValue(value, key, row.Key)
-			if err != nil {
-				return err
-			}
-			value = decrypted
+		value, err := decryptPaymentConfigValue(ctx, row.Key, row.Value)
+		if err != nil {
+			return err
 		}
 		applyPaymentProviderConfigValue(cfg, field, value)
 	}

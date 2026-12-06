@@ -49,7 +49,7 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	// ---- api/admin/agentmanager ----
 	map[string]string{
 		"api/admin/agentmanager.SecretSettingSaveInput.AuthConfig": "标签 max-length:64 限制字段条数；服务层 prepareSecretSettingsWithCryptor（service/agentmanager/secret_settings.go）" +
-			"去空白后限制最多 64 个字段、JSON 序列化后不超过 64 KiB，agentsecret.ValidateKMSConfig 再按云厂商和认证方式限定允许的字段名",
+			"去空白后限制最多 64 个字段、JSON 序列化后不超过 64 KiB，kms.ValidateTenantConfig 再按云厂商和认证方式限定允许的字段名",
 	},
 	// ---- api/admin/commerce ----
 	map[string]string{},

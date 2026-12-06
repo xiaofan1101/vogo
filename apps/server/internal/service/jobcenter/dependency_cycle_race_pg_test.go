@@ -31,7 +31,6 @@ func TestConcurrentDependencySavesCannotFormACyclePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	useJobPayloadTestKey(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
 	var environment, a, b, c, d int64
 	if err := withDefaultTenantTx(ctx, func(txCtx context.Context, tx gdb.TX) error {

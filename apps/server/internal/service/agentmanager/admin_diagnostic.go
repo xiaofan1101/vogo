@@ -16,7 +16,7 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/kms"
 	"vogo/utility"
 )
 
@@ -97,33 +97,11 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Identity, request agentmodel.ConfigGetRequest) (*agentmodel.ConfigGetResponse, error) {
 	var row entity.AgentConfiguration
 	var acknowledged bool
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
-	err = s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
 				AgentType: identity.AgentType, Status: "enabled"}).LockUpdate().Scan(&row)); err != nil {
 			return err
-		}
-		if row.Id > 0 {
-			settings, settingsErr := jsonObject(row.Settings)
-			if settingsErr != nil {
-				return settingsErr
-			}
-			rotatedSettings, rotated, rotationErr := rotateConfigurationSecretSettings(keyring, identity.TenantId, row.Id, settings)
-			if rotationErr != nil {
-				return rotationErr
-			}
-			if rotated {
-				row.Settings = gjson.New(rotatedSettings)
-				if _, updateErr := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
-					Where(do.AgentConfiguration{Id: row.Id, TenantId: identity.TenantId}).
-					Data(do.AgentConfiguration{Settings: row.Settings}).Update(); updateErr != nil {
-					return updateErr
-				}
-			}
 		}
 		if row.Id > 0 && request.KnownRevision == row.Revision {
 			acknowledged = true
@@ -161,7 +139,7 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	}
 	injectServerManagedTaskSettings(settings, row.MaxConcurrency)
 	if storedSecrets != nil {
-		resolved, resolveErr := resolveSecretSettingsWithKeyring(ctx, keyring, identity.TenantId, row.Id, storedSecrets, agentsecret.DecryptKMS)
+		resolved, resolveErr := resolveSecretSettings(ctx, identity.TenantId, row.Id, storedSecrets, kms.Decrypt)
 		if resolveErr != nil {
 			return nil, resolveErr
 		}

@@ -8,20 +8,20 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 )
 
 const IdentityEmployeePurpose = "identity_source.employee"
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.admin_external_identity", Column: "snapshot", JSON: true})
+}
 
 func employeeFields(ctx context.Context, row entity.AdminExternalIdentity, out *model.IdentityAccount) error {
 	if row.Snapshot == nil {
 		return directory.ErrIncomplete
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
-	data, _, err := jobpayload.DecryptJSONObject(key, bizctx.TenantID(ctx), row.Id, IdentityEmployeePurpose, row.Snapshot.Map())
+	data, err := envelope.DecryptJSONObject(ctx, bizctx.TenantID(ctx), row.Id, IdentityEmployeePurpose, row.Snapshot.Map())
 	if err != nil {
 		return identityError("identity.employee_decrypt_failed")
 	}

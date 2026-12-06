@@ -17,6 +17,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -147,7 +148,7 @@ func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.Tenan
 	token := hex.EncodeToString(nonce[:])
 	path, err := tenantBackupAttemptPath(row.Path, row.Id, row.Attempts+1, token)
 	if err == nil {
-		root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+		root := datadir.Path(datadir.Backups)
 		_, err = validateTenantBackupDownloadPath(root, path)
 	}
 	if err != nil {

@@ -5,12 +5,15 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
+	"errors"
 	"hash"
 	"net/url"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"vogo/internal/security/envelope"
 )
 
 // RFC 6238 附录 B 的测试向量：8 位，SHA1/SHA256/SHA512 各用自己的种子，时间步 30 秒。
@@ -115,44 +118,8 @@ func TestGenerateSecretLength(t *testing.T) {
 	}
 }
 
-func testKeyring() Keyring {
-	return Keyring{PrimaryID: "v2", Primary: []byte("abcdefghijklmnopqrstuvwxyz012345"), Previous: map[string][]byte{"v1": []byte("0123456789abcdef")}}
-}
-
-func TestSecretEncryptionBindsTenantAndUser(t *testing.T) {
-	keyring := testKeyring()
-	stored, err := EncryptSecret(keyring, "default", 42, []byte("totp-secret"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(stored, "totp-secret") {
-		t.Fatal("ciphertext must not contain the plain secret")
-	}
-	plain, rotate, err := DecryptSecret(keyring, "default", 42, stored)
-	if err != nil || string(plain) != "totp-secret" || rotate {
-		t.Fatalf("round trip = %q rotate=%v err=%v", plain, rotate, err)
-	}
-	if _, _, err = DecryptSecret(keyring, "default", 43, stored); err == nil {
-		t.Fatal("a ciphertext copied to another account must not decrypt")
-	}
-	if _, _, err = DecryptSecret(keyring, "other", 42, stored); err == nil {
-		t.Fatal("a ciphertext copied to another tenant must not decrypt")
-	}
-	// 用旧密钥加密的密文在轮换期间仍能解密，并提示需要改用主密钥。
-	old := Keyring{PrimaryID: "v1", Primary: keyring.Previous["v1"]}
-	legacy, err := EncryptSecret(old, "default", 42, []byte("totp-secret"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if plain, rotate, err = DecryptSecret(keyring, "default", 42, legacy); err != nil || !rotate || string(plain) != "totp-secret" {
-		t.Fatalf("previous key decrypt = %q rotate=%v err=%v", plain, rotate, err)
-	}
-	if _, _, err = DecryptSecret(Keyring{PrimaryID: "v3", Primary: []byte("zyxwvutsrqponmlk")}, "default", 42, stored); err == nil {
-		t.Fatal("an unknown key ID must not decrypt")
-	}
-}
-
 func TestRecoveryCodesFormatAndHashing(t *testing.T) {
+	ctx := context.Background()
 	codes, err := GenerateRecoveryCodes()
 	if err != nil || len(codes) != RecoveryCodeCount {
 		t.Fatalf("codes=%v err=%v", codes, err)
@@ -165,62 +132,41 @@ func TestRecoveryCodesFormatAndHashing(t *testing.T) {
 		}
 		seen[code] = true
 	}
-	keyring := testKeyring()
 	hashes := make([]string, 0, len(codes))
 	for _, code := range codes {
-		stored, err := HashRecoveryCode(keyring, "default", 7, code)
+		stored, err := HashRecoveryCode(ctx, "default", 7, code)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(strings.ToUpper(stored), strings.ReplaceAll(code, "-", "")) || !strings.HasPrefix(stored, "v2:") {
+		if strings.Contains(strings.ToUpper(stored), strings.ReplaceAll(code, "-", "")) || len(stored) != 64 {
 			t.Fatalf("recovery code must be stored only as a keyed hash, got %s", stored)
 		}
 		hashes = append(hashes, stored)
 	}
 	input := strings.ToLower(strings.ReplaceAll(codes[3], "-", " "))
-	if index, ok := MatchRecoveryCode(keyring, "default", 7, hashes, input); !ok || index != 3 {
-		t.Fatalf("case and separator must be ignored, got %d %v", index, ok)
+	if index, ok, err := MatchRecoveryCode(ctx, "default", 7, hashes, input); err != nil || !ok || index != 3 {
+		t.Fatalf("case and separator must be ignored, got %d %v %v", index, ok, err)
 	}
-	if _, ok := MatchRecoveryCode(keyring, "default", 8, hashes, codes[3]); ok {
-		t.Fatal("a recovery code must only match its own account")
+	if _, ok, err := MatchRecoveryCode(ctx, "default", 8, hashes, codes[3]); err != nil || ok {
+		t.Fatalf("a recovery code must only match its own account, got %v %v", ok, err)
 	}
-	if _, ok := MatchRecoveryCode(keyring, "default", 7, hashes, "AAAA-AAA0"); ok {
-		t.Fatal("characters outside the alphabet must be rejected")
+	if _, ok, err := MatchRecoveryCode(ctx, "other", 7, hashes, codes[3]); err != nil || ok {
+		t.Fatalf("a recovery code must only match its own tenant, got %v %v", ok, err)
 	}
-	// 旧密钥算出的哈希在轮换后仍能核对。
-	old := Keyring{PrimaryID: "v1", Primary: keyring.Previous["v1"]}
-	legacy, _ := HashRecoveryCode(old, "default", 7, codes[0])
-	if _, ok := MatchRecoveryCode(keyring, "default", 7, []string{legacy}, codes[0]); !ok {
-		t.Fatal("hashes from a previous key must still match")
+	if _, ok, err := MatchRecoveryCode(ctx, "default", 7, hashes, "AAAA-AAA0"); err != nil || ok {
+		t.Fatalf("characters outside the alphabet must be rejected, got %v %v", ok, err)
 	}
 }
 
-func TestKeyringRejectsRepositoryDefaultInProduction(t *testing.T) {
+// 没有配置加密主密钥时，恢复码既不能生成哈希也不能核对，原样返回「未配置主密钥」。
+func TestRecoveryCodesRequireMasterKey(t *testing.T) {
+	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
+	t.Cleanup(func() { envelope.SetLoader(nil) })
 	ctx := context.Background()
-	t.Setenv(EnvKey, repositoryDefaultAESKey)
-	t.Setenv(EnvKeyID, "v1")
-	t.Setenv(EnvPreviousKeys, "")
-	if err := ValidateStartup(ctx, "product"); err == nil || !strings.Contains(err.Error(), "二次验证 AES Key") {
-		t.Fatalf("production must reject the repository default key, got %v", err)
+	if _, err := HashRecoveryCode(ctx, "default", 7, "ABCD-EFGH"); !errors.Is(err, envelope.ErrMasterKeyMissing) {
+		t.Fatalf("hashing without a master key = %v, want ErrMasterKeyMissing", err)
 	}
-	if err := ValidateStartup(ctx, "develop"); err != nil {
-		t.Fatalf("development may use the repository default key: %v", err)
-	}
-	t.Setenv(EnvKey, "too-short")
-	if err := ValidateStartup(ctx, "develop"); err == nil {
-		t.Fatal("a key with the wrong length must be rejected")
-	}
-	t.Setenv(EnvKey, "abcdefghijklmnopqrstuvwxyz012345")
-	t.Setenv(EnvPreviousKeys, `{"v1":"0123456789abcdef"}`)
-	if err := ValidateStartup(ctx, "product"); err == nil {
-		t.Fatal("a previous key reusing the current key ID must be rejected")
-	}
-	t.Setenv(EnvKeyID, "v2")
-	if err := ValidateStartup(ctx, "product"); err != nil {
-		t.Fatalf("a replaced key with a valid previous key must pass: %v", err)
-	}
-	t.Setenv(EnvPreviousKeys, `{"v1":"`+repositoryDefaultAESKey+`"}`)
-	if err := ValidateStartup(ctx, "product"); err == nil {
-		t.Fatal("production previous keys must not contain the repository default")
+	if _, _, err := MatchRecoveryCode(ctx, "default", 7, []string{"x"}, "ABCD-EFGH"); !errors.Is(err, envelope.ErrMasterKeyMissing) {
+		t.Fatalf("matching without a master key = %v, want ErrMasterKeyMissing", err)
 	}
 }

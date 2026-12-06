@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -56,7 +55,6 @@ type identityCapacityReport struct {
 // the real scan/claim/plan/apply path; only the upstream directory read is timed.
 func TestIdentityDispatcherCapacityPostgres(t *testing.T) {
 	processcheck.Require(t, "VOGO_RUN_CAPACITY_TESTS")
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("c", 32))
 	for _, scenario := range []identityCapacityScenario{
 		{name: "baseline", tenants: 24, sources: 2, users: 10, fastDelay: 50 * time.Millisecond},
 		{name: "slow_sources", tenants: 40, sources: 4, users: 10, slowEvery: 10, fastDelay: 50 * time.Millisecond, slowDelay: 5 * time.Second},

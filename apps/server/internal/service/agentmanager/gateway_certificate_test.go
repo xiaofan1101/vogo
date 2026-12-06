@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/envelope"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -29,8 +29,8 @@ func TestGatewayCertificateRecordEncryptsPrivateKeyAndSupportsHotReload(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	keyring := agentsecret.Keyring{PrimaryID: "v1", Primary: []byte("12345678901234567890123456789012"), Previous: map[string][]byte{}}
-	record, certificate, err := sealGatewayCertificateRecord(keyring, string(certificatePEM), string(privateKeyPEM), time.Now().UTC())
+	ctx := context.Background()
+	record, certificate, err := sealGatewayCertificateRecord(ctx, string(certificatePEM), string(privateKeyPEM), time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestGatewayCertificateRecordEncryptsPrivateKeyAndSupportsHotReload(t *testi
 	if record.ChainCertificateCount < 2 || record.RootFingerprint == "" {
 		t.Fatal("gateway TLS record did not retain verified fullchain metadata")
 	}
-	opened, _, err := openGatewayCertificateRecord(keyring, record)
+	opened, err := openGatewayCertificateRecord(ctx, record)
 	if err != nil || len(opened.Certificate) == 0 {
 		t.Fatalf("encrypted gateway certificate record cannot be opened: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestGatewayCertificateRecordEncryptsPrivateKeyAndSupportsHotReload(t *testi
 	secondFiles := writeTestCertificates(t)
 	secondCertificatePEM, _ := os.ReadFile(secondFiles.serverCert)
 	secondPrivateKeyPEM, _ := os.ReadFile(secondFiles.serverKey)
-	_, second, err := sealGatewayCertificateRecord(keyring, string(secondCertificatePEM), string(secondPrivateKeyPEM), time.Now().UTC())
+	_, second, err := sealGatewayCertificateRecord(ctx, string(secondCertificatePEM), string(secondPrivateKeyPEM), time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,6 @@ func TestAgentManagerStartKeepsManagementAvailableWhileCertificateIsMissing(t *t
 	t.Setenv("VOGO_AGENT_MANAGER_CERT_FILE", "")
 	t.Setenv("VOGO_AGENT_MANAGER_KEY_FILE", "")
 	service := New()
-	service.encryptionMigrator = func(context.Context, agentsecret.Keyring) error { return nil }
 	if err := service.RegisterProvider(fakeProvider{}); err != nil {
 		t.Fatal(err)
 	}
@@ -204,22 +203,20 @@ func TestAgentManagerStartKeepsManagementAvailableWhileCertificateIsMissing(t *t
 	}
 }
 
-func TestDisabledAgentManagerDoesNotRequireEncryptionKey(t *testing.T) {
-	t.Setenv("VOGO_AGENT_MANAGER_ENABLED", "false")
-	t.Setenv("VOGO_AGENT_MANAGER_AES_KEY", "invalid")
-	t.Setenv("VOGO_AGENT_MANAGER_AES_KEY_ID", "v1")
-	t.Setenv("VOGO_AGENT_MANAGER_AES_PREVIOUS_KEYS", "{}")
-	service := New()
-	if err := service.Start(context.Background()); err != nil {
-		t.Fatalf("disabled Agent Manager unexpectedly required an encryption key: %v", err)
+// 没有配置加密主密钥时不能保存网关证书，原样返回「未配置主密钥」。
+func TestGatewayCertificateSealRequiresMasterKey(t *testing.T) {
+	files := writeTestCertificates(t)
+	certificatePEM, _ := os.ReadFile(files.serverCert)
+	privateKeyPEM, _ := os.ReadFile(files.serverKey)
+	withoutMasterKey(t)
+	if _, _, err := sealGatewayCertificateRecord(context.Background(), string(certificatePEM), string(privateKeyPEM), time.Now().UTC()); !errors.Is(err, envelope.ErrMasterKeyMissing) {
+		t.Fatalf("sealing without a master key = %v, want ErrMasterKeyMissing", err)
 	}
 }
 
 func TestGatewayCertificateRefreshInstallsHAUpdateAndRetainsLastGoodCertificate(t *testing.T) {
-	keyring := agentsecret.Keyring{PrimaryID: "v1", Primary: []byte("12345678901234567890123456789012"), Previous: map[string][]byte{}}
-	record, expected := testGatewayCertificateRecord(t, keyring, time.Now().UTC().Add(time.Minute))
+	record, expected := testGatewayCertificateRecord(t, time.Now().UTC().Add(time.Minute))
 	service := New()
-	service.secretKeys = cloneAgentSecretKeyring(keyring)
 	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
@@ -244,7 +241,7 @@ func TestGatewayCertificateRefreshInstallsHAUpdateAndRetainsLastGoodCertificate(
 	lastGood := loaded
 	lastVersion := service.gatewayCertificateRecordVersion
 	current.UpdatedAt = time.Now().UTC().Add(2 * time.Minute).Format(time.RFC3339Nano)
-	current.PrivateKeyEnvelope.Ciphertext = "invalid"
+	current.PrivateKeyEnvelope = "invalid"
 	if err = service.refreshGatewayCertificateOnce(context.Background()); err == nil {
 		t.Fatal("invalid HA certificate refresh was accepted")
 	}
@@ -258,10 +255,8 @@ func TestGatewayCertificateRefreshInstallsHAUpdateAndRetainsLastGoodCertificate(
 }
 
 func TestGatewayCertificateRefreshRetriesUnchangedDatabaseCertificate(t *testing.T) {
-	keyring := agentsecret.Keyring{PrimaryID: "v1", Primary: []byte("12345678901234567890123456789012"), Previous: map[string][]byte{}}
-	record, certificate := testGatewayCertificateRecord(t, keyring, time.Now().UTC())
+	record, certificate := testGatewayCertificateRecord(t, time.Now().UTC())
 	service := New()
-	service.secretKeys = cloneAgentSecretKeyring(keyring)
 	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
@@ -380,11 +375,9 @@ func TestGatewayCertificateRefreshLoopStopsWithLifecycleContext(t *testing.T) {
 }
 
 func TestGatewayCertificateRefreshRollsBackWhenWaitingGatewayCannotStart(t *testing.T) {
-	keyring := agentsecret.Keyring{PrimaryID: "v1", Primary: []byte("12345678901234567890123456789012"), Previous: map[string][]byte{}}
-	oldRecord, oldCertificate := testGatewayCertificateRecord(t, keyring, time.Now().UTC())
-	newRecord, _ := testGatewayCertificateRecord(t, keyring, time.Now().UTC().Add(time.Minute))
+	oldRecord, oldCertificate := testGatewayCertificateRecord(t, time.Now().UTC())
+	newRecord, _ := testGatewayCertificateRecord(t, time.Now().UTC().Add(time.Minute))
 	service := New()
-	service.secretKeys = cloneAgentSecretKeyring(keyring)
 	service.config = Config{Enabled: true, Address: "127.0.0.1:8443", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
@@ -405,110 +398,36 @@ func TestGatewayCertificateRefreshRollsBackWhenWaitingGatewayCannotStart(t *test
 	}
 }
 
-func TestGatewayCertificateRefreshLazilyRotatesPreviousKeyWithoutVersionLoop(t *testing.T) {
-	oldKeyring := agentsecret.Keyring{
-		PrimaryID: "v1", Primary: []byte("12345678901234567890123456789012"), Previous: map[string][]byte{},
-	}
-	newKeyring := agentsecret.Keyring{
-		PrimaryID: "v2", Primary: []byte("abcdefghijklmnopqrstuvwxyz123456"),
-		Previous: map[string][]byte{"v1": oldKeyring.Primary},
-	}
-	record, certificate := testGatewayCertificateRecord(t, oldKeyring, time.Now().UTC())
-	originalVersion := gatewayCertificateRecordVersion(record)
-	current := record
-	service := New()
-	service.secretKeys = cloneAgentSecretKeyring(newKeyring)
-	service.installGatewayCertificateRecord(certificate, record)
-	service.gatewayRecordLoader = func(context.Context) (gatewayCertificateRecord, bool, error) {
-		return current, true, nil
-	}
-	rotationCalls := 0
-	service.gatewayRecordRotator = func(_ context.Context, expected, rotated gatewayCertificateRecord) (bool, error) {
-		rotationCalls++
-		if expected != current {
-			return false, fmt.Errorf("rotation did not compare the persisted record")
-		}
-		current = rotated
-		return true, nil
-	}
-
-	if err := service.refreshGatewayCertificateOnce(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if rotationCalls != 1 || current.PrivateKeyEnvelope.KeyID != "v2" {
-		t.Fatalf("gateway envelope was not rotated once: calls=%d keyId=%q", rotationCalls, current.PrivateKeyEnvelope.KeyID)
-	}
-	if gatewayCertificateRecordVersion(current) != originalVersion {
-		t.Fatal("envelope-only rotation changed the logical certificate version and can cause an HA refresh loop")
-	}
-	withoutPrevious := newKeyring
-	withoutPrevious.Previous = map[string][]byte{}
-	if _, needsRotation, err := openGatewayCertificateRecord(withoutPrevious, current); err != nil || needsRotation {
-		t.Fatalf("rotated gateway record still depends on the previous key: rotate=%v err=%v", needsRotation, err)
-	}
-	raw, err := json.Marshal(current)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(raw, []byte("PRIVATE KEY")) {
-		t.Fatal("gateway lazy rotation persisted plaintext private key material")
-	}
-	if err = service.refreshGatewayCertificateOnce(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if rotationCalls != 1 {
-		t.Fatalf("current envelope was rotated repeatedly: calls=%d", rotationCalls)
-	}
-}
-
-func TestGatewayCertificateFileFallbackDoesNotRequireDatabaseEncryptionKey(t *testing.T) {
+func TestGatewayCertificateFileFallbackDoesNotRequireMasterKey(t *testing.T) {
 	files := writeTestCertificates(t)
-	t.Setenv("VOGO_AGENT_MANAGER_AES_KEY", "invalid")
-	t.Setenv("VOGO_AGENT_MANAGER_AES_KEY_ID", "v1")
+	withoutMasterKey(t)
 	service := New()
 	service.gatewayRecordLoader = func(context.Context) (gatewayCertificateRecord, bool, error) {
 		return gatewayCertificateRecord{}, false, fmt.Errorf("database unavailable")
 	}
 	config := Config{CertFile: files.serverCert, KeyFile: files.serverKey}
 	if _, err := service.loadManagedMutualTLSConfig(context.Background(), config); err != nil {
-		t.Fatalf("file certificate fallback unexpectedly required the database encryption key: %v", err)
+		t.Fatalf("file certificate fallback unexpectedly required the master key: %v", err)
 	}
 	if service.gatewayCertificateSource != "file" {
 		t.Fatalf("gateway certificate source = %q, want file", service.gatewayCertificateSource)
 	}
 }
 
-func TestEncryptionMigrationSkipsUnreadableGatewayRecordOnlyAfterFileFallback(t *testing.T) {
-	files := writeTestCertificates(t)
-	certificatePEM, _ := os.ReadFile(files.serverCert)
-	privateKeyPEM, _ := os.ReadFile(files.serverKey)
-	certificate, _, err := parseGatewayCertificatePair(string(certificatePEM), string(privateKeyPEM))
-	if err != nil {
-		t.Fatal(err)
-	}
-	service := New()
-	service.gatewayRecordLoader = func(context.Context) (gatewayCertificateRecord, bool, error) {
-		return gatewayCertificateRecord{}, false, fmt.Errorf("invalid database record")
-	}
-	service.installGatewayCertificate(certificate, "file")
-	if _, exists, loadErr := service.gatewayRecordForEncryptionMigration(context.Background()); loadErr != nil || exists {
-		t.Fatalf("file fallback did not isolate an unreadable Gateway database record: exists=%v err=%v", exists, loadErr)
-	}
-
-	service.installGatewayCertificate(certificate, "database")
-	if _, _, loadErr := service.gatewayRecordForEncryptionMigration(context.Background()); loadErr == nil {
-		t.Fatal("database certificate source hid an unreadable Gateway record from startup migration")
-	}
-}
-
-// 网关证书存在平台租户的系统配置里，用的是配置定义之外的内部键：系统配置页不显示，通用保存也改不了它。
 func TestGatewayCertificateUsesAnInternalSystemConfigKey(t *testing.T) {
 	if _, defined := systemconfig.DefinitionFor(gatewayCertificateConfigKey); defined {
 		t.Fatalf("gateway certificate key %q must not be a system config definition", gatewayCertificateConfigKey)
 	}
 }
 
-func testGatewayCertificateRecord(t *testing.T, keyring agentsecret.Keyring, updatedAt time.Time) (gatewayCertificateRecord, *tls.Certificate) {
+// withoutMasterKey 让本测试里的加密配置没有主密钥，测试结束后恢复测试用的本地主密钥。
+func withoutMasterKey(t *testing.T) {
+	t.Helper()
+	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
+	t.Cleanup(func() { envelope.SetLoader(nil) })
+}
+
+func testGatewayCertificateRecord(t *testing.T, updatedAt time.Time) (gatewayCertificateRecord, *tls.Certificate) {
 	t.Helper()
 	files := writeTestCertificates(t)
 	certificatePEM, err := os.ReadFile(files.serverCert)
@@ -519,7 +438,7 @@ func testGatewayCertificateRecord(t *testing.T, keyring agentsecret.Keyring, upd
 	if err != nil {
 		t.Fatal(err)
 	}
-	record, certificate, err := sealGatewayCertificateRecord(keyring, string(certificatePEM), string(privateKeyPEM), updatedAt)
+	record, certificate, err := sealGatewayCertificateRecord(context.Background(), string(certificatePEM), string(privateKeyPEM), updatedAt)
 	if err != nil {
 		t.Fatal(err)
 	}

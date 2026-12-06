@@ -37,7 +37,6 @@ func insertGuardLDAPSource(ctx context.Context, tx gdb.TX) (int64, error) {
 
 // 带账号密码的身份源测试同样在核对目录密码：与企业密码登录共用限流和失败锁定，凭据错误计入失败次数。
 func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := utility.GenID()
 		ip := fmt.Sprintf("198.19.%d.%d", id%250, id/250%250)
@@ -179,7 +178,6 @@ func insertGuardHREmployee(ctx context.Context, tx gdb.TX, sourceID int64, e gua
 // 企业登录账号列表与员工模块一致：人事源只返回数据范围内的员工，联系方式按字段权限脱敏，任职部门只保留范围内的；
 // 登录源中已绑定到范围外账号的行不返回，未绑定的行保留供绑定时选择。
 func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		inside, outside := utility.GenID(), utility.GenID()
@@ -252,7 +250,6 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 // 企业密码登录只有目录明确判定凭据错误才计入失败锁定：锁定期间被拒绝的尝试不再续上锁，
 // 目录不可用时提示不可用、只留不计数的记录，输对密码的人不会因故障被锁。
 func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := utility.GenID()
 		ip := fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)
@@ -294,7 +291,6 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 // 企业登录账号列表里的外部用户名、显示名就是账号的用户名、姓名：按操作人对账号用户名、姓名字段的权限输出，
 // 看不到的列置空，也不参与关键字搜索，否则逐字试探就能还原隐藏的姓名。登录源和人事源同样处理。
 func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {

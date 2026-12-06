@@ -77,7 +77,6 @@ func expectNoChildExecutionTx(ctx context.Context, tx gdb.TX, childJobID int64) 
 
 // 修复前依赖触发遇到租户配额时报错上抛，父执行的结算（Agent 完成接口）整体回滚，结果无法落库。
 func TestParentCompletionSkipsOverQuotaDependentJobPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		parentExecution, child, err := triggerParentWithOverQuotaChildTx(ctx, tx, f, "success")
 		if err != nil {
@@ -102,7 +101,6 @@ func TestParentCompletionSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 
 // 修复前租约过期由调度扫描结算，依赖触发的配额错误会让整轮调度回滚并每轮重复，租户调度停摆。
 func TestExpiredParentLeaseSkipsOverQuotaDependentJobPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		parentExecution, child, err := triggerParentWithOverQuotaChildTx(ctx, tx, f, "completed")
 		if err != nil {
@@ -139,7 +137,6 @@ func TestExpiredParentLeaseSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 
 // 修复前取消父执行会因子任务超出配额而报错，排队中的父执行无法取消。
 func TestCancellingParentSkipsOverQuotaDependentJobPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		parentExecution, child, err := triggerParentWithOverQuotaChildTx(ctx, tx, f, "completed")
 		if err != nil {
@@ -162,7 +159,6 @@ func TestCancellingParentSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 // 修复前 cover_early 先取消旧执行，随后结算旧执行时子任务的配额错误被调度当作“超配额跳过”提交，
 // 结果旧执行已取消、新执行没有创建。
 func TestCoverEarlyScheduledTriggerIgnoresOverQuotaDependentJobPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

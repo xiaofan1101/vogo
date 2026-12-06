@@ -43,7 +43,6 @@ func insertDeletedExecutionTx(ctx context.Context, tx gdb.TX, jobID, environment
 // 修复前回收站另写了一套任务范围：部门范围是 dept_id = 0 OR dept_id IN(...)，受限用户能列出、恢复、彻底删除
 // 全部数据范围管理员建的未归属部门任务，未归属部门的历史执行也可见。
 func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		own, other, err := insertDeptsTx(ctx, tx, f.Actor)
 		if err != nil {
@@ -121,7 +120,6 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 // 修复前 restoreJobDependencyTx 只检查两端数据范围和环：没有脚本任务权限的人能恢复“HTTP 父任务 → 脚本子任务”的依赖，
 // 再触发父任务，让脚本任务经依赖链执行（依赖触发子任务时不复核操作人）。
 func TestDeletedDependencyRestoreRequiresChildScriptPermissionPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		own, _, err := insertDeptsTx(ctx, tx, f.Actor)
 		if err != nil {

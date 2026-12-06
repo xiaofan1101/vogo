@@ -112,12 +112,11 @@ func memberRevokedGrantData(grantID int64) do.PlatformMemberOauthGrant {
 
 func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvider, identity memberoauth.Identity, add bool) (entity.PlatformMemberOauthGrant, error) {
 	var grant entity.PlatformMemberOauthGrant
-	key, err := memberIdentityHashKey()
+	namespace := memberoauth.Hash("apple-authorization:" + p.Config.TeamID + ":" + p.Config.PrimaryAppID)
+	hash, err := memberMAC(ctx, memberAppleGrantPurpose, namespace, identity.Subject)
 	if err != nil {
 		return grant, err
 	}
-	namespace := memberoauth.Hash("apple-authorization:" + p.Config.TeamID + ":" + p.Config.PrimaryAppID)
-	hash := memberoauth.MAC(key, "apple-grant", namespace, identity.Subject)
 	// The unique key serializes first-use creation across tenant transactions.
 	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "member-grant:"+namespace+":"+hash); err != nil {
 		return grant, err

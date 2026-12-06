@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -21,7 +20,6 @@ import (
 )
 
 func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("e", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "ldap", Name: "主目录", Status: 1, Version: 1, StaleSeconds: 600}

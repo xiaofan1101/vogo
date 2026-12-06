@@ -11,7 +11,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/service/alertmail"
 )
 
@@ -48,16 +48,16 @@ func ensureTenantAlertRuleCapacityTx(ctx context.Context, tx gdb.TX, tenantID st
 // screenClaimedAlertEmailsTx 在领取事务内按 alertmail.ScreenTx 复核已领取的邮件事件（events 已按计划时间排序），
 // 不再发送的事件取消并写明原因，日志只记录数量，不记录邮箱；返回仍需投递的事件。调用方须已持有 alertmail.LockTenantBudgetTx。
 func screenClaimedAlertEmailsTx(ctx context.Context, tx gdb.TX, tenantID string, events []entity.JobAlertEvent, used int) ([]entity.JobAlertEvent, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, err
-	}
 	candidates := make([]alertmail.Candidate, 0, len(events))
 	for _, event := range events {
 		if event.Channel != alertChannelEmail {
 			continue
 		}
-		receiver, _, decryptErr := jobpayload.DecryptText(key, tenantID, event.Id, jobpayload.PurposeAlertEventReceiver, event.Receiver)
+		// 只有密文本身解不开才算接收人无效、取消事件；主密钥未配置、KMS 不可达时整批放弃，等恢复后再处理。
+		receiver, decryptErr := envelope.DecryptText(ctx, tenantID, event.Id, PurposeAlertEventReceiver, event.Receiver)
+		if decryptErr != nil && !payloadUndecryptable(decryptErr) {
+			return nil, decryptErr
+		}
 		candidates = append(candidates, alertmail.Candidate{ID: event.Id, Receiver: receiver, Decrypted: decryptErr == nil})
 	}
 	screening, err := alertmail.ScreenTx(ctx, tx, tenantID, candidates, used)

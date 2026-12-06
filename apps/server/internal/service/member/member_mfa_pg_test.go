@@ -125,11 +125,7 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Scan(&member); err != nil {
 			return err
 		}
-		keyring, err := systemservice.MfaKeyring(ctx)
-		if err != nil {
-			return err
-		}
-		_, sealed, err := systemservice.NewMfaSecret(keyring, systemservice.MemberMfaTenant(consts.DefaultTenantId), member.Id)
+		_, sealed, err := systemservice.NewMfaSecret(ctx, systemservice.MemberMfaTenant(consts.DefaultTenantId), member.Id)
 		if err != nil {
 			return err
 		}

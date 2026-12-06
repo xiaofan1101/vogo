@@ -16,7 +16,6 @@ import (
 // 修复前分片的首选节点只要在线、报有空闲槽位，其他节点就永远领不到这个分片：被攻陷的节点只发心跳、从不领取，
 // 就能让环境里的任务停摆。首选只在分片可领取后的 preferredAgentClaimWindow 内有效。
 func TestPreferredAgentOnlyHoldsAShardForTheClaimWindowPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

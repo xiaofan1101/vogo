@@ -29,18 +29,6 @@ x-server-environment: &server-environment
   VOGO_JWT_ACCESS_SECRET: ${VOGO_JWT_ACCESS_SECRET:?缺少 VOGO_JWT_ACCESS_SECRET，见 .env.example}
   VOGO_JWT_MEMBER_ACCESS_SECRET: ${VOGO_JWT_MEMBER_ACCESS_SECRET:?缺少 VOGO_JWT_MEMBER_ACCESS_SECRET，见 .env.example}
   VOGO_OPENAPI_CREDENTIAL_SECRET: ${VOGO_OPENAPI_CREDENTIAL_SECRET:?缺少 VOGO_OPENAPI_CREDENTIAL_SECRET，见 .env.example}
-  VOGO_MEMBER_IDENTITY_HASH_KEY: ${VOGO_MEMBER_IDENTITY_HASH_KEY:?缺少 VOGO_MEMBER_IDENTITY_HASH_KEY，见 .env.example}
-  VOGO_PAYMENT_CONFIG_AES_KEY: ${VOGO_PAYMENT_CONFIG_AES_KEY:?缺少 VOGO_PAYMENT_CONFIG_AES_KEY，见 .env.example}
-  VOGO_CONFIG_CENTER_AES_KEY: ${VOGO_CONFIG_CENTER_AES_KEY:?缺少 VOGO_CONFIG_CENTER_AES_KEY，见 .env.example}
-  VOGO_JOB_CENTER_AES_KEY: ${VOGO_JOB_CENTER_AES_KEY:?缺少 VOGO_JOB_CENTER_AES_KEY，见 .env.example}
-  VOGO_JOB_CENTER_AES_KEY_ID: ${VOGO_JOB_CENTER_AES_KEY_ID:-}
-  VOGO_JOB_CENTER_AES_PREVIOUS_KEYS: ${VOGO_JOB_CENTER_AES_PREVIOUS_KEYS:-}
-  VOGO_AGENT_MANAGER_AES_KEY: ${VOGO_AGENT_MANAGER_AES_KEY:?缺少 VOGO_AGENT_MANAGER_AES_KEY，见 .env.example}
-  VOGO_AGENT_MANAGER_AES_KEY_ID: ${VOGO_AGENT_MANAGER_AES_KEY_ID:-}
-  VOGO_AGENT_MANAGER_AES_PREVIOUS_KEYS: ${VOGO_AGENT_MANAGER_AES_PREVIOUS_KEYS:-}
-  VOGO_ACCOUNT_MFA_AES_KEY: ${VOGO_ACCOUNT_MFA_AES_KEY:?缺少 VOGO_ACCOUNT_MFA_AES_KEY，见 .env.example}
-  VOGO_ACCOUNT_MFA_AES_KEY_ID: ${VOGO_ACCOUNT_MFA_AES_KEY_ID:-}
-  VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS: ${VOGO_ACCOUNT_MFA_AES_PREVIOUS_KEYS:-}
   VOGO_DB_PASSWORD: ${VOGO_DB_PASSWORD:?缺少 VOGO_DB_PASSWORD，见 .env.example}
   VOGO_DB_DDL_PASSWORD: ${VOGO_DB_DDL_PASSWORD:?缺少 VOGO_DB_DDL_PASSWORD，见 .env.example}
   VOGO_REDIS_PASSWORD: ${VOGO_REDIS_PASSWORD:?缺少 VOGO_REDIS_PASSWORD，见 .env.example}
@@ -86,9 +74,9 @@ services:
     environment: *server-environment
     volumes:
       - ./config.yaml:/app/config/config.yaml:ro
-      # 宿主机目录须属于 uid/gid 10001（镜像内运行用户），见 README.md「准备目录」。
-      - ${VOGO_DATA_DIR:-./data}/server/upload:/app/resource/upload
-      - ${VOGO_DATA_DIR:-./data}/server/tenant-backups:/app/storage/backups
+      # 数据目录：日志 logs/、附件 upload/、租户备份 backups/、本地主密钥 master-keys/ 等都在这里，服务启动时自己建子目录。
+      # 宿主机目录须属于 uid/gid 10001（镜像内运行用户）、权限 700，见 README.md「4.2 准备数据目录」。
+      - ${VOGO_DATA_DIR:-./data}/server:/data/vogo
     # 不对外开放端口，只经 Caddy 访问。健康检查定义在镜像里，是存活检查（GET /api/v1/health/live）；
     # 数据库和 Redis 是否可用看就绪检查 GET /api/v1/health（任一不可用返回 503），部署后验证和外部监控用它。
     expose:

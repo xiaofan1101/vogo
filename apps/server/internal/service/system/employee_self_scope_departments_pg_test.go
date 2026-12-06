@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -23,7 +22,6 @@ import (
 // 修复前“仅本人”范围加补充部门的操作人，在人员列表里能看到补充部门员工在范围外部门的任职（部门名、部门 ID）：
 // 任职只对“本部门”“本部门及以下”按可见部门过滤，“仅本人”不过滤。现在与部门列表一致，只保留本人部门和补充部门的任职。
 func TestSelfScopedEmployeeListHidesMembershipsOutsideTheScopePostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("e", 32))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "ldap", Name: "任职目录", Status: 1, Version: 1, StaleSeconds: 600}

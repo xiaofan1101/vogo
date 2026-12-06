@@ -23,7 +23,7 @@ func normalizeExtension(part string) string {
 // 新增路由分组时要加进来，并在翻译表补上 operlog.modules.<模块> 名称（middleware 的测试会检查）。
 var OperationLogModules = []string{
 	"auth", "dashboard", "user", "role", "menu", "dept", "post",
-	"dict-type", "dict-data", "config", "attachment", "gallery", "storage-config", "lock-screen",
+	"dict-type", "dict-data", "config", "attachment", "gallery", "storage-config", "encryption", "lock-screen",
 	"export-task", "data-export", "queue", "cron", "identity-source", "subscription",
 	"monitor", "online", "login-log", "oper-log",
 	"platform", "config-center", "job-center", "member", "agent-manager", "cms",

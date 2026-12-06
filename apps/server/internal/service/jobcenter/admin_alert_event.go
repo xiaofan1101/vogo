@@ -13,7 +13,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 )
 
@@ -77,12 +77,8 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 	if len(rows) == 0 {
 		return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return nil, err
-	}
 	for _, row := range rows {
-		receiver, decryptErr := displayAlertEventReceiver(key, tenantId, row.Id, row.Channel, row.Receiver)
+		receiver, decryptErr := displayAlertEventReceiver(ctx, tenantId, row.Id, row.Channel, row.Receiver)
 		if decryptErr != nil {
 			return nil, decryptErr
 		}
@@ -184,8 +180,8 @@ func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 	return nil
 }
 
-func displayAlertEventReceiver(key []byte, tenantId string, eventId int64, channel, stored string) (string, error) {
-	receiver, _, err := jobpayload.DecryptText(key, tenantId, eventId, jobpayload.PurposeAlertEventReceiver, stored)
+func displayAlertEventReceiver(ctx context.Context, tenantId string, eventId int64, channel, stored string) (string, error) {
+	receiver, err := envelope.DecryptText(ctx, tenantId, eventId, PurposeAlertEventReceiver, stored)
 	if err != nil {
 		return "", err
 	}

@@ -84,13 +84,14 @@ ARG VOGO_COMMIT
 LABEL org.opencontainers.image.title="vogo-server" \
       org.opencontainers.image.version="${VOGO_VERSION}" \
       org.opencontainers.image.revision="${VOGO_COMMIT}"
-# 上传目录 ./resource/upload 是数据库种子里本地存储的默认路径（相对工作目录 /app）；
-# /app/storage/backups 是 config.yaml 的 tenant.backup.path。两者都由 compose 挂载宿主机目录。
+# 所有落盘内容（日志、附件、租户备份、本地主密钥、临时文件）都在数据目录 /data/vogo 下，由 compose 挂载宿主机目录；
+# 服务启动时自己创建缺少的子目录。
 RUN apk add --no-cache ca-certificates tzdata tini \
     && addgroup -S -g 10001 vogo \
     && adduser -S -D -H -u 10001 -G vogo vogo \
-    && mkdir -p /app/config /app/resource/upload /app/storage/backups \
-    && chown -R vogo:vogo /app/resource /app/storage
+    && mkdir -p /app/config /data/vogo \
+    && chown -R vogo:vogo /data/vogo \
+    && chmod 700 /data/vogo
 COPY --from=server --chmod=0555 /out/vogo-server /app/vogo-server
 WORKDIR /app
 USER 10001:10001

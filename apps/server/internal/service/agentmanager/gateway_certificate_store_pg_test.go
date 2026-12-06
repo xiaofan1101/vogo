@@ -12,7 +12,7 @@ import (
 	"vogo/internal/testutil/pgtest"
 )
 
-// 网关证书存在平台租户系统配置的内部键里：保存后能读回，换密钥只在库里仍是预期记录时才写入。
+// 网关证书存在平台租户系统配置的内部键里：保存后能读回，再次保存覆盖同一行。
 func TestGatewayCertificateRecordIsStoredInPlatformSystemConfigPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := context.Background()
@@ -42,16 +42,8 @@ func TestGatewayCertificateRecordIsStoredInPlatformSystemConfigPostgres(t *testi
 	if err := storeGatewayCertificateRecord(ctx, second, 7); err != nil {
 		t.Fatal(err)
 	}
-	rotated := second
-	rotated.Subject = "rotated"
-	if stored, err := rotateGatewayCertificateRecord(ctx, first, rotated); err != nil || stored {
-		t.Fatalf("rotating from a stale record must not write, stored=%v err=%v", stored, err)
-	}
-	if stored, err := rotateGatewayCertificateRecord(ctx, second, rotated); err != nil || !stored {
-		t.Fatalf("rotating from the current record must write, stored=%v err=%v", stored, err)
-	}
-	if got, _, err := loadGatewayCertificateRecord(ctx); err != nil || got != rotated {
-		t.Fatalf("after rotation = %+v err=%v, want %+v", got, err, rotated)
+	if got, _, err := loadGatewayCertificateRecord(ctx); err != nil || got != second {
+		t.Fatalf("after replacement = %+v err=%v, want %+v", got, err, second)
 	}
 	var rows int
 	if err := withGatewayCertificateTx(ctx, func(ctx context.Context, tx gdb.TX) error {

@@ -23,19 +23,19 @@ func TestDataExportRedactsSecretColumnsAndValues(t *testing.T) {
 	if len(users) != 1 || users[0]["password"] != nil || users[0]["mfa_secret"] != nil || users[0]["mfa_recovery_codes"] != nil || string(users[0]["email"]) != `"a@example.com"` {
 		t.Fatalf("secret columns must be removed and business columns kept, got %v", users)
 	}
-	items, err := redactDataExportTable("shared.config_item", json.RawMessage(`[{"key":"db.password","value":"aesgcm:v1:cipher","is_secret":true},{"key":"name","value":"plain","is_secret":false}]`))
+	items, err := redactDataExportTable("shared.config_item", json.RawMessage(`[{"key":"db.password","value":"vogo:e1:cipher","is_secret":true},{"key":"name","value":"plain","is_secret":false}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(items[0]["value"]) != `""` || string(items[1]["value"]) != `"plain"` {
 		t.Fatalf("only secret config values are blanked, got %v", items)
 	}
-	releases, err := redactDataExportTable("shared.config_release", json.RawMessage(`[{"id":1,"snapshot":{"db.password":{"value":"aesgcm:v1:cipher","valueType":"secret","secret":true},"name":{"value":"plain","valueType":"string","secret":false}}}]`))
+	releases, err := redactDataExportTable("shared.config_release", json.RawMessage(`[{"id":1,"snapshot":{"db.password":{"value":"vogo:e1:cipher","valueType":"secret","secret":true},"name":{"value":"plain","valueType":"string","secret":false}}}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	snapshot := string(releases[0]["snapshot"])
-	if strings.Contains(snapshot, "aesgcm") || !strings.Contains(snapshot, `"plain"`) {
+	if strings.Contains(snapshot, "vogo:e1:") || !strings.Contains(snapshot, `"plain"`) {
 		t.Fatalf("secret values in release snapshots must be blanked, got %s", snapshot)
 	}
 	if rows, err := redactDataExportTable("public.tenant", json.RawMessage(`{"id":"t1","name":"租户"}`)); err != nil || len(rows) != 1 {

@@ -71,16 +71,12 @@ func (s *sMemberAuth) MfaStatus(ctx context.Context, auth model.MemberPortalAuth
 // MfaSetup 生成新的 TOTP 密钥并保存为待确认的绑定，返回验证器扫码用的链接和可手动输入的密钥。
 // 用一次动态码确认（MfaEnable）后才真正开启；已开启时要先关闭才能换绑。
 func (s *sMemberAuth) MfaSetup(ctx context.Context, auth model.MemberPortalAuthenticatedInput) (*model.MemberMfaSetup, error) {
-	keyring, err := systemservice.MfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var out model.MemberMfaSetup
-	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
+	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		if memberMfaSubject(member).Enabled() {
 			return memberAuthError("member_auth.mfa_already_enabled")
 		}
-		secret, sealed, err := systemservice.NewMfaSecret(keyring, systemservice.MemberMfaTenant(member.TenantId), member.Id)
+		secret, sealed, err := systemservice.NewMfaSecret(ctx, systemservice.MemberMfaTenant(member.TenantId), member.Id)
 		if err != nil {
 			return err
 		}
@@ -108,12 +104,8 @@ func (s *sMemberAuth) MfaEnable(ctx context.Context, auth model.MemberPortalAuth
 	if err := memberAuthRate(ctx, auth.TenantId, "mfa-manage", strconv.FormatInt(auth.MemberId, 10), memberMfaManageLimit, memberMfaManageWindowSeconds); err != nil {
 		return nil, err
 	}
-	keyring, err := systemservice.MfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var codes []string
-	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
+	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
 		if subject.Enabled() {
 			return memberAuthError("member_auth.mfa_already_enabled")
@@ -121,14 +113,14 @@ func (s *sMemberAuth) MfaEnable(ctx context.Context, auth model.MemberPortalAuth
 		if subject.MfaSecret == "" {
 			return memberAuthError("member_auth.mfa_setup_required")
 		}
-		data, ok, err := systemservice.MatchMfaTotp(ctx, keyring, subject, strings.TrimSpace(code))
+		data, ok, err := systemservice.MatchMfaTotp(ctx, subject, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return memberAuthError("member_auth.mfa_code_invalid")
 		}
-		plain, hashes, err := systemservice.NewMfaRecoveryCodes(keyring, subject.AADTenant, member.Id)
+		plain, hashes, err := systemservice.NewMfaRecoveryCodes(ctx, subject.AADTenant, member.Id)
 		if err != nil {
 			return err
 		}
@@ -149,16 +141,12 @@ func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAut
 	if err := memberAuthRate(ctx, auth.TenantId, "mfa-manage", strconv.FormatInt(auth.MemberId, 10), memberMfaManageLimit, memberMfaManageWindowSeconds); err != nil {
 		return err
 	}
-	keyring, err := systemservice.MfaKeyring(ctx)
-	if err != nil {
-		return err
-	}
-	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
+	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
 		if !subject.Enabled() {
 			return memberAuthError("member_auth.mfa_not_enabled")
 		}
-		_, _, ok, err := systemservice.MatchMfaCode(ctx, keyring, subject, code, true)
+		_, _, ok, err := systemservice.MatchMfaCode(ctx, subject, code, true)
 		if err != nil {
 			return err
 		}
@@ -184,24 +172,20 @@ func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model
 	if err := memberAuthRate(ctx, auth.TenantId, "mfa-manage", strconv.FormatInt(auth.MemberId, 10), memberMfaManageLimit, memberMfaManageWindowSeconds); err != nil {
 		return nil, err
 	}
-	keyring, err := systemservice.MfaKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
 	var codes []string
-	err = withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
+	err := withPortalMemberMfa(ctx, auth, func(ctx context.Context, tx gdb.TX, member entity.TenantMember) error {
 		subject := memberMfaSubject(member)
 		if !subject.Enabled() {
 			return memberAuthError("member_auth.mfa_not_enabled")
 		}
-		data, ok, err := systemservice.MatchMfaTotp(ctx, keyring, subject, strings.TrimSpace(code))
+		data, ok, err := systemservice.MatchMfaTotp(ctx, subject, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return memberAuthError("member_auth.mfa_code_invalid")
 		}
-		plain, hashes, err := systemservice.NewMfaRecoveryCodes(keyring, subject.AADTenant, member.Id)
+		plain, hashes, err := systemservice.NewMfaRecoveryCodes(ctx, subject.AADTenant, member.Id)
 		if err != nil {
 			return err
 		}

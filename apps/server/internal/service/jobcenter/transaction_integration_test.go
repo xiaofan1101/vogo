@@ -14,7 +14,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -205,11 +205,7 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 		fmt.Sprintf("trigger-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	handlerParams, err := jobpayload.EncryptJSONObject(key, "default", jobID, jobpayload.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
+	handlerParams, err := envelope.EncryptJSONObject(ctx, "default", jobID, PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

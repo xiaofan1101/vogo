@@ -23,7 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/operlog"
-	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -37,22 +37,20 @@ const (
 	gatewayCertificateRefreshInterval = 30 * time.Second
 )
 
-var (
-	errGatewayCertificateMissing       = errors.New("Agent Gateway TLS certificate is not configured")
-	errGatewayCertificateRecordChanged = errors.New("Agent Gateway TLS certificate record changed during key rotation")
-)
+var errGatewayCertificateMissing = errors.New("Agent Gateway TLS certificate is not configured")
 
 type gatewayCertificateRecord struct {
-	Version               int                  `json:"version"`
-	CertificatePEM        string               `json:"certificatePem"`
-	PrivateKeyEnvelope    agentsecret.Envelope `json:"privateKeyEnvelope"`
-	Fingerprint           string               `json:"fingerprint"`
-	Subject               string               `json:"subject"`
-	NotBefore             string               `json:"notBefore"`
-	NotAfter              string               `json:"notAfter"`
-	RootFingerprint       string               `json:"rootFingerprint"`
-	ChainCertificateCount int                  `json:"chainCertificateCount"`
-	UpdatedAt             string               `json:"updatedAt"`
+	Version        int    `json:"version"`
+	CertificatePEM string `json:"certificatePem"`
+	// PrivateKeyEnvelope 是网关 TLS 私钥的信封，绑定见 gatewayPrivateKeyBinding。
+	PrivateKeyEnvelope    string `json:"privateKeyEnvelope"`
+	Fingerprint           string `json:"fingerprint"`
+	Subject               string `json:"subject"`
+	NotBefore             string `json:"notBefore"`
+	NotAfter              string `json:"notAfter"`
+	RootFingerprint       string `json:"rootFingerprint"`
+	ChainCertificateCount int    `json:"chainCertificateCount"`
+	UpdatedAt             string `json:"updatedAt"`
 }
 
 func gatewayCertificateAuditSummary(record gatewayCertificateRecord) map[string]any {
@@ -67,13 +65,12 @@ func gatewayCertificateAuditSummary(record gatewayCertificateRecord) map[string]
 	}
 }
 
-func sealGatewayCertificateRecord(keyring agentsecret.Keyring, certificatePEM, privateKeyPEM string, updatedAt time.Time) (gatewayCertificateRecord, *tls.Certificate, error) {
+func sealGatewayCertificateRecord(ctx context.Context, certificatePEM, privateKeyPEM string, updatedAt time.Time) (gatewayCertificateRecord, *tls.Certificate, error) {
 	certificate, leaf, err := parseGatewayCertificatePair(certificatePEM, privateKeyPEM)
 	if err != nil {
 		return gatewayCertificateRecord{}, nil, err
 	}
-	envelope, err := agentsecret.EncryptWithKeyring(keyring, consts.DefaultTenantId, 0,
-		agentsecret.PurposeGatewayTLSPrivateKey, []byte(strings.TrimSpace(privateKeyPEM)))
+	sealed, err := envelope.Encrypt(ctx, []byte(strings.TrimSpace(privateKeyPEM)), gatewayPrivateKeyBinding())
 	if err != nil {
 		return gatewayCertificateRecord{}, nil, err
 	}
@@ -83,7 +80,7 @@ func sealGatewayCertificateRecord(keyring agentsecret.Keyring, certificatePEM, p
 		return gatewayCertificateRecord{}, nil, err
 	}
 	record := gatewayCertificateRecord{
-		Version: 1, CertificatePEM: strings.TrimSpace(certificatePEM), PrivateKeyEnvelope: envelope,
+		Version: 1, CertificatePEM: strings.TrimSpace(certificatePEM), PrivateKeyEnvelope: sealed,
 		Fingerprint: strings.ToUpper(hex.EncodeToString(digest[:])), Subject: leaf.Subject.String(),
 		NotBefore: leaf.NotBefore.UTC().Format(time.RFC3339Nano), NotAfter: leaf.NotAfter.UTC().Format(time.RFC3339Nano),
 		RootFingerprint: rootFingerprint, ChainCertificateCount: chainCertificateCount,
@@ -92,48 +89,20 @@ func sealGatewayCertificateRecord(keyring agentsecret.Keyring, certificatePEM, p
 	return record, certificate, nil
 }
 
-func openGatewayCertificateRecord(keyring agentsecret.Keyring, record gatewayCertificateRecord) (*tls.Certificate, bool, error) {
+func openGatewayCertificateRecord(ctx context.Context, record gatewayCertificateRecord) (*tls.Certificate, error) {
 	if record.Version != 1 || strings.TrimSpace(record.CertificatePEM) == "" {
-		return nil, false, fmt.Errorf("invalid Agent gateway TLS record")
+		return nil, fmt.Errorf("invalid Agent gateway TLS record")
 	}
-	privateKey, needsRotation, err := agentsecret.DecryptWithKeyring(keyring, consts.DefaultTenantId, 0,
-		agentsecret.PurposeGatewayTLSPrivateKey, record.PrivateKeyEnvelope)
+	privateKey, err := envelope.Decrypt(ctx, record.PrivateKeyEnvelope, gatewayPrivateKeyBinding())
 	if err != nil {
-		return nil, false, fmt.Errorf("decrypt Agent gateway TLS private key: %w", err)
-	}
-	certificate, _, err := parseGatewayCertificatePair(record.CertificatePEM, string(privateKey))
-	if err != nil {
-		return nil, false, err
-	}
-	return certificate, needsRotation, nil
-}
-
-func (s *Service) openGatewayCertificateRecordWithRotation(ctx context.Context, keyring agentsecret.Keyring, record gatewayCertificateRecord) (*tls.Certificate, gatewayCertificateRecord, error) {
-	certificate, needsRotation, err := openGatewayCertificateRecord(keyring, record)
-	if err != nil || !needsRotation {
-		return certificate, record, err
-	}
-	privateKey, _, err := agentsecret.DecryptWithKeyring(keyring, consts.DefaultTenantId, 0,
-		agentsecret.PurposeGatewayTLSPrivateKey, record.PrivateKeyEnvelope)
-	if err != nil {
-		return nil, record, fmt.Errorf("decrypt Agent gateway TLS private key for rotation: %w", err)
+		return nil, fmt.Errorf("decrypt Agent gateway TLS private key: %w", err)
 	}
 	defer clear(privateKey)
-	rotatedEnvelope, err := agentsecret.EncryptWithKeyring(keyring, consts.DefaultTenantId, 0,
-		agentsecret.PurposeGatewayTLSPrivateKey, privateKey)
+	certificate, _, err := parseGatewayCertificatePair(record.CertificatePEM, string(privateKey))
 	if err != nil {
-		return nil, record, fmt.Errorf("rotate Agent gateway TLS private key: %w", err)
+		return nil, err
 	}
-	rotated := record
-	rotated.PrivateKeyEnvelope = rotatedEnvelope
-	stored, err := s.gatewayRecordRotator(ctx, record, rotated)
-	if err != nil {
-		return nil, record, fmt.Errorf("persist Agent gateway TLS private key rotation: %w", err)
-	}
-	if !stored {
-		return nil, record, errGatewayCertificateRecordChanged
-	}
-	return certificate, rotated, nil
+	return certificate, nil
 }
 
 func parseGatewayCertificatePair(certificatePEM, privateKeyPEM string) (*tls.Certificate, *x509.Certificate, error) {
@@ -255,15 +224,11 @@ func (s *Service) loadManagedMutualTLSConfig(ctx context.Context, config Config)
 		g.Log().Warningf(ctx, "读取 Agent Gateway 数据库证书失败，回退到证书文件 error=%s", agentManagerLogDetail(err))
 	}
 	if err == nil && exists {
-		keyring, keyErr := s.encryptionKeyring(ctx)
-		if keyErr != nil {
-			return nil, keyErr
-		}
-		certificate, effectiveRecord, openErr := s.openGatewayCertificateRecordWithRotation(ctx, keyring, record)
+		certificate, openErr := openGatewayCertificateRecord(ctx, record)
 		if openErr != nil {
 			return nil, gerror.Wrap(openErr, "加载 Agent Gateway 数据库证书失败")
 		}
-		s.installGatewayCertificateRecord(certificate, effectiveRecord)
+		s.installGatewayCertificateRecord(certificate, record)
 		return managedMutualTLSConfig(s.gatewayCertificateForHandshake), nil
 	}
 	if strings.TrimSpace(config.CertFile) == "" || strings.TrimSpace(config.KeyFile) == "" {
@@ -340,41 +305,6 @@ func storeGatewayCertificateRecord(ctx context.Context, record gatewayCertificat
 	})
 }
 
-func rotateGatewayCertificateRecord(ctx context.Context, expected, rotated gatewayCertificateRecord) (bool, error) {
-	raw, err := json.Marshal(rotated)
-	if err != nil {
-		return false, err
-	}
-	stored := false
-	err = withGatewayCertificateTx(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		var existing entity.SysConfig
-		if scanErr := normalizeOptionalScan(gatewayCertificateConfig(txCtx, tx).Where(do.SysConfig{Status: 1}).LockUpdate().Scan(&existing)); scanErr != nil {
-			return scanErr
-		}
-		if existing.Id == 0 {
-			return nil
-		}
-		var persisted gatewayCertificateRecord
-		if unmarshalErr := json.Unmarshal([]byte(existing.Value), &persisted); unmarshalErr != nil {
-			return fmt.Errorf("invalid Agent Gateway TLS database record during key rotation: %w", unmarshalErr)
-		}
-		if persisted != expected {
-			return nil
-		}
-		result, updateErr := gatewayCertificateConfig(txCtx, tx).Where(do.SysConfig{Id: existing.Id}).Data(do.SysConfig{Value: string(raw)}).Update()
-		if updateErr != nil {
-			return updateErr
-		}
-		affected, updateErr := result.RowsAffected()
-		if updateErr != nil {
-			return updateErr
-		}
-		stored = affected == 1
-		return nil
-	})
-	return stored, err
-}
-
 func (s *Service) PlatformGatewayCertificateSave(ctx context.Context, certificatePEM, privateKeyPEM string) (*agentmodel.GatewayCertificateStatus, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
@@ -384,11 +314,7 @@ func (s *Service) PlatformGatewayCertificateSave(ctx context.Context, certificat
 	}
 	s.gatewaySaveMu.Lock()
 	defer s.gatewaySaveMu.Unlock()
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
-	record, certificate, err := sealGatewayCertificateRecord(keyring, certificatePEM, privateKeyPEM, time.Now().UTC())
+	record, certificate, err := sealGatewayCertificateRecord(ctx, certificatePEM, privateKeyPEM, time.Now().UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -414,17 +340,11 @@ func (s *Service) PlatformGatewayCertificateStatus(ctx context.Context) (*agentm
 		return nil, err
 	}
 	if exists {
-		keyring, keyErr := s.encryptionKeyring(ctx)
-		if keyErr != nil {
-			g.Log().Errorf(ctx, "读取 Agent Gateway 证书加密密钥失败 error=%s", agentManagerLogDetail(keyErr))
-			return s.withGatewayRuntimeStatus(gatewayCertificateStatus(record, false, "database", "certificate_unavailable")), nil
-		}
-		_, effectiveRecord, openErr := s.openGatewayCertificateRecordWithRotation(ctx, keyring, record)
-		if openErr != nil {
+		if _, openErr := openGatewayCertificateRecord(ctx, record); openErr != nil {
 			g.Log().Errorf(ctx, "校验 Agent Gateway 数据库证书失败 error=%s", agentManagerLogDetail(openErr))
 			return s.withGatewayRuntimeStatus(gatewayCertificateStatus(record, false, "database", "certificate_unavailable")), nil
 		}
-		return s.withGatewayRuntimeStatus(gatewayCertificateStatus(effectiveRecord, true, "database", "")), nil
+		return s.withGatewayRuntimeStatus(gatewayCertificateStatus(record, true, "database", "")), nil
 	}
 	config, configErr := loadConfig(ctx)
 	if configErr != nil {
@@ -561,15 +481,11 @@ func (s *Service) refreshGatewayCertificateOnce(ctx context.Context) error {
 		}
 		return nil
 	}
-	keyring, err := s.encryptionKeyring(ctx)
-	if err != nil {
-		return fmt.Errorf("resolve Agent Gateway certificate refresh keyring: %w", err)
-	}
-	certificate, effectiveRecord, err := s.openGatewayCertificateRecordWithRotation(ctx, keyring, record)
+	certificate, err := openGatewayCertificateRecord(ctx, record)
 	if err != nil {
 		return fmt.Errorf("open Agent Gateway certificate refresh record: %w", err)
 	}
-	version := gatewayCertificateRecordVersion(effectiveRecord)
+	version := gatewayCertificateRecordVersion(record)
 	if currentSource == "database" && currentVersion == version {
 		state := s.gatewayRuntimeStatus()
 		if state.Enabled && state.Initialized && !state.Running {
@@ -577,7 +493,7 @@ func (s *Service) refreshGatewayCertificateOnce(ctx context.Context) error {
 		}
 		return nil
 	}
-	s.installGatewayCertificateRecord(certificate, effectiveRecord)
+	s.installGatewayCertificateRecord(certificate, record)
 	state := s.gatewayRuntimeStatus()
 	if state.Enabled && state.Initialized && !state.Running {
 		if err = s.startGateway(); err != nil {

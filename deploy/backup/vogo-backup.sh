@@ -8,8 +8,9 @@
 #
 # 参数（环境变量；systemd 定时任务从 /etc/vogo/backup.env 读取）：
 #   BACKUP_DIR     必填。备份根目录，建议在另一块磁盘或网络存储上。
-#   FILES_DIR      备份时必填。宿主机 Server 数据目录：物理机部署为 /var/lib/vogo，Docker 部署为 ${VOGO_DATA_DIR}/server。
-#   FILES_SUBDIRS  FILES_DIR 下要打包的子目录，空格分隔，默认 "resource tenant-backups"（Docker 部署为 "upload tenant-backups"）。
+#   FILES_DIR      备份时必填。宿主机 Server 数据目录：物理机部署为 /data/vogo，Docker 部署为 ${VOGO_DATA_DIR}/server。
+#   FILES_SUBDIRS  FILES_DIR 下要打包的子目录，空格分隔，默认 "upload backups"（附件和租户备份）。
+#                  不含 master-keys/：本地主密钥另外离线保存，不和数据库备份放在一起。
 #   PG_CONTAINER   默认为空：PostgreSQL 装在宿主机上（物理机部署），在宿主机上执行 pg_dump。
 #                  Docker Compose 部署设为 PostgreSQL 容器名 vogo-postgres-1（compose 项目 vogo 的 postgres 服务）。
 #   PG_OS_USER     PG_CONTAINER 为空时执行 pg_dump 的操作系统用户，默认 postgres（需要以 root 运行本脚本）。
@@ -40,7 +41,7 @@ PG_CONTAINER="${PG_CONTAINER:-}"
 PG_OS_USER="${PG_OS_USER:-postgres}"
 PG_DATABASE="${PG_DATABASE:-vogo}"
 PG_USER="${PG_USER:-postgres}"
-FILES_SUBDIRS="${FILES_SUBDIRS:-resource tenant-backups}"
+FILES_SUBDIRS="${FILES_SUBDIRS:-upload backups}"
 KEEP_DAILY="${KEEP_DAILY:-7}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 FILES_SUBDIR_LIST=()

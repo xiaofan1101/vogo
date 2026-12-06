@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -25,7 +24,6 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
-	"vogo/internal/security/agentsecret"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 )
@@ -67,15 +65,12 @@ func newAgentFixture(t *testing.T) agentFixture {
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	const masterKey = "0123456789abcdef0123456789abcdef"
-	t.Setenv("VOGO_AGENT_MANAGER_AES_KEY", masterKey)
 	ca, caKey := testCertificateAuthority(t)
 	caKeyDER, err := x509.MarshalPKCS8PrivateKey(caKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err := agentsecret.EncryptWithKeyring(agentsecret.Keyring{PrimaryID: "v1", Primary: []byte(masterKey), Previous: map[string][]byte{}},
-		"default", authorityID, agentsecret.PurposeCAPrivateKey, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: caKeyDER}))
+	privateKeyCiphertext, err := sealCAPrivateKey(ctx, "default", authorityID, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: caKeyDER}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +97,7 @@ func newAgentFixture(t *testing.T) agentFixture {
 	if err = f.service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
 		_, insertErr := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).Data(do.AgentCertificateAuthority{
 			Id: authorityID, TenantId: "default", RuntimeEnvironmentId: f.environmentID, Name: "hardening CA",
-			CertificatePem: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw})), PrivateKeyCiphertext: gjson.New(envelope),
+			CertificatePem: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw})), PrivateKeyCiphertext: privateKeyCiphertext,
 			Fingerprint: x509Fingerprint(ca), SerialNumber: ca.SerialNumber.String(),
 			NotBefore: gtime.New(ca.NotBefore), NotAfter: gtime.New(ca.NotAfter), Status: "enabled",
 		}).Insert()

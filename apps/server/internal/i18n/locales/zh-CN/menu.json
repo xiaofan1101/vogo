@@ -532,5 +532,7 @@
   "menu.status_invalid": "菜单状态无效",
   "menu.title_required": "菜单标题不能为空",
   "menu.title_too_long": "菜单标题最长 64 个字符",
-  "menu.type_invalid": "菜单类型无效"
+  "menu.type_invalid": "菜单类型无效",
+  "menu.seed.EncryptionView": "查看加密主密钥",
+  "menu.seed.EncryptionManage": "管理加密主密钥"
 }

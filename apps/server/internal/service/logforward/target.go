@@ -27,7 +27,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/operlog"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 	"vogo/utility"
@@ -45,8 +45,12 @@ const (
 // maxScopeTenants 是「只发指定租户」「排除指定租户」最多可选的租户数。
 const maxScopeTenants = 500
 
-// secretPurpose 绑定密文的用途：拷到别的目标或别的租户无法解密。
-const secretPurpose = "log_forward_target"
+// SecretPurpose 绑定密文的用途：拷到别的目标或别的租户无法解密。
+const SecretPurpose = "log_forward_target"
+
+func init() {
+	envelope.RegisterField(envelope.Field{Table: "shared.log_forward_target", Column: "secret_ciphertext"})
+}
 
 type sLogForward struct{}
 
@@ -431,11 +435,7 @@ func resolveSecret(ctx context.Context, tenantID string, id int64, in model.LogF
 	if in.Secret == "" {
 		return "", "", nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return "", "", err
-	}
-	cipher, err := jobpayload.EncryptText(key, tenantID, id, secretPurpose, in.Secret)
+	cipher, err := envelope.EncryptText(ctx, tenantID, id, SecretPurpose, in.Secret)
 	return in.Secret, cipher, err
 }
 
@@ -443,12 +443,7 @@ func decryptSecret(ctx context.Context, tenantID string, id int64, cipher string
 	if cipher == "" {
 		return "", nil
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return "", err
-	}
-	plain, _, err := jobpayload.DecryptText(key, tenantID, id, secretPurpose, cipher)
-	return plain, err
+	return envelope.DecryptText(ctx, tenantID, id, SecretPurpose, cipher)
 }
 
 // targetConfig 组装发送配置：租户目标走出站安全策略。

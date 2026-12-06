@@ -8,9 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/frame/g"
-
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -72,7 +71,7 @@ func removeTenantDataExportFiles(ctx context.Context, row tenantDataExportRecord
 	if _, err := strconv.ParseInt(row.Id, 10, 64); err != nil {
 		return inputerror.Internal("backup.export_id_invalid")
 	}
-	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+	root := datadir.Path(datadir.Backups)
 	path, err := validateTenantBackupDownloadPath(root, row.Path)
 	if err != nil {
 		return err

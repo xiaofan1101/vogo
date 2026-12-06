@@ -10,22 +10,17 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 )
 
 func TestAlertEventReceiverIsDecryptedWithEventAADAndMasked(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "12345678901234567890123456789012")
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "v1")
-	key, err := jobpayload.Key(context.Background())
+	ctx := context.Background()
+	email, err := envelope.EncryptText(ctx, "tenant_a", 42, PurposeAlertEventReceiver, "operator@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	email, err := jobpayload.EncryptText(key, "tenant_a", 42, jobpayload.PurposeAlertEventReceiver, "operator@example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	masked, err := displayAlertEventReceiver(key, "tenant_a", 42, "email", email)
+	masked, err := displayAlertEventReceiver(ctx, "tenant_a", 42, "email", email)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,18 +28,18 @@ func TestAlertEventReceiverIsDecryptedWithEventAADAndMasked(t *testing.T) {
 		t.Fatalf("email receiver was not safely masked: %q", masked)
 	}
 
-	webhook, err := jobpayload.EncryptText(key, "tenant_a", 43, jobpayload.PurposeAlertEventReceiver, "https://hooks.example.com/team/secret-token?key=top-secret")
+	webhook, err := envelope.EncryptText(ctx, "tenant_a", 43, PurposeAlertEventReceiver, "https://hooks.example.com/team/secret-token?key=top-secret")
 	if err != nil {
 		t.Fatal(err)
 	}
-	masked, err = displayAlertEventReceiver(key, "tenant_a", 43, "webhook", webhook)
+	masked, err = displayAlertEventReceiver(ctx, "tenant_a", 43, "webhook", webhook)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if masked != "https://hooks.example.com/***" || strings.Contains(masked, "secret-token") || strings.Contains(masked, "top-secret") {
 		t.Fatalf("webhook receiver leaked its path or token: %q", masked)
 	}
-	if _, err = displayAlertEventReceiver(key, "tenant_a", 44, "webhook", webhook); err == nil {
+	if _, err = displayAlertEventReceiver(ctx, "tenant_a", 44, "webhook", webhook); err == nil {
 		t.Fatal("event receiver decryption must bind the event ID as AAD")
 	}
 }

@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "The value is too long",
+  "encryption.fields.cacheExtendSeconds": "Extension per use (seconds)",
+  "encryption.fields.cacheInitialSeconds": "Decryption cache initial expiry (seconds)",
+  "encryption.fields.cacheMaxAgeSeconds": "Decryption cache maximum age (seconds)",
+  "encryption.fields.cacheMaxEntries": "Decryption cache maximum entries",
+  "encryption.fields.maxUses": "Maximum encryptions per data key",
+  "encryption.fields.reuseSeconds": "Data key reuse time (seconds)",
+  "encryption.fingerprint_invalid": "The local master key fingerprint must be 16 hexadecimal characters",
+  "encryption.history_in_use": "Ciphertext may still use this history master key. Run a re-encryption after it was replaced and confirm the statistics show no ciphertext left for it",
+  "encryption.history_not_found": "This history master key was not found",
+  "encryption.kms_config_invalid": "The KMS settings are invalid: {reason}",
+  "encryption.local_key_missing_on_node": "The server handling this request has no local master key file with fingerprint {fingerprint}. Put the key file into the local master key directory on every server first",
+  "encryption.master_key_missing": "No encryption master key is configured. A platform administrator must configure one under System → System Config → Encryption Master Key before this feature can be used.",
+  "encryption.mode_invalid": "The master key source must be an external KMS or a local master key",
+  "encryption.number_out_of_range": "{name} must be between {min} and {max}",
+  "encryption.provider_invalid": "The KMS provider must be AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure or Google Cloud",
+  "encryption.rewrap_running": "A re-encryption task is already running. Wait for it to finish",
+  "encryption.self_test_failed": "The master key self-test failed (encrypted data could not be decrypted): {reason}",
+  "encryption.signing_key_still_readable": "The signing key can still be decrypted and does not need a reset. Clear Reset signing key and save again",
+  "encryption.signing_key_unavailable": "The signing key cannot be decrypted with the previous master key: it may be lost, or the server handling this request lacks the master key file. If the previous master key can be recovered, restore it first (put the local master key file back on every server, or restore KMS access) and save again; if it can never be recovered, choose Reset signing key and save"
+}

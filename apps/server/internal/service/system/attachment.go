@@ -30,6 +30,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
@@ -1724,6 +1725,10 @@ func canonicalAttachmentPath(path string) (string, error) {
 	trimmedPath := strings.TrimSpace(path)
 	if trimmedPath == "" {
 		return "", inputerror.New(consts.CodeParamInvalid, "attachment.local_path_required")
+	}
+	// 本地存储的路径相对数据目录的 upload/（见 datadir），不随服务的运行目录变化。
+	if !filepath.IsAbs(trimmedPath) {
+		trimmedPath = filepath.Join(datadir.Path(datadir.Upload), trimmedPath)
 	}
 	absolutePath, err := filepath.Abs(filepath.Clean(trimmedPath))
 	if err != nil {

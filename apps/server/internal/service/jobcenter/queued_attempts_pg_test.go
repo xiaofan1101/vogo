@@ -34,7 +34,6 @@ func insertTaskAgentTx(ctx context.Context, tx gdb.TX, environmentID int64, capa
 
 // 修复前排队超过 24 小时一律判失败：Agent 一直在线消费，只是被串行策略或并发上限挡住的排队也会被误判“无人认领”。
 func TestStaleQueuedAttemptsExpireOnlyWithoutOnlineCapableAgentPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -97,7 +96,6 @@ func TestStaleQueuedAttemptsExpireOnlyWithoutOnlineCapableAgentPostgres(t *testi
 // 修复前排队超时只看有没有在线且能力匹配的 Agent：环境的 Task Agent 配置停用后认领一律返回空，
 // 这些尝试却永远不过期，持续占用租户的执行与分片配额。
 func TestStaleQueuedAttemptsExpireWhenTaskConfigurationDisabledPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -140,7 +138,6 @@ func TestStaleQueuedAttemptsExpireWhenTaskConfigurationDisabledPostgres(t *testi
 // 认领与排队超时共用“可认领”的定义：配置启用、在线且能力匹配的 Agent 能领到排队的尝试；
 // 心跳超时（尚未被调度扫描标记离线）的 Agent 不再领取新尝试，与排队超时把它视为离线一致。
 func TestClaimUsesSharedClaimableDefinitionPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

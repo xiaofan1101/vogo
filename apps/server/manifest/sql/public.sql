@@ -699,7 +699,7 @@ COMMENT ON COLUMN public.sys_storage_config.secret_cipher IS '加密后的 Secre
 COMMENT ON COLUMN public.sys_storage_config.in_use IS '已有附件使用该配置，之后只能停用';
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_config TO vogo_app;
 INSERT INTO public.sys_storage_config (id, name, driver, local_path, is_default, status, remark)
-VALUES (1, '本地存储', 'local', './resource/upload', true, 1, '平台内置的本地存储');
+VALUES (1, '本地存储', 'local', 'default', true, 1, '平台内置的本地存储，文件在数据目录的 upload/default/ 下');
 CREATE TABLE public.sys_storage_migration (
 id bigint PRIMARY KEY,
 source_config_id bigint NOT NULL,

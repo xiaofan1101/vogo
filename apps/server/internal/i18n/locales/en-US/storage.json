@@ -77,5 +77,6 @@
   "storage.s3_credentials_missing": "S3 credentials are missing. Configure an AccessKey and SecretKey or use a cloud role.",
   "storage.secret_key_too_long": "The SecretKey cannot exceed 255 characters.",
   "storage.status_invalid": "The storage config status is invalid.",
-  "storage.unreachable": "The storage cannot be accessed."
+  "storage.unreachable": "The storage cannot be accessed.",
+  "storage.local_path_outside_data_dir": "The local storage path must be a subdirectory under upload/ in the data directory (a relative path such as default), not an absolute path or one containing .."
 }

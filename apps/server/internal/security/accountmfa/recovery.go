@@ -1,14 +1,15 @@
 package accountmfa
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"math/big"
 	"strconv"
 	"strings"
+
+	"vogo/internal/security/envelope"
 )
 
 const (
@@ -67,45 +68,39 @@ func NormalizeRecoveryCode(input string) string {
 	return builder.String()
 }
 
-// HashRecoveryCode 返回恢复码的存储值“密钥编号:HMAC-SHA256”。用二次验证密钥做 HMAC，只拿到数据库也无法离线穷举恢复码；
-// 带上密钥编号，轮换后旧密钥算出的哈希仍能核对。
-func HashRecoveryCode(keyring Keyring, tenantID string, userID int64, code string) (string, error) {
+// RecoveryCodePurpose 是恢复码哈希的签名用途：用签名密钥派生的子密钥做 HMAC，只拿到数据库也无法离线穷举恢复码。
+// 签名密钥换主密钥时不变，已存的哈希一直能核对。
+const RecoveryCodePurpose = "account_mfa.recovery_code"
+
+// HashRecoveryCode 返回恢复码的存储值：绑定租户标识和账号编号的 HMAC-SHA256（十六进制）。
+// 没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
+func HashRecoveryCode(ctx context.Context, tenantID string, userID int64, code string) (string, error) {
 	normalized := NormalizeRecoveryCode(code)
 	if normalized == "" {
 		return "", fmt.Errorf("invalid recovery code")
 	}
-	if !validKeyLength(keyring.Primary) {
-		return "", fmt.Errorf("MFA AES key must contain 16, 24, or 32 bytes")
-	}
-	return keyring.PrimaryID + ":" + recoveryMAC(keyring.Primary, tenantID, userID, normalized), nil
+	return recoveryMAC(ctx, tenantID, userID, normalized)
 }
 
 // MatchRecoveryCode 在已存的哈希里查找用户输入的恢复码，返回命中的下标；每个哈希都比较一遍。
-func MatchRecoveryCode(keyring Keyring, tenantID string, userID int64, stored []string, input string) (int, bool) {
+func MatchRecoveryCode(ctx context.Context, tenantID string, userID int64, stored []string, input string) (int, bool, error) {
 	normalized := NormalizeRecoveryCode(input)
 	if normalized == "" {
-		return -1, false
+		return -1, false, nil
+	}
+	expected, err := recoveryMAC(ctx, tenantID, userID, normalized)
+	if err != nil {
+		return -1, false, err
 	}
 	matched := -1
 	for index, value := range stored {
-		keyID, digest, ok := strings.Cut(value, ":")
-		if !ok {
-			continue
-		}
-		key, known := keyring.keyByID(keyID)
-		if !known || !validKeyLength(key) {
-			continue
-		}
-		expected := recoveryMAC(key, tenantID, userID, normalized)
-		if hmac.Equal([]byte(expected), []byte(digest)) && matched < 0 {
+		if hmac.Equal([]byte(expected), []byte(value)) && matched < 0 {
 			matched = index
 		}
 	}
-	return matched, matched >= 0
+	return matched, matched >= 0, nil
 }
 
-func recoveryMAC(key []byte, tenantID string, userID int64, normalized string) string {
-	mac := hmac.New(sha256.New, key)
-	_, _ = mac.Write([]byte("vogo:account-mfa:recovery:v1\x00" + tenantID + "\x00" + strconv.FormatInt(userID, 10) + "\x00" + normalized))
-	return hex.EncodeToString(mac.Sum(nil))
+func recoveryMAC(ctx context.Context, tenantID string, userID int64, normalized string) (string, error) {
+	return envelope.MAC(ctx, RecoveryCodePurpose, tenantID, strconv.FormatInt(userID, 10), normalized)
 }

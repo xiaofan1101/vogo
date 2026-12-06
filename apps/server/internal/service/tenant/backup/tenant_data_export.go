@@ -17,6 +17,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -206,7 +207,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 		return nil, inputerror.New(consts.CodeParamInvalid, tenantDataExportUnfinishedKey)
 	}
 	exportId := strconv.FormatInt(utility.GenID(), 10)
-	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
+	root := datadir.Path(datadir.Backups)
 	path, err := tenantDataExportPath(root, tenantId, exportId, time.Now())
 	if err != nil {
 		return nil, err

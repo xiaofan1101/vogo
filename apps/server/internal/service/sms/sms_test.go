@@ -1,6 +1,10 @@
 package sms
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -8,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/model/entity"
+	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/sourcecheck"
 )
 
@@ -49,12 +54,27 @@ func TestSmsPhoneStorageUsesMaskedValueAndKeyedHash(t *testing.T) {
 	if strings.Contains(masked, "12345") {
 		t.Fatal("masked phone must not retain the full number")
 	}
-	first := HashSMSPhone([]byte("first-key"), phone)
-	if first == HashSMSPhone([]byte("second-key"), phone) {
+	ctx := context.Background()
+	first, err := HashSMSPhone(ctx, phone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain := sha256.Sum256([]byte("+60123456789")); first == hex.EncodeToString(plain[:]) || strings.Contains(first, "123456789") {
 		t.Fatal("phone lookup hash must be keyed")
 	}
-	if first != HashSMSPhone([]byte("first-key"), "+60123456789") {
-		t.Fatal("equivalent normalized phone values must have the same hash")
+	if same, err := HashSMSPhone(ctx, "+60123456789"); err != nil || first != same {
+		t.Fatalf("equivalent normalized phone values must have the same hash: %q %q %v", first, same, err)
+	}
+	if other, err := HashSMSPhone(ctx, "+60123456780"); err != nil || first == other {
+		t.Fatalf("different phones must have different hashes: %v", err)
+	}
+}
+
+func TestHashSMSPhoneRequiresMasterKey(t *testing.T) {
+	envelope.SetLoader(func(context.Context) (envelope.Settings, error) { return envelope.DefaultSettings(), nil })
+	t.Cleanup(func() { envelope.SetLoader(nil) })
+	if _, err := HashSMSPhone(context.Background(), "+60123456789"); !errors.Is(err, envelope.ErrMasterKeyMissing) {
+		t.Fatalf("phone hash without a master key = %v, want ErrMasterKeyMissing", err)
 	}
 }
 

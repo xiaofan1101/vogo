@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"vogo/internal/security/directory"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/snapshot"
 )
@@ -72,12 +72,8 @@ func TestIdentityOrganizationRestoreRequiresCurrentConfiguration(t *testing.T) {
 }
 
 func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
-	key, err := jobpayload.Key(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	payload, err := jobpayload.EncryptJSONObject(key, "old", int64(1), systemservice.IdentityEmployeePurpose, map[string]any{"id": "employee", "email": "employee@example.invalid"})
+	ctx := context.Background()
+	payload, err := envelope.EncryptJSONObject(ctx, "old", int64(1), systemservice.IdentityEmployeePurpose, map[string]any{"id": "employee", "email": "employee@example.invalid"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +83,7 @@ func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	}
 	seq := int64(100)
 	r := newTenantRestoreRewriter("old", "new", func() int64 { seq++; return seq })
-	r.jobPayloadKey = key
-	result, err := r.rewriteRows("admin_external_identity", raw)
+	result, err := r.rewriteRows(ctx, "admin_external_identity", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,11 +95,11 @@ func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	if row["user_id"] != nil || snapshot.RestoreInt64(row["source_version"]) != 0 || strings.Contains(string(result), "employee@example.invalid") {
 		t.Fatal("restore created authority or exposed profile")
 	}
-	value, _, err := jobpayload.DecryptJSONObject(key, "new", snapshot.RestoreInt64(row["id"]), systemservice.IdentityEmployeePurpose, snapshot.RestoreJSONObject(row["snapshot"]))
+	value, err := envelope.DecryptJSONObject(ctx, "new", snapshot.RestoreInt64(row["id"]), systemservice.IdentityEmployeePurpose, snapshot.RestoreJSONObject(row["snapshot"]))
 	if err != nil || value["id"] != "employee" {
 		t.Fatal("employee profile not rebound to restored tenant")
 	}
-	if _, _, err = jobpayload.DecryptJSONObject(key, "old", int64(1), systemservice.IdentityEmployeePurpose, snapshot.RestoreJSONObject(row["snapshot"])); err == nil {
+	if _, err = envelope.DecryptJSONObject(ctx, "old", int64(1), systemservice.IdentityEmployeePurpose, snapshot.RestoreJSONObject(row["snapshot"])); err == nil {
 		t.Fatal("old tenant can decrypt restored employee")
 	}
 	if len(snapshot.RestoreJSONObject(rows[1]["snapshot"])) != 0 {

@@ -16,7 +16,6 @@ import (
 // 修复前部门范围条件是 (dept_id = 0 OR dept_id IN(...))：任何部门范围的用户都能列出、
 // 查看（含解密后的 HTTP headers/body）、启停、触发和删除未归属部门的任务。
 func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		own, _, err := insertDeptsTx(ctx, tx, f.Actor)
 		if err != nil {

@@ -20,7 +20,6 @@ import (
 
 // 回收站里的规则不计入规则上限：删一条、补满、再恢复，就能把规则数做到上限以上，恢复要与新建一样检查上限。
 func TestDeletedMonitorAlertRuleRestoreRespectsTheCapPostgres(t *testing.T) {
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", monitorAlertTestKey)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id, err := Monitor().AlertRuleSave(ctx, monitorAlertRuleInput(fmt.Sprintf("恢复上限%d", f.User), "inbox", fmt.Sprint(f.User)))
 		if err != nil {

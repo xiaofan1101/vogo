@@ -15,7 +15,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
 	systemservice "vogo/internal/service/system"
@@ -112,11 +112,7 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 		if strings.ContainsAny(input.Token, "\r\n") {
 			return inputerror.Invalid("notification.gateway_token_invalid")
 		}
-		key, err := jobpayload.Key(ctx)
-		if err != nil {
-			return err
-		}
-		encrypted, err := jobpayload.EncryptJSONObject(key, tenant, id, notificationchannel.NotificationChannelPurpose, gconv.Map(input))
+		encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationChannelPurpose, gconv.Map(input))
 		if err != nil {
 			return err
 		}

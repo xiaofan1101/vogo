@@ -15,6 +15,7 @@ import (
 	"vogo/internal/buildinfo"
 	"vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
+	"vogo/internal/datadir"
 	"vogo/internal/middleware"
 	"vogo/internal/observability"
 	"vogo/internal/runmode"
@@ -22,6 +23,7 @@ import (
 	"vogo/internal/security/safelog"
 	agentmanagerService "vogo/internal/service/agentmanager"
 	commerceservice "vogo/internal/service/commerce"
+	encryptionservice "vogo/internal/service/encryption"
 	flowService "vogo/internal/service/flowcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
 	logforwardservice "vogo/internal/service/logforward"
@@ -80,6 +82,13 @@ var (
 			bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")
 			bindSiteFileRoutes(s, clientApi.Portal.Robots, clientApi.Portal.Sitemap)
 
+			// 所有落盘内容都在数据目录下（生产 /data/vogo，开发是运行目录下的 vogo/），没有就创建。
+			if err := datadir.Init(); err != nil {
+				g.Log().Errorf(ctx, "创建数据目录失败 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
+			// 加密主密钥在后台配置；先注册读取函数，后面的模块启动时就能加解密。没配置时只打警告，不阻止启动。
+			encryptionservice.Start(ctx)
 			if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
 				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 			}
@@ -500,6 +509,15 @@ var (
 							group.Bind(admin.LockScreen.SavePreferences)
 						})
 						// 定时任务
+						// 加密主密钥只属于平台。
+						group.Group("/encryption", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
+							group.Bind(admin.Encryption.Status)
+							group.Bind(admin.Encryption.Save)
+							group.Bind(admin.Encryption.GenerateLocalKey)
+							group.Bind(admin.Encryption.Rewrap)
+							group.Bind(admin.Encryption.HistoryRemove)
+						})
 						// 存储配置只属于平台。
 						group.Group("/storage-config", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)

@@ -90,7 +90,6 @@ var openAPIJobManagerCodes = []string{
 // 修复前开放 API 绑定任务只检查任务存在、启用和允许 API 触发：本部门的管理员能把其他部门的脚本任务
 // 发布成无需凭据的公开接口；任务选项也列出整个租户的任务。
 func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		fixture, err := prepareOpenAPIJobFixtureTx(ctx, tx, f, openAPIJobManagerCodes)
 		if err != nil {
@@ -138,7 +137,6 @@ func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
 }
 
 func TestOpenAPIJobBindingRequiresScriptPermissionPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		codes := []string{"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "job-center:job:trigger"}
 		fixture, err := prepareOpenAPIJobFixtureTx(ctx, tx, f, codes)
@@ -163,7 +161,6 @@ func TestOpenAPIJobBindingRequiresScriptPermissionPostgres(t *testing.T) {
 
 // 公开接口发布后任务被改成脚本类型时，调用时复核必须拒绝公开凭据。
 func TestPublicTriggerRejectsJobThatBecameScriptPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		fixture, err := prepareOpenAPIJobFixtureTx(ctx, tx, f, openAPIJobManagerCodes)
 		if err != nil {

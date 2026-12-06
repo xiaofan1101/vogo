@@ -26,7 +26,6 @@ func countJobExecutionsTx(ctx context.Context, tx gdb.TX, jobID int64) (int, err
 
 // 修复前任何触发都不检查租户的未结束执行数，一个租户可以无限堆积排队执行。
 func TestManualTriggerRejectsWhenTenantActiveExecutionQuotaIsFullPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -57,7 +56,6 @@ func TestManualTriggerRejectsWhenTenantActiveExecutionQuotaIsFullPostgres(t *tes
 
 // 修复前分片总数不受限：租户已有接近上限的排队分片时，新的大分片执行仍会入队。
 func TestManualTriggerRejectsWhenTenantActiveShardQuotaWouldOverflowPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -99,7 +97,6 @@ func TestManualTriggerRejectsWhenTenantActiveShardQuotaWouldOverflowPostgres(t *
 
 // 修复前调度与 catch_up 补跑不受配额约束；修复后超出配额时跳过本次、推进下次时间且不隔离任务。
 func TestScheduledCatchUpSkipsWhenTenantQuotaIsFullPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {
@@ -140,7 +137,6 @@ func TestScheduledCatchUpSkipsWhenTenantQuotaIsFullPostgres(t *testing.T) {
 
 // 修复前只清理已结束的执行；没有 Agent 认领的排队执行会永远停留在 queued，既不结束也不被清理。
 func TestStaleQueuedAttemptsExpireAndBecomeRetainablePostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
 		if err != nil {

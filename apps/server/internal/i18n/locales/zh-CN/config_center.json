@@ -1,7 +1,5 @@
 {
   "config_center.access_scope_changed": "配置授权范围已变化，请重新发起请求",
-  "config_center.aes_key_default_in_production": "生产环境必须替换仓库默认的配置中心 AES Key",
-  "config_center.aes_key_length_invalid": "配置中心 AES Key 必须配置为 16、24 或 32 字节",
   "config_center.app_code_exists": "应用编码已存在",
   "config_center.app_code_immutable": "应用编码创建后不能修改",
   "config_center.app_code_invalid": "应用编码需为 2-64 位字母、数字、点、下划线或连字符",
@@ -16,7 +14,6 @@
   "config_center.app_select_required": "请选择配置应用",
   "config_center.app_status_invalid": "配置应用状态无效",
   "config_center.apps_partially_not_found": "部分配置应用不存在",
-  "config_center.ciphertext_invalid": "密文配置格式无效",
   "config_center.client_app_id_required": "appId 不能为空",
   "config_center.client_app_id_too_long": "appId 不能超过64个字符",
   "config_center.client_cluster_too_long": "cluster 不能超过64个字符",

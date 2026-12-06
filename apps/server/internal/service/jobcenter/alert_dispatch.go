@@ -15,7 +15,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
@@ -282,11 +282,7 @@ func sortAlertEventsBySchedule(events []entity.JobAlertEvent) {
 }
 
 func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config alertRuntimeConfig) error {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
-	receiver, _, err := jobpayload.DecryptText(key, event.TenantId, event.Id, jobpayload.PurposeAlertEventReceiver, event.Receiver)
+	receiver, err := envelope.DecryptText(ctx, event.TenantId, event.Id, PurposeAlertEventReceiver, event.Receiver)
 	if err != nil {
 		return err
 	}

@@ -9,7 +9,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
 	recycleservice "vogo/internal/service/system/recycle"
 )
@@ -83,15 +83,14 @@ func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) e
 	if err := ensureScriptJobPermission(ctx, row.HandlerType); err != nil {
 		return err
 	}
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return err
-	}
 	params := map[string]any{}
 	if row.HandlerParams != nil {
-		params, _, err = jobpayload.DecryptJSONObject(key, tenantIdFromContext(ctx), row.Id, jobpayload.PurposeJobHandlerParams, row.HandlerParams.Map())
-		if err != nil {
+		params, err = envelope.DecryptJSONObject(ctx, tenantIdFromContext(ctx), row.Id, PurposeJobHandlerParams, row.HandlerParams.Map())
+		if payloadUndecryptable(err) {
 			return businessError("job.restore_decrypt_failed")
+		}
+		if err != nil {
+			return err
 		}
 	}
 	input := jobmodel.JobSaveInput{Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, Enabled: false}

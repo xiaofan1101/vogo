@@ -54,6 +54,7 @@ var (
 	ConfigCenter       = configCenterController.ConfigCenter
 	Config             = systemController.Config
 	StorageConfig      = systemController.StorageConfig
+	Encryption         = systemController.Encryption
 	Cron               = monitorController.Cron
 	Dashboard          = dashboardController.Dashboard
 	Dept               = systemController.Dept

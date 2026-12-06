@@ -12,6 +12,8 @@ import (
 
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/security/agentsecret"
+	"vogo/internal/security/envelope"
+	"vogo/internal/security/kms"
 )
 
 const (
@@ -31,32 +33,24 @@ type storedSecretSettings struct {
 }
 
 type storedSecretSetting struct {
-	Key           string                `json:"key"`
-	Provider      string                `json:"provider"`
-	Ciphertext    string                `json:"ciphertext,omitempty"`
-	KeyId         string                `json:"keyId,omitempty"`
-	Region        string                `json:"region,omitempty"`
-	Endpoint      string                `json:"endpoint,omitempty"`
-	VaultUrl      string                `json:"vaultUrl,omitempty"`
-	KeyVersion    string                `json:"keyVersion,omitempty"`
-	Algorithm     string                `json:"algorithm,omitempty"`
-	AuthMethod    string                `json:"authMethod,omitempty"`
-	ValueEnvelope *agentsecret.Envelope `json:"valueEnvelope,omitempty"`
-	AuthEnvelope  *agentsecret.Envelope `json:"authEnvelope,omitempty"`
+	Key        string `json:"key"`
+	Provider   string `json:"provider"`
+	Ciphertext string `json:"ciphertext,omitempty"`
+	KeyId      string `json:"keyId,omitempty"`
+	Region     string `json:"region,omitempty"`
+	Endpoint   string `json:"endpoint,omitempty"`
+	VaultUrl   string `json:"vaultUrl,omitempty"`
+	KeyVersion string `json:"keyVersion,omitempty"`
+	Algorithm  string `json:"algorithm,omitempty"`
+	AuthMethod string `json:"authMethod,omitempty"`
+	// ValueEnvelope 是明文配置值的信封，AuthEnvelope 是租户 KMS 访问信息（JSON）的信封；都绑定租户和 Agent 配置编号。
+	ValueEnvelope string `json:"valueEnvelope,omitempty"`
+	AuthEnvelope  string `json:"authEnvelope,omitempty"`
 }
 
-type kmsDecryptFunc func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error)
+type kmsDecryptFunc func(context.Context, kms.Config, []byte) ([]byte, error)
 
-type secretCryptor struct {
-	encrypt func(string, int64, string, []byte) (agentsecret.Envelope, error)
-	decrypt func(string, int64, string, agentsecret.Envelope) ([]byte, error)
-}
-
-func prepareSecretSettingsWithKeyring(keyring agentsecret.Keyring, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
-	return prepareSecretSettingsWithCryptor(keyringSecretCryptor(keyring), tenantID, configurationID, inputs, existing)
-}
-
-func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
+func prepareSecretSettings(ctx context.Context, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
 	if len(inputs) > maxSecretSettings {
 		return nil, adminInputError("agent.secret_too_many")
 	}
@@ -98,12 +92,12 @@ func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, co
 				if err := validateResolvedSecret([]byte(input.Value)); err != nil {
 					return nil, err
 				}
-				envelope, err := cryptor.encrypt(tenantID, configurationID, secretValuePurpose(input.Key), []byte(input.Value))
+				sealed, err := envelope.Encrypt(ctx, []byte(input.Value), secretBinding(tenantID, configurationID, secretValuePurpose(input.Key)))
 				if err != nil {
 					return nil, err
 				}
-				stored.ValueEnvelope = &envelope
-			} else if sameSource && previous.ValueEnvelope != nil {
+				stored.ValueEnvelope = sealed
+			} else if sameSource && previous.ValueEnvelope != "" {
 				stored.ValueEnvelope = previous.ValueEnvelope
 			} else {
 				return nil, adminInputError("agent.secret_plaintext_required")
@@ -127,19 +121,19 @@ func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, co
 				if err != nil || len(raw) > 64*1024 {
 					return nil, adminInputError("agent.cloud_auth_too_large")
 				}
-				envelope, err := cryptor.encrypt(tenantID, configurationID, secretAuthPurpose(input.Key), raw)
+				sealed, err := envelope.Encrypt(ctx, raw, secretBinding(tenantID, configurationID, secretAuthPurpose(input.Key)))
 				if err != nil {
 					return nil, err
 				}
-				stored.AuthEnvelope = &envelope
-			} else if sameSource && previous.AuthMethod == stored.AuthMethod && previous.AuthEnvelope != nil {
+				stored.AuthEnvelope = sealed
+			} else if sameSource && previous.AuthMethod == stored.AuthMethod && previous.AuthEnvelope != "" {
 				stored.AuthEnvelope = previous.AuthEnvelope
 			}
-			resolvedAuth, err := decryptStoredAuthWithCryptor(cryptor, tenantID, configurationID, stored)
+			resolvedAuth, err := decryptStoredAuth(ctx, tenantID, configurationID, stored)
 			if err != nil {
 				return nil, err
 			}
-			if err = agentsecret.ValidateKMSConfig(stored.kmsConfig(resolvedAuth)); err != nil {
+			if err = kms.ValidateTenantConfig(stored.kmsConfig(resolvedAuth)); err != nil {
 				return nil, adminInputWrap("agent.kms_auth_invalid", err)
 			}
 		default:
@@ -164,17 +158,13 @@ func summarizeSecretSettings(stored *storedSecretSettings) []agentmodel.SecretSe
 			Key: item.Key, Provider: item.Provider, Ciphertext: item.Ciphertext,
 			KeyId: item.KeyId, Region: item.Region, Endpoint: item.Endpoint, VaultUrl: item.VaultUrl,
 			KeyVersion: item.KeyVersion, Algorithm: item.Algorithm, AuthMethod: item.AuthMethod,
-			Configured: item.ValueEnvelope != nil || item.Ciphertext != "", AuthConfigured: item.AuthEnvelope != nil,
+			Configured: item.ValueEnvelope != "" || item.Ciphertext != "", AuthConfigured: item.AuthEnvelope != "",
 		})
 	}
 	return items
 }
 
-func resolveSecretSettingsWithKeyring(ctx context.Context, keyring agentsecret.Keyring, tenantID string, configurationID int64, stored *storedSecretSettings, decryptKMS kmsDecryptFunc) (map[string]any, error) {
-	return resolveSecretSettingsWithCryptor(ctx, keyringSecretCryptor(keyring), tenantID, configurationID, stored, decryptKMS)
-}
-
-func resolveSecretSettingsWithCryptor(ctx context.Context, cryptor secretCryptor, tenantID string, configurationID int64, stored *storedSecretSettings, decryptKMS kmsDecryptFunc) (map[string]any, error) {
+func resolveSecretSettings(ctx context.Context, tenantID string, configurationID int64, stored *storedSecretSettings, decryptKMS kmsDecryptFunc) (map[string]any, error) {
 	result := make(map[string]any)
 	if stored == nil {
 		return result, nil
@@ -183,17 +173,17 @@ func resolveSecretSettingsWithCryptor(ctx context.Context, cryptor secretCryptor
 		var plaintext []byte
 		var err error
 		if item.Provider == "plaintext" {
-			if item.ValueEnvelope == nil {
+			if item.ValueEnvelope == "" {
 				return nil, fmt.Errorf("Agent sensitive setting %q has no encrypted value", item.Key)
 			}
-			plaintext, err = cryptor.decrypt(tenantID, configurationID, secretValuePurpose(item.Key), *item.ValueEnvelope)
+			plaintext, err = decryptSecretValue(ctx, tenantID, configurationID, item)
 		} else {
-			auth, decryptErr := decryptStoredAuthWithCryptor(cryptor, tenantID, configurationID, item)
+			auth, decryptErr := decryptStoredAuth(ctx, tenantID, configurationID, item)
 			if decryptErr != nil {
 				return nil, decryptErr
 			}
 			config := item.kmsConfig(auth)
-			if validateErr := agentsecret.ValidateKMSConfig(config); validateErr != nil {
+			if validateErr := kms.ValidateTenantConfig(config); validateErr != nil {
 				return nil, fmt.Errorf("Agent sensitive setting %q contains unsafe KMS authentication: %w", item.Key, validateErr)
 			}
 			ciphertext, decodeErr := base64.StdEncoding.DecodeString(item.Ciphertext)
@@ -260,11 +250,17 @@ func validateSecretSettingCollisions(settings map[string]any, secrets []agentmod
 	return nil
 }
 
-func decryptStoredAuthWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, item storedSecretSetting) (map[string]string, error) {
-	if item.AuthEnvelope == nil {
+// decryptSecretValue 解开明文配置值的信封。
+func decryptSecretValue(ctx context.Context, tenantID string, configurationID int64, item storedSecretSetting) ([]byte, error) {
+	return envelope.Decrypt(ctx, item.ValueEnvelope, secretBinding(tenantID, configurationID, secretValuePurpose(item.Key)))
+}
+
+// decryptStoredAuth 解开租户 KMS 访问信息；没有配置访问信息时返回空表。
+func decryptStoredAuth(ctx context.Context, tenantID string, configurationID int64, item storedSecretSetting) (map[string]string, error) {
+	if item.AuthEnvelope == "" {
 		return map[string]string{}, nil
 	}
-	raw, err := cryptor.decrypt(tenantID, configurationID, secretAuthPurpose(item.Key), *item.AuthEnvelope)
+	raw, err := envelope.Decrypt(ctx, item.AuthEnvelope, secretBinding(tenantID, configurationID, secretAuthPurpose(item.Key)))
 	if err != nil {
 		return nil, err
 	}
@@ -275,8 +271,8 @@ func decryptStoredAuthWithCryptor(cryptor secretCryptor, tenantID string, config
 	return auth, nil
 }
 
-func (item storedSecretSetting) kmsConfig(auth map[string]string) agentsecret.KMSConfig {
-	return agentsecret.KMSConfig{
+func (item storedSecretSetting) kmsConfig(auth map[string]string) kms.Config {
+	return kms.Config{
 		Provider: item.Provider, KeyID: item.KeyId, Region: item.Region, Endpoint: item.Endpoint,
 		VaultURL: item.VaultUrl, KeyVersion: item.KeyVersion, Algorithm: item.Algorithm,
 		AuthMethod: item.AuthMethod, Auth: auth,
@@ -305,41 +301,19 @@ func trimmedStringMap(values map[string]string) map[string]string {
 	return result
 }
 
-func secretValuePurpose(key string) string { return "agent_configuration.secret_value:" + key }
-func secretAuthPurpose(key string) string  { return "agent_configuration.kms_auth:" + key }
-
-func keyringSecretCryptor(keyring agentsecret.Keyring) secretCryptor {
-	return secretCryptor{
-		encrypt: func(tenantID string, entityID int64, purpose string, plaintext []byte) (agentsecret.Envelope, error) {
-			return agentsecret.EncryptWithKeyring(keyring, tenantID, entityID, purpose, plaintext)
-		},
-		decrypt: func(tenantID string, entityID int64, purpose string, envelope agentsecret.Envelope) ([]byte, error) {
-			plaintext, _, err := agentsecret.DecryptWithKeyring(keyring, tenantID, entityID, purpose, envelope)
-			return plaintext, err
-		},
-	}
-}
-
-func applySecretSettingsModeWithKeyring(keyring agentsecret.Keyring, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
-	cryptor := keyringSecretCryptor(keyring)
-	normalizedMode := strings.ToLower(strings.TrimSpace(mode))
-	var result *storedSecretSettings
-	var err error
-	if (normalizedMode == "" || normalizedMode == "preserve") && len(inputs) == 0 {
-		result, err = rotateStoredSecretSettingsWithKeyring(keyring, tenantID, configurationID, existing)
-	} else {
-		result, err = applySecretSettingsModeWithCryptor(cryptor, tenantID, configurationID, mode, inputs, existing)
-	}
+// applySecretSettingsMode 按保存方式处理敏感配置（保留、替换或清空），再检查结果里的租户 KMS 访问信息仍然安全。
+func applySecretSettingsMode(ctx context.Context, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
+	result, err := secretSettingsForMode(ctx, tenantID, configurationID, mode, inputs, existing)
 	if err != nil {
 		return nil, err
 	}
-	if err = validateStoredKMSSettingsWithCryptor(cryptor, tenantID, configurationID, result); err != nil {
+	if err = validateStoredKMSSettings(ctx, tenantID, configurationID, result); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func validateStoredKMSSettingsWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, stored *storedSecretSettings) error {
+func validateStoredKMSSettings(ctx context.Context, tenantID string, configurationID int64, stored *storedSecretSettings) error {
 	if stored == nil {
 		return nil
 	}
@@ -347,18 +321,18 @@ func validateStoredKMSSettingsWithCryptor(cryptor secretCryptor, tenantID string
 		if item.Provider == "plaintext" {
 			continue
 		}
-		auth, err := decryptStoredAuthWithCryptor(cryptor, tenantID, configurationID, item)
+		auth, err := decryptStoredAuth(ctx, tenantID, configurationID, item)
 		if err != nil {
 			return fmt.Errorf("Agent sensitive setting %q authentication cannot be opened: %w", item.Key, err)
 		}
-		if err = agentsecret.ValidateKMSConfig(item.kmsConfig(auth)); err != nil {
+		if err = kms.ValidateTenantConfig(item.kmsConfig(auth)); err != nil {
 			return adminInputWrap("agent.kms_auth_invalid", err)
 		}
 	}
 	return nil
 }
 
-func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
+func secretSettingsForMode(ctx context.Context, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "", "preserve":
 		if len(inputs) != 0 {
@@ -369,7 +343,7 @@ func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, 
 		if len(inputs) == 0 {
 			return nil, adminInputError("agent.secret_replace_empty")
 		}
-		return prepareSecretSettingsWithCryptor(cryptor, tenantID, configurationID, inputs, existing)
+		return prepareSecretSettings(ctx, tenantID, configurationID, inputs, existing)
 	case "clear":
 		if len(inputs) != 0 {
 			return nil, adminInputError("agent.secret_clear_with_items")
@@ -378,65 +352,4 @@ func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, 
 	default:
 		return nil, adminInputError("agent.secret_mode_invalid")
 	}
-}
-
-func rotateStoredSecretSettingsWithKeyring(keyring agentsecret.Keyring, tenantID string, configurationID int64, existing *storedSecretSettings) (*storedSecretSettings, error) {
-	if existing == nil {
-		return nil, nil
-	}
-	raw, err := json.Marshal(existing)
-	if err != nil {
-		return nil, err
-	}
-	var result storedSecretSettings
-	if err = json.Unmarshal(raw, &result); err != nil {
-		return nil, err
-	}
-	for index := range result.Items {
-		item := &result.Items[index]
-		for purpose, envelope := range map[string]**agentsecret.Envelope{
-			secretValuePurpose(item.Key): &item.ValueEnvelope,
-			secretAuthPurpose(item.Key):  &item.AuthEnvelope,
-		} {
-			if *envelope == nil || (*envelope).KeyID == keyring.PrimaryID {
-				continue
-			}
-			plaintext, needsRotation, decryptErr := agentsecret.DecryptWithKeyring(keyring, tenantID, configurationID, purpose, **envelope)
-			if decryptErr != nil {
-				return nil, decryptErr
-			}
-			if !needsRotation {
-				continue
-			}
-			sealed, encryptErr := agentsecret.EncryptWithKeyring(keyring, tenantID, configurationID, purpose, plaintext)
-			if encryptErr != nil {
-				return nil, encryptErr
-			}
-			*envelope = &sealed
-		}
-	}
-	return &result, nil
-}
-
-func rotateConfigurationSecretSettings(keyring agentsecret.Keyring, tenantID string, configurationID int64, settings map[string]any) (map[string]any, bool, error) {
-	existing, err := parseStoredSecretSettings(settings)
-	if err != nil {
-		return nil, false, err
-	}
-	if existing == nil {
-		return settings, false, nil
-	}
-	before, err := json.Marshal(existing)
-	if err != nil {
-		return nil, false, err
-	}
-	rotated, err := rotateStoredSecretSettingsWithKeyring(keyring, tenantID, configurationID, existing)
-	if err != nil {
-		return nil, false, err
-	}
-	after, err := json.Marshal(rotated)
-	if err != nil {
-		return nil, false, err
-	}
-	return storeSecretSettings(settings, rotated), string(before) != string(after), nil
 }

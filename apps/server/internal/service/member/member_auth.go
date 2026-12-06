@@ -21,7 +21,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/envelope"
 	"vogo/internal/security/memberoauth"
 	systemservice "vogo/internal/service/system"
 	"vogo/internal/tenancy"
@@ -143,24 +143,26 @@ func memberScenes(provider string) []string {
 	return out
 }
 
+// memberSeal 把 value 编码成 JSON 后加密成信封，绑定租户、记录编号和用途（member_auth.<purpose>）。
 func memberSeal(ctx context.Context, tenant string, id int64, purpose string, value any) (string, error) {
-	key, err := jobpayload.Key(ctx)
-	if err != nil {
-		return "", memberAuthError("member_auth.member_auth_unavailable")
-	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return "", err
 	}
-	return jobpayload.EncryptText(key, tenant, id, "member_auth."+purpose, string(raw))
-}
-func memberOpen(ctx context.Context, tenant string, id int64, purpose, raw string, out any) error {
-	key, err := jobpayload.Key(ctx)
+	sealed, err := envelope.EncryptText(ctx, tenant, id, "member_auth."+purpose, string(raw))
 	if err != nil {
-		return memberAuthError("member_auth.member_auth_unavailable")
+		return "", memberEnvelopeError(ctx, err)
 	}
-	plain, _, err := jobpayload.DecryptText(key, tenant, id, "member_auth."+purpose, raw)
-	if err != nil || json.Unmarshal([]byte(plain), out) != nil {
+	return sealed, nil
+}
+
+// memberOpen 解开 memberSeal 的信封并解码到 out；租户、记录编号或用途不符时解不开。
+func memberOpen(ctx context.Context, tenant string, id int64, purpose, raw string, out any) error {
+	plain, err := envelope.DecryptText(ctx, tenant, id, "member_auth."+purpose, raw)
+	if err != nil {
+		return memberEnvelopeError(ctx, err)
+	}
+	if json.Unmarshal([]byte(plain), out) != nil {
 		return memberAuthError("member_auth.member_auth_unavailable")
 	}
 	return nil
@@ -269,15 +271,6 @@ func memberIdentityNamespace(cfg memberoauth.Config) string {
 	return memberoauth.Hash(scope)
 }
 
-// Identity lookup hashes must stay stable while the envelope encryption key rotates.
-// Rotating this separate key requires an explicit identity reindexing migration.
-func memberIdentityHashKey() ([]byte, error) {
-	key := []byte(os.Getenv("VOGO_MEMBER_IDENTITY_HASH_KEY"))
-	if len(key) < 32 || len(key) > 128 {
-		return nil, memberAuthError("member_auth.identity_hash_key_not_configured")
-	}
-	return key, nil
-}
 func memberConfigInput(in model.MemberAuthConfigInput, old memberoauth.Config) memberoauth.Config {
 	cfg := memberoauth.Config{PrimaryAppID: strings.TrimSpace(in.PrimaryAppID), Provider: in.Provider, ClientID: strings.TrimSpace(in.ClientID), TeamID: strings.TrimSpace(in.TeamID), KeyID: strings.TrimSpace(in.KeyID), SubjectType: in.SubjectType, ClientSecret: in.ClientSecret, PrivateKey: in.PrivateKey, PublicKey: in.PublicKey}
 	if cfg.ClientSecret == "" {

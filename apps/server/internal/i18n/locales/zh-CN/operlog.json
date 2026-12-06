@@ -223,5 +223,12 @@
   "operlog.targets.tenant": "租户",
   "operlog.targets.tenant_backup": "租户备份",
   "operlog.targets.tenant_package": "套餐",
-  "operlog.title": "{module} - {action}"
+  "operlog.title": "{module} - {action}",
+  "operlog.modules.encryption": "加密主密钥",
+  "operlog.actions.local-key": "生成本地主密钥",
+  "operlog.actions.generate_local_key": "生成本地主密钥",
+  "operlog.targets.encryption_settings": "加密主密钥配置",
+  "operlog.actions.rewrap": "重新加密",
+  "operlog.actions.history-remove": "删除历史主密钥",
+  "operlog.actions.remove_history": "删除历史主密钥"
 }

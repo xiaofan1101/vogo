@@ -77,5 +77,6 @@
   "storage.s3_credentials_missing": "S3 凭证不存在，请配置 AK/SK 或使用云上 Role",
   "storage.secret_key_too_long": "SecretKey 不能超过255个字符",
   "storage.status_invalid": "存储配置状态无效",
-  "storage.unreachable": "无法访问存储"
+  "storage.unreachable": "无法访问存储",
+  "storage.local_path_outside_data_dir": "本地存储路径要填数据目录 upload/ 下的子目录（相对路径，例如 default），不能是绝对路径或包含 .."
 }

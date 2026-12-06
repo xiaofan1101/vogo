@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -27,7 +26,6 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires isolated PostgreSQL")
 	}
-	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("a", 32))
 	tenant := fmt.Sprintf("ids_%d", utility.GenID())
 	other := tenant + "b"
 	for _, id := range []string{tenant, other} {

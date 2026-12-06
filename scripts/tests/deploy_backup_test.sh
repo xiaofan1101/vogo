@@ -138,23 +138,28 @@ fi
 # ---- init-env.sh：生成全部必填密钥、权限 600、拒绝覆盖 ----
 env_file="$WORK/compose/.env"
 mkdir -p "$WORK/compose"
-"$DEPLOY_DIR/init-env.sh" "$env_file" >/dev/null
+"$DEPLOY_DIR/init-env.sh" "$env_file" "$DEPLOY_DIR/.env.example" "$WORK/compose/data/server/master-keys" >/dev/null
 [[ "$(ls -l "$env_file" | cut -c1-10)" == "-rw-------" ]] || fail ".env must be created with mode 600"
 check_length() {
   local name="$1" length="$2" value
   value="$(sed -n "s/^$name=//p" "$env_file")"
   [[ "${#value}" -eq "$length" && "$value" =~ ^[0-9a-f]+$ ]] || fail "$name must be $length hex characters"
 }
-for name in VOGO_JWT_ACCESS_SECRET VOGO_JWT_MEMBER_ACCESS_SECRET VOGO_OPENAPI_CREDENTIAL_SECRET VOGO_MEMBER_IDENTITY_HASH_KEY; do
+for name in VOGO_JWT_ACCESS_SECRET VOGO_JWT_MEMBER_ACCESS_SECRET VOGO_OPENAPI_CREDENTIAL_SECRET; do
   check_length "$name" 64
-done
-for name in VOGO_PAYMENT_CONFIG_AES_KEY VOGO_CONFIG_CENTER_AES_KEY VOGO_JOB_CENTER_AES_KEY VOGO_AGENT_MANAGER_AES_KEY VOGO_ACCOUNT_MFA_AES_KEY; do
-  check_length "$name" 32
 done
 for name in VOGO_DB_PASSWORD VOGO_DB_DDL_PASSWORD VOGO_DB_ADMIN_PASSWORD VOGO_REDIS_PASSWORD; do
   check_length "$name" 48
 done
 [[ "$(sed -n 's/^VOGO_DOMAIN=//p' "$env_file")" == "" ]] || fail "site variables must stay empty"
+# 本地主密钥：master-keys/ 下一个文件，目录 700、文件 600，文件名是内容（base64 的 32 字节）SHA-256 前 8 字节的十六进制。
+key_dir="$WORK/compose/data/server/master-keys"
+[[ "$(ls -ld "$key_dir" | cut -c1-10)" == "drwx------" ]] || fail "master-keys must be created with mode 700"
+key_file="$(ls "$key_dir"/*.key)"
+[[ "$(ls -l "$key_file" | cut -c1-10)" == "-rw-------" ]] || fail "the local master key must be created with mode 600"
+[[ "$(openssl base64 -d -A <"$key_file" | wc -c | tr -d ' ')" == "32" ]] || fail "the local master key must be 32 bytes"
+[[ "$(basename "$key_file" .key)" == "$(openssl base64 -d -A <"$key_file" | openssl dgst -sha256 -binary | head -c 8 | od -An -tx1 | tr -d ' \n')" ]] ||
+  fail "the local master key file must be named after its fingerprint"
 if "$DEPLOY_DIR/init-env.sh" "$env_file" >/dev/null 2>&1; then
   fail "init-env.sh must refuse to overwrite an existing .env"
 fi
@@ -165,10 +170,9 @@ grep -Eq '^[A-Z0-9_]+=.+' "$DEPLOY_DIR/.env.example" && fail ".env.example must 
 compose_env_file="$env_file"
 env_file="$WORK/systemd/vogo.env"
 mkdir -p "$WORK/systemd"
-"$DEPLOY_DIR/init-env.sh" "$env_file" "$DEPLOY_DIR/systemd/vogo.env.example" >/dev/null
+"$DEPLOY_DIR/init-env.sh" "$env_file" "$DEPLOY_DIR/systemd/vogo.env.example" "$WORK/systemd/data/master-keys" >/dev/null
 [[ "$(ls -l "$env_file" | cut -c1-10)" == "-rw-------" ]] || fail "vogo.env must be created with mode 600"
 check_length VOGO_JWT_ACCESS_SECRET 64
-check_length VOGO_PAYMENT_CONFIG_AES_KEY 32
 check_length VOGO_DB_ADMIN_PASSWORD 48
 [[ "$(sed -n 's/^VOGO_MEMBER_LOGIN_ORIGIN=//p' "$env_file")" == "" ]] || fail "VOGO_MEMBER_LOGIN_ORIGIN must stay empty"
 [[ "$(grep -c '^VOGO_' "$DEPLOY_DIR/systemd/vogo.env.example")" -eq "$(grep -c '^VOGO_' "$env_file")" ]] ||
@@ -202,11 +206,11 @@ else
 fi
 
 # ---- 物理机模式备份：不设 PG_CONTAINER、FILES_SUBDIRS 时默认就是宿主机 PostgreSQL（以 PG_OS_USER 执行 pg_dump）
-# 和 resource、tenant-backups 两个目录，不调用 docker ----
+# 和 upload、backups 两个目录，不调用 docker ----
 host_bin="$WORK/host-bin"
 host_files="$WORK/host-files"
-mkdir -p "$host_bin" "$WORK/host-backups" "$host_files/resource/upload/default" "$host_files/tenant-backups"
-printf 'attachment\n' >"$host_files/resource/upload/default/1001.txt"
+mkdir -p "$host_bin" "$WORK/host-backups" "$host_files/upload/default" "$host_files/backups"
+printf 'attachment\n' >"$host_files/upload/default/1001.txt"
 cat >"$host_bin/runuser" <<'FAKE'
 #!/usr/bin/env bash
 [[ "$1" == "-u" && "$3" == "--" ]] || { echo "unexpected runuser arguments: $*" >&2; exit 2; }
@@ -243,7 +247,7 @@ fi
 host_backup="$(find "$WORK/host-backups" -mindepth 1 -maxdepth 1 -type d -name 'vogo-*' | head -1)"
 [[ -n "$host_backup" && "$(cat "$host_backup/db.dump")" == "fake dump" ]] || fail "host-mode backup must store the pg_dump output"
 grep -q '^pg_server_version=16.4$' "$host_backup/MANIFEST" || fail "host-mode backup must record the server version"
-tar -tzf "$host_backup/files.tar.gz" | grep -q '^resource/upload/default/1001.txt$' || fail "host-mode backup must pack resource/"
+tar -tzf "$host_backup/files.tar.gz" | grep -q '^upload/default/1001.txt$' || fail "host-mode backup must pack upload/"
 assert_contains "$(cat "$WORK/host-calls")" "$(id -un) pg_dump"
 assert_contains "$(cat "$WORK/host-backup.out")" "宿主机，用户 $(id -un)"
 
@@ -315,9 +319,9 @@ run_integration() {
 INSERT INTO public.tenant (id, name, schema_mode, schema_name) VALUES ('baktest', 'backup test', 'isolated', 'tenant_baktest');
 SELECT public.vogo_provision_tenant_schema('tenant_baktest');
 SQL
-  mkdir -p "$files/upload/default/20261203" "$files/tenant-backups" "$WORK/it/backups"
+  mkdir -p "$files/upload/default/20261203" "$files/backups" "$WORK/it/backups"
   printf 'attachment\n' >"$files/upload/default/20261203/1001.txt"
-  printf '{"tenant":"baktest"}\n' >"$files/tenant-backups/baktest.json"
+  printf '{"tenant":"baktest"}\n' >"$files/backups/baktest.json"
 
   BACKUP_DIR="$WORK/it/backups" FILES_DIR="$files" PG_CONTAINER="$container" PG_DATABASE="$source" "$BACKUP_SCRIPT" >/dev/null
   backup="$(find "$WORK/it/backups" -mindepth 1 -maxdepth 1 -type d -name 'vogo-*' | head -1)"

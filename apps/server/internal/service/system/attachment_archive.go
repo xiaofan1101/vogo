@@ -18,6 +18,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/datadir"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
@@ -142,7 +143,11 @@ func (s *sAttachment) DownloadArchive(ctx context.Context, ids []int64, open fun
 	deadline := time.Now().Add(attachmentArchiveTimeLimit)
 	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
-	archive, err := os.CreateTemp("", "vogo-archive-*.zip")
+	tmpDir, err := datadir.Ensure(datadir.Tmp)
+	if err != nil {
+		return err
+	}
+	archive, err := os.CreateTemp(tmpDir, "archive-*.zip")
 	if err != nil {
 		return err
 	}

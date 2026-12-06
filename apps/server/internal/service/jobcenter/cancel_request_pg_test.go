@@ -58,7 +58,6 @@ func runningAttemptTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (ent
 
 // 修复前执行超时后、节点回报前点“取消”，取消会被超时重试推翻：节点回报“已取消”后服务端仍按超时生成重试，任务再跑一次。
 func TestUserCancelSuppressesTheTimeoutRetryPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		attempt, job, err := runningAttemptTx(ctx, tx, f)
 		if err != nil {
@@ -98,7 +97,6 @@ func TestUserCancelSuppressesTheTimeoutRetryPostgres(t *testing.T) {
 
 // 已请求取消的执行，排队中的尝试不再被认领。
 func TestCancelRequestedExecutionsAreNotClaimedPostgres(t *testing.T) {
-	useJobPayloadTestKey(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		attempt, job, err := runningAttemptTx(ctx, tx, f)
 		if err != nil {

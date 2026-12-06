@@ -1,0 +1,53 @@
+package system
+
+import (
+	"context"
+	"testing"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
+	"vogo/internal/model"
+	systemconfig "vogo/internal/service/system/config"
+)
+
+// 操作日志的模块下拉框要列出全部模块：可配置是否记录查看操作的模块，加上始终记录的已删除数据和通知中心；
+// 每个模块按查看人的语言显示名称，不显示路由原文。
+func TestOperationLogModuleOptionsListEveryModuleByName(t *testing.T) {
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
+
+	options := OperationLogModuleOptions(ctx)
+
+	want := append(append([]string{}, systemconfig.OperationLogModules...), systemconfig.AlwaysAuditedOperationLogModules...)
+	if len(options) != len(want) {
+		t.Fatalf("options = %d, want every module (%d)", len(options), len(want))
+	}
+	seen := map[string]bool{}
+	for index, option := range options {
+		if option.Value != want[index] {
+			t.Fatalf("option %d = %q, want %q in menu order", index, option.Value, want[index])
+		}
+		if seen[option.Value] {
+			t.Fatalf("module %q listed twice", option.Value)
+		}
+		seen[option.Value] = true
+		if label := i18n.Text(i18n.EnUS, operationLogModulePrefix+option.Value, nil); option.Label != label || label == operationLogModulePrefix+option.Value {
+			t.Fatalf("module %q label = %q, want its English name %q", option.Value, option.Label, label)
+		}
+	}
+	for _, module := range []string{"deleted-data", "notification-center"} {
+		if !seen[module] {
+			t.Fatalf("always-audited module %q is missing", module)
+		}
+	}
+}
+
+// 模块只能从列表里选；不认识的模块直接报错，不当成「没有记录」。
+func TestOperationLogListRejectsUnknownModule(t *testing.T) {
+	_, err := OperLog().List(context.Background(), &model.OperLogListInput{Page: 1, PageSize: 10, Module: "no-such-module"})
+
+	message, ok := inputerror.Message(err)
+	if !ok || message.Key != "monitor.oper_module_invalid" {
+		t.Fatalf("err = %v, want monitor.oper_module_invalid", err)
+	}
+}

@@ -340,6 +340,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/cron/log/clear":   {codes: []string{"system:cron:log-clear"}},
 
 	"GET /admin/oper-log/list":                        {codes: []string{"monitor:oper-log:list"}},
+	"GET /admin/oper-log/modules":                     {codes: []string{"monitor:oper-log:list"}},
 	"POST /admin/oper-log/delete":                     {codes: []string{"monitor:oper-log:delete"}},
 	"POST /admin/oper-log/clean":                      {codes: []string{"monitor:oper-log:clean"}},
 	"GET /admin/login-log/list":                       {codes: []string{"monitor:login-log:list"}},

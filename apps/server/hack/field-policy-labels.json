@@ -114,6 +114,7 @@
   "user_agent": "客户端信息",
   "request_body": "请求内容",
   "response_body": "响应内容",
+  "change_detail": "变更前后",
   "location": "登录位置",
   "browser": "浏览器",
   "os": "操作系统",

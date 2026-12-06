@@ -22,7 +22,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/tenancy"
-	"vogo/utility"
 )
 
 func permissionConflict() error {
@@ -340,20 +339,6 @@ func normalizeRoleMenuIds(ids []int64, parents map[int64]int64) ([]int64, error)
 	}
 	slices.Sort(result)
 	return result, nil
-}
-
-func recordRolePermissionAuditTx(ctx context.Context, tx gdb.TX, before, after *model.RolePermissionSnapshot) error {
-	change := struct {
-		TraceID       string `json:"traceId"`
-		Before, After *model.RolePermissionSnapshot
-	}{bizctx.Current(ctx).TraceID, before, after}
-	data, err := json.Marshal(change)
-	if err != nil {
-		return err
-	}
-	title, titleParams := OperationLogTitle("role", "permissions")
-	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx), Username: bizctx.Current(ctx).Username, Title: title, TextParams: operationLogTitleParams(titleParams), Method: "POST", Url: "/admin/role/permissions", RequestBody: string(data), Status: 1}).Insert()
-	return err
 }
 
 func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *model.RolePermissionSnapshot, input *model.RoleEditInput) error {

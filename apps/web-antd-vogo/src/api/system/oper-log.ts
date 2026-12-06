@@ -10,16 +10,24 @@ export namespace OperLogApi {
     userAgent: string;
     requestBody: string;
     responseBody: string;
+    /** 改前、改后状态（JSON），业务在修改的同一事务里写入；没有时为空 */
+    changeDetail: string;
     status: 1 | 2 | 3;
     duration: number;
     userId: string;
     username: string;
     createdAt: string;
   }
+  /** 操作日志的一个模块：编码和按当前语言显示的名称 */
+  export interface ModuleOption {
+    label: string;
+    value: string;
+  }
   export interface ListParams {
     page?: number;
     pageSize?: number;
-    title?: string;
+    /** 模块编码，取值见 getOperLogModulesApi */
+    module?: string;
     username?: string;
     status?: number;
     beginTime?: string;
@@ -32,6 +40,11 @@ export async function getOperLogListApi(params: OperLogApi.ListParams) {
   return requestClient.get<{ items: OperLogApi.Item[]; total: number }>('/admin/oper-log/list', {
     params,
   });
+}
+
+/** 获取操作日志的全部模块，供按模块筛选 */
+export async function getOperLogModulesApi() {
+  return requestClient.get<{ items: OperLogApi.ModuleOption[] }>('/admin/oper-log/modules');
 }
 
 /** 删除操作日志 */

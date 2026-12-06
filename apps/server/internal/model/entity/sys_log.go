@@ -21,6 +21,7 @@ type SysLog struct {
 	UserAgent    string      `json:"user_agent"    orm:"user_agent"    description:""`
 	RequestBody  string      `json:"request_body"  orm:"request_body"  description:""`
 	ResponseBody string      `json:"response_body" orm:"response_body" description:""`
+	ChangeDetail string      `json:"change_detail" orm:"change_detail" description:"变更前后：业务在修改的同一事务里写入的改前、改后状态（JSON），目前用于角色权限；空表示没有"`
 	Status       int         `json:"status"        orm:"status"        description:""`
 	Duration     int         `json:"duration"      orm:"duration"      description:""`
 	UserId       int64       `json:"user_id"       orm:"user_id"       description:""`

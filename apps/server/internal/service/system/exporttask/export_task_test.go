@@ -87,6 +87,20 @@ func TestAsyncExportArtifactsUseAttachmentStorageInsteadOfDatabaseBlobs(t *testi
 	}
 }
 
+// 导出操作日志与列表页一样按模块筛选：只认模块列表里的模块，标题关键字已不再是筛选条件。
+func TestOperationLogExportFiltersByKnownModule(t *testing.T) {
+	query, err := normalizeExportTaskQuery("oper_log", map[string]any{"module": "role"})
+	if err != nil || query["module"] != "role" {
+		t.Fatalf("query = %v, err = %v, want the role module kept", query, err)
+	}
+	if _, err := normalizeExportTaskQuery("oper_log", map[string]any{"module": "no-such-module"}); err == nil {
+		t.Fatal("an unknown module must be rejected when the export is created")
+	}
+	if _, err := normalizeExportTaskQuery("oper_log", map[string]any{"title": "角色"}); err == nil {
+		t.Fatal("the title keyword is no longer an operation log filter")
+	}
+}
+
 func TestExportStatusFilterFollowsEachListPage(t *testing.T) {
 	if _, err := normalizeExportTaskQuery("oper_log", map[string]any{"status": 3}); err != nil {
 		t.Fatalf("operation logs can be filtered by the pending-confirmation status: %v", err)

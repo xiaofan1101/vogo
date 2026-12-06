@@ -2,14 +2,16 @@ package system
 
 import (
 	"context"
-	"strings"
+	"slices"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 // 操作日志标题存编码 operlog.title 和参数（模块、操作），读出时按查看人的语言显示成「模块 - 操作」。
@@ -49,32 +51,42 @@ func localizeOperationLogItems(ctx context.Context, items []model.OperLogItem) {
 	}
 }
 
-// applyOperationLogTitleFilter 按页面上看到的标题文字搜索：找出文字包含关键字的模块和操作编码，再按参数列查；
-// 没有翻译、按路由原文显示的模块和操作按原文匹配。
-func applyOperationLogTitleFilter(ctx context.Context, query *gdb.Model, keyword string) *gdb.Model {
-	keyword = strings.TrimSpace(keyword)
-	if keyword == "" {
+// OperationLogModuleOptions 按查看人的语言列出操作日志的全部模块，供页面按模块筛选：
+// 先列可配置的模块（与后台菜单顺序大致一致），再列始终记录的模块。
+func OperationLogModuleOptions(ctx context.Context) []model.OperationLogModuleOption {
+	modules := operationLogModules()
+	options := make([]model.OperationLogModuleOption, 0, len(modules))
+	for _, module := range modules {
+		options = append(options, model.OperationLogModuleOption{Value: module, Label: i18n.T(ctx, operationLogModulePrefix+module, nil)})
+	}
+	return options
+}
+
+// IsOperationLogModule 判断 module 是否是操作日志的模块之一。
+func IsOperationLogModule(module string) bool {
+	return slices.Contains(operationLogModules(), module)
+}
+
+func operationLogModules() []string {
+	return slices.Concat(systemconfig.OperationLogModules, systemconfig.AlwaysAuditedOperationLogModules)
+}
+
+// validateOperationLogModule 只接受模块列表里的模块；不选模块（空）表示不限。
+func validateOperationLogModule(module string) error {
+	if module != "" && !IsOperationLogModule(module) {
+		return inputerror.Invalid("monitor.oper_module_invalid")
+	}
+	return nil
+}
+
+// applyOperationLogModuleFilter 按模块筛选：标题参数里的模块写的是模块名称的翻译编码，按编码精确匹配。
+// 看不到标题列的人不能按模块筛选，否则能从筛选结果反推出隐藏的标题。
+func applyOperationLogModuleFilter(ctx context.Context, query *gdb.Model, module string) *gdb.Model {
+	if module == "" {
 		return query
 	}
 	if !fieldpolicy.KeywordColumnVisible(ctx, "title") {
 		return query.Where("1 = 0")
 	}
-	lang := i18n.FromContext(ctx)
-	modules := i18n.MatchingKeys(lang, i18n.KeysWithPrefix(operationLogModulePrefix), keyword)
-	actions := i18n.MatchingKeys(lang, i18n.KeysWithPrefix(operationLogActionPrefix), keyword)
-	pattern := "%" + keyword + "%"
-	condition := []string{
-		"(jsonb_typeof(l.text_params->'module') = 'string' AND l.text_params->>'module' ILIKE ?)",
-		"(jsonb_typeof(l.text_params->'action') = 'string' AND l.text_params->>'action' ILIKE ?)",
-	}
-	args := []any{pattern, pattern}
-	if len(modules) > 0 {
-		condition = append(condition, "l.text_params->'module'->>'key' IN (?)")
-		args = append(args, modules)
-	}
-	if len(actions) > 0 {
-		condition = append(condition, "l.text_params->'action'->>'key' IN (?)")
-		args = append(args, actions)
-	}
-	return query.Where("("+strings.Join(condition, " OR ")+")", args...)
+	return query.Where("l.text_params->'module'->>'key' = ?", operationLogModulePrefix+module)
 }

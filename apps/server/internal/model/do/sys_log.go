@@ -23,6 +23,7 @@ type SysLog struct {
 	UserAgent    any         //
 	RequestBody  any         //
 	ResponseBody any         //
+	ChangeDetail any         // 变更前后：业务在修改的同一事务里写入的改前、改后状态（JSON），目前用于角色权限；空表示没有
 	Status       any         //
 	Duration     any         //
 	UserId       any         //

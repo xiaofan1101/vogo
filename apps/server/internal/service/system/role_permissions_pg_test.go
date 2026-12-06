@@ -25,6 +25,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
+	"vogo/utility"
 )
 
 func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
@@ -62,6 +63,10 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 			return err
 		}
 		input := &model.RoleEditInput{Id: f.Role, Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		ctx, _, err = reserveOperationLogForTest(ctx, tx)
+		if err != nil {
+			return err
+		}
 		if err := Role().Edit(ctx, input); err != nil {
 			return err
 		}
@@ -91,6 +96,72 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 保存角色权限只留一条操作日志：改前、改后的权限写进本次请求开始时预留的那一行，不另写一行；
+// 拿不到预留的那一行时拒绝保存，权限保持原样。
+func TestRolePermissionSaveWritesChangeIntoTheRequestLogPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		workspace, err := Role().PermissionWorkspace(ctx, f.Role)
+		if err != nil {
+			return err
+		}
+		granted := []string{"system:user.realName:readonly"}
+		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: granted, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		// 真实请求出错时整个请求事务回滚；测试夹具共用一个事务，用保存点模拟这次回滚。
+		rejected := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationNested}, func(ctx context.Context, _ gdb.TX) error {
+			return Role().Edit(ctx, input)
+		})
+		if err := rejected; gerror.Code(err).Message() != "access.audit_unavailable" {
+			return fmt.Errorf("saving without the request's operation log = %v, want access.audit_unavailable", err)
+		}
+		unchanged, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.Role, TenantId: consts.DefaultTenantId}).Fields("field_permissions").Value()
+		if err != nil {
+			return err
+		}
+		if !slices.Equal(unchanged.Strings(), workspace.Snapshot.Role.FieldPermissions) {
+			return errors.New("a rejected save changed the role permissions")
+		}
+
+		ctx, logID, err := reserveOperationLogForTest(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rowsBefore, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{TenantId: consts.DefaultTenantId}).Count()
+		if err != nil {
+			return err
+		}
+		if err := Role().Edit(ctx, input); err != nil {
+			return err
+		}
+		rowsAfter, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{TenantId: consts.DefaultTenantId}).Count()
+		if err != nil {
+			return err
+		}
+		if rowsAfter != rowsBefore {
+			return fmt.Errorf("operation log rows %d -> %d, want no extra row besides the request's", rowsBefore, rowsAfter)
+		}
+		change, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{Id: logID, TenantId: consts.DefaultTenantId}).Fields("change_detail").Value()
+		if err != nil {
+			return err
+		}
+		detail := gjson.New(change.String())
+		if got := detail.Get("before.Role.FieldPermissions").Strings(); !slices.Equal(got, workspace.Snapshot.Role.FieldPermissions) {
+			return fmt.Errorf("before = %v, want %v (change %s)", got, workspace.Snapshot.Role.FieldPermissions, change.String())
+		}
+		if got := detail.Get("after.Role.FieldPermissions").Strings(); !slices.Equal(got, granted) {
+			return fmt.Errorf("after = %v, want %v (change %s)", got, granted, change.String())
+		}
+		return nil
+	})
+}
+
+// reserveOperationLogForTest 模拟操作日志中间层：修改请求开始时先写一行「结果待确认」，把编号交给业务。
+func reserveOperationLogForTest(ctx context.Context, tx gdb.TX) (context.Context, int64, error) {
+	id := utility.GenID()
+	_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: id, TenantId: consts.DefaultTenantId, Method: "POST", Url: "/api/v1/admin/role/permissions", Status: 3}).Insert()
+	return bizctx.WithValues(ctx, bizctx.Values{OperationLogID: id}), id, err
+}
+
 func TestFieldWritePreservesOmittedAndRejectsTamperedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		policy := fieldpolicy.New([]string{"system:user.realName:readonly"})

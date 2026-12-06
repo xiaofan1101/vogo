@@ -19,8 +19,8 @@ func normalizeExtension(part string) string {
 }
 
 // OperationLogModules 是操作日志里可以选择「连查看操作也记录」的模块：后台接口 /admin/ 后的第一段路由，
-// 顺序与后台菜单大致一致，页面按这个顺序列出。已删除数据（deleted-data）和通知中心（notification-center）
-// 的操作始终记录，不在列表里。新增路由分组时要加进来，并在前端补上名称（middleware 的测试会检查）。
+// 顺序与后台菜单大致一致，页面按这个顺序列出。始终记录的模块见 AlwaysAuditedOperationLogModules，不在列表里。
+// 新增路由分组时要加进来，并在翻译表补上 operlog.modules.<模块> 名称（middleware 的测试会检查）。
 var OperationLogModules = []string{
 	"auth", "dashboard", "user", "role", "menu", "dept", "post",
 	"dict-type", "dict-data", "config", "attachment", "gallery", "storage-config", "lock-screen",
@@ -29,3 +29,7 @@ var OperationLogModules = []string{
 	"platform", "config-center", "job-center", "member", "agent-manager", "cms",
 	"open-api", "notice", "sms", "flow-center",
 }
+
+// AlwaysAuditedOperationLogModules 是所有操作（含查看）都记操作日志、不受模块配置影响的模块：
+// 已删除数据的恢复会改变实际权限、彻底删除不可撤销，通知中心改的是通知渠道凭据。
+var AlwaysAuditedOperationLogModules = []string{"notification-center", "deleted-data"}

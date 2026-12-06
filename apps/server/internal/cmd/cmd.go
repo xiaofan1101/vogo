@@ -451,6 +451,7 @@ var (
 						// 操作日志
 						group.Group("/oper-log", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.OperLog.List)
+							group.Bind(admin.OperLog.Modules)
 							group.Bind(admin.OperLog.Delete)
 							group.Bind(admin.OperLog.Clean)
 						})

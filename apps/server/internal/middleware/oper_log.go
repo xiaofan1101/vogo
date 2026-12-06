@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -91,14 +92,17 @@ func OperLog(r *ghttp.Request) {
 		Title: title, TextParams: titleParams, Method: r.Method, Url: path, Status: 3,
 		RequestBody: operationLogRequestBody(r, path),
 	}}
+	ctx := r.GetCtx()
 	if critical {
 		if err := persistOperationLog(audit.entry, false); err != nil {
 			logOperationAuditError(audit.entry, err)
 			r.SetError(inputerror.New(gcode.CodeServerBusy.Code(), "access.audit_unavailable"))
 			return
 		}
+		// 业务要记改前、改后状态时写进这一行（systemservice.RecordOperationLogChangeTx），一次请求只留一条日志。
+		ctx = bizctx.WithValues(ctx, bizctx.Values{OperationLogID: audit.entry.Id})
 	}
-	r.SetCtx(context.WithValue(r.GetCtx(), operationAuditKey{}, audit))
+	r.SetCtx(context.WithValue(ctx, operationAuditKey{}, audit))
 	r.Middleware.Next()
 }
 
@@ -319,10 +323,9 @@ func alwaysAuditedRead(path string) bool {
 	return strings.HasSuffix(normalizePermissionPath(path), "/download")
 }
 
-// alwaysAuditedModule 已删除数据的恢复会改变实际权限、彻底删除不可撤销，通知中心改的是通知渠道凭据：
-// 这两个模块的所有操作（含查看）都记录，不受操作日志模块配置影响，也不在配置页的可选列表里。
+// alwaysAuditedModule 判断模块的所有操作（含查看）是否都记录：这类模块不受操作日志模块配置影响，也不在配置页的可选列表里。
 func alwaysAuditedModule(module string) bool {
-	return module == "deleted-data" || module == "notification-center"
+	return slices.Contains(systemconfig.AlwaysAuditedOperationLogModules, module)
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {

@@ -20,6 +20,9 @@ type Values struct {
 	DeviceID string
 	// Language 是按 Accept-Language 判定的界面语言（zh-CN 或 en-US），后端产生的文字按它翻译；为空时用默认语言。
 	Language string
+	// OperationLogID 是修改请求开始时预留的那一行操作日志；业务在修改的同一事务里把改前、改后状态写进这一行。
+	// 读取请求和不经过操作日志中间层的调用为 0。
+	OperationLogID int64
 }
 
 func WithValues(ctx context.Context, values Values) context.Context {
@@ -51,6 +54,9 @@ func WithValues(ctx context.Context, values Values) context.Context {
 	if values.Language != "" {
 		current.Language = values.Language
 	}
+	if values.OperationLogID != 0 {
+		current.OperationLogID = values.OperationLogID
+	}
 	return context.WithValue(ctx, contextKey{}, current)
 }
 
@@ -78,3 +84,5 @@ func Host(ctx context.Context) string { return Current(ctx).Host }
 func DeviceID(ctx context.Context) string { return Current(ctx).DeviceID }
 
 func Language(ctx context.Context) string { return Current(ctx).Language }
+
+func OperationLogID(ctx context.Context) int64 { return Current(ctx).OperationLogID }

@@ -86,7 +86,7 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 	allowedByType := map[string]map[string]struct{}{
 		"user":      {"filters": {}, "phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
 		"member":    {"filters": {}, "keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
-		"oper_log":  {"title": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
+		"oper_log":  {"module": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
 		"login_log": {"username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
 	}
 	allowed, ok := allowedByType[exportType]
@@ -111,6 +111,12 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 				return nil, exportTaskInputError("export.query_id_invalid")
 			}
 			result[key] = parsed
+		case "module":
+			module := strings.TrimSpace(gconv.String(value))
+			if module != "" && !systemservice.IsOperationLogModule(module) {
+				return nil, exportTaskInputError("monitor.oper_module_invalid")
+			}
+			result[key] = module
 		case "status":
 			parsed := gconv.Int(value)
 			statusRange := exportStatusRanges[exportType]
@@ -706,7 +712,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 					return err
 				}
 				result, err := exportOperLogPage(ctx, envelope, snapshotEnd, &model.OperLogListInput{Page: page, PageSize: exportTaskPageSize,
-					Title: gconv.String(filters["title"]), Username: gconv.String(filters["username"]), Status: gconv.Int(filters["status"]),
+					Module: gconv.String(filters["module"]), Username: gconv.String(filters["username"]), Status: gconv.Int(filters["status"]),
 					BeginTime: gconv.String(filters["beginTime"]), EndTime: gconv.String(filters["endTime"])})
 				if err != nil {
 					return err

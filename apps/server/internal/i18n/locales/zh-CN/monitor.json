@@ -37,7 +37,7 @@
   "monitor.metric_unsupported": "告警指标不支持",
   "monitor.network_stats_unsupported": "当前操作系统不提供标准网络统计",
   "monitor.network_unavailable": "网络信息不可用",
-  "monitor.oper_title_too_long": "操作标题不能超过128个字符",
+  "monitor.oper_module_invalid": "没有这个操作模块，请从列表中选择",
   "monitor.process_cpu_unavailable": "进程 CPU 信息不可用",
   "monitor.process_memory_unavailable": "进程内存信息不可用",
   "monitor.process_unavailable": "进程信息不可用",

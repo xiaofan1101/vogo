@@ -39,11 +39,17 @@ type LoginLogDeleteOutput struct {
 type OperLogListInput struct {
 	Page      int
 	PageSize  int
-	Title     string
+	Module    string
 	Username  string
 	Status    int
 	BeginTime string
 	EndTime   string
+}
+
+// OperationLogModuleOption 是操作日志模块下拉框的一项：模块编码和按查看人语言显示的名称。
+type OperationLogModuleOption struct {
+	Value string
+	Label string
 }
 
 type OperLogItem struct {
@@ -57,6 +63,8 @@ type OperLogItem struct {
 	UserAgent    string
 	RequestBody  string
 	ResponseBody string
+	// ChangeDetail 是业务在修改的同一事务里记下的改前、改后状态（JSON），没有时为空。
+	ChangeDetail string
 	Status       int
 	Duration     int
 	UserId       int64

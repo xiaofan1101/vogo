@@ -37,7 +37,7 @@
   "monitor.metric_unsupported": "The alert metric is not supported.",
   "monitor.network_stats_unsupported": "This operating system does not provide standard network statistics.",
   "monitor.network_unavailable": "Network information is unavailable.",
-  "monitor.oper_title_too_long": "The operation title cannot exceed 128 characters.",
+  "monitor.oper_module_invalid": "Unknown operation module. Choose one from the list.",
   "monitor.process_cpu_unavailable": "Process CPU information is unavailable.",
   "monitor.process_memory_unavailable": "Process memory information is unavailable.",
   "monitor.process_unavailable": "Process information is unavailable.",

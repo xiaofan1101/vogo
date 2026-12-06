@@ -31,6 +31,7 @@ type SysLogColumns struct {
 	UserAgent    string //
 	RequestBody  string //
 	ResponseBody string //
+	ChangeDetail string // 变更前后：业务在修改的同一事务里写入的改前、改后状态（JSON），目前用于角色权限；空表示没有
 	Status       string //
 	Duration     string //
 	UserId       string //
@@ -50,6 +51,7 @@ var sysLogColumns = SysLogColumns{
 	UserAgent:    "user_agent",
 	RequestBody:  "request_body",
 	ResponseBody: "response_body",
+	ChangeDetail: "change_detail",
 	Status:       "status",
 	Duration:     "duration",
 	UserId:       "user_id",

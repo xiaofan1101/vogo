@@ -47,6 +47,7 @@
     "GET /admin/open-api/apis": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/tokens": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/oper-log/modules": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/agent-manager/gateway-certificate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/backup/download": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/commerce/payment/channel-list": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -1940,6 +1941,7 @@
         "user_agent",
         "request_body",
         "response_body",
+        "change_detail",
         "status",
         "duration",
         "user_id",
@@ -21129,6 +21131,21 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "changeDetail",
+          "column": "change_detail",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "变更前后",
+          "nameEn": "Change detail",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "duration",
           "column": "duration",
           "columnPath": [],
@@ -30523,6 +30540,7 @@
       "inputs": {},
       "operation": "OperLogList",
       "outputs": {
+        "items[].changeDetail": "monitor:oper-log.changeDetail",
         "items[].createdAt": "monitor:oper-log.createdAt",
         "items[].duration": "monitor:oper-log.duration",
         "items[].ip": "monitor:oper-log.ip",
@@ -30539,8 +30557,8 @@
       "queries": {
         "beginTime": "monitor:oper-log.createdAt",
         "endTime": "monitor:oper-log.createdAt",
+        "module": "monitor:oper-log.title",
         "status": "monitor:oper-log.status",
-        "title": "monitor:oper-log.title",
         "username": "monitor:oper-log.username"
       },
       "recordKey": "",

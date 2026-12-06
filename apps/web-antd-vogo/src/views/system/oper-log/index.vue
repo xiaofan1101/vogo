@@ -10,6 +10,7 @@ import {
   cleanOperLogApi,
   deleteOperLogApi,
   getOperLogListApi,
+  getOperLogModulesApi,
   type OperLogApi,
 } from '#/api/system/oper-log';
 import { createExportTaskApi } from '#/api/system/operations';
@@ -31,8 +32,9 @@ const pagination = reactive({
   pageSize: 10,
   total: 0,
 });
+const moduleOptions = ref<OperLogApi.ModuleOption[]>([]);
 const searchForm = reactive({
-  title: '',
+  module: undefined as string | undefined,
   username: '',
   status: undefined as number | undefined,
   dateRange: undefined as [string, string] | undefined,
@@ -75,8 +77,8 @@ async function handleExport() {
     await createExportTaskApi('oper_log', {
       beginTime,
       endTime,
+      module: searchForm.module,
       status: searchForm.status,
-      title: searchForm.title || undefined,
       username: searchForm.username || undefined,
     });
     message.success($t('operations.export.createdHint'));
@@ -94,9 +96,9 @@ async function loadData() {
       beginTime,
       endTime,
       page: pagination.current,
+      module: searchForm.module,
       pageSize: pagination.pageSize,
       status: searchForm.status,
-      title: searchForm.title || undefined,
       username: searchForm.username || undefined,
     });
     dataSource.value = data.items;
@@ -118,12 +120,21 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.title = '';
+  searchForm.module = undefined;
   searchForm.username = '';
   searchForm.status = undefined;
   searchForm.dateRange = undefined;
   pagination.current = 1;
   loadData();
+}
+
+// 变更前后是一段 JSON，缩进后便于对比；解析不了时原样显示。
+function formatChangeDetail(text: string) {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
 }
 
 function handleDetail(record: OperLogApi.Item) {
@@ -158,8 +169,18 @@ function handleClean() {
   });
 }
 
+// 模块列表取不到时（请求层已提示错误）下拉框为空，日志列表照常可用。
+async function loadModules() {
+  try {
+    moduleOptions.value = (await getOperLogModulesApi()).items;
+  } catch {
+    moduleOptions.value = [];
+  }
+}
+
 onMounted(() => {
   loadData();
+  void loadModules();
 });
 </script>
 
@@ -168,10 +189,15 @@ onMounted(() => {
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('system.texts.operationModule')">
-          <a-input
-            v-model:value="searchForm.title"
+          <a-select
+            v-model:value="searchForm.module"
+            data-test="oper-log-module-filter"
+            :options="moduleOptions"
+            :style="{ width: '200px' }"
             allow-clear
-            :placeholder="$t('system.texts.enterAnOperationModule')"
+            option-filter-prop="label"
+            :placeholder="$t('system.texts.select')"
+            show-search
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.operator')">
@@ -315,6 +341,17 @@ onMounted(() => {
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
             {{ detailRecord.requestBody }}
           </div>
+        </a-descriptions-item>
+        <a-descriptions-item
+          v-if="detailRecord.changeDetail"
+          :label="$t('system.texts.changeDetail')"
+          :span="2"
+        >
+          <pre
+            class="m-0"
+            data-test="oper-log-change-detail"
+            style="max-height: 320px; overflow: auto; white-space: pre-wrap"
+            >{{ formatChangeDetail(detailRecord.changeDetail) }}</pre>
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.responseResult')" :span="2">
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">

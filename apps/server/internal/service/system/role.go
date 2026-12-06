@@ -445,7 +445,8 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if err != nil {
 				return err
 			}
-			return recordRolePermissionAuditTx(ctx, tx, before, after)
+			// 改前、改后的完整权限写进本次请求的操作日志，与修改同一事务。
+			return RecordOperationLogChangeTx(ctx, tx, before, after)
 		}
 		return nil
 	})

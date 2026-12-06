@@ -734,6 +734,7 @@ CREATE TABLE shared.sys_log (
     user_agent character varying(512) DEFAULT ''::character varying,
     request_body text DEFAULT ''::text,
     response_body text DEFAULT ''::text,
+    change_detail text DEFAULT ''::text NOT NULL,
     status smallint DEFAULT 1,
     duration integer DEFAULT 0,
     user_id bigint DEFAULT 0,
@@ -2202,6 +2203,7 @@ COMMENT ON COLUMN shared.sys_dict_type.is_builtin IS '系统内置字典：页�
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON COLUMN shared.sys_log.title IS '操作标题的翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN shared.sys_log.text_params IS '标题的参数（模块、操作），与标题编码一起渲染';
+COMMENT ON COLUMN shared.sys_log.change_detail IS '变更前后：业务在修改的同一事务里写入的改前、改后状态（JSON），目前用于角色权限；空表示没有';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON COLUMN shared.sys_login_log.user_id IS '登录账号 ID：登录时对应到本地账号才写入，否则为 0；弱关系，账号删除后日志保留。“仅本人”数据范围按它过滤，不按会被修改的用户名';
 COMMENT ON COLUMN shared.sys_login_log.device_hash IS '登录设备标识的哈希（浏览器首次登录时生成的随机标识），只在登录成功时写入，用于识别新设备登录；空表示没有设备标识';

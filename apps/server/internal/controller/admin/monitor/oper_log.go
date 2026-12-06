@@ -20,6 +20,16 @@ func (c *cOperLog) List(ctx context.Context, req *v1.OperLogListReq) (res *v1.Op
 	return mapOperLogListOutput(output), nil
 }
 
+// Modules 获取操作日志模块列表
+func (c *cOperLog) Modules(ctx context.Context, req *v1.OperLogModulesReq) (res *v1.OperLogModulesRes, err error) {
+	options := systemservice.OperationLogModuleOptions(ctx)
+	items := make([]v1.OperLogModuleItem, 0, len(options))
+	for _, option := range options {
+		items = append(items, v1.OperLogModuleItem{Value: option.Value, Label: option.Label})
+	}
+	return &v1.OperLogModulesRes{Items: items}, nil
+}
+
 // Delete 删除操作日志
 func (c *cOperLog) Delete(ctx context.Context, req *v1.OperLogDeleteReq) (res *v1.OperLogDeleteRes, err error) {
 	err = systemservice.OperLog().Delete(ctx, req.Ids)

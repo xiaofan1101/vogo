@@ -12,6 +12,7 @@ export namespace ConfigApi {
     | 'gallery-image'
     | 'image'
     | 'ip-allowlist'
+    | 'ip-blocklist'
     | 'markdown'
     | 'multi-select'
     | 'number'

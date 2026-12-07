@@ -5,6 +5,7 @@
   "access.config_unavailable": "系统配置暂时不可用，请稍后重试",
   "access.forbidden": "无操作权限",
   "access.initial_password_change_required": "请先修改初始密码",
+  "access.ip_blocked": "你的 IP 已被禁止访问",
   "access.mfa_setup_required": "请先开启二次验证",
   "access.open_api_forbidden": "API 未开放或当前调用未获授权",
   "access.password_expired": "密码已超过有效期，请先修改密码",

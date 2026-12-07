@@ -40,6 +40,8 @@ const (
 	KindMultiSelect Kind = "multi-select"
 	// KindIPAllowlist 是后台登录 IP 白名单：每行「IP 或网段 # 备注」，页面逐条录入；格式由 ipallowlist.Parse 校验。
 	KindIPAllowlist Kind = "ip-allowlist"
+	// KindIPBlocklist 是全局 IP 黑名单：格式与 IP 白名单相同，页面用同一个编辑器的黑名单模式录入。
+	KindIPBlocklist Kind = "ip-blocklist"
 	// KindSecret 是密钥、令牌这类敏感值：加密保存，页面和变更记录只显示是否设置，不显示内容；「清除」（恢复默认）即删除。
 	KindSecret Kind = "secret"
 )
@@ -109,6 +111,8 @@ const (
 	LoginCaptchaAlways = "always"
 	// AdminIPAllowlistKey 是后台登录 IP 白名单：每行一个 IP 或网段，只有这些地址能登录和使用后台；每个租户（含平台）各自设置。
 	AdminIPAllowlistKey = "security.login.adminIpAllowlist"
+	// IPBlocklistKey 是全局 IP 黑名单：每行一个 IP 或网段，名单里的地址不能访问网站和所有接口；平台专属。
+	IPBlocklistKey = "security.access.ipBlocklist"
 	// PasswordHistoryCountKey 是历史密码检查个数：自己设置新密码时不能与最近这么多个用过的密码（含当前密码）相同。
 	PasswordHistoryCountKey = "security.password.historyCount"
 	// PasswordMaxAgeDaysKey 是后台账号本地密码的有效天数，满期后下次登录要先修改密码；0 表示不过期。
@@ -178,6 +182,7 @@ var definitions = []Definition{
 	{Key: PasswordHistoryCountKey, Group: "security", Kind: KindNumber, Default: "0", Min: 0, Max: 24, Inherit: true, TenantLimit: LimitAtLeastPlatform},
 	{Key: PasswordMaxAgeDaysKey, Group: "security", Kind: KindNumber, Default: "0", Min: 0, Max: 3650, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
 	{Key: AdminIPAllowlistKey, Group: "security", Kind: KindIPAllowlist, Default: "", check: checkIPAllowlist},
+	{Key: IPBlocklistKey, Group: "security", Kind: KindIPBlocklist, Default: "", Platform: true, check: checkIPAllowlist},
 
 	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
 	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -320,7 +325,7 @@ func (d Definition) validateKind(value string) error {
 				return d.invalid("config.option_invalid", i18n.Params{"value": part})
 			}
 		}
-	case KindIPAllowlist:
+	case KindIPAllowlist, KindIPBlocklist:
 		if len([]rune(value)) > maxConfigIPAllowlistLength {
 			return d.invalid("config.value_too_long", i18n.Params{"max": maxConfigIPAllowlistLength})
 		}
@@ -348,7 +353,7 @@ func (d Definition) validateKind(value string) error {
 	return nil
 }
 
-// checkIPAllowlist 校验后台登录 IP 白名单的格式，报错是 ipallowlist 按编码创建的提示；是否包含保存人当前的 IP 由保存配置时检查。
+// checkIPAllowlist 校验 IP 白名单、黑名单的格式，报错是 ipallowlist 按编码创建的提示；与保存人当前 IP 的关系由保存配置时检查。
 func checkIPAllowlist(value string) error {
 	_, err := ipallowlist.Parse(value)
 	return err

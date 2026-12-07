@@ -5,6 +5,7 @@
   "access.config_unavailable": "The system configuration is temporarily unavailable. Try again later.",
   "access.forbidden": "You do not have permission to perform this action.",
   "access.initial_password_change_required": "Change your initial password first.",
+  "access.ip_blocked": "Access from your IP address is blocked.",
   "access.mfa_setup_required": "Turn on two-factor verification first.",
   "access.open_api_forbidden": "The API is not available or this call is not authorized.",
   "access.password_expired": "Your password has expired. Change it first.",

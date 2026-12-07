@@ -105,6 +105,10 @@ var (
 			s.Use(middleware.RejectNonCanonicalPath)
 			s.Use(middleware.Telemetry)
 			s.Use(middleware.ResponseHandler)
+			// 全局 IP 黑名单：接口在统一响应之后（拒绝时按统一格式返回 403）、限流和认证之前拦截；
+			// 页面和静态文件不经过中间件，在服务器最外层拦截。
+			s.Use(middleware.IPBlocklist(systemconfig.Config().IPBlocklist))
+			s.SetHandler(middleware.BlockListedPages(s.ServeHTTP, systemconfig.Config().IPBlocklist))
 			s.Use(middleware.RejectRoutingOverride)
 			s.Use(middleware.RequestBodyLimit(systemconfig.Config().RequestBodyLimits))
 			s.Use(middleware.RequestStatementTimeout)

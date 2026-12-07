@@ -15,9 +15,11 @@ import {
 } from './ip-allowlist';
 
 interface Props {
-  /** 服务端识别到的当前请求 IP；保存时名单必须包含它。 */
+  /** 服务端识别到的当前请求 IP；白名单保存时必须包含它，黑名单保存时不能包含它。 */
   clientIp: string;
   disabled?: boolean;
+  /** allow：后台登录 IP 白名单；block：全局 IP 黑名单。 */
+  mode?: 'allow' | 'block';
   value?: string;
 }
 
@@ -26,10 +28,10 @@ interface Row extends AllowlistEntry {
 }
 
 /**
- * 后台登录 IP 白名单逐条录入：每条一个 IP 或网段，可写备注；随时显示当前 IP 在不在名单里，
+ * IP 名单逐条录入（后台登录 IP 白名单、全局 IP 黑名单）：每条一个 IP 或网段，可写备注；随时显示当前 IP 在不在名单里，
  * 填错的那一条直接标出原因。配置值仍是一行一条的文本（「IP 或网段 # 备注」）。
  */
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { disabled: false, mode: 'allow', value: '' });
 const emit = defineEmits<{
   'update:invalid': [invalid: boolean];
   'update:value': [value: string];
@@ -62,7 +64,29 @@ const canAdd = computed(() => !props.disabled && rows.value.length < MAX_ALLOWLI
 
 watch(errors, (list) => emit('update:invalid', list.some(Boolean)), { immediate: true });
 
+const isBlocklist = computed(() => props.mode === 'block');
+
+/** 黑名单：名单为空不拦截；当前 IP 在名单里时保存会被拒绝，提示删掉它。 */
+const blocklistStatus = computed(() => {
+  if (!hasEntries.value) {
+    return { text: $t('system.texts.ipBlocklistEmpty'), type: 'info' as const };
+  }
+  if (!props.clientIp) {
+    return { text: $t('system.texts.ipBlocklistCurrentUnknown'), type: 'info' as const };
+  }
+  return currentIncluded.value
+    ? {
+        text: $t('system.texts.ipBlocklistCurrentIncluded', { ip: props.clientIp }),
+        type: 'error' as const,
+      }
+    : {
+        text: $t('system.texts.ipBlocklistCurrentOutside', { ip: props.clientIp }),
+        type: 'success' as const,
+      };
+});
+
 const status = computed(() => {
+  if (isBlocklist.value) return blocklistStatus.value;
   if (!hasEntries.value) {
     return {
       text: props.clientIp
@@ -184,7 +208,7 @@ function removeRow(id: number) {
         {{ $t('system.texts.ipAllowlistAdd') }}
       </a-button>
       <a-button
-        v-if="props.clientIp && !currentIncluded"
+        v-if="!isBlocklist && props.clientIp && !currentIncluded"
         data-test="ip-allowlist-add-current"
         :disabled="!canAdd"
         @click="addRow(props.clientIp)"

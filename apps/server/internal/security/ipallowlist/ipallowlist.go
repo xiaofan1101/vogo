@@ -1,4 +1,5 @@
-// Package ipallowlist 解析和匹配后台登录 IP 白名单：每行一个 IP 地址或 CIDR 网段，可在 # 后写备注；空名单表示不限制。
+// Package ipallowlist 解析和匹配 IP 名单（后台登录 IP 白名单、全局 IP 黑名单）：每行一个 IP 地址或 CIDR 网段，
+// 可在 # 后写备注。白名单用 Allows（空名单不限制），黑名单用 Contains（空名单不拦截）。
 package ipallowlist
 
 import (
@@ -101,6 +102,14 @@ func (l List) Allows(ip string) bool {
 		}
 	}
 	return false
+}
+
+// Contains 判断地址是否落在名单的某条 IP 或网段里，供黑名单使用：空名单、取不到或格式错误的地址都不命中。
+func (l List) Contains(ip string) bool {
+	if l.Empty() {
+		return false
+	}
+	return l.Allows(ip)
 }
 
 // formatPrefix 单个地址只显示地址本身，网段显示去掉主机位后的写法。

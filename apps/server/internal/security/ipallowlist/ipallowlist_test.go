@@ -96,3 +96,23 @@ func TestParseErrorsAreKeyedForTheRequestLanguage(t *testing.T) {
 		}
 	}
 }
+
+// 黑名单用 Contains：地址落在任一条 IP 或网段里才算命中；空名单、取不到或格式错误的地址都不命中（不能因此拦掉所有人）。
+// IPv4 映射的 IPv6 地址按 IPv4 比较。
+func TestContainsMatchesOnlyListedAddresses(t *testing.T) {
+	list, err := Parse("203.0.113.0/24 # 扫描器\n2001:db8::1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ip, want := range map[string]bool{
+		"203.0.113.9": true, "::ffff:203.0.113.9": true, "2001:db8::1": true,
+		"198.51.100.1": false, "2001:db8::2": false, "": false, "not-an-ip": false,
+	} {
+		if got := list.Contains(ip); got != want {
+			t.Errorf("Contains(%q) = %v, want %v", ip, got, want)
+		}
+	}
+	if (List{}).Contains("203.0.113.9") {
+		t.Error("an empty list must not match any address")
+	}
+}

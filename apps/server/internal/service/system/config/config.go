@@ -263,6 +263,9 @@ func (s *sConfig) ApplyRuntimeChange(ctx context.Context, key string) error {
 	case RequestMaxBodyMbKey, UploadMaxSizeMbKey:
 		refreshBodyLimits()
 		return nil
+	case IPBlocklistKey:
+		refreshIPBlocklist()
+		return nil
 	case MetricsEnabledKey, MetricsAddressKey, MetricsTokenKey, TracingEnabledKey, TracingEndpointKey, TracingSamplePercentKey, TracingServiceNameKey:
 		return s.applyObservability(ctx)
 	default:

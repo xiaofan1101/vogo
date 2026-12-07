@@ -7,6 +7,8 @@ import { computed, ref } from 'vue';
 
 import { Table } from 'ant-design-vue';
 
+import { useFieldAccess } from '#/composables/use-field-access';
+
 import {
   COLUMN_MIN_WIDTH,
   columnKey,
@@ -16,13 +18,16 @@ import {
 } from './column-resize';
 
 /**
- * 可以拖动列宽的表格：注册成 a-table（见 index.ts），所有页面模板里的 <a-table> 都用它。
- * 除了列定义和横向滚动宽度，其余属性、事件和插槽原样交给 Ant Design 的 Table。
+ * 页面里的表格：注册成 a-table 和 ATable（见 index.ts），所有页面模板里的表格都用它。
+ * 先按字段权限去掉当前账号看不到的列，再给剩下的列加上拖动列宽；横向滚动宽度按剩下的列计算。
+ * 其余属性、事件和插槽原样交给 Ant Design 的 Table。
  */
 defineOptions({ name: 'ResizableTable', inheritAttrs: false });
 
 const props = defineProps<{
   columns?: TableProps['columns'];
+  /** 列所属的字段权限资源；不写时沿用页面声明的资源 */
+  dataFieldResource?: string;
   scroll?: TableProps['scroll'];
 }>();
 const emit = defineEmits<{ resizeColumn: [width: number, column: ResizableTableColumn] }>();
@@ -30,12 +35,16 @@ const emit = defineEmits<{ resizeColumn: [width: number, column: ResizableTableC
 const tableRef = ref<{ $el?: HTMLElement }>();
 const widths = ref<Record<string, number>>({});
 
+const inherited = useFieldAccess();
+const access = useFieldAccess(() => props.dataFieldResource ?? inherited.resource.value);
+
+const visibleColumns = computed(() =>
+  (props.columns as readonly ResizableTableColumn[] | undefined)?.filter((column) =>
+    access.canView(column.dataIndex ?? column.key, props.dataFieldResource),
+  ),
+);
 const columns = computed(
-  () =>
-    withResizableColumns(
-      props.columns as readonly ResizableTableColumn[] | undefined,
-      widths.value,
-    ) as TableProps['columns'],
+  () => withResizableColumns(visibleColumns.value, widths.value) as TableProps['columns'],
 );
 const scroll = computed(
   () =>

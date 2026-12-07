@@ -44,7 +44,7 @@ async function bootstrap(namespace: string) {
   // 全局注册 Ant Design Vue 组件（a-card、a-table、a-form 等）
   app.use(Antd);
   registerFieldAwareControls(app);
-  // 所有列表（<a-table> 和加了 v-resizable-columns 的原生表格）都可以拖动列宽。
+  // 所有列表按字段权限去掉看不到的列，并且都可以拖动列宽（<a-table> 和加了 v-resizable-columns 的原生表格）。
   registerResizableTable(app);
 
   // 注册v-loading指令

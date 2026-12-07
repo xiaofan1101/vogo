@@ -1,31 +1,12 @@
 import { type App, defineComponent, h } from 'vue';
 
-import { ConfigProvider, FormItem, Table } from 'ant-design-vue';
+import { ConfigProvider, FormItem } from 'ant-design-vue';
 
 import { useFieldAccess } from '#/composables/use-field-access';
 
 // Preserve Ant Design's public props/slots; field restrictions are consumed at
 // rendering time instead of manipulating DOM nodes or changing global theme CSS.
-const FieldTable = defineComponent({
-  name: 'FieldAwareTable',
-  inheritAttrs: false,
-  setup(_, { attrs, slots }) {
-    const inherited = useFieldAccess();
-    const access = useFieldAccess(() =>
-      String(attrs['data-field-resource'] ?? inherited.resource.value),
-    );
-    return () => {
-      const columns = attrs.columns as Array<Record<string, unknown>> | undefined;
-      const visible = columns?.filter((column) =>
-        access.canView(
-          column.dataIndex ?? column.key,
-          attrs['data-field-resource'] as string | undefined,
-        ),
-      );
-      return h(Table, { ...attrs, columns: visible }, slots);
-    };
-  },
-});
+// 表格的隐藏列由 components/resizable-table 处理（它同时负责拖动列宽）。
 const FieldFormItem = defineComponent({
   name: 'FieldAwareFormItem',
   inheritAttrs: false,
@@ -48,6 +29,5 @@ const FieldFormItem = defineComponent({
   },
 });
 export function registerFieldAwareControls(app: App) {
-  app.component('ATable', FieldTable);
   app.component('AFormItem', FieldFormItem);
 }

@@ -6,6 +6,7 @@ import { Form, Input } from 'ant-design-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { registerFieldAwareControls } from '#/components/field-aware-controls';
+import { registerResizableTable } from '#/components/resizable-table';
 
 const mocks = vi.hoisted(() => ({ store: { accessToken: 'fixture' }, load: vi.fn() }));
 vi.mock('@vben/stores', () => ({ useAccessStore: () => mocks.store }));
@@ -79,6 +80,47 @@ describe('effective field permissions', () => {
     } finally {
       app.unmount();
       element.remove();
+    }
+  });
+  it('hides restricted columns in every table, which still has resizable columns', async () => {
+    await refreshFieldAccess();
+    // 页面里写 <a-table> 或 ATable 都要按字段权限去掉隐藏的列；注册顺序和 bootstrap.ts 一致。
+    for (const name of ['a-table', 'ATable']) {
+      const element = document.createElement('div');
+      document.body.append(element);
+      const app = createApp(
+        defineComponent({
+          setup() {
+            useFieldAccess('system:user');
+            const Table = resolveComponent(name);
+            return () =>
+              h(Table, {
+                columns: [
+                  { dataIndex: 'username', title: 'username', width: 120 },
+                  { dataIndex: 'phone', title: 'phone', width: 140 },
+                  { key: 'action', title: 'action', width: 90 },
+                ],
+                dataSource: [],
+                pagination: false,
+              });
+          },
+        }),
+      );
+      registerFieldAwareControls(app);
+      registerResizableTable(app);
+      try {
+        app.mount(element);
+        await nextTick();
+        expect([...element.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual([
+          'username',
+          'action',
+        ]);
+        expect(element.querySelectorAll('.ant-table-resize-handle')).toHaveLength(1);
+        expect(element.querySelector<HTMLTableElement>('table')?.style.width).toBe('210px');
+      } finally {
+        app.unmount();
+        element.remove();
+      }
     }
   });
   it('omits restricted values including nested arrays without mutating the form draft', async () => {

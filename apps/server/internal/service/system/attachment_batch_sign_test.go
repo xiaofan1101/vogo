@@ -18,9 +18,9 @@ func TestBatchAttachmentSigningResolvesCredentialsOncePerStorageConfig(t *testin
 		{ID: 3, Driver: "minio", Expires: 300, Locator: testRemoteAttachmentLocator("minio", "three.png")},
 	}
 	credentialCalls := map[string]int{}
-	urls, err := signAttachmentSignTargets(context.Background(), "tenant-a", targets, func(_ context.Context, locator AttachmentObjectLocator) (s3Credentials, error) {
+	urls, err := signAttachmentSignTargets(context.Background(), "tenant-a", targets, func(_ context.Context, locator AttachmentObjectLocator) (storageCredentials, error) {
 		credentialCalls[locator.CredentialRef]++
-		return s3Credentials{AccessKey: "AK", SecretKey: "SK"}, nil
+		return storageCredentials{AccessKey: "AK", SecretKey: "SK"}, nil
 	})
 	if err != nil {
 		t.Fatalf("batch sign attachments: %v", err)

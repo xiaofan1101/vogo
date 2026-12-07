@@ -2,52 +2,49 @@ package system
 
 import (
 	"context"
+	"io"
 	"mime"
-	"net/http"
-	"net/url"
-	"strings"
-	"time"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/objectstore"
 )
 
-// PresignObjectDownloadURL 为私有对象签一个限时下载地址（s3、minio 用 SigV4 查询串签名，oss 用 OSS 查询串签名，
-// 有效期按附件下载的同一规则收敛：默认 300 秒，最长 3600 秒），要求对象存储按附件下载并使用 fileName 作为文件名，
-// 内容类型固定为 application/octet-stream：浏览器直接打开这个地址时只会下载，不会显示或执行文件内容。
-func PresignObjectDownloadURL(driver, endpoint, bucket, key, region, accessKey, secretKey, fileName string, expires int64, now time.Time) (string, error) {
-	response := url.Values{
-		"response-content-disposition": {mime.FormatMediaType(attachmentDispositionDownload, map[string]string{"filename": fileName})},
-		"response-content-type":        {attachmentDownloadContentType},
+// 备份、数据导出这类私有文件按备份存放位置（一套存储配置）读写；请求经对象存储 SDK 发出。
+
+func (t BackupStorageTarget) open(ctx context.Context) (objectstore.Store, error) {
+	creds, err := credentialsForStorage(t.config)
+	if err != nil {
+		return nil, err
 	}
-	expires = normalizeAttachmentSignExpires(expires)
-	switch strings.ToLower(strings.TrimSpace(driver)) {
-	case "s3", "minio":
-		return buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey, secretKey, "", response, expires, now)
-	case "oss":
-		return buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey, response, expires, now)
-	default:
-		return "", inputerror.Internal("storage.driver_sign_unsupported")
-	}
+	return openObjectStoreWith(ctx, objectstore.Config{Driver: t.Driver, Endpoint: t.Endpoint, Bucket: t.Bucket, Region: t.Region}, creds)
 }
 
-// SignS3RequestWithPayloadSHA256 用调用方已算好的请求体 SHA-256（十六进制）签名，供流式上传大文件：
-// 先单独读一遍文件算摘要，上传时直接以文件为请求体，不把整个文件读进内存。
-func SignS3RequestWithPayloadSHA256(req *http.Request, payloadSHA256, region, accessKey, secretKey string, now time.Time) {
-	signS3RequestWithPayloadHash(req, payloadSHA256, region, accessKey, secretKey, "", now)
+// PresignDownload 生成私有文件的限时下载地址：有效期按附件下载的规则收敛（默认 300 秒，最长 3600 秒），要求存储按附件下载、
+// 用 fileName 作为文件名，内容类型固定为 application/octet-stream：浏览器直接打开这个地址时只会下载，不会显示或执行文件内容。
+func (t BackupStorageTarget) PresignDownload(ctx context.Context, key, fileName string, expires int64) (string, error) {
+	store, err := t.open(ctx)
+	if err != nil {
+		return "", err
+	}
+	return presignObjectDownload(ctx, store, key, expires, objectstore.PresignOptions{
+		ContentDisposition: mime.FormatMediaType(attachmentDispositionDownload, map[string]string{"filename": fileName}),
+		ContentType:        attachmentDownloadContentType,
+	})
 }
 
-// DeletePrivateObject 删除备份类私有对象：s3、minio 用 SigV4 签名，oss 用 OSS 签名；对象已不存在视为删除成功。
-func DeletePrivateObject(ctx context.Context, driver, endpoint, bucket, key, region, accessKey, secretKey string) error {
-	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
-	if err := ValidateRemoteDeleteTarget(endpoint, bucket, key); err != nil {
+// Put 一次写入私有文件。
+func (t BackupStorageTarget) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, contentType string) error {
+	store, err := t.open(ctx)
+	if err != nil {
 		return err
 	}
-	switch strings.ToLower(strings.TrimSpace(driver)) {
-	case "s3", "minio":
-		return executeS3Delete(ctx, endpoint, bucket, region, key, s3Credentials{AccessKey: accessKey, SecretKey: secretKey})
-	case "oss":
-		return executeOssDelete(ctx, endpoint, bucket, key, accessKey, secretKey)
-	default:
-		return inputerror.Internal("storage.driver_delete_unsupported")
+	return objectStorageError("storage.object_upload_rejected", store.Put(ctx, key, body, size, contentType))
+}
+
+// Delete 删除私有文件；对象已不存在视为删除成功。
+func (t BackupStorageTarget) Delete(ctx context.Context, key string) error {
+	store, err := t.open(ctx)
+	if err != nil {
+		return err
 	}
+	return objectStorageError("storage.object_delete_rejected", store.Delete(ctx, key))
 }

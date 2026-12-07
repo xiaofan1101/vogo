@@ -58,7 +58,8 @@ func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.
 		t.Fatal(err)
 	}
 	signed, err := url.Parse(file.Url)
-	if err != nil || signed.Host != "s3.example.com" || signed.Query().Get("X-Amz-Expires") != "300" || signed.Query().Get("X-Amz-Signature") == "" {
+	// AWS S3 SDK 把桶名写在域名前面。
+	if err != nil || signed.Host != "backups.s3.example.com" || signed.Query().Get("X-Amz-Expires") != "300" || signed.Query().Get("X-Amz-Signature") == "" {
 		t.Fatalf("the download must be a short-lived signed URL, got %q", file.Url)
 	}
 	if strings.Contains(file.Url, "public.example.com") {

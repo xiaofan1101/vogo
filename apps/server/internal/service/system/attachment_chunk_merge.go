@@ -24,6 +24,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/objectstore"
 	"vogo/internal/security/safelog"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility"
@@ -206,7 +207,7 @@ func (s *sAttachment) mergeChunkUploadOnce(ctx context.Context, tenantId string,
 	if err != nil {
 		return err
 	}
-	source := attachmentUploadSource{name: row.FileName, size: row.FileSize, mimeType: row.MimeType}
+	source := attachmentUploadSource{name: row.FileName, size: row.FileSize, mimeType: row.MimeType, multipart: true}
 	if err := s.recheckChunkUpload(ctx, tenantId, source); err != nil {
 		return err
 	}
@@ -358,7 +359,7 @@ func (s *sAttachment) mergeRemoteChunks(ctx context.Context, row entity.SysAttac
 	if row.RemoteUploadId == "" {
 		return 0, errChunkPartsLost
 	}
-	client, err := s.multipartClient(ctx, locator)
+	store, err := s.objectStore(ctx, locator)
 	if err != nil {
 		return 0, err
 	}
@@ -366,21 +367,24 @@ func (s *sAttachment) mergeRemoteChunks(ctx context.Context, row entity.SysAttac
 	if err != nil {
 		return 0, err
 	}
-	objectParts := make([]objectPart, 0, len(parts))
+	objectParts := make([]objectstore.Part, 0, len(parts))
 	for _, part := range parts {
-		objectParts = append(objectParts, objectPart{Number: part.ChunkIndex + 1, ETag: part.Etag})
+		objectParts = append(objectParts, objectstore.Part{Number: part.ChunkIndex + 1, ETag: part.Etag})
 	}
-	err = client.Complete(ctx, row.RemoteUploadId, objectParts)
-	if errors.Is(err, errObjectMultipartUploadMissing) {
-		size, exists, headErr := client.ObjectSize(ctx)
-		if headErr != nil {
-			return 0, headErr
+	err = store.CompleteMultipart(ctx, locator.Path, row.RemoteUploadId, objectParts)
+	if errors.Is(err, objectstore.ErrUploadNotFound) {
+		size, headErr := store.Head(ctx, locator.Path)
+		if errors.Is(headErr, objectstore.ErrNotFound) {
+			return 0, errChunkPartsLost
 		}
-		if !exists || size != row.FileSize {
+		if headErr != nil {
+			return 0, objectStorageError("storage.object_head_rejected", headErr)
+		}
+		if size != row.FileSize {
 			return 0, errChunkPartsLost
 		}
 	} else if err != nil {
-		return 0, err
+		return 0, objectStorageError("storage.multipart_complete_rejected", err)
 	}
 	target := attachmentSignTarget{ID: row.AttachmentId, Name: row.FileName, Size: row.FileSize, MimeType: row.MimeType, Driver: locator.Driver, Locator: locator}
 	source.open = func() (io.ReadCloser, error) {

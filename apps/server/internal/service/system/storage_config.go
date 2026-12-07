@@ -13,9 +13,11 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/objectstore"
 	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -250,8 +252,8 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 		} else {
 			id = utility.GenID()
 		}
-		if in.Driver == "oss" && (in.AccessKey == "" || secretKey == "") {
-			return inputerror.Invalid("storage.oss_keys_required")
+		if objectstore.Rules(in.Driver).KeysRequired && (in.AccessKey == "" || secretKey == "") {
+			return inputerror.Invalid("storage.keys_required", i18n.Params{"driver": strings.ToUpper(in.Driver)})
 		}
 		cipher, err := encryptStorageSecret(ctx, id, secretKey)
 		if err != nil {
@@ -361,7 +363,7 @@ func normalizeStorageConfigInput(in model.StorageConfigEditInput) model.StorageC
 	in.Name, in.Driver, in.LocalPath = trim(in.Name), strings.ToLower(trim(in.Driver)), trim(in.LocalPath)
 	in.Endpoint, in.Bucket, in.Region = strings.TrimRight(trim(in.Endpoint), "/"), trim(in.Bucket), trim(in.Region)
 	in.PublicBaseUrl, in.AccessKey, in.SecretKey, in.Remark = trim(in.PublicBaseUrl), trim(in.AccessKey), trim(in.SecretKey), trim(in.Remark)
-	if in.Driver != "local" && in.Region == "" {
+	if in.Driver != "local" && in.Region == "" && !objectstore.Rules(in.Driver).RegionRequired {
 		in.Region = defaultStorageRegion
 	}
 	if in.Driver == "local" {
@@ -379,8 +381,8 @@ func validateStorageConfigInput(in model.StorageConfigEditInput) error {
 	if in.Status != consts.StatusEnabled && in.Status != 2 {
 		return inputerror.Invalid("storage.status_invalid")
 	}
-	switch in.Driver {
-	case "local":
+	switch {
+	case in.Driver == "local":
 		if in.LocalPath == "" {
 			return inputerror.Invalid("storage.local_path_missing")
 		}
@@ -389,12 +391,15 @@ func validateStorageConfigInput(in model.StorageConfigEditInput) error {
 			return inputerror.Invalid("storage.local_path_outside_data_dir")
 		}
 		return nil
-	case "s3", "minio", "oss":
+	case objectstore.IsDriver(in.Driver):
 		if !isWebAddress(in.Endpoint) {
 			return inputerror.Invalid("storage.endpoint_invalid")
 		}
 		if in.Bucket == "" {
 			return inputerror.Invalid("storage.bucket_required")
+		}
+		if in.Region == "" && objectstore.Rules(in.Driver).RegionRequired {
+			return inputerror.Invalid("storage.region_required", i18n.Params{"driver": strings.ToUpper(in.Driver)})
 		}
 		if in.PublicBaseUrl != "" && !isWebAddress(in.PublicBaseUrl) {
 			return inputerror.Invalid("storage.public_base_url_invalid")

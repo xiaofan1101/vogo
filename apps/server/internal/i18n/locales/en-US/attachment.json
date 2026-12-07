@@ -30,7 +30,6 @@
   "attachment.local_path_outside_tenant": "The local attachment path is outside the tenant storage directory.",
   "attachment.local_path_required": "The local attachment path is required.",
   "attachment.local_path_resolve_failed": "Could not resolve the local attachment path: {error}",
-  "attachment.local_requires_token": "Local attachments must be downloaded with a short-lived token issued by the server.",
   "attachment.local_root_resolve_failed": "Could not resolve the local attachment directory: {error}",
   "attachment.local_save_failed": "Could not save the local attachment file: {error}",
   "attachment.locator_corrupted": "The attachment storage locator snapshot is corrupted.",

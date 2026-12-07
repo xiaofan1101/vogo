@@ -2,9 +2,9 @@ package system
 
 import (
 	"context"
-	"errors"
 	"testing"
 
+	"vogo/internal/inputerror"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -20,19 +20,32 @@ func TestServerGeneratedFilesSkipTheUploadSizeLimit(t *testing.T) {
 	}
 }
 
-// S3、OSS 用单次 PUT 上传，单个对象最大 5 GB；超过时直接拒绝，迁移里按源文件问题跳过，不能无限重试。
+// 对象存储用一次 PUT 写入的对象有上限：UCloud US3 1 GB，其余 5 GB；超过时直接拒绝并写明上限，
+// 迁移里按源文件问题跳过，不能无限重试。
 func TestObjectStorageRejectsFilesBeyondASinglePut(t *testing.T) {
-	source := attachmentUploadSource{name: "big.zip", size: maxSingleObjectPutBytes + 1, relocating: true}
-	if _, err := planRemoteUploadObject(context.Background(), "default", 1, source, "s3"); !errors.Is(err, errObjectExceedsSinglePut) {
-		t.Fatalf("an object beyond a single PUT must be rejected, got %v", err)
+	for driver, limit := range map[string]int64{"s3": 5 << 30, "minio": 5 << 30, "oss": 5 << 30, "cos": 5 << 30, "us3": 1 << 30} {
+		source := attachmentUploadSource{name: "big.zip", size: limit + 1, relocating: true}
+		_, err := planRemoteUploadObject(context.Background(), "default", 1, source, driver)
+		message, ok := inputerror.Message(err)
+		if !isObjectExceedsSinglePut(err) || !ok || message.Params["max"] != limit>>30 {
+			t.Fatalf("%s: an object beyond a single PUT must be rejected with the limit, got %v (%+v)", driver, err, message)
+		}
 	}
 }
 
-// 正好 5 GB 的对象可以上传（规划对象位置要读租户，所以连库）。
+// 正好到上限的对象可以一次 PUT；分片上传由存储拼接，不受一次 PUT 的上限限制（规划对象位置要读租户，所以连库）。
 func TestObjectStorageAcceptsFilesAtTheSinglePutLimitPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
-	source := attachmentUploadSource{name: "big.zip", size: maxSingleObjectPutBytes, relocating: true}
-	if _, err := planRemoteUploadObject(context.Background(), "default", 1, source, "s3"); err != nil {
-		t.Fatalf("an object at the single PUT limit must be accepted, got %v", err)
+	for _, test := range []struct {
+		driver string
+		source attachmentUploadSource
+	}{
+		{"s3", attachmentUploadSource{name: "big.zip", size: 5 << 30, relocating: true}},
+		{"us3", attachmentUploadSource{name: "big.zip", size: 1 << 30, relocating: true}},
+		{"us3", attachmentUploadSource{name: "big.zip", size: 5 << 30, relocating: true, multipart: true}},
+	} {
+		if _, err := planRemoteUploadObject(context.Background(), "default", 1, test.source, test.driver); err != nil {
+			t.Fatalf("%s %+v must be accepted, got %v", test.driver, test.source, err)
+		}
 	}
 }

@@ -28,6 +28,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/objectstore"
 	"vogo/internal/security/outboundhttp"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -304,12 +305,12 @@ func validateAttachmentObjectLocator(locator AttachmentObjectLocator) error {
 	if locator.Version != attachmentLocatorVersion || strings.TrimSpace(locator.Path) == "" {
 		return inputerror.New(consts.CodeParamInvalid, "attachment.locator_invalid")
 	}
-	switch driver {
-	case "local":
+	switch {
+	case driver == "local":
 		if strings.TrimSpace(locator.LocalRoot) == "" {
 			return inputerror.New(consts.CodeParamInvalid, "attachment.local_locator_invalid")
 		}
-	case "s3", "minio", "oss":
+	case objectstore.IsDriver(driver):
 		if strings.TrimSpace(locator.Endpoint) == "" || strings.TrimSpace(locator.Bucket) == "" || strings.TrimSpace(locator.CredentialRef) == "" {
 			return inputerror.New(consts.CodeParamInvalid, "attachment.object_locator_invalid")
 		}
@@ -333,55 +334,6 @@ func AttachmentLocatorFromSnapshot(rawLocator, driver, path string) (AttachmentO
 		return AttachmentObjectLocator{}, inputerror.New(consts.CodeParamInvalid, "attachment.locator_mismatch")
 	}
 	return locator, nil
-}
-
-func buildAttachmentPresignedURLFromLocator(locator AttachmentObjectLocator, creds s3Credentials, response url.Values, expires int64, now time.Time) (string, error) {
-	if err := validateAttachmentObjectLocator(locator); err != nil {
-		return "", err
-	}
-	switch strings.ToLower(strings.TrimSpace(locator.Driver)) {
-	case "s3", "minio":
-		return buildS3PresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, locator.Region, creds.AccessKey, creds.SecretKey, creds.SessionToken, response, expires, now)
-	case "oss":
-		return buildOssPresignedGetURLWithResponse(locator.Endpoint, locator.Bucket, locator.Path, creds.AccessKey, creds.SecretKey, response, expires, now)
-	default:
-		return "", inputerror.New(consts.CodeParamInvalid, "attachment.local_requires_token")
-	}
-}
-
-// StorageCredentials 是存储访问凭据；OSS 不使用 SessionToken。
-type StorageCredentials = s3Credentials
-
-// ResolveStorageCredentials 按附件定位快照记录的存储配置取凭据，供回收站校验对象是否仍在。
-func ResolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (StorageCredentials, error) {
-	return resolveStorageCredentials(ctx, locator)
-}
-
-func resolveStorageCredentials(ctx context.Context, locator AttachmentObjectLocator) (s3Credentials, error) {
-	id, ok := storageConfigIdFromRef(locator.CredentialRef)
-	if !ok {
-		return s3Credentials{}, inputerror.New(consts.CodeParamInvalid, "attachment.storage_config_invalid")
-	}
-	config, err := loadStorageConfig(ctx, id)
-	if err != nil {
-		return s3Credentials{}, err
-	}
-	return credentialsForStorage(ctx, config)
-}
-
-// credentialsForStorage 返回存储配置的凭据：S3 / MinIO 未填写密钥时使用环境变量或云上角色，OSS 必须填写。
-func credentialsForStorage(ctx context.Context, config storageConfig) (s3Credentials, error) {
-	switch config.Driver {
-	case "s3", "minio":
-		return resolveS3CredentialsFallback(ctx, config.Id, s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey})
-	case "oss":
-		if config.AccessKey == "" || config.SecretKey == "" {
-			return s3Credentials{}, inputerror.New(consts.CodeParamMissing, "storage.oss_credentials_incomplete")
-		}
-		return s3Credentials{AccessKey: config.AccessKey, SecretKey: config.SecretKey}, nil
-	default:
-		return s3Credentials{}, nil
-	}
 }
 
 func withAttachmentTenantTransaction(ctx context.Context, tenantID string, propagation gdb.Propagation, fn func(context.Context, gdb.TX) error) error {
@@ -408,33 +360,20 @@ func deleteAttachmentObjectByLocatorOutsideTransaction(ctx context.Context, tena
 	if err := validateAttachmentObjectLocator(locator); err != nil {
 		return err
 	}
-	switch strings.ToLower(locator.Driver) {
-	case "local":
+	if strings.EqualFold(locator.Driver, "local") {
 		if _, err := resolveLocalAttachmentDownloadPathForDelete(locator.Path, locator.LocalRoot, tenantID); err != nil {
 			return err
 		}
 		return deleteLocalAttachmentObject(locator.Path, locator.LocalRoot)
-	case "s3", "minio":
-		if err := ensureTenantObjectKey(locator.Path, tenantID); err != nil {
-			return err
-		}
-		creds, err := resolveStorageCredentials(ctx, locator)
-		if err != nil {
-			return err
-		}
-		return executeS3Delete(ctx, locator.Endpoint, locator.Bucket, locator.Region, locator.Path, creds)
-	case "oss":
-		if err := ensureTenantObjectKey(locator.Path, tenantID); err != nil {
-			return err
-		}
-		creds, err := resolveStorageCredentials(ctx, locator)
-		if err != nil {
-			return err
-		}
-		return executeOssDelete(ctx, locator.Endpoint, locator.Bucket, locator.Path, creds.AccessKey, creds.SecretKey)
-	default:
-		return inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
 	}
+	if err := ensureTenantObjectKey(locator.Path, tenantID); err != nil {
+		return err
+	}
+	store, err := openLocatorObjectStore(ctx, locator)
+	if err != nil {
+		return err
+	}
+	return objectStorageError("storage.object_delete_rejected", store.Delete(ctx, locator.Path))
 }
 
 func resolveLocalAttachmentDownloadPathForDelete(path, uploadRoot, tenantID string) (string, error) {

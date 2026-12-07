@@ -37,7 +37,7 @@ type StorageConfigEditReq struct {
 	g.Meta        `path:"/edit" method:"post" tags:"存储配置" summary:"新建或修改存储配置" transaction:"service"`
 	Id            int64  `json:"id"`
 	Name          string `json:"name" v:"required|max-length:64#storage.name_required|storage.name_too_long"`
-	Driver        string `json:"driver" v:"required|in:local,s3,minio,oss#storage.driver_required|storage.driver_invalid"`
+	Driver        string `json:"driver" v:"required|in:local,s3,minio,oss,cos,us3#storage.driver_required|storage.driver_invalid"`
 	LocalPath     string `json:"localPath" v:"max-length:255#storage.local_path_too_long"`
 	Endpoint      string `json:"endpoint" v:"max-length:255#storage.endpoint_too_long"`
 	Bucket        string `json:"bucket" v:"max-length:128#storage.bucket_too_long"`

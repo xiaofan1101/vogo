@@ -2,21 +2,13 @@ package system
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha1"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +30,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/objectstore"
 	"vogo/internal/relations"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
@@ -52,9 +45,9 @@ type attachmentCreatorAccessChecker func(ctx context.Context, tx gdb.TX, tableNa
 type sAttachment struct {
 	checkCreatorAccess attachmentCreatorAccessChecker
 	uploadScanner      attachmentUploadScannerFactory
-	// newMultipartClient、runChunkMerge 为空时用对象存储的真实客户端、在新协程里合并；测试替换成模拟服务和同步执行。
-	newMultipartClient func(ctx context.Context, locator AttachmentObjectLocator) (objectMultipartClient, error)
-	runChunkMerge      func(merge func())
+	// newObjectStore、runChunkMerge 为空时用对象存储的 SDK 客户端、在新协程里合并；测试替换成模拟存储和同步执行。
+	newObjectStore func(ctx context.Context, locator AttachmentObjectLocator) (objectstore.Store, error)
+	runChunkMerge  func(merge func())
 }
 
 type storedAttachmentObject struct {
@@ -98,7 +91,9 @@ type attachmentUploadSource struct {
 	generatedByServer bool
 	// relocating 表示把已有附件复制到另一个存储，沿用原文件，不再按当前上传上限检查。
 	relocating bool
-	open       func() (io.ReadCloser, error)
+	// multipart 表示大文件分片上传：对象由存储按分片拼成，不受一次 PUT 的上限限制。
+	multipart bool
+	open      func() (io.ReadCloser, error)
 }
 
 func multipartAttachmentUploadSource(input *model.AttachmentUploadInput) attachmentUploadSource {
@@ -122,17 +117,8 @@ func multipartFileUploadSource(file *multipart.FileHeader) attachmentUploadSourc
 type localAttachmentStorage struct {
 	config storageConfig
 }
-type s3AttachmentStorage struct {
+type objectAttachmentStorage struct {
 	config storageConfig
-}
-type ossAttachmentStorage struct {
-	config storageConfig
-}
-
-type s3Credentials struct {
-	AccessKey    string
-	SecretKey    string
-	SessionToken string
 }
 
 var attachmentTenantSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -846,32 +832,22 @@ func (s *sAttachment) openAttachmentTarget(ctx context.Context, tenantId string,
 		}
 		return &attachmentReadStream{Name: target.Name, Size: target.Size, MimeType: target.MimeType, Reader: file}, nil
 	}
-	signed, err := s.signAttachmentSignTarget(ctx, tenantId, target)
+	if err := validateAttachmentObjectLocator(target.Locator); err != nil {
+		return nil, err
+	}
+	store, err := s.objectStore(ctx, target.Locator)
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, signed.URL, nil)
+	body, size, err := store.Get(ctx, target.Locator.Path)
 	if err != nil {
-		return nil, err
+		return nil, objectStorageError("storage.object_read_rejected", err)
 	}
-	client, err := AttachmentOutboundHTTPClient(ctx)
-	if err != nil {
-		return nil, err
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, err
-	}
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		defer response.Body.Close()
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 2048))
-		return nil, fmt.Errorf("读取附件对象失败: %s", response.Status)
-	}
-	if response.ContentLength >= 0 && response.ContentLength != target.Size {
-		_ = response.Body.Close()
+	if size >= 0 && size != target.Size {
+		_ = body.Close()
 		return nil, gerror.New("附件文件大小与元数据不一致")
 	}
-	return &attachmentReadStream{Name: target.Name, Size: target.Size, MimeType: target.MimeType, Reader: response.Body}, nil
+	return &attachmentReadStream{Name: target.Name, Size: target.Size, MimeType: target.MimeType, Reader: body}, nil
 }
 
 // SignURLsForTenant 批量生成指定租户附件的临时访问地址。
@@ -1000,11 +976,32 @@ func (s *sAttachment) signAttachmentSignTarget(ctx context.Context, tenantId str
 	return nil, err
 }
 
+// presignAttachmentTarget 按附件上传时的存储位置生成限时地址，要求存储按附件的下载方式和内容类型响应。
+func presignAttachmentTarget(ctx context.Context, target attachmentSignTarget, creds storageCredentials, expires int64) (string, error) {
+	if err := validateAttachmentObjectLocator(target.Locator); err != nil {
+		return "", err
+	}
+	store, err := openLocatorObjectStoreWith(ctx, target.Locator, creds)
+	if err != nil {
+		return "", err
+	}
+	disposition, contentType := attachmentResponse(target)
+	return presignObjectDownload(ctx, store, target.Locator.Path, expires, objectstore.PresignOptions{ContentDisposition: disposition, ContentType: contentType})
+}
+
+// objectStore 按附件定位快照建立对象存储客户端；测试替换成模拟存储。
+func (s *sAttachment) objectStore(ctx context.Context, locator AttachmentObjectLocator) (objectstore.Store, error) {
+	if s.newObjectStore != nil {
+		return s.newObjectStore(ctx, locator)
+	}
+	return openLocatorObjectStore(ctx, locator)
+}
+
 // attachmentCredentialResolver 按附件定位快照记录的存储配置取凭据。
-type attachmentCredentialResolver func(context.Context, AttachmentObjectLocator) (s3Credentials, error)
+type attachmentCredentialResolver func(context.Context, AttachmentObjectLocator) (storageCredentials, error)
 
 type attachmentCredentialResolution struct {
-	Credentials s3Credentials
+	Credentials storageCredentials
 	Err         error
 }
 
@@ -1019,10 +1016,10 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []a
 		expiresAt := now.Add(time.Duration(expires) * time.Second).Unix()
 		var signedURL string
 		var err error
-		switch driver {
-		case "local":
+		switch {
+		case driver == "local":
 			signedURL, err = buildLocalAttachmentDownloadURL(ctx, tenantId, target.ID, expiresAt, target.Disposition)
-		case "s3", "minio", "oss":
+		case objectstore.IsDriver(driver):
 			resolution, exists := credentialByRef[target.Locator.CredentialRef]
 			if !exists {
 				resolution.Credentials, resolution.Err = resolveCredentials(ctx, target.Locator)
@@ -1031,7 +1028,7 @@ func signAttachmentSignTargets(ctx context.Context, tenantId string, targets []a
 			if resolution.Err != nil {
 				err = resolution.Err
 			} else {
-				signedURL, err = buildAttachmentPresignedURLFromLocator(target.Locator, resolution.Credentials, attachmentResponseQuery(target), expires, now)
+				signedURL, err = presignAttachmentTarget(ctx, target, resolution.Credentials, expires)
 			}
 		default:
 			err = inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
@@ -1065,13 +1062,11 @@ func positiveUniqueAttachmentIDs(ids []int64) []int64 {
 
 // attachmentDriverFor 返回按该存储配置读写对象的驱动。
 func attachmentDriverFor(config storageConfig) (attachmentStorageDriver, error) {
-	switch config.Driver {
-	case "local":
+	switch {
+	case config.Driver == "local":
 		return localAttachmentStorage{config: config}, nil
-	case "s3", "minio":
-		return s3AttachmentStorage{config: config}, nil
-	case "oss":
-		return ossAttachmentStorage{config: config}, nil
+	case objectstore.IsDriver(config.Driver):
+		return objectAttachmentStorage{config: config}, nil
 	default:
 		return nil, inputerror.New(consts.CodeParamInvalid, "storage.driver_unknown")
 	}
@@ -1226,16 +1221,22 @@ func saveAttachmentSource(source attachmentUploadSource, destinationPath string)
 	return nil
 }
 
-func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
+// remoteAttachmentObjectURL 返回对象存储附件登记的地址：配置了公开访问域名时是公开地址，否则是对象键。
+// 只用于记录，读写对象都按定位快照经 SDK 访问。
+func remoteAttachmentObjectURL(config storageConfig, key string) string {
+	return ObjectStoragePublicURL(config.PublicBaseUrl, key)
+}
+
+// Plan 按当前配置检查大小上限和后缀，定下对象键和定位快照（上传时的存储位置，之后下载、删除都按它）。
+func (s objectAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
 	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, s.config.Driver)
 	if err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	endpoint, bucket, region := s.config.Endpoint, s.config.Bucket, s.config.Region
-	if endpoint == "" || bucket == "" {
+	if s.config.Endpoint == "" || s.config.Bucket == "" {
 		return nil, AttachmentObjectLocator{}, inputerror.New(consts.CodeParamMissing, "storage.object_config_incomplete")
 	}
-	if _, err := credentialsForStorage(ctx, s.config); err != nil {
+	if _, err := credentialsForStorage(s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
 	object.Url = remoteAttachmentObjectURL(s.config, object.Path)
@@ -1243,136 +1244,51 @@ func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachme
 		Version:       attachmentLocatorVersion,
 		Driver:        s.config.Driver,
 		Path:          object.Path,
-		Endpoint:      endpoint,
-		Bucket:        bucket,
-		Region:        region,
+		Endpoint:      s.config.Endpoint,
+		Bucket:        s.config.Bucket,
+		Region:        s.config.Region,
 		CredentialRef: storageCredentialRef(s.config.Id),
 	}
 	return object, locator, nil
 }
 
-func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator AttachmentObjectLocator, source attachmentUploadSource) error {
-	creds, err := credentialsForStorage(ctx, s.config)
+// Save 先把文件写到临时文件（核对大小，SDK 签名或重试时可以从头再读），再一次写入对象存储。
+// 对象登记的类型只对可预览的安全类型保留原类型，其余一律存为 application/octet-stream：桶公开读或有人直接访问对象地址时，
+// 也不会被浏览器当网页打开。
+func (s objectAttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator AttachmentObjectLocator, source attachmentUploadSource) error {
+	store, err := openLocatorObjectStoreWith(ctx, locator, storageCredentials{AccessKey: s.config.AccessKey, SecretKey: s.config.SecretKey})
 	if err != nil {
 		return err
 	}
-	staged, payloadHash, cleanup, err := stageAttachmentUpload(source)
-	if err != nil {
-		return err
-	}
-	defer cleanup()
-	httpReq, err := newAttachmentObjectPutRequest(ctx, locator, object, staged)
-	if err != nil {
-		return err
-	}
-	signS3RequestWithPayloadHash(httpReq, payloadHash, locator.Region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now().UTC())
-	client, err := AttachmentOutboundHTTPClient(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return storageRejectedError("storage.object_upload_rejected", resp)
-	}
-	return nil
-}
-
-func (s ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, AttachmentObjectLocator, error) {
-	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, "oss")
-	if err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	endpoint, bucket := s.config.Endpoint, s.config.Bucket
-	if endpoint == "" || bucket == "" {
-		return nil, AttachmentObjectLocator{}, inputerror.New(consts.CodeParamMissing, "storage.oss_config_incomplete")
-	}
-	if _, err := credentialsForStorage(ctx, s.config); err != nil {
-		return nil, AttachmentObjectLocator{}, err
-	}
-	object.Url = remoteAttachmentObjectURL(s.config, object.Path)
-	locator := AttachmentObjectLocator{
-		Version:       attachmentLocatorVersion,
-		Driver:        "oss",
-		Path:          object.Path,
-		Endpoint:      endpoint,
-		Bucket:        bucket,
-		CredentialRef: storageCredentialRef(s.config.Id),
-	}
-	return object, locator, nil
-}
-
-func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator AttachmentObjectLocator, source attachmentUploadSource) error {
-	creds, err := credentialsForStorage(ctx, s.config)
-	if err != nil {
-		return err
-	}
-	accessKey, secretKey := creds.AccessKey, creds.SecretKey
-	staged, _, cleanup, err := stageAttachmentUpload(source)
+	staged, cleanup, err := stageAttachmentUpload(source)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-	httpReq, err := newAttachmentObjectPutRequest(ctx, locator, object, staged)
-	if err != nil {
-		return err
-	}
-	date := time.Now().UTC().Format(http.TimeFormat)
-	httpReq.Header.Set("Date", date)
-	SignOssRequest(httpReq, locator.Bucket, locator.Path, httpReq.Header.Get("Content-Type"), date, accessKey, secretKey)
-	client, err := AttachmentOutboundHTTPClient(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return storageRejectedError("storage.object_upload_rejected", resp)
-	}
-	return nil
+	err = store.Put(ctx, locator.Path, staged, object.Size, attachmentServedContentType(object.MimeType))
+	return objectStorageError("storage.object_upload_rejected", err)
 }
 
-// remoteAttachmentObjectURL 返回对象存储附件登记的地址：配置了公开访问地址时用它，否则用 endpoint/bucket/key。
-func remoteAttachmentObjectURL(config storageConfig, key string) string {
-	publicURL := ObjectStoragePublicURL(config.PublicBaseUrl, key)
-	if publicURL == key {
-		return fmt.Sprintf("%s/%s/%s", config.Endpoint, config.Bucket, EscapeObjectKey(key))
-	}
-	return publicURL
+// objectExceedsSinglePut 是对象超过这种存储一次 PUT 能写入的上限时的报错（单位 GB）。
+func objectExceedsSinglePut(driver string) error {
+	return inputerror.New(consts.CodeParamInvalid, objectTooLargeKey, i18n.Params{"max": objectstore.MaxSinglePut(driver) >> 30})
 }
 
-// newAttachmentObjectPutRequest 构造写入 S3、MinIO、OSS 对象的 PUT 请求（签名由调用方按驱动添加）。
-// 对象登记的 Content-Type 只对可预览的安全类型保留原类型，其余（包括按内容识别为 text/html 的未登记扩展名）
-// 一律存为 application/octet-stream：桶公开读或有人直接访问对象地址时，也不会被浏览器当网页打开。
-func newAttachmentObjectPutRequest(ctx context.Context, locator AttachmentObjectLocator, object *storedAttachmentObject, body io.Reader) (*http.Request, error) {
-	targetURL := fmt.Sprintf("%s/%s/%s", locator.Endpoint, locator.Bucket, EscapeObjectKey(locator.Path))
-	request, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
-	if err != nil {
-		return nil, err
-	}
-	request.ContentLength = object.Size
-	request.Header.Set("Content-Type", attachmentServedContentType(object.MimeType))
-	request.Header.Set("Content-Length", fmt.Sprintf("%d", object.Size))
-	return request, nil
+const objectTooLargeKey = "storage.object_too_large"
+
+// isObjectExceedsSinglePut 判断报错是不是对象超过一次 PUT 的上限（重试也不会成功）。
+func isObjectExceedsSinglePut(err error) bool {
+	message, ok := inputerror.Message(err)
+	return ok && message.Key == objectTooLargeKey
 }
-
-// maxSingleObjectPutBytes 是 S3、OSS 单次 PUT 允许的最大对象，这里不做分片上传。
-const maxSingleObjectPutBytes int64 = 5 << 30
-
-var errObjectExceedsSinglePut = inputerror.New(consts.CodeParamInvalid, "storage.object_too_large")
 
 func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource, driver string) (*storedAttachmentObject, error) {
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, err
 	}
-	if source.size > maxSingleObjectPutBytes {
-		return nil, errObjectExceedsSinglePut
+	// 分片上传不受一次 PUT 的上限限制，由分片数上限约束。
+	if !source.multipart && source.size > objectstore.MaxSinglePut(driver) {
+		return nil, objectExceedsSinglePut(driver)
 	}
 	if err := checkPlannedUploadSize(ctx, source); err != nil {
 		return nil, err
@@ -1402,44 +1318,40 @@ func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId i
 	}, nil
 }
 
-func stageMultipartUpload(file *multipart.FileHeader) (*os.File, string, func(), error) {
+func stageMultipartUpload(file *multipart.FileHeader) (*os.File, func(), error) {
 	return stageAttachmentUpload(multipartFileUploadSource(file))
 }
 
-func stageAttachmentUpload(source attachmentUploadSource) (*os.File, string, func(), error) {
+// stageAttachmentUpload 把上传的文件写到权限 0600 的临时文件并核对大小，返回定位到开头的文件和清理函数。
+func stageAttachmentUpload(source attachmentUploadSource) (*os.File, func(), error) {
 	openedFile, err := source.open()
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 	defer openedFile.Close()
 
 	staged, err := os.CreateTemp("", "vogo-attachment-*")
 	if err != nil {
-		return nil, "", nil, err
-	}
-	cleanupOnError := func() {
-		_ = staged.Close()
-		_ = os.Remove(staged.Name())
-	}
-	hasher := sha256.New()
-	written, err := io.CopyBuffer(io.MultiWriter(staged, hasher), io.LimitReader(openedFile, source.size+1), make([]byte, 32*1024))
-	if err != nil {
-		cleanupOnError()
-		return nil, "", nil, err
-	}
-	if written != source.size {
-		cleanupOnError()
-		return nil, "", nil, inputerror.New(consts.CodeParamInvalid, "upload.size_mismatch")
-	}
-	if _, err := staged.Seek(0, io.SeekStart); err != nil {
-		cleanupOnError()
-		return nil, "", nil, err
+		return nil, nil, err
 	}
 	cleanup := func() {
 		_ = staged.Close()
 		_ = os.Remove(staged.Name())
 	}
-	return staged, hex.EncodeToString(hasher.Sum(nil)), cleanup, nil
+	written, err := io.CopyBuffer(staged, io.LimitReader(openedFile, source.size+1), make([]byte, 32*1024))
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	if written != source.size {
+		cleanup()
+		return nil, nil, inputerror.New(consts.CodeParamInvalid, "upload.size_mismatch")
+	}
+	if _, err := staged.Seek(0, io.SeekStart); err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	return staged, cleanup, nil
 }
 
 func validateAttachmentTenantSegment(tenantId string) error {
@@ -1459,14 +1371,6 @@ func ObjectStoragePublicURL(baseURL, key string) string {
 	return baseURL + "/" + key
 }
 
-func EscapeObjectKey(key string) string {
-	parts := strings.Split(key, "/")
-	for i, part := range parts {
-		parts[i] = url.PathEscape(part)
-	}
-	return strings.Join(parts, "/")
-}
-
 func normalizeAttachmentSignExpires(expires int64) int64 {
 	if expires <= 0 {
 		return 300
@@ -1475,199 +1379,6 @@ func normalizeAttachmentSignExpires(expires int64) int64 {
 		return 3600
 	}
 	return expires
-}
-
-func buildS3PresignedGetURL(endpoint, bucket, key, region, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
-	return buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, secretKey, "", expires, now)
-}
-
-func buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, secretKey, sessionToken string, expires int64, now time.Time) (string, error) {
-	return buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey, secretKey, sessionToken, nil, expires, now)
-}
-
-// buildS3PresignedGetURLWithResponse 生成预签名链接；response 中的 response-* 参数参与签名，用于指定下载文件名或预览类型。
-func buildS3PresignedGetURLWithResponse(endpoint, bucket, key, region, accessKey, secretKey, sessionToken string, response url.Values, expires int64, now time.Time) (string, error) {
-	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
-	bucket = strings.TrimSpace(bucket)
-	region = strings.TrimSpace(region)
-	accessKey = strings.TrimSpace(accessKey)
-	secretKey = strings.TrimSpace(secretKey)
-	sessionToken = strings.TrimSpace(sessionToken)
-	key = strings.TrimLeft(strings.TrimSpace(key), "/")
-	if endpoint == "" || bucket == "" || key == "" || region == "" || accessKey == "" || secretKey == "" {
-		return "", inputerror.New(consts.CodeParamMissing, "storage.object_sign_config_incomplete")
-	}
-	expires = normalizeAttachmentSignExpires(expires)
-	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(key))
-	parsed, err := url.Parse(targetURL)
-	if err != nil {
-		return "", err
-	}
-	date := now.UTC().Format("20060102")
-	amzDate := now.UTC().Format("20060102T150405Z")
-	scope := fmt.Sprintf("%s/%s/s3/aws4_request", date, region)
-	query := url.Values{}
-	query.Set("X-Amz-Algorithm", "AWS4-HMAC-SHA256")
-	query.Set("X-Amz-Credential", accessKey+"/"+scope)
-	query.Set("X-Amz-Date", amzDate)
-	query.Set("X-Amz-Expires", fmt.Sprintf("%d", expires))
-	query.Set("X-Amz-SignedHeaders", "host")
-	if sessionToken != "" {
-		query.Set("X-Amz-Security-Token", sessionToken)
-	}
-	for name, values := range response {
-		query[name] = values
-	}
-	// SigV4 要求空格编码为 %20，不能用表单编码的 +。
-	parsed.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
-
-	canonicalHeaders := fmt.Sprintf("host:%s\n", parsed.Host)
-	canonicalRequest := strings.Join([]string{
-		http.MethodGet,
-		parsed.EscapedPath(),
-		parsed.RawQuery,
-		canonicalHeaders,
-		"host",
-		"UNSIGNED-PAYLOAD",
-	}, "\n")
-	canonicalHash := sha256.Sum256([]byte(canonicalRequest))
-	stringToSign := strings.Join([]string{
-		"AWS4-HMAC-SHA256",
-		amzDate,
-		scope,
-		hex.EncodeToString(canonicalHash[:]),
-	}, "\n")
-	signature := hex.EncodeToString(hmacSha256(s3SigningKey(secretKey, date, region), stringToSign))
-	query.Set("X-Amz-Signature", signature)
-	parsed.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
-	return parsed.String(), nil
-}
-
-func buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
-	return buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey, nil, expires, now)
-}
-
-// buildOssPresignedGetURLWithResponse 生成 OSS 预签名链接；response-* 参数按 OSS 规则作为子资源参与签名。
-func buildOssPresignedGetURLWithResponse(endpoint, bucket, key, accessKey, secretKey string, response url.Values, expires int64, now time.Time) (string, error) {
-	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
-	bucket = strings.TrimSpace(bucket)
-	accessKey = strings.TrimSpace(accessKey)
-	secretKey = strings.TrimSpace(secretKey)
-	key = strings.TrimLeft(strings.TrimSpace(key), "/")
-	if endpoint == "" || bucket == "" || key == "" || accessKey == "" || secretKey == "" {
-		return "", inputerror.New(consts.CodeParamMissing, "storage.oss_sign_config_incomplete")
-	}
-	expiresAt := now.UTC().Unix() + normalizeAttachmentSignExpires(expires)
-	resource := fmt.Sprintf("/%s/%s", bucket, key)
-	if len(response) > 0 {
-		names := make([]string, 0, len(response))
-		for name := range response {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		parts := make([]string, 0, len(names))
-		for _, name := range names {
-			parts = append(parts, name+"="+response.Get(name))
-		}
-		resource += "?" + strings.Join(parts, "&")
-	}
-	stringToSign := strings.Join([]string{http.MethodGet, "", "", fmt.Sprintf("%d", expiresAt), resource}, "\n")
-	mac := hmac.New(sha1.New, []byte(secretKey))
-	mac.Write([]byte(stringToSign))
-
-	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(key))
-	parsed, err := url.Parse(targetURL)
-	if err != nil {
-		return "", err
-	}
-	query := url.Values{}
-	query.Set("OSSAccessKeyId", accessKey)
-	query.Set("Expires", fmt.Sprintf("%d", expiresAt))
-	query.Set("Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
-	for name, values := range response {
-		query[name] = values
-	}
-	// 与 OSS SDK 一致把空格编码为 %20，响应头参数里的空格才能按签名时的原值解码。
-	parsed.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
-	return parsed.String(), nil
-}
-
-func SignS3Request(req *http.Request, body []byte, region, accessKey, secretKey string, now time.Time) {
-	SignS3RequestWithToken(req, body, region, accessKey, secretKey, "", now)
-}
-
-func SignS3RequestWithToken(req *http.Request, body []byte, region, accessKey, secretKey, sessionToken string, now time.Time) {
-	payloadHashBytes := sha256.Sum256(body)
-	signS3RequestWithPayloadHash(req, hex.EncodeToString(payloadHashBytes[:]), region, accessKey, secretKey, sessionToken, now)
-}
-
-func signS3RequestWithPayloadHash(req *http.Request, payloadHash, region, accessKey, secretKey, sessionToken string, now time.Time) {
-	// 签名时间必须是 UTC，系统时区不是 UTC 时调用方传入的本地时间也在这里统一转换。
-	now = now.UTC()
-	amzDate := now.Format("20060102T150405Z")
-	date := now.Format("20060102")
-	req.Header.Set("X-Amz-Date", amzDate)
-	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
-	if strings.TrimSpace(sessionToken) != "" {
-		req.Header.Set("X-Amz-Security-Token", strings.TrimSpace(sessionToken))
-	}
-
-	canonicalHeaderParts := []string{
-		fmt.Sprintf("host:%s", req.URL.Host),
-		fmt.Sprintf("x-amz-content-sha256:%s", payloadHash),
-		fmt.Sprintf("x-amz-date:%s", amzDate),
-	}
-	signedHeaderParts := []string{"host", "x-amz-content-sha256", "x-amz-date"}
-	if strings.TrimSpace(sessionToken) != "" {
-		canonicalHeaderParts = append(canonicalHeaderParts, "x-amz-security-token:"+strings.TrimSpace(sessionToken))
-		signedHeaderParts = append(signedHeaderParts, "x-amz-security-token")
-	}
-	canonicalHeaders := strings.Join(canonicalHeaderParts, "\n") + "\n"
-	signedHeaders := strings.Join(signedHeaderParts, ";")
-	canonicalRequest := strings.Join([]string{
-		req.Method,
-		req.URL.EscapedPath(),
-		s3CanonicalQuery(req.URL.RawQuery),
-		canonicalHeaders,
-		signedHeaders,
-		payloadHash,
-	}, "\n")
-	canonicalHash := sha256.Sum256([]byte(canonicalRequest))
-	scope := fmt.Sprintf("%s/%s/s3/aws4_request", date, region)
-	stringToSign := strings.Join([]string{
-		"AWS4-HMAC-SHA256",
-		amzDate,
-		scope,
-		hex.EncodeToString(canonicalHash[:]),
-	}, "\n")
-	signingKey := s3SigningKey(secretKey, date, region)
-	signature := hex.EncodeToString(hmacSha256(signingKey, stringToSign))
-	req.Header.Set("Authorization", fmt.Sprintf(
-		"AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		accessKey, scope, signedHeaders, signature,
-	))
-}
-
-func s3SigningKey(secretKey, date, region string) []byte {
-	kDate := hmacSha256([]byte("AWS4"+secretKey), date)
-	kRegion := hmacSha256(kDate, region)
-	kService := hmacSha256(kRegion, "s3")
-	return hmacSha256(kService, "aws4_request")
-}
-
-func hmacSha256(key []byte, data string) []byte {
-	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(data))
-	return mac.Sum(nil)
-}
-
-func SignOssRequest(req *http.Request, bucket, key, contentType, date, accessKey, secretKey string) {
-	resource := fmt.Sprintf("/%s/%s", bucket, key) + ossSignedSubresources(req.URL.Query())
-	stringToSign := strings.Join([]string{req.Method, "", contentType, date, resource}, "\n")
-	mac := hmac.New(sha1.New, []byte(secretKey))
-	mac.Write([]byte(stringToSign))
-	signature := base64.StdEncoding.EncodeToString(mac.Sum(nil))
-	req.Header.Set("Authorization", "OSS "+accessKey+":"+signature)
 }
 
 // attachmentDeleteQueueError 返回在业务队列里展示的简短原因（编码和参数），读出时按查看人的语言渲染。队列对租户可见，
@@ -1760,59 +1471,6 @@ func canonicalAttachmentPath(path string) (string, error) {
 		missingParts = append(missingParts, filepath.Base(currentPath))
 		currentPath = parentPath
 	}
-}
-
-func executeS3Delete(ctx context.Context, endpoint, bucket, region, key string, creds s3Credentials) error {
-	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(key))
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, targetURL, nil)
-	if err != nil {
-		return err
-	}
-	SignS3RequestWithToken(httpReq, nil, region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now().UTC())
-	client, err := AttachmentOutboundHTTPClient(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
-		return nil
-	}
-	return storageRejectedError("storage.object_delete_rejected", resp)
-}
-
-func executeOssDelete(ctx context.Context, endpoint, bucket, key, accessKey, secretKey string) error {
-	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(key))
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, targetURL, nil)
-	if err != nil {
-		return err
-	}
-	date := time.Now().UTC().Format(http.TimeFormat)
-	httpReq.Header.Set("Date", date)
-	SignOssRequest(httpReq, bucket, key, "", date, accessKey, secretKey)
-	client, err := AttachmentOutboundHTTPClient(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
-		return nil
-	}
-	return storageRejectedError("storage.object_delete_rejected", resp)
-}
-
-func ValidateRemoteDeleteTarget(endpoint, bucket, key string) error {
-	if strings.TrimSpace(endpoint) == "" || strings.TrimSpace(bucket) == "" || strings.TrimSpace(key) == "" {
-		return inputerror.New(consts.CodeParamMissing, "storage.object_delete_config_incomplete")
-	}
-	return nil
 }
 
 func uploadAllowedExtensionsStrict(ctx context.Context) ([]string, error) {

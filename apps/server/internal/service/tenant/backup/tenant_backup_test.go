@@ -25,13 +25,9 @@ func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(source)
-	if strings.Contains(text, "http.DefaultClient.Do(httpReq)") {
-		t.Fatal("tenant-configured backup endpoints must not use the default HTTP client")
-	}
-	// 上传经 tenantBackupObjectClient 取客户端，它默认就是受出站地址策略保护的客户端（只有测试会替换）。
-	if !strings.Contains(text, "var tenantBackupObjectClient = systemservice.AttachmentOutboundHTTPClient") ||
-		strings.Count(text, "tenantBackupObjectClient(ctx)") < 2 {
-		t.Fatal("both S3-compatible and OSS backup uploads must use the SSRF-safe client")
+	// 备份上传只经备份存放位置的 Put（对象存储 SDK，请求走受出站地址策略保护的客户端），自己不发 HTTP 请求。
+	if strings.Contains(text, "http.DefaultClient") || strings.Contains(text, "http.NewRequest") || !strings.Contains(text, "target.Put(ctx") {
+		t.Fatal("backup uploads must go through the storage target, which uses the SSRF-safe client")
 	}
 }
 

@@ -399,7 +399,7 @@ COMMENT ON COLUMN public.tenant_backup_record.finished_at IS '最终完成时间
 COMMENT ON COLUMN public.tenant_backup_record.type IS '类型: manual 平台人工备份/archive 删除前归档/data_export 租户自助数据导出';
 COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed/expired（expired 仅数据导出，文件已按保留期清理）';
 COMMENT ON COLUMN public.tenant_backup_record.expires_at IS '数据导出文件和下载资格的到期时间；仅 data_export 有值';
-COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss，非 local 时与 storage_config_id 对应的存储配置一致';
+COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss/cos/us3，非 local 时与 storage_config_id 对应的存储配置一致';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
 COMMENT ON COLUMN public.tenant_backup_record.storage_config_id IS '文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套';
 COMMENT ON COLUMN public.tenant_backup_record.language IS '发起数据导出的人的界面语言（zh-CN、en-US），导出包里的说明文件按这个语言生成；备份和归档用默认语言';
@@ -677,7 +677,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.open_api_access_locator TO vogo_a
 CREATE TABLE public.sys_storage_config (
 id bigint PRIMARY KEY,
 name varchar(64) NOT NULL,
-driver varchar(16) NOT NULL CHECK(driver IN ('local','s3','minio','oss')),
+driver varchar(16) NOT NULL CHECK(driver IN ('local','s3','minio','oss','cos','us3')),
 local_path varchar(255) NOT NULL DEFAULT '',
 endpoint varchar(255) NOT NULL DEFAULT '',
 bucket varchar(128) NOT NULL DEFAULT '',
@@ -694,7 +694,8 @@ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL D
 );
 CREATE UNIQUE INDEX uk_sys_storage_config_default ON public.sys_storage_config (is_default) WHERE is_default;
 COMMENT ON TABLE public.sys_storage_config IS '平台附件存储配置；新上传使用默认配置，已使用的配置只能停用不能删除';
-COMMENT ON COLUMN public.sys_storage_config.access_key IS 'AccessKey ID；S3 / MinIO 为空时使用环境变量或云上角色凭据';
+COMMENT ON COLUMN public.sys_storage_config.driver IS 'local 本地目录；s3、minio、cos（腾讯云 COS）、us3（UCloud US3）走 S3 协议，oss（阿里云 OSS）走 OSS 协议';
+COMMENT ON COLUMN public.sys_storage_config.access_key IS 'AccessKey ID；S3 / MinIO 为空时使用环境变量或云上角色凭据，OSS、COS、US3 必填';
 COMMENT ON COLUMN public.sys_storage_config.secret_cipher IS '加密后的 SecretKey，接口不回传';
 COMMENT ON COLUMN public.sys_storage_config.in_use IS '已有附件使用该配置，之后只能停用';
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_config TO vogo_app;

@@ -3,9 +3,7 @@ package recycle
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -111,43 +109,11 @@ func verifyDeletedAttachmentObject(ctx context.Context, tenantID string, proof d
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	if err := systemservice.ValidateRemoteDeleteTarget(locator.Endpoint, locator.Bucket, locator.Path); err != nil {
-		return err
-	}
-	target := fmt.Sprintf("%s/%s/%s", strings.TrimRight(locator.Endpoint, "/"), locator.Bucket, systemservice.EscapeObjectKey(locator.Path))
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, target, nil)
+	size, err := systemservice.AttachmentObjectSize(ctx, locator)
 	if err != nil {
 		return err
 	}
-	switch locator.Driver {
-	case "s3", "minio":
-		creds, err := systemservice.ResolveStorageCredentials(ctx, locator)
-		if err != nil {
-			return err
-		}
-		systemservice.SignS3RequestWithToken(req, nil, locator.Region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now())
-	case "oss":
-		creds, err := systemservice.ResolveStorageCredentials(ctx, locator)
-		if err != nil {
-			return err
-		}
-		key, secret := creds.AccessKey, creds.SecretKey
-		date := time.Now().UTC().Format(http.TimeFormat)
-		req.Header.Set("Date", date)
-		systemservice.SignOssRequest(req, locator.Bucket, locator.Path, "", date, key, secret)
-	default:
-		return fmt.Errorf("unsupported storage driver")
-	}
-	client, err := systemservice.AttachmentOutboundHTTPClient(ctx)
-	if err != nil {
-		return err
-	}
-	response, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK || response.ContentLength != proof.size {
+	if size != proof.size {
 		return fmt.Errorf("attachment object unavailable")
 	}
 	return nil

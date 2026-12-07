@@ -92,6 +92,5 @@ func removeTenantDataExportFiles(ctx context.Context, row tenantDataExportRecord
 	if err != nil {
 		return err
 	}
-	return systemservice.DeletePrivateObject(ctx, target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, row.ObjectKey,
-		target.Region, target.AccessKey, target.SecretKey)
+	return target.Delete(ctx, row.ObjectKey)
 }

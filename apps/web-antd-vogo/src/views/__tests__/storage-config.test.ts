@@ -137,6 +137,36 @@ describe('storage config', () => {
     expect(api.default).toHaveBeenCalledWith('2');
   });
 
+  // 腾讯云 COS 显示厂商名和填写提示（地域地址不带桶名、带 APPID 的桶名），而且必须填 Region，不能用默认的 us-east-1。
+  it('guides COS settings and requires its region', async () => {
+    const cos = {
+      ...s3,
+      bucket: 'files-1250000000',
+      driver: 'cos',
+      endpoint: 'https://cos.ap-guangzhou.myqcloud.com',
+      id: '3',
+      inUse: false,
+      region: '',
+    };
+    api.list.mockResolvedValue({ items: [local, cos] });
+    await mountPage();
+    expect(document.querySelector('.ant-table-tbody')?.textContent).toContain(
+      'system.texts.storageDriverCos',
+    );
+    rowButtons(1)
+      .find((item) => item.text === 'system.texts.edit')!
+      .button.click();
+    await flush();
+    const modal = document.querySelector('.ant-modal-body')!;
+    expect(modal.textContent).toContain('system.texts.cosEndpointHint');
+    expect(modal.textContent).toContain('system.texts.cosBucketHint');
+    expect(modal.querySelector('input[placeholder="ap-guangzhou"]')).not.toBeNull();
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button')].at(-1)!.click();
+    await flush();
+    expect(api.edit).not.toHaveBeenCalled();
+    expect(modal.textContent).toContain('system.texts.enterARegion');
+  });
+
   it('keeps the saved secret when editing without a new one', async () => {
     api.list.mockResolvedValue({ items: [local, s3] });
     api.edit.mockResolvedValue({ id: '2' });

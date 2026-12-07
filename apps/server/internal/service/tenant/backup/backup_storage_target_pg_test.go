@@ -60,12 +60,12 @@ func useBackupStorageTestConfig(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	previousAdapter, previousClient := g.Cfg().GetAdapter(), tenantBackupObjectClient
+	previousAdapter, previousClient := g.Cfg().GetAdapter(), systemservice.ObjectStorageHTTPClient
 	g.Cfg().SetAdapter(adapter)
-	tenantBackupObjectClient = func(context.Context) (*http.Client, error) { return &http.Client{}, nil }
+	systemservice.ObjectStorageHTTPClient = func(context.Context) (*http.Client, error) { return &http.Client{}, nil }
 	t.Cleanup(func() {
 		g.Cfg().SetAdapter(previousAdapter)
-		tenantBackupObjectClient = previousClient
+		systemservice.ObjectStorageHTTPClient = previousClient
 	})
 	return root
 }

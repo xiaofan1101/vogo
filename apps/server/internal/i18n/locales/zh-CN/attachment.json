@@ -30,7 +30,6 @@
   "attachment.local_path_outside_tenant": "本地附件路径超出租户存储目录",
   "attachment.local_path_required": "本地附件路径不能为空",
   "attachment.local_path_resolve_failed": "解析本地附件路径失败：{error}",
-  "attachment.local_requires_token": "本地附件必须使用服务端短期下载凭证",
   "attachment.local_root_resolve_failed": "解析本地附件存储目录失败：{error}",
   "attachment.local_save_failed": "保存本地附件失败：{error}",
   "attachment.locator_corrupted": "附件存储定位快照损坏",

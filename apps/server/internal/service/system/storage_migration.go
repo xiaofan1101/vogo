@@ -482,7 +482,7 @@ func relocateAttachment(ctx context.Context, tenantId string, sourceId int64, ta
 		},
 	}
 	object, locator, err := driver.Plan(ctx, tenantId, row.Id, source)
-	if errors.Is(err, errObjectExceedsSinglePut) {
+	if isObjectExceedsSinglePut(err) {
 		return storageMigrationSourceError{err: err}
 	}
 	if err != nil {

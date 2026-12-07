@@ -32,6 +32,7 @@ import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 import { joinList } from '#/utils/list-text';
 
+import { storageDriverLabel } from '../storage-config/storage-drivers';
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
 import { renamedFileName, splitFileName } from './attachment-rename';
 import { needsChunkedUpload } from './chunked-upload';
@@ -397,7 +398,9 @@ useFieldAccess('system:attachment');
           <a-select
             v-model:value="searchForm.driver"
             allow-clear
-            :options="ATTACHMENT_DRIVERS.map((value) => ({ label: value.toUpperCase(), value }))"
+            :options="
+              ATTACHMENT_DRIVERS.map((value) => ({ label: storageDriverLabel(value), value }))
+            "
             :placeholder="$t('system.texts.selectAStorageMethod')"
             style="width: 140px"
           />

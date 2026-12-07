@@ -108,7 +108,7 @@ func (s *sAttachment) StartChunkUpload(ctx context.Context, input model.Attachme
 	}
 	attachmentId := utility.GenID()
 	// Plan 按当前配置检查大小上限和后缀，并定下合并后文件的路径。
-	_, locator, err := driver.Plan(ctx, tenantId, attachmentId, attachmentUploadSource{name: name, size: input.Size})
+	_, locator, err := driver.Plan(ctx, tenantId, attachmentId, attachmentUploadSource{name: name, size: input.Size, multipart: true})
 	if err != nil {
 		return nil, err
 	}
@@ -333,24 +333,28 @@ func (s *sAttachment) storeChunk(ctx context.Context, row entity.SysAttachmentCh
 			return storedChunk{}, err
 		}
 	}
-	client, err := s.multipartClient(ctx, locator)
+	store, err := s.objectStore(ctx, locator)
 	if err != nil {
 		return storedChunk{}, err
 	}
-	etag, err := client.UploadPart(ctx, uploadID, index+1, chunk.file, chunk.size, chunk.sha256)
-	return storedChunk{etag: etag, discard: func() {}}, err
+	// 从片头开始读（核对哈希时已读到末尾）；分片编号从 1 开始。
+	etag, err := store.UploadPart(ctx, locator.Path, uploadID, index+1, io.NewSectionReader(chunk.file, 0, chunk.size), chunk.size)
+	if err != nil {
+		return storedChunk{}, objectStorageError("storage.multipart_part_rejected", err)
+	}
+	return storedChunk{etag: etag, discard: func() {}}, nil
 }
 
 // startRemoteChunkUpload 收到第 0 片时按识别出的类型在对象存储开始分片上传。开始请求在事务外发出，
 // 再以「还没有 UploadId」为条件登记；两个请求同时开始时，晚登记的一方放弃自己开始的上传，改用已登记的那个。
 func (s *sAttachment) startRemoteChunkUpload(ctx context.Context, row entity.SysAttachmentChunkUpload, locator AttachmentObjectLocator, mimeType string) (string, error) {
-	client, err := s.multipartClient(ctx, locator)
+	store, err := s.objectStore(ctx, locator)
 	if err != nil {
 		return "", err
 	}
-	uploadID, err := client.Create(ctx, attachmentServedContentType(mimeType))
+	uploadID, err := store.CreateMultipart(ctx, locator.Path, attachmentServedContentType(mimeType))
 	if err != nil {
-		return "", err
+		return "", objectStorageError("storage.multipart_create_rejected", err)
 	}
 	var stored string
 	err = withAttachmentTenantTransaction(ctx, row.TenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
@@ -374,7 +378,7 @@ func (s *sAttachment) startRemoteChunkUpload(ctx context.Context, row entity.Sys
 		return nil
 	})
 	if err != nil || stored != uploadID {
-		if abortErr := client.Abort(ctx, uploadID); abortErr != nil {
+		if abortErr := store.AbortMultipart(ctx, locator.Path, uploadID); abortErr != nil {
 			g.Log().Warningf(ctx, "放弃多余的对象存储分片上传失败 error=%s", safelog.DiagnosticError(abortErr))
 		}
 	}
@@ -539,12 +543,12 @@ func (s *sAttachment) discardChunkUploadStorage(ctx context.Context, row entity.
 			return inputerror.Wrap(err, "attachment.local_delete_failed")
 		}
 	} else if row.RemoteUploadId != "" {
-		client, err := s.multipartClient(ctx, locator)
+		store, err := s.objectStore(ctx, locator)
 		if err != nil {
 			return err
 		}
-		if err := client.Abort(ctx, row.RemoteUploadId); err != nil {
-			return err
+		if err := store.AbortMultipart(ctx, locator.Path, row.RemoteUploadId); err != nil {
+			return objectStorageError("storage.multipart_abort_rejected", err)
 		}
 	}
 	if row.QueueId == 0 {
@@ -675,14 +679,6 @@ func chunkUploadLocator(row entity.SysAttachmentChunkUpload) (AttachmentObjectLo
 		return AttachmentObjectLocator{}, err
 	}
 	return locator, nil
-}
-
-// multipartClient 返回对象存储分片上传的客户端；测试可替换成连本机模拟服务的客户端。
-func (s *sAttachment) multipartClient(ctx context.Context, locator AttachmentObjectLocator) (objectMultipartClient, error) {
-	if s.newMultipartClient != nil {
-		return s.newMultipartClient(ctx, locator)
-	}
-	return newObjectMultipartClient(ctx, locator)
 }
 
 // localChunkDir 返回续传记录的本地分片目录：存储根目录/<租户>/.chunks/<续传记录 ID>。

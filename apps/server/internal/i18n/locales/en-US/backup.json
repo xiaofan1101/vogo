@@ -121,8 +121,6 @@
   "backup.status_too_long": "The backup status cannot exceed 16 characters.",
   "backup.storage_incomplete_download": "The backup object storage configuration is incomplete, so a download URL cannot be generated.",
   "backup.storage_not_object": "The backup storage location is not object storage.",
-  "backup.storage_oss_incomplete": "The OSS configuration of the backup location is incomplete. Endpoint, Bucket, AccessKey, and SecretKey are required.",
-  "backup.storage_s3_incomplete": "The object storage configuration of the backup location is incomplete. Endpoint, Bucket, AccessKey, and SecretKey are required.",
   "backup.target_tenant_exists": "The target tenant already exists.",
   "backup.tenant_domain_taken": "The tenant's original domain is now used by another tenant. Change that tenant's domain first, or restore as a new tenant.",
   "backup.tenant_metadata_missing": "The backup has no tenant metadata.",

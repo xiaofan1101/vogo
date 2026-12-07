@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
@@ -125,6 +126,53 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 	})
 }
 
+// 腾讯云 COS、阿里云 OSS 必须填 Region（SDK 签名要用存储桶所在地域，不能用默认的 us-east-1）和 AccessKey、SecretKey；
+// UCloud US3 必须填 AccessKey、SecretKey，Region 不填时用默认值。两种存储都按填写的内容保存。
+func TestStorageConfigCloudVendorRulesPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		cos := model.StorageConfigEditInput{Name: "腾讯云", Driver: "cos", Endpoint: "https://cos.ap-guangzhou.myqcloud.com",
+			Bucket: "files-1250000000", Region: "ap-guangzhou", AccessKey: "AK", SecretKey: "SK", Status: 1}
+		us3 := model.StorageConfigEditInput{Name: "UCloud", Driver: "us3", Endpoint: "https://s3-cn-bj.ufileos.com",
+			Bucket: "files", AccessKey: "AK", SecretKey: "SK", Status: 1}
+		noRegion, noCOSKeys, noUS3Keys := cos, cos, us3
+		noRegion.Region = ""
+		ossNoRegion := model.StorageConfigEditInput{Name: "阿里云", Driver: "oss", Endpoint: "https://oss-cn-hangzhou.aliyuncs.com",
+			Bucket: "files", AccessKey: "AK", SecretKey: "SK", Status: 1}
+		noCOSKeys.SecretKey = ""
+		noUS3Keys.AccessKey = ""
+		for _, test := range []struct {
+			input model.StorageConfigEditInput
+			key   string
+		}{
+			{noRegion, "storage.region_required"},
+			{ossNoRegion, "storage.region_required"},
+			{noCOSKeys, "storage.keys_required"},
+			{noUS3Keys, "storage.keys_required"},
+		} {
+			_, err := StorageConfig().Edit(ctx, test.input)
+			if message, ok := inputerror.Message(err); !ok || message.Key != test.key {
+				t.Fatalf("%s %+v must be rejected with %s, got %v", test.input.Driver, test.input, test.key, err)
+			}
+		}
+		for _, input := range []model.StorageConfigEditInput{cos, us3} {
+			id, err := StorageConfig().Edit(ctx, input)
+			if err != nil {
+				t.Fatalf("%s must be saved, got %v", input.Driver, err)
+			}
+			list, err := StorageConfig().List(ctx)
+			if err != nil {
+				return err
+			}
+			item, ok := storageItem(list, id)
+			wantRegion := map[string]string{"cos": "ap-guangzhou", "us3": defaultStorageRegion}[input.Driver]
+			if !ok || item.Driver != input.Driver || item.Region != wantRegion || !item.HasSecret {
+				t.Fatalf("%s saved as %+v", input.Driver, item)
+			}
+		}
+		return nil
+	})
+}
+
 func TestStorageConfigConnectivityForLocalDirectoryPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		rel, root := newUploadTestDir(t)
@@ -186,7 +234,7 @@ func TestAttachmentsUseTheirRecordedStorageConfigPostgres(t *testing.T) {
 			t.Fatalf("local upload must be planned inside its storage config, got %+v %+v", locator, object)
 		}
 
-		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "OSS", Driver: "oss", Endpoint: "https://oss.example.com", Bucket: "files", AccessKey: "OSS-AK", SecretKey: "OSS-SK", Status: 1})
+		id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "OSS", Driver: "oss", Endpoint: "https://oss.example.com", Bucket: "files", Region: "cn-hangzhou", AccessKey: "OSS-AK", SecretKey: "OSS-SK", Status: 1})
 		if err != nil {
 			return err
 		}

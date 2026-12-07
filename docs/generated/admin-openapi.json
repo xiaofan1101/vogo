@@ -21305,7 +21305,9 @@
               "local",
               "s3",
               "minio",
-              "oss"
+              "oss",
+              "cos",
+              "us3"
             ],
             "type": "string"
           },

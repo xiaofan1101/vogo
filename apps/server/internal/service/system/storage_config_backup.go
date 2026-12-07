@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	"vogo/internal/objectstore"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -30,7 +31,7 @@ type BackupStorageTarget struct {
 }
 
 // backupObjectStorageDrivers 是能作为备份存放位置的存储类型；本地目录不用存储配置表示。
-var backupObjectStorageDrivers = []string{"s3", "minio", "oss"}
+var backupObjectStorageDrivers = objectstore.Drivers
 
 // probeBackupStorage 是选备份存放位置时的连通性测试（写入并删除一个探测文件）；测试替换。
 var probeBackupStorage = probeStorage

@@ -1,7 +1,7 @@
 import { requestClient } from '#/api/request';
 
 export namespace StorageConfigApi {
-  export type Driver = 'local' | 'minio' | 'oss' | 's3';
+  export type Driver = 'cos' | 'local' | 'minio' | 'oss' | 's3' | 'us3';
 
   /** 平台存储配置；不返回 SecretKey，hasSecret 表示是否已保存。 */
   export interface Item {

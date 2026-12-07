@@ -4,11 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -30,6 +27,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/objectstore"
 	"vogo/internal/operlog"
 	"vogo/internal/relations"
 	"vogo/internal/security/agentsecret"
@@ -414,8 +412,7 @@ func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransfe
 		if err != nil {
 			return model.TenantBackupDownloadOutput{}, err
 		}
-		signed, err := systemservice.PresignObjectDownloadURL(target.Driver, strings.TrimRight(target.Endpoint, "/"), target.Bucket, record.ObjectKey,
-			target.Region, target.AccessKey, target.SecretKey, fileName, tenantBackupDownloadURLSeconds, time.Now().UTC())
+		signed, err := target.PresignDownload(ctx, record.ObjectKey, fileName, tenantBackupDownloadURLSeconds)
 		if err != nil {
 			return model.TenantBackupDownloadOutput{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_incomplete_download")
 		}
@@ -542,21 +539,20 @@ func syncTenantBackupObject(ctx context.Context, tenantId, localPath string, sto
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
-	switch target.Driver {
-	case "s3", "minio":
-		return putTenantBackupS3Object(ctx, target, tenantId, localPath)
-	case "oss":
-		return putTenantBackupOssObject(ctx, target, tenantId, localPath)
-	default:
+	if !objectstore.IsDriver(target.Driver) {
 		return tenantBackupStorageResult{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_not_object")
 	}
+	return putTenantBackupObject(ctx, target, tenantId, localPath)
 }
 
-// tenantBackupObjectClient 返回上传备份对象用的 HTTP 客户端（受出站地址策略保护）；测试替换成能连本机假对象存储的客户端。
-var tenantBackupObjectClient = systemservice.AttachmentOutboundHTTPClient
-
-// tenantBackupMaxObjectPutBytes 是对象存储单次 PUT 的上限（S3、OSS 均为 5 GB）；更大的文件需要分片上传，目前不支持。
-const tenantBackupMaxObjectPutBytes int64 = 5 << 30
+// ensureBackupFitsSinglePut 确认备份文件不超过存储一次 PUT 能写入的上限（UCloud US3 为 1 GB，其余 5 GB）；
+// 备份用一次 PUT 上传，超过时在上传前给出明确原因，不等存储拒绝。
+func ensureBackupFitsSinglePut(driver string, size int64) error {
+	if limit := objectstore.MaxSinglePut(driver); size > limit {
+		return inputerror.New(consts.CodeParamInvalid, "storage.object_too_large", i18n.Params{"max": limit >> 30})
+	}
+	return nil
+}
 
 // openTenantBackupUpload 打开待上传的备份或导出文件，返回大小和内容类型；上传时以文件为请求体流式发送。
 func openTenantBackupUpload(localPath string) (*os.File, int64, string, error) {
@@ -569,10 +565,6 @@ func openTenantBackupUpload(localPath string) (*os.File, int64, string, error) {
 		_ = file.Close()
 		return nil, 0, "", err
 	}
-	if info.Size() > tenantBackupMaxObjectPutBytes {
-		_ = file.Close()
-		return nil, 0, "", fmt.Errorf("文件 %d 字节，超过对象存储单次上传上限 5 GB", info.Size())
-	}
 	contentType := "application/json"
 	if filepath.Ext(localPath) == ".zip" {
 		contentType = "application/zip"
@@ -580,98 +572,24 @@ func openTenantBackupUpload(localPath string) (*os.File, int64, string, error) {
 	return file, info.Size(), contentType, nil
 }
 
-// fileSHA256 流式计算文件摘要后回到文件开头，供 S3 签名使用。
-func fileSHA256(file *os.File) (string, error) {
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return "", err
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(hash.Sum(nil)), nil
-}
-
-func putTenantBackupS3Object(ctx context.Context, target systemservice.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
+// putTenantBackupObject 把备份或导出文件一次上传到备份存放位置（经对象存储 SDK），对象键按租户隔离。
+func putTenantBackupObject(ctx context.Context, target systemservice.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
 	body, size, contentType, err := openTenantBackupUpload(localPath)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
 	defer body.Close()
-	payloadHash, err := fileSHA256(body)
-	if err != nil {
+	if err := ensureBackupFitsSinglePut(target.Driver, size); err != nil {
 		return tenantBackupStorageResult{}, err
 	}
 	key, err := tenantBackupObjectKey(tenantId, localPath)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
-	endpoint, bucket, region := strings.TrimRight(target.Endpoint, "/"), target.Bucket, target.Region
-	accessKey, secretKey := target.AccessKey, target.SecretKey
-	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return tenantBackupStorageResult{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_s3_incomplete")
-	}
-	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, systemservice.EscapeObjectKey(key))
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
-	if err != nil {
+	if err := target.Put(ctx, key, body, size, contentType); err != nil {
 		return tenantBackupStorageResult{}, err
-	}
-	httpReq.ContentLength = size
-	httpReq.Header.Set("Content-Type", contentType)
-	systemservice.SignS3RequestWithPayloadSHA256(httpReq, payloadHash, region, accessKey, secretKey, time.Now().UTC())
-	client, err := tenantBackupObjectClient(ctx)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return tenantBackupStorageResult{}, fmt.Errorf("备份对象存储同步失败: %s", resp.Status)
 	}
 	return tenantBackupStorageResult{Driver: target.Driver, ObjectKey: key}, nil
-}
-
-func putTenantBackupOssObject(ctx context.Context, target systemservice.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
-	body, size, contentType, err := openTenantBackupUpload(localPath)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	defer body.Close()
-	key, err := tenantBackupObjectKey(tenantId, localPath)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	endpoint, bucket := strings.TrimRight(target.Endpoint, "/"), target.Bucket
-	accessKey, secretKey := target.AccessKey, target.SecretKey
-	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return tenantBackupStorageResult{}, inputerror.New(consts.CodeParamInvalid, "backup.storage_oss_incomplete")
-	}
-	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, systemservice.EscapeObjectKey(key))
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, body)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	httpReq.ContentLength = size
-	httpReq.Header.Set("Content-Type", contentType)
-	date := time.Now().UTC().Format(http.TimeFormat)
-	httpReq.Header.Set("Date", date)
-	systemservice.SignOssRequest(httpReq, bucket, key, contentType, date, accessKey, secretKey)
-	client, err := tenantBackupObjectClient(ctx)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return tenantBackupStorageResult{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return tenantBackupStorageResult{}, fmt.Errorf("备份 OSS 同步失败: %s", resp.Status)
-	}
-	return tenantBackupStorageResult{Driver: "oss", ObjectKey: key}, nil
 }
 
 func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantId, targetTenantId, targetName string) error {

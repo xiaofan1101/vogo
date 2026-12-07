@@ -5,7 +5,7 @@ import { ATTACHMENT_DRIVERS, uploadedRangeParams } from '../system/attachment/at
 
 describe('attachment filters', () => {
   it('offers every storage driver the platform supports', () => {
-    expect(ATTACHMENT_DRIVERS).toEqual(['local', 's3', 'minio', 'oss']);
+    expect(ATTACHMENT_DRIVERS).toEqual(['local', 's3', 'minio', 'oss', 'cos', 'us3']);
   });
 
   it('includes the whole last day of the upload range', () => {

@@ -18,11 +18,10 @@ import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 
 import StorageMigrations from './migrations.vue';
+import { STORAGE_DRIVERS, storageDriverGuide, storageDriverLabel } from './storage-drivers';
 import { canMigrateFrom, migrationTargets } from './storage-migration';
 
 defineOptions({ name: 'StorageConfigManagement' });
-
-const DRIVERS: StorageConfigApi.Driver[] = ['local', 's3', 'minio', 'oss'];
 
 const loading = ref(false);
 const items = ref<StorageConfigApi.Item[]>([]);
@@ -43,6 +42,7 @@ const columns = computed(() => [
 ]);
 
 const isLocal = computed(() => form.value.driver === 'local');
+const driverGuide = computed(() => storageDriverGuide(form.value.driver));
 // 已有附件或租户备份使用的配置不能修改存储位置，只能改名称、状态、凭据和公开域名。
 const locationLocked = computed(() => Boolean(editing.value?.inUse));
 
@@ -50,6 +50,9 @@ const rules = computed(() => ({
   bucket: [{ message: $t('system.texts.enterABucket'), required: !isLocal.value }],
   endpoint: [{ message: $t('system.texts.enterAnEndpoint'), required: !isLocal.value }],
   localPath: [{ message: $t('system.texts.enterALocalPath'), required: isLocal.value }],
+  region: [
+    { message: $t('system.texts.enterARegion'), required: driverGuide.value.regionRequired },
+  ],
   name: [{ message: $t('system.texts.enterAStorageConfigName'), required: true }],
 }));
 
@@ -148,7 +151,12 @@ function openEdit(item?: StorageConfigApi.Item) {
 }
 
 async function handleSave() {
-  await formRef.value?.validateFields();
+  // 校验未通过时表单已在对应字段下显示原因，不再保存。
+  try {
+    await formRef.value?.validateFields();
+  } catch {
+    return;
+  }
   saving.value = true;
   try {
     await editStorageConfigApi(form.value);
@@ -228,7 +236,9 @@ onMounted(loadData);
             <a-tag v-if="record.inUse">{{ $t('system.texts.storageInUse') }}</a-tag>
           </a-space>
         </template>
-        <template v-if="column.dataIndex === 'driver'">{{ record.driver.toUpperCase() }}</template>
+        <template v-if="column.dataIndex === 'driver'">
+          {{ storageDriverLabel(record.driver) }}
+        </template>
         <template v-if="column.key === 'location'">
           {{ location(record as StorageConfigApi.Item) }}
         </template>
@@ -346,7 +356,7 @@ onMounted(loadData);
           <a-select
             v-model:value="form.driver"
             :disabled="locationLocked"
-            :options="DRIVERS.map((value) => ({ label: value.toUpperCase(), value }))"
+            :options="STORAGE_DRIVERS.map((value) => ({ label: storageDriverLabel(value), value }))"
           />
         </a-form-item>
         <a-form-item
@@ -362,21 +372,21 @@ onMounted(loadData);
           />
         </a-form-item>
         <template v-else>
-          <a-form-item label="Endpoint" name="endpoint">
+          <a-form-item :extra="driverGuide.endpointHint" label="Endpoint" name="endpoint">
             <a-input
               v-model:value="form.endpoint"
               :disabled="locationLocked"
-              placeholder="https://"
+              :placeholder="driverGuide.endpointPlaceholder"
             />
           </a-form-item>
-          <a-form-item label="Bucket" name="bucket">
+          <a-form-item :extra="driverGuide.bucketHint" label="Bucket" name="bucket">
             <a-input v-model:value="form.bucket" :disabled="locationLocked" />
           </a-form-item>
-          <a-form-item v-if="form.driver !== 'oss'" label="Region" name="region">
+          <a-form-item :extra="driverGuide.regionHint" label="Region" name="region">
             <a-input
               v-model:value="form.region"
               :disabled="locationLocked"
-              placeholder="us-east-1"
+              :placeholder="driverGuide.regionPlaceholder"
             />
           </a-form-item>
           <a-form-item :label="$t('system.texts.publicAccessDomain')" name="publicBaseUrl">

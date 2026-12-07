@@ -5,13 +5,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -32,6 +30,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/objectstore"
 	"vogo/internal/testutil/uploadtest"
 )
 
@@ -184,7 +183,6 @@ func TestAttachmentObjectLocatorSnapshotSurvivesConfigurationChanges(t *testing.
 }
 
 func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *testing.T) {
-	now := time.Date(2026, 8, 30, 10, 0, 0, 0, time.UTC)
 	uploadTimeLocator := AttachmentObjectLocator{
 		Version:       attachmentLocatorVersion,
 		Driver:        "s3",
@@ -198,13 +196,8 @@ func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *t
 	currentLocator.Endpoint = "https://new-objects.example"
 	currentLocator.Bucket = "new-bucket"
 
-	signedURL, err := buildAttachmentPresignedURLFromLocator(
-		uploadTimeLocator,
-		s3Credentials{AccessKey: "AK", SecretKey: "SK"},
-		nil,
-		300,
-		now,
-	)
+	signedURL, err := presignAttachmentTarget(context.Background(), attachmentSignTarget{ID: 1, Name: "invoice.pdf", Driver: "s3", Locator: uploadTimeLocator},
+		storageCredentials{AccessKey: "AK", SecretKey: "SK"}, 300)
 	if err != nil {
 		t.Fatalf("sign historical attachment: %v", err)
 	}
@@ -212,10 +205,12 @@ func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *t
 	if err != nil {
 		t.Fatalf("parse signed URL: %v", err)
 	}
-	if parsed.Host != "old-objects.example" || parsed.EscapedPath() != "/old-bucket/tenant-a/20260830/invoice.pdf" {
+	// AWS S3 SDK 把桶名写在域名前面。
+	if parsed.Host != "old-bucket.old-objects.example" || parsed.EscapedPath() != "/tenant-a/20260830/invoice.pdf" ||
+		!strings.Contains(parsed.Query().Get("X-Amz-Credential"), "/ap-southeast-1/s3/") {
 		t.Fatalf("signed URL did not use upload-time locator: %s", signedURL)
 	}
-	if strings.Contains(signedURL, currentLocator.Endpoint) || strings.Contains(signedURL, "/"+currentLocator.Bucket+"/") {
+	if strings.Contains(signedURL, "new-objects.example") || strings.Contains(signedURL, currentLocator.Bucket) {
 		t.Fatalf("signed URL unexpectedly used current storage configuration: %s", signedURL)
 	}
 }
@@ -239,15 +234,16 @@ func TestStageMultipartUploadHasBoundedMemoryAndCleansTemporaryFiles(t *testing.
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			staged, payloadHash, cleanup, err := stageMultipartUpload(header)
+			staged, cleanup, err := stageMultipartUpload(header)
 			if err != nil {
 				errorsCh <- err
 				return
 			}
 			path := staged.Name()
-			if payloadHash != hex.EncodeToString(wantHash[:]) {
+			stagedHash := sha256.New()
+			if _, err := io.Copy(stagedHash, staged); err != nil || !bytes.Equal(stagedHash.Sum(nil), wantHash[:]) {
 				cleanup()
-				errorsCh <- errors.New("staged payload hash mismatch")
+				errorsCh <- errors.New("staged payload mismatch")
 				return
 			}
 			info, err := staged.Stat()
@@ -497,28 +493,16 @@ func TestValidateAttachmentTenantSegment(t *testing.T) {
 	}
 }
 
+// 删除对象存储里的文件前先核对定位快照完整（地址、桶、凭据引用）且对象键属于当前租户，缺了就拒绝，不发请求。
 func TestRemoteDeleteValidationRejectsMissingConfiguration(t *testing.T) {
-	for _, test := range []struct {
-		endpoint string
-		bucket   string
-		key      string
-	}{
-		{endpoint: "", bucket: "bucket", key: "tenant/a.txt"},
-		{endpoint: "https://objects.example", bucket: "", key: "tenant/a.txt"},
-		{endpoint: "https://objects.example", bucket: "bucket", key: ""},
-	} {
-		if err := ValidateRemoteDeleteTarget(test.endpoint, test.bucket, test.key); err == nil {
-			t.Fatalf("missing remote delete configuration was accepted: %+v", test)
+	complete := AttachmentObjectLocator{Version: attachmentLocatorVersion, Driver: "s3", Endpoint: "https://objects.example", Bucket: "bucket", CredentialRef: "credential", Path: "tenant_a/a.txt"}
+	noEndpoint, noBucket, noKey := complete, complete, complete
+	noEndpoint.Endpoint, noBucket.Bucket, noKey.Path = "", "", ""
+	for _, locator := range []AttachmentObjectLocator{noEndpoint, noBucket, noKey} {
+		if err := deleteAttachmentObjectByLocatorOutsideTransaction(context.Background(), "tenant_a", locator); err == nil {
+			t.Fatalf("missing remote delete configuration was accepted: %+v", locator)
 		}
 	}
-	if err := ValidateRemoteDeleteTarget("https://objects.example", "bucket", "tenant/a.txt"); err != nil {
-		t.Fatalf("valid remote delete configuration was rejected: %v", err)
-	}
-}
-
-// storageRejectedResponse 模拟存储服务返回的失败响应。
-func storageRejectedResponse(status int, body string) *http.Response {
-	return &http.Response{StatusCode: status, Status: http.StatusText(status), Body: io.NopCloser(strings.NewReader(body))}
 }
 
 // 业务队列对租户可见，只保存简短原因（编码和参数）；存储服务的原始响应（AccessKeyId、桶地址）和本地路径只写服务端日志。
@@ -529,9 +513,9 @@ func TestAttachmentDeleteQueueErrorHidesStorageDetails(t *testing.T) {
 		err    error
 		zh, en string
 	}{
-		{storageRejectedError("storage.object_delete_rejected", storageRejectedResponse(403, "<Error><AWSAccessKeyId>AKIAEXAMPLE</AWSAccessKeyId><BucketName>platform-bucket</BucketName></Error>")),
+		{objectStorageError("storage.object_delete_rejected", &objectstore.ServiceError{Status: 403, Code: "AccessDenied", Message: "AWSAccessKeyId AKIAEXAMPLE has no access to platform-bucket"}),
 			"存储服务拒绝删除（HTTP 403），详情见服务端日志", "The storage service rejected the deletion (HTTP 403). See the server log for details."},
-		{storageRejectedError("storage.object_delete_rejected", storageRejectedResponse(503, "<OSSAccessKeyId>LTAIEXAMPLE</OSSAccessKeyId>")),
+		{objectStorageError("storage.object_delete_rejected", &objectstore.ServiceError{Status: 503, Code: "ServiceUnavailable", Message: "OSSAccessKeyId LTAIEXAMPLE"}),
 			"存储服务拒绝删除（HTTP 503），详情见服务端日志", "The storage service rejected the deletion (HTTP 503). See the server log for details."},
 		{inputerror.Wrap(errors.New("remove /srv/vogo/storage/tenant/a.bin: permission denied"), "attachment.local_delete_failed"),
 			"本地文件删除失败，详情见服务端日志", "Could not delete the local file. See the server log for details."},
@@ -556,57 +540,6 @@ func TestObjectStoragePublicURL(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(ObjectStoragePublicURL("https://cdn.example.com/files/", "tenant/a.txt"), "https://cdn.example.com/files/tenant/a.txt")
 		t.Assert(ObjectStoragePublicURL("", "tenant/a.txt"), "tenant/a.txt")
-	})
-}
-
-func TestBuildS3PresignedGetURL(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		now := time.Date(2026, 5, 17, 10, 0, 0, 0, time.UTC)
-		rawURL, err := buildS3PresignedGetURL(
-			"https://s3.example.com",
-			"bucket",
-			"tenant-a/invoice 1.pdf",
-			"us-east-1",
-			"AK",
-			"SK",
-			600,
-			now,
-		)
-		t.AssertNil(err)
-
-		parsed, err := url.Parse(rawURL)
-		t.AssertNil(err)
-		t.Assert(parsed.Scheme, "https")
-		t.Assert(parsed.Host, "s3.example.com")
-		t.Assert(parsed.EscapedPath(), "/bucket/tenant-a/invoice%201.pdf")
-		t.Assert(parsed.Query().Get("X-Amz-Algorithm"), "AWS4-HMAC-SHA256")
-		t.Assert(parsed.Query().Get("X-Amz-Expires"), "600")
-		t.AssertNE(parsed.Query().Get("X-Amz-Signature"), "")
-	})
-}
-
-func TestBuildOssPresignedGetURL(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		now := time.Date(2026, 5, 17, 10, 0, 0, 0, time.UTC)
-		rawURL, err := buildOssPresignedGetURL(
-			"https://oss-cn.example.com",
-			"bucket",
-			"tenant-a/invoice 1.pdf",
-			"AK",
-			"SK",
-			600,
-			now,
-		)
-		t.AssertNil(err)
-
-		parsed, err := url.Parse(rawURL)
-		t.AssertNil(err)
-		t.Assert(parsed.Scheme, "https")
-		t.Assert(parsed.Host, "oss-cn.example.com")
-		t.Assert(parsed.EscapedPath(), "/bucket/tenant-a/invoice%201.pdf")
-		t.Assert(parsed.Query().Get("OSSAccessKeyId"), "AK")
-		t.Assert(parsed.Query().Get("Expires"), "1779012600")
-		t.AssertNE(parsed.Query().Get("Signature"), "")
 	})
 }
 
@@ -709,27 +642,9 @@ func TestAttachmentSignURLRejectsSameTenantRecordOutsideDataScope(t *testing.T) 
 	}
 }
 
-func TestOssPresignedURLEncodesSpacesLikeTheOssSDK(t *testing.T) {
-	response := url.Values{"response-content-disposition": {`attachment; filename="a b.txt"`}}
-	signed, err := buildOssPresignedGetURLWithResponse("https://oss.example.com", "bucket", "a b.txt", "AK", "SK", response, 300, time.Unix(1700000000, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsed, err := url.Parse(signed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(parsed.RawQuery, "+") {
-		t.Fatalf("spaces must be encoded as %%20 so OSS decodes the signed value unchanged: %s", parsed.RawQuery)
-	}
-	if parsed.Query().Get("response-content-disposition") != response.Get("response-content-disposition") {
-		t.Fatalf("response header lost in the signed URL: %s", parsed.RawQuery)
-	}
-}
-
 // 对象存储的对象键以租户 ID 开头；克隆恢复出来的租户会带着源租户的对象键，删除时不能删到源租户的对象。
 func TestObjectStorageDeleteRejectsAnotherTenantsKey(t *testing.T) {
-	for _, driver := range []string{"s3", "minio", "oss"} {
+	for _, driver := range []string{"s3", "minio", "oss", "cos", "us3"} {
 		for _, key := range []string{"tenant_a/20260101/1.pdf", "tenant_b/../tenant_a/20260101/1.pdf", "tenant_bb/20260101/1.pdf", "/tenant_b/20260101/1.pdf"} {
 			locator := AttachmentObjectLocator{Version: attachmentLocatorVersion, Driver: driver, Endpoint: "https://storage.invalid", Bucket: "bucket", CredentialRef: "credential", Path: key}
 			err := deleteAttachmentObjectByLocatorOutsideTransaction(context.Background(), "tenant_b", locator)

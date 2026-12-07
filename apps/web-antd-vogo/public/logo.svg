@@ -1,4 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vogo">
-  <rect width="64" height="64" rx="14" fill="#1d4ed8"/>
-  <path d="M17 18h8.5L32 37.5 38.5 18H47L36.5 46h-9z" fill="#fff"/>
+  <defs>
+    <!-- G 沿对角线硬切成两色：左上紫、右下青 -->
+    <linearGradient id="vogo-logo-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="0.5" stop-color="#7c3aed"/>
+      <stop offset="0.5" stop-color="#06b6d4"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <path d="M47.6 16.4A22 22 0 1 0 54 32H40" fill="none" stroke="url(#vogo-logo-g)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 24.5 29.5 41 36 28" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

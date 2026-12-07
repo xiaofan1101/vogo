@@ -280,6 +280,79 @@
     "noticesHint": "All administrators of a tenant get an inbox message when a platform target first sends that tenant's logs, and when its forwarding settings change or it is disabled or deleted. The message does not include the target address or account.",
     "noticesEmpty": "No tenants have been notified yet"
   },
+  "profiling": {
+    "serverTitle": "Performance Diagnostics",
+    "serverDescription": "Collect pprof profiles of Server instances on demand: CPU, heap, goroutines, mutex contention and blocking. Select several at once and they are bundled into one zip. Files are kept in the data directory for 7 days. View flame graphs and top functions here, or download them for go tool pprof. Agents are profiled under Agent Center → Performance Diagnostics.",
+    "collect": "Collect",
+    "collectTitle": {
+      "server": "Profile a Server instance",
+      "agent": "Profile an Agent"
+    },
+    "collectStarted": "Collection started. The list updates when it finishes.",
+    "collectNotice": {
+      "server": "Profiling adds a small overhead to the instance (usually under 5% for CPU profiles). Each instance collects one bundle at a time and queues the rest.",
+      "agent": "Profiling adds a small overhead to the Agent (usually under 5% for CPU profiles). Each Agent collects one bundle at a time and queues up to 5. Agents must be upgraded to a version that supports profiling."
+    },
+    "target": {
+      "server": "Server instance",
+      "agent": "Agent"
+    },
+    "targetPlaceholder": {
+      "server": "Select a Server instance",
+      "agent": "Select an Agent"
+    },
+    "noTargets": {
+      "server": "No Server instance holds a valid lease",
+      "agent": "This tenant has no task Agents yet"
+    },
+    "currentInstance": "current instance",
+    "offline": "offline",
+    "profileTypes": "Profile types",
+    "profileTypesHint": "Select several: CPU, mutex and block share one collection window, heap and goroutine snapshots are taken when it ends, and everything goes into one zip.",
+    "seconds": "Duration",
+    "secondsUnit": "s",
+    "secondsHint": "Shared by CPU, mutex and block, {min} to {max} seconds",
+    "window": "{seconds} s window",
+    "size": "Size",
+    "expiresAt": "Removed at",
+    "view": "View",
+    "deleteConfirm": "Delete this collection? A pending collection is withdrawn as well.",
+    "analysisTitle": "Profiles - {name}",
+    "total": "Total {value}",
+    "sampleTypeOption": "{type} ({unit})",
+    "emptyProfile": "No samples were recorded during the collection.",
+    "flameTab": "Flame graph",
+    "topTab": "Top functions",
+    "stacksTab": "Goroutine stacks",
+    "function": "Function",
+    "flat": "Flat",
+    "cum": "Cumulative",
+    "goroutineCount": "{count} goroutines",
+    "flameAll": "All",
+    "flameHint": "Hover over a frame to see its full name and share. Click a frame to zoom in and use the path above to zoom out.",
+    "flameTooltip": "{value}, {percent} of total",
+    "profileTypeLabels": {
+      "cpu": "CPU",
+      "heap": "Heap",
+      "goroutine": "Goroutines",
+      "mutex": "Mutex",
+      "block": "Block"
+    },
+    "profileHints": {
+      "cpu": "Which functions use CPU over a period",
+      "heap": "Live heap and cumulative allocations (after a garbage collection)",
+      "goroutine": "All goroutines grouped by stack, for leaks and stuck work",
+      "mutex": "Where lock waits concentrate over a period",
+      "block": "Where goroutines block longest (channels, locks, select) over a period"
+    },
+    "statuses": {
+      "pending": "Waiting",
+      "collecting": "Collecting",
+      "done": "Done",
+      "failed": "Failed",
+      "expired": "Timed out"
+    }
+  },
   "member": {
     "addGroup": "Add member group",
     "addMenu": "Add member menu",

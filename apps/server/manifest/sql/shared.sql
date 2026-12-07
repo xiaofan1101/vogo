@@ -2485,6 +2485,7 @@ VALUES
   (307, 'default', 300, 2, '0/300/', 'MonitorAlertRule', 'menu.seed.MonitorAlertRule', '/monitor/alert-rule', '#/views/monitor/alert-rule/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (308, 'default', 300, 2, '0/300/', 'MonitorAlertIncident', 'menu.seed.MonitorAlertIncident', '/monitor/alert-incident', '#/views/monitor/alert-incident/index.vue', 'lucide:triangle-alert', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (309, 'default', 300, 2, '0/300/', 'LogForward', 'menu.seed.LogForward', '/monitor/log-forward', '#/views/monitor/log-forward/index.vue', 'lucide:send', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (310, 'default', 300, 2, '0/300/', 'ServerProfiling', 'menu.seed.ServerProfiling', '/monitor/profiling', '#/views/monitor/profiling/index.vue', 'lucide:flame', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (400, 'default', 0, 1, '0/', 'Tenant', 'menu.seed.Tenant', '/tenant', '', 'lucide:building-2', 1, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (401, 'default', 400, 2, '0/400/', 'TenantPackage', 'menu.seed.TenantPackage', '/tenant/package', '#/views/tenant/package/index.vue', 'lucide:package', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (402, 'default', 400, 2, '0/400/', 'TenantList', 'menu.seed.TenantList', '/tenant/list', '#/views/tenant/list/index.vue', 'lucide:list', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2678,6 +2679,9 @@ VALUES
   (15032, 'default', 1503, 3, '0/1500/1503/', 'AgentCertificateAuthorityManage', 'menu.seed.AgentCertificateAuthorityManage', '', '', '', 3, 'agent-manager:ca:manage', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15033, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationPackage', 'menu.seed.AgentConfigurationPackage', '', '', '', 3, 'agent-manager:configuration:package', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15040, 'default', 1504, 3, '0/1500/1504/', 'AgentDiagnosticList', 'menu.seed.AgentDiagnosticList', '', '', '', 3, 'agent-manager:diagnostic:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (15041, 'default', 1504, 3, '0/1500/1504/', 'AgentProfilingList', 'menu.seed.AgentProfilingList', '', '', '', 3, 'agent-manager:profiling:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (15042, 'default', 1504, 3, '0/1500/1504/', 'AgentProfilingCollect', 'menu.seed.AgentProfilingCollect', '', '', '', 3, 'agent-manager:profiling:collect', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (15043, 'default', 1504, 3, '0/1500/1504/', 'AgentProfilingDelete', 'menu.seed.AgentProfilingDelete', '', '', '', 3, 'agent-manager:profiling:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2130, 'default', 213, 3, '0/200/213/', 'ExportTaskList', 'menu.seed.ExportTaskList', '', '', '', 3, 'system:export:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2131, 'default', 213, 3, '0/200/213/', 'ExportTaskCreate', 'menu.seed.ExportTaskCreate', '', '', '', 3, 'system:export:create', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2132, 'default', 213, 3, '0/200/213/', 'ExportTaskCancel', 'menu.seed.ExportTaskCancel', '', '', '', 3, 'system:export:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2708,6 +2712,9 @@ VALUES
   (3083, 'default', 308, 3, '0/300/308/', 'MonitorAlertSilence', 'menu.seed.MonitorAlertSilence', '', '', '', 3, 'monitor:alert:silence', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3090, 'default', 309, 3, '0/300/309/', 'LogForwardList', 'menu.seed.LogForwardList', '', '', '', 3, 'monitor:log-forward:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3091, 'default', 309, 3, '0/300/309/', 'LogForwardManage', 'menu.seed.LogForwardManage', '', '', '', 3, 'monitor:log-forward:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3100, 'default', 310, 3, '0/300/310/', 'ServerProfilingList', 'menu.seed.ServerProfilingList', '', '', '', 3, 'monitor:profiling:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3101, 'default', 310, 3, '0/300/310/', 'ServerProfilingCollect', 'menu.seed.ServerProfilingCollect', '', '', '', 3, 'monitor:profiling:collect', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3102, 'default', 310, 3, '0/300/310/', 'ServerProfilingDelete', 'menu.seed.ServerProfilingDelete', '', '', '', 3, 'monitor:profiling:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6050, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupList', 'menu.seed.TenantMemberGroupList', '', '', '', 3, 'member:group:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6051, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupAdd', 'menu.seed.TenantMemberGroupAdd', '', '', '', 3, 'member:group:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6052, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupEdit', 'menu.seed.TenantMemberGroupEdit', '', '', '', 3, 'member:group:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2980,16 +2987,19 @@ VALUES
   (18031, 'default', 1, 15031, NOW()),
   (18032, 'default', 1, 15032, NOW()),
   (18033, 'default', 1, 15033, NOW()),
-  (18040, 'default', 1, 15040, NOW());
+  (18040, 'default', 1, 15040, NOW()),
+  (18041, 'default', 1, 15041, NOW()),
+  (18042, 'default', 1, 15042, NOW()),
+  (18043, 'default', 1, 15043, NOW());
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 2000000, tenant_id, 1, id, NOW()
 FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
-    213, 214, 215, 305, 306, 307, 308, 309, 605, 606, 607, 608, 609, 704, 706,
+    213, 214, 215, 305, 306, 307, 308, 309, 310, 605, 606, 607, 608, 609, 704, 706,
     1601, 1603,
     2130, 2131, 2132, 2133, 2134, 2135, 2140, 2141, 2142, 2150, 2151, 2152, 2153,
-    3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083, 3090, 3091,
+    3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083, 3090, 3091, 3100, 3101, 3102,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
     6080, 6081, 6082, 6083, 6084, 6090, 6091,
     7040, 7041, 7042, 7043, 7044, 7060, 7061,

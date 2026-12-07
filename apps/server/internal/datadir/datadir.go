@@ -31,6 +31,8 @@ const (
 	LogForward = "log-forward"
 	// Tmp 是导出、打包等过程中的临时文件。
 	Tmp = "tmp"
+	// Diagnostics 是按需采集的性能剖析（pprof）文件和它们的说明，只是临时排查用，保留 7 天。
+	Diagnostics = "diagnostics"
 )
 
 const (

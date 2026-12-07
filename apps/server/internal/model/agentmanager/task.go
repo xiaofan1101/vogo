@@ -45,6 +45,25 @@ type TaskCommand struct {
 	Type      string `json:"type"`
 	AttemptId string `json:"attemptId,omitempty"`
 	Reason    string `json:"reason,omitempty"`
+	// ProfileTypes、Seconds 只用于采集剖析命令：要采的几种剖析和按时长采集的剖析共用的时长（只有快照类时为 0）。
+	ProfileTypes []string `json:"profileTypes,omitempty"`
+	Seconds      int      `json:"seconds,omitempty"`
+}
+
+// ProfileChunk 是 Agent 回传打包的剖析文件（zip）的一片，Data 是 base64；Id 是采集命令的编号（profile:<采集编号>）。
+type ProfileChunk struct {
+	Id   string `json:"id"`
+	Seq  int    `json:"seq"`
+	Data string `json:"data"`
+}
+
+// ProfileResult 是 Agent 报告的采集结果：completed 时带文件大小和 SHA-256，failed 时带原因。
+type ProfileResult struct {
+	Id     string `json:"id"`
+	Status string `json:"status"`
+	Size   int64  `json:"size,omitempty"`
+	Sha256 string `json:"sha256,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
 
 type TaskHeartbeatResponse struct{}

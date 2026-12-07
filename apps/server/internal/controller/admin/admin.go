@@ -74,6 +74,7 @@ var (
 	Online             = monitorController.Online
 	OperLog            = monitorController.OperLog
 	LogForward         = monitorController.LogForward
+	ServerProfiling    = monitorController.ServerProfiling
 	Post               = systemController.Post
 	Queue              = systemController.Queue
 	Role               = systemController.Role

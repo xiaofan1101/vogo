@@ -7,11 +7,11 @@ import "strings"
 // authCodePrefixes 是平台专属权限码前缀；platform: 下的所有权限码都只属于平台租户。
 var authCodePrefixes = []string{
 	"tenant:", "dev:", "platform:",
-	"system:menu:", "system:cron:", "system:storage-config:",
+	"system:menu:", "system:cron:", "system:storage-config:", "monitor:profiling:",
 }
 
 // paths 是平台专属页面；页面行本身没有权限码，按路由识别。
-var paths = []string{"/tenant", "/dev", "/system/menu", "/system/cron", "/system/storage-config"}
+var paths = []string{"/tenant", "/dev", "/system/menu", "/system/cron", "/system/storage-config", "/monitor/profiling"}
 
 // HasProtectedAuthCode 判断权限码是否属于平台专属前缀。
 func HasProtectedAuthCode(authCode string) bool {

@@ -56,6 +56,7 @@
   "MonitorAlertRule": "告警规则",
   "MonitorAlertIncident": "告警事件",
   "LogForward": "日志外发",
+  "ServerProfiling": "性能诊断",
   "TenantMemberGroup": "会员分组",
   "TenantMemberBalanceLog": "资金流水",
   "TenantMemberCheckin": "签到记录",

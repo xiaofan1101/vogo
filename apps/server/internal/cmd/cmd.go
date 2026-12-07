@@ -16,6 +16,7 @@ import (
 	"vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/datadir"
+	"vogo/internal/diagnostics"
 	"vogo/internal/middleware"
 	"vogo/internal/observability"
 	"vogo/internal/runmode"
@@ -294,6 +295,12 @@ var (
 							group.Bind(admin.AgentManager.CertificateAuthorityStatus)
 							group.Bind(admin.AgentManager.CertificateAuthorityDelete)
 							group.Bind(admin.AgentManager.DiagnosticList)
+							group.Bind(admin.AgentManager.ProfilingTargets)
+							group.Bind(admin.AgentManager.ProfilingList)
+							group.Bind(admin.AgentManager.ProfilingCollect)
+							group.Bind(admin.AgentManager.ProfilingAnalysis)
+							group.Bind(admin.AgentManager.ProfilingDownload)
+							group.Bind(admin.AgentManager.ProfilingDelete)
 							group.Bind(admin.AgentManager.ConnectionList)
 						})
 
@@ -472,6 +479,16 @@ var (
 							group.Bind(admin.LogForward.Resend)
 							group.Bind(admin.LogForward.Backlog)
 							group.Bind(admin.LogForward.Notices)
+						})
+						// 系统监控 → 性能诊断：按需采集 Server 实例的性能剖析，只有平台能用
+						group.Group("/profiling", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
+							group.Bind(admin.ServerProfiling.Targets)
+							group.Bind(admin.ServerProfiling.List)
+							group.Bind(admin.ServerProfiling.Collect)
+							group.Bind(admin.ServerProfiling.Analysis)
+							group.Bind(admin.ServerProfiling.Download)
+							group.Bind(admin.ServerProfiling.Delete)
 						})
 						// 操作日志
 						group.Group("/oper-log", func(group *ghttp.RouterGroup) {
@@ -813,6 +830,8 @@ var (
 			tenantbackup.TenantBackup().Start(ctx)
 			flowService.FlowCenter().Start(ctx)
 			logforwardservice.Start(ctx)
+			// 按需采集性能剖析：领取发给本实例的采集请求，定期清理过期的诊断文件。
+			diagnostics.StartServer(ctx)
 
 			// 启动定时任务引擎
 			if err := cronservice.CronEngine().Start(ctx); err != nil {

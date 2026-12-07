@@ -47,6 +47,11 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/platform/backup/download":   ClassAdminCostlyWrite,
 	"POST /api/v1/admin/data-export/create":        ClassAdminCostlyWrite,
 	"GET /api/v1/admin/data-export/download":       ClassAdminCostlyWrite,
+	// 性能诊断：采集让目标进程做一次剖析，下载输出整份打包文件。
+	"POST /api/v1/admin/profiling/collect":               ClassAdminCostlyWrite,
+	"GET /api/v1/admin/profiling/download":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/agent-manager/profiling/collect": ClassAdminCostlyWrite,
+	"GET /api/v1/admin/agent-manager/profiling/download": ClassAdminCostlyWrite,
 	// 高成本写：导入、恢复与清除。
 	"POST /api/v1/admin/config-center/items/import": ClassAdminCostlyWrite,
 	"POST /api/v1/admin/dict-type/import":           ClassAdminCostlyWrite,
@@ -119,8 +124,11 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/sms/preview":                           ClassAdminCostlyRead,
 	"POST /api/v1/admin/role/scope-preview":                    ClassAdminCostlyRead,
 	"POST /api/v1/admin/deleted-data/preview":                  ClassAdminCostlyRead,
-	"GET /api/v1/admin/platform/gen/preview":                   ClassAdminCostlyRead,
-	"GET /api/v1/admin/platform/package/sync-preview":          ClassAdminCostlyRead,
+	// 性能剖析解析：读一份不超过 32 MB 的剖析并汇总，切换剖析类型或取值类型时重新调用。
+	"GET /api/v1/admin/profiling/analysis":               ClassAdminCostlyRead,
+	"GET /api/v1/admin/agent-manager/profiling/analysis": ClassAdminCostlyRead,
+	"GET /api/v1/admin/platform/gen/preview":             ClassAdminCostlyRead,
+	"GET /api/v1/admin/platform/package/sync-preview":    ClassAdminCostlyRead,
 	// 高成本只读：仪表盘、统计、监控和跨命名空间搜索；服务器监控页每 5 秒自动刷新 monitor/info 和 hosts/trend。
 	"GET /api/v1/admin/dashboard/stats":          ClassAdminCostlyRead,
 	"GET /api/v1/admin/platform/tenant/stats":    ClassAdminCostlyRead,

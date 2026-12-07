@@ -1,6 +1,11 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+import { IconifyIcon } from '@vben/icons';
+
+import { Empty } from 'ant-design-vue';
+
 import {
   AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
   type AgentManagerApi,
@@ -10,6 +15,7 @@ import {
   getRuntimeEnvironmentOptionsApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
 import { $t } from '#/locales';
 
 import {
@@ -32,6 +38,12 @@ interface ComparisonRow {
 }
 
 const MAX_COMPARISON_NODES = 5;
+
+/** 页面分两块：运行指标（Agent 定期上报的 CPU、内存等）和性能剖析（按需采集 pprof），各自按权限显示。 */
+const { hasAccessByCodes } = useAccess();
+const canViewMetrics = computed(() => hasAccessByCodes(['agent-manager:diagnostic:list']));
+const canViewProfiling = computed(() => hasAccessByCodes(['agent-manager:profiling:list']));
+const activeTab = ref(canViewMetrics.value ? 'metrics' : 'profiling');
 
 const loading = ref(false);
 const comparisonLoading = ref(false);
@@ -296,6 +308,7 @@ function tableChange(page: { current: number; pageSize: number }) {
 }
 
 onMounted(async () => {
+  if (!canViewMetrics.value) return;
   await loadOptions();
   await loadData();
 });
@@ -303,14 +316,13 @@ onMounted(async () => {
 
 <template>
   <BusinessDataView
-    v-access:code="'agent-manager:diagnostic:list'"
     :description="$t('agent-manager.diagnostics.description')"
     :title="$t('agent-manager.diagnostics.title')"
   >
-    <template #extra>
+    <template v-if="activeTab === 'metrics'" #extra>
       <a-button :loading="loading" @click="loadData">{{ $t('common.refresh') }}</a-button>
     </template>
-    <template #search>
+    <template v-if="activeTab === 'metrics'" #search>
       <a-form layout="inline" @submit.prevent="search">
         <a-form-item :label="$t('agent-manager.common.environment')">
           <a-select
@@ -343,335 +355,365 @@ onMounted(async () => {
       </a-form>
     </template>
 
-    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-    <a-alert
-      class="mb-4"
-      :description="
-        $t('agent-manager.diagnostics.analysisWindowHint', {
-          count: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
-        })
-      "
-      :message="$t('agent-manager.diagnostics.analysisWindowTitle')"
-      show-icon
-      type="info"
-    />
-    <a-alert
-      v-if="filters.nodeId && analysisTruncated"
-      class="mb-4"
-      :message="
-        $t('agent-manager.diagnostics.analysisWindowTruncated', {
-          count: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
-        })
-      "
-      show-icon
-      type="warning"
-    />
-    <a-alert
-      v-if="!filters.nodeId"
-      class="mb-4"
-      :message="$t('agent-manager.diagnostics.selectNodeForAnalysis')"
-      show-icon
-      type="info"
-    />
-    <template v-else-if="latest">
-      <a-card class="mb-4" size="small">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-base font-semibold">
-              {{ latest.environmentName }} · {{ latest.agentName || latest.agentId }}
-            </div>
-            <div class="font-mono text-xs text-muted-foreground">
-              {{ latest.agentId }} · {{ latest.collectedAt }}
-            </div>
-          </div>
-          <a-tag :color="thresholdColor(thresholdResult.status)">
-            {{ $t(`agent-manager.diagnostics.thresholdStatuses.${thresholdResult.status}`) }}
-          </a-tag>
-        </div>
-      </a-card>
-      <a-row class="mb-4" :gutter="[16, 16]">
-        <a-col :lg="4" :md="8" :xs="12">
-          <a-card size="small">
-            <a-statistic
-              :precision="latest.cpuPercent === null ? undefined : 1"
-              :suffix="latest.cpuPercent === null ? undefined : '%'"
-              :title="$t('agent-manager.diagnostics.cpu')"
-              :value="latest.cpuPercent ?? '-'"
-            />
-          </a-card>
-        </a-col>
-        <a-col :lg="4" :md="8" :xs="12">
-          <a-card size="small">
-            <a-statistic
-              :title="$t('agent-manager.diagnostics.memory')"
-              :value="formatOptionalBytes(latest.memoryBytes)"
-            />
-          </a-card>
-        </a-col>
-        <a-col :lg="4" :md="8" :xs="12">
-          <a-card size="small">
-            <a-statistic
-              :title="$t('agent-manager.diagnostics.diskFree')"
-              :value="formatOptionalBytes(latest.diskFreeBytes)"
-            />
-          </a-card>
-        </a-col>
-        <a-col :lg="4" :md="8" :xs="12">
-          <a-card size="small">
-            <a-statistic
-              :title="$t('agent-manager.diagnostics.running')"
-              :value="latest.runningTasks"
-            />
-          </a-card>
-        </a-col>
-        <a-col :lg="4" :md="8" :xs="12">
-          <a-card size="small">
-            <a-statistic
-              :title="$t('agent-manager.diagnostics.queue')"
-              :value="latest.queueDepth"
-            />
-          </a-card>
-        </a-col>
-        <a-col :lg="4" :md="8" :xs="12">
-          <a-card size="small">
-            <a-statistic
-              :title="$t('agent-manager.diagnostics.rtt')"
-              :value="latest.websocketRttMs === null ? '-' : `${latest.websocketRttMs} ms`"
-            />
-          </a-card>
-        </a-col>
-      </a-row>
-
-      <a-row class="mb-4" :gutter="[16, 16]">
-        <a-col :lg="16" :xs="24">
-          <a-card :title="$t('agent-manager.diagnostics.trendTitle')">
-            <template #extra>
-              <a-select v-model:value="trendMetric" :options="trendMetricOptions" />
-            </template>
-            <div v-if="trend.length" class="relative h-56">
-              <div class="absolute left-0 top-0 text-xs text-muted-foreground">
-                {{ formatTrendValue(trendMaximum) }}
-              </div>
-              <svg
-                aria-hidden="true"
-                class="h-full w-full overflow-visible"
-                preserveAspectRatio="none"
-                viewBox="0 0 100 100"
-              >
-                <polyline
-                  fill="none"
-                  points="0,100 100,100"
-                  stroke="currentColor"
-                  stroke-opacity="0.15"
-                  stroke-width="0.5"
-                  vector-effect="non-scaling-stroke"
-                />
-                <polyline
-                  class="text-primary"
-                  fill="none"
-                  :points="trendPoints"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  vector-effect="non-scaling-stroke"
-                />
-              </svg>
-              <div class="absolute bottom-0 left-0 text-xs text-muted-foreground">
-                {{ formatTrendValue(trendMinimum) }}
-              </div>
-            </div>
-            <a-empty v-else :description="$t('agent-manager.diagnostics.empty')" />
-          </a-card>
-        </a-col>
-        <a-col :lg="8" :xs="24">
-          <a-card :title="$t('agent-manager.diagnostics.thresholdStatus')">
-            <a-alert
-              :message="$t('agent-manager.diagnostics.productDefaultThresholds')"
-              show-icon
-              type="info"
-            />
-            <a-list
-              v-if="thresholdResult.reasons.length"
-              class="mt-3"
-              :data-source="thresholdResult.reasons"
-              size="small"
-            >
-              <template #renderItem="{ item }">
-                <a-list-item>
-                  {{ $t(`agent-manager.diagnostics.thresholdReasons.${item}`) }}
-                </a-list-item>
-              </template>
-            </a-list>
-            <a-empty
-              v-else
-              class="mt-3"
-              :description="$t('agent-manager.diagnostics.noThresholdBreach')"
-            />
-          </a-card>
-        </a-col>
-      </a-row>
-    </template>
-    <a-alert
-      v-else-if="!loading"
-      class="mb-4"
-      :message="$t('agent-manager.diagnostics.noAnalysisSamples')"
-      show-icon
-      type="warning"
-    />
-
-    <section class="mt-6">
-      <h2 class="mb-3 text-base font-semibold">
-        {{ $t('agent-manager.diagnostics.comparisonTitle') }}
-      </h2>
-      <a-alert
-        class="mb-4"
-        :message="
-          $t('agent-manager.diagnostics.comparisonLimitHint', {
-            count: MAX_COMPARISON_NODES,
-            samples: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
-          })
-        "
-        show-icon
-        type="info"
-      />
-      <div class="mb-4 flex flex-wrap gap-3">
-        <a-select
-          v-model:value="comparisonNodeIds"
-          class="min-w-80 flex-1"
-          mode="multiple"
-          :options="comparisonNodeOptions"
-          :placeholder="$t('agent-manager.diagnostics.comparisonPlaceholder')"
-          show-search
+    <a-tabs v-model:active-key="activeTab" data-test="agent-diagnostics-tabs">
+      <a-tab-pane
+        v-if="canViewMetrics"
+        key="metrics"
+        :tab="$t('agent-manager.diagnostics.metricsTab')"
+      >
+        <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+        <a-empty
+          v-if="!filters.nodeId"
+          class="my-6"
+          data-test="agent-diagnostics-select-node"
+          :description="$t('agent-manager.diagnostics.selectNodeForAnalysis')"
+          :image="Empty.PRESENTED_IMAGE_SIMPLE"
         />
-        <a-button
-          :disabled="!comparisonNodeIds.length"
-          :loading="comparisonLoading"
-          type="primary"
-          @click="loadComparison"
-        >
-          {{ $t('agent-manager.diagnostics.compare') }}
-        </a-button>
-      </div>
-      <a-alert
-        v-if="comparisonError"
-        class="mb-4"
-        :message="comparisonError"
-        show-icon
-        type="error"
-      />
-      <a-table
-        :columns="comparisonColumns"
-        :data-source="comparisonRows"
-        :loading="comparisonLoading"
-        :pagination="false"
-        :scroll="{ x: 1400 }"
-        row-key="nodeId"
-        size="small"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'nodeName'">
-            <div class="font-medium">{{ record.nodeName }}</div>
-            <div class="font-mono text-xs text-muted-foreground">{{ record.nodeId }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="thresholdColor(record.status)">
-              {{ $t(`agent-manager.diagnostics.thresholdStatuses.${record.status}`) }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'sampleCount'">
-            <span>
-              {{
-                $t('agent-manager.diagnostics.analysisSampleCount', {
-                  count: record.sampleCount,
-                  total: record.total,
-                })
-              }}
-            </span>
-            <a-tag v-if="record.truncated" class="ml-1" color="blue">
-              {{ $t('agent-manager.diagnostics.recentWindow') }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'cpuPercent'">
-            {{
-              record.latest?.cpuPercent === null || !record.latest
-                ? '-'
-                : `${record.latest.cpuPercent.toFixed(1)}%`
-            }}
-          </template>
-          <template v-else-if="column.dataIndex === 'memoryBytes'">
-            {{ record.latest ? formatOptionalBytes(record.latest.memoryBytes) : '-' }}
-          </template>
-          <template v-else>
-            {{ record.latest?.[column.dataIndex] ?? '-' }}
-          </template>
-        </template>
-      </a-table>
-    </section>
-
-    <section class="mt-6">
-      <h2 class="mb-3 text-base font-semibold">
-        {{ $t('agent-manager.diagnostics.samplesTitle') }}
-      </h2>
-      <a-table
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          showSizeChanger: true,
-          total: pagination.total,
-        }"
-        :scroll="{ x: 2900 }"
-        row-key="id"
-        @change="tableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'node'">
-            <div class="font-medium">{{ record.agentName || record.agentId }}</div>
-            <div class="font-mono text-xs text-muted-foreground">{{ record.agentId }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'cpuPercent'">
-            {{ record.cpuPercent === null ? '-' : `${record.cpuPercent.toFixed(1)}%` }}
-          </template>
-          <template
-            v-else-if="
-              ['diskFreeBytes', 'heapBytes', 'memoryBytes', 'spoolBytes'].includes(column.dataIndex)
-            "
-          >
-            {{ formatOptionalBytes(record[column.dataIndex]) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'gcPauseNs'">
-            {{ formatNanoseconds(record.gcPauseNs) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'websocketRttMs'">
-            {{ record.websocketRttMs === null ? '-' : `${record.websocketRttMs} ms` }}
-          </template>
-          <template v-else-if="column.dataIndex === 'openFds'">
-            {{ record.openFds ?? '-' }}
-          </template>
-          <template v-else-if="column.dataIndex === 'unavailableMetrics'">
-            <a-space :size="[4, 4]" wrap>
-              <a-tag v-for="metric in record.unavailableMetrics || []" :key="metric" color="orange">
-                {{ metric }}
+        <template v-else-if="latest">
+          <a-card class="mb-4" size="small">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="text-base font-semibold">
+                  {{ latest.environmentName }} · {{ latest.agentName || latest.agentId }}
+                </div>
+                <div class="font-mono text-xs text-muted-foreground">
+                  {{ latest.agentId }} · {{ latest.collectedAt }}
+                </div>
+              </div>
+              <a-tag :color="thresholdColor(thresholdResult.status)">
+                {{ $t(`agent-manager.diagnostics.thresholdStatuses.${thresholdResult.status}`) }}
               </a-tag>
-              <span v-if="!record.unavailableMetrics?.length">-</span>
-            </a-space>
-          </template>
-          <template v-else-if="column.dataIndex === 'handlerMetrics'">
-            <a-popover placement="left" trigger="click">
-              <template #content>
-                <pre class="m-0 max-h-80 max-w-xl overflow-auto text-xs">{{
-                  formatHandlerMetrics(record.handlerMetrics)
-                }}</pre>
+            </div>
+          </a-card>
+          <a-row class="mb-4" :gutter="[16, 16]">
+            <a-col :lg="4" :md="8" :xs="12">
+              <a-card size="small">
+                <a-statistic
+                  :precision="latest.cpuPercent === null ? undefined : 1"
+                  :suffix="latest.cpuPercent === null ? undefined : '%'"
+                  :title="$t('agent-manager.diagnostics.cpu')"
+                  :value="latest.cpuPercent ?? '-'"
+                />
+              </a-card>
+            </a-col>
+            <a-col :lg="4" :md="8" :xs="12">
+              <a-card size="small">
+                <a-statistic
+                  :title="$t('agent-manager.diagnostics.memory')"
+                  :value="formatOptionalBytes(latest.memoryBytes)"
+                />
+              </a-card>
+            </a-col>
+            <a-col :lg="4" :md="8" :xs="12">
+              <a-card size="small">
+                <a-statistic
+                  :title="$t('agent-manager.diagnostics.diskFree')"
+                  :value="formatOptionalBytes(latest.diskFreeBytes)"
+                />
+              </a-card>
+            </a-col>
+            <a-col :lg="4" :md="8" :xs="12">
+              <a-card size="small">
+                <a-statistic
+                  :title="$t('agent-manager.diagnostics.running')"
+                  :value="latest.runningTasks"
+                />
+              </a-card>
+            </a-col>
+            <a-col :lg="4" :md="8" :xs="12">
+              <a-card size="small">
+                <a-statistic
+                  :title="$t('agent-manager.diagnostics.queue')"
+                  :value="latest.queueDepth"
+                />
+              </a-card>
+            </a-col>
+            <a-col :lg="4" :md="8" :xs="12">
+              <a-card size="small">
+                <a-statistic
+                  :title="$t('agent-manager.diagnostics.rtt')"
+                  :value="latest.websocketRttMs === null ? '-' : `${latest.websocketRttMs} ms`"
+                />
+              </a-card>
+            </a-col>
+          </a-row>
+
+          <a-row class="mb-4" :gutter="[16, 16]">
+            <a-col :lg="16" :xs="24">
+              <a-card>
+                <template #title>
+                  <span class="inline-flex items-center gap-1">
+                    {{ $t('agent-manager.diagnostics.trendTitle') }}
+                    <a-tooltip
+                      :title="
+                        $t('agent-manager.diagnostics.analysisWindowHint', {
+                          count: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
+                        })
+                      "
+                    >
+                      <IconifyIcon class="size-4 text-muted-foreground" icon="lucide:circle-help" />
+                    </a-tooltip>
+                    <a-tooltip
+                      v-if="analysisTruncated"
+                      :title="
+                        $t('agent-manager.diagnostics.analysisWindowTruncated', {
+                          count: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
+                        })
+                      "
+                    >
+                      <a-tag class="ml-1" color="blue" data-test="agent-diagnostics-truncated">
+                        {{ $t('agent-manager.diagnostics.recentWindow') }}
+                      </a-tag>
+                    </a-tooltip>
+                  </span>
+                </template>
+                <template #extra>
+                  <a-select v-model:value="trendMetric" :options="trendMetricOptions" />
+                </template>
+                <div v-if="trend.length" class="relative h-56">
+                  <div class="absolute left-0 top-0 text-xs text-muted-foreground">
+                    {{ formatTrendValue(trendMaximum) }}
+                  </div>
+                  <svg
+                    aria-hidden="true"
+                    class="h-full w-full overflow-visible"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 100 100"
+                  >
+                    <polyline
+                      fill="none"
+                      points="0,100 100,100"
+                      stroke="currentColor"
+                      stroke-opacity="0.15"
+                      stroke-width="0.5"
+                      vector-effect="non-scaling-stroke"
+                    />
+                    <polyline
+                      class="text-primary"
+                      fill="none"
+                      :points="trendPoints"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      vector-effect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <div class="absolute bottom-0 left-0 text-xs text-muted-foreground">
+                    {{ formatTrendValue(trendMinimum) }}
+                  </div>
+                </div>
+                <a-empty v-else :description="$t('agent-manager.diagnostics.empty')" />
+              </a-card>
+            </a-col>
+            <a-col :lg="8" :xs="24">
+              <a-card>
+                <template #title>
+                  <span class="inline-flex items-center gap-1">
+                    {{ $t('agent-manager.diagnostics.thresholdStatus') }}
+                    <a-tooltip :title="$t('agent-manager.diagnostics.productDefaultThresholds')">
+                      <IconifyIcon class="size-4 text-muted-foreground" icon="lucide:circle-help" />
+                    </a-tooltip>
+                  </span>
+                </template>
+                <a-list
+                  v-if="thresholdResult.reasons.length"
+                  :data-source="thresholdResult.reasons"
+                  size="small"
+                >
+                  <template #renderItem="{ item }">
+                    <a-list-item>
+                      {{ $t(`agent-manager.diagnostics.thresholdReasons.${item}`) }}
+                    </a-list-item>
+                  </template>
+                </a-list>
+                <a-empty v-else :description="$t('agent-manager.diagnostics.noThresholdBreach')" />
+              </a-card>
+            </a-col>
+          </a-row>
+        </template>
+        <a-empty
+          v-else-if="!loading"
+          class="my-6"
+          :description="$t('agent-manager.diagnostics.noAnalysisSamples')"
+          :image="Empty.PRESENTED_IMAGE_SIMPLE"
+        />
+
+        <section class="mt-6">
+          <h2 class="mb-3 inline-flex items-center gap-1 text-base font-semibold">
+            {{ $t('agent-manager.diagnostics.comparisonTitle') }}
+            <a-tooltip
+              :title="
+                $t('agent-manager.diagnostics.comparisonLimitHint', {
+                  count: MAX_COMPARISON_NODES,
+                  samples: AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
+                })
+              "
+            >
+              <IconifyIcon
+                class="size-4 font-normal text-muted-foreground"
+                icon="lucide:circle-help"
+              />
+            </a-tooltip>
+          </h2>
+          <div class="mb-4 flex flex-wrap gap-3">
+            <a-select
+              v-model:value="comparisonNodeIds"
+              class="min-w-80 flex-1"
+              mode="multiple"
+              :options="comparisonNodeOptions"
+              :placeholder="
+                $t('agent-manager.diagnostics.comparisonPlaceholder', {
+                  count: MAX_COMPARISON_NODES,
+                })
+              "
+              show-search
+            />
+            <a-button
+              :disabled="!comparisonNodeIds.length"
+              :loading="comparisonLoading"
+              type="primary"
+              @click="loadComparison"
+            >
+              {{ $t('agent-manager.diagnostics.compare') }}
+            </a-button>
+          </div>
+          <a-alert
+            v-if="comparisonError"
+            class="mb-4"
+            :message="comparisonError"
+            show-icon
+            type="error"
+          />
+          <a-table
+            :columns="comparisonColumns"
+            :data-source="comparisonRows"
+            :loading="comparisonLoading"
+            :pagination="false"
+            :scroll="{ x: 1400 }"
+            row-key="nodeId"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'nodeName'">
+                <div class="font-medium">{{ record.nodeName }}</div>
+                <div class="font-mono text-xs text-muted-foreground">{{ record.nodeId }}</div>
               </template>
-              <a-button size="small">{{ $t('agent-manager.diagnostics.viewDetails') }}</a-button>
-            </a-popover>
-          </template>
-        </template>
-        <template #emptyText>
-          <a-empty :description="$t('agent-manager.diagnostics.empty')" />
-        </template>
-      </a-table>
-    </section>
+              <template v-else-if="column.dataIndex === 'status'">
+                <a-tag :color="thresholdColor(record.status)">
+                  {{ $t(`agent-manager.diagnostics.thresholdStatuses.${record.status}`) }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.dataIndex === 'sampleCount'">
+                <span>
+                  {{
+                    $t('agent-manager.diagnostics.analysisSampleCount', {
+                      count: record.sampleCount,
+                      total: record.total,
+                    })
+                  }}
+                </span>
+                <a-tag v-if="record.truncated" class="ml-1" color="blue">
+                  {{ $t('agent-manager.diagnostics.recentWindow') }}
+                </a-tag>
+              </template>
+              <template v-else-if="column.dataIndex === 'cpuPercent'">
+                {{
+                  record.latest?.cpuPercent === null || !record.latest
+                    ? '-'
+                    : `${record.latest.cpuPercent.toFixed(1)}%`
+                }}
+              </template>
+              <template v-else-if="column.dataIndex === 'memoryBytes'">
+                {{ record.latest ? formatOptionalBytes(record.latest.memoryBytes) : '-' }}
+              </template>
+              <template v-else>
+                {{ record.latest?.[column.dataIndex] ?? '-' }}
+              </template>
+            </template>
+          </a-table>
+        </section>
+
+        <section class="mt-6">
+          <h2 class="mb-3 text-base font-semibold">
+            {{ $t('agent-manager.diagnostics.samplesTitle') }}
+          </h2>
+          <a-table
+            :columns="columns"
+            :data-source="items"
+            :loading="loading"
+            :pagination="{
+              current: pagination.current,
+              pageSize: pagination.pageSize,
+              showSizeChanger: true,
+              total: pagination.total,
+            }"
+            :scroll="{ x: 2900 }"
+            row-key="id"
+            @change="tableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'node'">
+                <div class="font-medium">{{ record.agentName || record.agentId }}</div>
+                <div class="font-mono text-xs text-muted-foreground">{{ record.agentId }}</div>
+              </template>
+              <template v-else-if="column.dataIndex === 'cpuPercent'">
+                {{ record.cpuPercent === null ? '-' : `${record.cpuPercent.toFixed(1)}%` }}
+              </template>
+              <template
+                v-else-if="
+                  ['diskFreeBytes', 'heapBytes', 'memoryBytes', 'spoolBytes'].includes(
+                    column.dataIndex,
+                  )
+                "
+              >
+                {{ formatOptionalBytes(record[column.dataIndex]) }}
+              </template>
+              <template v-else-if="column.dataIndex === 'gcPauseNs'">
+                {{ formatNanoseconds(record.gcPauseNs) }}
+              </template>
+              <template v-else-if="column.dataIndex === 'websocketRttMs'">
+                {{ record.websocketRttMs === null ? '-' : `${record.websocketRttMs} ms` }}
+              </template>
+              <template v-else-if="column.dataIndex === 'openFds'">
+                {{ record.openFds ?? '-' }}
+              </template>
+              <template v-else-if="column.dataIndex === 'unavailableMetrics'">
+                <a-space :size="[4, 4]" wrap>
+                  <a-tag
+                    v-for="metric in record.unavailableMetrics || []"
+                    :key="metric"
+                    color="orange"
+                  >
+                    {{ metric }}
+                  </a-tag>
+                  <span v-if="!record.unavailableMetrics?.length">-</span>
+                </a-space>
+              </template>
+              <template v-else-if="column.dataIndex === 'handlerMetrics'">
+                <a-popover placement="left" trigger="click">
+                  <template #content>
+                    <pre class="m-0 max-h-80 max-w-xl overflow-auto text-xs">{{
+                      formatHandlerMetrics(record.handlerMetrics)
+                    }}</pre>
+                  </template>
+                  <a-button size="small">
+                    {{ $t('agent-manager.diagnostics.viewDetails') }}
+                  </a-button>
+                </a-popover>
+              </template>
+            </template>
+            <template #emptyText>
+              <a-empty :description="$t('agent-manager.diagnostics.empty')" />
+            </template>
+          </a-table>
+        </section>
+      </a-tab-pane>
+      <a-tab-pane
+        v-if="canViewProfiling"
+        key="profiling"
+        :tab="$t('agent-manager.diagnostics.profilingTab')"
+      >
+        <ProfilingPanel scope="agent" />
+      </a-tab-pane>
+    </a-tabs>
   </BusinessDataView>
 </template>

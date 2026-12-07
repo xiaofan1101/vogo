@@ -1,0 +1,229 @@
+<script lang="ts" setup>
+import type { ProfilingApi } from '#/api/profiling';
+
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import { deleteProfilingApi, downloadProfilingApi, getProfilingListApi } from '#/api/profiling';
+import { $t } from '#/locales';
+import { formatFileSize } from '#/utils/format-file-size';
+import { saveStoredFileDownload } from '#/utils/stored-file-download';
+
+import AnalysisDrawer from './analysis-drawer.vue';
+import CollectDialog from './collect-dialog.vue';
+import {
+  ACTIVE_STATUSES,
+  bundleFileName,
+  formatProfilingTime,
+  profileTypeLabel,
+  STATUS_COLORS,
+  statusLabel,
+  t,
+  windowSummary,
+} from './options';
+
+defineOptions({ name: 'ProfilingPanel' });
+
+const props = defineProps<{ scope: ProfilingApi.Scope }>();
+
+/** 有等待或采集中的记录时每 3 秒刷新一次列表。 */
+const POLL_INTERVAL_MS = 3000;
+
+/** 两个性能诊断页的权限码：系统监控（Server）和 Agent 中心（Agent）。 */
+const PERMISSION_PREFIXES: Record<ProfilingApi.Scope, string> = {
+  agent: 'agent-manager:profiling',
+  server: 'monitor:profiling',
+};
+
+const loading = ref(false);
+const rows = ref<ProfilingApi.Item[]>([]);
+const selectedIds = ref<string[]>([]);
+const downloadingId = ref('');
+const collectDialog = ref<InstanceType<typeof CollectDialog>>();
+const analysisDrawer = ref<InstanceType<typeof AnalysisDrawer>>();
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+const codes = computed(() => {
+  const prefix = PERMISSION_PREFIXES[props.scope];
+  return { collect: `${prefix}:collect`, delete: `${prefix}:delete`, list: `${prefix}:list` };
+});
+
+const columns = computed(() => [
+  { key: 'target', title: t(`target.${props.scope}`), width: 240 },
+  { key: 'profile', title: t('profileTypes'), width: 300 },
+  { key: 'size', title: t('size'), width: 110 },
+  { key: 'expiresAt', title: t('expiresAt'), width: 170 },
+  { key: 'status', title: $t('operations.common.status'), width: 200 },
+  { dataIndex: 'createdByName', title: $t('operations.common.createdBy'), width: 120 },
+  { key: 'createdAt', title: $t('operations.common.createdAt'), width: 170 },
+  { fixed: 'right' as const, key: 'action', title: $t('operations.common.actions'), width: 190 },
+]);
+
+const rowSelection = computed(() => ({
+  onChange: (keys: (number | string)[]) => {
+    selectedIds.value = keys.map(String);
+  },
+  selectedRowKeys: selectedIds.value,
+}));
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  pollTimer = undefined;
+  if (rows.value.some((row) => ACTIVE_STATUSES.has(row.status))) {
+    pollTimer = setTimeout(() => void loadData(true), POLL_INTERVAL_MS);
+  }
+}
+
+async function loadData(silent = false) {
+  if (!silent) loading.value = true;
+  try {
+    const data = await getProfilingListApi(props.scope);
+    rows.value = data.items;
+    const ids = new Set(data.items.map((item) => item.id));
+    selectedIds.value = selectedIds.value.filter((id) => ids.has(id));
+  } finally {
+    loading.value = false;
+    schedulePoll();
+  }
+}
+
+async function download(record: ProfilingApi.Item) {
+  downloadingId.value = record.id;
+  try {
+    const blob = await downloadProfilingApi(props.scope, record.id);
+    await saveStoredFileDownload(blob, bundleFileName(props.scope, record));
+  } finally {
+    downloadingId.value = '';
+  }
+}
+
+function confirmDelete(ids: string[]) {
+  Modal.confirm({
+    content:
+      ids.length === 1
+        ? t('deleteConfirm')
+        : $t('operations.common.batchDeleteConfirm', { count: ids.length }),
+    okButtonProps: { danger: true },
+    title: $t('operations.common.confirm'),
+    async onOk() {
+      await deleteProfilingApi(props.scope, ids);
+      message.success($t('operations.common.operationSuccess'));
+      selectedIds.value = selectedIds.value.filter((id) => !ids.includes(id));
+      await loadData();
+    },
+  });
+}
+
+onMounted(() => void loadData());
+onBeforeUnmount(() => clearTimeout(pollTimer));
+</script>
+
+<template>
+  <div v-access:code="codes.list" data-test="profiling-panel">
+    <div class="mb-3 flex flex-wrap items-center justify-end gap-2">
+      <a-button
+        v-if="selectedIds.length > 0"
+        v-access:code="codes.delete"
+        danger
+        data-test="profiling-batch-delete"
+        @click="confirmDelete(selectedIds)"
+      >
+        {{ $t('operations.common.batchDelete') }}
+      </a-button>
+      <a-button :loading="loading" @click="loadData()">{{ $t('common.refresh') }}</a-button>
+      <a-button
+        v-access:code="codes.collect"
+        data-test="profiling-collect"
+        type="primary"
+        @click="collectDialog?.open()"
+      >
+        {{ t('collect') }}
+      </a-button>
+    </div>
+    <a-table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      :pagination="{ defaultPageSize: 20, showSizeChanger: true }"
+      row-key="id"
+      :row-selection="rowSelection"
+      :scroll="{ x: 'max-content' }"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'target'">
+          {{ record.targetName }}
+        </template>
+        <template v-else-if="column.key === 'profile'">
+          <a-tag v-for="type in record.profileTypes" :key="type" class="mb-1">
+            {{ profileTypeLabel(type) }}
+          </a-tag>
+          <div
+            v-if="windowSummary(record as ProfilingApi.Item)"
+            class="text-xs text-muted-foreground"
+          >
+            {{ windowSummary(record as ProfilingApi.Item) }}
+          </div>
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag
+            :color="STATUS_COLORS[record.status as ProfilingApi.Status]"
+            data-test="profiling-status"
+          >
+            {{ statusLabel(record.status) }}
+          </a-tag>
+          <a-tooltip v-if="record.error" :title="record.error">
+            <div
+              class="max-w-[220px] truncate text-xs text-destructive"
+              data-test="profiling-error"
+            >
+              {{ record.error }}
+            </div>
+          </a-tooltip>
+        </template>
+        <template v-else-if="column.key === 'size'">
+          {{ record.status === 'done' ? formatFileSize(record.size) : '—' }}
+        </template>
+        <template v-else-if="column.key === 'createdAt'">
+          {{ formatProfilingTime(record.createdAt) }}
+        </template>
+        <template v-else-if="column.key === 'expiresAt'">
+          {{ formatProfilingTime(record.expiresAt) }}
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-space :size="0" wrap>
+            <a-button
+              v-if="record.status === 'done'"
+              data-test="profiling-view"
+              size="small"
+              type="link"
+              @click="analysisDrawer?.open(record as ProfilingApi.Item)"
+            >
+              {{ t('view') }}
+            </a-button>
+            <a-button
+              v-if="record.status === 'done'"
+              :loading="downloadingId === record.id"
+              size="small"
+              type="link"
+              @click="download(record as ProfilingApi.Item)"
+            >
+              {{ $t('operations.common.download') }}
+            </a-button>
+            <a-button
+              v-access:code="codes.delete"
+              danger
+              size="small"
+              type="link"
+              @click="confirmDelete([record.id])"
+            >
+              {{ $t('operations.common.delete') }}
+            </a-button>
+          </a-space>
+        </template>
+      </template>
+    </a-table>
+    <CollectDialog ref="collectDialog" :scope="scope" @collected="loadData()" />
+    <AnalysisDrawer ref="analysisDrawer" :scope="scope" @download="download" />
+  </div>
+</template>

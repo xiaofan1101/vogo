@@ -1,0 +1,276 @@
+// Package diagnostic 是后台的「性能诊断」：按需采集性能剖析（pprof），列出、解析、下载和删除。
+// 系统监控 → 性能诊断只采 Server 实例（仅平台）；Agent 中心 → 性能诊断只采本租户的 Agent。两边按对象类型分开，
+// 互相看不到对方的采集。采集、存储和解析在 internal/diagnostics；这里负责权限、对象校验和接口数据。
+package diagnostic
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"regexp"
+	"strconv"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/diagnostics"
+	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
+	systemservice "vogo/internal/service/system"
+	"vogo/internal/tenancy/validation"
+	"vogo/utility"
+)
+
+// Item 是列表里的一次采集。
+type Item struct {
+	diagnostics.Record
+	DisplayStatus diagnostics.Status
+	Error         string
+	ExpiresAt     time.Time
+}
+
+// CollectInput 是发起采集的参数。
+type CollectInput struct {
+	TargetType   diagnostics.TargetType
+	TargetID     string
+	ProfileTypes []diagnostics.ProfileType
+	Seconds      int
+}
+
+// Download 是一次采集的打包文件。
+type Download struct {
+	Path     string
+	FileName string
+}
+
+var fileNameUnsafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// requireAccess 要求操作人有「全部数据」范围（诊断按租户整体管理，与 Agent 管理一致）；Server 实例只有平台能采、能看。
+func requireAccess(ctx context.Context, targetType diagnostics.TargetType) (string, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	if targetType == diagnostics.TargetServer && !validation.IsPlatformTenant(tenantID) {
+		return "", inputerror.New(consts.CodeNoPermission, "diagnostics.server_platform_only")
+	}
+	if targetType != diagnostics.TargetServer && targetType != diagnostics.TargetAgent {
+		return "", inputerror.Invalid("diagnostics.target_type_invalid")
+	}
+	scope, err := systemservice.Role().CurrentDataScope(ctx)
+	if err != nil {
+		return "", err
+	}
+	if scope.Scope != systemservice.DataScopeAll {
+		return "", inputerror.New(consts.CodeNoPermission, "diagnostics.all_data_scope_required")
+	}
+	return tenantID, nil
+}
+
+// List 返回数据目录下本租户这一类对象的采集，失败原因按查看人的语言翻译。
+func List(ctx context.Context, targetType diagnostics.TargetType) ([]Item, error) {
+	tenantID, err := requireAccess(ctx, targetType)
+	if err != nil {
+		return nil, err
+	}
+	records, err := diagnostics.DefaultStore.List(tenantID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	items := make([]Item, 0, len(records))
+	for _, record := range records {
+		if record.TargetType == targetType {
+			items = append(items, toItem(ctx, record, now))
+		}
+	}
+	return items, nil
+}
+
+func toItem(ctx context.Context, record diagnostics.Record, now time.Time) Item {
+	item := Item{Record: record, DisplayStatus: record.DisplayStatus(now), ExpiresAt: record.CreatedAt.Add(diagnostics.Retention)}
+	switch {
+	case record.ErrorKey != "":
+		item.Error = i18n.T(ctx, record.ErrorKey, record.ErrorParams)
+		if record.ErrorText != "" {
+			item.Error = i18n.T(ctx, "diagnostics.error_with_detail", i18n.Params{"reason": item.Error, "detail": record.ErrorText})
+		}
+	case item.DisplayStatus == diagnostics.StatusExpired && record.Status == diagnostics.StatusPending:
+		item.Error = i18n.T(ctx, "diagnostics.error_not_picked_up", nil)
+	case item.DisplayStatus == diagnostics.StatusExpired:
+		item.Error = i18n.T(ctx, "diagnostics.error_not_finished", nil)
+	}
+	return item
+}
+
+// Collect 校验对象后登记一次采集，交给对象领取。返回采集编号。
+func Collect(ctx context.Context, input CollectInput) (string, error) {
+	tenantID, err := requireAccess(ctx, input.TargetType)
+	if err != nil {
+		return "", err
+	}
+	types, seconds, err := normalizeRequest(input.ProfileTypes, input.Seconds)
+	if err != nil {
+		return "", err
+	}
+	target, err := findTarget(ctx, tenantID, input.TargetType, input.TargetID)
+	if err != nil {
+		return "", err
+	}
+	if !target.Online {
+		return "", inputerror.Invalid("diagnostics.target_offline", i18n.Params{"name": target.Name})
+	}
+	if err := ensureCapacity(tenantID); err != nil {
+		return "", err
+	}
+	now := time.Now()
+	record := diagnostics.Record{
+		ID: strconv.FormatInt(utility.GenID(), 10), TenantID: tenantID, TargetType: input.TargetType,
+		TargetID: input.TargetID, TargetName: target.Name, ProfileTypes: types, Seconds: seconds,
+		Status: diagnostics.StatusPending, CreatedBy: bizctx.UserID(ctx), CreatedByName: bizctx.Username(ctx),
+		CreatedAt: now, Deadline: diagnostics.DeadlineFor(now, types, seconds),
+	}
+	if err := diagnostics.DefaultStore.Create(record); err != nil {
+		return "", err
+	}
+	if err := diagnostics.Enqueue(ctx, diagnostics.RequestFor(record)); err != nil {
+		_ = diagnostics.DefaultStore.Delete(tenantID, record.ID)
+		return "", err
+	}
+	return record.ID, nil
+}
+
+// normalizeRequest 整理剖析类型并校验时长：有按时长采集的类型时没填用默认 30 秒，只有快照类型时记 0。
+func normalizeRequest(profileTypes []diagnostics.ProfileType, seconds int) ([]diagnostics.ProfileType, int, error) {
+	types, ok := diagnostics.NormalizeTypes(profileTypes)
+	if !ok {
+		return nil, 0, inputerror.Invalid("diagnostics.profile_type_invalid")
+	}
+	if !diagnostics.AnyTimed(types) {
+		return types, 0, nil
+	}
+	if seconds == 0 {
+		return types, diagnostics.DefaultSeconds, nil
+	}
+	if seconds < diagnostics.MinSeconds || seconds > diagnostics.MaxSeconds {
+		return nil, 0, inputerror.Invalid("diagnostics.seconds_out_of_range",
+			i18n.Params{"min": diagnostics.MinSeconds, "max": diagnostics.MaxSeconds})
+	}
+	return types, seconds, nil
+}
+
+// ensureCapacity 限制一个租户同时进行的采集数，避免一次点出很多份剖析拖慢目标进程。
+func ensureCapacity(tenantID string) error {
+	records, err := diagnostics.DefaultStore.List(tenantID)
+	if err != nil {
+		return err
+	}
+	now, inFlight := time.Now(), 0
+	for _, record := range records {
+		if record.InFlight(now) {
+			inFlight++
+		}
+	}
+	if inFlight >= diagnostics.MaxInFlightPerTenant {
+		return inputerror.Invalid("diagnostics.too_many_in_flight", i18n.Params{"limit": diagnostics.MaxInFlightPerTenant})
+	}
+	return nil
+}
+
+// load 读取操作人所在租户的一条这一类对象的采集。
+func load(ctx context.Context, targetType diagnostics.TargetType, id string) (diagnostics.Record, error) {
+	tenantID, err := requireAccess(ctx, targetType)
+	if err != nil {
+		return diagnostics.Record{}, err
+	}
+	return loadRecord(tenantID, targetType, id)
+}
+
+// loadRecord 读取租户的一条采集：对象类型不符的按不存在处理（Agent 页面看不到 Server 的采集，反之亦然），
+// Server 实例的采集只有平台能看到。
+func loadRecord(tenantID string, targetType diagnostics.TargetType, id string) (diagnostics.Record, error) {
+	if !diagnostics.ValidID(id) {
+		return diagnostics.Record{}, inputerror.Invalid("diagnostics.not_found")
+	}
+	record, err := diagnostics.DefaultStore.Load(tenantID, id)
+	if errors.Is(err, diagnostics.ErrNotFound) {
+		return diagnostics.Record{}, inputerror.Invalid("diagnostics.not_found")
+	}
+	if err != nil {
+		return diagnostics.Record{}, err
+	}
+	if record.TargetType != targetType ||
+		(record.TargetType == diagnostics.TargetServer && !validation.IsPlatformTenant(tenantID)) {
+		return diagnostics.Record{}, inputerror.Invalid("diagnostics.not_found")
+	}
+	return record, nil
+}
+
+// loadDone 读取一条已完成的采集。
+func loadDone(ctx context.Context, targetType diagnostics.TargetType, id string) (diagnostics.Record, error) {
+	record, err := load(ctx, targetType, id)
+	if err != nil {
+		return record, err
+	}
+	if record.Status != diagnostics.StatusDone {
+		return record, inputerror.Invalid("diagnostics.not_ready")
+	}
+	return record, nil
+}
+
+// Analyze 解析一次采集里的一种剖析：sampleIndex 小于 0 时用剖析的默认取值；协程剖析另外按调用栈列出协程数。
+func Analyze(ctx context.Context, targetType diagnostics.TargetType, id string, profileType diagnostics.ProfileType, sampleIndex int) (Item, *diagnostics.Analysis, error) {
+	record, err := loadDone(ctx, targetType, id)
+	if err != nil {
+		return Item{}, nil, err
+	}
+	if !record.HasType(profileType) {
+		return Item{}, nil, inputerror.Invalid("diagnostics.profile_type_not_collected")
+	}
+	data, err := diagnostics.DefaultStore.OpenProfile(record.TenantID, record.ID, profileType)
+	if errors.Is(err, diagnostics.ErrNotFound) {
+		return Item{}, nil, inputerror.Invalid("diagnostics.not_found")
+	}
+	if err != nil {
+		return Item{}, nil, err
+	}
+	analysis, err := diagnostics.Analyze(bytes.NewReader(data), sampleIndex, profileType == diagnostics.ProfileGoroutine)
+	if err != nil {
+		g.Log().Warningf(ctx, "解析诊断文件失败 tenant=%s id=%s type=%s error=%v", record.TenantID, record.ID, profileType, err)
+		return Item{}, nil, inputerror.Invalid("diagnostics.parse_failed")
+	}
+	return toItem(ctx, record, time.Now()), analysis, nil
+}
+
+// Open 返回一次采集的打包文件，文件名含对象名和采集时间。
+func Open(ctx context.Context, targetType diagnostics.TargetType, id string) (Download, error) {
+	record, err := loadDone(ctx, targetType, id)
+	if err != nil {
+		return Download{}, err
+	}
+	path, err := diagnostics.DefaultStore.BundlePath(record.TenantID, record.ID)
+	if err != nil {
+		return Download{}, err
+	}
+	name := fileNameUnsafe.ReplaceAllString(record.TargetName, "_")
+	if name == "" || name == "_" {
+		name = string(record.TargetType) + "-" + record.TargetID
+	}
+	return Download{Path: path, FileName: name + "-" + record.CreatedAt.Format("20060102-150405") + ".zip"}, nil
+}
+
+// Delete 删除采集；还没被领取的同时撤回请求。
+func Delete(ctx context.Context, targetType diagnostics.TargetType, ids []string) error {
+	for _, id := range ids {
+		record, err := load(ctx, targetType, id)
+		if err != nil {
+			return err
+		}
+		if err := diagnostics.Withdraw(ctx, diagnostics.RequestFor(record)); err != nil {
+			return err
+		}
+		if err := diagnostics.DefaultStore.Delete(record.TenantID, record.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}

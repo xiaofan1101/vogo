@@ -199,6 +199,31 @@ func TestInvalidControlEnvelopeIsLoggedWithoutPayloadAndBecomesFailureCommand(t 
 	}
 }
 
+func TestProfileCommandsMustNameAKnownTypeAndAValidWindow(t *testing.T) {
+	api := &Client{logger: &captureLogger{}}
+	decode := func(payload string) protocol.Command {
+		return api.decodeControlEnvelope(wsprotocol.Envelope{ID: "envelope-a", Type: messageControlCommand, Payload: []byte(payload)})
+	}
+	valid := decode(`{"id":"profile:1","type":"profile","profileTypes":["cpu","heap"],"seconds":30}`)
+	if valid.ValidationError != "" || len(valid.ProfileTypes) != 2 || valid.Seconds != 30 {
+		t.Fatalf("valid profile command = %#v", valid)
+	}
+	if snapshot := decode(`{"id":"profile:2","type":"profile","profileTypes":["heap"]}`); snapshot.ValidationError != "" {
+		t.Fatalf("heap snapshot without seconds must be valid: %#v", snapshot)
+	}
+	for _, payload := range []string{
+		`{"id":"profile:3","type":"profile","profileTypes":["trace"],"seconds":30}`,
+		`{"id":"profile:4","type":"profile","profileTypes":["cpu"],"seconds":4}`,
+		`{"id":"profile:5","type":"profile","profileTypes":["block"],"seconds":121}`,
+		`{"id":"profile:6","type":"profile","profileTypes":["goroutine"],"seconds":30}`,
+		`{"id":"profile:7","type":"profile","profileTypes":[]}`,
+	} {
+		if command := decode(payload); command.ValidationError == "" {
+			t.Fatalf("invalid profile command accepted: %s", payload)
+		}
+	}
+}
+
 type captureLogger struct{ output bytes.Buffer }
 
 func (l *captureLogger) Debug(message string, fields ...any) { l.write(message, fields...) }

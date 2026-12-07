@@ -522,6 +522,21 @@ func TestManagerControlChannelCancellationCommandStopsAttempt(t *testing.T) {
 	}
 }
 
+func TestProfileCommandIsRejectedWhenTheAPICannotUploadProfiles(t *testing.T) {
+	manager, err := NewManager(testOptions(t, newFakeAPI(protocol.TaskSpec{}), executor.NewEmptyRegistry()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := protocol.Command{ID: "profile:1", Type: protocol.CommandProfile, ProfileTypes: []string{"heap"}}
+	if manager.submitProfile(command) {
+		t.Fatal("an API without profile upload must not queue profile commands")
+	}
+	ack := manager.prepareCommandAck(command)
+	if ack.Status != protocol.CommandStatusFailed || ack.Message != "profiling unavailable" {
+		t.Fatalf("profile acknowledgement without profiling = %#v", ack)
+	}
+}
+
 func TestManagerResumeCommandLeavesDrainingState(t *testing.T) {
 	api := newFakeAPI(protocol.TaskSpec{})
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))

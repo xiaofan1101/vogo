@@ -64,6 +64,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/monitor/log-forward/index.vue'),
         meta: { icon: 'lucide:send', title: 'navigation.LogForward' },
       },
+      {
+        name: 'ServerProfiling',
+        path: '/monitor/profiling',
+        component: () => import('#/views/monitor/profiling/index.vue'),
+        meta: { icon: 'lucide:flame', title: 'navigation.ServerProfiling' },
+      },
     ],
   },
 ];

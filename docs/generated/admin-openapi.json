@@ -1406,6 +1406,101 @@
         },
         "type": "object"
       },
+      "admin.agentmanager.ProfilingAnalysisReq": {
+        "properties": {
+          "id": {
+            "maxLength": 20,
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          },
+          "profileType": {
+            "enum": [
+              "cpu",
+              "heap",
+              "goroutine",
+              "mutex",
+              "block"
+            ],
+            "maxLength": 16,
+            "type": "string"
+          },
+          "sampleIndex": {
+            "default": -1,
+            "description": "取值类型序号，-1 表示剖析的默认取值",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "profileType"
+        ],
+        "type": "object"
+      },
+      "admin.agentmanager.ProfilingCollectReq": {
+        "properties": {
+          "profileTypes": {
+            "description": "cpu、heap、goroutine、mutex、block，可多选；取值由服务层校验（foreach 只作用于紧跟的一条规则）",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "seconds": {
+            "description": "CPU、锁竞争、阻塞共用的采集时长（秒），只选堆内存、协程时忽略",
+            "format": "int32",
+            "type": "integer"
+          },
+          "targetId": {
+            "maxLength": 20,
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileTypes",
+          "targetId"
+        ],
+        "type": "object"
+      },
+      "admin.agentmanager.ProfilingDeleteReq": {
+        "properties": {
+          "ids": {
+            "description": "编号格式由服务层校验",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.agentmanager.ProfilingDownloadReq": {
+        "properties": {
+          "id": {
+            "maxLength": 20,
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.agentmanager.ProfilingListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.agentmanager.ProfilingTargetsReq": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.agentmanager.RuntimeEnvironmentDeleteReq": {
         "properties": {
           "ids": {
@@ -3602,6 +3697,259 @@
           "retryAfterSeconds": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingAnalysisRes": {
+        "properties": {
+          "durationNanos": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "flame": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.common.ProfilingFlameNode"
+              }
+            ],
+            "nullable": true
+          },
+          "item": {
+            "$ref": "#/components/schemas/admin.common.ProfilingItem"
+          },
+          "profileType": {
+            "type": "string"
+          },
+          "sampleIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sampleTypes": {
+            "items": {
+              "$ref": "#/components/schemas/admin.common.ProfilingSampleType"
+            },
+            "type": "array"
+          },
+          "stacks": {
+            "items": {
+              "$ref": "#/components/schemas/admin.common.ProfilingStack"
+            },
+            "type": "array"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/admin.common.ProfilingTopItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingCollectRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.common.ProfilingDownloadRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.common.ProfilingFlameNode": {
+        "properties": {
+          "children": {
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/admin.common.ProfilingFlameNode"
+                }
+              ],
+              "nullable": true
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingItem": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "deadline": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "文件清理时间",
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "profileTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "description": "CPU、锁竞争、阻塞共用的采集时长；只选堆内存、协程时为 0",
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "status": {
+            "description": "pending、collecting、done、failed、expired",
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.common.ProfilingItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingSampleType": {
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingStack": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "frames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingTarget": {
+        "properties": {
+          "current": {
+            "description": "是否是处理本次请求的 Server 实例",
+            "type": "boolean"
+          },
+          "detail": {
+            "description": "主机名、IP、版本等补充说明",
+            "type": "string"
+          },
+          "id": {
+            "description": "Server 是雪花节点编号，Agent 是 Agent 记录编号",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "online": {
+            "description": "是否在线；不在线的不能采集",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingTargetsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.common.ProfilingTarget"
+            },
+            "type": "array"
+          },
+          "maxSeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "minSeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "profileTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "description": "默认采集时长",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.ProfilingTopItem": {
+        "properties": {
+          "cum": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "flat": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -14170,6 +14518,101 @@
             "$ref": "#/components/schemas/admin.monitor.SlowRequestInfo"
           }
         },
+        "type": "object"
+      },
+      "admin.monitor.ServerProfilingAnalysisReq": {
+        "properties": {
+          "id": {
+            "maxLength": 20,
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          },
+          "profileType": {
+            "enum": [
+              "cpu",
+              "heap",
+              "goroutine",
+              "mutex",
+              "block"
+            ],
+            "maxLength": 16,
+            "type": "string"
+          },
+          "sampleIndex": {
+            "default": -1,
+            "description": "取值类型序号，-1 表示剖析的默认取值",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "profileType"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.ServerProfilingCollectReq": {
+        "properties": {
+          "profileTypes": {
+            "description": "cpu、heap、goroutine、mutex、block，可多选；取值由服务层校验（foreach 只作用于紧跟的一条规则）",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "seconds": {
+            "description": "CPU、锁竞争、阻塞共用的采集时长（秒），只选堆内存、协程时忽略",
+            "format": "int32",
+            "type": "integer"
+          },
+          "targetId": {
+            "maxLength": 20,
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileTypes",
+          "targetId"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.ServerProfilingDeleteReq": {
+        "properties": {
+          "ids": {
+            "description": "编号格式由服务层校验",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.ServerProfilingDownloadReq": {
+        "properties": {
+          "id": {
+            "maxLength": 20,
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.monitor.ServerProfilingListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.monitor.ServerProfilingTargetsReq": {
+        "properties": {},
         "type": "object"
       },
       "admin.monitor.SlowRequestInfo": {
@@ -28940,6 +29383,563 @@
         "x-permission": "agent-manager:node:status",
         "x-request-type": "NodeStatusReq",
         "x-response-type": "NodeStatusRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/profiling/analysis": {
+      "get": {
+        "operationId": "ProfilingAnalysis",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "pattern": "^[0-9]{1,20}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profileType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cpu",
+                "heap",
+                "goroutine",
+                "mutex",
+                "block"
+              ],
+              "maxLength": 16,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleIndex",
+            "required": false,
+            "schema": {
+              "default": -1,
+              "description": "取值类型序号，-1 表示剖析的默认取值",
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingAnalysisRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "解析性能剖析",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:profiling:list",
+        "x-request-type": "ProfilingAnalysisReq",
+        "x-response-type": "ProfilingAnalysisRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/profiling/collect": {
+      "post": {
+        "operationId": "ProfilingCollect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.agentmanager.ProfilingCollectReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingCollectRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "采集性能剖析",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:profiling:collect",
+        "x-request-type": "ProfilingCollectReq",
+        "x-response-type": "ProfilingCollectRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/profiling/delete": {
+      "post": {
+        "operationId": "ProfilingDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.agentmanager.ProfilingDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除性能剖析",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:profiling:delete",
+        "x-request-type": "ProfilingDeleteReq",
+        "x-response-type": "ProfilingDeleteRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/profiling/download": {
+      "get": {
+        "operationId": "ProfilingDownload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "pattern": "^[0-9]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingDownloadRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "下载性能剖析",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:profiling:list",
+        "x-request-type": "ProfilingDownloadReq",
+        "x-response-type": "ProfilingDownloadRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/profiling/list": {
+      "get": {
+        "operationId": "ProfilingList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取性能剖析采集列表",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:profiling:list",
+        "x-request-type": "ProfilingListReq",
+        "x-response-type": "ProfilingListRes"
+      }
+    },
+    "/api/v1/admin/agent-manager/profiling/targets": {
+      "get": {
+        "operationId": "ProfilingTargets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingTargetsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取可以采集性能剖析的对象",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:profiling:collect",
+        "x-request-type": "ProfilingTargetsReq",
+        "x-response-type": "ProfilingTargetsRes"
       }
     },
     "/api/v1/admin/attachment/chunk/begin": {
@@ -64728,6 +65728,563 @@
         "x-permission": "system:post:edit",
         "x-request-type": "PostStatusReq",
         "x-response-type": "PostStatusRes"
+      }
+    },
+    "/api/v1/admin/profiling/analysis": {
+      "get": {
+        "operationId": "ServerProfilingAnalysis",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "pattern": "^[0-9]{1,20}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profileType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cpu",
+                "heap",
+                "goroutine",
+                "mutex",
+                "block"
+              ],
+              "maxLength": 16,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sampleIndex",
+            "required": false,
+            "schema": {
+              "default": -1,
+              "description": "取值类型序号，-1 表示剖析的默认取值",
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingAnalysisRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "解析性能剖析",
+        "tags": [
+          "性能诊断"
+        ],
+        "x-permission": "monitor:profiling:list",
+        "x-request-type": "ServerProfilingAnalysisReq",
+        "x-response-type": "ProfilingAnalysisRes"
+      }
+    },
+    "/api/v1/admin/profiling/collect": {
+      "post": {
+        "operationId": "ServerProfilingCollect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.ServerProfilingCollectReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingCollectRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "采集性能剖析",
+        "tags": [
+          "性能诊断"
+        ],
+        "x-permission": "monitor:profiling:collect",
+        "x-request-type": "ServerProfilingCollectReq",
+        "x-response-type": "ProfilingCollectRes"
+      }
+    },
+    "/api/v1/admin/profiling/delete": {
+      "post": {
+        "operationId": "ServerProfilingDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.monitor.ServerProfilingDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除性能剖析",
+        "tags": [
+          "性能诊断"
+        ],
+        "x-permission": "monitor:profiling:delete",
+        "x-request-type": "ServerProfilingDeleteReq",
+        "x-response-type": "ProfilingDeleteRes"
+      }
+    },
+    "/api/v1/admin/profiling/download": {
+      "get": {
+        "operationId": "ServerProfilingDownload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "pattern": "^[0-9]{1,20}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingDownloadRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "下载性能剖析",
+        "tags": [
+          "性能诊断"
+        ],
+        "x-permission": "monitor:profiling:list",
+        "x-request-type": "ServerProfilingDownloadReq",
+        "x-response-type": "ProfilingDownloadRes"
+      }
+    },
+    "/api/v1/admin/profiling/list": {
+      "get": {
+        "operationId": "ServerProfilingList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取性能剖析采集列表",
+        "tags": [
+          "性能诊断"
+        ],
+        "x-permission": "monitor:profiling:list",
+        "x-request-type": "ServerProfilingListReq",
+        "x-response-type": "ProfilingListRes"
+      }
+    },
+    "/api/v1/admin/profiling/targets": {
+      "get": {
+        "operationId": "ServerProfilingTargets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.ProfilingTargetsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取可以采集性能剖析的对象",
+        "tags": [
+          "性能诊断"
+        ],
+        "x-permission": "monitor:profiling:collect",
+        "x-request-type": "ServerProfilingTargetsReq",
+        "x-response-type": "ProfilingTargetsRes"
       }
     },
     "/api/v1/admin/queue/cancel": {

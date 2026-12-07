@@ -16,6 +16,7 @@ import (
 	wsprotocol "vogo-agent-client/protocol"
 	"vogo-agent-client/transport"
 	"vogo-task-agent/internal/config"
+	"vogo-task-agent/internal/profiling"
 	"vogo-task-agent/internal/protocol"
 )
 
@@ -42,6 +43,8 @@ const (
 	messageControlCommand          = "control.command"
 	messageConfigGet               = "config.get"
 	messageDiagnosticReport        = "diagnostic.report"
+	messageProfileChunk            = "diagnostic.profile.chunk"
+	messageProfileResult           = "diagnostic.profile.result"
 	credentialRenewalCheckInterval = time.Hour
 	maximumCredentialRenewalRetry  = 5 * time.Minute
 )
@@ -168,6 +171,11 @@ func (c *Client) decodeControlEnvelope(envelope wsprotocol.Envelope) protocol.Co
 	if command.Type == protocol.CommandCancel && strings.TrimSpace(command.AttemptID) == "" {
 		return failure("validate control command failed", errors.New("cancel command attempt id is required"))
 	}
+	if command.Type == protocol.CommandProfile {
+		if err := profiling.ValidateRequest(command.ProfileTypes, command.Seconds); err != nil {
+			return failure("validate control command failed", err)
+		}
+	}
 	return command
 }
 
@@ -293,6 +301,16 @@ func (c *Client) GetConfiguration(ctx context.Context, request protocol.ConfigGe
 
 func (c *Client) ReportDiagnostic(ctx context.Context, report protocol.DiagnosticReport) error {
 	return c.transport.Call(ctx, wsprotocol.ChannelDiagnostic, messageDiagnosticReport, report, nil)
+}
+
+// UploadProfileChunk 回传剖析文件的一片。
+func (c *Client) UploadProfileChunk(ctx context.Context, chunk protocol.DiagnosticProfileChunk) error {
+	return c.transport.Call(ctx, wsprotocol.ChannelDiagnostic, messageProfileChunk, chunk, nil)
+}
+
+// ReportProfileResult 报告一次采集的结果。
+func (c *Client) ReportProfileResult(ctx context.Context, result protocol.DiagnosticProfileResult) error {
+	return c.transport.Call(ctx, wsprotocol.ChannelDiagnostic, messageProfileResult, result, nil)
 }
 
 func (c *Client) TransportStats() protocol.TransportStats {

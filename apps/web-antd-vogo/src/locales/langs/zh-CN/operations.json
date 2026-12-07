@@ -280,6 +280,79 @@
     "noticesHint": "平台目标第一次发出某个租户的日志、外发设置改变、停用或删除时，该租户的全部管理员会收到站内信（不含目标地址和账号）。",
     "noticesEmpty": "还没有通知过租户"
   },
+  "profiling": {
+    "serverTitle": "性能诊断",
+    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件放在数据目录下，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent 中心 → 性能诊断。",
+    "collect": "采集",
+    "collectTitle": {
+      "server": "采集 Server 实例的性能剖析",
+      "agent": "采集 Agent 的性能剖析"
+    },
+    "collectStarted": "已发起采集，完成后列表会自动更新",
+    "collectNotice": {
+      "server": "采集期间目标实例会有少量额外开销（CPU 剖析通常在 5% 以内）；同一实例一次只采一份，后面的请求排队等待。",
+      "agent": "采集期间 Agent 会有少量额外开销（CPU 剖析通常在 5% 以内）；同一 Agent 一次只采一份，最多排 5 个。Agent 需要升级到支持采集的版本。"
+    },
+    "target": {
+      "server": "Server 实例",
+      "agent": "Agent"
+    },
+    "targetPlaceholder": {
+      "server": "选择 Server 实例",
+      "agent": "选择 Agent"
+    },
+    "noTargets": {
+      "server": "没有租约有效的 Server 实例",
+      "agent": "本租户还没有任务 Agent"
+    },
+    "currentInstance": "当前实例",
+    "offline": "离线",
+    "profileTypes": "剖析类型",
+    "profileTypesHint": "可以多选：CPU、锁竞争、阻塞在同一个时间窗口里同时采，堆内存和协程在窗口结束时取快照，全部打进一个 zip。",
+    "seconds": "采集时长",
+    "secondsUnit": "秒",
+    "secondsHint": "CPU、锁竞争、阻塞共用这段时间，{min} 到 {max} 秒",
+    "window": "{seconds} 秒窗口",
+    "size": "文件大小",
+    "expiresAt": "清理时间",
+    "view": "查看",
+    "deleteConfirm": "确定删除这次采集吗？等待中的采集会一并撤回。",
+    "analysisTitle": "性能剖析 - {name}",
+    "total": "合计 {value}",
+    "sampleTypeOption": "{type}（{unit}）",
+    "emptyProfile": "采集期间没有记录到样本",
+    "flameTab": "火焰图",
+    "topTab": "函数排行",
+    "stacksTab": "协程堆栈",
+    "function": "函数",
+    "flat": "自身",
+    "cum": "累计（含调用）",
+    "goroutineCount": "{count} 个协程",
+    "flameAll": "全部",
+    "flameHint": "把鼠标移到方块上查看函数全名和占用，点击方块放大，点击上方路径返回。",
+    "flameTooltip": "{value}，占 {percent}",
+    "profileTypeLabels": {
+      "cpu": "CPU",
+      "heap": "堆内存",
+      "goroutine": "协程",
+      "mutex": "锁竞争",
+      "block": "阻塞"
+    },
+    "profileHints": {
+      "cpu": "一段时间内哪些函数在占用 CPU",
+      "heap": "当前存活对象占用的内存和累计分配（先做一次垃圾回收）",
+      "goroutine": "当前全部协程按调用栈分组，排查协程泄漏、卡住",
+      "mutex": "一段时间内锁等待最多的位置",
+      "block": "一段时间内阻塞（通道、锁、select）最久的位置"
+    },
+    "statuses": {
+      "pending": "等待领取",
+      "collecting": "采集中",
+      "done": "已完成",
+      "failed": "失败",
+      "expired": "超时"
+    }
+  },
   "member": {
     "addGroup": "新增会员分组",
     "addMenu": "新增会员菜单",

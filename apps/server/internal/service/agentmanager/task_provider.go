@@ -72,7 +72,7 @@ func (p *TaskProvider) Control(ctx context.Context, identity agentmodel.Identity
 	if err != nil {
 		return nil, err
 	}
-	return commandOutbound(commands), nil
+	return append(commandOutbound(commands), profileCommands(ctx, identity)...), nil
 }
 
 func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
@@ -97,6 +97,10 @@ func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity,
 		return p.configuration(ctx, identity, message)
 	case agentmodel.MessageDiagnosticReport:
 		return p.diagnostic(ctx, identity, message)
+	case agentmodel.MessageProfileChunk:
+		return p.profileChunk(identity, message)
+	case agentmodel.MessageProfileResult:
+		return p.profileResult(identity, message)
 	default:
 		return nil, nil, publicInputError("agent.task_message_type_unsupported")
 	}
@@ -117,6 +121,28 @@ func (p *TaskProvider) diagnostic(ctx context.Context, identity agentmodel.Ident
 		return nil, nil, err
 	}
 	if err := AgentManager().AgentDiagnostic(ctx, identity, report); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
+}
+
+func (p *TaskProvider) profileChunk(identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var chunk agentmodel.ProfileChunk
+	if err := decodePayload(message.Payload, &chunk); err != nil {
+		return nil, nil, err
+	}
+	if err := profileChunk(identity, chunk); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
+}
+
+func (p *TaskProvider) profileResult(identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var result agentmodel.ProfileResult
+	if err := decodePayload(message.Payload, &result); err != nil {
+		return nil, nil, err
+	}
+	if err := profileResult(identity, result); err != nil {
 		return nil, nil, err
 	}
 	return agentmodel.EmptyResponse{}, nil, nil
@@ -298,6 +324,12 @@ func (p *TaskProvider) commandAck(ctx context.Context, identity agentmodel.Ident
 	var request agentmodel.TaskCommandAckRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
 		return nil, nil, err
+	}
+	if id, isProfile := parseProfileCommandID(request.CommandId); isProfile {
+		if err := profileAck(ctx, identity, id, request); err != nil {
+			return nil, nil, err
+		}
+		return agentmodel.EmptyResponse{}, nil, nil
 	}
 	if err := p.service.AgentCommandAck(ctx, taskIdentity(identity), jobmodel.AgentCommandAckInput{
 		AgentId: request.AgentId, CommandId: request.CommandId, Status: request.Status, Message: request.Message,

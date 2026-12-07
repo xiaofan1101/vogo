@@ -18,6 +18,7 @@ import (
 	agentlogging "vogo-agent-client/logging"
 	"vogo-task-agent/internal/completion"
 	"vogo-task-agent/internal/executor"
+	"vogo-task-agent/internal/profiling"
 	"vogo-task-agent/internal/protocol"
 	"vogo-task-agent/internal/spool"
 )
@@ -91,6 +92,7 @@ type Manager struct {
 	observedCompletionDeadLetterEvicted atomic.Uint64
 	completionBackpressureLogged        atomic.Bool
 	commandAcks                         chan protocol.CommandAckRequest
+	profiler                            *profiling.Worker
 	slotLimit                           atomic.Int64
 	configurationRequired               atomic.Bool
 	configurationRevision               atomic.Int64
@@ -162,6 +164,9 @@ func NewManager(options Options) (*Manager, error) {
 		running:          make(map[string]*runningAttempt),
 		commandAcks:      make(chan protocol.CommandAckRequest, protocol.MaxControlCommands),
 	}
+	if api, ok := options.API.(profiling.API); ok {
+		manager.profiler = profiling.NewWorker(options.AgentID, api, logger)
+	}
 	manager.diagnosticIntervalNanos.Store(int64(defaultDiagnosticInterval))
 	manager.slotLimit.Store(int64(options.Slots))
 	manager.configurationSettings.Store(map[string]any{})
@@ -215,7 +220,7 @@ func (m *Manager) Run(ctx context.Context) error {
 
 	lifecycleCtx, stopLifecycle := context.WithCancel(context.Background())
 	var loops sync.WaitGroup
-	loops.Add(8)
+	loops.Add(9)
 	go func() { defer loops.Done(); m.heartbeatLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.renewLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.logUploadLoop(lifecycleCtx) }()
@@ -224,6 +229,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	go func() { defer loops.Done(); m.commandAckLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.configurationLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.diagnosticLoop(lifecycleCtx) }()
+	go func() { defer loops.Done(); m.profileLoop(lifecycleCtx) }()
 
 	pullErr := m.pullLoop(ctx, lifecycleCtx)
 	m.setDraining(true)
@@ -461,6 +467,10 @@ func (m *Manager) commandLoop(ctx context.Context) {
 			if !open {
 				return
 			}
+			if command.Type == protocol.CommandProfile && command.ValidationError == "" && m.submitProfile(command) {
+				// The profiler acknowledges the command itself when its collection starts.
+				continue
+			}
 			ack := m.prepareCommandAck(command)
 			if ack.Status == protocol.CommandStatusFailed {
 				m.logger.Warn("control command rejected", "commandId", boundedLogValue(command.ID), "commandType", boundedLogValue(command.Type))
@@ -475,6 +485,19 @@ func (m *Manager) commandLoop(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// submitProfile queues a profile command; false means it must be rejected.
+func (m *Manager) submitProfile(command protocol.Command) bool {
+	return m.profiler != nil && m.profiler.Submit(command)
+}
+
+func (m *Manager) profileLoop(ctx context.Context) {
+	if m.profiler == nil {
+		<-ctx.Done()
+		return
+	}
+	m.profiler.Run(ctx)
 }
 
 func (m *Manager) commandAckLoop(ctx context.Context) {
@@ -1083,6 +1106,11 @@ func (m *Manager) prepareCommandAck(command protocol.Command) protocol.CommandAc
 	case protocol.CommandResume:
 		m.setDraining(false)
 		status, message = protocol.CommandStatusCompleted, "agent resumed"
+	case protocol.CommandProfile:
+		message = "profile queue is full"
+		if m.profiler == nil {
+			message = "profiling unavailable"
+		}
 	case protocol.CommandCancel:
 		m.mu.Lock()
 		running := m.running[command.AttemptID]

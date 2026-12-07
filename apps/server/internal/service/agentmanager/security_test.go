@@ -60,6 +60,10 @@ func TestChannelMessageAllowListKeepsPurposesIsolated(t *testing.T) {
 		{agentmodel.ChannelConfig, agentmodel.MessageHeartbeat, false},
 		{agentmodel.ChannelDiagnostic, agentmodel.MessageDiagnosticReport, true},
 		{agentmodel.ChannelDiagnostic, agentmodel.MessageLogs, false},
+		{agentmodel.ChannelDiagnostic, agentmodel.MessageProfileChunk, true},
+		{agentmodel.ChannelDiagnostic, agentmodel.MessageProfileResult, true},
+		{agentmodel.ChannelControl, agentmodel.MessageProfileChunk, false},
+		{agentmodel.ChannelLog, agentmodel.MessageProfileResult, false},
 	}
 	for _, test := range tests {
 		if got := messageAllowed(test.channel, test.messageType); got != test.allowed {

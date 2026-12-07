@@ -713,7 +713,7 @@
     "fingerprint": "Local master key fingerprint",
     "fingerprintPlaceholder": "Select a local master key",
     "fingerprintRequired": "Select a local master key",
-    "fingerprintHint": "Lists the local master keys that the server handling this request holds in its key directory {dir}. Before choosing one, check under \"Local master keys on each node\" that every server holds it.",
+    "fingerprintHint": "Lists the local master keys that the server handling this request holds in its key directory {dir}, each with its role and generation time (the earlier of the time in the file name and the file's modification time). Before choosing one, check under \"Local master keys on each node\" that every server holds it.",
     "noLocalKeys": "The server that handled this request has no local master key yet. Generate a master key, put it in the local master key directory on every server, then refresh this page and select it.",
     "generateKey": "Generate master key",
     "dataKeyTitle": "Data key reuse and decryption cache",
@@ -756,12 +756,12 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Copy failed. Select the text and copy it manually.",
-    "generatedStepSave": "On every server, create a file in the local master key directory containing the master key above; one file per master key. The directory of the server that handled this request is {dir}.",
+    "generatedStepSave": "On every server, create the file {file} in the local master key directory containing the master key above; one file per master key. The file name carries the generation time, which this page uses to tell new keys from old ones. The directory of the server that handled this request is {dir}.",
     "generatedStepPermission": "Set the file permission to 600 so only the service account can read it; files with broader permissions are not loaded.",
     "generatedStepSelect": "Then refresh this page, check under \"Local master keys on each node\" that every server holds this key, and select it and save.",
     "generatedSavedNotice": "Saved to this server's key directory {dir} (file {file}) and selected under \"Local master key fingerprint\".",
     "generatedSavedStepOtherServers": "Servers on the same machine share this directory and need nothing more; servers on other machines need the same file in their own key directory, with permission 600.",
-    "generatedSavedStepSave": "Check under \"Local master keys on each node\" that every server holds this key, then click \"Save\".",
+    "generatedSavedStepSave": "Check under \"Local master keys on each node\" that every server holds this key, then click \"Switch to this key\" below; it takes effect once your password is confirmed. Or click \"Switch later\" and click \"Save\" at the top right afterwards.",
     "generatedDone": "I have saved it",
     "localKeySummary": "Local master key {fingerprint}",
     "nodesTitle": "Local master keys on each node",
@@ -815,6 +815,17 @@
     "signingUnreadableTitle": "The signing key cannot be decrypted",
     "signingUnreadableDescription": "The signing key cannot be decrypted with the available master keys: the previous master key may be lost, or the server handling the request lacks the master key file. If it can be recovered, restore it first (put the local master key files back on every server, or restore KMS access) and refresh; if it can never be recovered, switch to a new master key and choose Reset signing key when saving.",
     "resetSigningKey": "Reset signing key (the previous master key is confirmed lost)",
-    "resetSigningKeyHint": "A new signing key is generated: existing member phone digests, two-factor recovery codes, alert receiver fingerprints and pending verification codes stop matching, and data encrypted with the previous master key can no longer be decrypted. The server refuses the reset while the signing key can still be decrypted."
+    "resetSigningKeyHint": "A new signing key is generated: existing member phone digests, two-factor recovery codes, alert receiver fingerprints and pending verification codes stop matching, and data encrypted with the previous master key can no longer be decrypted. The server refuses the reset while the signing key can still be decrypted.",
+    "keyRoles": {
+      "current": "Current",
+      "history": "Previous",
+      "unused": "Unused"
+    },
+    "keyGeneratedAt": "Generated {time}",
+    "keyGeneratedAtUnknown": "Generation time unknown",
+    "pendingSwitch": "{selected} is selected. It replaces the current key only after you click \"{button}\" at the top right; the current key is still {current}.",
+    "pendingFirst": "{selected} is selected. It takes effect after you click \"{button}\" at the top right.",
+    "generatedAdopt": "Switch to this key",
+    "generatedLater": "Switch later"
   }
 }

@@ -66,6 +66,13 @@ export namespace EncryptionApi {
     remaining: Record<string, number>;
   }
 
+  /** 处理本次请求的节点持有的一把本地主密钥 */
+  export interface LocalKey {
+    fingerprint: string;
+    /** 生成时间，UTC RFC3339：取文件名里的生成时间和文件修改时间中较早的一个；环境变量提供的主密钥为空 */
+    generatedAt: string;
+  }
+
   /** 签名密钥状态：未配置主密钥、可用、解不开（原主密钥丢失或本节点缺少主密钥文件） */
   export type SigningKeyState = 'missing' | 'ok' | 'unreadable';
 
@@ -75,8 +82,8 @@ export namespace EncryptionApi {
     current: MasterKey | null;
     history: MasterKey[];
     nodes: NodeKeys[];
-    /** 处理本次请求的节点持有的本地主密钥指纹 */
-    localFingerprints: string[];
+    /** 处理本次请求的节点持有的本地主密钥 */
+    localKeys: LocalKey[];
     /** 处理本次请求的节点的本地主密钥目录（绝对路径） */
     localKeyDir: string;
     /** 没跑过为 null */
@@ -105,7 +112,9 @@ export namespace EncryptionApi {
   export interface GeneratedKey {
     key: string;
     fingerprint: string;
-    /** 已写进处理本次请求的节点的主密钥目录（生产环境总是 false，由运维放到每台服务器） */
+    /** 主密钥文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key */
+    fileName: string;
+    /** 已按 fileName 写进处理本次请求的节点的主密钥目录（生产环境总是 false，由运维放到每台服务器） */
     saved: boolean;
     /** 处理本次请求的节点的本地主密钥目录（绝对路径） */
     dir: string;

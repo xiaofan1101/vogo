@@ -318,10 +318,12 @@ func notifyPlatformAdmins(ctx context.Context, master envelope.MasterKeyConfig, 
 	}
 }
 
-// GeneratedLocalKey 是新生成的本地主密钥：Key 只返回这一次。Saved 表示已写进本节点的主密钥目录 Dir。
+// GeneratedLocalKey 是新生成的本地主密钥：Key 只返回这一次。FileName 是主密钥文件名（指纹加生成时间），
+// Saved 表示已按这个文件名写进本节点的主密钥目录 Dir；生产环境由运维照这个文件名放到每台服务器。
 type GeneratedLocalKey struct {
 	Key         string
 	Fingerprint string
+	FileName    string
 	Saved       bool
 	Dir         string
 }
@@ -346,12 +348,14 @@ func generateLocalKey(ctx context.Context, product bool) (GeneratedLocalKey, err
 	if err != nil {
 		return GeneratedLocalKey{}, err
 	}
-	generated := GeneratedLocalKey{Key: key, Fingerprint: fingerprint, Dir: envelope.LocalKeyDir()}
+	generatedAt := time.Now().UTC().Truncate(time.Second)
+	generated := GeneratedLocalKey{Key: key, Fingerprint: fingerprint, FileName: envelope.LocalKeyFileName(fingerprint, generatedAt),
+		Dir: envelope.LocalKeyDir()}
 	if product {
 		return generated, nil
 	}
 	// 写不进去时仍返回主密钥，页面按生产环境的步骤提示手动放。
-	if _, err = envelope.SaveLocalKey(key); err != nil {
+	if _, err = envelope.SaveLocalKey(key, generatedAt); err != nil {
 		g.Log().Warningf(ctx, "生成的本地主密钥没能写进主密钥目录，需要手动放入 dir=%s error=%v", generated.Dir, err)
 		return generated, nil
 	}

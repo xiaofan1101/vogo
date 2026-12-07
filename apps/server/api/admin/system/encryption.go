@@ -39,6 +39,13 @@ type EncryptionNodeItem struct {
 	SeenAt       string   `json:"seenAt"`
 }
 
+// EncryptionLocalKeyItem 是处理本次请求的节点持有的一把本地主密钥。
+type EncryptionLocalKeyItem struct {
+	Fingerprint string `json:"fingerprint"`
+	// GeneratedAt 是生成时间（UTC RFC3339）：取文件名里的生成时间和文件修改时间中较早的一个；环境变量提供的主密钥为空。
+	GeneratedAt string `json:"generatedAt"`
+}
+
 // EncryptionStatusReq 加密主密钥状态
 type EncryptionStatusReq struct {
 	g.Meta `path:"/status" method:"get" tags:"加密主密钥" summary:"获取加密主密钥状态"`
@@ -59,8 +66,8 @@ type EncryptionStatusRes struct {
 	CacheMaxEntries     int                       `json:"cacheMaxEntries"`
 	// Nodes 是最近上报过的服务节点及其持有的本地主密钥指纹。
 	Nodes []EncryptionNodeItem `json:"nodes"`
-	// LocalFingerprints 是处理本次请求的节点持有的本地主密钥指纹。
-	LocalFingerprints []string `json:"localFingerprints"`
+	// LocalKeys 是处理本次请求的节点持有的本地主密钥。
+	LocalKeys []EncryptionLocalKeyItem `json:"localKeys"`
 	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径）。
 	LocalKeyDir string `json:"localKeyDir"`
 	// Rewrap 是最近一次重新加密任务；没跑过为 null。
@@ -101,7 +108,9 @@ type EncryptionGenerateKeyReq struct {
 type EncryptionGenerateKeyRes struct {
 	Key         string `json:"key"`
 	Fingerprint string `json:"fingerprint"`
-	// Saved 表示已写进本节点的主密钥目录 Dir（生产环境总是 false）。
+	// FileName 是主密钥文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key。
+	FileName string `json:"fileName"`
+	// Saved 表示已按 FileName 写进本节点的主密钥目录 Dir（生产环境总是 false）。
 	Saved bool `json:"saved"`
 	// Dir 是处理本次请求的节点的本地主密钥目录（绝对路径）。
 	Dir string `json:"dir"`

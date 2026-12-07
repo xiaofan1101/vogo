@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -30,12 +31,19 @@ const (
 	LocalKeysEnv = "VOGO_LOCAL_MASTER_KEYS"
 	// localKeysRefresh 是重新扫描主密钥目录的间隔，运维放进新文件后不用重启。
 	localKeysRefresh = 30 * time.Second
+	// localKeyTimeLayout 是主密钥文件名里生成时间的写法（UTC），见 LocalKeyFileName。
+	localKeyTimeLayout = "20060102T150405Z"
 )
 
-// LocalKey 是一把已加载的本地主密钥。
+// localKeyFileNamePattern 匹配 LocalKeyFileName 生成的文件名：指纹-生成时间.key。
+var localKeyFileNamePattern = regexp.MustCompile(`^([0-9a-f]{16})-([0-9]{8}T[0-9]{6}Z)\.key$`)
+
+// LocalKey 是一把已加载的本地主密钥。GeneratedAt 是生成时间：取文件名里的生成时间和文件修改时间中较早的一个
+// （文件复制到别的服务器时修改时间会变晚）；环境变量提供的主密钥没有，为零值。
 type LocalKey struct {
 	Fingerprint string
 	Source      string
+	GeneratedAt time.Time
 	key         []byte
 }
 
@@ -65,7 +73,7 @@ func LocalKeys(ctx context.Context) []LocalKey {
 	keys := loadLocalKeys(ctx)
 	result := make([]LocalKey, 0, len(keys))
 	for _, key := range keys {
-		result = append(result, LocalKey{Fingerprint: key.Fingerprint, Source: key.Source})
+		result = append(result, LocalKey{Fingerprint: key.Fingerprint, Source: key.Source, GeneratedAt: key.GeneratedAt})
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Fingerprint < result[j].Fingerprint })
 	return result
@@ -101,8 +109,8 @@ func loadLocalKeys(ctx context.Context) map[string]LocalKey {
 		}
 	}
 	if len(keys) == 0 && !runmode.IsProduct(gmode.Mode()) && !testing.Testing() {
-		if key, source, err := createDevelopKey(); err == nil {
-			keys[Fingerprint(key)] = LocalKey{Fingerprint: Fingerprint(key), Source: source, key: key}
+		if key, err := createDevelopKey(); err == nil {
+			keys[key.Fingerprint] = key
 		} else {
 			g.Log().Warningf(ctx, "生成开发用本地主密钥失败 dir=%s error=%v", dir, err)
 		}
@@ -116,14 +124,35 @@ func LocalKeyDir() string {
 	return datadir.Path(datadir.MasterKeys)
 }
 
-// SaveLocalKey 把一把本地主密钥（base64 文本）写进本节点的主密钥目录，文件名是指纹，权限 600；写完立即重新扫描。
-// 开发环境生成主密钥时用，生产环境由运维把主密钥放到每台服务器。
-func SaveLocalKey(encoded string) (string, error) {
+// LocalKeyFileName 是一把本地主密钥的文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key。
+// 页面按文件名里的时间区分新旧主密钥；生产环境运维照这个名字在每台服务器上建文件。
+func LocalKeyFileName(fingerprint string, generatedAt time.Time) string {
+	return fingerprint + "-" + generatedAt.UTC().Format(localKeyTimeLayout) + ".key"
+}
+
+// localKeyGeneratedAt 取文件名里的生成时间和文件修改时间中较早的一个。文件名不是 LocalKeyFileName 的写法、
+// 或其中的指纹和文件里的主密钥对不上时，只用修改时间。
+func localKeyGeneratedAt(name, fingerprint string, modified time.Time) time.Time {
+	modified = modified.UTC()
+	match := localKeyFileNamePattern.FindStringSubmatch(name)
+	if match == nil || match[1] != fingerprint {
+		return modified
+	}
+	named, err := time.Parse(localKeyTimeLayout, match[2])
+	if err != nil || named.After(modified) {
+		return modified
+	}
+	return named
+}
+
+// SaveLocalKey 把一把本地主密钥（base64 文本）写进本节点的主密钥目录，文件名见 LocalKeyFileName，权限 600；
+// 写完立即重新扫描。开发环境生成主密钥时用，生产环境由运维把主密钥放到每台服务器。
+func SaveLocalKey(encoded string, generatedAt time.Time) (string, error) {
 	key, ok := decodeLocalKey(encoded)
 	if !ok {
 		return "", errors.New("local master key must be base64 of 32 bytes")
 	}
-	path, err := writeLocalKeyFile(strings.TrimSpace(encoded), Fingerprint(key))
+	path, err := writeLocalKeyFile(strings.TrimSpace(encoded), LocalKeyFileName(Fingerprint(key), generatedAt))
 	if err != nil {
 		return "", err
 	}
@@ -133,12 +162,12 @@ func SaveLocalKey(encoded string) (string, error) {
 	return path, nil
 }
 
-func writeLocalKeyFile(encoded, fingerprint string) (string, error) {
+func writeLocalKeyFile(encoded, fileName string) (string, error) {
 	dir, err := datadir.Ensure(datadir.MasterKeys)
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, fingerprint+".key")
+	path := filepath.Join(dir, fileName)
 	if err = os.WriteFile(path, []byte(encoded+"\n"), 0o600); err != nil {
 		return "", err
 	}
@@ -173,7 +202,9 @@ func readLocalKeyDir(ctx context.Context, dir string, keys map[string]LocalKey) 
 			g.Log().Warningf(ctx, "本地主密钥文件内容不是 base64 编码的 32 字节，未加载 file=%s", path)
 			continue
 		}
-		keys[Fingerprint(key)] = LocalKey{Fingerprint: Fingerprint(key), Source: path, key: key}
+		fingerprint := Fingerprint(key)
+		keys[fingerprint] = LocalKey{Fingerprint: fingerprint, Source: path, key: key,
+			GeneratedAt: localKeyGeneratedAt(entry.Name(), fingerprint, info.ModTime())}
 	}
 }
 
@@ -182,17 +213,18 @@ func decodeLocalKey(value string) ([]byte, bool) {
 	return key, err == nil && len(key) == dataKeySize
 }
 
-func createDevelopKey() ([]byte, string, error) {
+func createDevelopKey() (LocalKey, error) {
 	encoded, fingerprint, err := GenerateLocalKey()
 	if err != nil {
-		return nil, "", err
+		return LocalKey{}, err
 	}
-	path, err := writeLocalKeyFile(encoded, fingerprint)
+	generatedAt := time.Now().UTC().Truncate(time.Second)
+	path, err := writeLocalKeyFile(encoded, LocalKeyFileName(fingerprint, generatedAt))
 	if err != nil {
-		return nil, "", err
+		return LocalKey{}, err
 	}
 	key, _ := decodeLocalKey(encoded)
-	return key, path, nil
+	return LocalKey{Fingerprint: fingerprint, Source: path, GeneratedAt: generatedAt, key: key}, nil
 }
 
 // localWrap 用本地主密钥加密数据密钥：AES-256-GCM，附加数据是数据密钥编号；结果为 nonce + 密文 + 标签。

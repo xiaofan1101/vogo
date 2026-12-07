@@ -25,7 +25,7 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 		CacheInitialSeconds: settings.CacheInitialSeconds, CacheExtendSeconds: settings.CacheExtendSeconds,
 		CacheMaxAgeSeconds: settings.CacheMaxAgeSeconds, CacheMaxEntries: settings.CacheMaxEntries,
 		History: make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)), Nodes: make([]v1.EncryptionNodeItem, 0, len(status.Nodes)),
-		LocalFingerprints: make([]string, 0, len(status.LocalKeys)), LocalKeyDir: status.LocalKeyDir,
+		LocalKeys: make([]v1.EncryptionLocalKeyItem, 0, len(status.LocalKeys)), LocalKeyDir: status.LocalKeyDir,
 	}
 	if settings.Current != nil {
 		item := masterKeyItem(*settings.Current)
@@ -39,7 +39,11 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 			SeenAt: time.Unix(node.SeenAt, 0).UTC().Format(time.RFC3339)})
 	}
 	for _, key := range status.LocalKeys {
-		res.LocalFingerprints = append(res.LocalFingerprints, key.Fingerprint)
+		item := v1.EncryptionLocalKeyItem{Fingerprint: key.Fingerprint}
+		if !key.GeneratedAt.IsZero() {
+			item.GeneratedAt = key.GeneratedAt.UTC().Format(time.RFC3339)
+		}
+		res.LocalKeys = append(res.LocalKeys, item)
 	}
 	if rewrap, err := encryptionservice.GetRewrapStatus(ctx); err != nil {
 		return nil, err
@@ -79,8 +83,8 @@ func (c *cEncryption) GenerateLocalKey(ctx context.Context, _ *v1.EncryptionGene
 	if err != nil {
 		return nil, err
 	}
-	return &v1.EncryptionGenerateKeyRes{Key: generated.Key, Fingerprint: generated.Fingerprint, Saved: generated.Saved,
-		Dir: generated.Dir}, nil
+	return &v1.EncryptionGenerateKeyRes{Key: generated.Key, Fingerprint: generated.Fingerprint, FileName: generated.FileName,
+		Saved: generated.Saved, Dir: generated.Dir}, nil
 }
 
 func masterKeyItem(config envelope.MasterKeyConfig) v1.EncryptionMasterKeyItem {

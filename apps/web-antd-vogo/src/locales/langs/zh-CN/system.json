@@ -713,7 +713,7 @@
     "fingerprint": "本地主密钥指纹",
     "fingerprintPlaceholder": "请选择本地主密钥",
     "fingerprintRequired": "请选择本地主密钥",
-    "fingerprintHint": "列出的是处理本次请求的服务器在主密钥目录 {dir} 里持有的本地主密钥。选用前请在「各节点本地主密钥」中确认每台服务器都有这把主密钥。",
+    "fingerprintHint": "列出的是处理本次请求的服务器在主密钥目录 {dir} 里持有的本地主密钥，每把标出身份和生成时间（取文件名里的时间和文件修改时间中较早的一个）。选用前请在「各节点本地主密钥」中确认每台服务器都有这把主密钥。",
     "noLocalKeys": "处理本次请求的服务器上还没有本地主密钥。请先生成主密钥，放到每台服务器的本地主密钥目录后刷新本页再选择。",
     "generateKey": "生成主密钥",
     "dataKeyTitle": "数据密钥复用与解密缓存",
@@ -756,12 +756,12 @@
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "复制失败，请手动选中后复制",
-    "generatedStepSave": "在每台服务器的本地主密钥目录中新建一个文件，内容是上面的主密钥；一个文件放一把主密钥。处理本次请求的服务器的目录是 {dir}。",
+    "generatedStepSave": "在每台服务器的本地主密钥目录中新建文件 {file}，内容是上面的主密钥；一个文件放一把主密钥。文件名里带着生成时间，页面据此区分新旧主密钥。处理本次请求的服务器的目录是 {dir}。",
     "generatedStepPermission": "把文件权限设为 600，只允许服务账号读取；权限过宽的文件不会被加载。",
     "generatedStepSelect": "放好后刷新本页，在「各节点本地主密钥」中确认每台服务器都持有这把主密钥，再选择它并保存。",
     "generatedSavedNotice": "已放进本服务器的主密钥目录 {dir}（文件 {file}），并在「本地主密钥指纹」中选好了这把主密钥。",
     "generatedSavedStepOtherServers": "同一台机器上的服务器共用这个目录，不用再放；其他机器上的服务器要在各自的主密钥目录新建同样的文件，权限设为 600。",
-    "generatedSavedStepSave": "在「各节点本地主密钥」中确认每台服务器都持有这把主密钥后，点「保存配置」。",
+    "generatedSavedStepSave": "在「各节点本地主密钥」中确认每台服务器都持有这把主密钥后，点下面的「换成这把主密钥」，核对密码后立即生效；也可以点「稍后再换」，之后在右上角点「保存配置」。",
     "generatedDone": "我已保存",
     "localKeySummary": "本地主密钥 {fingerprint}",
     "nodesTitle": "各节点本地主密钥",
@@ -815,6 +815,17 @@
     "signingUnreadableTitle": "签名密钥解不开",
     "signingUnreadableDescription": "签名密钥用现有的主密钥解不开：原主密钥可能已经丢失，或处理请求的服务器缺少主密钥文件。能找回时，先把原主密钥放回去（本地主密钥文件放回各服务器、恢复 KMS 访问权限）再刷新；确认再也找不回来时，换一把新主密钥并在保存时选择「重置签名密钥」。",
     "resetSigningKey": "重置签名密钥（原主密钥已确认找不回来）",
-    "resetSigningKeyHint": "会生成新的签名密钥：原来的会员手机号摘要、二次验证恢复码、告警接收人指纹和进行中的验证码都会失效，原主密钥加密的数据也无法再解开。签名密钥还能解开时后端会拒绝重置。"
+    "resetSigningKeyHint": "会生成新的签名密钥：原来的会员手机号摘要、二次验证恢复码、告警接收人指纹和进行中的验证码都会失效，原主密钥加密的数据也无法再解开。签名密钥还能解开时后端会拒绝重置。",
+    "keyRoles": {
+      "current": "当前",
+      "history": "历史",
+      "unused": "未使用"
+    },
+    "keyGeneratedAt": "生成于 {time}",
+    "keyGeneratedAtUnknown": "生成时间未知",
+    "pendingSwitch": "已选 {selected}，点右上角「{button}」后才会换成它；当前仍是{current}。",
+    "pendingFirst": "已选 {selected}，点右上角「{button}」后生效。",
+    "generatedAdopt": "换成这把主密钥",
+    "generatedLater": "稍后再换"
   }
 }

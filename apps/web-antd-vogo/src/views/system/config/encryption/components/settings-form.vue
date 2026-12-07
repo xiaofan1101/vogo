@@ -10,9 +10,14 @@ import { message } from 'ant-design-vue';
 import { generateLocalMasterKeyApi, saveEncryptionApi } from '#/api/system/encryption';
 
 import {
+  describeLocalKeys,
   formatCount,
   formatDuration,
   KMS_PROVIDERS,
+  LOCAL_KEY_ROLE_COLORS,
+  localKeyGeneratedText,
+  type LocalKeyRole,
+  masterKeySummary,
   MAX_ENTRIES_LIMIT,
   MAX_USES_LIMIT,
   providerLabel,
@@ -57,9 +62,28 @@ const isKms = computed(() => form.mode === 'kms');
 const providerOptions = computed(() =>
   KMS_PROVIDERS.map((value) => ({ label: providerLabel(value), value })),
 );
+// 每把本地主密钥标出身份（当前、历史、未使用）和生成时间，当前的排在最前。
 const fingerprintOptions = computed(() =>
-  props.status.localFingerprints.map((value) => ({ label: value, value })),
+  describeLocalKeys(props.status.localKeys, props.status).map((key) => ({
+    generatedAt: key.generatedAt,
+    label: key.fingerprint,
+    role: key.role,
+    value: key.fingerprint,
+  })),
 );
+const currentLocalFingerprint = computed(() =>
+  props.status.current?.mode === 'local' ? props.status.current.fingerprint : '',
+);
+// 选了别的本地主密钥但还没保存时提示：点右上角「保存配置」后才会换成它。
+const pendingNotice = computed(() => {
+  if (isKms.value || !form.fingerprint || form.fingerprint === currentLocalFingerprint.value) {
+    return '';
+  }
+  const params = { button: t('save'), selected: form.fingerprint };
+  return props.status.current
+    ? t('pendingSwitch', { ...params, current: masterKeySummary(props.status.current) })
+    : t('pendingFirst', params);
+});
 const hasRegion = computed(() => form.provider !== 'gcp');
 // AWS 的密钥编号填 ARN 时区域从 ARN 里取，可以不填。
 const regionRequired = computed(
@@ -195,6 +219,16 @@ async function generateKey() {
   }
 }
 
+/** 生成弹窗里点「换成这把主密钥」：关掉弹窗，核对密码后按表单保存，原来的主密钥进入历史。 */
+function adoptGenerated() {
+  const fingerprint = generated.value?.fingerprint;
+  generated.value = undefined;
+  if (!fingerprint) return;
+  form.mode = 'local';
+  form.fingerprint = fingerprint;
+  save();
+}
+
 watch(isDirty, (dirty) => emit('dirtyChange', dirty), { immediate: true });
 
 defineExpose({ save });
@@ -271,7 +305,7 @@ defineExpose({ save });
 
       <template v-else>
         <a-alert
-          v-if="status.localFingerprints.length === 0"
+          v-if="status.localKeys.length === 0"
           class="mb-4"
           data-test="encryption-no-local-keys"
           :message="t('noLocalKeys')"
@@ -291,12 +325,32 @@ defineExpose({ save });
               data-test="encryption-fingerprint"
               :options="fingerprintOptions"
               :placeholder="t('fingerprintPlaceholder')"
-            />
+            >
+              <template #option="{ generatedAt, role, value }">
+                <div class="flex items-center gap-2" data-test="encryption-fingerprint-option">
+                  <span class="font-mono">{{ value }}</span>
+                  <a-tag class="m-0" :color="LOCAL_KEY_ROLE_COLORS[role as LocalKeyRole]">
+                    {{ t(`keyRoles.${role}`) }}
+                  </a-tag>
+                  <span class="ml-auto text-xs text-muted-foreground">
+                    {{ localKeyGeneratedText(generatedAt) }}
+                  </span>
+                </div>
+              </template>
+            </a-select>
             <a-button v-if="canManage" :loading="generating" @click="generateKey">
               {{ t('generateKey') }}
             </a-button>
           </div>
         </a-form-item>
+        <a-alert
+          v-if="pendingNotice"
+          class="mb-4"
+          data-test="encryption-pending-switch"
+          :message="pendingNotice"
+          show-icon
+          type="warning"
+        />
       </template>
 
       <h4 class="mb-3 mt-2 text-sm font-semibold">{{ t('dataKeyTitle') }}</h4>
@@ -323,6 +377,10 @@ defineExpose({ save });
       </div>
     </a-form>
     <VerifyDialog ref="verifyDialog" />
-    <GeneratedKeyDialog :generated="generated" @close="generated = undefined" />
+    <GeneratedKeyDialog
+      :generated="generated"
+      @adopt="adoptGenerated"
+      @close="generated = undefined"
+    />
   </div>
 </template>

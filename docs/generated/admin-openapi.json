@@ -15845,6 +15845,9 @@
           "dir": {
             "type": "string"
           },
+          "fileName": {
+            "type": "string"
+          },
           "fingerprint": {
             "type": "string"
           },
@@ -15880,6 +15883,17 @@
       },
       "admin.system.EncryptionHistoryRemoveRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.EncryptionLocalKeyItem": {
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.system.EncryptionMasterKeyItem": {
@@ -16107,14 +16121,14 @@
             },
             "type": "array"
           },
-          "localFingerprints": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "localKeyDir": {
             "type": "string"
+          },
+          "localKeys": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.EncryptionLocalKeyItem"
+            },
+            "type": "array"
           },
           "maxUses": {
             "format": "int64",

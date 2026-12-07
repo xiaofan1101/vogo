@@ -93,6 +93,62 @@ export function masterKeySummary(key: EncryptionApi.MasterKey): string {
   return [providerLabel(key.provider), key.region, key.keyId].filter(Boolean).join(' · ');
 }
 
+/** 本地主密钥在配置里的身份：当前、历史（还用来解开旧密文）、未使用（从没当过当前主密钥）。 */
+export type LocalKeyRole = 'current' | 'history' | 'unused';
+
+/** 各身份的标签颜色；未使用的不加颜色。 */
+export const LOCAL_KEY_ROLE_COLORS: Record<LocalKeyRole, string | undefined> = {
+  current: 'blue',
+  history: 'purple',
+  unused: undefined,
+};
+
+const LOCAL_KEY_ROLE_ORDER: Record<LocalKeyRole, number> = { current: 0, history: 2, unused: 1 };
+
+export interface DescribedLocalKey extends EncryptionApi.LocalKey {
+  role: LocalKeyRole;
+}
+
+type KeyConfig = Pick<EncryptionApi.Status, 'current' | 'history'>;
+
+function localHistoryIndex(fingerprint: string, history: readonly EncryptionApi.MasterKey[]) {
+  return history.findIndex((key) => key.mode === 'local' && key.fingerprint === fingerprint);
+}
+
+export function localKeyRole(fingerprint: string, config: KeyConfig): LocalKeyRole {
+  if (config.current?.mode === 'local' && config.current.fingerprint === fingerprint) {
+    return 'current';
+  }
+  return localHistoryIndex(fingerprint, config.history) === -1 ? 'unused' : 'history';
+}
+
+/**
+ * 给本地主密钥标上身份并排序：当前在前，其次未使用（生成时间新的在前），最后历史（按「历史主密钥」表的顺序，
+ * 最近换下的在前）。没有生成时间的排在同一身份的最后。
+ */
+export function describeLocalKeys(
+  keys: readonly EncryptionApi.LocalKey[],
+  config: KeyConfig,
+): DescribedLocalKey[] {
+  return keys
+    .map((key) => ({ ...key, role: localKeyRole(key.fingerprint, config) }))
+    .toSorted(
+      (a, b) =>
+        LOCAL_KEY_ROLE_ORDER[a.role] - LOCAL_KEY_ROLE_ORDER[b.role] ||
+        localHistoryIndex(a.fingerprint, config.history) -
+          localHistoryIndex(b.fingerprint, config.history) ||
+        b.generatedAt.localeCompare(a.generatedAt) ||
+        a.fingerprint.localeCompare(b.fingerprint),
+    );
+}
+
+/** 本地主密钥的生成时间说明，例如「生成于 2026-12-07 08:21:59」；没有生成时间时说明未知。 */
+export function localKeyGeneratedText(generatedAt: string): string {
+  return generatedAt
+    ? t('keyGeneratedAt', { time: formatTime(generatedAt) })
+    : t('keyGeneratedAtUnknown');
+}
+
 /** 一次需要当前密码（开启了二次验证时再加动态码）确认的操作。 */
 export interface VerifyRequest {
   title: string;

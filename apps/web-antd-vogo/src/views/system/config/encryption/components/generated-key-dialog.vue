@@ -8,7 +8,8 @@ import { t } from '../options';
 defineOptions({ name: 'EncryptionGeneratedKeyDialog' });
 
 const props = defineProps<{ generated?: EncryptionApi.GeneratedKey }>();
-const emit = defineEmits<{ close: [] }>();
+// adopt：开发环境已写进本服务器的主密钥目录时，直接换成这把主密钥（核对密码后保存）。
+const emit = defineEmits<{ adopt: []; close: [] }>();
 
 async function copyKey() {
   if (!props.generated) return;
@@ -53,9 +54,7 @@ async function copyKey() {
       <template v-if="generated.saved">
         <a-alert
           class="mb-3"
-          :message="
-            t('generatedSavedNotice', { dir: generated.dir, file: `${generated.fingerprint}.key` })
-          "
+          :message="t('generatedSavedNotice', { dir: generated.dir, file: generated.fileName })"
           show-icon
           type="success"
         />
@@ -65,13 +64,21 @@ async function copyKey() {
         </ol>
       </template>
       <ol v-else class="mb-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>{{ t('generatedStepSave', { dir: generated.dir }) }}</li>
+        <li>{{ t('generatedStepSave', { dir: generated.dir, file: generated.fileName }) }}</li>
         <li>{{ t('generatedStepPermission') }}</li>
         <li>{{ t('generatedStepSelect') }}</li>
       </ol>
     </template>
     <template #footer>
-      <a-button type="primary" @click="emit('close')">{{ t('generatedDone') }}</a-button>
+      <template v-if="generated?.saved">
+        <a-button data-test="encryption-generated-later" @click="emit('close')">
+          {{ t('generatedLater') }}
+        </a-button>
+        <a-button data-test="encryption-generated-adopt" type="primary" @click="emit('adopt')">
+          {{ t('generatedAdopt') }}
+        </a-button>
+      </template>
+      <a-button v-else type="primary" @click="emit('close')">{{ t('generatedDone') }}</a-button>
     </template>
   </a-modal>
 </template>

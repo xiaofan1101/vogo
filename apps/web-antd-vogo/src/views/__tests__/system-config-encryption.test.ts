@@ -81,6 +81,8 @@ vi.mock('#/api/system/encryption', () => ({
 
 const LOCAL_A = 'aaaaaaaaaaaaaaaa';
 const LOCAL_B = 'bbbbbbbbbbbbbbbb';
+const LOCAL_C = 'cccccccccccccccc';
+const LOCAL_B_FILE = `${LOCAL_B}-20261207T002159Z.key`;
 const ENCRYPTION_TITLE = 'system.encryption.title';
 const BRAND_TITLE = '品牌';
 const AUTH_TITLE = '登录授权';
@@ -155,6 +157,26 @@ function localKey(fingerprint: string, overrides: Record<string, unknown> = {}) 
   });
 }
 
+/** 本服务器持有的三把本地主密钥：A 最早，B 是刚生成的，C 来自环境变量、没有生成时间。 */
+function heldKeys() {
+  return [
+    { fingerprint: LOCAL_C, generatedAt: '' },
+    { fingerprint: LOCAL_A, generatedAt: '2026-12-01T07:00:00Z' },
+    { fingerprint: LOCAL_B, generatedAt: '2026-12-07T00:21:59Z' },
+  ];
+}
+
+/** 开发环境生成、已写进本服务器主密钥目录的主密钥。 */
+function savedGeneratedKey() {
+  return {
+    dir: '/dev/server/vogo/master-keys',
+    fileName: LOCAL_B_FILE,
+    fingerprint: LOCAL_B,
+    key: 'generated-key',
+    saved: true,
+  };
+}
+
 function status(overrides: Record<string, unknown> = {}) {
   return {
     cacheExtendSeconds: 60,
@@ -164,7 +186,7 @@ function status(overrides: Record<string, unknown> = {}) {
     configured: true,
     current: masterKey(),
     history: [],
-    localFingerprints: [LOCAL_A],
+    localKeys: [{ fingerprint: LOCAL_A, generatedAt: '2026-12-01T07:00:00Z' }],
     localKeyDir: '/srv/vogo/master-keys',
     maxUses: 100_000_000,
     nodes: [],
@@ -624,6 +646,7 @@ describe('encryption master key form', () => {
     mocks.status.mockResolvedValue(status({ current: localKey(LOCAL_A) }));
     mocks.generate.mockResolvedValue({
       dir: '/data/vogo/master-keys',
+      fileName: LOCAL_B_FILE,
       fingerprint: LOCAL_B,
       key: 'generated-key',
       saved: false,
@@ -635,10 +658,11 @@ describe('encryption master key form', () => {
 
     const steps = openModal().querySelector('ol.list-decimal');
     expect(steps?.querySelector('li')?.textContent?.trim()).toBe(
-      'system.encryption.generatedStepSave:{"dir":"/data/vogo/master-keys"}',
+      `system.encryption.generatedStepSave:{"dir":"/data/vogo/master-keys","file":"${LOCAL_B_FILE}"}`,
     );
     expect(steps?.querySelectorAll('li')).toHaveLength(3);
     expect(openModal().textContent).not.toContain('system.encryption.generatedSavedNotice');
+    expect(openModal().querySelector('[data-test="encryption-generated-adopt"]')).toBeNull();
     expect(mocks.status).toHaveBeenCalledTimes(1);
     expect(
       query('[data-test="encryption-fingerprint"] .ant-select-selection-item')?.textContent,
@@ -648,28 +672,96 @@ describe('encryption master key form', () => {
   it('selects a key saved into this server and refreshes the fingerprint list outside production', async () => {
     mocks.status
       .mockResolvedValueOnce(status({ current: localKey(LOCAL_A) }))
-      .mockResolvedValue(
-        status({ current: localKey(LOCAL_A), localFingerprints: [LOCAL_A, LOCAL_B] }),
-      );
-    mocks.generate.mockResolvedValue({
-      dir: '/dev/server/vogo/master-keys',
-      fingerprint: LOCAL_B,
-      key: 'generated-key',
-      saved: true,
-    });
+      .mockResolvedValue(status({ current: localKey(LOCAL_A), localKeys: heldKeys() }));
+    mocks.generate.mockResolvedValue(savedGeneratedKey());
     await mountPage();
 
     buttonByText('system.encryption.generateKey')!.click();
     await flush();
 
     expect(openModal().textContent).toContain(
-      `system.encryption.generatedSavedNotice:{"dir":"/dev/server/vogo/master-keys","file":"${LOCAL_B}.key"}`,
+      `system.encryption.generatedSavedNotice:{"dir":"/dev/server/vogo/master-keys","file":"${LOCAL_B_FILE}"}`,
     );
     expect(openModal().querySelectorAll('ol.list-decimal li')).toHaveLength(2);
     expect(mocks.status).toHaveBeenCalledTimes(2);
     expect(
       query('[data-test="encryption-fingerprint"] .ant-select-selection-item')?.textContent,
     ).toBe(LOCAL_B);
+  });
+
+  it('switches to a key saved into this server right from the dialog after the password check', async () => {
+    mocks.status
+      .mockResolvedValueOnce(status({ current: localKey(LOCAL_A) }))
+      .mockResolvedValue(status({ current: localKey(LOCAL_A), localKeys: heldKeys() }));
+    mocks.generate.mockResolvedValue(savedGeneratedKey());
+    await mountPage();
+    buttonByText('system.encryption.generateKey')!.click();
+    await flush();
+
+    query('[data-test="encryption-generated-adopt"]')!.click();
+    await flush();
+    const verify = query('[data-test="encryption-verify-password"]')!.closest<HTMLElement>(
+      '.ant-modal-wrap',
+    )!;
+    await typeInto(testInput('encryption-verify-password', verify), 'current-secret');
+    verify.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({ fingerprint: LOCAL_B, mode: 'local', password: 'current-secret' }),
+    );
+  });
+
+  it('keeps the generated key selected but unsaved when switching later', async () => {
+    mocks.status
+      .mockResolvedValueOnce(status({ current: localKey(LOCAL_A) }))
+      .mockResolvedValue(status({ current: localKey(LOCAL_A), localKeys: heldKeys() }));
+    mocks.generate.mockResolvedValue(savedGeneratedKey());
+    await mountPage();
+    buttonByText('system.encryption.generateKey')!.click();
+    await flush();
+
+    query('[data-test="encryption-generated-later"]')!.click();
+    await flush();
+
+    expect(mocks.save).not.toHaveBeenCalled();
+    const current = `system.encryption.localKeySummary:${JSON.stringify({ fingerprint: LOCAL_A })}`;
+    expect(query('[data-test="encryption-pending-switch"]')?.textContent?.trim()).toBe(
+      `system.encryption.pendingSwitch:${JSON.stringify({
+        button: 'system.encryption.save',
+        selected: LOCAL_B,
+        current,
+      })}`,
+    );
+  });
+
+  it('does not warn about an unsaved switch while the current key stays selected', async () => {
+    mocks.status.mockResolvedValue(status({ current: localKey(LOCAL_A) }));
+
+    await mountPage();
+
+    expect(query('[data-test="encryption-pending-switch"]')).toBeNull();
+  });
+
+  it('marks each local key with its role and generation time, current first', async () => {
+    mocks.status.mockResolvedValue(
+      status({ current: localKey(LOCAL_A), history: [localKey(LOCAL_C)], localKeys: heldKeys() }),
+    );
+    await mountPage();
+
+    query('[data-test="encryption-fingerprint"] .ant-select-selector')!.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true }),
+    );
+    await flush();
+
+    const options = [
+      ...document.querySelectorAll<HTMLElement>('[data-test="encryption-fingerprint-option"]'),
+    ].map((option) => [...option.children].map((part) => part.textContent?.trim()).join(' '));
+    expect(options).toEqual([
+      `${LOCAL_A} system.encryption.keyRoles.current system.encryption.keyGeneratedAt:{"time":"2026-12-01 15:00:00"}`,
+      `${LOCAL_B} system.encryption.keyRoles.unused system.encryption.keyGeneratedAt:{"time":"2026-12-07 08:21:59"}`,
+      `${LOCAL_C} system.encryption.keyRoles.history system.encryption.keyGeneratedAtUnknown`,
+    ]);
   });
 
   it('offers to reset the signing key only when it can no longer be decrypted', async () => {
@@ -773,6 +865,33 @@ describe('local master keys on each node', () => {
         .querySelector('[data-test="encryption-node-name"]')!
         .classList.contains('text-destructive'),
     ).toBe(true);
+  });
+
+  it('marks each held key with its role: current, then unused, then previous', async () => {
+    mocks.status.mockResolvedValue(
+      status({
+        current: localKey(LOCAL_A),
+        history: [localKey(LOCAL_C)],
+        nodes: [
+          {
+            fingerprints: [LOCAL_C, LOCAL_B, LOCAL_A],
+            node: 'node-1',
+            seenAt: '2026-12-06T08:00:00Z',
+          },
+        ],
+      }),
+    );
+
+    await mountPage();
+
+    const tags = [...document.querySelectorAll<HTMLElement>('[data-test="encryption-node-key"]')];
+    expect(tags.map((tag) => tag.textContent?.replaceAll(/\s+/g, ' ').trim())).toEqual([
+      `${LOCAL_A} system.encryption.keyRoles.current`,
+      `${LOCAL_B} system.encryption.keyRoles.unused`,
+      `${LOCAL_C} system.encryption.keyRoles.history`,
+    ]);
+    expect(tags[0]!.classList.contains('ant-tag-blue')).toBe(true);
+    expect(tags[2]!.classList.contains('ant-tag-purple')).toBe(true);
   });
 
   it('does not flag nodes for the current key when KMS is used', async () => {

@@ -5,7 +5,7 @@ import { computed } from 'vue';
 
 import { joinList } from '#/utils/list-text';
 
-import { formatTime, nodeIssues, t } from '../options';
+import { describeLocalKeys, formatTime, LOCAL_KEY_ROLE_COLORS, nodeIssues, t } from '../options';
 
 defineOptions({ name: 'EncryptionNodeKeysTable' });
 
@@ -25,6 +25,19 @@ const issuesByNode = computed(
       props.status.nodes.map((node) => [
         node.node,
         nodeIssues(node, props.status.current, props.status.history),
+      ]),
+    ),
+);
+// 每个节点持有的指纹标出身份（当前、历史、未使用），排序和「本地主密钥指纹」下拉框一致。
+const heldByNode = computed(
+  () =>
+    new Map(
+      props.status.nodes.map((node) => [
+        node.node,
+        describeLocalKeys(
+          node.fingerprints.map((fingerprint) => ({ fingerprint, generatedAt: '' })),
+          props.status,
+        ),
       ]),
     ),
 );
@@ -58,12 +71,14 @@ function issues(node: string) {
       </template>
       <template v-else-if="column.dataIndex === 'fingerprints'">
         <a-tag
-          v-for="fingerprint in record.fingerprints"
-          :key="fingerprint"
-          class="mb-1 font-mono"
-          :color="fingerprint === currentFingerprint ? 'blue' : undefined"
+          v-for="key in heldByNode.get(record.node) ?? []"
+          :key="key.fingerprint"
+          class="mb-1"
+          :color="LOCAL_KEY_ROLE_COLORS[key.role]"
+          data-test="encryption-node-key"
         >
-          {{ fingerprint }}
+          <span class="font-mono">{{ key.fingerprint }}</span>
+          {{ t(`keyRoles.${key.role}`) }}
         </a-tag>
         <span v-if="record.fingerprints.length === 0" class="text-muted-foreground">
           {{ t('nodeNoKeys') }}

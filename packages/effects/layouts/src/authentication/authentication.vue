@@ -163,13 +163,22 @@ const logoSrc = computed(() => {
 }
 
 /*
- * 浏览器自动填充已保存的账号密码时会给输入框加一层底色（浅色模式是浅蓝，深色模式是灰蓝），
- * 内置样式带 !important 无法直接覆盖：用极长的背景过渡让底色停在输入框原色，文字颜色跟随主题。
+ * 浏览器自动填充已保存的账号密码时会给输入框加一层底色（浅色模式是浅蓝，深色模式是灰蓝），内置样式带 !important
+ * 无法直接覆盖：用铺满输入框的内阴影盖住底色，颜色取主题背景色，文字颜色跟随主题。
+ * 不能用「极长的背景过渡」的办法：它会把切换深浅色时的背景变化也拖成几天，切换后输入框停在原来的颜色。
+ * 获得焦点时保留输入框自己的 1px 边线（见 Input.vue 的 focus-visible）。
  */
 :deep(input:-webkit-autofill),
 :deep(input:autofill) {
   caret-color: hsl(var(--foreground));
   -webkit-text-fill-color: hsl(var(--foreground));
-  transition: background-color 600000s 0s;
+  box-shadow: inset 0 0 0 1000px hsl(var(--background));
+}
+
+:deep(input:-webkit-autofill:focus-visible),
+:deep(input:autofill:focus-visible) {
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--ring)),
+    inset 0 0 0 1000px hsl(var(--background));
 }
 </style>

@@ -42,7 +42,8 @@
     "updatedBy": "最后修改人",
     "updatedAt": "修改时间",
     "yes": "是",
-    "export": "导出"
+    "export": "导出",
+    "exportCurrentPage": "导出当前页"
   },
   "fieldPermissions": {
     "editable": "可编辑",

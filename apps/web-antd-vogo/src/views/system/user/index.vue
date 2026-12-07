@@ -33,6 +33,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { downloadCsv } from '#/utils/csv';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import {
   buildListFilterParams,
@@ -45,7 +46,7 @@ import { joinList } from '#/utils/list-text';
 import UserBatchActions from './batch-actions.vue';
 import UserDetail from './detail.vue';
 import UserEdit from './edit.vue';
-import { downloadCsv, importErrorReport, userImportTemplate } from './import-template';
+import { importErrorReport, userImportTemplate } from './import-template';
 import { isUserOperationLocked } from './user-operations';
 
 defineOptions({ name: 'UserManagement' });

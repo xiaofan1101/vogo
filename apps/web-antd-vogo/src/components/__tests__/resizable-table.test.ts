@@ -95,7 +95,8 @@ describe('every <a-table> gets resizable columns', () => {
       },
     );
 
-    expect(host.querySelector('.ant-table-wrapper')?.classList.contains('page-table')).toBe(true);
+    // 页面写的 class 放在表格外层（导出按钮也在这一层），页面样式里「.class 后代」的写法照样生效。
+    expect(host.querySelector('.page-table > .ant-table-wrapper')).not.toBeNull();
     expect(host.querySelector('.status-cell')?.textContent).toBe('启用');
   });
 });

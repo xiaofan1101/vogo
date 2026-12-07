@@ -1,4 +1,5 @@
 import { $t } from '#/locales';
+import { toCsv } from '#/utils/csv';
 
 /** 用户导入模板列，与服务端 ImportCSV 一致：部门填名称路径，角色、岗位填编码（多个用 | 分隔）。 */
 export const USER_IMPORT_HEADERS = [
@@ -41,28 +42,10 @@ function exampleRow() {
   ];
 }
 
-function csvCell(value: string) {
-  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
-
-// 带 BOM，Excel 打开时中文不乱码。
-function toCsv(rows: string[][]) {
-  return `﻿${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
-}
-
 export function userImportTemplate() {
   return toCsv([USER_IMPORT_HEADERS, exampleRow()]);
 }
 
 export function importErrorReport(errors: string[]) {
   return toCsv([['error'], ...errors.map((error) => [error])]);
-}
-
-export function downloadCsv(fileName: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
 }

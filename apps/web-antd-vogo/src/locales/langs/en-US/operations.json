@@ -42,7 +42,8 @@
     "updatedBy": "Last modified by",
     "updatedAt": "Updated at",
     "yes": "Yes",
-    "export": "Export"
+    "export": "Export",
+    "exportCurrentPage": "Export this page"
   },
   "fieldPermissions": {
     "editable": "Editable",

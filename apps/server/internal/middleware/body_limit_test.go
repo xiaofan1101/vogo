@@ -47,6 +47,9 @@ func TestRequestBodyLimitFollowsSystemConfig(t *testing.T) {
 		{name: "chunked upload of exactly the upload limit", path: "/api/v1/admin/attachment/upload", size: 1 << 20, upload: true, chunked: true, allowed: true},
 		{name: "chunked upload over the upload limit", path: "/api/v1/admin/attachment/upload", size: 2<<20 + 64<<10, upload: true, chunked: true, message: uploadLimitMessage},
 		{name: "chunked json over the request limit", path: "/api/v1/admin/user/edit", size: 2048, chunked: true, message: "请求内容超过"},
+		// 大文件的分片接口按一片（8 MB）限制，不跟随更小的上传大小上限。
+		{name: "a full chunk above the upload limit", path: "/api/v1/admin/attachment/chunk/upload", size: 8 << 20, upload: true, allowed: true},
+		{name: "a chunk over one chunk", path: "/api/v1/admin/attachment/chunk/upload", size: 9<<20 + 64<<10, upload: true, message: "请求内容超过 8 MB 上限"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, body := postBody(t, baseURL+test.path, test.size, test.upload, test.chunked)
@@ -90,10 +93,13 @@ func TestUploadRoutesCoverEveryFileUpload(t *testing.T) {
 	}
 }
 
+// uploadRouteSuffixRegistered 上传接口登记在 uploadRoutes（上限跟随上传大小上限）或 chunkUploadRoutes（上限是一片）。
 func uploadRouteSuffixRegistered(suffix string) bool {
-	for route := range uploadRoutes {
-		if strings.HasSuffix(route, suffix) {
-			return true
+	for _, routes := range []map[string]bool{uploadRoutes, chunkUploadRoutes} {
+		for route := range routes {
+			if strings.HasSuffix(route, suffix) {
+				return true
+			}
 		}
 	}
 	return false
@@ -126,6 +132,7 @@ func serveBodyLimit(t *testing.T, limits func(context.Context) systemconfig.Body
 	}
 	server.BindHandler("POST:/api/v1/admin/user/edit", handler)
 	server.BindHandler("POST:/api/v1/admin/attachment/upload", handler)
+	server.BindHandler("POST:/api/v1/admin/attachment/chunk/upload", handler)
 	if err = server.Start(); err != nil {
 		t.Fatal(err)
 	}

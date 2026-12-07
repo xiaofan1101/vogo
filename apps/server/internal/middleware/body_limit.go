@@ -27,13 +27,22 @@ var uploadRoutes = map[string]bool{
 	"POST /admin/member/import":        true,
 }
 
+// chunkUploadRoutes 是大文件分片上传的分片接口：每片大小固定，请求体上限是一片加表单余量，不跟随上传大小上限。
+var chunkUploadRoutes = map[string]bool{
+	"POST /admin/attachment/chunk/upload": true,
+}
+
 // RequestBodyLimit 按系统配置限制请求体大小，取代框架固定的上限。声明了长度的请求超限时直接拒绝；
 // 分块传输的请求在读取超过上限时中断，读取方报出的错误换成同样的超限提示。
 func RequestBodyLimit(limits func(context.Context) systemconfig.BodyLimits) ghttp.HandlerFunc {
 	return func(r *ghttp.Request) {
 		current := limits(r.GetCtx())
 		limit, allowed := current.RequestBytes, current.RequestBytes
-		if uploadRoutes[strings.ToUpper(r.Method)+" "+normalizePermissionPath(r.URL.Path)] {
+		route := strings.ToUpper(r.Method) + " " + normalizePermissionPath(r.URL.Path)
+		switch {
+		case chunkUploadRoutes[route]:
+			limit, allowed = consts.AttachmentChunkBytes, consts.AttachmentChunkBytes+multipartOverheadBytes
+		case uploadRoutes[route]:
 			limit, allowed = current.UploadBytes, current.UploadBytes+multipartOverheadBytes
 		}
 		if limit <= 0 {

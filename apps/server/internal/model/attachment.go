@@ -48,6 +48,33 @@ type AttachmentUploadInput struct {
 	File *multipart.FileHeader
 }
 
+// AttachmentChunkStartInput 是开始或继续大文件分片上传的文件信息；同一用户的同一文件（名称、大小、修改时间、第 0 片哈希都相同）
+// 还在上传或合并时继续用原来的续传记录。
+type AttachmentChunkStartInput struct {
+	Name         string
+	Size         int64
+	LastModified int64
+	HeadSHA256   string
+}
+
+// AttachmentChunkInput 是续传记录的一片。
+type AttachmentChunkInput struct {
+	UploadID int64
+	Index    int
+	File     *multipart.FileHeader
+}
+
+// AttachmentChunkState 是续传记录的当前状态：上传中时列出已收到的分片序号，完成后给出附件 ID，失败时给出原因。
+type AttachmentChunkState struct {
+	UploadID       int64
+	ChunkSize      int64
+	ChunkCount     int
+	ReceivedChunks []int
+	Status         string
+	AttachmentID   int64
+	Error          string
+}
+
 type AttachmentSignURLOutput struct {
 	URL       string
 	ExpiresAt int64

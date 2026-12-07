@@ -2,8 +2,11 @@ package middleware
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
+
+	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -305,5 +308,35 @@ func TestPersonalInboxReadsAreNotAudited(t *testing.T) {
 	}
 	if skipsOperationLog(context.Background(), true, "/api/v1/admin/notice/inbox/read", "notice") {
 		t.Error("marking inbox messages as read is a change and must be audited")
+	}
+}
+
+// 大文件上传只记「开始上传」那一条：传分片、合并、查询进度是浏览器自动发出的步骤，不另记；
+// 开始上传和用户点的取消照常记录。
+func TestChunkUploadStepsAreCoveredByTheUploadLog(t *testing.T) {
+	for _, path := range []string{"/api/v1/admin/attachment/chunk/upload", "/api/v1/admin/attachment/chunk/merge", "/api/v1/admin/attachment/chunk/progress"} {
+		if !skipsOperationLog(context.Background(), true, path, "attachment") {
+			t.Errorf("%s is an automatic step of one upload and must not be audited separately", path)
+		}
+	}
+	for _, path := range []string{"/api/v1/admin/attachment/chunk/begin", "/api/v1/admin/attachment/chunk/cancel", "/api/v1/admin/attachment/upload"} {
+		if skipsOperationLog(context.Background(), true, path, "attachment") {
+			t.Errorf("%s is a user action and must be audited", path)
+		}
+	}
+}
+
+// 业务交来实际做的动作时只改标题（开始上传其实是继续上传）；没有翻译的动作不改标题。
+func TestReportedActionOnlyRenamesTheTitle(t *testing.T) {
+	entry := operationLogEntry{Module: "attachment", RouteAction: "begin"}
+	entry.Title, entry.TextParams = systemservice.OperationLogTitle("attachment", "begin")
+	_, resumeParams := systemservice.OperationLogTitle("attachment", "resume")
+	if resumed := entry.withAction("resume"); !reflect.DeepEqual(resumed.TextParams, resumeParams) || len(resumed.Changes) != 0 {
+		t.Fatalf("title params = %v, want %v without changes", resumed.TextParams, resumeParams)
+	}
+	for _, action := range []string{"", "no-such-action"} {
+		if kept := entry.withAction(action); !reflect.DeepEqual(kept.TextParams, entry.TextParams) {
+			t.Fatalf("action %q must keep the route title, got %v", action, kept.TextParams)
+		}
 	}
 }

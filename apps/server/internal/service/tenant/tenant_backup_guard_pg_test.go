@@ -29,7 +29,7 @@ func platformAdminContext() context.Context {
 
 // withOperationLog 模拟经过操作日志中间件的请求：交给操作日志的变更有地方收。
 func withOperationLog(ctx context.Context) context.Context {
-	ctx, _ = operlog.WithRecorder(ctx)
+	ctx, _ = operlog.WithRecorder(ctx, 0)
 	return ctx
 }
 

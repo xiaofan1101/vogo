@@ -83,6 +83,7 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.config_instance":                 {"key_id": "客户端访问凭据的公开编号", "release_key": "配置发布编号"},
 	"shared.config_item":                     {"key": "配置项名称（密文配置项的值另外置空）", "is_secret": "是否密文配置项的标志"},
 	"shared.config_release":                  {"release_key": "配置发布编号"},
+	"shared.sys_attachment_chunk_upload":     {"merge_token": "大文件合并的服务器编号，不是凭据"},
 	"shared.flow_event":                      {"request_hash": "流程请求幂等摘要", "request_key": "流程请求幂等键"},
 	"shared.flow_instance":                   {"business_key": "流程业务编号", "request_hash": "流程请求幂等摘要", "request_key": "流程请求幂等键"},
 	"shared.job_alert_event":                 {"dedupe_key": "告警去重键"},

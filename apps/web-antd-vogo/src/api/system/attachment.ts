@@ -31,6 +31,26 @@ export namespace AttachmentApi {
     count: number;
     recordIds: string[];
   }
+  /**
+   * 大文件分片上传的续传记录状态：uploading 上传中（receivedChunks 是已收到的分片序号），merging 合并中，
+   * done 已登记为附件（attachmentId），failed 失败且不能重试；error 是最近一次合并失败的原因，上传中且有 error 时可以重试合并。
+   */
+  export interface ChunkState {
+    uploadId: string;
+    chunkSize: number;
+    chunkCount: number;
+    receivedChunks: number[];
+    status: 'done' | 'failed' | 'merging' | 'uploading';
+    attachmentId: string;
+    error: string;
+  }
+  /** 开始或继续分片上传的文件信息；headSha256 是第 0 片的 SHA-256（小写十六进制）。 */
+  export interface ChunkBeginParams {
+    name: string;
+    size: number;
+    lastModified: number;
+    headSha256: string;
+  }
   /** inline 预览图片和 PDF；attachment 下载并保留原文件名。 */
   export type Disposition = 'attachment' | 'inline';
   export interface ListParams {
@@ -103,4 +123,45 @@ export async function uploadAttachmentApi(file: File) {
   return requestClient.post<{ id: string }>('/admin/attachment/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
+}
+
+/** 开始或继续大文件分片上传；同一文件还在上传或合并时返回原来的记录和已收到的分片。 */
+export async function beginChunkUploadApi(params: AttachmentApi.ChunkBeginParams) {
+  return requestClient.post<AttachmentApi.ChunkState>('/admin/attachment/chunk/begin', params);
+}
+
+/** 上传一片；index 从 0 开始。 */
+export async function uploadChunkApi(
+  uploadId: string,
+  index: number,
+  chunk: Blob,
+  signal?: AbortSignal,
+) {
+  const formData = new FormData();
+  formData.append('uploadId', uploadId);
+  formData.append('index', String(index));
+  formData.append('file', chunk, `${index}.part`);
+  return requestClient.post('/admin/attachment/chunk/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    signal,
+  });
+}
+
+/** 分片收齐后开始合并，随后用 getChunkUploadProgressApi 轮询。 */
+export async function mergeChunkUploadApi(uploadId: string) {
+  return requestClient.post<AttachmentApi.ChunkState>('/admin/attachment/chunk/merge', {
+    uploadId,
+  });
+}
+
+/** 查询分片上传的状态 */
+export async function getChunkUploadProgressApi(uploadId: string) {
+  return requestClient.get<AttachmentApi.ChunkState>('/admin/attachment/chunk/progress', {
+    params: { uploadId },
+  });
+}
+
+/** 取消分片上传，删除已上传的分片；合并中不能取消。 */
+export async function cancelChunkUploadApi(uploadId: string) {
+  return requestClient.post('/admin/attachment/chunk/cancel', { uploadId });
 }

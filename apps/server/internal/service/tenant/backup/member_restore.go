@@ -58,3 +58,13 @@ func prepareMemberAuthRestore(tables map[string]json.RawMessage) error {
 	}
 	return nil
 }
+
+// attachmentChunkUploadTables 是进行中的大文件分片上传（续传记录和已收到的分片），指向存储里还没合并的分片。
+// 恢复时不回滚也不复制到新租户：同租户恢复保留目标租户当前的记录，恢复成新租户时不带过去。
+var attachmentChunkUploadTables = []string{"sys_attachment_chunk_upload", "sys_attachment_chunk_part"}
+
+func dropAttachmentChunkUploadRestore(tables map[string]json.RawMessage) {
+	for _, table := range attachmentChunkUploadTables {
+		delete(tables, table)
+	}
+}

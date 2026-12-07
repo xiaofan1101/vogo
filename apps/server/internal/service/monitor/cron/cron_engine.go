@@ -80,10 +80,14 @@ func builtInCronFuncs() map[string]CronFunc {
 	}
 }
 
-// cleanupOperationsRetention 是每小时的运维历史数据清理，顺带删除过了保留期的租户数据导出文件；
-// 两部分互不影响，最后汇总报错。
+// cleanupOperationsRetention 是每小时的运维历史数据清理，顺带删除过了保留期的租户数据导出文件和超过 24 小时没有继续的
+// 大文件分片上传；几部分互不影响，最后汇总报错。
 func cleanupOperationsRetention(ctx context.Context) error {
-	return errors.Join(exporttask.CleanupOperationsRetentionCron(ctx), tenantbackup.TenantDataExport().CleanupExpired(ctx))
+	return errors.Join(
+		exporttask.CleanupOperationsRetentionCron(ctx),
+		tenantbackup.TenantDataExport().CleanupExpired(ctx),
+		systemservice.CleanupExpiredChunkUploadsCron(ctx),
+	)
 }
 
 // ValidateTask 表达式和调用目标都是使用者能改正的输入，返回明确提示而不是内部错误。

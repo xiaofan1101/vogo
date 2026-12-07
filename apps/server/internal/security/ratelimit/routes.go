@@ -149,10 +149,12 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/config-center/releases/detail": ClassAdminBulkRead,
 
 	// 文件上传（multipart）：批量上传时逐个文件请求。CSV 导入虽然也上传文件，按导入归入高成本写。
-	"POST /api/v1/admin/attachment/upload":    ClassAdminUpload,
-	"POST /api/v1/admin/member/avatar/upload": ClassAdminUpload,
-	"POST /api/v1/admin/user/avatar/upload":   ClassAdminUpload,
-	"POST /api/v1/admin/gallery/create":       ClassAdminUpload,
+	"POST /api/v1/admin/attachment/upload": ClassAdminUpload,
+	// 大文件分片上传的分片接口；开始、合并、查询状态、取消不带文件，按普通读写计数。
+	"POST /api/v1/admin/attachment/chunk/upload": ClassAdminUpload,
+	"POST /api/v1/admin/member/avatar/upload":    ClassAdminUpload,
+	"POST /api/v1/admin/user/avatar/upload":      ClassAdminUpload,
+	"POST /api/v1/admin/gallery/create":          ClassAdminUpload,
 
 	// 名称像高成本、实际只是普通读写的后台路由（显式列出，避免被不变量测试当作漏归类）。
 	// 文件管理每次翻页都会同时取存储用量，按普通读计数。

@@ -2739,6 +2739,231 @@
         "properties": {},
         "type": "object"
       },
+      "admin.common.AttachmentChunkBeginReq": {
+        "properties": {
+          "headSha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "lastModified": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "headSha256",
+          "name",
+          "size"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkBeginRes": {
+        "properties": {
+          "attachmentId": {
+            "type": "string"
+          },
+          "chunkCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "chunkSize": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "receivedChunks": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "uploadId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkCancelReq": {
+        "properties": {
+          "uploadId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "uploadId"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkCancelRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkMergeReq": {
+        "properties": {
+          "uploadId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "uploadId"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkMergeRes": {
+        "properties": {
+          "attachmentId": {
+            "type": "string"
+          },
+          "chunkCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "chunkSize": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "receivedChunks": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "uploadId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkProgressReq": {
+        "properties": {
+          "uploadId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "uploadId"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkProgressRes": {
+        "properties": {
+          "attachmentId": {
+            "type": "string"
+          },
+          "chunkCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "chunkSize": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "receivedChunks": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "uploadId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkState": {
+        "properties": {
+          "attachmentId": {
+            "type": "string"
+          },
+          "chunkCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "chunkSize": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "receivedChunks": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "uploadId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkUploadReq": {
+        "properties": {
+          "file": {
+            "description": "分片内容，大小必须与开始上传时约定的一致",
+            "format": "binary",
+            "type": "string"
+          },
+          "index": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uploadId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "uploadId"
+        ],
+        "type": "object"
+      },
+      "admin.common.AttachmentChunkUploadRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.common.AttachmentDeleteReq": {
         "properties": {
           "ids": {
@@ -28713,6 +28938,462 @@
         "x-permission": "agent-manager:node:status",
         "x-request-type": "NodeStatusReq",
         "x-response-type": "NodeStatusRes"
+      }
+    },
+    "/api/v1/admin/attachment/chunk/begin": {
+      "post": {
+        "operationId": "AttachmentChunkBegin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.AttachmentChunkBeginReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentChunkBeginRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "开始或继续分片上传",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:upload",
+        "x-request-type": "AttachmentChunkBeginReq",
+        "x-response-type": "AttachmentChunkBeginRes"
+      }
+    },
+    "/api/v1/admin/attachment/chunk/cancel": {
+      "post": {
+        "operationId": "AttachmentChunkCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.AttachmentChunkCancelReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentChunkCancelRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "取消分片上传",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:upload",
+        "x-request-type": "AttachmentChunkCancelReq",
+        "x-response-type": "AttachmentChunkCancelRes"
+      }
+    },
+    "/api/v1/admin/attachment/chunk/merge": {
+      "post": {
+        "operationId": "AttachmentChunkMerge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.AttachmentChunkMergeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentChunkMergeRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "合并分片",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:upload",
+        "x-request-type": "AttachmentChunkMergeReq",
+        "x-response-type": "AttachmentChunkMergeRes"
+      }
+    },
+    "/api/v1/admin/attachment/chunk/progress": {
+      "get": {
+        "operationId": "AttachmentChunkProgress",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentChunkProgressRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询分片上传状态",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:upload",
+        "x-request-type": "AttachmentChunkProgressReq",
+        "x-response-type": "AttachmentChunkProgressRes"
+      }
+    },
+    "/api/v1/admin/attachment/chunk/upload": {
+      "post": {
+        "operationId": "AttachmentChunkUpload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.AttachmentChunkUploadReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.AttachmentChunkUploadRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "上传分片",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:upload",
+        "x-request-type": "AttachmentChunkUploadReq",
+        "x-response-type": "AttachmentChunkUploadRes"
       }
     },
     "/api/v1/admin/attachment/delete": {

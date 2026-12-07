@@ -1,5 +1,6 @@
 {
   "exclusions": {
+    "GET /admin/attachment/chunk/progress": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/attachment/references": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/attachment/usage": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/codes": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -69,6 +70,10 @@
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/preferences": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/attachment/chunk/begin": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/attachment/chunk/cancel": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/attachment/chunk/merge": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/attachment/chunk/upload": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/forgot-password/reset": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/forgot-password/send-code": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/identity/authorize": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -1751,6 +1756,52 @@
       ],
       "owner": "system:attachment",
       "table": "sys_attachment"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "upload_id",
+        "chunk_index",
+        "size",
+        "etag",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "sys_attachment_chunk_part"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_by",
+        "file_name",
+        "file_size",
+        "last_modified",
+        "head_sha256",
+        "chunk_size",
+        "chunk_count",
+        "mime_type",
+        "storage_config_id",
+        "attachment_id",
+        "locator",
+        "remote_upload_id",
+        "queue_id",
+        "status",
+        "error",
+        "text_params",
+        "active_at",
+        "heartbeat_at",
+        "merge_token",
+        "oper_log_id",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "sys_attachment_chunk_upload"
     },
     {
       "classification": "internal",

@@ -26,6 +26,8 @@ func NewTenant(t *testing.T) string {
 		ctx := context.Background()
 		for _, query := range []string{
 			"DELETE FROM shared.sys_cron_log WHERE tenant_id=$1",
+			"DELETE FROM shared.sys_attachment_chunk_part WHERE tenant_id=$1",
+			"DELETE FROM shared.sys_attachment_chunk_upload WHERE tenant_id=$1",
 			"DELETE FROM shared.sys_attachment_delete_queue WHERE tenant_id=$1",
 			"DELETE FROM shared.sys_attachment WHERE tenant_id=$1",
 			"DELETE FROM public.tenant WHERE id=$1",

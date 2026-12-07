@@ -51,3 +51,7 @@ const (
 	CtxKeySessionId      = "sessionId"
 	CtxKeyTraceId        = "traceId"
 )
+
+// AttachmentChunkBytes 是文件管理大文件分片上传每片的大小（8 MB），由服务器决定并在开始上传时告诉浏览器。
+// S3 要求除最后一片外每片至少 5 MB、最多 10000 片：8 MB × 10000 ≈ 78 GB，远大于上传上限 5120 MB（640 片）。
+const AttachmentChunkBytes int64 = 8 << 20

@@ -52,6 +52,9 @@ type attachmentCreatorAccessChecker func(ctx context.Context, tx gdb.TX, tableNa
 type sAttachment struct {
 	checkCreatorAccess attachmentCreatorAccessChecker
 	uploadScanner      attachmentUploadScannerFactory
+	// newMultipartClient、runChunkMerge 为空时用对象存储的真实客户端、在新协程里合并；测试替换成模拟服务和同步执行。
+	newMultipartClient func(ctx context.Context, locator AttachmentObjectLocator) (objectMultipartClient, error)
+	runChunkMerge      func(merge func())
 }
 
 type storedAttachmentObject struct {
@@ -1235,10 +1238,7 @@ func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachme
 	if _, err := credentialsForStorage(ctx, s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	object.Url = ObjectStoragePublicURL(s.config.PublicBaseUrl, object.Path)
-	if object.Url == object.Path {
-		object.Url = fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(object.Path))
-	}
+	object.Url = remoteAttachmentObjectURL(s.config, object.Path)
 	locator := AttachmentObjectLocator{
 		Version:       attachmentLocatorVersion,
 		Driver:        s.config.Driver,
@@ -1293,10 +1293,7 @@ func (s ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 	if _, err := credentialsForStorage(ctx, s.config); err != nil {
 		return nil, AttachmentObjectLocator{}, err
 	}
-	object.Url = ObjectStoragePublicURL(s.config.PublicBaseUrl, object.Path)
-	if object.Url == object.Path {
-		object.Url = fmt.Sprintf("%s/%s/%s", endpoint, bucket, EscapeObjectKey(object.Path))
-	}
+	object.Url = remoteAttachmentObjectURL(s.config, object.Path)
 	locator := AttachmentObjectLocator{
 		Version:       attachmentLocatorVersion,
 		Driver:        "oss",
@@ -1339,6 +1336,15 @@ func (s ossAttachmentStorage) Save(ctx context.Context, object *storedAttachment
 		return storageRejectedError("storage.object_upload_rejected", resp)
 	}
 	return nil
+}
+
+// remoteAttachmentObjectURL 返回对象存储附件登记的地址：配置了公开访问地址时用它，否则用 endpoint/bucket/key。
+func remoteAttachmentObjectURL(config storageConfig, key string) string {
+	publicURL := ObjectStoragePublicURL(config.PublicBaseUrl, key)
+	if publicURL == key {
+		return fmt.Sprintf("%s/%s/%s", config.Endpoint, config.Bucket, EscapeObjectKey(key))
+	}
+	return publicURL
 }
 
 // newAttachmentObjectPutRequest 构造写入 S3、MinIO、OSS 对象的 PUT 请求（签名由调用方按驱动添加）。
@@ -1621,7 +1627,7 @@ func signS3RequestWithPayloadHash(req *http.Request, payloadHash, region, access
 	canonicalRequest := strings.Join([]string{
 		req.Method,
 		req.URL.EscapedPath(),
-		req.URL.RawQuery,
+		s3CanonicalQuery(req.URL.RawQuery),
 		canonicalHeaders,
 		signedHeaders,
 		payloadHash,
@@ -1656,7 +1662,7 @@ func hmacSha256(key []byte, data string) []byte {
 }
 
 func SignOssRequest(req *http.Request, bucket, key, contentType, date, accessKey, secretKey string) {
-	resource := fmt.Sprintf("/%s/%s", bucket, key)
+	resource := fmt.Sprintf("/%s/%s", bucket, key) + ossSignedSubresources(req.URL.Query())
 	stringToSign := strings.Join([]string{req.Method, "", contentType, date, resource}, "\n")
 	mac := hmac.New(sha1.New, []byte(secretKey))
 	mac.Write([]byte(stringToSign))

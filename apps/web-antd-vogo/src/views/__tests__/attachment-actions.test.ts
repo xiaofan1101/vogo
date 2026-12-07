@@ -26,12 +26,17 @@ vi.mock('#/components/business-data-view.vue', () => ({
   },
 }));
 vi.mock('#/api/system/attachment', () => ({
+  beginChunkUploadApi: vi.fn(),
+  cancelChunkUploadApi: vi.fn(),
   deleteAttachmentApi: vi.fn(),
   getAttachmentListApi: api.list,
   getAttachmentReferencesApi: api.references,
   getAttachmentUsageApi: api.usage,
   signAttachmentUrlApi: api.sign,
+  getChunkUploadProgressApi: vi.fn(),
+  mergeChunkUploadApi: vi.fn(),
   uploadAttachmentApi: vi.fn(),
+  uploadChunkApi: vi.fn(),
 }));
 
 const cleanup: (() => void)[] = [];

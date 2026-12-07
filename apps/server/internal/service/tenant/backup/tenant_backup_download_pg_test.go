@@ -33,7 +33,7 @@ func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.
 	g.Cfg().SetAdapter(adapter)
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
 	// 与真实请求一样经过操作日志中间件。
-	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
+	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}), 0)
 	storageId, err := systemservice.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
 		Name: "备份下载测试", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "backups", Region: "us-east-1",
 		AccessKey: "AKID", SecretKey: "SECRET", PublicBaseUrl: "https://public.example.com", Status: consts.StatusEnabled,

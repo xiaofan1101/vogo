@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { Dayjs } from 'dayjs';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { downloadFileFromBlob } from '@vben/utils';
 
@@ -10,14 +10,19 @@ import dayjs from 'dayjs';
 
 import {
   type AttachmentApi,
+  beginChunkUploadApi,
+  cancelChunkUploadApi,
   deleteAttachmentApi,
   downloadAttachmentsApi,
   getAttachmentListApi,
   getAttachmentReferencesApi,
   getAttachmentUsageApi,
+  getChunkUploadProgressApi,
+  mergeChunkUploadApi,
   renameAttachmentApi,
   signAttachmentUrlApi,
   uploadAttachmentApi,
+  uploadChunkApi,
 } from '#/api/system/attachment';
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -29,6 +34,9 @@ import { joinList } from '#/utils/list-text';
 
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
 import { renamedFileName, splitFileName } from './attachment-rename';
+import { needsChunkedUpload } from './chunked-upload';
+import LargeUploadList from './large-upload-list.vue';
+import { useLargeUploads } from './large-uploads';
 import { uploadProblem } from './upload-check';
 import { createUploadQueue } from './upload-queue';
 
@@ -277,8 +285,33 @@ let pendingUploads = 0;
 // 不会让超出限额的文件逐个失败。
 const uploadQueue = createUploadQueue<File>({ upload: uploadAttachmentApi });
 
+// 大于一片（8 MB）的文件分片上传，可以断点续传；列表里一次传一个，其余排队。
+const largeUploads = useLargeUploads({
+  api: {
+    begin: beginChunkUploadApi,
+    cancel: cancelChunkUploadApi,
+    merge: mergeChunkUploadApi,
+    progress: getChunkUploadProgressApi,
+    upload: uploadChunkApi,
+  },
+  onDone(item) {
+    message.success($t('system.texts.uploadedArg0', { arg0: item.name }));
+    void loadData();
+  },
+});
+
+async function cancelLargeUpload(key: string) {
+  // 失败原因（例如已开始合并）由请求层提示。
+  await largeUploads.cancel(key).catch(() => undefined);
+}
+
 async function handleUpload(options: any) {
   const { file, onError, onSuccess } = options;
+  if (needsChunkedUpload(file as File)) {
+    largeUploads.add(file as File);
+    onSuccess?.({});
+    return;
+  }
   pendingUploads++;
   uploading.value = true;
   try {
@@ -298,6 +331,11 @@ async function handleUpload(options: any) {
 
 onMounted(() => {
   loadData();
+});
+
+// 离开页面时停止大文件上传，服务器上的分片保留，回来后重新选择同一个文件即可继续。
+onBeforeUnmount(() => {
+  void largeUploads.stopAll();
 });
 
 function handleDataViewChange() {
@@ -331,6 +369,13 @@ useFieldAccess('system:attachment');
         </span>
         <span>{{ $t('system.texts.fileCount') }}：{{ usage.fileCount }}</span>
       </div>
+      <LargeUploadList
+        class="mt-2"
+        :items="largeUploads.items"
+        @cancel="cancelLargeUpload"
+        @remove="largeUploads.remove"
+        @resume="largeUploads.resume"
+      />
     </template>
     <template #search>
       <a-form layout="inline">

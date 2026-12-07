@@ -403,6 +403,52 @@ CREATE TABLE shared.sys_attachment_delete_queue (
 );
 COMMENT ON COLUMN shared.sys_attachment_delete_queue.queued_at IS '开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长';
 COMMENT ON COLUMN shared.sys_attachment_delete_queue.purge_requested IS '已请求永久删除；对象清理成功后才移除元数据，与恢复互斥';
+-- shared.sys_attachment_chunk_upload
+CREATE TABLE shared.sys_attachment_chunk_upload (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    created_by bigint NOT NULL,
+    file_name character varying(255) NOT NULL,
+    file_size bigint NOT NULL,
+    last_modified bigint DEFAULT 0 NOT NULL,
+    head_sha256 character varying(64) NOT NULL,
+    chunk_size integer NOT NULL,
+    chunk_count integer NOT NULL,
+    mime_type character varying(128) DEFAULT ''::character varying NOT NULL,
+    storage_config_id bigint NOT NULL,
+    attachment_id bigint NOT NULL,
+    locator text NOT NULL,
+    remote_upload_id text DEFAULT ''::text NOT NULL,
+    queue_id bigint DEFAULT 0 NOT NULL,
+    status character varying(16) DEFAULT 'uploading'::character varying NOT NULL,
+    error text DEFAULT ''::text NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    active_at timestamp with time zone DEFAULT now() NOT NULL,
+    heartbeat_at timestamp with time zone,
+    merge_token bigint DEFAULT 0 NOT NULL,
+    oper_log_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone,
+    CONSTRAINT sys_attachment_chunk_upload_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sys_attachment_chunk_upload_status CHECK (status IN ('uploading', 'merging', 'done', 'failed')),
+    CONSTRAINT chk_sys_attachment_chunk_upload_size CHECK (file_size > 0 AND chunk_size > 0 AND chunk_count BETWEEN 1 AND 10000),
+    CONSTRAINT chk_sys_attachment_chunk_upload_head CHECK (char_length(head_sha256) = 64),
+    CONSTRAINT chk_sys_attachment_chunk_upload_locator CHECK (btrim(locator) <> ''),
+    CONSTRAINT chk_sys_attachment_chunk_upload_text_params CHECK (jsonb_typeof(text_params) = 'object')
+);
+-- shared.sys_attachment_chunk_part
+CREATE TABLE shared.sys_attachment_chunk_part (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    upload_id bigint NOT NULL,
+    chunk_index integer NOT NULL,
+    size bigint NOT NULL,
+    etag character varying(256) DEFAULT ''::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone,
+    CONSTRAINT sys_attachment_chunk_part_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sys_attachment_chunk_part_chunk CHECK (chunk_index >= 0 AND size > 0)
+);
 -- shared.sys_export_task
 CREATE TABLE shared.sys_export_task (
     id bigint NOT NULL,
@@ -1778,6 +1824,11 @@ CREATE INDEX idx_sys_attachment_delete_queue_status ON shared.sys_attachment_del
 CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
 CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_delete_queue USING btree (tenant_id);
 CREATE INDEX idx_sys_attachment_delete_queue_retention ON shared.sys_attachment_delete_queue USING btree (tenant_id, processed_at, id) WHERE (status IN ('done', 'cancelled') AND processed_at IS NOT NULL);
+-- shared.sys_attachment_chunk_upload indexes
+CREATE UNIQUE INDEX uk_sys_attachment_chunk_upload_active_file ON shared.sys_attachment_chunk_upload USING btree (tenant_id, created_by, file_name, file_size, last_modified, head_sha256) WHERE (status IN ('uploading', 'merging'));
+CREATE INDEX idx_sys_attachment_chunk_upload_active_at ON shared.sys_attachment_chunk_upload USING btree (tenant_id, active_at);
+-- shared.sys_attachment_chunk_part indexes
+CREATE UNIQUE INDEX uk_sys_attachment_chunk_part_chunk ON shared.sys_attachment_chunk_part USING btree (tenant_id, upload_id, chunk_index);
 -- shared.sys_export_task indexes
 CREATE INDEX idx_sys_export_task_status ON shared.sys_export_task USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_export_task_expires ON shared.sys_export_task USING btree (tenant_id, status, expires_at, id) WHERE (deleted_at IS NULL AND (status = 'succeeded' OR (status = 'expired' AND attachment_id > 0)));
@@ -1990,6 +2041,12 @@ ALTER TABLE shared.sys_attachment FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_attachment_delete_queue ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_attachment_delete_queue ON shared.sys_attachment_delete_queue USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_attachment_delete_queue FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sys_attachment_chunk_upload ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_attachment_chunk_upload ON shared.sys_attachment_chunk_upload USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sys_attachment_chunk_upload FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sys_attachment_chunk_part ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_attachment_chunk_part ON shared.sys_attachment_chunk_part USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sys_attachment_chunk_part FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_config ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_config ON shared.sys_config USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_config FORCE ROW LEVEL SECURITY;
@@ -2215,6 +2272,25 @@ COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON COLUMN shared.sys_attachment.storage_config_id IS '上传时使用的平台存储配置 sys_storage_config.id';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件对象上传补偿与延迟删除队列表';
 COMMENT ON COLUMN shared.sys_attachment_delete_queue.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
+COMMENT ON TABLE shared.sys_attachment_chunk_upload IS '大文件分片上传的续传记录：合并成附件前已收到哪些分片、分片存在哪；合并完成或放弃 24 小时后删除';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.created_by IS '开始上传的后台用户；只有本人能继续、合并或取消（弱关系，用户删除后记录照常过期清理）';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.last_modified IS '浏览器报告的文件修改时间（毫秒），与文件名、大小、第 0 片哈希一起判断重新选中的是不是同一个文件';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.head_sha256 IS '第 0 片的 SHA-256（十六进制）；收到第 0 片时核对';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.storage_config_id IS '分片和合并后文件所在的平台存储配置 sys_storage_config.id；开始上传时标为已使用，不能删除或改位置';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.attachment_id IS '合并成功后登记的附件 ID，开始上传时预先生成并用于对象路径；合并完成前附件不存在（弱关系）';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.locator IS '合并后文件的对象定位（与附件删除队列相同的格式）';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.remote_upload_id IS 'S3、MinIO、OSS 分片上传的 UploadId；本地存储为空，收到第 0 片时创建';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.queue_id IS '合并时登记的附件上传补偿记录 sys_attachment_delete_queue.id，0 表示还没开始合并（弱关系）';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.status IS 'uploading 上传中，merging 合并中，done 已登记为附件，failed 合并失败';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.text_params IS 'error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.active_at IS '最后一次开始上传或收到分片的时间；超过 24 小时未更新的记录由清理任务删除';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.heartbeat_at IS '合并中的心跳；超过 2 分钟未更新视为合并中断，下次查询状态时重新合并';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.merge_token IS '负责本次合并的服务器领到的编号；心跳、登记附件和记录失败都以它为条件，合并被接手后原来的合并不能再改记录';
+COMMENT ON COLUMN shared.sys_attachment_chunk_upload.oper_log_id IS '开始上传那次请求的操作日志 sys_log.id：一次上传只记这一条，分片、合并、查询进度不另记；上传完成、合并失败、取消或过期时写入结果（弱关系）';
+COMMENT ON TABLE shared.sys_attachment_chunk_part IS '续传记录已收到的分片；随续传记录在同一事务中删除';
+COMMENT ON COLUMN shared.sys_attachment_chunk_part.upload_id IS '所属续传记录 sys_attachment_chunk_upload.id（强关系）';
+COMMENT ON COLUMN shared.sys_attachment_chunk_part.chunk_index IS '分片序号，从 0 开始；对象存储的分片编号为序号加 1';
+COMMENT ON COLUMN shared.sys_attachment_chunk_part.etag IS '对象存储返回的分片 ETag，合并时按序提交；本地存储为空';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
 COMMENT ON TABLE shared.sys_config_change IS '系统配置变更记录；只记录值实际变化的配置';
 COMMENT ON COLUMN shared.sys_config_change.old_value IS '修改前的自定义值；NULL 表示修改前使用默认值或平台值';

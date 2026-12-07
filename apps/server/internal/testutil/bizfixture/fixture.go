@@ -71,7 +71,7 @@ func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
 			}
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
-		ctx, f.OperationLog = operlog.WithRecorder(ctx)
+		ctx, f.OperationLog = operlog.WithRecorder(ctx, 0)
 		if err := test(ctx, tx, f); err != nil {
 			return err
 		}

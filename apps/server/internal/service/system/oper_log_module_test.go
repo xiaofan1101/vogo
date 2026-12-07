@@ -120,3 +120,14 @@ func TestEveryAdminRouteActionHasAName(t *testing.T) {
 		}
 	}
 }
+
+// 大文件分片上传对用户来说就是一次上传：开始分片上传（chunk/begin）的日志标题与普通上传一致，不另起名字。
+func TestChunkUploadLogTitleMatchesPlainUpload(t *testing.T) {
+	for _, language := range []string{"zh-CN", "en-US"} {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{Language: language})
+		chunk, plain := i18n.T(ctx, operationLogActionPrefix+"begin", nil), i18n.T(ctx, operationLogActionPrefix+"upload", nil)
+		if chunk != plain {
+			t.Errorf("%s: chunked upload is logged as %q, plain upload as %q", language, chunk, plain)
+		}
+	}
+}

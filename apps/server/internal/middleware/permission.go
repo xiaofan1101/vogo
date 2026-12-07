@@ -272,6 +272,11 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/storage-config/migrate":         {codes: []string{"system:storage-config:migrate"}},
 	"POST /admin/storage-config/migrations/stop": {codes: []string{"system:storage-config:migrate"}},
 	"POST /admin/attachment/upload":              {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/begin":         {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/upload":        {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/merge":         {codes: []string{"system:attachment:upload"}},
+	"GET /admin/attachment/chunk/progress":       {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/chunk/cancel":        {codes: []string{"system:attachment:upload"}},
 	"POST /admin/attachment/delete":              {codes: []string{"system:attachment:delete"}},
 	"POST /admin/attachment/rename":              {codes: []string{"system:attachment:rename"}},
 

@@ -26,15 +26,18 @@ type Change struct {
 
 // Recorder 收集一次请求交付的变更，由操作日志中间件在请求开始时放进上下文。
 type Recorder struct {
-	mu      sync.Mutex
-	changes []Change
+	mu       sync.Mutex
+	changes  []Change
+	logID    int64
+	deferred bool
+	action   string
 }
 
 type recorderKey struct{}
 
-// WithRecorder 为一次请求准备收集变更的记录器。
-func WithRecorder(ctx context.Context) (context.Context, *Recorder) {
-	recorder := &Recorder{}
+// WithRecorder 为一次请求准备收集变更的记录器。logID 是执行前已写下的那条日志的编号，请求结束时才写日志的为 0。
+func WithRecorder(ctx context.Context, logID int64) (context.Context, *Recorder) {
+	recorder := &Recorder{logID: logID}
 	return context.WithValue(ctx, recorderKey{}, recorder), recorder
 }
 
@@ -59,6 +62,26 @@ func Record(ctx context.Context, typ, action, id string, before, after any) {
 	recorder.mu.Lock()
 	defer recorder.mu.Unlock()
 	recorder.changes = append(recorder.changes, change)
+}
+
+// ReportAction 交来本次请求实际做的动作（同一接口有几种做法时，例如开始上传其实是继续上传）：只改日志标题，
+// 不算对象变更，日志照常可以删除。
+func ReportAction(ctx context.Context, action string) {
+	recorder := recorderFrom(ctx)
+	if recorder == nil {
+		g.Log().Errorf(ctx, "操作动作没有交到操作日志：调用前缺少 operlog.Require action=%s", action)
+		return
+	}
+	recorder.mu.Lock()
+	defer recorder.mu.Unlock()
+	recorder.action = action
+}
+
+// Action 返回业务交来的动作，没有时为空。
+func (r *Recorder) Action() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.action
 }
 
 // Changes 返回已交付的变更（副本）。

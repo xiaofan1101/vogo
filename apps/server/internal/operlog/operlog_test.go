@@ -22,7 +22,7 @@ func TestRequireRejectsCallsOutsideAnAuditedRequest(t *testing.T) {
 
 // 一次请求可以改多个对象：变更按交付顺序累积，对象编号去重后保持顺序，供按对象查询。
 func TestRecordCollectsEveryChangeOfTheRequest(t *testing.T) {
-	ctx, recorder := WithRecorder(context.Background())
+	ctx, recorder := WithRecorder(context.Background(), 0)
 	if err := Require(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestRecordCollectsEveryChangeOfTheRequest(t *testing.T) {
 
 // 改前、改后在交付时就按操作日志的规则脱敏（递归处理嵌套对象和数组）：密钥、私钥、带签名的链接都不进日志。
 func TestRecordRedactsSecretsInTheStatesLikeTheOperationLog(t *testing.T) {
-	ctx, recorder := WithRecorder(context.Background())
+	ctx, recorder := WithRecorder(context.Background(), 0)
 	Record(ctx, "tenant", "update", "acme", nil, map[string]any{
 		"name": "tenant",
 		"gateway": map[string]any{
@@ -69,9 +69,37 @@ func TestRecordRedactsSecretsInTheStatesLikeTheOperationLog(t *testing.T) {
 
 // 编号是雪花 ID，超过浮点数能精确表示的范围：脱敏时数字原样保留，不能变成近似值。
 func TestRecordKeepsLargeIdsExact(t *testing.T) {
-	ctx, recorder := WithRecorder(context.Background())
+	ctx, recorder := WithRecorder(context.Background(), 0)
 	Record(ctx, "role", "permissions", "1", nil, map[string]any{"Id": int64(2129520908207919106)})
 	if after := string(recorder.Changes()[0].After); after != `{"Id":2129520908207919106}` {
 		t.Fatalf("after = %s, want the id unchanged", after)
+	}
+}
+
+// 结果延后的操作要用执行前写下的那条日志：没有经过中间件、或本次请求没有预先写下日志（查看请求）时拒绝，业务不能继续；
+// Defer 之后请求成功结束时日志保持「结果待确认」。
+func TestReservedNeedsTheLogWrittenBeforeTheRequestRuns(t *testing.T) {
+	readCtx, _ := WithRecorder(context.Background(), 0)
+	for _, ctx := range []context.Context{context.Background(), readCtx} {
+		if _, err := Reserved(ctx); err == nil {
+			t.Fatal("a request without a reserved log must not defer its outcome")
+		}
+	}
+	ctx, recorder := WithRecorder(context.Background(), 42)
+	id, err := Reserved(ctx)
+	if err != nil || id != 42 {
+		t.Fatalf("reserved = %d (%v), want 42", id, err)
+	}
+	if recorder.Deferred() {
+		t.Fatal("a request must not be deferred until the business asks")
+	}
+	Defer(ctx)
+	if !recorder.Deferred() {
+		t.Fatal("Defer must keep the log pending")
+	}
+	// 交来的动作只改标题，不算变更。
+	ReportAction(ctx, "resume")
+	if recorder.Action() != "resume" || len(recorder.Changes()) != 0 {
+		t.Fatalf("action=%q changes=%v", recorder.Action(), recorder.Changes())
 	}
 }

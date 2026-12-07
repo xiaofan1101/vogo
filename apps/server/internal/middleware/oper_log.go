@@ -98,9 +98,14 @@ func OperLog(r *ghttp.Request) {
 		return
 	}
 	title, titleParams := systemservice.OperationLogTitle(parts[0], action)
-	ctx, recorder := operlog.WithRecorder(r.GetCtx())
+	// 修改和下载在执行前写下日志，业务能拿到这条日志的编号（结果延后写入时要用）；查看在结束时才写，没有编号。
+	id, reservedID := utility.GenID(), int64(0)
+	if critical {
+		reservedID = id
+	}
+	ctx, recorder := operlog.WithRecorder(r.GetCtx(), reservedID)
 	audit := &operationAudit{started: time.Now(), critical: critical, recorder: recorder, entry: operationLogEntry{
-		Id: utility.GenID(), TenantId: values.TenantID, UserId: values.UserID, Username: values.Username,
+		Id: id, TenantId: values.TenantID, UserId: values.UserID, Username: values.Username,
 		Ip: values.ClientIP, UserAgent: values.UserAgent, TraceId: responseTraceId(r),
 		Title: title, TextParams: titleParams, Method: r.Method, Url: path, Status: 3,
 		RequestBody: operationLogRequestBody(r, path), Module: parts[0], RouteAction: action,
@@ -114,6 +119,15 @@ func OperLog(r *ghttp.Request) {
 	}
 	r.SetCtx(context.WithValue(ctx, operationAuditKey{}, audit))
 	r.Middleware.Next()
+}
+
+// withAction 在业务交来的动作有翻译时把标题改成它（例如开始上传其实是继续上传）；只改标题，不算变更。
+func (entry operationLogEntry) withAction(action string) operationLogEntry {
+	if action == "" || systemservice.OperationLogReportedAction(entry.RouteAction, action) == entry.RouteAction {
+		return entry
+	}
+	entry.Title, entry.TextParams = systemservice.OperationLogTitle(entry.Module, action)
+	return entry
 }
 
 // withChanges 把业务交来的变更放进日志：只在请求成功时调用，失败的请求没有生效的变更。
@@ -141,9 +155,13 @@ func finishOperationLog(r *ghttp.Request) {
 	if r.GetError() != nil || r.Response.Status >= http.StatusBadRequest {
 		entry.Status = 2
 	}
+	// 结果延后的操作（大文件上传）请求成功时日志保持「结果待确认」，由业务在操作结束时写入最终结果。
+	if entry.Status == 1 && audit.recorder.Deferred() {
+		return
+	}
 	entry.Duration = int(time.Since(audit.started).Milliseconds())
 	if entry.Status == 1 {
-		entry = entry.withChanges(audit.recorder.Changes())
+		entry = entry.withAction(audit.recorder.Action()).withChanges(audit.recorder.Changes())
 	}
 	// 读取请求的响应只给有权查看的人（他人收件箱、个人资料等），看日志的人不一定有对应模块和字段权限，只记状态和耗时。
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -316,9 +334,12 @@ func persistOperationLog(entry operationLogEntry, finalize bool) error {
 	defer cancel()
 	return tenancy.Service().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if finalize {
-			data := do.SysLog{Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration, FinishedAt: gtime.Now()}
+			// 标题参数照写：业务交来实际做的动作（或变更里的动作）时，标题在结束时才定。
+			data := do.SysLog{
+				Status: entry.Status, ResponseBody: entry.ResponseBody, Duration: entry.Duration, FinishedAt: gtime.Now(),
+				TextParams: gjson.New(i18n.EncodeParams(entry.TextParams)),
+			}
 			if len(entry.Changes) > 0 {
-				data.TextParams = gjson.New(i18n.EncodeParams(entry.TextParams))
 				data.ChangeDetail, data.TargetType, data.TargetIds = operationLogChangeColumns(entry.Changes)
 			}
 			result, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{Id: entry.Id, TenantId: entry.TenantId, Status: 3}).Data(data).Update()
@@ -368,8 +389,12 @@ func logOperationAuditError(entry operationLogEntry, err error) {
 	g.Log().Errorf(ctx, "操作审计持久化失败 auditId=%d error=%s", entry.Id, safelog.DiagnosticError(err))
 }
 
-// skipsOperationLog 判断这次请求不记操作日志：修改和下载一律记；查看只在模块勾选时记，本人收件箱的查看不记。
+// skipsOperationLog 判断这次请求不记操作日志：修改和下载一律记（大文件上传的自动步骤除外）；查看只在模块勾选时记，
+// 本人收件箱的查看不记。
 func skipsOperationLog(ctx context.Context, critical bool, path, module string) bool {
+	if isChunkUploadStep(path) {
+		return true
+	}
 	if critical {
 		return false
 	}
@@ -389,6 +414,19 @@ var personalInboxReads = map[string]bool{
 
 func isPersonalInboxRead(path string) bool {
 	return personalInboxReads[normalizePermissionPath(path)]
+}
+
+// chunkUploadSteps 是大文件上传里浏览器自动发出的步骤：传分片、合并、查询进度。用户只做了一次上传，
+// 只记「开始上传」那一条日志，结果在上传结束时写进那一条。这些步骤只能作用于本人已开始的上传，
+// 而开始上传与其他修改一样先写下日志才执行，所以每次上传都有记录。
+var chunkUploadSteps = map[string]bool{
+	"/admin/attachment/chunk/upload":   true,
+	"/admin/attachment/chunk/merge":    true,
+	"/admin/attachment/chunk/progress": true,
+}
+
+func isChunkUploadStep(path string) bool {
+	return chunkUploadSteps[normalizePermissionPath(path)]
 }
 
 // alwaysAuditedRead 下载文件可能带走业务数据，不受操作日志模块配置影响。

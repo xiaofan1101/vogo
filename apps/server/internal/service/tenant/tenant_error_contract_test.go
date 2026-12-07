@@ -16,7 +16,7 @@ import (
 
 func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {
 	// 与真实请求一样经过操作日志中间件，校验错误才会原样返回。
-	request, _ := operlog.WithRecorder(context.Background())
+	request, _ := operlog.WithRecorder(context.Background(), 0)
 	tests := []struct {
 		name string
 		err  func() error

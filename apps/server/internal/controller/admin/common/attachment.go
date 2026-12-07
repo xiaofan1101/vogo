@@ -146,3 +146,59 @@ func (c *cAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	}
 	return &v1.AttachmentUploadRes{Id: id}, nil
 }
+
+// ChunkBegin 开始或继续分片上传
+func (c *cAttachment) ChunkBegin(ctx context.Context, req *v1.AttachmentChunkBeginReq) (res *v1.AttachmentChunkBeginRes, err error) {
+	state, err := systemservice.Attachment().StartChunkUpload(ctx, model.AttachmentChunkStartInput{
+		Name: req.Name, Size: req.Size, LastModified: req.LastModified, HeadSHA256: req.HeadSha256,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentChunkBeginRes{AttachmentChunkState: chunkStateResponse(state)}, nil
+}
+
+// ChunkUpload 上传分片
+func (c *cAttachment) ChunkUpload(ctx context.Context, req *v1.AttachmentChunkUploadReq) (res *v1.AttachmentChunkUploadRes, err error) {
+	input := model.AttachmentChunkInput{UploadID: req.UploadId, Index: req.Index}
+	if req.File != nil {
+		input.File = req.File.FileHeader
+	}
+	if err := systemservice.Attachment().UploadChunk(ctx, input); err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentChunkUploadRes{}, nil
+}
+
+// ChunkMerge 合并分片
+func (c *cAttachment) ChunkMerge(ctx context.Context, req *v1.AttachmentChunkMergeReq) (res *v1.AttachmentChunkMergeRes, err error) {
+	state, err := systemservice.Attachment().CompleteChunkUpload(ctx, req.UploadId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentChunkMergeRes{AttachmentChunkState: chunkStateResponse(state)}, nil
+}
+
+// ChunkProgress 查询分片上传状态
+func (c *cAttachment) ChunkProgress(ctx context.Context, req *v1.AttachmentChunkProgressReq) (res *v1.AttachmentChunkProgressRes, err error) {
+	state, err := systemservice.Attachment().ChunkUploadStatus(ctx, req.UploadId)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentChunkProgressRes{AttachmentChunkState: chunkStateResponse(state)}, nil
+}
+
+// ChunkCancel 取消分片上传
+func (c *cAttachment) ChunkCancel(ctx context.Context, req *v1.AttachmentChunkCancelReq) (res *v1.AttachmentChunkCancelRes, err error) {
+	if err := systemservice.Attachment().CancelChunkUpload(ctx, req.UploadId); err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentChunkCancelRes{}, nil
+}
+
+func chunkStateResponse(state *model.AttachmentChunkState) v1.AttachmentChunkState {
+	return v1.AttachmentChunkState{
+		UploadId: state.UploadID, ChunkSize: state.ChunkSize, ChunkCount: state.ChunkCount, ReceivedChunks: state.ReceivedChunks,
+		Status: state.Status, AttachmentId: state.AttachmentID, Error: state.Error,
+	}
+}

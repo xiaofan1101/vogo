@@ -17,6 +17,8 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 	"vogo/internal/bizctx"
+	"vogo/internal/operlog"
+	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -47,7 +49,8 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		want int
-	}{{"success", 1}, {"business_error", 2}, {"commit_error", 2}, {"permission_denied", 2}, {"finalize_timeout", 3}, {"reserve_failure", 0}} {
+	}{{"success", 1}, {"business_error", 2}, {"commit_error", 2}, {"permission_denied", 2}, {"finalize_timeout", 3}, {"reserve_failure", 0},
+		{"deferred_success", 3}, {"deferred_failure", 2}, {"reported_action", 1}} {
 		t.Run(test.name, func(t *testing.T) {
 			listener, e := net.Listen("tcp", "127.0.0.1:0")
 			if e != nil {
@@ -85,7 +88,10 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 					r.SetError(e)
 				}
 			})
-			var held gdb.TX
+			var (
+				held     gdb.TX
+				reserved int64
+			)
 			t.Cleanup(func() {
 				if held != nil {
 					_ = held.Rollback()
@@ -107,7 +113,19 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 					}
 				}
 
-				if test.name == "business_error" {
+				// 结果延后的操作：业务拿到执行前写下的日志编号并让日志保持「结果待确认」；请求失败时照常记失败。
+				if strings.HasPrefix(test.name, "deferred") {
+					if reserved, e = operlog.Reserved(r.GetCtx()); e != nil {
+						r.SetError(e)
+						return
+					}
+					operlog.Defer(r.GetCtx())
+				}
+				// 业务交来实际做的动作：结束时标题改成它。
+				if test.name == "reported_action" {
+					operlog.ReportAction(r.GetCtx(), "resume")
+				}
+				if test.name == "business_error" || test.name == "deferred_failure" {
 					r.SetError(errors.New("fixture business failure"))
 					return
 				}
@@ -131,7 +149,7 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 			}
 			var row gdb.Record
 			for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
-				row, e = g.DB().GetOne(ctx, "SELECT status,request_body,response_body FROM shared.sys_log WHERE tenant_id=$1 AND url=$2", tenant, path)
+				row, e = g.DB().GetOne(ctx, "SELECT status,request_body,response_body,text_params->'action'->>'key' AS action FROM shared.sys_log WHERE tenant_id=$1 AND url=$2", tenant, path)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -145,6 +163,12 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 			}
 			if strings.Contains(row["request_body"].String()+row["response_body"].String(), "must-redact") {
 				t.Fatal("audit leaked password")
+			}
+			if test.name == "deferred_success" {
+				assertDeferredAuditFinishes(t, tenant, path, reserved)
+			}
+			if test.name == "reported_action" && row["action"].String() != "operlog.actions.resume" {
+				t.Fatalf("reported action must rename the stored title, got %q", row["action"].String())
 			}
 		})
 	}
@@ -222,5 +246,33 @@ func TestOperationAuditDoesNotStoreReadResponsesPostgres(t *testing.T) {
 				t.Fatalf("read request audit must not store the response body, got %q", row["response_body"].String())
 			}
 		})
+	}
+}
+
+// 延后的结果由业务在操作结束时写进执行前写下的那一条：状态、脱敏后的结果和结束时间；已有结果后再写不改变它。
+func assertDeferredAuditFinishes(t *testing.T, tenant, path string, reserved int64) {
+	t.Helper()
+	ctx := context.Background()
+	id, err := g.DB().GetValue(ctx, "SELECT id FROM shared.sys_log WHERE tenant_id=$1 AND url=$2", tenant, path)
+	if err != nil || reserved == 0 || id.Int64() != reserved {
+		t.Fatalf("reserved id=%d, audit row id=%v (%v)", reserved, id, err)
+	}
+	finish := func(outcome operlog.Outcome) {
+		err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+			return operlog.FinishTx(ctx, tx, tenant, reserved, outcome)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	finish(operlog.Outcome{Succeeded: true, Result: g.Map{"attachmentId": "42", "password": "must-redact"}})
+	finish(operlog.Outcome{Result: g.Map{"error": "a second outcome must not overwrite the first"}})
+	row, err := g.DB().GetOne(ctx, "SELECT status,response_body,finished_at FROM shared.sys_log WHERE id=$1", reserved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := row["response_body"].String()
+	if row["status"].Int() != 1 || row["finished_at"].IsEmpty() || !strings.Contains(body, `"attachmentId":"42"`) || strings.Contains(body, "must-redact") || strings.Contains(body, "second outcome") {
+		t.Fatalf("deferred audit after finish = %v", row)
 	}
 }

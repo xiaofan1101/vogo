@@ -140,7 +140,7 @@ func newAgentKey(t *testing.T) *ecdsa.PrivateKey {
 // platformAdmin 是初始化数据里的平台超级管理员（全部数据范围、全部权限）。
 func platformAdmin() context.Context {
 	// 与真实请求一样经过操作日志中间件。
-	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"}))
+	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"}), 0)
 	return ctx
 }
 

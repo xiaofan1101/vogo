@@ -44,7 +44,7 @@ func configureDB(t *testing.T) {
 }
 
 func platformRequest() context.Context {
-	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"}))
+	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"}), 0)
 	return ctx
 }
 
@@ -96,7 +96,7 @@ func TestTargetSaveEncryptsTheSecretAndTracksRevisionsPostgres(t *testing.T) {
 		t.Fatalf("after editing log types = %v, want the same secret and revision 2", row.Map())
 	}
 
-	tenantCtx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: 1}))
+	tenantCtx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: 1}), 0)
 	_, err = Service().Save(tenantCtx, model.LogForwardTargetSaveInput{Name: "运行日志", Kind: "http", LogTypes: []string{"runtime"},
 		Settings: forward.Settings{URL: "https://logs.example.com"}})
 	if message, ok := inputerror.Message(err); !ok || message.Key != "logforward.runtime_platform_only" {

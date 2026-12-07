@@ -87,6 +87,9 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 	"sys_attachment_delete_queue": {
 		"attachment_id": "sys_attachment",
 	},
+	"sys_attachment_chunk_part": {
+		"upload_id": "sys_attachment_chunk_upload",
+	},
 	"sys_export_task": {
 		"attachment_id": "sys_attachment",
 	},

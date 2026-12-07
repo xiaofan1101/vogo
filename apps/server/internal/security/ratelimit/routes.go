@@ -47,6 +47,8 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/admin/platform/backup/download":   ClassAdminCostlyWrite,
 	"POST /api/v1/admin/data-export/create":        ClassAdminCostlyWrite,
 	"GET /api/v1/admin/data-export/download":       ClassAdminCostlyWrite,
+	// 列表导出：把当前页或勾选的行生成 CSV、XLSX 文件。
+	"POST /api/v1/admin/table-export/file": ClassAdminCostlyWrite,
 	// 性能诊断：采集让目标进程做一次剖析，下载输出整份打包文件。
 	"POST /api/v1/admin/profiling/collect":               ClassAdminCostlyWrite,
 	"GET /api/v1/admin/profiling/download":               ClassAdminCostlyWrite,

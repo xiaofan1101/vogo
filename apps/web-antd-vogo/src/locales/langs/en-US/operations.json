@@ -43,7 +43,10 @@
     "updatedAt": "Updated at",
     "yes": "Yes",
     "export": "Export",
-    "exportCurrentPage": "Export this page"
+    "exportAll": "Export all",
+    "exportEmpty": "This list has no rows to export",
+    "exportHint": "Exports the current page, or only the selected rows when any are selected. Set the file format under System Config → Export.",
+    "exportSelectedOnPage": "Exported the {count} selected rows on this page. {elsewhere} more selected rows are on other pages; open those pages to export them."
   },
   "fieldPermissions": {
     "editable": "Editable",

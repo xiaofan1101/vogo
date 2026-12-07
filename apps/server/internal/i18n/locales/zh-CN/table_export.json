@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "单元格内容超过 {limit} 个字符",
+  "table_export.rows_required": "没有可导出的内容",
+  "table_export.too_many_columns": "一次最多导出 {limit} 列",
+  "table_export.too_many_rows": "一次最多导出 5000 行"
+}

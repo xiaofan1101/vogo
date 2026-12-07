@@ -51,7 +51,6 @@
     "email": "邮箱",
     "emailUnverified": "未验证",
     "emailVerified": "已验证",
-    "export": "导出",
     "gender": "性别",
     "import": "导入",
     "importComplete": "导入完成：成功 {success} 条，失败 {failed} 条",

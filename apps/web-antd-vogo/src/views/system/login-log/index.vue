@@ -220,7 +220,7 @@ onMounted(() => {
         @delete="handleBatchDelete"
       />
       <a-button v-if="canExport" :loading="exporting" @click="handleExport">
-        {{ $t('operations.common.export') }}
+        {{ $t('operations.common.exportAll') }}
       </a-button>
       <a-button
         v-access:code="'monitor:login-log:clean'"

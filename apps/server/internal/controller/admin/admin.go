@@ -75,6 +75,7 @@ var (
 	OperLog            = monitorController.OperLog
 	LogForward         = monitorController.LogForward
 	ServerProfiling    = monitorController.ServerProfiling
+	TableExport        = commonController.TableExport
 	Post               = systemController.Post
 	Queue              = systemController.Queue
 	Role               = systemController.Role

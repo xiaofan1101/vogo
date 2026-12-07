@@ -54,7 +54,10 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	// ---- api/admin/commerce ----
 	map[string]string{},
 	// ---- api/admin/common ----
-	map[string]string{},
+	map[string]string{
+		"api/admin/common.TableExportFileReq.Rows": "标签 max-length:5001 限制行数；服务层 tablefile.Validate（internal/tablefile/tablefile.go，控制器 TableExport.File 调用）" +
+			"要求有表头，限制每行最多 200 列、每格最多 32767 个字符",
+	},
 	// ---- api/admin/configcenter ----
 	map[string]string{
 		"api/admin/configcenter.GrayRule.Labels": "服务层 normalizeGrayRule（service/configcenter/release.go，发布时调用）拒绝空标签名，" +

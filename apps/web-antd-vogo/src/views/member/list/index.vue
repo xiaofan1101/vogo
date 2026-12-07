@@ -326,7 +326,7 @@ async function reloadAfterGroup() {
         </a-upload>
         <a-button v-access:code="'system:export:create'" :loading="exporting" @click="handleExport">
           <template #icon><IconifyIcon icon="lucide:download" /></template>
-          {{ $t('member.list.export') }}
+          {{ $t('operations.common.exportAll') }}
         </a-button>
         <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="editor?.open()">
           <template #icon><IconifyIcon icon="lucide:plus" /></template>

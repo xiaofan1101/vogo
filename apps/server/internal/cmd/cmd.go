@@ -480,6 +480,10 @@ var (
 							group.Bind(admin.LogForward.Backlog)
 							group.Bind(admin.LogForward.Notices)
 						})
+						// 列表导出：把当前页或勾选的行生成 CSV、XLSX 文件，所有登录用户都能用
+						group.Group("/table-export", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.TableExport.File)
+						})
 						// 系统监控 → 性能诊断：按需采集 Server 实例的性能剖析，只有平台能用
 						group.Group("/profiling", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)

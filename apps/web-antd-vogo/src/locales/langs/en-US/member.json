@@ -51,7 +51,6 @@
     "email": "Email",
     "emailUnverified": "Unverified",
     "emailVerified": "Verified",
-    "export": "Export",
     "gender": "Gender",
     "import": "Import",
     "importComplete": "Import complete: {success} succeeded, {failed} failed",

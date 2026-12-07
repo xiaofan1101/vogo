@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "A cell exceeds {limit} characters.",
+  "table_export.rows_required": "There is nothing to export.",
+  "table_export.too_many_columns": "At most {limit} columns can be exported at a time.",
+  "table_export.too_many_rows": "At most 5000 rows can be exported at a time."
+}

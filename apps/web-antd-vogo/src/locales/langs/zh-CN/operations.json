@@ -43,7 +43,10 @@
     "updatedAt": "修改时间",
     "yes": "是",
     "export": "导出",
-    "exportCurrentPage": "导出当前页"
+    "exportAll": "导出全部",
+    "exportEmpty": "当前列表没有可导出的数据",
+    "exportHint": "没有勾选时导出当前页，勾选后只导出选中的行；文件格式在系统配置「导出」里设置",
+    "exportSelectedOnPage": "已导出本页勾选的 {count} 行；另有 {elsewhere} 行勾选在其他页，翻到那一页再导出"
   },
   "fieldPermissions": {
     "editable": "可编辑",

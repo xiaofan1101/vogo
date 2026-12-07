@@ -144,7 +144,7 @@ describe('operation log module filter', () => {
     await clickButton('common.search');
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ module: 'role', page: 1 }));
 
-    await clickButton('operations.common.export');
+    await clickButton('operations.common.exportAll');
     expect(api.createExport).toHaveBeenCalledWith(
       'oper_log',
       expect.objectContaining({ module: 'role' }),

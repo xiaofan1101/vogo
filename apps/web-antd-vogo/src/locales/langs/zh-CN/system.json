@@ -509,7 +509,7 @@
     "copyNameSuffix": " 副本",
     "postMembersArg0": "岗位成员：{arg0}",
     "dragMenuToSort": "拖动行可调整同一上级下的菜单顺序。",
-    "exportSelected": "导出所选",
+    "exportSelected": "导出所选（JSON）",
     "dictImportInvalidFile": "请选择从字典管理导出的 JSON 文件",
     "dictImportedArg0Arg1": "已导入 {arg0} 个字典、{arg1} 个字典项",
     "downloadSelected": "打包下载",

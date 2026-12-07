@@ -509,7 +509,7 @@
     "copyNameSuffix": " copy",
     "postMembersArg0": "Post members: {arg0}",
     "dragMenuToSort": "Drag a row to reorder menus under the same parent.",
-    "exportSelected": "Export selected",
+    "exportSelected": "Export selected (JSON)",
     "dictImportInvalidFile": "Choose a JSON file exported from dictionary management",
     "dictImportedArg0Arg1": "Imported {arg0} dictionaries and {arg1} items",
     "downloadSelected": "Download as ZIP",

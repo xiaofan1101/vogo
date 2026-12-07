@@ -166,6 +166,7 @@
     "POST /admin/storage-config/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/subscription/order/cancel": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/subscription/renew": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/table-export/file": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/avatar/upload": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/user/change-password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/user/mfa/disable": "dedicated infrastructure or aggregate endpoint",

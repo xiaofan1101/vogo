@@ -36,13 +36,22 @@ function cellText(cell: Element): string {
   return parts.join(' ');
 }
 
+// Ant Design 给勾选了的行加的类名。
+const SELECTED_ROW = 'tbody > tr.ant-table-row.ant-table-row-selected';
+
+/** 当前页勾选了几行。 */
+export function selectedRowCount(root: HTMLElement): number {
+  return root.querySelectorAll(SELECTED_ROW).length;
+}
+
 /**
  * 表格当前页看到的内容：第一行是表头，其后每行一条数据，文字和页面上显示的一样（状态显示文字而不是编码）。
- * 不含勾选列、展开列和操作列；被字段权限隐藏的列本来就不在表格里。
+ * selectedOnly 时只取勾选了的行。不含勾选列、展开列和操作列；被字段权限隐藏的列本来就不在表格里。
  */
 export function currentPageRows(
   root: HTMLElement,
   columns: readonly ResizableTableColumn[],
+  selectedOnly = false,
 ): string[][] {
   const leaves = leafColumns(columns);
   const visibleText = (row: Element) =>
@@ -52,16 +61,18 @@ export function currentPageRows(
       .map(cellText);
   const headerRows = root.querySelectorAll('thead > tr');
   const header = headerRows.length > 0 ? visibleText(headerRows[headerRows.length - 1]!) : [];
-  const body = [...root.querySelectorAll('tbody > tr.ant-table-row')].map(visibleText);
+  const body = [
+    ...root.querySelectorAll(selectedOnly ? SELECTED_ROW : 'tbody > tr.ant-table-row'),
+  ].map(visibleText);
   return [header, ...body];
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** 导出文件名：页面标题（浏览器标题里「 - 」前面的部分）加导出时间，去掉文件名里不能用的字符。 */
+/** 导出文件名（不含后缀）：页面标题（浏览器标题里「 - 」前面的部分）加导出时间，去掉文件名里不能用的字符。 */
 export function exportFileName(documentTitle: string, now: Date): string {
   const title = documentTitle.split(' - ')[0]?.trim().replaceAll(UNSAFE_FILE_NAME, '') || 'table';
   const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
   const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `${title}-${date}-${time}.csv`;
+  return `${title}-${date}-${time}`;
 }

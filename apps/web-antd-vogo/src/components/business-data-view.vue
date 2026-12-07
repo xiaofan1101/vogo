@@ -18,6 +18,8 @@ import { $t } from '#/locales';
 
 import { deletedResourceFields } from './deleted-data-resources';
 import ListPageToolbar from './list-page-toolbar.vue';
+import { provideTableExport } from './resizable-table/table-export';
+import TableExportButton from './resizable-table/table-export-button.vue';
 
 defineOptions({ name: 'BusinessDataView' });
 
@@ -37,6 +39,12 @@ const slots = useSlots();
 // 插槽可能随页面状态出现或消失（如 <template v-if #search>），每次渲染时现查，不能缓存。
 function hasToolbar() {
   return Boolean(slots.search || slots.actions);
+}
+
+// 页面里的分页列表登记到这里，「导出」按钮放在工具栏操作区最前面；页面没有工具栏时放在标题行右侧。
+const tableExport = provideTableExport();
+async function exportTable() {
+  if (!(await tableExport.run())) message.info($t('operations.common.exportEmpty'));
 }
 const pageTitle = computed(
   () => props.title ?? (props.resource ? $t(`deleted-data.resources.${props.resource}`) : ''),
@@ -285,9 +293,15 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
           </div>
         </div>
         <div
-          v-if="!deleted && (slots.extra || canView)"
+          v-if="
+            !deleted && (slots.extra || canView || (tableExport.available.value && !hasToolbar()))
+          "
           class="flex flex-wrap items-center justify-end gap-2"
         >
+          <TableExportButton
+            v-if="tableExport.available.value && !hasToolbar()"
+            :run="exportTable"
+          />
           <!-- 页面级按钮（刷新、时间范围、预览、保存等），不属于筛选栏的操作放这里。 -->
           <slot name="extra"></slot>
           <a-button
@@ -429,7 +443,10 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         </div>
         <ListPageToolbar v-if="hasToolbar()" class="px-5 py-4">
           <template v-if="slots.search" #search><slot name="search"></slot></template>
-          <template v-if="slots.actions" #actions><slot name="actions"></slot></template>
+          <template v-if="slots.actions || tableExport.available.value" #actions>
+            <TableExportButton v-if="tableExport.available.value" :run="exportTable" />
+            <slot name="actions"></slot>
+          </template>
         </ListPageToolbar>
         <!--
           内容区的内边距由外框统一给：左右、底部 20px；有筛选栏时紧接筛选栏（筛选栏自带上下 16px），

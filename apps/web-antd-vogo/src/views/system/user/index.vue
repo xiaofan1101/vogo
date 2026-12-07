@@ -576,7 +576,7 @@ onMounted(loadSearchOptions);
         </a-upload>
         <a-button v-if="canExportUsers" :loading="exporting" @click="handleExport">
           <template #icon><IconifyIcon icon="lucide:download" /></template>
-          {{ $t('system.texts.export') }}
+          {{ $t('operations.common.exportAll') }}
         </a-button>
         <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
           <template #icon><IconifyIcon icon="lucide:plus" /></template>

@@ -206,6 +206,7 @@ var definitions = []Definition{
 
 	{Key: OfflinePaymentInstructionKey, Group: CommerceGroup, Kind: KindText, Platform: true},
 
+	{Key: ExportFormatKey, Group: "export", Kind: KindSelect, Default: ExportFormatCSV, Options: []string{ExportFormatCSV, ExportFormatXLSX}, Inherit: true},
 	{Key: "export.retentionDays", Group: "export", Kind: KindNumber, Default: "7", Min: 1, Max: 90, Inherit: true, TenantLimit: LimitAtMostPlatform},
 	{Key: TenantBackupStorageKey, Group: "export", Kind: KindStorageConfig, Platform: true},
 

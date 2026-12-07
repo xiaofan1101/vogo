@@ -5,15 +5,13 @@ import type { StyleValue } from 'vue';
 
 import type { ResizableTableColumn } from './column-resize';
 
-import { computed, ref, useAttrs } from 'vue';
+import { computed, onBeforeUnmount, onMounted, onUpdated, ref, useAttrs } from 'vue';
 
-import { IconifyIcon } from '@vben/icons';
-
-import { Button, Table } from 'ant-design-vue';
+import { message, Table } from 'ant-design-vue';
 
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
-import { downloadCsv, toCsv } from '#/utils/csv';
+import { downloadTable } from '#/utils/table-file';
 
 import {
   COLUMN_MIN_WIDTH,
@@ -22,13 +20,16 @@ import {
   scrollWithColumnWidths,
   withResizableColumns,
 } from './column-resize';
-import { currentPageRows, exportFileName } from './export-page';
+import { currentPageRows, exportFileName, selectedRowCount } from './export-page';
+import { injectTableExport } from './table-export';
+import TableExportButton from './table-export-button.vue';
 
 /**
  * 页面里的表格：注册成 a-table 和 ATable（见 index.ts），所有页面模板里的表格都用它。
  * 先按字段权限去掉当前账号看不到的列，再给剩下的列加上拖动列宽；横向滚动宽度按剩下的列计算。
- * 分页的列表在分页条左边提供「导出当前页」。class、style 放在外层容器上，其余属性、事件和插槽原样交给
- * Ant Design 的 Table。
+ * 分页的列表可以导出：没有勾选时导出当前页，勾选了只导出勾选的行；文件由后端按系统配置生成 CSV 或 XLSX。
+ * 在页面框架（BusinessDataView）里时登记给页面框架，由它在工具栏放「导出」按钮；不在时自己在分页条左边放按钮。
+ * class、style 放在外层容器上，其余属性、事件和插槽原样交给 Ant Design 的 Table。
  */
 defineOptions({ name: 'ResizableTable', inheritAttrs: false });
 
@@ -92,23 +93,57 @@ function canExport(): boolean {
   return attrs.pagination !== false && rowCount() > 0;
 }
 
+// 勾选了的行键（可能包括其他页上勾选的）。
+function selectedKeyCount(): number {
+  const selection = (attrs.rowSelection ?? attrs['row-selection']) as
+    | undefined
+    | { selectedRowKeys?: unknown[] };
+  return selection?.selectedRowKeys?.length ?? 0;
+}
+
+const registry = injectTableExport();
+// attrs 不是响应式的：每次渲染后同步一次，页面框架的「导出」按钮据此显示或隐藏。
+const exportable = ref(false);
+const syncExportable = () => {
+  exportable.value = canExport();
+};
+let unregister: (() => void) | undefined;
+onMounted(() => {
+  syncExportable();
+  unregister = registry?.register({
+    element: () => tableRef.value?.$el,
+    exportable,
+    run: exportPage,
+  });
+});
+onUpdated(syncExportable);
+onBeforeUnmount(() => unregister?.());
+
 // 表格是 small、middle 尺寸时分页条是小号，按钮和它一样高。
 function exportButtonSize(): 'middle' | 'small' {
   return attrs.size === 'small' || attrs.size === 'middle' ? 'small' : 'middle';
 }
 
-function exportPage() {
+async function exportPage() {
   const root = tableRef.value?.$el;
   if (!root) return;
-  const rows = currentPageRows(root, visibleColumns.value ?? []);
-  downloadCsv(exportFileName(document.title, new Date()), toCsv(rows));
+  const selectedOnPage = selectedRowCount(root);
+  const rows = currentPageRows(root, visibleColumns.value ?? [], selectedOnPage > 0);
+  await downloadTable(exportFileName(document.title, new Date()), rows);
+  // 其他页上勾选的行不在当前页，取不到页面上显示的内容，提示用户翻到那一页再导出。
+  const elsewhere = selectedKeyCount() - selectedOnPage;
+  if (selectedOnPage > 0 && elsewhere > 0) {
+    message.warning(
+      $t('operations.common.exportSelectedOnPage', { count: selectedOnPage, elsewhere }),
+    );
+  }
 }
 </script>
 
 <template>
   <div
     class="app-table"
-    :class="[{ 'app-table--exportable': canExport() }, $attrs.class]"
+    :class="[{ 'app-table--exportable': !registry && canExport() }, $attrs.class]"
     :style="$attrs.style as StyleValue"
   >
     <Table
@@ -122,16 +157,12 @@ function exportPage() {
         <slot :name="name" v-bind="slotProps ?? {}"></slot>
       </template>
     </Table>
-    <Button
-      v-if="canExport()"
+    <TableExportButton
+      v-if="!registry && canExport()"
       class="app-table__export"
-      data-test="table-export-page"
+      :run="exportPage"
       :size="exportButtonSize()"
-      @click="exportPage"
-    >
-      <template #icon><IconifyIcon icon="lucide:download" /></template>
-      {{ $t('operations.common.exportCurrentPage') }}
-    </Button>
+    />
   </div>
 </template>
 

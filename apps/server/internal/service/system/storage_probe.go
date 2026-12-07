@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -90,13 +92,21 @@ var (
 func storageResponseSummary(raw []byte) string {
 	text := string(raw)
 	if code := storageErrorCodePattern.FindStringSubmatch(text); code != nil {
-		summary := code[1]
+		summary := storageXMLText(code[1])
 		if message := storageErrorMessagePattern.FindStringSubmatch(text); message != nil {
-			summary += ": " + message[1]
+			summary += ": " + storageXMLText(message[1])
 		}
 		text = summary
 	}
 	return safelog.PublicText(text, storageProbeReasonMaxRunes)
+}
+
+// storageXMLText 把 XML 错误里的文本还原成原文（&quot;、&amp; 等），页面上不显示转义符。转义的单引号写成双引号：
+// 脱敏规则把单引号里的内容当成可能的凭据隐藏，转义前它们本来就会显示（只是带着转义符），这样显示的内容不变、可读；
+// 响应里原样的单引号照常按规则隐藏。
+func storageXMLText(text string) string {
+	text = strings.NewReplacer("&apos;", `"`, "&#39;", `"`, "&#x27;", `"`).Replace(text)
+	return html.UnescapeString(text)
 }
 
 // storageRejectedError 把对象存储返回的失败响应转成按编码创建的内部报错（key 区分上传、删除），

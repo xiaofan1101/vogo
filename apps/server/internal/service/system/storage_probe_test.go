@@ -51,3 +51,18 @@ func TestStorageProbeErrorTranslatesTheUnderlyingReason(t *testing.T) {
 		t.Fatalf("probe error = %q", zh)
 	}
 }
+
+// 对象存储的 XML 错误里，错误码和说明按 XML 转义（&apos;、&quot;、&amp;）；摘要要还原成原文，页面上不显示转义符。
+// 转义的单引号写成双引号（单引号里的内容会被脱敏规则当成凭据隐藏）；原样的单引号照常隐藏。
+func TestStorageResponseSummaryUnescapesXMLText(t *testing.T) {
+	raw := []byte(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>XAmzContentSHA256Mismatch</Code>` +
+		`<Message>The provided &apos;x-amz-content-sha256&apos; header does not match &quot;what&quot; &amp; was computed.</Message></Error>`)
+	want := `XAmzContentSHA256Mismatch: The provided "x-amz-content-sha256" header does not match "what" & was computed.`
+	if got := storageResponseSummary(raw); got != want {
+		t.Fatalf("summary = %q, want %q", got, want)
+	}
+	raw = []byte(`<Error><Code>AccessDenied</Code><Message>password='plain-secret'</Message></Error>`)
+	if got := storageResponseSummary(raw); strings.Contains(got, "plain-secret") {
+		t.Fatalf("raw single-quoted text must stay redacted, got %q", got)
+	}
+}

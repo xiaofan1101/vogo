@@ -618,7 +618,7 @@ onMounted(refresh);
             />
             <template v-else>
               <div class="monitor-table-wrap">
-                <table class="monitor-table">
+                <table v-resizable-columns class="monitor-table">
                   <thead>
                     <tr>
                       <th scope="col">{{ t('module') }}</th>

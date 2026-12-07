@@ -126,18 +126,18 @@ const columns = ref<DesignerColumn[]>([
 ]);
 
 const tableColumns = computed(() => [
-  { dataIndex: 'name', title: $t('dev.texts.fieldName'), width: '18%' },
-  { dataIndex: 'sqlType', title: $t('dev.texts.fieldType'), width: '17%' },
-  { dataIndex: 'comment', title: $t('dev.texts.fieldDescription2'), width: '20%' },
+  { dataIndex: 'name', title: $t('dev.texts.fieldName'), width: 180 },
+  { dataIndex: 'sqlType', title: $t('dev.texts.fieldType'), width: 170 },
+  { dataIndex: 'comment', title: $t('dev.texts.fieldDescription2'), width: 200 },
   {
     align: 'center' as const,
     dataIndex: 'isPrimary',
     title: $t('dev.texts.primaryKey'),
-    width: '7%',
+    width: 70,
   },
-  { align: 'center' as const, dataIndex: 'nullable', title: $t('dev.texts.nullable'), width: '7%' },
-  { dataIndex: 'defaultValue', title: $t('dev.texts.defaultValue'), width: '20%' },
-  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: '11%' },
+  { align: 'center' as const, dataIndex: 'nullable', title: $t('dev.texts.nullable'), width: 70 },
+  { dataIndex: 'defaultValue', title: $t('dev.texts.defaultValue'), width: 200 },
+  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: 110 },
 ]);
 
 const sqlTypeOptions = [

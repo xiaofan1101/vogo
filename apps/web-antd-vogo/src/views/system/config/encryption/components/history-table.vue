@@ -9,7 +9,6 @@ import { removeEncryptionHistoryApi } from '#/api/system/encryption';
 import { $t } from '#/locales';
 
 import { formatTime, historyRemaining, masterKeySummary, t } from '../options';
-import { useResizableColumns } from '../resizable-columns';
 import VerifyDialog from './verify-dialog.vue';
 
 defineOptions({ name: 'EncryptionHistoryTable' });
@@ -19,12 +18,11 @@ const emit = defineEmits<{ removed: [] }>();
 
 const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
 
-// 前三列可以拖动；默认合计不超过系统配置页的表格区（约 960 像素），拖宽到放不下时表格才横向滚动。
-// 「剩余密文」不能拖：没有删除权限时它是最后一列，拖动把手会伸出表格右边，多出一截横向滚动。
-const baseColumns = computed(() => [
-  { dataIndex: 'ref', key: 'ref', resizable: true, title: t('masterKey'), width: 300 },
-  { dataIndex: 'addedAt', key: 'addedAt', resizable: true, title: t('addedAt'), width: 170 },
-  { dataIndex: 'retiredAt', key: 'retiredAt', resizable: true, title: t('retiredAt'), width: 170 },
+// 列宽合计不超过系统配置页的表格区（约 960 像素），默认不横向滚动；拖动列宽由全局表格提供（components/resizable-table）。
+const columns = computed(() => [
+  { dataIndex: 'ref', key: 'ref', title: t('masterKey'), width: 300 },
+  { dataIndex: 'addedAt', key: 'addedAt', title: t('addedAt'), width: 170 },
+  { dataIndex: 'retiredAt', key: 'retiredAt', title: t('retiredAt'), width: 170 },
   { key: 'remaining', title: t('remaining'), width: 160 },
   ...(props.canManage
     ? [
@@ -37,8 +35,6 @@ const baseColumns = computed(() => [
       ]
     : []),
 ]);
-const container = ref<HTMLElement>();
-const { columns, onResize, scrollX } = useResizableColumns(() => baseColumns.value, container);
 
 /** 每把历史主密钥「还剩多少密文」一栏显示的文字：主文字和补充说明（统计不完整、统计早于换下时间）。 */
 const remainingByRef = computed(
@@ -78,17 +74,15 @@ function remove(key: EncryptionApi.MasterKey) {
 </script>
 
 <template>
-  <div ref="container">
+  <div>
     <a-table
       :columns="columns"
       :data-source="status.history"
       :locale="{ emptyText: t('noHistory') }"
       :pagination="false"
       row-key="ref"
-      :scroll="{ x: scrollX }"
       size="small"
       table-layout="fixed"
-      @resize-column="onResize"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'ref'">

@@ -17,6 +17,7 @@ import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
 import { registerFieldAwareControls } from './components/field-aware-controls';
+import { registerResizableTable } from './components/resizable-table';
 import { setupAccountTimezone } from './composables/account-timezone';
 import { router } from './router';
 import { createMenuTitleSource } from './router/menu-titles';
@@ -43,6 +44,8 @@ async function bootstrap(namespace: string) {
   // 全局注册 Ant Design Vue 组件（a-card、a-table、a-form 等）
   app.use(Antd);
   registerFieldAwareControls(app);
+  // 所有列表（<a-table> 和加了 v-resizable-columns 的原生表格）都可以拖动列宽。
+  registerResizableTable(app);
 
   // 注册v-loading指令
   registerLoadingDirective(app, {

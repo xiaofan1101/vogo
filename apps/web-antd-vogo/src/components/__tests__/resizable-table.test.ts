@@ -1,0 +1,97 @@
+import { createApp, defineComponent, h, nextTick, resolveComponent } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { registerResizableTable } from '../resizable-table';
+import { RESIZE_KEY_ATTRIBUTE } from '../resizable-table/column-resize';
+
+const COLUMNS = [
+  { dataIndex: 'name', title: '名称', width: 200 },
+  { dataIndex: 'status', title: '状态', width: 120 },
+  { key: 'action', title: '操作', width: 90 },
+];
+const cleanups: (() => void)[] = [];
+
+/** 像页面一样在模板里写 <a-table>：应用装了 Ant Design，再注册可拖动列宽的表格。 */
+async function renderPage(props: Record<string, unknown>, slots: Record<string, unknown> = {}) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const Page = defineComponent({
+    setup: () => () => h(resolveComponent('a-table'), props, slots),
+  });
+  const app = createApp(Page);
+  app.use(Antd);
+  registerResizableTable(app);
+  app.mount(host);
+  cleanups.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await nextTick();
+  return host;
+}
+
+afterEach(() => {
+  cleanups.splice(0).forEach((cleanup) => cleanup());
+});
+
+describe('every <a-table> gets resizable columns', () => {
+  it('adds drag handles to every column but the last and tags the header cells', async () => {
+    const host = await renderPage({
+      columns: COLUMNS,
+      dataSource: [{ id: 1, name: '张三', status: '启用' }],
+      pagination: false,
+      rowKey: 'id',
+    });
+
+    expect(host.querySelectorAll('.ant-table-resize-handle')).toHaveLength(2);
+    expect(
+      [...host.querySelectorAll(`th[${RESIZE_KEY_ATTRIBUTE}]`)].map((cell) =>
+        cell.getAttribute(RESIZE_KEY_ATTRIBUTE),
+      ),
+    ).toEqual(['name', 'status', 'action']);
+  });
+
+  it('scrolls by the sum of the column widths when the page did not set a scroll width', async () => {
+    const host = await renderPage({
+      columns: COLUMNS,
+      dataSource: [],
+      pagination: false,
+      rowKey: 'id',
+    });
+
+    expect(host.querySelector<HTMLTableElement>('table')?.style.width).toBe('410px');
+  });
+
+  it('keeps the scroll width the page set', async () => {
+    const host = await renderPage({
+      columns: COLUMNS,
+      dataSource: [],
+      pagination: false,
+      rowKey: 'id',
+      scroll: { x: 1200 },
+    });
+
+    expect(host.querySelector<HTMLTableElement>('table')?.style.width).toBe('1200px');
+  });
+
+  it('passes the page slots and other props through to the table', async () => {
+    const host = await renderPage(
+      {
+        class: 'page-table',
+        columns: COLUMNS,
+        dataSource: [{ id: 1, name: '张三', status: '启用' }],
+        pagination: false,
+        rowKey: 'id',
+      },
+      {
+        bodyCell: ({ column, text }: { column: { dataIndex?: string }; text: string }) =>
+          column.dataIndex === 'status' ? h('em', { class: 'status-cell' }, text) : text,
+      },
+    );
+
+    expect(host.querySelector('.ant-table-wrapper')?.classList.contains('page-table')).toBe(true);
+    expect(host.querySelector('.status-cell')?.textContent).toBe('启用');
+  });
+});

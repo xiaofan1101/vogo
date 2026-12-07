@@ -19,18 +19,18 @@ const loading = ref(false);
 const rows = ref<GenApi.CodesItem[]>([]);
 
 const columns = computed(() => [
-  { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable'), width: '18%' },
+  { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable'), width: 180 },
   {
     dataIndex: 'tableComment',
     ellipsis: true,
     title: $t('dev.texts.tableDescription'),
-    width: '16%',
+    width: 160,
   },
-  { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: '16%' },
-  { dataIndex: 'genType', title: $t('dev.texts.type'), width: '9%' },
-  { dataIndex: 'genStatus', title: $t('dev.texts.status'), width: '9%' },
-  { dataIndex: 'createdAt', ellipsis: true, title: $t('dev.texts.createdAt'), width: '18%' },
-  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: '14%' },
+  { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 160 },
+  { dataIndex: 'genType', title: $t('dev.texts.type'), width: 90 },
+  { dataIndex: 'genStatus', title: $t('dev.texts.status'), width: 90 },
+  { dataIndex: 'createdAt', ellipsis: true, title: $t('dev.texts.createdAt'), width: 180 },
+  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: 140 },
 ]);
 
 async function loadData() {

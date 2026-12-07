@@ -100,13 +100,11 @@ describe('table column widths', () => {
               missingWidths.push(label);
             } else if (ts.isPropertyAssignment(width)) {
               const value = width.initializer.getText(ast).replaceAll("'", '');
+              // 列宽只能写像素：拖动列宽（components/resizable-table）要按像素计算，百分比宽度的列拖不动。
               const pixelWidth = Number(value);
-              const percentWidth = value.endsWith('%') ? Number(value.slice(0, -1)) : Number.NaN;
               const isReasonablePixelWidth =
                 Number.isFinite(pixelWidth) && pixelWidth >= 50 && pixelWidth <= 360;
-              const isReasonablePercentWidth =
-                Number.isFinite(percentWidth) && percentWidth >= 5 && percentWidth <= 40;
-              if (!isReasonablePixelWidth && !isReasonablePercentWidth) {
+              if (!isReasonablePixelWidth) {
                 invalidWidths.push(`${label} ${width.getText(ast)}`);
               }
             } else {

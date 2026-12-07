@@ -15,7 +15,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
-	forward "vogo/internal/logforward"
+	forward "vogo/internal/infra/logforward"
 	"vogo/internal/model/entity"
 )
 

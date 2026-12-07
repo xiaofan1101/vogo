@@ -13,8 +13,8 @@ import (
 	"github.com/gogf/gf/v2/os/glog"
 
 	"vogo/internal/cmd"
-	"vogo/internal/configenv"
-	"vogo/internal/datadir"
+	"vogo/internal/env/configenv"
+	"vogo/internal/env/datadir"
 	logforwardservice "vogo/internal/service/logforward"
 )
 

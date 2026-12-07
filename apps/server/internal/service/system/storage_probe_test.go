@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"vogo/internal/i18n"
+	"vogo/internal/infra/objectstore"
 	"vogo/internal/inputerror"
-	"vogo/internal/objectstore"
 )
 
 // probeErrorText 按指定语言渲染连通性测试的报错。

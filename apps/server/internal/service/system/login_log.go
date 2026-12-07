@@ -14,7 +14,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
-	"vogo/internal/logforward"
+	"vogo/internal/infra/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"

@@ -72,9 +72,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     VOGO_VERIFY_PACKED_FRONTEND=1 go test ./internal/packed -run TestEmbeddedProductFrontends -count=1; \
     build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
     go build -trimpath -ldflags "-s -w \
-      -X vogo/internal/buildinfo.Version=${VOGO_VERSION} \
-      -X vogo/internal/buildinfo.Commit=${VOGO_COMMIT} \
-      -X vogo/internal/buildinfo.BuildTime=${build_time}" \
+      -X vogo/internal/env/buildinfo.Version=${VOGO_VERSION} \
+      -X vogo/internal/env/buildinfo.Commit=${VOGO_COMMIT} \
+      -X vogo/internal/env/buildinfo.BuildTime=${build_time}" \
       -o /out/vogo-server .; \
     /out/vogo-server version
 

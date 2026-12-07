@@ -8,8 +8,8 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/objectstore"
 	"vogo/internal/inputerror"
-	"vogo/internal/objectstore"
 	"vogo/internal/security/safelog"
 )
 

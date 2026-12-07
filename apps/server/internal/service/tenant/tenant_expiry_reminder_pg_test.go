@@ -15,9 +15,9 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/infra/notification"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/notification"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/tenancy"
 )

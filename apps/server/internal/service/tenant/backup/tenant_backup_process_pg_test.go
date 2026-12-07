@@ -12,7 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/datadir"
+	"vogo/internal/env/datadir"
 	"vogo/internal/testutil/processcheck"
 )
 

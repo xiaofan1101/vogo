@@ -6,7 +6,7 @@ import (
 	commonApi "vogo/api/admin/common"
 	v1 "vogo/api/admin/monitor"
 	commonController "vogo/internal/controller/admin/common"
-	"vogo/internal/diagnostics"
+	"vogo/internal/infra/diagnostics"
 	diagnosticservice "vogo/internal/service/diagnostic"
 )
 

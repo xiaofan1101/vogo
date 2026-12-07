@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"vogo/internal/i18n"
+	"vogo/internal/infra/observability"
 	"vogo/internal/inputerror"
-	"vogo/internal/observability"
 	"vogo/internal/security/antivirus"
 	"vogo/internal/security/ipallowlist"
 )

@@ -8,7 +8,6 @@ import (
 
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
-	"vogo/internal/snapshot"
 )
 
 // Restored publications and credentials never resurrect external access. New
@@ -19,7 +18,7 @@ func prepareManagedAPIRestore(ctx context.Context, tables map[string]json.RawMes
 		if !ok {
 			continue
 		}
-		rows, err := snapshot.DecodeRestoreRows(raw)
+		rows, err := decodeRestoreRows(raw)
 		if err != nil {
 			return err
 		}
@@ -58,12 +57,12 @@ func restoreManagedAPILocatorsTx(ctx context.Context, tx gdb.TX, tenant string, 
 		if _, err := systemservice.ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind}).Delete(); err != nil {
 			return err
 		}
-		rows, err := snapshot.DecodeRestoreRows(raw)
+		rows, err := decodeRestoreRows(raw)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			if _, err := systemservice.ManagedAPILocatorTX(ctx, tx).Data(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind, KeyId: snapshot.StringFromJSON(row[item.key]), RecordId: snapshot.RestoreInt64(row["id"])}).Insert(); err != nil {
+			if _, err := systemservice.ManagedAPILocatorTX(ctx, tx).Data(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind, KeyId: stringFromJSON(row[item.key]), RecordId: restoreInt64(row["id"])}).Insert(); err != nil {
 				return err
 			}
 		}

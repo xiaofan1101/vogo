@@ -14,7 +14,7 @@ type redisScanDeleteStore interface {
 	Del(ctx context.Context, keys ...string) (int64, error)
 }
 
-func DeleteByPattern(ctx context.Context, pattern string) error {
+func deleteByPattern(ctx context.Context, pattern string) error {
 	return deleteRedisKeysByPatternWithStore(ctx, g.Redis(), pattern)
 }
 

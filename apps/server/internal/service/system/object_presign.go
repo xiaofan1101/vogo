@@ -5,7 +5,7 @@ import (
 	"io"
 	"mime"
 
-	"vogo/internal/objectstore"
+	"vogo/internal/infra/objectstore"
 )
 
 // 备份、数据导出这类私有文件按备份存放位置（一套存储配置）读写；请求经对象存储 SDK 发出。

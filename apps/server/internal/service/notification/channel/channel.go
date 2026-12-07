@@ -9,11 +9,11 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/infra/notification"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/notification"
 	"vogo/internal/security/envelope"
 )
 

@@ -228,7 +228,7 @@ flowchart LR
 - 备份文件：备份导出改为 `queued/running/success/failed` 异步任务，备份文件可同步到 `local/s3/minio/oss`，下载统一走平台权限保护接口。
 - 附件下载：新增附件临时访问地址接口，local 返回受租户权限保护的访问地址，S3/MinIO/OSS 返回带过期时间的预签名下载 URL。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
-- 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`、`cos`（腾讯云 COS）、`us3`（UCloud US3）；对象存储一律经各厂商官方 SDK 访问（`internal/objectstore`）：AWS S3 用 aws-sdk-go-v2，MinIO 用 minio-go，阿里云 OSS 用 alibabacloud-oss-go-sdk-v2，腾讯云 COS 用 cos-go-sdk-v5，UCloud US3 用它的 S3 兼容网关加 aws-sdk-go-v2（UCloud 自己的 ufile-gosdk 的分片上传不能跨请求继续）；业务只调用读写、删除、签名下载和分片上传，所有请求走受出站地址策略保护的客户端；OSS、COS 必须填地域，US3 一次上传最大 1 GB；远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
+- 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`、`cos`（腾讯云 COS）、`us3`（UCloud US3）；对象存储一律经各厂商官方 SDK 访问（`internal/infra/objectstore`）：AWS S3 用 aws-sdk-go-v2，MinIO 用 minio-go，阿里云 OSS 用 alibabacloud-oss-go-sdk-v2，腾讯云 COS 用 cos-go-sdk-v5，UCloud US3 用它的 S3 兼容网关加 aws-sdk-go-v2（UCloud 自己的 ufile-gosdk 的分片上传不能跨请求继续）；业务只调用读写、删除、签名下载和分片上传，所有请求走受出站地址策略保护的客户端；OSS、COS 必须填地域，US3 一次上传最大 1 GB；远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
 - 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；操作日志补变更前后详情查看（平台审计已并入操作日志）。
 - CI：新增当前项目可执行的前端 typecheck、后端 Go 测试、PostgreSQL RLS 集成测试、权限矩阵一致性检查和接口契约生成文件一致性检查。
 - API 文档：新增 `docs/generated/admin-api-contract.md` 和 `docs/generated/admin-openapi.json`，由 `apps/server/hack/gen_api_contract.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。

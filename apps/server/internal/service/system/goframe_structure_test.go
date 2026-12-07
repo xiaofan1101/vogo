@@ -108,7 +108,7 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 			return err
 		}
 		component := strings.Split(filepath.ToSlash(relative), "/")[0]
-		foundation := component == "bizctx" || component == "dbmodel" || component == "tenancy" || component == "sessioncache"
+		foundation := component == "bizctx" || component == "dbmodel" || component == "tenancy" || component == "infra" || component == "env"
 		for _, spec := range file.Imports {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {

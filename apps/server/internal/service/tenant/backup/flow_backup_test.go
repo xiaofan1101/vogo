@@ -3,8 +3,6 @@ package backup
 import (
 	"encoding/json"
 	"testing"
-
-	"vogo/internal/snapshot"
 )
 
 func TestFlowRestorePreservesLargeIDsAndStopsActiveCopies(t *testing.T) {
@@ -51,16 +49,16 @@ func TestFlowRestoreRemovedIdentitiesCannotCollideOrReauthorize(t *testing.T) {
 	if err := prepareFlowRestore(tables); err != nil {
 		t.Fatal(err)
 	}
-	grants, _ := snapshot.DecodeRestoreRows(tables["flow_definition_role"])
-	delegations, _ := snapshot.DecodeRestoreRows(tables["flow_delegation"])
-	tasks, _ := snapshot.DecodeRestoreRows(tables["flow_task"])
-	if len(grants) != 1 || snapshot.StringFromJSON(grants[0]["role_id"]) != "20" {
+	grants, _ := decodeRestoreRows(tables["flow_definition_role"])
+	delegations, _ := decodeRestoreRows(tables["flow_delegation"])
+	tasks, _ := decodeRestoreRows(tables["flow_task"])
+	if len(grants) != 1 || stringFromJSON(grants[0]["role_id"]) != "20" {
 		t.Fatal("restored invalid grant")
 	}
 	if len(delegations) != 1 || delegations[0]["enabled"] != false {
 		t.Fatal("restored invalid or enabled delegation")
 	}
-	if len(tasks) != 2 || snapshot.StringFromJSON(tasks[0]["assignee_id"]) != "-6" || snapshot.StringFromJSON(tasks[1]["assignee_id"]) != "-7" || tasks[0]["assignee_name"] != "原审批人甲" {
+	if len(tasks) != 2 || stringFromJSON(tasks[0]["assignee_id"]) != "-6" || stringFromJSON(tasks[1]["assignee_id"]) != "-7" || tasks[0]["assignee_name"] != "原审批人甲" {
 		t.Fatal("historical assignees collided or names lost")
 	}
 }

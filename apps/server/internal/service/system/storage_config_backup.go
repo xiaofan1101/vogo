@@ -12,9 +12,9 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/infra/objectstore"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/objectstore"
 	systemconfig "vogo/internal/service/system/config"
 )
 

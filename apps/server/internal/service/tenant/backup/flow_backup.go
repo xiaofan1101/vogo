@@ -8,7 +8,6 @@ import (
 	"time"
 
 	fm "vogo/internal/model/flowcenter"
-	"vogo/internal/snapshot"
 	"vogo/utility"
 )
 
@@ -25,7 +24,7 @@ func (r *tenantRestoreRewriter) rewriteFlowConfig(table string, row map[string]i
 	if column == "" {
 		return nil
 	}
-	config := snapshot.RestoreJSONObject(row[column])
+	config := restoreJSONObject(row[column])
 	steps, ok := config["steps"].([]interface{})
 	if !ok {
 		return nil
@@ -36,13 +35,13 @@ func (r *tenantRestoreRewriter) rewriteFlowConfig(table string, row map[string]i
 			continue
 		}
 		for key, parent := range map[string]string{"userIds": "admin_user", "roleIds": "admin_role"} {
-			values := snapshot.RestoreStringSlice(step[key])
+			values := restoreStringSlice(step[key])
 			for i, id := range values {
 				mapped, found := r.lookupReference(parent, id)
 				if !found {
 					mapped = int64(0)
 				}
-				values[i] = snapshot.StringFromJSON(mapped)
+				values[i] = stringFromJSON(mapped)
 			}
 			step[key] = values
 		}
@@ -65,7 +64,7 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 		rowsByTable[table] = rows
 		ids[table] = map[string]bool{}
 		for _, row := range rows {
-			ids[table][snapshot.StringFromJSON(row["id"])] = true
+			ids[table][stringFromJSON(row["id"])] = true
 		}
 	}
 	// Revocable grants may outlive removed identities. Do not restore invalid
@@ -73,19 +72,19 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 	for _, table := range []string{"admin_user", "admin_role"} {
 		ids[table] = map[string]bool{}
 		if raw, ok := tables[table]; ok {
-			rows, err := snapshot.DecodeRestoreRows(raw)
+			rows, err := decodeRestoreRows(raw)
 			if err != nil {
 				return err
 			}
 			for _, row := range rows {
-				ids[table][snapshot.StringFromJSON(row["id"])] = true
+				ids[table][stringFromJSON(row["id"])] = true
 			}
 		}
 	}
 	for table, parents := range map[string]map[string]string{"flow_version": {"definition_id": "flow_definition"}, "flow_definition_role": {"definition_id": "flow_definition"}, "flow_task": {"instance_id": "flow_instance"}, "flow_event": {"instance_id": "flow_instance"}} {
 		for _, row := range rowsByTable[table] {
 			for column, parent := range parents {
-				if !ids[parent][snapshot.StringFromJSON(row[column])] {
+				if !ids[parent][stringFromJSON(row[column])] {
 					return fmt.Errorf("flow backup contains orphan %s.%s", table, column)
 				}
 			}
@@ -97,14 +96,14 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 	}
 	grants := rowsByTable["flow_definition_role"][:0]
 	for _, row := range rowsByTable["flow_definition_role"] {
-		if ids["admin_role"][snapshot.StringFromJSON(row["role_id"])] {
+		if ids["admin_role"][stringFromJSON(row["role_id"])] {
 			grants = append(grants, row)
 		}
 	}
 	rowsByTable["flow_definition_role"] = grants
 	delegations := rowsByTable["flow_delegation"][:0]
 	for _, row := range rowsByTable["flow_delegation"] {
-		if !ids["admin_user"][snapshot.StringFromJSON(row["user_id"])] || !ids["admin_user"][snapshot.StringFromJSON(row["delegate_id"])] {
+		if !ids["admin_user"][stringFromJSON(row["user_id"])] || !ids["admin_user"][stringFromJSON(row["delegate_id"])] {
 			continue
 		}
 		row["enabled"] = false
@@ -112,24 +111,24 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 	}
 	rowsByTable["flow_delegation"] = delegations
 	for _, row := range rowsByTable["flow_instance"] {
-		switch snapshot.StringFromJSON(row["status"]) {
+		switch stringFromJSON(row["status"]) {
 		case "running", "returned", "blocked":
 			row["status"] = "cancelled"
 			row["ended_at"] = now
 			// 系统写的记录：操作人留空（actor_id=0 读出时按查看人的语言显示为「系统」），意见存编码，读出时渲染。
-			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": utility.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "request_key": fm.SystemEventKey("restore", snapshot.StringFromJSON(row["id"])), "request_hash": "", "created_at": now})
+			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": utility.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "request_key": fm.SystemEventKey("restore", stringFromJSON(row["id"])), "request_hash": "", "created_at": now})
 		}
 	}
 	for _, row := range rowsByTable["flow_task"] {
-		if !ids["admin_user"][snapshot.StringFromJSON(row["assignee_id"])] {
-			id, err := strconv.ParseInt(snapshot.StringFromJSON(row["id"]), 10, 64)
+		if !ids["admin_user"][stringFromJSON(row["assignee_id"])] {
+			id, err := strconv.ParseInt(stringFromJSON(row["id"]), 10, 64)
 			if err != nil || id <= 0 {
 				return fmt.Errorf("invalid flow task backup id")
 			}
 			// Negative IDs are historical placeholders, never valid user identities.
 			row["assignee_id"] = -id
 		}
-		if snapshot.StringFromJSON(row["status"]) == "pending" {
+		if stringFromJSON(row["status"]) == "pending" {
 			row["status"] = "cancelled"
 			row["completed_at"] = now
 		}

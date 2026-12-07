@@ -2,8 +2,6 @@ package backup
 
 import (
 	"testing"
-
-	"vogo/internal/snapshot"
 )
 
 // 跨租户恢复时账号 ID 和租户都变了，绑定原账号的二次验证密文和恢复码哈希必须清空，不能留下无法解密的数据。
@@ -19,7 +17,7 @@ func TestCrossTenantRestoreClearsAccountMfa(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := rows[0]
-	if row["mfa_secret"] != nil || row["mfa_enabled_at"] != nil || snapshot.RestoreInt64(row["mfa_last_used_step"]) != 0 {
+	if row["mfa_secret"] != nil || row["mfa_enabled_at"] != nil || restoreInt64(row["mfa_last_used_step"]) != 0 {
 		t.Fatalf("restored account kept MFA state: %#v", row)
 	}
 	if codes, ok := row["mfa_recovery_codes"].([]interface{}); !ok || len(codes) != 0 {

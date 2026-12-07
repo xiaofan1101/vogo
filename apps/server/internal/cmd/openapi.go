@@ -6,7 +6,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/gmode"
 
-	"vogo/internal/runmode"
+	"vogo/internal/env/runmode"
 )
 
 const (

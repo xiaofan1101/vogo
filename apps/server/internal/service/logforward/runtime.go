@@ -24,8 +24,8 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/datadir"
-	forward "vogo/internal/logforward"
+	"vogo/internal/env/datadir"
+	forward "vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/tenancy"

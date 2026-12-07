@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"vogo/internal/i18n"
+	"vogo/internal/infra/notification"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	"vogo/internal/notification"
 )
 
 // 短信渠道的服务商。

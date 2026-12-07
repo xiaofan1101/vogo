@@ -162,7 +162,7 @@ server_ldflags() {
   release_version="$(version)"
   validate_version "$release_version"
   commit="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
-  printf '%s' "-s -w -X vogo/internal/buildinfo.Version=$release_version -X vogo/internal/buildinfo.Commit=$commit -X vogo/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf '%s' "-s -w -X vogo/internal/env/buildinfo.Version=$release_version -X vogo/internal/env/buildinfo.Commit=$commit -X vogo/internal/env/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 
 discover_agent_modules() {

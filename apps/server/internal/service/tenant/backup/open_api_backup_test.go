@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	systemservice "vogo/internal/service/system"
-	"vogo/internal/snapshot"
 )
 
 func TestManagedAPIRestoreDoesNotResurrectAccess(t *testing.T) {
@@ -22,15 +21,15 @@ func TestManagedAPIRestoreDoesNotResurrectAccess(t *testing.T) {
 	if err := prepareManagedAPIRestore(context.Background(), tables); err != nil {
 		t.Fatal(err)
 	}
-	tokens, err := snapshot.DecodeRestoreRows(tables["open_api_token"])
+	tokens, err := decodeRestoreRows(tables["open_api_token"])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.RestoreInt64(tokens[0]["status"]) != 2 || snapshot.StringFromJSON(tokens[0]["secret_hash"]) == hash || snapshot.StringFromJSON(tokens[0]["token_key"]) == key {
+	if restoreInt64(tokens[0]["status"]) != 2 || stringFromJSON(tokens[0]["secret_hash"]) == hash || stringFromJSON(tokens[0]["token_key"]) == key {
 		t.Fatal("restore revived a credential")
 	}
-	registrations, _ := snapshot.DecodeRestoreRows(tables["open_api_registration"])
-	if snapshot.RestoreInt64(registrations[0]["status"]) != 2 || snapshot.StringFromJSON(registrations[0]["public_key"]) == "pub_old" {
+	registrations, _ := decodeRestoreRows(tables["open_api_registration"])
+	if restoreInt64(registrations[0]["status"]) != 2 || stringFromJSON(registrations[0]["public_key"]) == "pub_old" {
 		t.Fatal("restore revived a public publication")
 	}
 }

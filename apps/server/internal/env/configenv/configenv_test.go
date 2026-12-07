@@ -137,7 +137,7 @@ func TestUnrelatedConfigIsReadFromTheFile(t *testing.T) {
 
 // 表里的每个配置项都要真实存在于仓库配置文件，变量名统一用 VOGO_ 前缀且不重复；写错键名时覆盖会悄悄不生效。
 func TestEverySecretBindingMatchesTheRepositoryConfig(t *testing.T) {
-	raw, err := os.ReadFile("../../manifest/config/config.yaml")
+	raw, err := os.ReadFile("../../../manifest/config/config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

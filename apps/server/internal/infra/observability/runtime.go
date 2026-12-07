@@ -17,7 +17,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
-	"vogo/internal/buildinfo"
+	"vogo/internal/env/buildinfo"
 	"vogo/internal/i18n"
 	"vogo/internal/security/safelog"
 )

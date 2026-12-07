@@ -10,7 +10,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
-	"vogo/internal/logforward"
+	"vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 )
 

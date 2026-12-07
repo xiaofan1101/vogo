@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
-	"vogo/internal/logforward"
+	"vogo/internal/infra/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"

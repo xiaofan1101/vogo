@@ -6,7 +6,6 @@ import (
 
 	"vogo/internal/security/directory"
 	systemservice "vogo/internal/service/system"
-	"vogo/internal/snapshot"
 )
 
 // identityRestoreSyncRunMessage 是恢复后同步记录的错误说明（编码，同步记录列表按查看人的语言渲染）。
@@ -19,7 +18,7 @@ func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 		if !ok {
 			continue
 		}
-		rows, err := snapshot.DecodeRestoreRows(raw)
+		rows, err := decodeRestoreRows(raw)
 		if err != nil {
 			return err
 		}
@@ -27,7 +26,7 @@ func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 			switch table {
 			case "admin_identity_source":
 				row["status"] = 2
-				row["version"] = snapshot.RestoreInt64(row["version"]) + 1
+				row["version"] = restoreInt64(row["version"]) + 1
 			case "admin_external_identity":
 				row["source_version"] = 0
 				row["valid_until"] = "1970-01-01T00:00:00Z"
@@ -54,7 +53,7 @@ func (r *tenantRestoreRewriter) rewriteIdentityOrganization(table string, row ma
 	if table != "admin_identity_source" {
 		return nil
 	}
-	settings := snapshot.RestoreJSONObject(row["settings"])
+	settings := restoreJSONObject(row["settings"])
 	raw, err := json.Marshal(settings)
 	if err != nil {
 		return err
@@ -70,17 +69,17 @@ func (r *tenantRestoreRewriter) rewriteIdentityOrganization(table string, row ma
 	if cfg.LoginOnly() {
 		return nil
 	}
-	org := snapshot.RestoreJSONObject(settings["organization"])
+	org := restoreJSONObject(settings["organization"])
 	rewrite := func(m map[string]interface{}, key string) error {
 		value := m[key]
-		if snapshot.IsZeroRestoreRef(value) {
+		if isZeroRestoreRef(value) {
 			return nil
 		}
 		next, ok := r.lookupReference("admin_dept", value)
 		if !ok {
 			return fmt.Errorf("organization mapping references missing department")
 		}
-		m[key] = systemservice.StrconvIdentity(snapshot.RestoreInt64(next))
+		m[key] = systemservice.StrconvIdentity(restoreInt64(next))
 		return nil
 	}
 	if err := rewrite(org, "rootDeptId"); err != nil {
@@ -88,7 +87,7 @@ func (r *tenantRestoreRewriter) rewriteIdentityOrganization(table string, row ma
 	}
 	if mappings, ok := org["mappings"].([]interface{}); ok {
 		for _, raw := range mappings {
-			if err := rewrite(snapshot.RestoreJSONObject(raw), "deptId"); err != nil {
+			if err := rewrite(restoreJSONObject(raw), "deptId"); err != nil {
 				return err
 			}
 		}

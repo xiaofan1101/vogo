@@ -9,9 +9,9 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/observability"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	"vogo/internal/observability"
 )
 
 // 指标端点和链路追踪的配置（「系统配置 → 监控」，平台级）。读取和应用见 ObservabilitySettings、applyObservability。

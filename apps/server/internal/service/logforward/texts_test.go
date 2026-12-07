@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"vogo/internal/i18n"
-	forward "vogo/internal/logforward"
+	forward "vogo/internal/infra/logforward"
 )
 
 // 页面和通知里显示的目标类型名、日志种类名、通知标题和内容都要有中英文。

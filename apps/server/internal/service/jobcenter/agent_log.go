@@ -10,7 +10,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/i18n"
-	"vogo/internal/logforward"
+	"vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"

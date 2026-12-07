@@ -7,7 +7,6 @@ import (
 
 	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
-	"vogo/internal/snapshot"
 )
 
 func TestNotificationRestoreCancelsAndRekeys(t *testing.T) {
@@ -42,42 +41,42 @@ func TestNotificationRestoreCancelsAndRekeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := snapshot.DecodeRestoreRows(result["notification_channel"])
+	rows, err := decodeRestoreRows(result["notification_channel"])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.RestoreInt64(rows[0]["status"]) != 2 {
+	if restoreInt64(rows[0]["status"]) != 2 {
 		t.Fatal("restored channel enabled")
 	}
-	id := snapshot.RestoreInt64(rows[0]["id"])
-	config, err := envelope.DecryptJSONObject(ctx, "new", id, notificationchannel.NotificationChannelPurpose, snapshot.RestoreJSONObject(rows[0]["settings"]))
+	id := restoreInt64(rows[0]["id"])
+	config, err := envelope.DecryptJSONObject(ctx, "new", id, notificationchannel.NotificationChannelPurpose, restoreJSONObject(rows[0]["settings"]))
 	if err != nil || config["password"] != "fixture-secret" {
 		t.Fatal("channel was not rekeyed")
 	}
-	if _, err := envelope.DecryptJSONObject(ctx, "old", int64(1), notificationchannel.NotificationChannelPurpose, snapshot.RestoreJSONObject(rows[0]["settings"])); err == nil {
+	if _, err := envelope.DecryptJSONObject(ctx, "old", int64(1), notificationchannel.NotificationChannelPurpose, restoreJSONObject(rows[0]["settings"])); err == nil {
 		t.Fatal("old tenant can decrypt restored credential")
 	}
-	rows, err = snapshot.DecodeRestoreRows(result["notification_delivery"])
+	rows, err = decodeRestoreRows(result["notification_delivery"])
 	if err != nil {
 		t.Fatal(err)
 	}
 	row := rows[0]
-	if row["status"] != "cancelled" || snapshot.RestoreInt64(row["notice_id"]) != 0 || snapshot.RestoreInt64(row["user_id"]) != 0 {
+	if row["status"] != "cancelled" || restoreInt64(row["notice_id"]) != 0 || restoreInt64(row["user_id"]) != 0 {
 		t.Fatal("restored outbound history is unsafe")
 	}
-	plain, err := envelope.DecryptJSONObject(ctx, "new", snapshot.RestoreInt64(row["id"]), notificationchannel.NotificationPayloadPurpose, snapshot.RestoreJSONObject(row["payload"]))
+	plain, err := envelope.DecryptJSONObject(ctx, "new", restoreInt64(row["id"]), notificationchannel.NotificationPayloadPurpose, restoreJSONObject(row["payload"]))
 	if err != nil {
 		t.Fatal(err)
 	}
 	template, _ := r.lookupReference("sms_template", int64(3))
-	if snapshot.RestoreInt64(plain["smsTemplateId"]) != snapshot.RestoreInt64(template) {
+	if restoreInt64(plain["smsTemplateId"]) != restoreInt64(template) {
 		t.Fatal("delivery template reference was not remapped")
 	}
-	rows, err = snapshot.DecodeRestoreRows(result["admin_notice"])
+	rows, err = decodeRestoreRows(result["admin_notice"])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.RestoreInt64(snapshot.RestoreJSONObject(rows[0]["delivery_settings"])["smsTemplateId"]) != snapshot.RestoreInt64(template) {
+	if restoreInt64(restoreJSONObject(rows[0]["delivery_settings"])["smsTemplateId"]) != restoreInt64(template) {
 		t.Fatal("announcement template reference was not remapped")
 	}
 }

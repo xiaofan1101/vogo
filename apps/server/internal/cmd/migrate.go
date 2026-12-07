@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/dbmigrate"
-	"vogo/internal/runmode"
+	"vogo/internal/env/runmode"
 	sqlfiles "vogo/manifest/sql"
 	"vogo/utility"
 )

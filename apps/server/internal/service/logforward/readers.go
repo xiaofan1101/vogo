@@ -13,7 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/i18n"
-	forward "vogo/internal/logforward"
+	forward "vogo/internal/infra/logforward"
 )
 
 // jobContentLimit 是任务执行日志单条内容外发时保留的最大字节数：脚本打印大量输出时不把目标塞满。

@@ -11,8 +11,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/diagnostics"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
 )
 

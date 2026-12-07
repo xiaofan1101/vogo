@@ -14,7 +14,7 @@ import (
 
 	"github.com/gogf/gf/v2/util/gmode"
 
-	"vogo/internal/runmode"
+	"vogo/internal/env/runmode"
 )
 
 // 数据目录下的子目录，按用途划分。

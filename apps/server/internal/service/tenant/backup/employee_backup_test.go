@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
-
-	"vogo/internal/snapshot"
 )
 
 func TestEmployeeRestoreRequiresCompleteAccountRelationships(t *testing.T) {
@@ -43,11 +41,11 @@ func TestEmployeeRestoreRewritesOrganizationAndAccountSeparately(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := snapshot.DecodeRestoreRows(raw)
+	rows, err := decodeRestoreRows(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.RestoreInt64(rows[0]["user_id"]) != 101 || snapshot.RestoreInt64(rows[0]["primary_dept_id"]) != 102 || rows[0]["primary_identity_id"] != nil {
+	if restoreInt64(rows[0]["user_id"]) != 101 || restoreInt64(rows[0]["primary_dept_id"]) != 102 || rows[0]["primary_identity_id"] != nil {
 		t.Fatal("restore changed local ownership or retained foreign IDs")
 	}
 }

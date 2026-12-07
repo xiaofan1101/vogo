@@ -21,8 +21,8 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	forward "vogo/internal/infra/logforward"
 	"vogo/internal/inputerror"
-	forward "vogo/internal/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 	"vogo/internal/operlog"

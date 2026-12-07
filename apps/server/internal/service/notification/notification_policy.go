@@ -1,8 +1,8 @@
 package notification
 
 import (
+	"vogo/internal/infra/notification"
 	"vogo/internal/inputerror"
-	"vogo/internal/notification"
 )
 
 func normalizeNotificationChannels(channels []string) ([]string, error) {

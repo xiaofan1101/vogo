@@ -9,7 +9,6 @@ import (
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
 	systemservice "vogo/internal/service/system"
-	"vogo/internal/snapshot"
 )
 
 func TestIdentityRestoreNeverReactivatesAuthority(t *testing.T) {
@@ -22,15 +21,15 @@ func TestIdentityRestoreNeverReactivatesAuthority(t *testing.T) {
 	if err := prepareIdentityRestore(tables); err != nil {
 		t.Fatal(err)
 	}
-	source, _ := snapshot.DecodeRestoreRows(tables["admin_identity_source"])
-	if snapshot.RestoreInt64(source[0]["status"]) != 2 || snapshot.RestoreInt64(source[0]["version"]) != 6 {
+	source, _ := decodeRestoreRows(tables["admin_identity_source"])
+	if restoreInt64(source[0]["status"]) != 2 || restoreInt64(source[0]["version"]) != 6 {
 		t.Fatal("restored source retained authority")
 	}
-	identity, _ := snapshot.DecodeRestoreRows(tables["admin_external_identity"])
-	if snapshot.RestoreInt64(identity[0]["source_version"]) != 0 || identity[0]["status"] != "revoked" {
+	identity, _ := decodeRestoreRows(tables["admin_external_identity"])
+	if restoreInt64(identity[0]["source_version"]) != 0 || identity[0]["status"] != "revoked" {
 		t.Fatal("restore resurrected identity")
 	}
-	runs, _ := snapshot.DecodeRestoreRows(tables["admin_identity_sync_run"])
+	runs, _ := decodeRestoreRows(tables["admin_identity_sync_run"])
 	if runs[0]["status"] != "failed" {
 		t.Fatal("restore resumed stale sync work")
 	}
@@ -87,22 +86,22 @@ func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := snapshot.DecodeRestoreRows(result)
+	rows, err := decodeRestoreRows(result)
 	if err != nil {
 		t.Fatal(err)
 	}
 	row := rows[0]
-	if row["user_id"] != nil || snapshot.RestoreInt64(row["source_version"]) != 0 || strings.Contains(string(result), "employee@example.invalid") {
+	if row["user_id"] != nil || restoreInt64(row["source_version"]) != 0 || strings.Contains(string(result), "employee@example.invalid") {
 		t.Fatal("restore created authority or exposed profile")
 	}
-	value, err := envelope.DecryptJSONObject(ctx, "new", snapshot.RestoreInt64(row["id"]), systemservice.IdentityEmployeePurpose, snapshot.RestoreJSONObject(row["snapshot"]))
+	value, err := envelope.DecryptJSONObject(ctx, "new", restoreInt64(row["id"]), systemservice.IdentityEmployeePurpose, restoreJSONObject(row["snapshot"]))
 	if err != nil || value["id"] != "employee" {
 		t.Fatal("employee profile not rebound to restored tenant")
 	}
-	if _, err = envelope.DecryptJSONObject(ctx, "old", int64(1), systemservice.IdentityEmployeePurpose, snapshot.RestoreJSONObject(row["snapshot"])); err == nil {
+	if _, err = envelope.DecryptJSONObject(ctx, "old", int64(1), systemservice.IdentityEmployeePurpose, restoreJSONObject(row["snapshot"])); err == nil {
 		t.Fatal("old tenant can decrypt restored employee")
 	}
-	if len(snapshot.RestoreJSONObject(rows[1]["snapshot"])) != 0 {
+	if len(restoreJSONObject(rows[1]["snapshot"])) != 0 {
 		t.Fatal("login-only identity unexpectedly gained an employee profile")
 	}
 }

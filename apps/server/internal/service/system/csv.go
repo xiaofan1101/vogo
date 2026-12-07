@@ -18,7 +18,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
-	"vogo/internal/datadir"
+	"vogo/internal/env/datadir"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"

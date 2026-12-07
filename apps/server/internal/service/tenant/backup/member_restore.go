@@ -5,7 +5,6 @@ import (
 
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/snapshot"
 	"vogo/utility"
 )
 
@@ -24,13 +23,13 @@ func prepareMemberAuthRestore(tables map[string]json.RawMessage) error {
 	}
 	// 会员短信登录配置存在系统配置里：备份里的旧值不恢复，目标租户现有的这一行在恢复时保留（见 tenantRestoreKeptRows）。
 	if raw, ok := tables["sys_config"]; ok {
-		rows, err := snapshot.DecodeRestoreRows(raw)
+		rows, err := decodeRestoreRows(raw)
 		if err != nil {
 			return err
 		}
 		kept := rows[:0:0]
 		for _, row := range rows {
-			if snapshot.StringFromJSON(row["key"]) != systemconfig.MemberSMSLoginKey {
+			if stringFromJSON(row["key"]) != systemconfig.MemberSMSLoginKey {
 				kept = append(kept, row)
 			}
 		}
@@ -41,12 +40,12 @@ func prepareMemberAuthRestore(tables map[string]json.RawMessage) error {
 		tables["sys_config"] = encoded
 	}
 	if raw, ok := tables["auth_session_version"]; ok {
-		rows, err := snapshot.DecodeRestoreRows(raw)
+		rows, err := decodeRestoreRows(raw)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			if snapshot.StringFromJSON(row["principal_type"]) == systemservice.SessionPrincipalMember {
+			if stringFromJSON(row["principal_type"]) == systemservice.SessionPrincipalMember {
 				row["version"] = utility.GenID()
 			}
 		}

@@ -1,4 +1,4 @@
-package snapshot
+package backup
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func RestoreJSONObject(value interface{}) map[string]interface{} {
+func restoreJSONObject(value interface{}) map[string]interface{} {
 	if value == nil {
 		return map[string]interface{}{}
 	}
@@ -25,15 +25,15 @@ func RestoreJSONObject(value interface{}) map[string]interface{} {
 	return object
 }
 
-func RestoreStringSlice(value interface{}) []string {
+func restoreStringSlice(value interface{}) []string {
 	raw, _ := json.Marshal(value)
 	var values []string
 	_ = json.Unmarshal(raw, &values)
 	return values
 }
 
-func RestoreInt64(value interface{}) int64 {
-	key, ok := RestoreRefKey(value)
+func restoreInt64(value interface{}) int64 {
+	key, ok := restoreRefKey(value)
 	if !ok {
 		return 0
 	}
@@ -41,7 +41,7 @@ func RestoreInt64(value interface{}) int64 {
 	return parsed
 }
 
-func DecodeRestoreRows(rawRows json.RawMessage) ([]map[string]interface{}, error) {
+func decodeRestoreRows(rawRows json.RawMessage) ([]map[string]interface{}, error) {
 	if len(rawRows) == 0 || string(rawRows) == "[]" {
 		return []map[string]interface{}{}, nil
 	}
@@ -55,7 +55,7 @@ func DecodeRestoreRows(rawRows json.RawMessage) ([]map[string]interface{}, error
 	return rows, nil
 }
 
-func RestoreRefKey(value interface{}) (string, bool) {
+func restoreRefKey(value interface{}) (string, bool) {
 	switch v := value.(type) {
 	case nil:
 		return "", false
@@ -79,7 +79,7 @@ func RestoreRefKey(value interface{}) (string, bool) {
 	}
 }
 
-func IsZeroRestoreRef(value interface{}) bool {
+func isZeroRestoreRef(value interface{}) bool {
 	switch v := value.(type) {
 	case nil:
 		return true
@@ -99,7 +99,7 @@ func IsZeroRestoreRef(value interface{}) bool {
 	}
 }
 
-func StringFromJSON(value interface{}) string {
+func stringFromJSON(value interface{}) string {
 	if value == nil {
 		return ""
 	}

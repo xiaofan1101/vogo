@@ -22,8 +22,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gmode"
 
-	"vogo/internal/datadir"
-	"vogo/internal/runmode"
+	"vogo/internal/env/datadir"
+	"vogo/internal/env/runmode"
 )
 
 const (

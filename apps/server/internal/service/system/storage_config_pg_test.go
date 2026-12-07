@@ -12,8 +12,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
-	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
+	"vogo/internal/env/datadir"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"

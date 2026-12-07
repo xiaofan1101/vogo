@@ -13,7 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/diagnostics"
+	"vogo/internal/infra/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"

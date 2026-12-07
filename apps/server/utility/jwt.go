@@ -12,7 +12,7 @@ import (
 	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/golang-jwt/jwt/v5"
 
-	"vogo/internal/runmode"
+	"vogo/internal/env/runmode"
 )
 
 const (

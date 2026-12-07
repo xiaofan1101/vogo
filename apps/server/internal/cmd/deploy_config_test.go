@@ -12,7 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/configenv"
+	"vogo/internal/env/configenv"
 )
 
 // deploy/ 是生产部署文件（相对本包目录在仓库根的 deploy/）。生产配置模板只放非敏感项，密钥全部由环境变量注入；

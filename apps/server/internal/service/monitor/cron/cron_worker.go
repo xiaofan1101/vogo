@@ -12,8 +12,8 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/logforward"
 	"vogo/internal/inputerror"
-	"vogo/internal/logforward"
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
 )

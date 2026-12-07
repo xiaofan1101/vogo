@@ -14,8 +14,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
-	"vogo/internal/buildinfo"
 	"vogo/internal/dao"
+	"vogo/internal/env/buildinfo"
 	"vogo/internal/i18n"
 	"vogo/internal/model"
 	systemservice "vogo/internal/service/system"

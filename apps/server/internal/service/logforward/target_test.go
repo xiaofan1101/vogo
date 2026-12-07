@@ -6,8 +6,8 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	forward "vogo/internal/infra/logforward"
 	"vogo/internal/inputerror"
-	forward "vogo/internal/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 )

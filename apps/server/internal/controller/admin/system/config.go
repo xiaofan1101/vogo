@@ -9,8 +9,8 @@ import (
 	"vogo/internal/bizctx"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/observability"
 	"vogo/internal/model"
-	"vogo/internal/observability"
 	systemconfig "vogo/internal/service/system/config"
 )
 

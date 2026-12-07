@@ -280,7 +280,9 @@ describe('profiling formatting', () => {
   });
 
   it('drops the package path from function names', () => {
-    expect(shortFunctionName('vogo/internal/diagnostics.Collect')).toBe('diagnostics.Collect');
+    expect(shortFunctionName('vogo/internal/infra/diagnostics.Collect')).toBe(
+      'diagnostics.Collect',
+    );
     expect(shortFunctionName('runtime.gcBgMarkWorker')).toBe('runtime.gcBgMarkWorker');
   });
 
@@ -289,7 +291,7 @@ describe('profiling formatting', () => {
       stackTitle([
         'runtime.gopark (runtime/proc.go:462)',
         'runtime.chanrecv1 (runtime/chan.go:509)',
-        'vogo/internal/diagnostics.serverLoop (internal/diagnostics/runner.go:40)',
+        'vogo/internal/infra/diagnostics.serverLoop (internal/infra/diagnostics/runner.go:40)',
       ]),
     ).toBe('diagnostics.serverLoop');
     expect(stackTitle(['runtime.gopark (runtime/proc.go:462)'])).toBe('runtime.gopark');

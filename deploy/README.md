@@ -1387,7 +1387,7 @@ Server 经 OTLP/HTTP 把 span 发给本机的 OpenTelemetry Collector 或 Jaeger
 - 不读取请求带来的 `traceparent`、`baggage` 请求头：每个请求都从新的 trace 开始，客户端不能强制采样，也不能指定 traceId。
 - 退出时（`systemctl stop`）最多等 5 秒把还没发出的 span 发完。
 
-导出前按白名单脱敏（`apps/server/internal/observability/redact.go`），不在白名单里的属性一律去掉：
+导出前按白名单脱敏（`apps/server/internal/infra/observability/redact.go`），不在白名单里的属性一律去掉：
 
 | 内容                                                         | 处理                                                                             |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |

@@ -20,21 +20,20 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
+	"vogo/internal/env/datadir"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/objectstore"
 	"vogo/internal/inputerror"
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/objectstore"
 	"vogo/internal/operlog"
 	"vogo/internal/relations"
 	"vogo/internal/security/agentsecret"
 	commerceservice "vogo/internal/service/commerce"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/snapshot"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -749,7 +748,7 @@ func validateTenantRestoreNaturalReferences(tables map[string]json.RawMessage) e
 			rowsByTable[table] = []map[string]interface{}{}
 			return rowsByTable[table], nil
 		}
-		rows, err := snapshot.DecodeRestoreRows(raw)
+		rows, err := decodeRestoreRows(raw)
 		if err != nil {
 			return nil, fmt.Errorf("decode restore %s rows: %w", table, err)
 		}
@@ -768,18 +767,18 @@ func validateTenantRestoreNaturalReferences(tables map[string]json.RawMessage) e
 			}
 			parentValues := make(map[string]struct{}, len(parents))
 			for _, parent := range parents {
-				if snapshot.StringFromJSON(parent["deleted_at"]) != "" {
+				if stringFromJSON(parent["deleted_at"]) != "" {
 					continue
 				}
-				if value := snapshot.StringFromJSON(parent[relation.ParentColumn]); value != "" {
+				if value := stringFromJSON(parent[relation.ParentColumn]); value != "" {
 					parentValues[value] = struct{}{}
 				}
 			}
 			for _, child := range children {
-				if snapshot.StringFromJSON(child["deleted_at"]) != "" {
+				if stringFromJSON(child["deleted_at"]) != "" {
 					continue
 				}
-				value := snapshot.StringFromJSON(child[childColumn])
+				value := stringFromJSON(child[childColumn])
 				if value == "" {
 					return fmt.Errorf("restore %s.%s is empty", childTable, childColumn)
 				}
@@ -854,7 +853,7 @@ func buildRestoredTenantMetadata(ctx context.Context, sourceTenantId, targetTena
 		row["id"] = targetTenantId
 		if name := strings.TrimSpace(targetName); name != "" {
 			row["name"] = name
-		} else if oldName := strings.TrimSpace(snapshot.StringFromJSON(row["name"])); oldName != "" {
+		} else if oldName := strings.TrimSpace(stringFromJSON(row["name"])); oldName != "" {
 			row["name"] = i18n.T(ctx, "backup.restored_tenant_name", i18n.Params{"name": oldName})
 		} else {
 			row["name"] = targetTenantId
@@ -873,7 +872,7 @@ func buildRestoredTenantMetadata(ctx context.Context, sourceTenantId, targetTena
 	if err != nil {
 		return restoredTenantMetadata{}, err
 	}
-	return restoredTenantMetadata{Raw: raw, PackageId: snapshot.StringFromJSON(row["package_id"])}, nil
+	return restoredTenantMetadata{Raw: raw, PackageId: stringFromJSON(row["package_id"])}, nil
 }
 
 func newTenantRestoreRewriter(oldTenantId, newTenantId string, nextId func() int64) *tenantRestoreRewriter {
@@ -892,7 +891,7 @@ func (r *tenantRestoreRewriter) rewriteTableSet(ctx context.Context, tables map[
 		if !ok {
 			continue
 		}
-		rows, err := snapshot.DecodeRestoreRows(rawRows)
+		rows, err := decodeRestoreRows(rawRows)
 		if err != nil {
 			return nil, err
 		}
@@ -930,7 +929,7 @@ func (r *tenantRestoreRewriter) rewriteTableSet(ctx context.Context, tables map[
 }
 
 func (r *tenantRestoreRewriter) rewriteRows(ctx context.Context, table string, rawRows json.RawMessage) (json.RawMessage, error) {
-	rows, err := snapshot.DecodeRestoreRows(rawRows)
+	rows, err := decodeRestoreRows(rawRows)
 	if err != nil {
 		return nil, err
 	}
@@ -951,10 +950,10 @@ func (r *tenantRestoreRewriter) registerRows(table string, rows []map[string]int
 	for _, row := range rows {
 		row["tenant_id"] = r.newTenantId
 		oldId, ok := row["id"]
-		if !ok || snapshot.IsZeroRestoreRef(oldId) {
+		if !ok || isZeroRestoreRef(oldId) {
 			continue
 		}
-		key, ok := snapshot.RestoreRefKey(oldId)
+		key, ok := restoreRefKey(oldId)
 		if !ok {
 			continue
 		}
@@ -973,7 +972,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 		// A backup is not proof of current directory membership or a reusable login challenge.
 		if table == "admin_identity_source" {
 			row["status"] = 2
-			row["version"] = snapshot.RestoreInt64(row["version"]) + 1
+			row["version"] = restoreInt64(row["version"]) + 1
 		}
 		if table == "admin_external_identity" {
 			row["valid_until"] = "1970-01-01T00:00:00Z"
@@ -990,7 +989,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 
 		for column, refTable := range refs {
 			value, exists := row[column]
-			if !exists || snapshot.IsZeroRestoreRef(value) {
+			if !exists || isZeroRestoreRef(value) {
 				continue
 			}
 			if restoreReferenceWillBeCleared(table, column, row) {
@@ -1021,8 +1020,8 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				column = "payload"
 			}
 			if value, exists := row[column]; exists {
-				settings := snapshot.RestoreJSONObject(value)
-				if value := settings["smsTemplateId"]; !snapshot.IsZeroRestoreRef(value) {
+				settings := restoreJSONObject(value)
+				if value := settings["smsTemplateId"]; !isZeroRestoreRef(value) {
 					if mapped, ok := r.lookupReference("sms_template", value); ok {
 						settings["smsTemplateId"] = mapped
 					} else {
@@ -1032,15 +1031,15 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				row[column] = settings
 			}
 		}
-		if snapshot.StringFromJSON(row["channel"]) == "inbox" {
+		if stringFromJSON(row["channel"]) == "inbox" {
 			if table == "job_alert_rule" {
-				receivers := snapshot.RestoreStringSlice(row["receivers"])
+				receivers := restoreStringSlice(row["receivers"])
 				for i, receiver := range receivers {
 					value, ok := r.lookupReference("admin_user", receiver)
 					if !ok {
 						return fmt.Errorf("restore inbox rule receiver is missing")
 					}
-					receivers[i] = snapshot.StringFromJSON(value)
+					receivers[i] = stringFromJSON(value)
 				}
 				row["receivers"] = receivers
 			} else if table == "job_alert_event" {
@@ -1048,18 +1047,18 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				if !ok {
 					value = int64(0)
 				}
-				row["receiver"] = snapshot.StringFromJSON(value)
+				row["receiver"] = stringFromJSON(value)
 			}
 		}
 		if table == "auth_session_version" {
 			var refTable string
-			switch snapshot.StringFromJSON(row["principal_type"]) {
+			switch stringFromJSON(row["principal_type"]) {
 			case "admin":
 				refTable = "admin_user"
 			case "member":
 				refTable = "tenant_member"
 			default:
-				return fmt.Errorf("restore auth_session_version has invalid principal_type %q", snapshot.StringFromJSON(row["principal_type"]))
+				return fmt.Errorf("restore auth_session_version has invalid principal_type %q", stringFromJSON(row["principal_type"]))
 			}
 			newValue, ok := r.lookupReference(refTable, row["principal_id"])
 			if !ok {
@@ -1077,7 +1076,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				row["post_ids"] = rewritten
 			}
 		}
-		if table == "admin_notice" && snapshot.StringFromJSON(row["target_type"]) == "users" {
+		if table == "admin_notice" && stringFromJSON(row["target_type"]) == "users" {
 			rewritten, err := r.rewriteJSONReferences("admin_user", row["target_ids"])
 			if err != nil {
 				return fmt.Errorf("restore admin_notice.target_ids: %w", err)
@@ -1086,7 +1085,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 		}
 		if table == "tenant_member_notice" {
 			var refTable string
-			switch snapshot.StringFromJSON(row["target_type"]) {
+			switch stringFromJSON(row["target_type"]) {
 			case "groups":
 				refTable = "tenant_member_group"
 			case "members":
@@ -1110,18 +1109,18 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			}
 		}
 		if table == "tenant_order" {
-			if orderNo := strings.TrimSpace(snapshot.StringFromJSON(row["order_no"])); orderNo != "" {
+			if orderNo := strings.TrimSpace(stringFromJSON(row["order_no"])); orderNo != "" {
 				row["order_no"] = restoreUniqueText(orderNo, r.newTenantId, 64)
 			}
 		}
 		if table == "tenant_payment" {
-			if tradeNo := strings.TrimSpace(snapshot.StringFromJSON(row["provider_trade_no"])); tradeNo != "" {
+			if tradeNo := strings.TrimSpace(stringFromJSON(row["provider_trade_no"])); tradeNo != "" {
 				tradeNo = restoreUniqueText(tradeNo, r.newTenantId, 128)
 				row["provider_trade_no"] = tradeNo
-				if callbackId, err := commerceservice.NormalizePaymentCallbackKey(snapshot.StringFromJSON(row["provider"]), tradeNo); err == nil {
+				if callbackId, err := commerceservice.NormalizePaymentCallbackKey(stringFromJSON(row["provider"]), tradeNo); err == nil {
 					row["callback_id"] = callbackId
 				}
-			} else if callbackId := strings.TrimSpace(snapshot.StringFromJSON(row["callback_id"])); callbackId != "" {
+			} else if callbackId := strings.TrimSpace(stringFromJSON(row["callback_id"])); callbackId != "" {
 				row["callback_id"] = restoreUniqueText(callbackId, r.newTenantId, 192)
 			}
 		}
@@ -1147,7 +1146,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			row["revoked_at"] = time.Now().UTC().Format(time.RFC3339)
 		}
 		if table == "agent_configuration" {
-			settings := snapshot.RestoreJSONObject(row["settings"])
+			settings := restoreJSONObject(row["settings"])
 			delete(settings, agentsecret.ConfigurationSecretSettingsKey)
 			row["settings"] = settings
 			row["status"] = "disabled"
@@ -1164,19 +1163,19 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			row["status"] = "cancelled"
 			row["sent_at"] = nil
 		}
-		if table == "job_execution" && restoreJobExecutionActive(snapshot.StringFromJSON(row["status"])) {
+		if table == "job_execution" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
 			row["status"] = "cancelled"
 			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
 			row["timeout_at"] = nil
 			row["progress"] = 100
 		}
-		if table == "job_execution_shard" && restoreJobExecutionActive(snapshot.StringFromJSON(row["status"])) {
+		if table == "job_execution_shard" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
 			row["status"] = "cancelled"
 			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
 			row["preferred_agent_id"] = 0
 			row["assigned_agent_id"] = 0
 		}
-		if table == "job_execution_attempt" && restoreJobExecutionActive(snapshot.StringFromJSON(row["status"])) {
+		if table == "job_execution_attempt" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
 			row["status"] = "cancelled"
 			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
 			row["agent_id"] = 0
@@ -1187,7 +1186,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 }
 
 func restoreReferenceWillBeCleared(table, column string, row map[string]interface{}) bool {
-	if !restoreJobExecutionActive(snapshot.StringFromJSON(row["status"])) {
+	if !restoreJobExecutionActive(stringFromJSON(row["status"])) {
 		return false
 	}
 	return (table == "job_execution_shard" && (column == "preferred_agent_id" || column == "assigned_agent_id")) ||
@@ -1204,10 +1203,10 @@ func restoreJobExecutionActive(status string) bool {
 }
 
 func (r *tenantRestoreRewriter) lookupReference(table string, value interface{}) (interface{}, bool) {
-	if snapshot.IsZeroRestoreRef(value) {
+	if isZeroRestoreRef(value) {
 		return nil, false
 	}
-	key, ok := snapshot.RestoreRefKey(value)
+	key, ok := restoreRefKey(value)
 	if !ok {
 		return nil, false
 	}

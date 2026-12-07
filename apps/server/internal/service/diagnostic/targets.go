@@ -8,7 +8,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
-	"vogo/internal/diagnostics"
+	"vogo/internal/infra/diagnostics"
 	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"

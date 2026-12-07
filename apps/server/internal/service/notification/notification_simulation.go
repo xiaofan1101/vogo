@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"vogo/internal/infra/notification"
 	"vogo/internal/inputerror"
-	"vogo/internal/notification"
 )
 
 func (s *sNotificationCenter) Simulate(ctx context.Context, channel, title, content, outcome string) (string, string, error) {

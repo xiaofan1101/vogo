@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"vogo/internal/datadir"
+	"vogo/internal/env/datadir"
 	"vogo/internal/i18n"
 )
 

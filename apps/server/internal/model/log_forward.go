@@ -1,6 +1,6 @@
 package model
 
-import "vogo/internal/logforward"
+import "vogo/internal/infra/logforward"
 
 // LogForwardTarget 是一个外发目标的配置和状态，不含密钥。
 type LogForwardTarget struct {

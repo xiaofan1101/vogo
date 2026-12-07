@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"vogo/internal/dao"
-	"vogo/internal/datadir"
 	"vogo/internal/dbmodel"
+	"vogo/internal/env/datadir"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"

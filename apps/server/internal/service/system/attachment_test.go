@@ -28,9 +28,9 @@ import (
 	commonv1 "vogo/api/admin/common"
 	"vogo/internal/bizctx"
 	"vogo/internal/i18n"
+	"vogo/internal/infra/objectstore"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	"vogo/internal/objectstore"
 	"vogo/internal/testutil/uploadtest"
 )
 

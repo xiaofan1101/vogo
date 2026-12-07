@@ -11,7 +11,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
-	"vogo/internal/logforward"
+	"vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
 	"vogo/internal/service/notification/inbox"

@@ -5,8 +5,8 @@ import (
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/consts"
+	"vogo/internal/env/runmode"
 	"vogo/internal/inputerror"
-	"vogo/internal/runmode"
 )
 
 // DevToolsOutsideProduction 只在非生产模式放行代码生成接口。代码生成会在服务器上改写源码、执行 gf gen dao 并建表，

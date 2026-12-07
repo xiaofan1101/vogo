@@ -15,7 +15,6 @@ import (
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/agentmanager"
 	"vogo/internal/service/jobcenter"
-	"vogo/internal/snapshot"
 	"vogo/internal/tenancy"
 )
 
@@ -389,7 +388,7 @@ func TestTenantRestoreRewriterReencryptsCAPrivateKeyForTargetBinding(t *testing.
 		t.Fatal(err)
 	}
 	row := decodeTestRestoreRows(t, rewritten["agent_certificate_authority"])[0]
-	sealed, ok := envelope.JSONEnvelope(snapshot.RestoreJSONObject(row["private_key_ciphertext"]))
+	sealed, ok := envelope.JSONEnvelope(restoreJSONObject(row["private_key_ciphertext"]))
 	if !ok {
 		t.Fatalf("restored CA private key is not stored as an envelope: %#v", row["private_key_ciphertext"])
 	}
@@ -466,8 +465,8 @@ func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *
 		t.Fatal(err)
 	}
 	row := decodeTestRestoreRows(t, rewritten["agent_configuration"])[0]
-	settings := snapshot.RestoreJSONObject(row["settings"])
-	if row["status"] != "disabled" || settings[agentsecret.ConfigurationSecretSettingsKey] != nil || snapshot.RestoreInt64(settings["diagnosticIntervalSeconds"]) != 30 {
+	settings := restoreJSONObject(row["settings"])
+	if row["status"] != "disabled" || settings[agentsecret.ConfigurationSecretSettingsKey] != nil || restoreInt64(settings["diagnosticIntervalSeconds"]) != 30 {
 		t.Fatalf("cross-tenant restore must disable Agent config and remove cloud credentials: %#v", row)
 	}
 }

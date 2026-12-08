@@ -22,7 +22,7 @@
 | GoFrame 代码或明确引入 GoFrame | [仓库 goframe-v2 技能](.agents/skills/goframe-v2/SKILL.md)，再按任务选资料；通用 Go、前端、Shell、纯文档任务无需加载 |
 | 维护代理规则、技能或工作流 | [维护说明](docs/agent-instructions.md) |
 
-`docs/superpowers/` 中的计划和设计按需求查阅；历史执行步骤不自动成为当前流程或提交、委派、部署的授权。
+`docs/superpowers/specs/` 中的设计按需求查阅；其中的执行步骤不自动成为当前流程或提交、委派、部署的授权。
 
 ## 推进工作
 

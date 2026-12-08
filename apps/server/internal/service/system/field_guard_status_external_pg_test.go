@@ -25,7 +25,7 @@ import (
 	"vogo/internal/middleware"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

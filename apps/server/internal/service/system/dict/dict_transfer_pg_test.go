@@ -13,8 +13,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 

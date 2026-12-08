@@ -21,7 +21,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

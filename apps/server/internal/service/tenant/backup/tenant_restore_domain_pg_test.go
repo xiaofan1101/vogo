@@ -11,7 +11,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

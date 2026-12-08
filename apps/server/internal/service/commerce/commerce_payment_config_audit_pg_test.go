@@ -12,7 +12,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 修复前支付配置的网关地址只限长度，保存后审计只记 enabled 和 manualConfirm 两个开关：

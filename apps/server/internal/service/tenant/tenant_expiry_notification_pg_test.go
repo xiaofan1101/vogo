@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

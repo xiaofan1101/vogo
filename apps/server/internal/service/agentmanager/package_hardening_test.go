@@ -11,7 +11,7 @@ import (
 	"time"
 
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 修复前就绪检查每次请求都把全部目标模板（最多 6 个、每个最大 512 MiB）完整读一遍算摘要。

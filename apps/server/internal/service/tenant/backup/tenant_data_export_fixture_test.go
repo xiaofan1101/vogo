@@ -14,7 +14,7 @@ import (
 
 	"vogo/internal/base/bizctx"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

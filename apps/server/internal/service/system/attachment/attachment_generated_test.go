@@ -16,8 +16,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 

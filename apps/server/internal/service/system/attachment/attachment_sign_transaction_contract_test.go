@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestAttachmentSignURLClosesTenantTransactionBeforeCredentialIO(t *testing.T) {

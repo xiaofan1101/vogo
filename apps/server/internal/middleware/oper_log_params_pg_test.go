@@ -15,7 +15,7 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/base/bizctx"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 type operLogProbeReq struct {

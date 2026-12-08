@@ -7,7 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 会员接口按请求的 Host 找租户：独立域名要能匹配到租户（大小写不敏感、可带端口），不匹配的域名报 unknown_member_site。

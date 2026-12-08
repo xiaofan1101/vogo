@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestMonitorHostSamplesAreGlobalAndCollectedOnce(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/base/tenancy"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 剔除的列整列不出现；密文配置项和配置发布快照里的密文值置空，其余值原样保留。

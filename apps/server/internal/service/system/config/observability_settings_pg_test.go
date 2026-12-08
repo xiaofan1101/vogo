@@ -15,7 +15,7 @@ import (
 	"vogo/internal/infra/observability"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

@@ -14,7 +14,7 @@
 
 数据库步骤使用 `scripts/ci/test-postgres.sh`。必须提供 PostgreSQL URL，库名为 `vogo_deleted_test_<name>`，并显式设置 `VOGO_PG_INTEGRATION_RESET=1`；同时通过 `VOGO_REDIS_INTEGRATION_ADDR` 提供专用 Redis 的 `host:port`。CI 为此启动独立 Redis 服务。只用于可销毁测试环境，不能指向开发或生产数据。脚本不打印 DSN；缺少数据库或 Redis 配置时，在数据库初始化前停止。
 
-执行顺序为：先运行会重置 schema 的 `internal/integration` 初始化与隔离用例；成功后动态发现并串行运行其他所有 Go 包，关闭重置开关，启用 `VOGO_RUN_DB_TESTS=1` 和 `VOGO_PG_SECURITY_ASSERT_INITIALIZED=1`。流程中心、数据库角色校验以及未来新增的包不会因手工包列表漏跑。
+执行顺序为：先运行会重置 schema 的 `internal/test/integration` 初始化与隔离用例；成功后动态发现并串行运行其他所有 Go 包，关闭重置开关，启用 `VOGO_RUN_DB_TESTS=1` 和 `VOGO_PG_SECURITY_ASSERT_INITIALIZED=1`。流程中心、数据库角色校验以及未来新增的包不会因手工包列表漏跑。
 
 本地复验命令：
 

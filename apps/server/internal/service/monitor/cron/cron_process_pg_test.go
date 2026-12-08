@@ -11,7 +11,7 @@ import (
 
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/tenancy"
-	"vogo/internal/testutil/processcheck"
+	"vogo/internal/test/processcheck"
 )
 
 func TestCronProcessKillPreservesQueueAndDoesNotReplayUnknownPostgres(t *testing.T) {

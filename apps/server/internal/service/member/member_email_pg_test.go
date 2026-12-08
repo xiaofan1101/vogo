@@ -20,7 +20,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/service/passwordreset"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

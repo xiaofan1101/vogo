@@ -13,7 +13,7 @@ import (
 
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestSmsTemplateVariablesAreStrictUniqueAndSorted(t *testing.T) {

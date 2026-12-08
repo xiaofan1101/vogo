@@ -24,8 +24,8 @@ import (
 	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 )
 
 // agentFixture 是平台租户下一套可接入的运行环境：启用的环境、配置和 CA，以及一张未使用的接入票据。

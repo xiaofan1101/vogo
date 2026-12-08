@@ -11,7 +11,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 后台账号成功登录后：第一次和同设备同地点不提醒；换设备、换地点各发一条站内消息；登录日志填上地点。

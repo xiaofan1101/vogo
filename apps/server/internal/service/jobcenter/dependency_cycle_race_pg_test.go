@@ -13,7 +13,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func withDefaultTenantTx(ctx context.Context, fn func(context.Context, gdb.TX) error) error {

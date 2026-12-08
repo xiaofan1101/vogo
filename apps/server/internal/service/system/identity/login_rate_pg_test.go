@@ -19,8 +19,8 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

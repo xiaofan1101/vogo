@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	tenantbackup "vogo/internal/service/tenant/backup"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

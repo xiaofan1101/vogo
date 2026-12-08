@@ -19,8 +19,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	recycleservice "vogo/internal/service/system/recycle"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

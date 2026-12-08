@@ -9,7 +9,7 @@ import (
 
 	"vogo/internal/consts"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func TestRuntimeConfigUsesTenantValuesOrDefaultPostgres(t *testing.T) {

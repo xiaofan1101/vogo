@@ -13,7 +13,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/security/token"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

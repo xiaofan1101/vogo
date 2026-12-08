@@ -11,7 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 修复前一个到期任务调度出错（例如处理器参数无法解密）就让整个租户的调度事务回滚：同租户其他到期任务、

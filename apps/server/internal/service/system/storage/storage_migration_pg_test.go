@@ -22,7 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

@@ -15,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // editRoleValidity 只改角色的有效期，其余内容按原样提交。

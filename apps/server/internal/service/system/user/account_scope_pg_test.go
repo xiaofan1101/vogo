@@ -20,7 +20,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemidentity "vogo/internal/service/system/identity"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

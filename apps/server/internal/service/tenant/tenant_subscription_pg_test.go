@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	commerceservice "vogo/internal/service/commerce"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

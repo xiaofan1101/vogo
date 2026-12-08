@@ -10,7 +10,7 @@ import (
 
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func findWorkspaceDept(depts []model.RolePermissionDept, id int64) *model.RolePermissionDept {

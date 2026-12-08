@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	memberservice "vogo/internal/service/member"
 	core "vogo/internal/service/system/recycle"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

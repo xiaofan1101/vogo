@@ -12,8 +12,8 @@ import (
 	"github.com/lib/pq"
 
 	"vogo/internal/base/tenancy"
-	"vogo/internal/testutil/pgtest"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/pgtest"
+	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 

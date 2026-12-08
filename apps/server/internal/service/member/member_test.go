@@ -16,8 +16,8 @@ import (
 	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
 	membermenu "vogo/internal/service/member/menuaccess"
-	"vogo/internal/testutil/sourcecheck"
-	"vogo/internal/testutil/uploadtest"
+	"vogo/internal/test/sourcecheck"
+	"vogo/internal/test/uploadtest"
 )
 
 func TestNormalizeMemberIdentity(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/security/token"
 	membersessions "vogo/internal/service/member/sessioncache"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

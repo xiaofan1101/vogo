@@ -25,7 +25,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

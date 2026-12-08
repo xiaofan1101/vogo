@@ -12,8 +12,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

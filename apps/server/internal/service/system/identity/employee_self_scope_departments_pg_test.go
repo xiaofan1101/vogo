@@ -17,7 +17,7 @@ import (
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

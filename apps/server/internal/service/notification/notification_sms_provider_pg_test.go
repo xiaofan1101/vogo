@@ -14,7 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 云短信渠道：AccessKey Secret（SecretKey）加密保存、不回显，列表只返回是否已配置；切换服务商后必须重新填写密钥。

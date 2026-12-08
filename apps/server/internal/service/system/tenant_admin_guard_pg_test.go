@@ -22,7 +22,7 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

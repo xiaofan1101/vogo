@@ -24,7 +24,7 @@ import (
 	"vogo/internal/service/configcenter"
 	"vogo/internal/service/jobcenter"
 	core "vogo/internal/service/system/recycle"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

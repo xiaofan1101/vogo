@@ -9,7 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/model"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

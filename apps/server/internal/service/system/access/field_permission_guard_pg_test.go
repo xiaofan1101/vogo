@@ -15,7 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 隐藏字段对操作人不可见：守卫若先拿提交值与库里的值比对，值猜错返回「无权访问或修改所选字段」、

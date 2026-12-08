@@ -21,7 +21,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

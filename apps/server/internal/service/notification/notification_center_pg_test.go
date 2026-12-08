@@ -24,7 +24,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	notificationinbox "vogo/internal/service/notification/inbox"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

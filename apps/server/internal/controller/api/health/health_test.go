@@ -18,7 +18,7 @@ import (
 
 	v1 "vogo/api/api/health/v1"
 	"vogo/internal/middleware"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }

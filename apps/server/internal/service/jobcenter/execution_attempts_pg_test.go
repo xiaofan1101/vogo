@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

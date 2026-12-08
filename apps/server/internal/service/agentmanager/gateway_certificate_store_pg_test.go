@@ -9,7 +9,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 网关证书存在平台租户系统配置的内部键里：保存后能读回，再次保存覆盖同一行。

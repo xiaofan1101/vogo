@@ -13,7 +13,7 @@ import (
 	systemidentity "vogo/internal/service/system/identity"
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -25,7 +25,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

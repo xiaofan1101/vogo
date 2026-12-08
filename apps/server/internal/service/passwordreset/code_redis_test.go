@@ -13,7 +13,7 @@ import (
 
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/i18n"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

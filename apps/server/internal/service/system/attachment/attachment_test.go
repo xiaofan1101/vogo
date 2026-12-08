@@ -31,7 +31,7 @@ import (
 	"vogo/internal/base/inputerror"
 	"vogo/internal/infra/objectstore"
 	"vogo/internal/model"
-	"vogo/internal/testutil/uploadtest"
+	"vogo/internal/test/uploadtest"
 )
 
 func TestLocalAttachmentDownloadTokenRejectsTamperingExpiryAndCrossTenant(t *testing.T) {

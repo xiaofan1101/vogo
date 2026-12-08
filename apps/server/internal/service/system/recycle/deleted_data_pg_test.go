@@ -23,7 +23,7 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

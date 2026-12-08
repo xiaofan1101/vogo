@@ -20,7 +20,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/operlog"
 	"vogo/internal/base/tenancy"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 操作日志只由中间件写：业务把改了哪些对象交给本次请求，请求成功结束时中间件把对象、变更、结果和耗时一次写进

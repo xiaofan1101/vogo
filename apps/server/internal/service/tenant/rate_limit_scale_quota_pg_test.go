@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/security/ratelimit"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 平台在租户配额里设置后台限流倍率：保存时校验配额项和取值范围；保存后本进程的缓存立即失效，后台限流马上按新倍率计；

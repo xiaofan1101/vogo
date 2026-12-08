@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
 	systemauditlog "vogo/internal/service/system/auditlog"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

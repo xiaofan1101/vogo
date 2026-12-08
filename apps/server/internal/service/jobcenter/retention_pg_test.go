@@ -10,7 +10,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

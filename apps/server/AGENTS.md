@@ -11,7 +11,7 @@
 - `controller` 接收 `Req`、入口校验、调用 `service` 或 `dao`、组装 `Res`。简单且不可复用的逻辑可直接用 `dao + do`。
 - 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用放在 `service`。`service` 不直接以 `api/admin` 或 `api/api` 的 `Req/Res` 为入参或返回值；`model` 只放内部公共 `Input/Output`、业务模型和复用结构。
 - 分层以外的包不在 `internal` 下平铺新的顶层目录，按用途放：只有一个使用方的代码放进使用方的包；对接外部系统、只管“怎么连、怎么发、怎么写”的放 `internal/infra/<名称>`；进程启动时就确定的运行环境（版本、运行模式、数据目录、环境变量里的配置）放 `internal/env/<名称>`；安全能力放 `internal/security/<名称>`；middleware、controller 和多个 service 共用的项目约定（请求上下文、租户、报错编码与翻译、操作日志、字段权限、列表筛选、数据引用关系、PostgreSQL 查询辅助，以及回收站资源目录、内容类型这类多个模块共用的元数据）放 `internal/base/<名称>`。业务编排一律在 `service`，`infra`、`env`、`base` 不依赖 `service`，结构测试检查这一点。不在 `internal` 根目录新建目录。
-- 通用工具放 `utility/<名称>`（与 `internal` 同级）：不含业务规则，不读配置，不连数据库和 Redis；除标准库和第三方库外只依赖 `internal/base/inputerror`、`internal/consts`（用于返回按编码翻译的报错）。`utility` 根目录不放代码，只放子包。需要读配置、连数据库或带业务规则的代码不算工具，按上一条放置；测试辅助放 `internal/testutil`。
+- 通用工具放 `utility/<名称>`（与 `internal` 同级）：不含业务规则，不读配置，不连数据库和 Redis；除标准库和第三方库外只依赖 `internal/base/inputerror`、`internal/consts`（用于返回按编码翻译的报错）。`utility` 根目录不放代码，只放子包。需要读配置、连数据库或带业务规则的代码不算工具，按上一条放置；测试辅助（测试库入口、业务夹具等）和会重建数据库的集成测试放 `internal/test/<名称>`。
 - `dao/do/entity` 的 Go 文件只能由 `gf gen dao` 生成，禁止用编辑器、补丁、脚本或复制粘贴手工新增、修改；即使顶层 DAO 文件头允许修改也不例外。扩展行为在 `service` 或独立非生成目录封装。
 - 生成目录可保留 `.gitkeep`，不放业务代码、手写 Go 文件或临时脚本。发现非 CLI 生成的 Go 文件时，先核对归属和本轮修改范围；在授权范围内删除手写文件后重新生成，不能直接修补生成文件或删除他人改动。
 

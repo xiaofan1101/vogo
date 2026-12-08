@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"vogo/internal/base/i18n"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 // 每项配置的名称、说明，每个分组的标题，每个下拉、多选选项的名称都登记在翻译表里（中英文由 i18n 包的测试保证一致）。

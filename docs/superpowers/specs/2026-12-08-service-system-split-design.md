@@ -246,7 +246,7 @@ apps/server/internal/
 ├── pgmodel/                 + DeleteInBatchesWithinBudget、RequireAffected（原 requireAllRowsAffected）
 ├── utility/tree/            新建：buildTreeByParent
 ├── utility/batchids/        + SameSet、Strings、Contains（原 sameInt64Set、stringifyInt64Slice、containsInt64）
-└── testutil/bizfixture/     + 8 个共用测试夹具（4.6）
+└── test/bizfixture/     + 8 个共用测试夹具（4.6）
 ```
 
 ### 3.1 总览
@@ -660,9 +660,9 @@ graph BT
 **要多做的事**：
 
 1. **跨包用到未导出符号**：47 个测试文件用到了别的子包的未导出符号，共 90 个。其中 57 个本来就在 3.8 的正式导出清单里，搬完自然可用；另外 33 个只有测试用。我的建议是把相应断言拆到符号所在的子包里测，拆不开再导出。附录 B 逐文件列出了这 33 个。
-2. **共用测试夹具**：8 个测试辅助函数被 5～15 个测试文件共用，拆分后这些测试分散在不同子包，要把辅助函数挪到 `internal/testutil/bizfixture`（已有，96 个测试文件在用）：`insertScopedRole`（15 个文件用）、`setRoleFieldPermissions`（12）、`insertGrantEffectUser`（11）、`actorRoleID`（10）、`insertDeptTree`（8）、`setActorDept`（7）、`insertRoleWithMenus`（5）、`loginContextFromIP`（5）。只被 1～4 个文件用的辅助函数随测试走，必要时复制。
+2. **共用测试夹具**：8 个测试辅助函数被 5～15 个测试文件共用，拆分后这些测试分散在不同子包，要把辅助函数挪到 `internal/test/bizfixture`（已有，96 个测试文件在用）：`insertScopedRole`（15 个文件用）、`setRoleFieldPermissions`（12）、`insertGrantEffectUser`（11）、`actorRoleID`（10）、`insertDeptTree`（8）、`setActorDept`（7）、`insertRoleWithMenus`（5）、`loginContextFromIP`（5）。只被 1～4 个文件用的辅助函数随测试走，必要时复制。
 3. **按路径读源码的测试**：29 个测试按相对路径读源码或递归扫描目录，搬家后路径要改，清单见附录 C。其中三个最危险，改错了不会失败、只会少检查：`oper_log_module_test.go` 用 `WalkDir("../..")` 收集所有操作对象类型，搬进 `auditlog` 后 `../..` 从 `internal/` 变成 `internal/service/`，controller、middleware 里的调用就扫不到了；`object_storage_test.go` 用 `Glob("*.go")` 检查对象存储请求都走防 SSRF 的客户端，搬家后只扫 `attachment`，`storage` 里新增的调用会漏检；`empty_result_test.go` 用 `WalkDir(".")`，留在根目录才覆盖全部子包。
-4. **`TestMain`**：每个有连库测试的子包都要放一份 `main_test.go`（`func TestMain(m *testing.M) { pgtest.Main(m) }`）。漏放会被 `internal/testutil/pgtest/main_contract_test.go` 查出来。
+4. **`TestMain`**：每个有连库测试的子包都要放一份 `main_test.go`（`func TestMain(m *testing.M) { pgtest.Main(m) }`）。漏放会被 `internal/test/pgtest/main_contract_test.go` 查出来。
 5. **测试导出钩子**：`export_test.go` 里给外部测试包用的 `TestEncodeAttachmentObjectLocator`、`TestClaimAttachmentDeleteQueueItem` 等，随 `attachment` 走。
 
 **根测试包**：拆分后根目录 `internal/service/system/` 只剩 `_test.go` 文件（`package system`），放三类测试：
@@ -729,7 +729,7 @@ go test ./internal/service/system/... ./internal/middleware/... ./internal/contr
 | 0b | 改挂 14 个方法（3.4），先在根包里变成包级函数，包外调用方同步改（第 2 步搬出 `access` 时这些调用方只再改一次导入前缀） | `Role()`、`Menu()`、`Auth()` 只剩各自业务方法 | 3.4 表里列的全部包外调用方 |
 | 0c | 按 3.3 拆其余标了「拆出」的 14 个文件（`id_string.go`、`tree_build.go` 在 0a 已删，`field_permission_sources.go` 在 0d 处理）：把列出的声明挪到目标子包对应的文件（新文件名我拟，例如 `access_status.go`、`field_permission_set.go`、`super_admin_protection.go`、`directory_guard.go`、`login_rate.go`、`storage_store.go`），重命名 `fieldPermissionCatalog` | 复跑脚本：每个文件只属于一个子包 | 无（只在根包内） |
 | 0d | 拆 `field_permission_sources.go` 的三条登记（3.7） | 登记跟着资源所在文件 | `./internal/cmd/...` |
-| 0e | 8 个共用测试夹具挪到 `bizfixture`（4.6） | 测试不再跨文件共用这 8 个函数 | `./internal/testutil/...` |
+| 0e | 8 个共用测试夹具挪到 `bizfixture`（4.6） | 测试不再跨文件共用这 8 个函数 | `./internal/test/...` |
 | 1 | 搬出 `csvio`、`credential` | 2 个子包 | `./internal/service/member/... ./internal/service/tenant/... ./internal/service/encryption/...` |
 | 2 | 搬出 `access` | 3 个子包；包外十几个服务改为只导入 `access` | `./internal/service/...`（这一步受影响的服务太多，直接全跑） |
 | 3 | 搬出 `openapi`、`guard`、`auditlog`、`dict` | 7 个子包 | `./internal/service/configcenter/... ./internal/service/jobcenter/... ./internal/service/notification/... ./internal/service/encryption/... ./internal/service/logforward/... ./internal/service/member/... ./internal/service/tenant/...` |
@@ -924,13 +924,13 @@ git diff --check
 | --- | --- |
 | `go build ./...`、`go vet ./...` | 通过 |
 | `VOGO_RUN_DB_TESTS=0 go test ./...` | 通过 |
-| 连库 `go test -p=1`，除 `internal/integration` 外的全部 127 个包 | 通过 |
+| 连库 `go test -p=1`，除 `internal/test/integration` 外的全部 127 个包 | 通过 |
 | 权限回归那组测试（`TestManagedAPI*`、`TestRoleWorkspace*`、`TestConfigClientEnforcesFresh*`、`TestTriggerRechecksRole*`、`TestOpenAPIRoleRevocation*`、`TestFieldWritePreserves*`、`TestFieldExportRevocation*`） | 19 个全部执行并通过 |
 | 身份源容量演练 `TestIdentityDispatcherCapacityPostgres`（`VOGO_RUN_CAPACITY_TESTS=1`） | 通过，113 秒 |
 | `go run ./hack/tools/gen-api-contract` 后 `docs/generated`、`internal/router/admin-openapi.json` | 无变化 |
 | `git diff --check` | 通过 |
 
-没跑的：`internal/integration`（它会重置数据库的 schema 和角色，本地 PostgreSQL 是多个会话共用的，留给 CI）；前端（这次没改前端）；浏览器验证（接口、路由、权限码都没变）。
+没跑的：`internal/test/integration`（它会重置数据库的 schema 和角色，本地 PostgreSQL 是多个会话共用的，留给 CI）；前端（这次没改前端）；浏览器验证（接口、路由、权限码都没变）。
 
 ## 附录 A：要改成导出名的符号
 

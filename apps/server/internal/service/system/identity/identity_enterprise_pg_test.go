@@ -19,7 +19,7 @@ import (
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )

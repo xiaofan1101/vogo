@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // scriptChainFixture 是受信执行环境里的一条依赖链：HTTP 父任务 → 脚本子任务，以及同一父任务下的一个 HTTP 子任务。

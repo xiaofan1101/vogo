@@ -10,7 +10,7 @@ import (
 
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 编码重复时提示具体原因，不能撞唯一索引后返回系统内部错误。

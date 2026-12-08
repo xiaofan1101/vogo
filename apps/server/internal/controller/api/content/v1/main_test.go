@@ -3,7 +3,7 @@ package v1
 import (
 	"testing"
 
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }

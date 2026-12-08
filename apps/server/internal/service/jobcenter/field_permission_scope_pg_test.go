@@ -13,7 +13,7 @@ import (
 	"vogo/internal/consts"
 	jobmodel "vogo/internal/model/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 未归属部门的任务只有全部数据范围的用户能看到和修改，告警规则跟随所属任务的范围。字段守卫对范围外的任务和

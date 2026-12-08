@@ -15,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {

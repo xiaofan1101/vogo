@@ -52,7 +52,7 @@ apps/server/
 | 4 | **`hack` 根目录混放**：两个 `//go:build ignore` 的 go 程序和 python 脚本、json 和子目录工具放在一起 | 小问题；每个工具一个子目录更好找 |
 | 5 | **`model` 平铺 465 个类型**：靠文件名前缀区分模块，只有 3 个模块有子包 | GoFrame 模板本身就是平铺；HotGo 按区域拆成约 7 个包（不是每个模块一个）。属于可选优化，见第五节 |
 
-已经合理、不建议动的：`api`、`controller`、`service` 按模块一一对应；`dao`、`do`、`entity` 由工具生成；`base`、`env`、`infra`、`security` 四组公共能力（和 HotGo 的 `library` 作用相同，分得更细）；`utility` 只放通用工具；`integration`、`testutil` 测试支持；`consts`、`packed`、`middleware`。
+已经合理、不建议动的：`api`、`controller`、`service` 按模块一一对应；`dao`、`do`、`entity` 由工具生成；`base`、`env`、`infra`、`security` 四组公共能力（和 HotGo 的 `library` 作用相同，分得更细）；`utility` 只放通用工具；`integration`、`testutil` 测试支持（后来合并为 `internal/test`）；`consts`、`packed`、`middleware`。
 
 ## 四、目标结构
 
@@ -73,7 +73,7 @@ apps/server/
 │   ├── model/              Input/Output；do、entity 生成（是否按模块拆见第五节）
 │   ├── consts/  packed/
 │   ├── base/  env/  infra/  security/   项目公共能力（不变）
-│   ├── integration/  testutil/          测试支持（不变）
+│   ├── test/                       测试支持：辅助包和集成测试（2026-12-08 由 testutil、integration 合并而来）
 ├── manifest/
 │   ├── config/             只放仓库里的开发配置
 │   └── sql/                初始化 SQL

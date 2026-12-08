@@ -21,7 +21,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

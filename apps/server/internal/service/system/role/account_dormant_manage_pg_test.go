@@ -10,7 +10,7 @@ import (
 
 	systemaccess "vogo/internal/service/system/access"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // dormantManageFixture 操作人看不到姓名。上级直接授给账号的角色：wide 没写字段规则（姓名默认可编辑），within 隐藏姓名，

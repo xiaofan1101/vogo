@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 // 设置部门负责人与删除该用户同时提交时，两边都锁住用户行，后到的一方能看到先提交的结果。

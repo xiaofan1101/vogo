@@ -23,7 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/testutil/processcheck"
+	"vogo/internal/test/processcheck"
 	"vogo/utility/snowflake"
 )
 

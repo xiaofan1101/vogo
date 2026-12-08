@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemorg "vogo/internal/service/system/org"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

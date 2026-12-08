@@ -10,7 +10,7 @@ import (
 
 	jobmodel "vogo/internal/model/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 修复前部门范围条件是 (dept_id = 0 OR dept_id IN(...))：任何部门范围的用户都能列出、

@@ -10,7 +10,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

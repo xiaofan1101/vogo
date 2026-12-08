@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemorg "vogo/internal/service/system/org"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 初始化 SQL 写入的每个内置菜单（含批量生成的回收站按钮）的标题都存 menu.seed.<菜单名>、备注也存编码，并登记了中英文；

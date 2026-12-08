@@ -27,7 +27,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {

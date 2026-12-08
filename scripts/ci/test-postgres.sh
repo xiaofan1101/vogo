@@ -40,12 +40,12 @@ cd "$REPO_ROOT/apps/server"
 export VOGO_RUN_DB_TESTS=1
 # Initialization tests recreate schemas. Finish them before any other package
 # uses the database; do not let `go test ./...` choose the package order.
-VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test -p=1 ./internal/integration -count=1
+VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test -p=1 ./internal/test/integration -count=1
 
 packages=()
 package_list="$(go list ./...)"
 while IFS= read -r package; do
-  [[ "$package" == "vogo/internal/integration" ]] || packages+=("$package")
+  [[ "$package" == "vogo/internal/test/integration" ]] || packages+=("$package")
 done <<< "$package_list"
 [[ ${#packages[@]} -gt 0 ]] || { echo 'No server packages discovered.' >&2; exit 1; }
 VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=1 \

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"vogo/internal/model"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestFilterPortalSiteBlocks(t *testing.T) {

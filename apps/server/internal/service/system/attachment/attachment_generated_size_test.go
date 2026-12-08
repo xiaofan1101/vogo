@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"vogo/internal/base/inputerror"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 系统生成的文件（例如导出）和迁移中的文件不受租户「上传大小上限」限制，否则租户调小上限后导出会失败。

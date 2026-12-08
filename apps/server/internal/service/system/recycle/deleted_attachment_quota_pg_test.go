@@ -13,7 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

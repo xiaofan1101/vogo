@@ -16,7 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func TestBuildExecutionResultStaysWithinTotalBudget(t *testing.T) {

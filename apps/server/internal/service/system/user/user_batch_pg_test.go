@@ -16,8 +16,8 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 

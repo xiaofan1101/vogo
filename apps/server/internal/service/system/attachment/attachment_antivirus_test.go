@@ -24,8 +24,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/antivirus"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/uploadtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/uploadtest"
 	"vogo/utility/snowflake"
 )
 

@@ -21,8 +21,8 @@ import (
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
 	recycleservice "vogo/internal/service/system/recycle"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

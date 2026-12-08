@@ -8,7 +8,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 过期和宽限期的租户仍能只读登录，登录页必须能识别它们；停用的租户不能。

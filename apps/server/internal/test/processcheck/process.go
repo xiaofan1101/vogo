@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 const EnabledEnv = "VOGO_RUN_PROCESS_TESTS"

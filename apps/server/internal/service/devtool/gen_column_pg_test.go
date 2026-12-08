@@ -11,7 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 状态字段默认绑定的字典必须是平台内置字典，否则生成的下拉框和状态标签都是空的。

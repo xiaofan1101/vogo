@@ -14,7 +14,7 @@ import (
 	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // commercePaidOrderFixture 建一个套餐和一张已支付订单，返回上下文、租户、套餐和订单 ID。

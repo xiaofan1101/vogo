@@ -18,8 +18,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

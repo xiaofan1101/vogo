@@ -9,7 +9,7 @@ import (
 
 	"vogo/internal/consts"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 修复前一个父任务能挂的子任务数没有上限：父任务每结束一次都要对每个子任务做一整套触发前查询。

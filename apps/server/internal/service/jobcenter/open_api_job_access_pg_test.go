@@ -18,7 +18,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

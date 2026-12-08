@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"vogo/internal/base/relations"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestTenantRetentionDeleteSQLIsBoundedAndTenantScoped(t *testing.T) {

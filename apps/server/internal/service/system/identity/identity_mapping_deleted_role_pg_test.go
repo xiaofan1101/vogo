@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 角色映射指向的角色被删除后，修改身份源的其他设置仍能保存；只有这次新增的映射需要校验角色。

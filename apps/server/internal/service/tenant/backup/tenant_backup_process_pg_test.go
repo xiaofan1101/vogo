@@ -13,7 +13,7 @@ import (
 	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/env/datadir"
-	"vogo/internal/testutil/processcheck"
+	"vogo/internal/test/processcheck"
 )
 
 func TestTenantBackupProcessKillAfterFileBeforeCommitPostgres(t *testing.T) {

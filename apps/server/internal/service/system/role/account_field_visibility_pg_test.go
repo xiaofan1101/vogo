@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // hideActorUsername 让操作人唯一的角色隐藏账号的用户名字段。

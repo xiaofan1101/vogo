@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 后台登录 IP 白名单：保存时名单必须包含自己当前的 IP；名单外的 IP 在核对密码之前就被拒绝（不能用来试密码），

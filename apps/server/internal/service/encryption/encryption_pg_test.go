@@ -15,7 +15,7 @@ import (
 	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
 	"vogo/internal/security/envelope"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

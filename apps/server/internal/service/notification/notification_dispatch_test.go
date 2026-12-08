@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 // 外部渠道的投递按租户调度：一个租户把网关配成不响应的地址，只占住它自己的名额，其他租户照常投递；

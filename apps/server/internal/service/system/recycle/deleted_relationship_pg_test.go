@@ -11,7 +11,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

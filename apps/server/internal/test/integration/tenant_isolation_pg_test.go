@@ -548,7 +548,7 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 	`)
 
 	for _, filename := range []string{"public.sql", "shared.sql"} {
-		initPath := filepath.Join("..", "..", "manifest", "sql", filename)
+		initPath := filepath.Join("..", "..", "..", "manifest", "sql", filename)
 		content, err := os.ReadFile(initPath)
 		if err != nil {
 			t.Fatalf("read init sql %s failed: %v", filename, err)

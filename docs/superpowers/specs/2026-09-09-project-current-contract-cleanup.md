@@ -27,7 +27,7 @@ Server、Agent、会员站点、各后台应用、共享组件、开发脚本、
 
 - 使用另外创建的空 PostgreSQL 数据库执行 `public.sql`、`shared.sql`，初始化成功；未清理或重建现有业务库。
 - Server：启用数据库测试执行 `go test ./... -p=1 -count=1 -timeout=300s`，通过。
-- CI PostgreSQL 集成：在另一专用测试库启用 `VOGO_PG_INTEGRATION_RESET=1`，执行 CI 所列 `internal/integration`、`service`、`agentmanager`、`jobcenter`、`configcenter` 包，通过；覆盖共享/独立租户隔离、受限数据库角色和当前初始化结构。
+- CI PostgreSQL 集成：在另一专用测试库启用 `VOGO_PG_INTEGRATION_RESET=1`，执行 CI 所列 `internal/test/integration`、`service`、`agentmanager`、`jobcenter`、`configcenter` 包，通过；覆盖共享/独立租户隔离、受限数据库角色和当前初始化结构。
 - Agent：`go test -race ./bundle/... ./client/... ./task/...`、`go vet`、`go build`，通过。
 - 前端：`pnpm test:unit`，132 个文件、775 项测试通过；`pnpm check:type`，8 个应用通过。
 - 构建：本轮调整的 8 个共享构建包执行 `stub`，全部通过。

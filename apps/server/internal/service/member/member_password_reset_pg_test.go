@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
 	"vogo/internal/service/passwordreset"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

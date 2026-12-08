@@ -17,7 +17,7 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemidentity "vogo/internal/service/system/identity"
 	systemrole "vogo/internal/service/system/role"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

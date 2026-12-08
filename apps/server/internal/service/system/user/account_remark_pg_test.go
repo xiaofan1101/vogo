@@ -11,7 +11,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 备注列是 text，接口限 500 字，但 CSV 导入直接调用服务层写库：导入超长备注后，编辑表单原样提交备注就会被接口拒绝，

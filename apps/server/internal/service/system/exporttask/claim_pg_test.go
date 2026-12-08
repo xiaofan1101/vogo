@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestEmptyBackgroundClaimsPostgres(t *testing.T) {

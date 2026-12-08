@@ -13,7 +13,7 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 func TestCommerceOrderNoIsDeterministicAndTenantAware(t *testing.T) {

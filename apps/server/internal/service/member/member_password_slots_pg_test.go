@@ -16,8 +16,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

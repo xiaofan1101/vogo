@@ -27,7 +27,7 @@ import (
 	forward "vogo/internal/infra/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

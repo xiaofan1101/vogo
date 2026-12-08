@@ -11,7 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 收件箱推送是长连接，心跳时按鉴权中间件的规则复核：退出登录或被踢下线、会话版本变化、账号停用后都要断开。

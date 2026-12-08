@@ -10,7 +10,7 @@ import (
 	"vogo/internal/base/i18n"
 	"vogo/internal/base/tenancy"
 	"vogo/internal/model"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 const tenantLogo = "https://tenant.example.com/logo.png"

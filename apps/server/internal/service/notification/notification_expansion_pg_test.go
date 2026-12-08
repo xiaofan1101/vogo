@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {

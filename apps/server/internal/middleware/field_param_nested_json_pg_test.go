@@ -20,7 +20,7 @@ import (
 	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/consts"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 const noticeEditRouteKey = "POST /admin/notice/edit"

@@ -22,7 +22,7 @@ import (
 	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }

@@ -11,7 +11,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 发布会员通知单独要求 member:notice:publish；只有新增或编辑权限的账号保存时不能直接发布或撤回。

@@ -18,7 +18,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func commerceRefundFixture(t *testing.T) (context.Context, model.CommerceRefundCreateInput) {

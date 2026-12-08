@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationinbox "vogo/internal/service/notification/inbox"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 系统提醒和任务告警与公告存在同一张表：公告管理只能查看和操作公告，系统消息只由收件人在自己的收件箱处理。

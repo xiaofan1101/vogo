@@ -26,7 +26,7 @@ import (
 	smsservice "vogo/internal/service/sms"
 	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

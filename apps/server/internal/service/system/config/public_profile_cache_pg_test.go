@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 登录页的请求在保存前读到旧值、在保存清缓存之后才写入缓存时，旧值不能被之后的请求读到。

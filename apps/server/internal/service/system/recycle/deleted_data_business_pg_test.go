@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
 	systemdict "vogo/internal/service/system/dict"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

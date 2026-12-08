@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 公告的接收人、短信变量随每次编辑和列表反复读写，必须有上限；超限时在写库前直接拒绝。

@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/testutil/uploadtest"
+	"vogo/internal/test/uploadtest"
 )
 
 // 头像只收 JPG、PNG、WEBP 图片：按扩展名确定格式，再核对文件内容，不能把其他文件改个扩展名当头像。

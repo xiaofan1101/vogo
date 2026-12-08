@@ -9,7 +9,7 @@ import (
 
 	"vogo/internal/consts"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

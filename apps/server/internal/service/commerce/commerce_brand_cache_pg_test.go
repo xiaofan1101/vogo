@@ -16,7 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 订单支付会给租户换套餐；新套餐允许自定义品牌时，租户的品牌立即生效，不等缓存过期。

@@ -11,7 +11,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 启用（发布并投递）通知公告单独要求 system:notice:status；只有新增或编辑权限的账号保存时不能直接启用或停用。

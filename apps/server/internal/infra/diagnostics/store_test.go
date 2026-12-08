@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"vogo/internal/base/i18n"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }

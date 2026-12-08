@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

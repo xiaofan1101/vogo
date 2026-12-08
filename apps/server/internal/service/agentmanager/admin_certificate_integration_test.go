@@ -14,7 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestCertificateAuthorityReferenceGuardQueriesEnabledReferences(t *testing.T) {

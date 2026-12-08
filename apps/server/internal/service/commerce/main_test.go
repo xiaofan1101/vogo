@@ -3,7 +3,7 @@ package commerce
 import (
 	"testing"
 
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }

@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 发布文档单独要求 cms:doc:publish；只有新增或编辑权限的账号不能借保存接口直接发布、下线文档，只能保存草稿和改内容。

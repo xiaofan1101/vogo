@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // runningAttemptTx 触发一个允许重试 1 次的任务，并把它的尝试置为由 agentID 持有、正在运行，返回尝试。

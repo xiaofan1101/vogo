@@ -10,7 +10,7 @@ import (
 	"vogo/internal/model"
 	systemdict "vogo/internal/service/system/dict"
 	systemorg "vogo/internal/service/system/org"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 列表在请求事务之外准备筛选条件时，按创建人、更新人姓名以及关联表筛选同样可用。

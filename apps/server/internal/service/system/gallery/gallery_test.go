@@ -6,8 +6,8 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/testutil/sourcecheck"
-	"vogo/internal/testutil/uploadtest"
+	"vogo/internal/test/sourcecheck"
+	"vogo/internal/test/uploadtest"
 )
 
 var (

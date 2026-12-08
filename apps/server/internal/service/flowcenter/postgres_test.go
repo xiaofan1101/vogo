@@ -21,7 +21,7 @@ import (
 	"vogo/internal/model/do"
 	fm "vogo/internal/model/flowcenter"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

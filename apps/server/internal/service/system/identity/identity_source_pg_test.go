@@ -22,7 +22,7 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

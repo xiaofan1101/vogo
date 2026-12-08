@@ -11,7 +11,7 @@ import (
 	"vogo/internal/base/listfilter"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // Execute every catalog field against PostgreSQL, including expressions and

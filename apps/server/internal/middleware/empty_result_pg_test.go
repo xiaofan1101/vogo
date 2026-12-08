@@ -18,7 +18,7 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

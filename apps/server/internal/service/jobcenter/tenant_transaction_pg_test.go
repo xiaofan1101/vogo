@@ -9,7 +9,7 @@ import (
 
 	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 // 修复前任务中心自开的租户事务不设置语句超时，HTTP 请求里的慢语句会一直占住连接和行锁。

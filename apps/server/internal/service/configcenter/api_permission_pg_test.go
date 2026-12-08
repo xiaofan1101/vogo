@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

@@ -12,8 +12,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
 	systemauth "vogo/internal/service/system/auth"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 )
 
 const (

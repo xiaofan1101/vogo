@@ -28,8 +28,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/antivirus"
-	"vogo/internal/testutil/pgtest"
-	"vogo/internal/testutil/uploadtest"
+	"vogo/internal/test/pgtest"
+	"vogo/internal/test/uploadtest"
 	"vogo/utility/snowflake"
 )
 

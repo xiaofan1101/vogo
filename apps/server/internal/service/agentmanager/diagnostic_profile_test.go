@@ -16,7 +16,7 @@ import (
 
 	"vogo/internal/infra/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

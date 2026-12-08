@@ -15,7 +15,7 @@ import (
 
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }

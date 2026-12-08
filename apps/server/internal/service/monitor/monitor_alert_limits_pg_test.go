@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

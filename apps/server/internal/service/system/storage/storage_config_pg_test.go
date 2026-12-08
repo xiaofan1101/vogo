@@ -17,8 +17,8 @@ import (
 	"vogo/internal/env/datadir"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/sourcecheck"
 )
 
 // newUploadTestDir 在数据目录的 upload/ 下建一个空子目录，返回本地存储配置里要填的相对路径和它的绝对路径。

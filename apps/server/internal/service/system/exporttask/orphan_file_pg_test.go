@@ -17,7 +17,7 @@ import (
 	"vogo/internal/base/tenancy"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemmaintenance "vogo/internal/service/system/maintenance"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

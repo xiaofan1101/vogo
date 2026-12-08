@@ -19,7 +19,7 @@ import (
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/alertmail"
 	recycleservice "vogo/internal/service/system/recycle"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
 

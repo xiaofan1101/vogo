@@ -23,7 +23,7 @@ import (
 	"vogo/internal/service/passwordreset"
 	systemauth "vogo/internal/service/system/auth"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 

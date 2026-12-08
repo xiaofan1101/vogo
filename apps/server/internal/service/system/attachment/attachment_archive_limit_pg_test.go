@@ -12,7 +12,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 func discardArchive(int64, time.Time) (io.Writer, error) { return io.Discard, nil }

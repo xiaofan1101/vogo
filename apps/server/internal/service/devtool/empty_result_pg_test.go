@@ -12,7 +12,7 @@ import (
 	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestGeneratedMenuLookupFirstAndRepeatPostgres(t *testing.T) {

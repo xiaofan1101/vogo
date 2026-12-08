@@ -29,7 +29,7 @@
 ## 验证结果
 
 - `go test ./...`：通过，56 个有测试的包。
-- 使用本轮临时 PostgreSQL 容器、专用库执行 `VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/base/pgmodel ./internal/middleware ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter ./internal/service/flowcenter -count=1`：8 个包通过；数据库重置仅作用于本轮创建的临时测试库。
+- 使用本轮临时 PostgreSQL 容器、专用库执行 `VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/test/integration ./internal/base/pgmodel ./internal/middleware ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter ./internal/service/flowcenter -count=1`：8 个包通过；数据库重置仅作用于本轮创建的临时测试库。
 - Cron、备份专项另以 `vogo_app` 执行，校验真实 RLS；多实例行为使用独立并发领取者测试。
 - `go test -race -p=1`：`internal/base/pgmodel`、`internal/middleware`、`internal/service` 的本轮关键用例通过，包含真实 PostgreSQL 并发领取、租约失效、事务边界及退款状态回归。
 - `pnpm -F @vben/web-antd-vogo run typecheck`：通过。

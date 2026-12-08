@@ -19,7 +19,7 @@ import (
 	"vogo/internal/base/bizctx"
 	"vogo/internal/base/operlog"
 	"vogo/internal/base/tenancy"
-	"vogo/internal/testutil/pgtest"
+	"vogo/internal/test/pgtest"
 )
 
 func TestOperationAuditFinalOutcomePostgres(t *testing.T) {

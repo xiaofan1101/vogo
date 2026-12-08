@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/testutil/sourcecheck"
+	"vogo/internal/test/sourcecheck"
 )
 
 // 对象存储的请求只能走受出站地址策略保护的客户端：SDK 客户端只在 OpenObjectStoreWith 里建立，取的是

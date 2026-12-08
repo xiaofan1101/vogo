@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/test/bizfixture"
 )
 
 // 会员成功登录后与后台账号相同：第一次和同设备同地点不提醒；换设备、换地点各给会员发一条系统安全提醒；登录日志记下地点。

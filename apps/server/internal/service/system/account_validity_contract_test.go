@@ -11,7 +11,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	userSource := readAccountValiditySource(t, "user/user.go")
 	onlineSource := readAccountValiditySource(t, "session/online.go")
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
-	cmdSource := readAccountValiditySource(t, "../../router/routes.go")
+	cmdSource := readAccountValiditySource(t, "../../router/admin/admin.go")
 
 	if !strings.Contains(authSource, "AccountEffectiveStatusAt(") {
 		t.Fatal("login must enforce account validity")

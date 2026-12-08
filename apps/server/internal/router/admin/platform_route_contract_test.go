@@ -1,4 +1,4 @@
-package router
+package admin
 
 import (
 	"regexp"
@@ -44,7 +44,7 @@ func routeGroupBinding(t *testing.T, source, prefix, handler string) string {
 }
 
 func TestPlatformOnlySystemRoutes(t *testing.T) {
-	raw, err := readRouterSource()
+	raw, err := readAdminSource()
 	if err != nil {
 		t.Fatal(err)
 	}

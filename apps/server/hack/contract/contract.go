@@ -99,7 +99,7 @@ func Generate(serverRoot string) (Spec, error) {
 			controllerMethods[name] = method
 		}
 	}
-	bindings, err := parseRouteBindings(filepath.Join(serverRoot, "internal", "router", "routes.go"))
+	bindings, err := parseRouteBindings(filepath.Join(serverRoot, "internal", "router"))
 	if err != nil {
 		return Spec{}, err
 	}
@@ -720,14 +720,19 @@ func goFiles(dir string) ([]string, error) {
 	return files, nil
 }
 
-func parseRouteBindings(file string) ([]routeBinding, error) {
+// parseRouteBindings 从 internal/router 展开后的路由源码里取出每个 group.Bind 及其所在分组的前缀。
+func parseRouteBindings(routerDir string) ([]routeBinding, error) {
+	lines, err := expandRouterSource(routerDir)
+	if err != nil {
+		return nil, err
+	}
 	var bindings []routeBinding
 	var groups []struct {
 		depth  int
 		prefix string
 	}
 	depth := 0
-	err := scanLines(file, func(line string) {
+	for _, line := range lines {
 		lineDepth := depth + strings.Count(line, "{") - strings.Count(line, "}")
 		trimmed := strings.TrimSpace(line)
 		if match := groupPattern.FindStringSubmatch(trimmed); len(match) == 2 {
@@ -748,9 +753,6 @@ func parseRouteBindings(file string) ([]routeBinding, error) {
 		for len(groups) > 0 && groups[len(groups)-1].depth > depth {
 			groups = groups[:len(groups)-1]
 		}
-	})
-	if err != nil {
-		return nil, err
 	}
 	return bindings, nil
 }

@@ -147,7 +147,7 @@ func TestGenerateAssignsUniqueOperationIDs(t *testing.T) {
 func TestGenerateExportsEveryStaticControllerBinding(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		root := projectRoot(t)
-		bindings, err := parseRouteBindings(filepath.Join(root, "internal", "router", "routes.go"))
+		bindings, err := parseRouteBindings(filepath.Join(root, "internal", "router"))
 		t.AssertNil(err)
 		spec, err := Generate(root)
 		t.AssertNil(err)

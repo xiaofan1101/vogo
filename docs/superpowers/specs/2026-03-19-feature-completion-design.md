@@ -255,4 +255,4 @@ VALUES
 
 ### 路由
 
-在 `internal/router/routes.go` 中添加 `/admin/dashboard` 路由组，在已认证的路由组内。
+在 `internal/router/admin/dashboard.go` 中添加 `/admin/dashboard` 路由组，在已认证的路由组内。

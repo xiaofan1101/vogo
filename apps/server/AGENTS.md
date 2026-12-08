@@ -4,7 +4,7 @@
 
 ## 分层与生成代码
 
-- 分层为 `api -> controller -> service -> dao`，禁止新增或恢复 `internal/logic`。`internal/cmd` 放命令定义和启动编排（启动检查、节点号租约、按顺序启动后台任务）；路由和全局中间件注册放 `internal/router`。两者单向依赖 `cmd → router`，其他包不引用它们，结构测试检查。
+- 分层为 `api -> controller -> service -> dao`，禁止新增或恢复 `internal/logic`。`internal/cmd` 放命令定义和启动编排（启动检查、节点号租约、按顺序启动后台任务）；路由和全局中间件注册放 `internal/router`：`routes.go` 只放全局中间件和入口，`/api/v1` 下的公开接口放子包 `internal/router/api`，后台接口放子包 `internal/router/admin`：认证与中间件链在 `admin.go`，各模块的路由放与 `controller/admin/<模块>` 同名的文件，新模块新建文件并在 `Bind` 里调用。单向依赖 `cmd → router → router/api、router/admin`，其他包不引用它们，结构测试检查。
 - `api` 只定义对外 `Req/Res`、`g.Meta`、参数校验和接口说明。后台管理接口放 `api/admin/<module>`，不用 `v1/v2`；开放接口放 `api/api/<module>/v1`、`v2` 等版本目录。
 - `controller/admin/<module>`、`service/<module>` 与 `api/admin/<module>` 一一对应；开放 API 也按其模块及版本对应拆分。
 - `service/system` 按子域分成子包（清单见 [服务包边界](../../docs/server-service-boundaries.md)），子包间只能按层单向依赖；根目录只放跨子包的契约测试和集成测试。新功能放进对应子包，找不到合适的子包时先提出新建子包，不放根目录。

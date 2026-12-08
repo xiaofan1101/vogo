@@ -190,3 +190,19 @@ apps/server/
 `internal` 根目录现为：`cmd`、`consts`、`controller`、`dao`、`library`、`middleware`、`model`、`packed`、`router`、`service`、`test`。
 
 已知弱点：39 个包平铺后，从目录上看不出哪些属于安全能力、哪些是业务公共约定。
+
+### 9.4 router 按区域和模块拆分（2026-12-08）
+
+用户要求像 hotgo 那样拆 `routes.go`（742 行），需要改的生成器一起改，避免文件越来越大；拆完又要求后台模块文件放进子目录，公开接口同样处理，子目录名用 `admin`、`api`。结果：
+
+| 位置 | 内容 |
+| --- | --- |
+| `router/routes.go` | `Bind`：全局中间件、接口文档，`/api/v1` 分组里调用 `api.Bind`、`admin.Bind` |
+| `router/server.go`、`frontend.go`、`site_files.go`、`openapi.go` | 组装 HTTP 服务：建服务、前端页面回退、robots 与 sitemap、接口文档页（不是按业务模块的路由组，留在根目录） |
+| `router/api/api.go` | `/api/v1` 下不需要后台登录的接口 |
+| `router/admin/admin.go` | `/api/v1/admin`：未登录的认证接口、登录后的中间件链，按模块调用各模块的路由函数，以及代码生成器登记的模块 |
+| `router/admin/<模块>.go` | 各模块的后台路由，与 `controller/admin/<模块>` 同名（13 个：system、monitor、platform、member 等）；平台控制面 `/admin/platform` 单独一个文件 |
+
+子目录在 Go 里是独立的包；结构测试把 `router/api`、`router/admin` 加进启动链路，只能由 `router` 调用（`cmd → router → router/api、router/admin`）。只测后台路由的契约测试（后台中间件顺序、未登录路由的限流登记、退出登录的位置、平台专属路由）随代码挪进 `router/admin`。
+
+`hack/contract` 原来只读 `routes.go`、按行的嵌套层级推算前缀；现在读整个 `internal/router`（含子包），把单独一行的 `Xxx(group)` 或 `pkg.Xxx(group)` 调用按包原地展开后再推算，定义了却没调用的路由函数直接报错。拆分前后用 GoFrame 实际注册的路由表（535 条，含处理函数和中间件）逐行比对一致，接口契约、OpenAPI、权限矩阵三个生成文件不变。顺带删掉了一个空的 `/system` 分组。

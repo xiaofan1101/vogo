@@ -758,7 +758,7 @@ go run ./hack/permission-regression test ./internal/service/system/... ./interna
 ```
 
 ```bash
-go run ./hack/gen_api_contract.go && git diff --exit-code -- ../../docs/generated internal/router/admin-openapi.json
+go run ./hack/tools/gen-api-contract && git diff --exit-code -- ../../docs/generated internal/router/admin-openapi.json
 ```
 
 ```bash
@@ -927,7 +927,7 @@ git diff --check
 | 连库 `go test -p=1`，除 `internal/integration` 外的全部 127 个包 | 通过 |
 | 权限回归那组测试（`TestManagedAPI*`、`TestRoleWorkspace*`、`TestConfigClientEnforcesFresh*`、`TestTriggerRechecksRole*`、`TestOpenAPIRoleRevocation*`、`TestFieldWritePreserves*`、`TestFieldExportRevocation*`） | 19 个全部执行并通过 |
 | 身份源容量演练 `TestIdentityDispatcherCapacityPostgres`（`VOGO_RUN_CAPACITY_TESTS=1`） | 通过，113 秒 |
-| `go run ./hack/gen_api_contract.go` 后 `docs/generated`、`internal/router/admin-openapi.json` | 无变化 |
+| `go run ./hack/tools/gen-api-contract` 后 `docs/generated`、`internal/router/admin-openapi.json` | 无变化 |
 | `git diff --check` | 通过 |
 
 没跑的：`internal/integration`（它会重置数据库的 schema 和角色，本地 PostgreSQL 是多个会话共用的，留给 CI）；前端（这次没改前端）；浏览器验证（接口、路由、权限码都没变）。

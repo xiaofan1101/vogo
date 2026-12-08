@@ -50,7 +50,7 @@
 - 真实 PostgreSQL 8 项事务回滚回归通过：旧字段配置读取及规范保存、四类权限原子保存和过期版本、API 跨租户 / 有效期 / 撤销、只读字段和 HTTP DTO 绑定、只读配额、导出撤权、配置客户端权限及凭证范围、任务触发前重新验证旧认证身份。
 - `pnpm -F @vben/web-antd-vogo run typecheck` 通过。
 - `pnpm exec vitest run --dom --maxWorkers=2` 指定 `permission-draft.test.ts`、`field-permission-matrix.test.ts`、`system-role.test.ts`、`role-validity.test.ts`，4 个文件 11 个测试通过；上一轮完整前端回归的 48 个文件、185 个测试结果见接入记录。
-- `python3 apps/server/hack/field_catalog.py --check`、`pnpm build:antd-vogo`、嵌入前端的 Server 构建通过。启动后 `/admin/`、`/api/v1/health` 均为 200，并再次从已登录浏览器检查新目录。
+- `python3 apps/server/hack/tools/field-catalog/field_catalog.py --check`、`pnpm build:antd-vogo`、嵌入前端的 Server 构建通过。启动后 `/admin/`、`/api/v1/health` 均为 200，并再次从已登录浏览器检查新目录。
 - `git diff --check` 通过。没有提交代码。
 
 PostgreSQL 测试使用项目现有回滚夹具，不执行 CI 清库流程。完整 CI 的专用数据库全套集成回归仍需在 CI 执行。未进行英文长文案的完整浏览器验收、多人真实并发编辑或真实第三方调用；并发冲突及外部入口权限边界已由自动化回归覆盖。

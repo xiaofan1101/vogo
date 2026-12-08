@@ -35,7 +35,7 @@
 - `pnpm -F @vben/web-antd-vogo run typecheck`：通过。
 - `pnpm exec vitest run --dom apps/web-antd-vogo/src`：67 文件、297 项通过。
 - 使用实际 Vue 页面和模拟 API 数据完成 1920×1080 浏览器检查：备份四种状态、退款五种状态、Cron 六种状态及未知结果提示正确；未知执行无重试入口，失败执行保留重试入口。没有浏览器运行错误；此项为界面验证，不代替真实后端联调。
-- OpenAPI 重新生成；`python3 apps/server/hack/field_catalog.py --check`：通过，当前目录为 76 资源、1,793 字段、127 表。
+- OpenAPI 重新生成；`python3 apps/server/hack/tools/field-catalog/field_catalog.py --check`：通过，当前目录为 76 资源、1,793 字段、127 表。
 - 当前 public/shared 初始化 SQL 在空临时库完整执行成功；相关四表由 `gf gen dao` 生成，已移除废弃独立 Cron 锁表及其生成文件。
 
 ## 环境与验收边界

@@ -32,7 +32,7 @@ Server、Agent、会员站点、各后台应用、共享组件、开发脚本、
 - 前端：`pnpm test:unit`，132 个文件、775 项测试通过；`pnpm check:type`，8 个应用通过。
 - 构建：本轮调整的 8 个共享构建包执行 `stub`，全部通过。
 - 脚本：`bash scripts/tests/vogo_test.sh`（含进程重启与失败保护）、`bash scripts/tests/generate_agent_pki_test.sh`，通过。
-- 字段目录：`python3 apps/server/hack/field_catalog.py --check`，通过（76 个资源、1766 个字段、292 条路由）。
+- 字段目录：`python3 apps/server/hack/tools/field-catalog/field_catalog.py --check`，通过（76 个资源、1766 个字段、292 条路由）。
 - 浏览器：独立 QA 后端和前端开发服务连接真实测试数据库，完成后台登录，检查客户端实例筛选/空状态、角色字段权限目录、API 权限空分组及会员验证码规则表单；没有保存角色授权或调用第三方登录应用。
 - 本轮没有运行生产发布打包或第三方供应商真实账号联调。开发环境仍有既有的重复组件注册、存储前缀和测试 mock 提示。
 

@@ -314,7 +314,7 @@
 
 - 已生成 `docs/generated/admin-permission-matrix.md`。
 - CI 已检查权限矩阵生成结果是否和仓库文件一致。
-- 已新增 `apps/server/hack/gen_api_contract.go`，从 GoFrame API 元数据、controller 绑定、路由分组和权限规则生成 `docs/generated/admin-api-contract.md` 与 `docs/generated/admin-openapi.json`。
+- 已新增 `apps/server/hack/tools/gen-api-contract/main.go`，从 GoFrame API 元数据、controller 绑定、路由分组和权限规则生成 `docs/generated/admin-api-contract.md` 与 `docs/generated/admin-openapi.json`。
 - 已新增接口契约测试，`go test ./...` 会检查生成文件是否和当前源码一致，并阻断 `missing` 权限进入契约。
 - 已新增前端按钮权限静态测试，覆盖套餐、租户、商业化和备份页面的关键写操作权限码。
 

@@ -7,7 +7,7 @@
 ## 已通过
 
 - 主应用类型检查；前端 51 个测试文件、197 个测试全部通过，涵盖动态分组、启停授权边界、旧授权撤销和列表布局契约。
-- 后端 `go test ./...`；字段权限目录 `python3 apps/server/hack/field_catalog.py --check`。
+- 后端 `go test ./...`；字段权限目录 `python3 apps/server/hack/tools/field-catalog/field_catalog.py --check`。
 - PostgreSQL 事务回滚回归：未注册拒绝、统一 Token、公开范围、跨租户引用、角色撤权、过期/停用/轮换、分组删除约束、失效范围下仍可停用、分组启用不能绕过公开发布权限、定位器失败原子回滚、定位关系巡检及租户状态失效。
 - 真实配置发布值读取验证 Token/公开模式和撤权；真实任务触发验证同请求幂等、轮换后旧身份拒绝。所有新增业务测试数据回滚，未向外部服务发送请求。
 - 前端生产构建、内嵌资源测试及 Server 构建通过。本地服务 `/api/v1/health` 返回 200，匿名配置 API 和未注册 `/api/v2/` 路由均返回 403。
@@ -19,7 +19,7 @@
 pnpm -F @vben/web-antd-vogo run typecheck
 pnpm exec vitest run apps/web-antd-vogo/src
 pnpm -F @vben/web-antd-vogo run build
-python3 apps/server/hack/field_catalog.py --check
+python3 apps/server/hack/tools/field-catalog/field_catalog.py --check
 cd apps/server
 go test ./...
 go run ./hack/permission-regression test ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v

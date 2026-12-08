@@ -122,7 +122,7 @@ jobs:
         run: go test ./internal/service/system/identity -run '^TestIdentityDispatcherCapacityPostgres$' -count=1 -v -timeout=8m
 
       - name: Check field permission contract
-        run: python3 apps/server/hack/field_catalog.py --check
+        run: python3 apps/server/hack/tools/field-catalog/field_catalog.py --check
 
   agent:
     name: Agent Tests
@@ -187,7 +187,7 @@ jobs:
       - name: Check generated permission matrix
         run: |
           cd apps/server
-          go run hack/gen_permission_matrix.go
+          go run ./hack/tools/gen-permission-matrix
           cd ../..
           pnpm exec oxfmt docs/generated/admin-permission-matrix.md
           git diff --exit-code docs/generated/admin-permission-matrix.md

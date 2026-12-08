@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[5]
 SERVER = ROOT / 'apps/server'
 SPEC = json.loads((ROOT / 'docs/generated/admin-openapi.json').read_text())
 SCHEMAS = SPEC['components']['schemas']
@@ -55,7 +55,7 @@ SENSITIVE = {'email','phone','realName','birthday','balance','points','address',
 def snake(s): return re.sub(r'(?<!^)(?=[A-Z])','_',s).lower()
 def camel(s): return re.sub(r'_([a-z])', lambda m:m[1].upper(),s)
 def english(s): return re.sub(r'(?<=[a-z0-9])(?=[A-Z])',' ',s).replace('_',' ').capitalize()
-LABELS=json.loads((SERVER/'hack/field-policy-labels.json').read_text())
+LABELS=json.loads((Path(__file__).resolve().parent/'field-policy-labels.json').read_text())
 TABLEINFO={}
 for filename in ['public.sql','shared.sql']:
  sql=(SERVER/'manifest/sql'/filename).read_text()
@@ -384,6 +384,6 @@ args=parser.parse_args()
 target=SERVER/'internal/base/fieldpolicy/catalog.json'
 if args.check:
  # Formatters may change whitespace; compare the complete contract structure.
- if not target.exists() or json.loads(target.read_text())!=result:raise SystemExit('Field contract is stale: run python3 apps/server/hack/field_catalog.py')
+ if not target.exists() or json.loads(target.read_text())!=result:raise SystemExit('Field contract is stale: run python3 apps/server/hack/tools/field-catalog/field_catalog.py')
 else:target.write_text(encoded)
 print(f'{len(RESOURCES)} resources; {sum(len(r["fields"]) for r in RESOURCES.values())} fields; {len(ROUTES)} routes; {len(EXCLUSIONS)} dedicated routes; {len(inventory)} tables')

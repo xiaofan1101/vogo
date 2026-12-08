@@ -64,7 +64,7 @@ HTTP 路由、Req/Res、JSON 字段、共享前端类型和权限码没有改变
 | 真实数据库 | 提供专用 PG/Redis 地址后执行 `VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh` 通过；包含初始化、RLS、角色安全断言和所有包的数据库用例 |
 | 并发检测 | `go test -race` 覆盖 `bizctx`、`pgmodel`、`sessioncache`、`tenancy`、会员、系统与回收站包，通过 |
 | CI 入口 | `bash scripts/tests/ci_postgres_test.sh` 通过，覆盖错误目标、缺失 Redis、初始化失败与执行顺序 |
-| 字段权限 | `python3 apps/server/hack/field_catalog.py --check` 通过：76 个资源、1794 个字段、292 条路由 |
+| 字段权限 | `python3 apps/server/hack/tools/field-catalog/field_catalog.py --check` 通过：76 个资源、1794 个字段、292 条路由 |
 | 前端与共享包 | Node 24.19 下执行标准 `pnpm test:unit`：153 个文件、887 个用例通过 |
 | 差异检查 | `git diff --check`、暂存区差异检查通过 |
 

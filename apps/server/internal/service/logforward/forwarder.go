@@ -11,16 +11,16 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	forward "vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -325,7 +325,7 @@ func loadPosition(ctx context.Context, tx gdb.TX, target entity.LogForwardTarget
 	var cursor entity.LogForwardCursor
 	err := dao.LogForwardCursor.Ctx(ctx).TX(tx).
 		Where(do.LogForwardCursor{TargetId: target.Id, TenantId: key.tenantID, LogType: string(key.logType)}).Scan(&cursor)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return cursorPosition{}, err
 	}
 	if cursor.LastTime != nil {

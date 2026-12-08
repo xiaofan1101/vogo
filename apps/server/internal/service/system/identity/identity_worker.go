@@ -10,14 +10,14 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/tenancy"
 )
 
 var identityStart sync.Once
@@ -87,7 +87,7 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			if (directory.Config{Kind: due.Kind}).DataOnly() {
 				interval = due.SyncInterval
 			}
-			if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: due.Id}).Data(do.AdminIdentitySource{NextSyncAt: gtime.New(time.Now().Add(time.Duration(interval) * time.Second))}).Update()); err != nil {
+			if err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: due.Id}).Data(do.AdminIdentitySource{NextSyncAt: gtime.New(time.Now().Add(time.Duration(interval) * time.Second))}).Update()); err != nil {
 				return err
 			}
 		}
@@ -105,7 +105,7 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "queued"}).Data(do.AdminIdentitySyncRun{Status: "running", LeaseUntil: gtime.New(time.Now().Add(identityLeaseDuration)), Summary: gjson.New(map[string]any{"queueDelayMs": identityQueueDelay(run.CreatedAt)})}).Update())
+		return pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "queued"}).Data(do.AdminIdentitySyncRun{Status: "running", LeaseUntil: gtime.New(time.Now().Add(identityLeaseDuration)), Summary: gjson.New(map[string]any{"queueDelayMs": identityQueueDelay(run.CreatedAt)})}).Update())
 	})
 	if err != nil || run.Id == 0 {
 		return err
@@ -137,7 +137,7 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{LastError: "identity.run_read_failed"}).Update(); err != nil {
 				return err
 			}
-			return dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "identity.run_read_failed", FinishedAt: gtime.Now()}).Update())
+			return pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "failed", ErrorMessage: "identity.run_read_failed", FinishedAt: gtime.Now()}).Update())
 		}
 		users, orgs, err := identityRowsTx(ctx, tx, source)
 		if err != nil {
@@ -159,11 +159,11 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			return err
 		}
 		for _, item := range items {
-			if err = dbmodel.RequireOne(dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Data(identitySyncItemData(tenant, run.Id, item)).Insert()); err != nil {
+			if err = pgmodel.RequireOne(dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Data(identitySyncItemData(tenant, run.Id, item)).Insert()); err != nil {
 				return err
 			}
 		}
-		return dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "ready", Snapshot: encrypted, Summary: gjson.New(map[string]any{"users": len(snap.Users), "departments": len(snap.Departments), "revoked": revoked, "activeBefore": active, "queueDelayMs": queueDelayMs}), FinishedAt: gtime.Now()}).Update())
+		return pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: run.Id, Status: "running"}).Where("lease_until>clock_timestamp()").Data(do.AdminIdentitySyncRun{Status: "ready", Snapshot: encrypted, Summary: gjson.New(map[string]any{"users": len(snap.Users), "departments": len(snap.Departments), "revoked": revoked, "activeBefore": active, "queueDelayMs": queueDelayMs}), FinishedAt: gtime.Now()}).Update())
 	})
 	if err != nil {
 		return err

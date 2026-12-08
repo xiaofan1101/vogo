@@ -10,7 +10,7 @@ package diagnostics
 import (
 	"time"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 )
 
 // ProfileType 是剖析类型。

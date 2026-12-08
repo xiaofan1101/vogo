@@ -9,22 +9,22 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -195,7 +195,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 func lockResetTargetTx(ctx context.Context, tx gdb.TX, tenantID string, userID int64) (tenantAdminCandidateRow, error) {
 	var target tenantAdminCandidateRow
 	if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, username, real_name, status, local_login_enabled, identity_source_id").
-		Where(do.AdminUser{TenantId: tenantID, Id: userID}).LockUpdate().Scan(&target); err != nil && !dbmodel.IsNoRows(err) {
+		Where(do.AdminUser{TenantId: tenantID, Id: userID}).LockUpdate().Scan(&target); err != nil && !pgmodel.IsNoRows(err) {
 		return target, err
 	}
 	if target.Id == 0 {

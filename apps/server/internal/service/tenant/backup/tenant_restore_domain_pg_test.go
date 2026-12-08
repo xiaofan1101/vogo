@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )

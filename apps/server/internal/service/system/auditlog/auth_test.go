@@ -7,7 +7,7 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 	"golang.org/x/crypto/bcrypt"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"

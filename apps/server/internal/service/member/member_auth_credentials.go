@@ -9,8 +9,8 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -36,7 +36,7 @@ func memberIssueOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	if err != nil {
 		return "", err
 	}
-	err = dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Data(do.TenantMemberOperationGrant{Id: snowflake.GenID(), TenantId: auth.TenantId, MemberId: auth.MemberId, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId), ProofHash: memberoauth.Hash(proof), Action: action, SourceKind: source, SourceId: sourceID, TargetHash: target, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
+	err = pgmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Data(do.TenantMemberOperationGrant{Id: snowflake.GenID(), TenantId: auth.TenantId, MemberId: auth.MemberId, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId), ProofHash: memberoauth.Hash(proof), Action: action, SourceKind: source, SourceId: sourceID, TargetHash: target, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
 	return proof, err
 }
 
@@ -51,7 +51,7 @@ func memberConsumeOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberP
 
 // memberMarkOperationConsumedTx 把已由 memberCheckOperationTx 核对并锁住的许可记为已使用。
 func memberMarkOperationConsumedTx(ctx context.Context, tx gdb.TX, tenant string, grantID int64) error {
-	return dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: tenant, Id: grantID}).WhereNull("consumed_at").Data(do.TenantMemberOperationGrant{ConsumedAt: gtime.Now()}).Update())
+	return pgmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: tenant, Id: grantID}).WhereNull("consumed_at").Data(do.TenantMemberOperationGrant{ConsumedAt: gtime.Now()}).Update())
 }
 
 // memberCheckOperationTx 锁住并核对一次性操作许可：属于当前会话、用途一致、未过期未消费，且再验证所用的方式仍然可用。不消费。
@@ -61,7 +61,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 		return grant, memberAuthError("member_auth.reauthentication_required")
 	}
 	err := dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: auth.TenantId, MemberId: auth.MemberId, ProofHash: memberoauth.Hash(proof), Action: action, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId)}).WhereNull("consumed_at").WhereGT("expires_at", gtime.Now()).Fields("id,source_kind,source_id,target_hash").LockUpdate().Scan(&grant)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return grant, err
 	}
 	if grant.Id == 0 {
@@ -77,7 +77,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 		}
 	} else if grant.SourceKind == "sms" {
 		var phone entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Id: grant.SourceId, Status: "active"}).Fields("id").LockUpdate().Scan(&phone); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Id: grant.SourceId, Status: "active"}).Fields("id").LockUpdate().Scan(&phone); err != nil && !pgmodel.IsNoRows(err) {
 			return grant, err
 		}
 		cfg, err := memberSMSConfigTx(ctx, tx, auth.TenantId)
@@ -89,7 +89,7 @@ func memberCheckOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 		}
 	} else if grant.SourceKind == "social" {
 		var identity entity.TenantMemberIdentity
-		if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Id: grant.SourceId, Status: "active"}).Fields("id,last_provider_id").LockUpdate().Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Id: grant.SourceId, Status: "active"}).Fields("id,last_provider_id").LockUpdate().Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return grant, err
 		}
 		if identity.Id == 0 {
@@ -137,7 +137,7 @@ func (s *sMemberAuth) Security(ctx context.Context, auth model.MemberPortalAuthe
 		}
 		out.HasLocalPassword = m.LocalLoginEnabled && m.Password != ""
 		var phone entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Status: "active"}).Fields("id,phone_masked").Scan(&phone); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: auth.TenantId, MemberId: auth.MemberId, Status: "active"}).Fields("id,phone_masked").Scan(&phone); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		out.PhoneID = phone.Id
@@ -260,7 +260,7 @@ type memberRevokePayload struct {
 }
 
 func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, identity entity.TenantMemberIdentity, p memberResolvedProvider, status string) error {
-	if err := dbmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Id: identity.Id, Status: "active"}).Data(do.TenantMemberIdentity{Status: status, SecurityVersion: identity.SecurityVersion + 1, CredentialCipher: ""}).Update()); err != nil {
+	if err := pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Id: identity.Id, Status: "active"}).Data(do.TenantMemberIdentity{Status: status, SecurityVersion: identity.SecurityVersion + 1, CredentialCipher: ""}).Update()); err != nil {
 		return err
 	}
 	if identity.Provider == "apple" {
@@ -269,7 +269,7 @@ func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, ident
 		generation := int64(1)
 		if identity.UpstreamGrantId > 0 {
 			var grant entity.PlatformMemberOauthGrant
-			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId, Status: "active"}).Fields("id,active_reference_count,generation,credential_cipher").LockUpdate().Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+			if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId, Status: "active"}).Fields("id,active_reference_count,generation,credential_cipher").LockUpdate().Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if grant.Id == 0 || grant.ActiveReferenceCount < 1 {
@@ -280,7 +280,7 @@ func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, ident
 			if remaining == 0 {
 				grantStatus = "revoking"
 			}
-			if err := dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id, Status: "active", ActiveReferenceCount: grant.ActiveReferenceCount}).Data(do.PlatformMemberOauthGrant{ActiveReferenceCount: remaining, Status: grantStatus}).Update()); err != nil {
+			if err := pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id, Status: "active", ActiveReferenceCount: grant.ActiveReferenceCount}).Data(do.PlatformMemberOauthGrant{ActiveReferenceCount: remaining, Status: grantStatus}).Update()); err != nil {
 				return err
 			}
 			if remaining > 0 {
@@ -304,7 +304,7 @@ func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, ident
 			if err != nil {
 				return err
 			}
-			if err = dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: id, TenantId: tenant, IdentityId: identity.Id, GrantId: identity.UpstreamGrantId, ProviderId: p.Row.Id, Generation: generation, IdempotencyKey: memberoauth.Hash(fmt.Sprintf("%s:%d:%d:%d", tenant, identity.Id, identity.SecurityVersion, generation)), CredentialCipher: cipher, Status: "pending"}).Insert()); err != nil {
+			if err = pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: id, TenantId: tenant, IdentityId: identity.Id, GrantId: identity.UpstreamGrantId, ProviderId: p.Row.Id, Generation: generation, IdempotencyKey: memberoauth.Hash(fmt.Sprintf("%s:%d:%d:%d", tenant, identity.Id, identity.SecurityVersion, generation)), CredentialCipher: cipher, Status: "pending"}).Insert()); err != nil {
 				return err
 			}
 		}
@@ -329,7 +329,7 @@ func (s *sMemberAuth) Unbind(ctx context.Context, in model.MemberCredentialInput
 			return memberAuthError("member_auth.last_login_method")
 		}
 		var identity entity.TenantMemberIdentity
-		if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: a.TenantId, MemberId: a.MemberId, Id: in.IdentityID, Status: "active"}).Fields(memberIdentityFields).LockUpdate().Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: a.TenantId, MemberId: a.MemberId, Id: in.IdentityID, Status: "active"}).Fields(memberIdentityFields).LockUpdate().Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if identity.Id == 0 {

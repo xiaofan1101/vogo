@@ -10,12 +10,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/security/clientip"
 	"vogo/internal/security/safelog"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 )
 
 // 配置长轮询的并发上限，按本进程计数（多实例部署时总容量随实例数增长），超出时立即拒绝、不排队。

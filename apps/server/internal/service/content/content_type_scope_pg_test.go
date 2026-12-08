@@ -7,11 +7,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	contentschema "vogo/internal/base/contentschema"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	contentschema "vogo/internal/service/content/schema"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )

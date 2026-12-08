@@ -12,15 +12,15 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
 )
 
@@ -77,8 +77,8 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 		AmountCents int64  `json:"amount_cents"`
 		Status      int    `json:"status"`
 	}
-	if err := dbmodel.Public(ctx, dao.TenantOrder).Fields("id, order_no, amount_cents, status").
-		Where(do.TenantOrder{Id: orderId}).WhereNull("deleted_at").Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.Public(ctx, dao.TenantOrder).Fields("id, order_no, amount_cents, status").
+		Where(do.TenantOrder{Id: orderId}).WhereNull("deleted_at").Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	switch {
@@ -114,7 +114,7 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 	}
 	status := commerceOrderStatusClosed
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).
+		result, err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).
 			Where(do.TenantOrder{Id: order.Id, Status: commerceOrderStatusPending}).WhereNull("deleted_at").
 			Data(do.TenantOrder{Status: commerceOrderStatusClosed, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
@@ -124,7 +124,7 @@ func (s *sCommerce) closeOrder(ctx context.Context, orderId string, configs []pa
 			return nil
 		}
 		// 并发的付款回调可能刚把订单确认为已支付：返回订单现在的状态。
-		current, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("status").Where(do.TenantOrder{Id: order.Id}).Value()
+		current, err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("status").Where(do.TenantOrder{Id: order.Id}).Value()
 		if err != nil {
 			return err
 		}

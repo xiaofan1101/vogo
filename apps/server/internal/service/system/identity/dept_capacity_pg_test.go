@@ -10,10 +10,10 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -64,7 +64,7 @@ func TestTenantDeptCountIsCappedPostgres(t *testing.T) {
 
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "容量目录", Status: 1, Version: 1, StaleSeconds: 600}
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "a", Name: "研发"}}}

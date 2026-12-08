@@ -19,7 +19,7 @@ import (
 
 	"github.com/crewjam/saml"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 const SAMLACSPath = "/api/v1/admin/auth/identity/saml/acs"

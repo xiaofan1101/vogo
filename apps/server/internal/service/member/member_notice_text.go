@@ -7,9 +7,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/service/notification/inbox"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
 )
 
 // memberNoticeText 按查看人的语言渲染系统发出的会员消息（标题、正文存编码）；商家发布的通知是用户填写的内容，原样返回。
@@ -43,6 +42,6 @@ func applyMemberNoticeKeyword(ctx context.Context, query *gdb.Model, keyword str
 	if !fieldpolicy.KeywordColumnVisible(ctx, "title") {
 		return query.Where("1 = 0")
 	}
-	condition, args := i18n.SearchCondition(ctx, "n.title", "n.text_params", inbox.TextKeys(), keyword)
+	condition, args := i18n.SearchCondition(ctx, "n.title", "n.text_params", i18n.InboxTextKeys(), keyword)
 	return query.Where(condition, args...)
 }

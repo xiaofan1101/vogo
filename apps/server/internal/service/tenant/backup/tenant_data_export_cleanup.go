@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/datadir"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemstorage "vogo/internal/service/system/storage"
 )
@@ -31,14 +31,14 @@ func (s *sTenantDataExport) CleanupExpired(ctx context.Context) error {
 		failed []string
 	)
 	for range tenantDataExportCleanupMaxBatches {
-		query := dbmodel.Public(ctx, dao.TenantBackupRecord).Fields("id, tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id").
+		query := pgmodel.Public(ctx, dao.TenantBackupRecord).Fields("id, tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id").
 			Where(do.TenantBackupRecord{Type: tenantDataExportType}).WhereIn("status", []string{"success", "failed"}).
 			Where("expires_at <= NOW()")
 		if len(failed) > 0 {
 			query = query.WhereNotIn("id", failed)
 		}
 		var rows []tenantDataExportRecord
-		if err := query.Order("expires_at, id").Limit(tenantDataExportCleanupBatch).Scan(&rows); err != nil && !dbmodel.IsNoRows(err) {
+		if err := query.Order("expires_at, id").Limit(tenantDataExportCleanupBatch).Scan(&rows); err != nil && !pgmodel.IsNoRows(err) {
 			return errors.Join(append(errs, err)...)
 		}
 		for _, row := range rows {
@@ -58,7 +58,7 @@ func expireTenantDataExport(ctx context.Context, row tenantDataExportRecord) err
 	if err := removeTenantDataExportFiles(ctx, row); err != nil {
 		return err
 	}
-	_, err := dbmodel.Public(ctx, dao.TenantBackupRecord).
+	_, err := pgmodel.Public(ctx, dao.TenantBackupRecord).
 		Where(do.TenantBackupRecord{Id: row.Id, TenantId: row.TenantId, Type: tenantDataExportType, Status: row.Status}).
 		Where("expires_at <= NOW()").
 		Data(do.TenantBackupRecord{Status: "expired"}).Update()

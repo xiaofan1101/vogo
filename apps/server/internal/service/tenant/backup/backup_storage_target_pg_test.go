@@ -16,18 +16,18 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemstorage "vogo/internal/service/system/storage"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -111,7 +111,7 @@ func chooseBackupStorage(t *testing.T, ctx context.Context, id int64) {
 func loadBackupRecord(t *testing.T, ctx context.Context, id string) entity.TenantBackupRecord {
 	t.Helper()
 	var record entity.TenantBackupRecord
-	if err := dbmodel.Public(ctx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: id}).Scan(&record); err != nil {
+	if err := pgmodel.Public(ctx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: id}).Scan(&record); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

@@ -10,7 +10,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"

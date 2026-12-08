@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // 临时链接打开文件的方式：inline 在浏览器里预览，attachment 下载并保留原文件名。

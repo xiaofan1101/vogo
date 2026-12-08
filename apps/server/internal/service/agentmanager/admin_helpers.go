@@ -12,16 +12,16 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 )
 
 var safeEnvironmentCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -100,7 +100,7 @@ func loadRuntimeTenantRoute(ctx context.Context, tenantID string) (runtimeTenant
 // loadTenantRoute 确认租户存在；includeDeleted 时已删除的租户也返回。
 func loadTenantRoute(ctx context.Context, tenantID string, includeDeleted bool) (runtimeTenantRoute, error) {
 	var route runtimeTenantRoute
-	query := dbmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Where(do.Tenant{Id: strings.TrimSpace(tenantID)})
+	query := pgmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Where(do.Tenant{Id: strings.TrimSpace(tenantID)})
 	if includeDeleted {
 		query = query.Unscoped()
 	}

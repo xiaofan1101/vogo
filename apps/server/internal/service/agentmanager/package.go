@@ -19,8 +19,8 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	agentbundle "vogo-agent-bundle"
+	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"

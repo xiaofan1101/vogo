@@ -8,9 +8,9 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"

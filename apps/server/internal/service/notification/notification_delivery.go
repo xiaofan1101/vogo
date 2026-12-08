@@ -11,14 +11,15 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/notification"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -27,7 +28,6 @@ import (
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	smsservice "vogo/internal/service/sms"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 	phonevalidation "vogo/utility/phone"
 	"vogo/utility/snowflake"
 )
@@ -51,7 +51,7 @@ func deliveryErrorText(ctx context.Context, stored string) string {
 }
 
 func lockNotificationTenantTx(ctx context.Context, tx gdb.TX, tenant string) error {
-	row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Fields("id").LockUpdate().One()
+	row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func noticeDeliverySettings(value *gjson.Json) model.NoticeDeliverySettings {
 func prepareNoticeDeliverySettingsTx(ctx context.Context, tx gdb.TX, tenant string, id int64, input *model.NoticeDeliverySettings) (model.NoticeDeliverySettings, error) {
 	var previous entity.AdminNotice
 	if id > 0 {
-		if err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, Id: id, SourceKind: noticeSourceAnnouncement}).Fields("id,delivery_settings").LockUpdate().Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenant, Id: id, SourceKind: noticeSourceAnnouncement}).Fields("id,delivery_settings").LockUpdate().Scan(&previous); err != nil && !pgmodel.IsNoRows(err) {
 			return model.NoticeDeliverySettings{}, err
 		}
 		if previous.Id == 0 {
@@ -116,7 +116,7 @@ func validateNoticeExternalSettingsTx(ctx context.Context, tx gdb.TX, tenant str
 		}
 		if channel == "sms" {
 			var template entity.SmsTemplate
-			if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Id: settings.SMSTemplateId, Status: 1}).Fields("id,content").LockUpdate().Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Id: settings.SMSTemplateId, Status: 1}).Fields("id,content").LockUpdate().Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if template.Id == 0 {
@@ -278,7 +278,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.NotificationDelivery
-		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id}).Fields("id,tenant_id,notice_id,user_id,channel,status,payload,attempts").LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id}).Fields("id,tenant_id,notice_id,user_id,channel,status,payload,attempts").LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 || !notificationRetryAllowed(row.Status) {
@@ -292,7 +292,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 			if err != nil {
 				return err
 			}
-			return dbmodel.RequireSingleRow(result, "notification.delivery_changed")
+			return pgmodel.RequireSingleRow(result, "notification.delivery_changed")
 		}
 		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: row.UserId, Status: 1}).Fields("email,phone").One()
 		if err != nil {
@@ -326,7 +326,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireSingleRow(result, "notification.delivery_changed")
+		return pgmodel.RequireSingleRow(result, "notification.delivery_changed")
 	})
 }
 func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row entity.NotificationDelivery) error {

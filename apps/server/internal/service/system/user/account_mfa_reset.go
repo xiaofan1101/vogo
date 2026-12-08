@@ -7,10 +7,11 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
@@ -18,7 +19,6 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 

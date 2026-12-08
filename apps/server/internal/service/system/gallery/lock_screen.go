@@ -7,16 +7,16 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
 )
 
 type sLockScreen struct{}
@@ -61,7 +61,7 @@ func (s *sLockScreen) storedPreferences(ctx context.Context) (lockScreenStored, 
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
 			Scan(&row)
 	}); err != nil {
-		if dbmodel.IsNoRows(err) {
+		if pgmodel.IsNoRows(err) {
 			return lockScreenStored{}, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return lockScreenStored{}, err

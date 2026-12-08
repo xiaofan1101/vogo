@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -35,7 +35,7 @@ func (s *sMemberAuth) ConfigList(ctx context.Context, platform bool) ([]model.Me
 	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if platform {
 			var apps []entity.PlatformMemberOauthApp
-			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Fields(memberAppFields).Order("provider,id").Limit(100).Scan(&apps); err != nil {
+			if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Fields(memberAppFields).Order("provider,id").Limit(100).Scan(&apps); err != nil {
 				return err
 			}
 			for _, a := range apps {
@@ -135,7 +135,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 				return memberAuthError("member_auth.application_migration_required")
 			}
 			// 平台公共应用的通知按平台范围分发：租户用同一应用自建配置会与它混淆，应改用平台公共应用。
-			shared, err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Provider: in.Provider, IdentityNamespace: namespace}).Count()
+			shared, err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Provider: in.Provider, IdentityNamespace: namespace}).Count()
 			if err != nil {
 				return err
 			}
@@ -148,11 +148,11 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 			}
 		} else if in.Mode == "platform" {
 			var app entity.PlatformMemberOauthApp
-			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: in.PlatformAppID, Provider: in.Provider, Status: 1}).Fields(memberAppFields).LockUpdate().Scan(&app); err != nil && !dbmodel.IsNoRows(err) {
+			if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: in.PlatformAppID, Provider: in.Provider, Status: 1}).Fields(memberAppFields).LockUpdate().Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			var grant entity.PlatformMemberOauthAppTenant
-			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: in.PlatformAppID, Status: 1}).Fields("id").LockUpdate().Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+			if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: in.PlatformAppID, Status: 1}).Fields("id").LockUpdate().Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if app.Id == 0 || grant.Id == 0 {
@@ -171,7 +171,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 		primary := current.IsPrimary
 		if in.Status == 1 && !current.IsPrimary {
 			var old entity.TenantMemberOauthProvider
-			if err := dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{TenantId: tenant, Provider: in.Provider, IsPrimary: true}).Fields("id,version").LockUpdate().Scan(&old); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{TenantId: tenant, Provider: in.Provider, IsPrimary: true}).Fields("id,version").LockUpdate().Scan(&old); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if old.Id > 0 && old.Id != id {
@@ -181,14 +181,14 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 				if in.MigrationDays < 1 || in.MigrationDays > 30 {
 					return memberAuthError("member_auth.application_migration_required")
 				}
-				if err := dbmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{TenantId: tenant, Id: old.Id, Version: old.Version}).Data(do.TenantMemberOauthProvider{IsPrimary: false, MigrationUntil: gtime.New(time.Now().Add(time.Duration(in.MigrationDays) * 24 * time.Hour)), Version: old.Version + 1, AllowRegistration: false}).Update()); err != nil {
+				if err := pgmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{TenantId: tenant, Id: old.Id, Version: old.Version}).Data(do.TenantMemberOauthProvider{IsPrimary: false, MigrationUntil: gtime.New(time.Now().Add(time.Duration(in.MigrationDays) * 24 * time.Hour)), Version: old.Version + 1, AllowRegistration: false}).Update()); err != nil {
 					return err
 				}
 			}
 			primary = true
 		}
 		if in.ID == 0 {
-			return dbmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthProvider{Id: id, TenantId: tenant, Provider: in.Provider, Mode: in.Mode, PlatformAppId: in.PlatformAppID, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1, AllowRegistration: in.AllowRegistration, IsPrimary: primary}).Insert())
+			return pgmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthProvider{Id: id, TenantId: tenant, Provider: in.Provider, Mode: in.Mode, PlatformAppId: in.PlatformAppID, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1, AllowRegistration: in.AllowRegistration, IsPrimary: primary}).Insert())
 		}
 
 		security := current.SecurityVersion
@@ -198,7 +198,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 			}
 			security++
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{Id: id, TenantId: tenant, Version: current.Version}).Data(do.TenantMemberOauthProvider{IsPrimary: primary, Mode: in.Mode, PlatformAppId: in.PlatformAppID, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: current.Version + 1, SecurityVersion: security, AllowRegistration: in.AllowRegistration}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{Id: id, TenantId: tenant, Version: current.Version}).Data(do.TenantMemberOauthProvider{IsPrimary: primary, Mode: in.Mode, PlatformAppId: in.PlatformAppID, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: current.Version + 1, SecurityVersion: security, AllowRegistration: in.AllowRegistration}).Update())
 	})
 	return id, err
 }
@@ -207,7 +207,7 @@ func (s *sMemberAuth) savePlatformAppTx(ctx context.Context, tx gdb.TX, id int64
 	var app entity.PlatformMemberOauthApp
 	var previous memberoauth.Config
 	if in.ID > 0 {
-		if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: id}).Fields(memberAppFields).LockUpdate().Scan(&app); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: id}).Fields(memberAppFields).LockUpdate().Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if app.Id == 0 || app.Version != in.Version || app.Provider != in.Provider {
@@ -238,7 +238,7 @@ func (s *sMemberAuth) savePlatformAppTx(ctx context.Context, tx gdb.TX, id int64
 		return err
 	}
 	if app.Id == 0 {
-		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Data(do.PlatformMemberOauthApp{Id: id, Provider: in.Provider, Name: in.Name, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1}).Insert())
+		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Data(do.PlatformMemberOauthApp{Id: id, Provider: in.Provider, Name: in.Name, ClientId: cfg.ClientID, IdentityNamespace: namespace, CredentialsCipher: cipher, Status: in.Status, Version: 1, SecurityVersion: 1}).Insert())
 	}
 	security := app.SecurityVersion
 	if in.Status != app.Status {
@@ -247,7 +247,7 @@ func (s *sMemberAuth) savePlatformAppTx(ctx context.Context, tx gdb.TX, id int64
 		}
 		security++
 	}
-	return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: id, Version: app.Version}).Data(do.PlatformMemberOauthApp{Name: in.Name, CredentialsCipher: cipher, Status: in.Status, Version: app.Version + 1, SecurityVersion: security}).Update())
+	return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: id, Version: app.Version}).Data(do.PlatformMemberOauthApp{Name: in.Name, CredentialsCipher: cipher, Status: in.Status, Version: app.Version + 1, SecurityVersion: security}).Update())
 }
 
 func (s *sMemberAuth) GrantApp(ctx context.Context, appID int64, tenant string, enabled bool) error {
@@ -257,17 +257,17 @@ func (s *sMemberAuth) GrantApp(ctx context.Context, appID int64, tenant string, 
 	return withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var app entity.PlatformMemberOauthApp
 		var target entity.Tenant
-		if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: appID}).Fields("id,status").LockUpdate().Scan(&app); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: appID}).Fields("id,status").LockUpdate().Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant, Status: 1}).Fields("id").LockUpdate().Scan(&target); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant, Status: 1}).Fields("id").LockUpdate().Scan(&target); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if app.Id == 0 || target.Id == "" {
 			return memberAuthError("member_auth.provider_unavailable")
 		}
 		var grant entity.PlatformMemberOauthAppTenant
-		if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: appID}).Fields("id,version,status").LockUpdate().Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: appID}).Fields("id,version,status").LockUpdate().Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		status := 2
@@ -275,12 +275,12 @@ func (s *sMemberAuth) GrantApp(ctx context.Context, appID int64, tenant string, 
 			status = 1
 		}
 		if grant.Id == 0 {
-			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Data(do.PlatformMemberOauthAppTenant{Id: snowflake.GenID(), AppId: appID, TenantId: tenant, Status: status, Version: 1}).Insert())
+			return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Data(do.PlatformMemberOauthAppTenant{Id: snowflake.GenID(), AppId: appID, TenantId: tenant, Status: status, Version: 1}).Insert())
 		}
 		if grant.Status == status {
 			return nil
 		}
-		if err := dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{Id: grant.Id, TenantId: tenant, Version: grant.Version}).Data(do.PlatformMemberOauthAppTenant{Status: status, Version: grant.Version + 1}).Update()); err != nil {
+		if err := pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{Id: grant.Id, TenantId: tenant, Version: grant.Version}).Data(do.PlatformMemberOauthAppTenant{Status: status, Version: grant.Version + 1}).Update()); err != nil {
 			return err
 		}
 		_, err := dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthProvider{TenantId: tenant, Mode: "platform", PlatformAppId: appID}).Data(do.TenantMemberOauthProvider{Version: gdb.Raw("version+1"), SecurityVersion: gdb.Raw("security_version+1")}).Update()
@@ -296,12 +296,12 @@ func (s *sMemberAuth) AvailableApps(ctx context.Context) ([]model.MemberAuthConf
 	tenant := bizctx.TenantID(ctx)
 	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var grants []entity.PlatformMemberOauthAppTenant
-		if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, Status: 1}).Fields("app_id").Limit(100).Scan(&grants); err != nil {
+		if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, Status: 1}).Fields("app_id").Limit(100).Scan(&grants); err != nil {
 			return err
 		}
 		for _, grant := range grants {
 			var app entity.PlatformMemberOauthApp
-			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: grant.AppId, Status: 1}).Fields("id,provider,name,status,client_id").Scan(&app); err != nil && !dbmodel.IsNoRows(err) {
+			if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: grant.AppId, Status: 1}).Fields("id,provider,name,status,client_id").Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if app.Id > 0 {
@@ -407,7 +407,7 @@ func (s *sMemberAuth) SMSSave(ctx context.Context, in model.MemberSMSConfig) err
 		}
 		if in.Enabled {
 			var template entity.SmsTemplate
-			if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Id: in.TemplateID, Status: 1}).Fields("id,content").LockUpdate().Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Id: in.TemplateID, Status: 1}).Fields("id,content").LockUpdate().Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if template.Id == 0 || !memberSMSTemplate(template.Content) {

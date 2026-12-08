@@ -9,8 +9,8 @@ import (
 	otelmetric "go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 // gmetricProvider 把 GoFrame 的 gmetric 指标接到 OpenTelemetry SDK 上。

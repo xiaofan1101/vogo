@@ -8,7 +8,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/requestorigin"
 	systemopenapi "vogo/internal/service/system/openapi"

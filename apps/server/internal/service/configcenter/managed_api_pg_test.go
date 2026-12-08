@@ -10,13 +10,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

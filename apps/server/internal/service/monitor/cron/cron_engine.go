@@ -9,10 +9,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	monitorservice "vogo/internal/service/monitor"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
@@ -21,7 +22,6 @@ import (
 	systemstorage "vogo/internal/service/system/storage"
 	tenantservice "vogo/internal/service/tenant"
 	tenantbackup "vogo/internal/service/tenant/backup"
-	"vogo/internal/tenancy"
 )
 
 // CronFunc owns its short transactions. The scheduler never holds a database

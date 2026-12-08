@@ -3,7 +3,7 @@ package middleware
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
 

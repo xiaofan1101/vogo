@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"vogo/internal/base/i18n"
 	"vogo/internal/env/datadir"
-	"vogo/internal/i18n"
 )
 
 var (

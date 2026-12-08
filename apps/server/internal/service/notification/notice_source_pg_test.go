@@ -8,10 +8,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationinbox "vogo/internal/service/notification/inbox"

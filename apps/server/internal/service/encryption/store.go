@@ -9,12 +9,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -30,7 +30,7 @@ func loadSettings(ctx context.Context) (envelope.Settings, error) {
 		}
 		err := dao.SysConfig.Ctx(ctx).TX(tx).Fields("value").
 			Where(do.SysConfig{TenantId: consts.DefaultTenantId, Key: settingsKey}).Scan(&row)
-		if err != nil && !dbmodel.IsNoRows(err) {
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Value == "" {
@@ -55,7 +55,7 @@ func saveSettingsTx(ctx context.Context, tx gdb.TX, settings envelope.Settings, 
 	}
 	err = dao.SysConfig.Ctx(ctx).TX(tx).Fields("id").
 		Where(do.SysConfig{TenantId: consts.DefaultTenantId, Key: settingsKey}).Scan(&row)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if row.Id > 0 {

@@ -18,13 +18,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -129,13 +129,13 @@ func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		sourceID, identityID, employeeID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "人员绑定回归", Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "人员绑定回归", Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "person", EmployeeId: employeeID, Username: "directory_person"}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "person", EmployeeId: employeeID, Username: "directory_person"}).Insert()); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employeeID, TenantId: tenant, PrimaryIdentityId: identityID}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employeeID, TenantId: tenant, PrimaryIdentityId: identityID}).Insert()); err != nil {
 			return err
 		}
 		for _, scope := range []int{systemaccess.DataScopeAll, systemaccess.DataScopeDept} {
@@ -182,10 +182,10 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: deptID, TenantId: foreign, Name: name, Status: 1}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: deptID, TenantId: foreign, Name: name, Status: 1}).Insert()); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: userID, TenantId: foreign, Username: name, Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: userID, TenantId: foreign, Username: name, Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
 			return err
 		}
 		if err := systemorg.CreateLocalEmployeeTx(ctx, tx, foreign, userID); err != nil {

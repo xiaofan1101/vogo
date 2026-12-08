@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 )
 
 // 拿到一个 /48 的攻击者能换出 65536 个 /64：“同一 publicKey”和“同一租户”的公开长轮询在 IP 桶之外再按网络桶（/48）限制，

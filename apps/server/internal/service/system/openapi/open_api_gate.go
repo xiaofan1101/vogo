@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/token"
 )

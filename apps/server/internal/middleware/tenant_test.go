@@ -19,7 +19,7 @@ func TestTenantIsolationLookupUsesDAOAndExcludesSoftDeletedTenant(t *testing.T) 
 		t.Fatalf("read tenant middleware: %v", err)
 	}
 	content := string(source)
-	if !strings.Contains(content, `dbmodel.Public(ctx, dao.Tenant)`) {
+	if !strings.Contains(content, `pgmodel.Public(ctx, dao.Tenant)`) {
 		t.Fatal("tenant lookup must use the generated Tenant DAO")
 	}
 	if !strings.Contains(content, "WhereNull(tenantColumns.DeletedAt)") {

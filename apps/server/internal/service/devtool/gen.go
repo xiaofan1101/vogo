@@ -17,15 +17,15 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/hack/cli/generator"
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -188,7 +188,7 @@ func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, er
 		Fields("id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at").
 		Where(do.GenCodes{Id: id, TenantId: tenantId}).
 		Scan(&result)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if result.Id == 0 {
@@ -345,7 +345,7 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 		Fields("table_name, schema_name, gen_type, master_columns").
 		Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
 		Scan(&cfg)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if cfg.TableName == "" {
@@ -415,7 +415,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		if err := dao.GenCodes.Ctx(ctx).TX(tx).
 			Fields("menu_id, table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
 			Where(do.GenCodes{Id: id, TenantId: tenantId}).
-			Scan(&cfg); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&cfg); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil
@@ -708,7 +708,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id, type, level, tree_path").
 			Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
-			Scan(&parent); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&parent); err != nil && !pgmodel.IsNoRows(err) {
 			return 0, err
 		}
 		if parent.Id == 0 {
@@ -748,7 +748,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 			Fields("id, pid").
 			Where(do.AdminMenu{TenantId: tenantId}).
 			Where("auth_code", permission.Code).
-			Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 			return 0, err
 		}
 		if existing.Id > 0 && (menuId == 0 || existing.Pid != menuId) {

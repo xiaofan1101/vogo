@@ -9,9 +9,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/memberoauth"
@@ -31,7 +31,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 			return err
 		}
 		templateID := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP budget test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP budget test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
 		config := memberSMSRulesInput(t, 5, 5, 60)
@@ -46,13 +46,13 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: id, TenantId: "default", RequestId: smsservice.SystemSmsRequestID(kind, id), TemplateCode: "otp", PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: phoneHash, Status: "sent"}).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: id, TenantId: "default", RequestId: smsservice.SystemSmsRequestID(kind, id), TemplateCode: "otp", PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: phoneHash, Status: "sent"}).Insert()); err != nil {
 				return err
 			}
 			if age == 0 {
 				return nil
 			}
-			return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: "default", Id: id}).Data(do.SmsSendLog{CreatedAt: gtime.New(time.Now().Add(-age))}).Update())
+			return pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: "default", Id: id}).Data(do.SmsSendLog{CreatedAt: gtime.New(time.Now().Add(-age))}).Update())
 		}
 		count := func(phone string, window time.Duration) (int, error) {
 			phoneHash := ""

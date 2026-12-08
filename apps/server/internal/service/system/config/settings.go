@@ -7,15 +7,15 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 // Settings 返回当前租户在系统配置页可维护的配置及其生效值。

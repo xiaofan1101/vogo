@@ -13,13 +13,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 )
 

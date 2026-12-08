@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
 	"vogo/internal/testutil/bizfixture"
@@ -29,7 +29,7 @@ func TestOlderSyncPreviewCannotOverrideANewerApplyPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "同步顺序", Kind: "ldap", Status: 1, Version: 1, Settings: settings}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "同步顺序", Kind: "ldap", Status: 1, Version: 1, Settings: settings}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "team", Name: "研发部"}}}
@@ -39,7 +39,7 @@ func TestOlderSyncPreviewCannotOverrideANewerApplyPostgres(t *testing.T) {
 			if err != nil {
 				return 0, err
 			}
-			return runID, dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: tenant, SourceId: sourceID, SourceVersion: 1, Mode: "preview", Status: "ready", CreatedAt: gtime.New(createdAt), Snapshot: payload}).Insert())
+			return runID, pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: tenant, SourceId: sourceID, SourceVersion: 1, Mode: "preview", Status: "ready", CreatedAt: gtime.New(createdAt), Snapshot: payload}).Insert())
 		}
 		older, err := insertRun(time.Now().Add(-2 * time.Minute))
 		if err != nil {

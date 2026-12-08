@@ -5,14 +5,14 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -167,7 +167,7 @@ func PlatformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string,
 	if lock {
 		model = model.LockUpdate()
 	}
-	if err := model.Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := model.Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return 0, err
 	}
 	if row.Id == 0 {

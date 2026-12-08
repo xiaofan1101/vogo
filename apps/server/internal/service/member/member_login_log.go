@@ -8,15 +8,15 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
 	"vogo/internal/service/notification/inbox"
 	systemauditlog "vogo/internal/service/system/auditlog"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -53,7 +53,7 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 			if err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, ip").
 				Where(do.TenantMemberLoginLog{TenantId: tenantId, MemberId: memberId, Success: true}).
 				WhereGTE("created_at", gtime.New(now.Add(-systemauditlog.LoginAlertLookback))).
-				OrderDesc("created_at").Limit(500).Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
+				OrderDesc("created_at").Limit(500).Scan(&previous); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 		}

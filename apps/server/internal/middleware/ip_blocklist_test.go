@@ -15,7 +15,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	"vogo/internal/security/clientip"
 	"vogo/internal/security/ipallowlist"
 )

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 // 名单每行一个 IP 或网段；空名单不限制；IPv4 映射的 IPv6 地址按 IPv4 比较；格式错误的行报出行号。

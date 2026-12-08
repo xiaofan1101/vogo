@@ -15,10 +15,10 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/security/ratelimit"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 )
 
 // stubRateStore 记录每次计数检查的键数量和各键的上限，按设定返回放行或拒绝。

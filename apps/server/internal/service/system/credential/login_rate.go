@@ -7,8 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/security/clientip"
 )
 

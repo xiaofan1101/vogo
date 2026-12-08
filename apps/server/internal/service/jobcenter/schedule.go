@@ -3,7 +3,7 @@ package jobcenter
 import (
 	"strings"
 	"time"
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 
 	"github.com/robfig/cron/v3"
 )

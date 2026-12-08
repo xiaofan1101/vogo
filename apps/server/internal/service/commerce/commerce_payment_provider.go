@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 )
 
 // offlinePaymentProviderCode 是线下收款渠道：客户线下转账，平台核实到账后在后台登记收款凭证确认，不对接任何第三方。

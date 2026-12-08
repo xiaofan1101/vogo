@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 const adminAPIPathPrefix = "/api/v1/admin/"

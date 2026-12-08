@@ -13,11 +13,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/notification"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
@@ -26,7 +27,6 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/service/notification/inbox"
 	notificationreceiver "vogo/internal/service/notification/receiver"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 	"vogo/utility/tenantdispatch"
 )
@@ -257,7 +257,7 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 	}
 	var incident entity.MonitorAlertIncident
 	if err = tenancy.Service().WithTenantContext(ctx, delivery.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: delivery.IncidentId, TenantId: delivery.TenantId}).Scan(&incident); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{Id: delivery.IncidentId, TenantId: delivery.TenantId}).Scan(&incident); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil

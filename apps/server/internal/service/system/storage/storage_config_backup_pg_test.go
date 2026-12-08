@@ -10,7 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"

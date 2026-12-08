@@ -11,16 +11,16 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 )
 
 // 后台账号的头像是上传的图片：admin_user 存附件 ID，接口按附件签名下发有时效的访问地址，前端在地址过期前重新读取。
@@ -96,7 +96,7 @@ func (s *sUser) SetCurrentAvatar(ctx context.Context, attachmentId int64) error 
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-			LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+			LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if current.Id == 0 {
@@ -134,7 +134,7 @@ func validateUserAvatarAttachmentTx(ctx context.Context, tx gdb.TX, tenantId str
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
 		Fields("id, size, ext, mime_type, status, COALESCE(created_by, 0) AS created_by").
 		Where(do.SysAttachment{Id: attachmentId, TenantId: tenantId}).
-		Scan(&attachment); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&attachment); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	expectedMIME, supported := userAvatarMIMEByExtension["."+strings.TrimPrefix(strings.ToLower(attachment.Ext), ".")]

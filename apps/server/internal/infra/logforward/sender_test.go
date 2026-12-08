@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 func sampleEvents() []Event {

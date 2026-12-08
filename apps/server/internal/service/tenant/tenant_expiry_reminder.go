@@ -9,11 +9,12 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/notification"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -22,7 +23,6 @@ import (
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/service/notification/inbox"
 	smsservice "vogo/internal/service/sms"
-	"vogo/internal/tenancy"
 	phonevalidation "vogo/utility/phone"
 )
 
@@ -114,7 +114,7 @@ func loadExpiryReminderChannels(ctx context.Context) (expiryReminderChannels, er
 		var template entity.SmsTemplate
 		if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Fields("id").
 			Where(do.SmsTemplate{TenantId: consts.DefaultTenantId, Code: TenantExpirySmsTemplateCode, Status: consts.StatusEnabled}).
-			Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if template.Id > 0 {

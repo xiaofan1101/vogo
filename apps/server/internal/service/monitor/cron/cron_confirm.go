@@ -9,12 +9,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -91,7 +91,7 @@ func (s *sCron) ConfirmLog(ctx context.Context, id int64, succeeded bool, remark
 			Id     int64 `json:"id"`
 			Status int   `json:"status"`
 		}
-		if err := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: tenant, Id: id}).Fields("id,status").LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: tenant, Id: id}).Fields("id,status").LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {

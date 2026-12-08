@@ -16,10 +16,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/test/gtest"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/antivirus"
@@ -140,7 +140,7 @@ func TestUploadRejectsInfectedFileWithoutWritingStoragePostgres(t *testing.T) {
 
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 默认存储指向本测试的临时目录（事务结束时回滚），用来确认没有文件落盘。
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).
 			Data(do.SysStorageConfig{Driver: "local", LocalPath: root, SecretCipher: ""}).Update(); err != nil {
 			return err
 		}

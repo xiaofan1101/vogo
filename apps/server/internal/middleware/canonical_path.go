@@ -7,8 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
 )
 
 // RejectNonCanonicalPath 拒绝不规范的请求路径（HTTP 400）：连续斜杠（含开头的 //）、. 或 .. 段（含编码形式 %2e）、

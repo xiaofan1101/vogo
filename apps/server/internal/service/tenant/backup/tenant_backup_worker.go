@@ -15,12 +15,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/datadir"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
@@ -110,7 +110,7 @@ func (s *sTenantBackup) claimExportJob(ctx context.Context, id, tenant string) (
 				return err
 			}
 		}
-		query := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		query := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id").
 			WhereLT("attempts", tenantBackupMaxAttempts)
 		if id != "" {
@@ -119,7 +119,7 @@ func (s *sTenantBackup) claimExportJob(ctx context.Context, id, tenant string) (
 			query = query.Where("type", "manual").Where("(status = 'queued' AND next_attempt_at <= NOW()) OR (status = 'running' AND lease_until <= NOW())")
 		}
 		var row entity.TenantBackupRecord
-		if err := query.Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		if err := query.Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == "" {
@@ -174,7 +174,7 @@ func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.Tenan
 
 func failExpiredBackupAttemptsTx(ctx context.Context, tx gdb.TX) error {
 	var rows []entity.TenantBackupRecord
-	err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Fields("id,tenant_id,type,status").
+	err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Fields("id,tenant_id,type,status").
 		Where("(status='running' AND lease_until<=NOW() AND (type='archive' OR attempts>=?)) OR (type='archive' AND status='queued' AND created_at < NOW() - INTERVAL '30 minutes')", tenantBackupMaxAttempts).
 		Order("lease_until,id").Limit(100).LockUpdateSkipLocked().Scan(&rows)
 	if err != nil {

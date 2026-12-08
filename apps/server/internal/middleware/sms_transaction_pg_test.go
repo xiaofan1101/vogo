@@ -25,7 +25,8 @@ import (
 	"github.com/gogf/gf/v2/os/gcfg"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	smsController "vogo/internal/controller/admin/sms"
 	"vogo/internal/dao"
@@ -34,7 +35,6 @@ import (
 	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

@@ -16,18 +16,18 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -162,7 +162,7 @@ func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId 
 	id := snowflake.GenID()
 	// 目标随迁移开始标为已使用，之后不能删除或修改存储位置。
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageMigration).Data(do.SysStorageMigration{
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageMigration).Data(do.SysStorageMigration{
 			Id: id, SourceConfigId: sourceId, TargetConfigId: targetId, Status: storageMigrationRunning,
 			TotalCount: total, CreatedBy: bizctx.UserID(ctx),
 		}).Insert(); err != nil {
@@ -231,7 +231,7 @@ func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrati
 		return nil, err
 	}
 	var rows []entity.SysStorageMigration
-	if err := dbmodel.Public(ctx, dao.SysStorageMigration).OrderDesc("created_at").OrderDesc("id").
+	if err := pgmodel.Public(ctx, dao.SysStorageMigration).OrderDesc("created_at").OrderDesc("id").
 		Limit(storageMigrationListLimit).Scan(&rows); err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func (s *sStorageConfig) StopMigration(ctx context.Context, id int64) error {
 	if err := ensurePlatformStorageAccess(ctx); err != nil {
 		return err
 	}
-	result, err := dbmodel.Public(ctx, dao.SysStorageMigration).
+	result, err := pgmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).
 		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: "storage.migration_stopped_by_admin", TextParams: i18n.ParamsJSON(nil), FinishedAt: gtime.Now()}).Update()
 	if err != nil {
@@ -310,8 +310,8 @@ func ProcessStorageMigrationsCron(ctx context.Context) error {
 
 func processRunningStorageMigration(ctx context.Context) error {
 	var migration entity.SysStorageMigration
-	if err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Status: storageMigrationRunning}).
-		Scan(&migration); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Status: storageMigrationRunning}).
+		Scan(&migration); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if migration.Id == 0 {
@@ -377,20 +377,20 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 			return nil
 		}
 	}
-	_, err = dbmodel.Public(ctx, dao.SysStorageMigration).
+	_, err = pgmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: migration.Id, Status: storageMigrationRunning}).
 		Data(do.SysStorageMigration{Status: storageMigrationDone, FinishedAt: gtime.Now()}).Update()
 	return err
 }
 
 func storageMigrationRunningNow(ctx context.Context, id int64) (bool, error) {
-	count, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Count()
+	count, err := pgmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Count()
 	return count > 0, err
 }
 
 // stopStorageMigration 停止迁移并写下原因（编码和参数），读出时按查看人的语言渲染。
 func stopStorageMigration(ctx context.Context, id int64, reason i18n.Message) error {
-	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).
+	_, err := pgmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).
 		Data(do.SysStorageMigration{Status: storageMigrationStopped, LastError: reason.Key, TextParams: i18n.ParamsJSON(reason.Params), FinishedAt: gtime.Now()}).Update()
 	return err
@@ -415,7 +415,7 @@ func pauseStorageMigration(ctx context.Context, migration entity.SysStorageMigra
 	if migration.ConsecutiveFailures+1 >= storageMigrationMaxRetries {
 		return stopStorageMigration(ctx, migration.Id, i18n.M("storage.migration_write_failed_stopped", reason))
 	}
-	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).
+	_, err := pgmodel.Public(ctx, dao.SysStorageMigration).
 		Where(do.SysStorageMigration{Id: migration.Id, Status: storageMigrationRunning}).
 		Data(do.SysStorageMigration{
 			ConsecutiveFailures: gdb.Raw("consecutive_failures+1"),
@@ -440,7 +440,7 @@ func recordStorageMigrationProgress(ctx context.Context, id int64, tenantId stri
 			"reason": storageMigrationFailureReason(copyErr, "storage.migration_copy_failed_see_log")})
 	}
 	// 停止后的记录保持停止时的进度。
-	_, err := dbmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Data(data).Update()
+	_, err := pgmodel.Public(ctx, dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id, Status: storageMigrationRunning}).Data(data).Update()
 	return err
 }
 

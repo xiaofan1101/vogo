@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"vogo/api/api/docs/v1"
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	"vogo/internal/model"
 	contentservice "vogo/internal/service/content"
 )

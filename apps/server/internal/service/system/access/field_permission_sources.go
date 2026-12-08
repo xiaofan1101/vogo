@@ -8,11 +8,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	contentschema "vogo/internal/base/contentschema"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	contentschema "vogo/internal/service/content/schema"
 )
 
 func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Model {
@@ -115,7 +115,7 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 	case "monitor:login-log":
 		query = dao.SysLoginLog.Ctx(ctx).TX(tx)
 	case "monitor:server":
-		query = dbmodel.PublicTX(ctx, tx, dao.MonitorHostSample)
+		query = pgmodel.PublicTX(ctx, tx, dao.MonitorHostSample)
 	case "monitor:request":
 		query = dao.MonitorRequestBucket.Ctx(ctx).TX(tx)
 	case "monitor:alert-rule":
@@ -131,23 +131,23 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 	case "dev:gen":
 		query = dao.GenCodes.Ctx(ctx).TX(tx)
 	case "tenant":
-		query = dbmodel.PublicTX(ctx, tx, dao.Tenant)
+		query = pgmodel.PublicTX(ctx, tx, dao.Tenant)
 	case "tenant:backup":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord)
 	case "tenant:contract":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantContract)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantContract)
 	case "tenant:invoice":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantInvoice)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantInvoice)
 	case "tenant:order":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantOrder)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantOrder)
 	case "tenant:package":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantPackage)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantPackage)
 	case "tenant:payment":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantPayment)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantPayment)
 	case "tenant:refund":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantRefund)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantRefund)
 	case "tenant:renew-record":
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord)
 	default:
 		return nil
 	}

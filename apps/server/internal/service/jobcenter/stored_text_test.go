@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/service/alertmail"
 )
 

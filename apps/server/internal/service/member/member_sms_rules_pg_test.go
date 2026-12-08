@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/memberoauth"
@@ -116,7 +116,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 			return err
 		}
 		templateID := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP rules test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP rules test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
 		config := memberSMSRulesInput(t, 2, 7, 90)
@@ -161,7 +161,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 			return fmt.Errorf("locked OTP accepted after configured limit")
 		}
 		age := func(id int64, seconds int) error {
-			return dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: "default", Id: id}).Data(do.TenantMemberSmsChallenge{CreatedAt: gtime.New(time.Now().Add(-time.Duration(seconds) * time.Second))}).Update())
+			return pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: "default", Id: id}).Data(do.TenantMemberSmsChallenge{CreatedAt: gtime.New(time.Now().Add(-time.Duration(seconds) * time.Second))}).Update())
 		}
 		if err = age(result.ChallengeID, 70); err != nil {
 			return err
@@ -203,7 +203,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		if third.ExpiresIn < 55 || third.ExpiresIn > 60 || third.RetryAfter < 25 || third.RetryAfter > 30 {
 			return fmt.Errorf("new sends did not use updated SMS rules")
 		}
-		if err = dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: "default", Id: third.ChallengeID}).Data(do.TenantMemberSmsChallenge{ExpiresAt: gtime.New(time.Now().Add(-time.Second))}).Update()); err != nil {
+		if err = pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: "default", Id: third.ChallengeID}).Data(do.TenantMemberSmsChallenge{ExpiresAt: gtime.New(time.Now().Add(-time.Second))}).Update()); err != nil {
 			return err
 		}
 		if _, err = MemberAuth().SMSVerify(ctx, model.MemberSMSVerifyInput{ChallengeID: third.ChallengeID, Code: code, Verifier: verifier}); err == nil {

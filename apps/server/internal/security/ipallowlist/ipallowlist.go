@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 // MaxEntries 是名单最多的行数，避免每个请求都在超长名单里逐条比较。

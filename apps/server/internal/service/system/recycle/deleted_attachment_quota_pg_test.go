@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/bizfixture"
@@ -21,7 +21,7 @@ import (
 func TestRestoringAnAttachmentDoesNotCountItTwiceAgainstTheQuotaPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{QuotaMaxStorage: 1}).Update(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{QuotaMaxStorage: 1}).Update(); err != nil {
 			return err
 		}
 		id := snowflake.GenID()

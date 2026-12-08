@@ -7,8 +7,8 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/api/job/v1"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	jobcenterService "vogo/internal/service/jobcenter"
 )
 

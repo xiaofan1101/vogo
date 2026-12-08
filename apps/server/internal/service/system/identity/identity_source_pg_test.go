@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -30,7 +30,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "目录", Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 600}
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "company", Name: "总部"}, {ID: "team", Name: "研发", ParentID: "company"}}, Users: []directory.User{{ID: "stable-user", Username: f.Username, Name: "目录用户", Active: true, DepartmentIDs: []string{"team"}, Groups: []string{"employees"}}}}
@@ -39,7 +39,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 			return err
 		}
 		mapping := model.IdentityMapping{ID: snowflake.GenID(), ExternalGroup: "employees", RoleId: f.Role}
-		if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: mapping.ID, TenantId: tenant, SourceId: source.Id, RoleId: f.Role, ExternalGroup: "employees"}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: mapping.ID, TenantId: tenant, SourceId: source.Id, RoleId: f.Role, ExternalGroup: "employees"}).Insert()); err != nil {
 			return err
 		}
 		cfg := directory.Config{AllowedGroups: []string{"employees"}}
@@ -147,10 +147,10 @@ func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "同步验收", Kind: "ldap", Status: 1, Version: 1, AutoCreate: true, Settings: settings}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "同步验收", Kind: "ldap", Status: 1, Version: 1, AutoCreate: true, Settings: settings}).Insert()); err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, RoleId: f.Role, ExternalGroup: "dept:team"}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, RoleId: f.Role, ExternalGroup: "dept:team"}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "team", Name: "研发部"}}, Users: []directory.User{{ID: "employee", Username: f.Username + "_new", Name: "员工", Email: "employee@example.invalid", Active: true, DepartmentIDs: []string{"team"}}}}
@@ -158,7 +158,7 @@ func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: tenant, SourceId: sourceID, SourceVersion: 1, Mode: "preview", Status: "ready", Snapshot: payload}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: tenant, SourceId: sourceID, SourceVersion: 1, Mode: "preview", Status: "ready", Snapshot: payload}).Insert()); err != nil {
 			return err
 		}
 		if err = applyIdentityRunTx(ctx, tx, runID, true); err == nil {
@@ -230,7 +230,7 @@ func TestIdentityOAuthTicketIsBrowserTenantBoundAndOneUsePostgres(t *testing.T) 
 		browser, _ := identityNonce()
 		other, _ := identityNonce()
 		id := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		if _, err := consumeIdentityTicketTx(ctx, tx, state, other); err == nil {
@@ -249,7 +249,7 @@ func TestIdentityOAuthTicketIsBrowserTenantBoundAndOneUsePostgres(t *testing.T) 
 		if _, err := consumeIdentityTicketTx(ctx, tx, state, browser); err == nil {
 			return fmt.Errorf("OAuth ticket replay accepted")
 		}
-		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(-time.Minute))}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(-time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		if _, err := consumeIdentityTicketTx(ctx, tx, state, browser); err == nil {
@@ -262,7 +262,7 @@ func TestIdentityExpiryVersionAndDepartmentMovePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "组织", Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 600}
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "a", Name: "A"}, {ID: "b", Name: "B"}, {ID: "c", Name: "C", ParentID: "a"}}}
@@ -293,7 +293,7 @@ func TestIdentityExpiryVersionAndDepartmentMovePostgres(t *testing.T) {
 			return fmt.Errorf("directory department can be manually edited")
 		}
 		identity := snowflake.GenID()
-		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identity, TenantId: tenant, SourceId: source.Id, UserId: f.User, ExternalId: "expiry", Username: f.Username, Status: "active", SourceVersion: 1, ValidUntil: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identity, TenantId: tenant, SourceId: source.Id, UserId: f.User, ExternalId: "expiry", Username: f.Username, Status: "active", SourceVersion: 1, ValidUntil: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		if err = systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {

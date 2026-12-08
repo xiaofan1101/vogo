@@ -5,17 +5,17 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 func EnsureUserQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, count int64) error {
-	row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
+	row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}

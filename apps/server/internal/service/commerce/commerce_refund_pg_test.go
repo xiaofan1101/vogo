@@ -12,9 +12,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -32,13 +32,13 @@ func commerceRefundFixture(t *testing.T) (context.Context, model.CommerceRefundC
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: 1})
 	input := model.CommerceRefundCreateInput{RequestId: "r" + suffix, OrderId: "o" + suffix, AmountCents: 300, Reason: "退款回归"}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{Id: "p" + suffix, Name: "退款测试套餐", Code: "p" + suffix}).Insert(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{Id: "p" + suffix, Name: "退款测试套餐", Code: "p" + suffix}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: input.OrderId, TenantId: tenant, PackageId: "p" + suffix, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Status: commerceOrderStatusPaid}).Insert(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: input.OrderId, TenantId: tenant, PackageId: "p" + suffix, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Status: commerceOrderStatusPaid}).Insert(); err != nil {
 			return err
 		}
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Data(do.TenantPayment{Id: "t" + suffix, TenantId: tenant, OrderId: input.OrderId, Provider: "wechat_pay", ProviderTradeNo: "WX" + suffix, CallbackId: "WX" + suffix, AmountCents: 500, Status: "success"}).Insert()
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantPayment).Data(do.TenantPayment{Id: "t" + suffix, TenantId: tenant, OrderId: input.OrderId, Provider: "wechat_pay", ProviderTradeNo: "WX" + suffix, CallbackId: "WX" + suffix, AmountCents: 500, Status: "success"}).Insert()
 		return err
 	})
 	if err != nil {
@@ -47,10 +47,10 @@ func commerceRefundFixture(t *testing.T) (context.Context, model.CommerceRefundC
 	t.Cleanup(func() {
 		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			for _, query := range []*gdb.Model{
-				dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: tenant, OrderId: input.OrderId}),
-				dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: tenant, OrderId: input.OrderId}),
-				dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Where(do.TenantOrder{TenantId: tenant, Id: input.OrderId}),
-				dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: "p" + suffix}),
+				pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: tenant, OrderId: input.OrderId}),
+				pgmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: tenant, OrderId: input.OrderId}),
+				pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Where(do.TenantOrder{TenantId: tenant, Id: input.OrderId}),
+				pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: "p" + suffix}),
 			} {
 				if _, err := query.Unscoped().Delete(); err != nil {
 					return err
@@ -81,7 +81,7 @@ func TestCommerceRefundStateAndTenantBindingPostgres(t *testing.T) {
 	read := func() {
 		t.Helper()
 		row = entity.TenantRefund{}
-		if err := dbmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Scan(&row); err != nil {
+		if err := pgmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Scan(&row); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -188,7 +188,7 @@ func TestCommerceRefundQueryLeaseAndCallbackIdempotencyPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dbmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
+	if _, err := pgmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
 		t.Fatal(err)
 	}
 	claimed, err := claimCommerceRefundQueries(ctx, 5)
@@ -201,7 +201,7 @@ func TestCommerceRefundQueryLeaseAndCallbackIdempotencyPostgres(t *testing.T) {
 	}
 	// A process crash leaves the lease in place; another worker can resume as
 	// soon as it expires without resetting the business state or refund number.
-	if _, err := dbmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
+	if _, err := pgmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
 		t.Fatal(err)
 	}
 	recovered, err := claimCommerceRefundQueries(ctx, 5)

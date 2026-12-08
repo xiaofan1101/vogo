@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/security/outboundhttp"
 )
 

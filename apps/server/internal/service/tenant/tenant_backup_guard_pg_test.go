@@ -11,13 +11,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/operlog"
 	systemconfig "vogo/internal/service/system/config"
 	tenantbackup "vogo/internal/service/tenant/backup"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

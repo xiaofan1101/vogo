@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 // 后台「系统配置 → 监控」没有保存过、或读取失败时使用的默认值。

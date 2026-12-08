@@ -13,9 +13,9 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/robfig/cron/v3"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
 	"vogo/utility/snowflake"
 )
@@ -125,7 +125,7 @@ func cronRequireOne(result sql.Result, err error) error {
 func cronDefinitionTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (cronDefinition, error) {
 	var row cronDefinition
 	err := tx.Ctx(ctx).Raw("SELECT "+cronDefinitionFields+" FROM sys_cron WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE", tenant, id).Scan(&row)
-	if dbmodel.IsNoRows(err) {
+	if pgmodel.IsNoRows(err) {
 		err = nil
 	}
 	return row, err
@@ -228,7 +228,7 @@ func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronEx
 		AND (c.concurrent OR NOT EXISTS (SELECT 1 FROM sys_cron_log a WHERE a.tenant_id=c.tenant_id AND a.task_id=c.id AND a.status=0))
 		ORDER BY (SELECT MIN(q.created_at) FROM sys_cron_log q WHERE q.tenant_id=c.tenant_id AND q.task_id=c.id AND q.status=3),c.id
 		FOR UPDATE OF c SKIP LOCKED LIMIT 1`, tenant)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return cronExecution{}, err
 	}
 	if task.Id == 0 {
@@ -237,7 +237,7 @@ func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronEx
 	var run cronExecution
 	err = tx.Ctx(ctx).GetScan(&run, "SELECT "+cronExecutionFields+` FROM sys_cron_log
 		WHERE tenant_id=$1 AND task_id=$2 AND status=3 ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, tenant, task.Id)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return run, err
 	}
 	if run.Id == 0 {

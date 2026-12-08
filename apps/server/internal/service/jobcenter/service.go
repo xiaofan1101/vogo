@@ -14,13 +14,13 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -159,7 +159,7 @@ func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeD
 	var route struct {
 		Id string `json:"id"`
 	}
-	query := dbmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Where(do.Tenant{Id: tenantId})
+	query := pgmodel.Public(ctx, dao.Tenant).Fields(dao.Tenant.Columns().Id).Where(do.Tenant{Id: tenantId})
 	if includeDeleted {
 		query = query.Unscoped()
 	}
@@ -189,7 +189,7 @@ func ensureActiveTenant(ctx context.Context, tenantId string) error {
 	var row struct {
 		Status int `json:"status"`
 	}
-	if err := optionalScanError(dbmodel.Public(ctx, dao.Tenant).
+	if err := optionalScanError(pgmodel.Public(ctx, dao.Tenant).
 		Fields("status").Where(do.Tenant{Id: tenantId}).Scan(&row)); err != nil {
 		return err
 	}
@@ -234,7 +234,7 @@ func activeTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id").
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").
 		Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id ASC").Scan(&rows); err != nil {
 		return nil, err
 	}

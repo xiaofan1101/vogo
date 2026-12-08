@@ -10,10 +10,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -35,7 +35,7 @@ func insertGuardLDAPSource(ctx context.Context, tx gdb.TX) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return id, dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: id, TenantId: tenant, Name: "测试连接回归", Kind: "ldap", Status: 1, Version: 1, Settings: settings}).Insert())
+	return id, pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: id, TenantId: tenant, Name: "测试连接回归", Kind: "ldap", Status: 1, Version: 1, Settings: settings}).Insert())
 }
 
 // 带账号密码的身份源测试同样在核对目录密码：与企业密码登录共用限流和失败锁定，凭据错误计入失败次数。
@@ -87,7 +87,7 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 		if err := EnsureIdentityMappingRolesGrantableTx(ctx, tx, tenant, sourceID, mappings, false); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
 			return fmt.Errorf("adding a mapping without the all-data scope must be rejected, got %v", err)
 		}
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "映射范围回归", Status: consts.StatusDisabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "映射范围回归", Status: consts.StatusDisabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, ExternalGroup: "ops", RoleId: narrow}).Insert(); err != nil {
@@ -126,10 +126,10 @@ func TestIdentityRevokeRequiresAManageableAccountPostgres(t *testing.T) {
 			return err
 		}
 		sourceID, identityID := snowflake.GenID(), snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "oidc", Name: "撤销回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "oidc", Name: "撤销回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "victim", Username: "victim", UserId: target, Status: "active"}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "victim", Username: "victim", UserId: target, Status: "active"}).Insert()); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
@@ -164,14 +164,14 @@ func insertGuardHREmployee(ctx context.Context, tx gdb.TX, sourceID int64, e gua
 	if err != nil {
 		return err
 	}
-	if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employeeID, TenantId: tenant, PrimaryIdentityId: identityID, PrimaryDeptId: e.primaryDept, PrimaryMode: "manual"}).Insert()); err != nil {
+	if err := pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employeeID, TenantId: tenant, PrimaryIdentityId: identityID, PrimaryDeptId: e.primaryDept, PrimaryMode: "manual"}).Insert()); err != nil {
 		return err
 	}
-	if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, EmployeeId: employeeID, ExternalId: e.externalID, Username: e.externalID, DisplayName: "人事员工", Status: "active", Snapshot: snapshot}).Insert()); err != nil {
+	if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, EmployeeId: employeeID, ExternalId: e.externalID, Username: e.externalID, DisplayName: "人事员工", Status: "active", Snapshot: snapshot}).Insert()); err != nil {
 		return err
 	}
 	for external, dept := range e.departments {
-		if err := dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Data(do.AdminEmployeeDepartment{Id: snowflake.GenID(), TenantId: tenant, EmployeeId: employeeID, IdentityId: identityID, ExternalDeptId: external, DeptId: dept, Status: "active"}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Data(do.AdminEmployeeDepartment{Id: snowflake.GenID(), TenantId: tenant, EmployeeId: employeeID, IdentityId: identityID, ExternalDeptId: external, DeptId: dept, Status: "active"}).Insert()); err != nil {
 			return err
 		}
 	}
@@ -195,13 +195,13 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.email:hidden", "system:user.phone:readonly"); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{DeptId: inside}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{DeptId: inside}).Update()); err != nil {
 			return err
 		}
 
 		hrSource, loginSource := snowflake.GenID(), snowflake.GenID()
 		for _, source := range []entity.AdminIdentitySource{{Id: hrSource, Kind: "moka"}, {Id: loginSource, Kind: "ldap"}} {
-			if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号范围回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号范围回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 				return err
 			}
 		}
@@ -231,7 +231,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 			if user > 0 {
 				row.UserId = user
 			}
-			if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(row).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(row).Insert()); err != nil {
 				return err
 			}
 		}
@@ -308,14 +308,14 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 		}
 		hrSource, loginSource := snowflake.GenID(), snowflake.GenID()
 		for _, source := range []entity.AdminIdentitySource{{Id: hrSource, Kind: "moka"}, {Id: loginSource, Kind: "ldap"}} {
-			if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号字段回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号字段回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 				return err
 			}
 		}
 		if err := insertGuardHREmployee(ctx, tx, hrSource, guardHREmployee{externalID: "hr.visible"}); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: snowflake.GenID(), TenantId: tenant, SourceId: loginSource,
+		if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: snowflake.GenID(), TenantId: tenant, SourceId: loginSource,
 			ExternalId: "login-named", Username: "login.visible", DisplayName: "人事员工", Status: "active"}).Insert()); err != nil {
 			return err
 		}

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	systemcredential "vogo/internal/service/system/credential"

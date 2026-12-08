@@ -7,10 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
-	"vogo/internal/tenancy"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 )
 
 func (s *sCron) RunNow(ctx context.Context, id int64, requestID string) error {
@@ -32,7 +32,7 @@ func enqueueManualCron(ctx context.Context, taskID int64, requestID string, retr
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var original cronExecution
 		if retryOf > 0 {
-			if err := tx.Ctx(ctx).Raw("SELECT "+cronExecutionFields+" FROM sys_cron_log WHERE tenant_id=$1 AND id=$2", tenant, retryOf).Scan(&original); err != nil && !dbmodel.IsNoRows(err) {
+			if err := tx.Ctx(ctx).Raw("SELECT "+cronExecutionFields+" FROM sys_cron_log WHERE tenant_id=$1 AND id=$2", tenant, retryOf).Scan(&original); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if original.Id == 0 || original.Status != cronFailed {
@@ -57,7 +57,7 @@ func enqueueManualCron(ctx context.Context, taskID int64, requestID string, retr
 			return inputerror.Invalid("cron.task_changed")
 		}
 		var existing cronExecution
-		if err := tx.Ctx(ctx).Raw("SELECT "+cronExecutionFields+" FROM sys_cron_log WHERE tenant_id=$1 AND request_id=$2", tenant, requestID).Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+		if err := tx.Ctx(ctx).Raw("SELECT "+cronExecutionFields+" FROM sys_cron_log WHERE tenant_id=$1 AND request_id=$2", tenant, requestID).Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if existing.Id > 0 {

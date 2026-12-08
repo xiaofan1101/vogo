@@ -3,8 +3,8 @@ package middleware
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 )
 
 func PlatformOnly(r *ghttp.Request) {

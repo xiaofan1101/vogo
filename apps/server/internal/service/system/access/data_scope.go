@@ -10,14 +10,14 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -77,7 +77,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 		Fields("dept_id").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user); err != nil {
-		if dbmodel.IsNoRows(err) {
+		if pgmodel.IsNoRows(err) {
 			return scope, AuthSessionExpiredError()
 		}
 		return scope, err

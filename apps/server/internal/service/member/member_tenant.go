@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )
@@ -24,7 +24,7 @@ func memberTenantUsable(row entity.Tenant) bool {
 // memberTenantUsableIn 用给定的查询读取未删除的租户并按 memberTenantUsable 判断；读不到租户按不可用处理。
 func memberTenantUsableIn(query *gdb.Model, tenantId string) (bool, error) {
 	var row entity.Tenant
-	if err := query.Fields("id,status,expire_at").Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := query.Fields("id,status,expire_at").Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return false, err
 	}
 	return memberTenantUsable(row), nil
@@ -32,7 +32,7 @@ func memberTenantUsableIn(query *gdb.Model, tenantId string) (bool, error) {
 
 // ensureMemberTenantUsable 用于会员登录和注册：租户不可用时返回给会员看的提示。
 func ensureMemberTenantUsable(ctx context.Context, tenantId string) error {
-	usable, err := memberTenantUsableIn(dbmodel.Public(ctx, dao.Tenant), tenantId)
+	usable, err := memberTenantUsableIn(pgmodel.Public(ctx, dao.Tenant), tenantId)
 	if err != nil {
 		return err
 	}

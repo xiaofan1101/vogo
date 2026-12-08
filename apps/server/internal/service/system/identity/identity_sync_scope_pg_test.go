@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
@@ -24,12 +24,12 @@ import (
 func insertSyncRunItems(ctx context.Context, tx gdb.TX, sourceID int64, items ...string) (int64, error) {
 	tenant := consts.DefaultTenantId
 	runID := snowflake.GenID()
-	if err := dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: tenant, SourceId: sourceID, SourceVersion: 1, Mode: "preview", Status: "ready"}).Insert()); err != nil {
+	if err := pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: tenant, SourceId: sourceID, SourceVersion: 1, Mode: "preview", Status: "ready"}).Insert()); err != nil {
 		return 0, err
 	}
 	for _, item := range items {
 		objectType, externalID, _ := strings.Cut(item, ":")
-		if err := dbmodel.RequireOne(dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncItem{Id: snowflake.GenID(), TenantId: tenant, RunId: runID, ObjectType: objectType, ExternalId: externalID, Name: externalID, Action: "update"}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncItem{Id: snowflake.GenID(), TenantId: tenant, RunId: runID, ObjectType: objectType, ExternalId: externalID, Name: externalID, Action: "update"}).Insert()); err != nil {
 			return 0, err
 		}
 	}
@@ -37,7 +37,7 @@ func insertSyncRunItems(ctx context.Context, tx gdb.TX, sourceID int64, items ..
 }
 
 func insertSyncOrgUnit(ctx context.Context, tx gdb.TX, sourceID int64, externalID string, deptID int64) error {
-	return dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalId: externalID, ExternalName: externalID, DeptId: deptID, Status: "active"}).Insert())
+	return pgmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalId: externalID, ExternalName: externalID, DeptId: deptID, Status: "active"}).Insert())
 }
 
 func listedSyncItems(ctx context.Context, runID int64) (string, int, error) {
@@ -62,12 +62,12 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{DeptId: inside}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{DeptId: inside}).Update()); err != nil {
 			return err
 		}
 		hrSource, loginSource := snowflake.GenID(), snowflake.GenID()
 		for source, kind := range map[int64]string{hrSource: "moka", loginSource: "ldap"} {
-			if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source, TenantId: tenant, Kind: kind, Name: "同步范围回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source, TenantId: tenant, Kind: kind, Name: "同步范围回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 				return err
 			}
 		}
@@ -95,7 +95,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 			if user > 0 {
 				row.UserId = user
 			}
-			if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(row).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(row).Insert()); err != nil {
 				return err
 			}
 		}
@@ -145,7 +145,7 @@ func TestIdentitySyncDetailsHidePersonNamesTheOperatorCannotViewPostgres(t *test
 			return err
 		}
 		source := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "同步姓名回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "同步姓名回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		runID, err := insertSyncRunItems(ctx, tx, source, "user:zhang-san", "department:sales")

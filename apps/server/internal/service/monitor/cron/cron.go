@@ -9,18 +9,18 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -96,7 +96,7 @@ func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, er
 	if err := dao.SysCronLog.Ctx(ctx).
 		Fields(cronLogItemFields).
 		Where(do.SysCronLog{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
-		Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if row.Id == 0 {

@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -47,7 +47,7 @@ func memberVerifiedSMSTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 	return c, private, err
 }
 func memberFinishSMSTx(ctx context.Context, tx gdb.TX, c entity.TenantMemberSmsChallenge) error {
-	return dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: c.TenantId, Id: c.Id, Status: "verified"}).Data(do.TenantMemberSmsChallenge{Status: "completed", OperationHash: "", PhoneCipher: "", CodeMac: ""}).Update())
+	return pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: c.TenantId, Id: c.Id, Status: "verified"}).Data(do.TenantMemberSmsChallenge{Status: "completed", OperationHash: "", PhoneCipher: "", CodeMac: ""}).Update())
 }
 
 func memberContactConflictTx(ctx context.Context, tx gdb.TX, tenant, phone string, exclude int64) error {
@@ -77,7 +77,7 @@ func memberAttachPhoneTx(ctx context.Context, tx gdb.TX, tenant string, memberID
 		return entity.TenantMemberPhoneIdentity{}, err
 	}
 	row := entity.TenantMemberPhoneIdentity{Id: id, TenantId: tenant, MemberId: memberID, PhoneHash: c.PhoneHash, SecurityVersion: 1, Status: "active", PhoneMasked: smsservice.MaskSMSPhone(phone)}
-	err = dbmodel.RequireOne(dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: id, TenantId: tenant, MemberId: memberID, PhoneCipher: cipher, PhoneHash: c.PhoneHash, HashKeyVersion: c.KeyVersion, PhoneMasked: row.PhoneMasked, Status: "active", VerifiedAt: gtime.Now(), SecurityVersion: 1}).Insert())
+	err = pgmodel.RequireOne(dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: id, TenantId: tenant, MemberId: memberID, PhoneCipher: cipher, PhoneHash: c.PhoneHash, HashKeyVersion: c.KeyVersion, PhoneMasked: row.PhoneMasked, Status: "active", VerifiedAt: gtime.Now(), SecurityVersion: 1}).Insert())
 	return row, err
 }
 
@@ -113,7 +113,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 			return memberAuthError("member_auth.sms_code_invalid_or_expired")
 		}
 		var identity entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if identity.Id > 0 {
@@ -191,7 +191,7 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 			return err
 		}
 		var old entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: a.TenantId, MemberId: a.MemberId, Status: "active"}).Fields("id,security_version,phone_hash").LockUpdate().Scan(&old); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: a.TenantId, MemberId: a.MemberId, Status: "active"}).Fields("id,security_version,phone_hash").LockUpdate().Scan(&old); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if in.Action == "bind_phone" && old.Id > 0 {
@@ -212,7 +212,7 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 			}
 		}
 		if old.Id > 0 {
-			if err := dbmodel.RequireOne(dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: a.TenantId, Id: old.Id, Status: "active"}).Data(do.TenantMemberPhoneIdentity{Status: "unlinked", SecurityVersion: old.SecurityVersion + 1}).Update()); err != nil {
+			if err := pgmodel.RequireOne(dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: a.TenantId, Id: old.Id, Status: "active"}).Data(do.TenantMemberPhoneIdentity{Status: "unlinked", SecurityVersion: old.SecurityVersion + 1}).Update()); err != nil {
 				return err
 			}
 		}

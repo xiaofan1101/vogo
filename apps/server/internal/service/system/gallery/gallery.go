@@ -11,16 +11,16 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -207,7 +207,7 @@ func (s *sGallery) Update(ctx context.Context, in *model.GalleryUpdateInput) err
 			Where(do.SysGalleryImage{Id: in.Id, TenantId: tenant}).
 			Data(do.SysGalleryImage{Name: strings.TrimSpace(in.Name), Sort: in.Sort, Status: in.Status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return dbmodel.RequireAffected(result, err, 1, "gallery.not_editable")
+		return pgmodel.RequireAffected(result, err, 1, "gallery.not_editable")
 	})
 }
 
@@ -220,7 +220,7 @@ func (s *sGallery) Delete(ctx context.Context, ids []int64) error {
 	tenant := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		result, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: tenant}).WhereIn("id", ids).Delete()
-		return dbmodel.RequireAffected(result, err, len(ids), "gallery.some_not_editable")
+		return pgmodel.RequireAffected(result, err, len(ids), "gallery.some_not_editable")
 	})
 }
 

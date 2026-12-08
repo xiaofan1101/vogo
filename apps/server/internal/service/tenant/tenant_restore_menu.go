@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/service/system/menuseed"
 	tenantbackup "vogo/internal/service/tenant/backup"
 )

@@ -6,8 +6,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )
@@ -35,17 +35,17 @@ func (s *sTenantBackup) claimDataExportJob(ctx context.Context) (job tenantBacku
 		if err := failExpiredBackupAttemptsTx(ctx, tx); err != nil {
 			return err
 		}
-		running, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		running, err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Where(do.TenantBackupRecord{Type: tenantDataExportType, Status: "running"}).Where("lease_until > NOW()").Count()
 		if err != nil || running >= tenantDataExportMaxRunning {
 			return err
 		}
 		var row entity.TenantBackupRecord
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id,language").
 			Where("type", tenantDataExportType).WhereLT("attempts", tenantBackupMaxAttempts).
 			Where("(status = 'queued' AND next_attempt_at <= NOW()) OR (status = 'running' AND lease_until <= NOW())").
-			Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == "" {

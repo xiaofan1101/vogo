@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -56,10 +56,10 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 		row.Status = "active"
 		employee = entity.AdminEmployee{Id: snowflake.GenID(), TenantId: tenant, PrimaryIdentityId: row.Id, PrimaryMode: "pending", Version: 1}
 		row.EmployeeId = employee.Id
-		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: row.Id, TenantId: tenant, SourceId: source.Id, ExternalId: u.ID, EmployeeId: employee.Id, Username: u.Username, DisplayName: u.Name, Status: row.Status}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: row.Id, TenantId: tenant, SourceId: source.Id, ExternalId: u.ID, EmployeeId: employee.Id, Username: u.Username, DisplayName: u.Name, Status: row.Status}).Insert()); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employee.Id, TenantId: tenant, PrimaryIdentityId: row.Id, CreatedBy: bizctx.UserID(ctx)}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employee.Id, TenantId: tenant, PrimaryIdentityId: row.Id, CreatedBy: bizctx.UserID(ctx)}).Insert()); err != nil {
 			return err
 		}
 	} else {
@@ -84,7 +84,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 		values.SourceVersion = source.Version
 		values.Reason = ""
 	}
-	if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: row.Id, SourceId: source.Id}).Data(values).Update()); err != nil {
+	if err = pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: row.Id, SourceId: source.Id}).Data(values).Update()); err != nil {
 		return err
 	}
 	var prior []entity.AdminEmployeeDepartment
@@ -113,13 +113,13 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 		}
 		m := do.AdminEmployeeDepartment{EmployeeId: employee.Id, DeptId: dept, Status: state}
 		if old := known[external]; old.Id > 0 {
-			err = dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: tenant, Id: old.Id}).Data(m).Update())
+			err = pgmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: tenant, Id: old.Id}).Data(m).Update())
 		} else {
 			m.Id = snowflake.GenID()
 			m.TenantId = tenant
 			m.IdentityId = row.Id
 			m.ExternalDeptId = external
-			err = dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Data(m).Insert())
+			err = pgmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Data(m).Insert())
 		}
 		if err != nil {
 			return err
@@ -127,7 +127,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 	}
 	for _, old := range prior {
 		if _, ok := members[old.ExternalDeptId]; !ok {
-			if err = dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: tenant, Id: old.Id}).Data(do.AdminEmployeeDepartment{Status: "missing"}).Update()); err != nil {
+			if err = pgmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: tenant, Id: old.Id}).Data(do.AdminEmployeeDepartment{Status: "missing"}).Update()); err != nil {
 				return err
 			}
 		}
@@ -144,7 +144,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 	} else if employee.PrimaryIdentityId == row.Id {
 		dept, mode = directory.EmployeePrimary(u, 0, validMap)
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: employee.Id}).Data(do.AdminEmployee{PrimaryDeptId: dept, PrimaryMode: mode, Version: employee.Version + 1}).Update())
+	return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: employee.Id}).Data(do.AdminEmployee{PrimaryDeptId: dept, PrimaryMode: mode, Version: employee.Version + 1}).Update())
 }
 
 func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExternalIdentity) error {
@@ -178,5 +178,5 @@ func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExter
 		values.PrimaryDeptId = 0
 		values.PrimaryMode = "pending"
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: employee.Id}).Data(values).Update())
+	return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: employee.Id}).Data(values).Update())
 }

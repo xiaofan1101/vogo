@@ -9,15 +9,15 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	notificationchannel "vogo/internal/service/notification/channel"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -55,7 +55,7 @@ func loadVerificationCodeSMSTx(ctx context.Context, tx gdb.TX, tenant, templateC
 	}
 	var template entity.SmsTemplate
 	if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Code: templateCode, Status: 1}).
-		Fields("id,code,content,signature,provider_template_id").Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+		Fields("id,code,content,signature,provider_template_id").Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if template.Id == 0 || !verificationCodeTemplate(template.Content) {
@@ -105,7 +105,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 		prepared = SmsPreparedSend{LogID: logID, RequestID: SystemSmsRequestID(kind, logID), Provider: channel.Provider,
 			TemplateCode: config.template.Code, ProviderTemplateID: config.template.ProviderTemplateId, Signature: config.template.Signature,
 			Content: rendered, Variables: map[string]string{"code": code}, VariableOrder: SmsTemplateVariablesInOrder(config.template.Content)}
-		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: prepared.RequestID,
+		return pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: prepared.RequestID,
 			TemplateId: config.template.Id, TemplateCode: config.template.Code, PhoneMasked: MaskSMSPhone(phone), PhoneHash: phoneHash,
 			TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": redactedCode}), Provider: channel.Provider, Status: "sending"}).Insert())
 	})
@@ -122,7 +122,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 	}
 	publicError := SmsPublicMessage(sendErr)
 	finishErr := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).
+		return pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).
 			Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update())
 	})
 	if finishErr == nil {

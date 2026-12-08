@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"testing"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/service/notification/inbox"
 )
 
@@ -21,7 +21,7 @@ func viewerContext(lang i18n.Lang) context.Context {
 func storedNotice(t *testing.T, text inbox.SystemText, lang i18n.Lang) (string, string) {
 	t.Helper()
 	for _, key := range []string{text.TitleKey, text.ContentKey} {
-		if !inbox.IsTextKey(key) || !i18n.Has(key) {
+		if !i18n.IsInboxTextKey(key) || !i18n.Has(key) {
 			t.Fatalf("站内信编码 %s 没有登记或没有按 inbox_ 命名", key)
 		}
 	}

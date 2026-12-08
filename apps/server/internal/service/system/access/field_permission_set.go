@@ -3,7 +3,7 @@ package access
 import (
 	"strings"
 
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 )
 
 type FieldPermissionSet map[string]struct{}

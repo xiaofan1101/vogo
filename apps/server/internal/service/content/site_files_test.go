@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	contentschema "vogo/internal/service/content/schema"
+	contentschema "vogo/internal/base/contentschema"
 	systemconfig "vogo/internal/service/system/config"
 )
 

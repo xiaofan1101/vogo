@@ -11,12 +11,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

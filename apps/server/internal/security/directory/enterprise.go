@@ -15,7 +15,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/security/outboundhttp"
 )
 

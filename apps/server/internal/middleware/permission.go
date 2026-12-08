@@ -15,18 +15,18 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
 	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 )
 
 type permissionRule struct {

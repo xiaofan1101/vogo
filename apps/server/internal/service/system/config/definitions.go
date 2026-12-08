@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/infra/observability"
-	"vogo/internal/inputerror"
 	"vogo/internal/security/antivirus"
 	"vogo/internal/security/ipallowlist"
 )

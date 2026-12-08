@@ -11,8 +11,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
@@ -28,7 +28,7 @@ func (s *sMemberAuth) eventConfig(ctx context.Context, provider string, appID in
 	var cfg memberoauth.Config
 	if scope == "platform" {
 		var app entity.PlatformMemberOauthApp
-		if err := dbmodel.Public(ctx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: appID, Provider: provider}).Fields("id,credentials_cipher").Scan(&app); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.Public(ctx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: appID, Provider: provider}).Fields("id,credentials_cipher").Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
 			return cfg, err
 		}
 		if app.Id == 0 {
@@ -145,7 +145,7 @@ func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Co
 	cursor := ""
 	for {
 		var tenants []entity.Tenant
-		query := dbmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(50)
+		query := pgmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(50)
 		if scope != "platform" {
 			query = query.Where("id", scope)
 		}
@@ -190,12 +190,12 @@ func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Co
 						if deleted {
 							data.Status = "blocked"
 						}
-						if err = dbmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant.Id, Id: identity.Id, Status: "active", SecurityVersion: identity.SecurityVersion}).Data(data).Update()); err != nil {
+						if err = pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant.Id, Id: identity.Id, Status: "active", SecurityVersion: identity.SecurityVersion}).Data(data).Update()); err != nil {
 							return err
 						}
 						if deleted && identity.UpstreamGrantId > 0 {
 							var grant entity.PlatformMemberOauthGrant
-							if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId}).Fields("id,active_reference_count,status").LockUpdate().Scan(&grant); err != nil {
+							if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId}).Fields("id,active_reference_count,status").LockUpdate().Scan(&grant); err != nil {
 								return err
 							}
 							if grant.ActiveReferenceCount > 0 {
@@ -204,7 +204,7 @@ func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Co
 									data = memberRevokedGrantData(grant.Id)
 									data.ActiveReferenceCount = 0
 								}
-								if err = dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id, ActiveReferenceCount: grant.ActiveReferenceCount}).Data(data).Update()); err != nil {
+								if err = pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id, ActiveReferenceCount: grant.ActiveReferenceCount}).Data(data).Update()); err != nil {
 									return err
 								}
 							}
@@ -232,7 +232,7 @@ func (s *sMemberAuth) applyUpstreamEvent(ctx context.Context, cfg memberoauth.Co
 						return err
 					}
 					if private.Identity.Subject == event.Subject {
-						if err = dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: tenant.Id, Id: flow.Id, Status: flow.Status}).Data(do.TenantMemberOauthFlow{Status: "failed", PrivateCipher: "", ResultHash: ""}).Update()); err != nil {
+						if err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: tenant.Id, Id: flow.Id, Status: flow.Status}).Data(do.TenantMemberOauthFlow{Status: "failed", PrivateCipher: "", ResultHash: ""}).Update()); err != nil {
 							return err
 						}
 					}
@@ -293,16 +293,16 @@ func memberStoreEventWatermarkTx(ctx context.Context, tx gdb.TX, tenant string, 
 		action = "deleted_watermark"
 	}
 	var old entity.TenantMemberIdentityEvent
-	if err = dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant, IdentityId: 0, Provider: cfg.Provider, Action: action, ResultCode: hash}).Fields("id,event_at").LockUpdate().Scan(&old); err != nil && !dbmodel.IsNoRows(err) {
+	if err = dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant, IdentityId: 0, Provider: cfg.Provider, Action: action, ResultCode: hash}).Fields("id,event_at").LockUpdate().Scan(&old); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if old.Id > 0 {
 		if old.EventAt != nil && !event.At.After(old.EventAt.Time) {
 			return nil
 		}
-		return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant, Id: old.Id}).Data(do.TenantMemberIdentityEvent{EventAt: gtime.New(event.At)}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant, Id: old.Id}).Data(do.TenantMemberIdentityEvent{EventAt: gtime.New(event.At)}).Update())
 	}
-	return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, Provider: cfg.Provider, Action: action, ResultCode: hash, EventAt: gtime.New(event.At)}).Insert())
+	return pgmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, Provider: cfg.Provider, Action: action, ResultCode: hash, EventAt: gtime.New(event.At)}).Insert())
 }
 func memberCheckEventWatermarkTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, cfg memberoauth.Config, subject string) error {
 	if cfg.Provider != "apple" && cfg.Provider != "alipay" {

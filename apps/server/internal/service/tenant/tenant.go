@@ -16,27 +16,27 @@ import (
 	"github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	recyclecatalog "vogo/internal/base/recyclecatalog"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
 	systemorg "vogo/internal/service/system/org"
-	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -51,7 +51,7 @@ func Tenant() *sTenant {
 // List 获取租户分页列表
 func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
 	buildModel := func() *gdb.Model {
-		query := dbmodel.Public(ctx, dao.Tenant).As("t").
+		query := pgmodel.Public(ctx, dao.Tenant).As("t").
 			LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL")
 		if req.Name != "" {
 			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.name ILIKE ?"), "%"+req.Name+"%")
@@ -101,14 +101,14 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 // Detail 获取租户详情
 func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOutput, error) {
 	var result model.TenantDetailOutput
-	err := dbmodel.Public(ctx, dao.Tenant).As("t").
+	err := pgmodel.Public(ctx, dao.Tenant).As("t").
 		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,
 			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.expire_at,
 			t.grace_days,t.status,t.sort,t.remark,t.created_at`).
 		Where("t.id", id).
 		Scan(&result)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if result.Id == "" {
@@ -147,8 +147,8 @@ func ensureTenantPackageAssignable(ctx context.Context, packageId string, newlyA
 		Id     string `json:"id"`
 		Status int    `json:"status"`
 	}
-	if err := dbmodel.Public(ctx, dao.TenantPackage).Fields("id,status").Where(do.TenantPackage{Id: packageId}).WhereNull("deleted_at").
-		LockShared().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.Public(ctx, dao.TenantPackage).Fields("id,status").Where(do.TenantPackage{Id: packageId}).WhereNull("deleted_at").
+		LockShared().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if row.Id == "" {
@@ -163,7 +163,7 @@ func ensureTenantPackageAssignable(ctx context.Context, packageId string, newlyA
 // ensureNoPendingOrders 拒绝删除还有待支付订单的租户：客户可能已经拿到付款信息，租户删除后到账的付款无法履约。
 // 先在订单列表里关闭订单（会先关闭渠道交易），再删除租户。
 func ensureNoPendingOrders(ctx context.Context, tenantId string) error {
-	pending, err := dbmodel.Public(ctx, dao.TenantOrder).
+	pending, err := pgmodel.Public(ctx, dao.TenantOrder).
 		Where(do.TenantOrder{TenantId: tenantId, Status: consts.TenantOrderStatusPending}).WhereNull("deleted_at").Count()
 	if err != nil {
 		return err
@@ -205,7 +205,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	currentPackageId := ""
 	if req.Id != "" {
 		// 删除租户是软删除，彻底清除后这一行也保留：编号和已删除的租户相同时既不能编辑也不能新建。
-		current, err := dbmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at").Where(do.Tenant{Id: req.Id}).One()
+		current, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at").Where(do.Tenant{Id: req.Id}).One()
 		if err != nil {
 			return nil, err
 		}
@@ -235,7 +235,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 				}
 				data.PackageId = req.PackageId
 			}
-			_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").Data(data).Update()
+			_, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").Data(data).Update()
 			if tenantvalidation.IsDomainConflict(err) {
 				return inputerror.Invalid("tenant.domain_taken")
 			}
@@ -285,7 +285,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		if err := ensureTenantPackageAssignable(ctx, req.PackageId, true); err != nil {
 			return err
 		}
-		_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
+		_, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 			Id: tenantId, Name: req.Name,
 			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 			ContactEmail: req.ContactEmail, Domain: req.Domain,
@@ -366,7 +366,7 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 	if packageId == "" {
 		return []int64{}, nil
 	}
-	val, err := dbmodel.Public(ctx, dao.TenantPackage).
+	val, err := pgmodel.Public(ctx, dao.TenantPackage).
 		Where(do.TenantPackage{Id: packageId}).
 		Value(dao.TenantPackage.Columns().MenuIds)
 	if err != nil {
@@ -385,7 +385,7 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.TenantMenuSeedRow, error) {
 	var rows []menuseed.TenantMenuSeedRow
 	columns := dao.AdminMenu.Columns()
-	err := dbmodel.Shared(ctx, dao.AdminMenu).
+	err := pgmodel.Shared(ctx, dao.AdminMenu).
 		Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
 			columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
 			columns.HideInMenu, columns.AffixTab, columns.KeepAlive, columns.Link, columns.IframeSrc,
@@ -499,13 +499,13 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 		}
 		err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			// 锁住租户行后再查一次：下单对租户行加共享锁，删除会等进行中的下单提交，看得到它创建的订单。
-			if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: id}).LockUpdate().Value(); err != nil && !dbmodel.IsNoRows(err) {
+			if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: id}).LockUpdate().Value(); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if err := ensureNoPendingOrders(ctx, id); err != nil {
 				return err
 			}
-			tenantModel := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id})
+			tenantModel := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id})
 			result, err := tenantModel.Data(do.Tenant{
 				DeletedBy: userId, ArchiveStatus: "archived", ArchivedAt: gtime.New(now), PurgeAfter: gtime.New(purgeAfter),
 			}).Update()
@@ -555,7 +555,7 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 	}
 	userId := bizctx.UserID(ctx)
 
-	_, err := dbmodel.Public(ctx, dao.Tenant).
+	_, err := pgmodel.Public(ctx, dao.Tenant).
 		Where(do.Tenant{Id: id}).
 		Data(do.Tenant{Status: status, UpdatedBy: userId}).
 		Update()
@@ -585,8 +585,8 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			PackageId string      `json:"package_id"`
 			ExpireAt  *gtime.Time `json:"expire_at"`
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,package_id,expire_at").
-			Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,package_id,expire_at").
+			Where(do.Tenant{Id: req.Id}).WhereNull("deleted_at").LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == "" {
@@ -607,7 +607,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			PurgeAfter    any         `json:"purge_after"`
 			UpdatedBy     int64       `json:"updated_by"`
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).
 			Where(do.Tenant{Id: req.Id}).
 			Data(renewTenantData{
 				ExpireAt: gtime.New(newExpireAt), Status: consts.TenantStatusEnabled,
@@ -616,7 +616,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			return err
 		}
 
-		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
+		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
 			Id: fmt.Sprintf("%d", snowflake.GenID()), TenantId: req.Id, Months: req.Months,
 			OldExpireAt: row.ExpireAt, NewExpireAt: gtime.New(newExpireAt), OperatorId: userId, Remark: req.Remark,
 		}).Insert()
@@ -635,7 +635,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 
 // RenewRecords 获取租户续费记录。
 func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecordListInput) (*model.TenantRenewRecordListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantRenewalRecord).
+	query := pgmodel.Public(ctx, dao.TenantRenewalRecord).
 		Where(do.TenantRenewalRecord{TenantId: req.TenantId}).
 		Order(dao.TenantRenewalRecord.Columns().CreatedAt + " DESC")
 	total, err := query.Clone().Count()
@@ -679,7 +679,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 			return err
 		}
 		// 配额覆盖值存在 tenant 表的 3 列上；锁住租户行再比对和写入，列为空表示用套餐的值。
-		overrides, err := tenantruntime.LoadQuotaOverrides(ctx, dbmodel.PublicTX(ctx, tx, dao.Tenant).LockUpdate(), req.TenantId)
+		overrides, err := tenantruntime.LoadQuotaOverrides(ctx, pgmodel.PublicTX(ctx, tx, dao.Tenant).LockUpdate(), req.TenantId)
 		if err != nil {
 			return err
 		}
@@ -698,7 +698,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 				return err
 			}
 			data.UpdatedBy = bizctx.UserID(ctx)
-			if err := dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.TenantId}).Data(data).Update()); err != nil {
+			if err := pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: req.TenantId}).Data(data).Update()); err != nil {
 				return err
 			}
 		}

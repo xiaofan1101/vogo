@@ -8,13 +8,13 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 

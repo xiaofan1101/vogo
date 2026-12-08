@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	v1 "vogo/api/admin/commerce"
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 	"vogo/internal/model"
 )
 

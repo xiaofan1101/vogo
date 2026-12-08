@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 )

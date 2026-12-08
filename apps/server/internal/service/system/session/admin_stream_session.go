@@ -3,7 +3,7 @@ package session
 import (
 	"context"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	systemaccess "vogo/internal/service/system/access"
 )
 

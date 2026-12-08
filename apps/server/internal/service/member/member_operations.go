@@ -15,17 +15,18 @@ import (
 	"github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	membermenu "vogo/internal/service/member/menuaccess"
 	membersessions "vogo/internal/service/member/sessioncache"
@@ -34,7 +35,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
@@ -202,7 +202,7 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 				Id int64 `json:"id"`
 			}
 			if err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Fields("id").
-				Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).LockUpdate().Scan(&group); err != nil && !dbmodel.IsNoRows(err) {
+				Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).LockUpdate().Scan(&group); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if group.Id == 0 {
@@ -336,7 +336,7 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 				Id int64 `json:"id"`
 			}
 			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").
-				Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+				Where(do.TenantMemberMenu{Id: input.Id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if current.Id == 0 {
@@ -351,7 +351,7 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 					Pid int64 `json:"pid"`
 				}
 				if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id,pid").Where(do.TenantMemberMenu{Id: parentId, TenantId: tenantId}).
-					LockUpdate().Scan(&parent); err != nil && !dbmodel.IsNoRows(err) {
+					LockUpdate().Scan(&parent); err != nil && !pgmodel.IsNoRows(err) {
 					return err
 				}
 				if parent.Id == 0 {
@@ -399,7 +399,7 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 				Id int64 `json:"id"`
 			}
 			if err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Fields("id").
-				Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).LockUpdate().Scan(&menu); err != nil && !dbmodel.IsNoRows(err) {
+				Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).LockUpdate().Scan(&menu); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if menu.Id == 0 {
@@ -472,7 +472,7 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 			Id      int64 `json:"id"`
 			Balance int64 `json:"balance"`
 		}
-		if err := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id,balance").Where(do.TenantMember{Id: input.MemberId, TenantId: tenantId}).LockUpdate().Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).Fields("id,balance").Where(do.TenantMember{Id: input.MemberId, TenantId: tenantId}).LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if member.Id == 0 {
@@ -864,7 +864,7 @@ func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error 
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var notice entity.TenantMemberNotice
-		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Scan(&notice); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Scan(&notice); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if notice.Id == 0 {
@@ -917,7 +917,7 @@ func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	if auth.TenantId == "" || auth.MemberId <= 0 || auth.Username == "" || auth.SessionId == "" || auth.SessionVersion <= 0 {
 		return entity.TenantMember{}, memberSessionExpiredError()
 	}
-	usable, err := memberTenantUsableIn(dbmodel.PublicTX(ctx, tx, dao.Tenant), auth.TenantId)
+	usable, err := memberTenantUsableIn(pgmodel.PublicTX(ctx, tx, dao.Tenant), auth.TenantId)
 	if err != nil {
 		return entity.TenantMember{}, err
 	}
@@ -929,14 +929,14 @@ func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 		query = query.LockUpdate()
 	}
 	var member entity.TenantMember
-	if err := query.Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+	if err := query.Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 		return member, err
 	}
 	if member.Id == 0 || member.Status != consts.StatusEnabled || member.Username != auth.Username {
 		return entity.TenantMember{}, memberSessionExpiredError()
 	}
 	version, err := systemsession.CurrentSessionVersionTx(ctx, tx, auth.TenantId, systemsession.SessionPrincipalMember, auth.MemberId)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return entity.TenantMember{}, err
 	}
 	if !systemsession.SessionVersionsMatch(version, auth.SessionVersion) {
@@ -1096,7 +1096,7 @@ func (s *sMember) PortalCheckinStatus(ctx context.Context, auth model.MemberPort
 		output.Points = member.Points
 		var row entity.TenantMemberCheckin
 		if err := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Where(do.TenantMemberCheckin{TenantId: auth.TenantId, MemberId: auth.MemberId,
-			CheckinDate: gtime.NewFromTime(date)}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			CheckinDate: gtime.NewFromTime(date)}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		output.CheckedIn = row.Id > 0

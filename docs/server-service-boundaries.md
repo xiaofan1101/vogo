@@ -26,17 +26,19 @@
 | `service/dashboard`、`service/devtool` | 业务概览、开发工具与代码生成 |
 | `service/agentmanager`、`configcenter`、`jobcenter`、`flowcenter` | 保持已有业务边界，调用新的明确模块入口 |
 
-成员会话缓存及菜单路径校验是会员域的独立能力；内容类型和回收站资源目录是其所属域的元数据。拆分这些子包用于解除具体循环依赖，不增加 DAO 转发层。
+成员会话缓存及菜单路径校验是会员域的独立能力；内容类型（`base/contentschema`）和回收站资源目录（`base/recyclecatalog`）是多个模块共用的元数据，放在 `internal/base/`，数据引用检查（`relations`）依赖它们而不依赖业务 Service。拆分这些子包用于解除具体循环依赖，不增加 DAO 转发层。
 
 ## 通用能力
 
+下面这些被 middleware、controller 和多个 service 共用的项目约定都在 `internal/base/` 下。
+
 - `bizctx` 持有可信用户与租户上下文。原 Cron、会员文件里的上下文辅助函数已移除，各调用方直接使用此包。
 - `tenancy` 持有租户事务、schema 白名单及受控建库。管理编排和备份恢复共同调用；已有 RLS、事务传播、回滚和 PostgreSQL 受控 DDL 语义保持一致。表白名单和 schema 校验规则保持私有，对外只提供查询函数及表名副本。
-- `dbmodel.RequireOne`、`RequireSingleRow` 检查数据库错误和影响行数。原身份源、短信中的重复实现已移除；业务错误码、提示与底层错误传播保持一致。
+- `pgmodel.RequireOne`、`RequireSingleRow` 检查数据库错误和影响行数。原身份源、短信中的重复实现已移除；业务错误码、提示与底层错误传播保持一致。
 - `relations` 持有关系元数据及完整性检查。备份值的还原函数只有备份恢复在用，放在 `service/tenant/backup`；Redis 分页扫描删除只有会员会话在用，放在 `service/member/sessioncache`。日期显示、手机号、ID 去重分别在 `utility/viewtime`、`utility/phone`、`utility/batchids`。
 - 对接外部系统的包（对象存储、日志外发、机器人通知、指标与链路追踪、性能剖析、表格文件）在 `internal/infra/`，进程运行环境（版本、运行模式、数据目录、环境变量配置）在 `internal/env/`，访问令牌与签名密钥在 `internal/security/token`；不读配置、不连数据库的通用工具（雪花 ID、ID 去重、树、时间格式、手机号、链接地址、租户并发名额）在与 `internal` 同级的 `utility/`。放置规则见 [后端规则](../apps/server/AGENTS.md)。
 
-业务私有函数仍留在所属模块。跨域真正需要的操作显式导出；不存在为维持根包调用方式而保留的包装函数。`bizctx`、`dbmodel`、`tenancy` 以及 `infra/`、`env/` 下的包不反向依赖业务 Service，由结构测试检查。
+业务私有函数仍留在所属模块。跨域真正需要的操作显式导出；不存在为维持根包调用方式而保留的包装函数。`internal/base/`、`infra/`、`env/` 下的包都不反向依赖业务 Service，由结构测试检查。
 
 ## 调用方与生成器
 
@@ -60,7 +62,7 @@ HTTP 路由、Req/Res、JSON 字段、共享前端类型和权限码没有改变
 | --- | --- |
 | 全量后端 | `VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN='' go test ./...`（在 `apps/server`）通过 |
 | 真实数据库 | 提供专用 PG/Redis 地址后执行 `VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh` 通过；包含初始化、RLS、角色安全断言和所有包的数据库用例 |
-| 并发检测 | `go test -race` 覆盖 `bizctx`、`dbmodel`、`sessioncache`、`tenancy`、会员、系统与回收站包，通过 |
+| 并发检测 | `go test -race` 覆盖 `bizctx`、`pgmodel`、`sessioncache`、`tenancy`、会员、系统与回收站包，通过 |
 | CI 入口 | `bash scripts/tests/ci_postgres_test.sh` 通过，覆盖错误目标、缺失 Redis、初始化失败与执行顺序 |
 | 字段权限 | `python3 apps/server/hack/field_catalog.py --check` 通过：76 个资源、1794 个字段、292 条路由 |
 | 前端与共享包 | Node 24.19 下执行标准 `pnpm test:unit`：153 个文件、887 个用例通过 |

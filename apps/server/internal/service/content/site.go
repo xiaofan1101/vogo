@@ -9,12 +9,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
 )
 
 // 官网首页的 SEO 和 8 个板块存在本租户的系统配置里：SEO 一个键，每个板块一个键，值都是 JSON。

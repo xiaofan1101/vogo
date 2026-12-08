@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/testutil/pgtest"
 )
 

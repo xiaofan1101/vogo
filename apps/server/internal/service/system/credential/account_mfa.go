@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 )
@@ -53,7 +53,7 @@ func LoadAccountMfaStateTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	var state AccountMfaState
 	err := dao.AdminUser.Ctx(ctx).TX(tx).Fields(accountMfaStateFields).
 		Where(do.AdminUser{TenantId: tenantId, Id: userId}).LockUpdate().Scan(&state)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return state, err
 	}
 	if state.Id == 0 {

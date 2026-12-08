@@ -8,16 +8,16 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	recyclecatalog "vogo/internal/base/recyclecatalog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
 	systemdict "vogo/internal/service/system/dict"
-	recyclecatalog "vogo/internal/service/system/recycle/catalog"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -26,7 +26,7 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID := fmt.Sprintf("dd_target_%d", snowflake.GenID())
 		id := snowflake.GenID()
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "deleted target test", Status: 1}).Insert(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "deleted target test", Status: 1}).Insert(); err != nil {
 			return err
 		}
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -83,7 +83,7 @@ func TestDeletedPublicPackageRestoresStringIdentityAndRejectsReferencesPostgres(
 			return err
 		}
 		tenantID := fmt.Sprintf("dd_pkg_%d", snowflake.GenID())
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "package reference", PackageId: id, Status: 2}).Insert(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "package reference", PackageId: id, Status: 2}).Insert(); err != nil {
 			return err
 		}
 		if err := DeletedData().Purge(ctx, input); err == nil {

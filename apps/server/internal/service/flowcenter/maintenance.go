@@ -11,11 +11,11 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -37,7 +37,7 @@ func (s *Service) Start(ctx context.Context) {
 				case <-ticker.C:
 					var tenants []string
 					e := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-						v, e := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
+						v, e := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
 						for _, x := range v {
 							tenants = append(tenants, x.String())
 						}

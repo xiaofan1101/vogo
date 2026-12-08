@@ -12,13 +12,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -29,7 +29,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 	tenant := fmt.Sprintf("ids_%d", snowflake.GenID())
 	other := tenant + "b"
 	for _, id := range []string{tenant, other} {
-		if _, err := dbmodel.Public(context.Background(), dao.Tenant).Data(do.Tenant{Id: id, Name: "身份调度测试", Status: 1}).Insert(); err != nil {
+		if _, err := pgmodel.Public(context.Background(), dao.Tenant).Data(do.Tenant{Id: id, Name: "身份调度测试", Status: 1}).Insert(); err != nil {
 			t.Fatal(err)
 		}
 	}

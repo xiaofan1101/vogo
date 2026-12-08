@@ -10,13 +10,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 type sConfig struct{}
@@ -81,7 +81,7 @@ func (s *sConfig) RuntimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenant
 	if err := dao.SysConfig.Ctx(ctx).TX(tx).
 		Fields("id", "value").
 		Where(do.SysConfig{TenantId: tenantId, Key: key, Status: 1}).
-		Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return "", false, err
 	}
 	if row.Id > 0 {

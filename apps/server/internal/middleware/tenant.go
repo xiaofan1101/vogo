@@ -11,13 +11,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 type tenantIsolationInfo struct {
@@ -58,7 +58,7 @@ func TenantResolver(r *ghttp.Request) {
 	// 查询租户信息
 	var tenant tenantIsolationInfo
 	tenantColumns := dao.Tenant.Columns()
-	err := dbmodel.Public(ctx, dao.Tenant).
+	err := pgmodel.Public(ctx, dao.Tenant).
 		Fields(tenantColumns.Id, tenantColumns.Status).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).

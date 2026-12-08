@@ -7,10 +7,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/tenancy"
 	systemcsvio "vogo/internal/service/system/csvio"
-	"vogo/internal/tenancy"
 )
 
 var ExportFieldResources = map[string]string{"user": "system:user", "member": "member:tenant-member", "oper_log": "monitor:oper-log", "login_log": "monitor:login-log"}

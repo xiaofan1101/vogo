@@ -14,9 +14,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -42,7 +42,7 @@ func memberAuthTestProvider(ctx context.Context, tx gdb.TX, provider string) (me
 	if err != nil {
 		return memberResolvedProvider{}, err
 	}
-	err = dbmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthProvider{Id: id, TenantId: "default", Provider: provider, Mode: "custom", ClientId: cfg.ClientID, CredentialsCipher: cipher, IdentityNamespace: memberIdentityNamespace(cfg), Status: 1, Version: 1, SecurityVersion: 1, AllowRegistration: true, IsPrimary: false, MigrationUntil: memberSafeExpiry(time.Now(), 3600)}).Insert())
+	err = pgmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthProvider{Id: id, TenantId: "default", Provider: provider, Mode: "custom", ClientId: cfg.ClientID, CredentialsCipher: cipher, IdentityNamespace: memberIdentityNamespace(cfg), Status: 1, Version: 1, SecurityVersion: 1, AllowRegistration: true, IsPrimary: false, MigrationUntil: memberSafeExpiry(time.Now(), 3600)}).Insert())
 	if err != nil {
 		return memberResolvedProvider{}, err
 	}
@@ -117,7 +117,7 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 			return err
 		}
 		f := entity.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, Status: "verified", Purpose: "login", Scene: "web", PrivateCipher: sealed, Origin: "https://tenant.invalid", ExpiresAt: memberSafeExpiry(time.Now(), 300)}
-		if err = dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, Status: f.Status, Purpose: f.Purpose, Scene: f.Scene, PrivateCipher: sealed, Origin: f.Origin, StateHash: fmt.Sprint(id), CompletionChallenge: strings.Repeat("x", 43), EntryHash: fmt.Sprint(id), ExpiresAt: f.ExpiresAt}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, Status: f.Status, Purpose: f.Purpose, Scene: f.Scene, PrivateCipher: sealed, Origin: f.Origin, StateHash: fmt.Sprint(id), CompletionChallenge: strings.Repeat("x", 43), EntryHash: fmt.Sprint(id), ExpiresAt: f.ExpiresAt}).Insert()); err != nil {
 			return err
 		}
 		out, err := MemberAuth().completeExternalTx(ctx, tx, f, model.MemberAuthCompleteInput{})
@@ -215,7 +215,7 @@ func TestMemberSMSFailedAttemptsCommitAndReplayFailsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: c.PhoneHash, KeyVersion: c.KeyVersion, PhoneCipher: cipher, Purpose: "login", Generation: 1, CodeMac: codeMAC, BrowserChallenge: memberoauth.Hash(verifier), ConfigVersion: 1, RequestId: fmt.Sprint(id), SendLogId: 1, DeliveryStatus: "sent", ExpiresAt: c.ExpiresAt}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: c.PhoneHash, KeyVersion: c.KeyVersion, PhoneCipher: cipher, Purpose: "login", Generation: 1, CodeMac: codeMAC, BrowserChallenge: memberoauth.Hash(verifier), ConfigVersion: 1, RequestId: fmt.Sprint(id), SendLogId: 1, DeliveryStatus: "sent", ExpiresAt: c.ExpiresAt}).Insert()); err != nil {
 			return err
 		}
 		for i := 1; i <= 5; i++ {
@@ -255,7 +255,7 @@ func TestMemberCredentialProofCannotBeReplayedAndDeletedIdentityCannotReturnPost
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: "default", Id: m.Id}).Data(do.TenantMember{LocalLoginEnabled: true, Password: "existing-test-hash"}).Update()); err != nil {
+		if err = pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: "default", Id: m.Id}).Data(do.TenantMember{LocalLoginEnabled: true, Password: "existing-test-hash"}).Update()); err != nil {
 			return err
 		}
 		version, err := systemsession.EnsureMemberSessionVersionTx(ctx, tx, "default", m.Id)
@@ -302,7 +302,7 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 			return err
 		}
 		templateID := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
 		if err := MemberAuth().SMSSave(ctx, model.MemberSMSConfig{Enabled: true, AllowRegistration: true, TemplateID: templateID, AllowedPrefixes: []string{"+86"}, HourLimit: 5, DayLimit: 10, TenantDayLimit: 100, CodeExpireMinutes: 5, MaxAttempts: 5, ResendIntervalSeconds: 60}); err != nil {
@@ -473,7 +473,7 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if e = dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Data(do.TenantMemberQrSession{Id: qrID, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, ScanTicketHash: fmt.Sprint(qrID), PollProofHash: memberoauth.Hash(poll), CompletionChallenge: memberoauth.Hash(verifier), Origin: "http://localhost:5178", DisplayCode: "123456", ExpiresAt: memberSafeExpiry(time.Now(), 120)}).Insert()); e != nil {
+		if e = pgmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Data(do.TenantMemberQrSession{Id: qrID, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, ScanTicketHash: fmt.Sprint(qrID), PollProofHash: memberoauth.Hash(poll), CompletionChallenge: memberoauth.Hash(verifier), Origin: "http://localhost:5178", DisplayCode: "123456", ExpiresAt: memberSafeExpiry(time.Now(), 120)}).Insert()); e != nil {
 			return e
 		}
 		for i := 0; i < 2; i++ {
@@ -481,7 +481,7 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 			ticket, _ := memberoauth.Random()
 			flowIDs = append(flowIDs, id)
 			tickets = append(tickets, ticket)
-			if e = dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, StateHash: fmt.Sprint(id), EntryHash: fmt.Sprint(id), CompletionChallenge: memberoauth.Hash(verifier), BrowserHash: memberoauth.Hash(browser), ResultHash: memberoauth.Hash(ticket), ResultExpiresAt: memberSafeExpiry(time.Now(), 60), Purpose: "login", Scene: "in_app", Origin: "http://localhost:5178", Status: "verified", PrivateCipher: "", QrSessionId: qrID, ExpiresAt: memberSafeExpiry(time.Now(), 120)}).Insert()); e != nil {
+			if e = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: "default", ProviderId: p.Row.Id, ConfigVersion: 1, StateHash: fmt.Sprint(id), EntryHash: fmt.Sprint(id), CompletionChallenge: memberoauth.Hash(verifier), BrowserHash: memberoauth.Hash(browser), ResultHash: memberoauth.Hash(ticket), ResultExpiresAt: memberSafeExpiry(time.Now(), 60), Purpose: "login", Scene: "in_app", Origin: "http://localhost:5178", Status: "verified", PrivateCipher: "", QrSessionId: qrID, ExpiresAt: memberSafeExpiry(time.Now(), 120)}).Insert()); e != nil {
 				return e
 			}
 		}
@@ -571,7 +571,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		badID := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: badID, TenantId: "default", ProviderId: badID, IdempotencyKey: fmt.Sprint(badID), CredentialCipher: "invalid-fixture-cipher", Status: "pending", NextAttemptAt: gtime.New(time.Now().Add(-time.Hour))}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: badID, TenantId: "default", ProviderId: badID, IdempotencyKey: fmt.Sprint(badID), CredentialCipher: "invalid-fixture-cipher", Status: "pending", NextAttemptAt: gtime.New(time.Now().Add(-time.Hour))}).Insert()); err != nil {
 			return err
 		}
 		if handled, err := MemberAuth().processRevoke(ctx, "default", func(context.Context, memberoauth.Config, string) error {
@@ -648,7 +648,7 @@ func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T)
 			t.Fatal("completed task claimed twice")
 		}
 		var grant entity.PlatformMemberOauthGrant
-		if err = dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identities[0].UpstreamGrantId}).Fields("status,active_reference_count,credential_cipher,subject_hash").Scan(&grant); err != nil {
+		if err = pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identities[0].UpstreamGrantId}).Fields("status,active_reference_count,credential_cipher,subject_hash").Scan(&grant); err != nil {
 			return err
 		}
 		if grant.Status != "revoked" || grant.ActiveReferenceCount != 0 || grant.CredentialCipher != "" {
@@ -670,7 +670,7 @@ func TestMemberAuthHealthAndRetryAreTenantScopedPostgres(t *testing.T) {
 			return err
 		}
 		id := snowflake.GenID()
-		if err = dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: id, TenantId: "default", ProviderId: p.Row.Id, IdempotencyKey: fmt.Sprint(id), CredentialCipher: "fixture-cipher-not-output", Status: "failed", Attempts: 8}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: id, TenantId: "default", ProviderId: p.Row.Id, IdempotencyKey: fmt.Sprint(id), CredentialCipher: "fixture-cipher-not-output", Status: "failed", Attempts: 8}).Insert()); err != nil {
 			return err
 		}
 		out, err := MemberAuth().Health(ctx)

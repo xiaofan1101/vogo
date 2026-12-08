@@ -3,9 +3,9 @@ package user
 import (
 	"strings"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
 )

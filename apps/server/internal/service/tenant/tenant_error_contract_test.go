@@ -7,11 +7,11 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	"vogo/internal/base/operlog"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/operlog"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
-	tenantvalidation "vogo/internal/tenancy/validation"
 )
 
 func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {

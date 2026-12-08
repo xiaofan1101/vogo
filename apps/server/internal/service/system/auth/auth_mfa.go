@@ -15,17 +15,17 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -207,7 +207,7 @@ func loadLoginMfaAccountTx(ctx context.Context, tx gdb.TX, claim loginMfaClaim) 
 	var user adminLoginAccount
 	err := dao.AdminUser.Ctx(ctx).TX(tx).Fields(adminLoginAccountFields).
 		Where(do.AdminUser{TenantId: claim.tenantId, Id: claim.userId}).LockUpdate().Scan(&user)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return user, systemcredential.AccountMfaState{}, err
 	}
 	if user.Id == 0 || user.Username != claim.username || user.MfaEnabledAt == nil {

@@ -17,7 +17,7 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 type ldapProvider struct{ cfg Config }

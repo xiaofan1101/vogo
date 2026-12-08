@@ -19,25 +19,25 @@ import (
 	"github.com/gogf/gf/v2/os/gfile"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/datadir"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -192,7 +192,7 @@ func (s *sAttachment) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenant
 			Order("created_at ASC").
 			Limit(1).
 			LockUpdateSkipLocked().
-			Scan(&item); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if item.Id == 0 {
@@ -482,7 +482,7 @@ func (s *sAttachment) SoftDeleteUnreferencedForTenant(ctx context.Context, tenan
 		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err != nil {
 			return err
 		}
-		return dbmodel.RequireOne(dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Delete())
+		return pgmodel.RequireOne(dao.SysAttachment.Ctx(ctx).TX(tx).Where(do.SysAttachment{TenantId: tenantId, Id: id}).Delete())
 	})
 }
 
@@ -527,7 +527,7 @@ func DeleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 		if err := dao.SysAttachment.Ctx(ctx).TX(tx).
 			Fields("id, tenant_id, driver, path, url").
 			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
-			Scan(&item); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if item.Id == 0 {
@@ -542,7 +542,7 @@ func DeleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 			Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, AttachmentId: item.Id}).
 			Order("created_at DESC").
 			Limit(1).
-			Scan(&queueItem); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&queueItem); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		locator, locatorErr := AttachmentLocatorFromSnapshot(queueItem.Url, item.Driver, item.Path)

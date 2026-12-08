@@ -6,8 +6,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
 	"vogo/internal/model"
 	notificationinbox "vogo/internal/service/notification/inbox"
 )
@@ -36,7 +36,7 @@ func applyInboxKeywordFilter(ctx context.Context, query *gdb.Model, keyword stri
 		params, paramsArgs := i18n.ParamsSearchCondition(ctx, "n.text_params", keyword)
 		system := []string{params}
 		systemArgs := paramsArgs
-		if keys := i18n.MatchingKeys(i18n.FromContext(ctx), notificationinbox.TextKeys(), keyword); len(keys) > 0 {
+		if keys := i18n.MatchingKeys(i18n.FromContext(ctx), i18n.InboxTextKeys(), keyword); len(keys) > 0 {
 			system = append(system, "n.title IN (?)", "n.content IN (?)")
 			systemArgs = append(systemArgs, keys, keys)
 		}

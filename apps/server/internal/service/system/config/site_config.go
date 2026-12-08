@@ -8,7 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 	"vogo/utility/snowflake"
 )
 

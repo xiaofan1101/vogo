@@ -12,9 +12,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"

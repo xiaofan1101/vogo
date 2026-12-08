@@ -9,21 +9,21 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	recyclecatalog "vogo/internal/base/recyclecatalog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
-	recyclecatalog "vogo/internal/service/system/recycle/catalog"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -66,7 +66,7 @@ func tenantPackageMenuDelta(oldMenuIds, newMenuIds []int64) ([]int64, []int64) {
 // List 获取套餐分页列表
 func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListInput) (*model.TenantPackageListOutput, error) {
 	buildModel := func() *gdb.Model {
-		model := dbmodel.Public(ctx, dao.TenantPackage).
+		model := pgmodel.Public(ctx, dao.TenantPackage).
 			As("tp").
 			LeftJoin("(SELECT package_id,COUNT(*) AS cnt FROM public.tenant WHERE deleted_at IS NULL GROUP BY package_id) tc", "tc.package_id=tp.id")
 		if req.Name != "" {
@@ -113,13 +113,13 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 // Detail 获取套餐详情
 func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPackageDetailOutput, error) {
 	var result model.TenantPackageDetailOutput
-	err := dbmodel.Public(ctx, dao.TenantPackage).
+	err := pgmodel.Public(ctx, dao.TenantPackage).
 		Fields(`id, name, code, COALESCE(version, 1) AS version,
 		        max_users, max_storage, COALESCE(monthly_price_cents, 0) AS monthly_price_cents, allow_custom_brand,
 		        menu_ids, status, sort, remark, created_at`).
 		Where(do.TenantPackage{Id: id}).
 		Scan(&result)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if result.Id == "" {
@@ -144,7 +144,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 	}
 
 	if req.Id != "" {
-		_, err := dbmodel.Public(ctx, dao.TenantPackage).
+		_, err := pgmodel.Public(ctx, dao.TenantPackage).
 			Where(do.TenantPackage{Id: req.Id}).
 			Data(do.TenantPackage{
 				Name:              req.Name,
@@ -173,7 +173,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 
 	// 创建
 	id := fmt.Sprintf("%d", snowflake.GenID())
-	_, err := dbmodel.Public(ctx, dao.TenantPackage).Data(do.TenantPackage{
+	_, err := pgmodel.Public(ctx, dao.TenantPackage).Data(do.TenantPackage{
 		Id:                id,
 		Name:              req.Name,
 		Code:              req.Code,
@@ -219,21 +219,21 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 // 套餐缺失时租户配额无法计算，续费、恢复或付款后租户也拿不到套餐。
 func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		locked, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Fields("id").Where(do.TenantPackage{Id: id}).WhereNull("deleted_at").LockUpdate().Value()
-		if err != nil && !dbmodel.IsNoRows(err) {
+		locked, err := pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Fields("id").Where(do.TenantPackage{Id: id}).WhereNull("deleted_at").LockUpdate().Value()
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if locked.IsEmpty() {
 			return inputerror.Invalid("tenant.package_not_found_or_deleted")
 		}
-		tenants, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Unscoped().Where(do.Tenant{PackageId: id}).WhereNot("archive_status", "purged").Count()
+		tenants, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Unscoped().Where(do.Tenant{PackageId: id}).WhereNot("archive_status", "purged").Count()
 		if err != nil {
 			return err
 		}
 		if tenants > 0 {
 			return inputerror.Invalid("tenant.package_has_tenants")
 		}
-		pending, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).
+		pending, err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).
 			Where(do.TenantOrder{PackageId: id, Status: consts.TenantOrderStatusPending}).WhereNull("deleted_at").
 			Count()
 		if err != nil {
@@ -242,10 +242,10 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 		if pending > 0 {
 			return inputerror.Invalid("tenant.package_has_pending_orders")
 		}
-		if _, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Data(do.TenantPackage{DeletedBy: userId}).Update(); err != nil {
+		if _, err = pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Data(do.TenantPackage{DeletedBy: userId}).Update(); err != nil {
 			return err
 		}
-		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Delete()
+		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id}).Delete()
 		return err
 	})
 }
@@ -266,7 +266,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int
 
 	// 停用时检查是否有关联的启用中租户
 	if status == consts.StatusDisabled {
-		count, err := dbmodel.Public(ctx, dao.Tenant).
+		count, err := pgmodel.Public(ctx, dao.Tenant).
 			Where(do.Tenant{Status: consts.TenantStatusEnabled}).WhereIn("package_id", ids).
 			Count()
 		if err != nil {
@@ -277,7 +277,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int
 		}
 	}
 
-	result, err := dbmodel.Public(ctx, dao.TenantPackage).
+	result, err := pgmodel.Public(ctx, dao.TenantPackage).
 		WhereIn("id", ids).
 		Data(do.TenantPackage{Status: status, UpdatedBy: userId}).
 		Update()
@@ -299,7 +299,7 @@ func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*model.Ten
 	if err != nil {
 		return nil, err
 	}
-	count, err := dbmodel.Public(ctx, dao.Tenant).Where(do.Tenant{PackageId: id}).Count()
+	count, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{PackageId: id}).Count()
 	if err != nil {
 		return nil, err
 	}
@@ -330,7 +330,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 
 	// 平台租户的菜单是所有租户菜单的模板，不能按套餐同步（带 removeMissing 时会删掉平台菜单）。
 	var tenants []tenancy.ScopeInfo
-	err = dbmodel.Public(ctx, dao.Tenant).
+	err = pgmodel.Public(ctx, dao.Tenant).
 		Fields(dao.Tenant.Columns().Id).
 		Where(do.Tenant{PackageId: req.Id}).
 		WhereNot("id", consts.DefaultTenantId).

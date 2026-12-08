@@ -6,8 +6,8 @@ import (
 
 	"github.com/gogf/gf/v2/os/gmetric"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 var hanPattern = regexp.MustCompile(`\p{Han}`)

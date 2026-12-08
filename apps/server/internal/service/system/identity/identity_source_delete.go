@@ -5,11 +5,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 )
 
 // identitySourceSyncedData 列出身份源同步或绑定后产生的数据；存在任一项时身份源只能停用。

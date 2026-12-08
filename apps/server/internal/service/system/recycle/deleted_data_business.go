@@ -5,15 +5,15 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	contentschema "vogo/internal/base/contentschema"
+	"vogo/internal/base/inputerror"
+	recyclecatalog "vogo/internal/base/recyclecatalog"
+	"vogo/internal/base/relations"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	contentservice "vogo/internal/service/content"
-	contentschema "vogo/internal/service/content/schema"
 	systemaccess "vogo/internal/service/system/access"
-	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
 // Module hooks are registered by the owning service at startup. A missing hook

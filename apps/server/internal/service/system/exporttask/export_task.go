@@ -16,12 +16,13 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -36,7 +37,6 @@ import (
 	systemmaintenance "vogo/internal/service/system/maintenance"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
 )
@@ -285,7 +285,7 @@ func (s *sExportTask) Detail(ctx context.Context, id int64) (*model.ExportTaskIt
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var row exportTaskRow
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		if err := exportTaskQuery(ctx, tx, tenantID).Where("t.id", id).Fields(exportTaskFields).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		if err := exportTaskQuery(ctx, tx, tenantID).Where("t.id", id).Fields(exportTaskFields).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil
@@ -337,7 +337,7 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var task entity.SysExportTask
 		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: userID, Status: "failed"}).
-			LockUpdate().Scan(&task); err != nil && !dbmodel.IsNoRows(err) {
+			LockUpdate().Scan(&task); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if task.Id == 0 {
@@ -395,7 +395,7 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 			ExpiresAt    *gtime.Time `json:"expires_at"`
 		}
 		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: bizctx.UserID(ctx)}).
-			Fields("status,export_type,file_name,attachment_id,expires_at,query").Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			Fields("status,export_type,file_name,attachment_id,expires_at,query").Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Status != "succeeded" || row.AttachmentId <= 0 || row.ExpiresAt == nil || row.ExpiresAt.Time.Before(time.Now()) {
@@ -495,7 +495,7 @@ func (s *sExportTask) claimNext(ctx context.Context, tenantID string) (entity.Sy
 			        ORDER BY created_at ASC, id ASC
 			        FOR UPDATE SKIP LOCKED LIMIT 1
 			 )
-			 RETURNING *`, tenantID); err != nil && !dbmodel.IsNoRows(err) {
+			 RETURNING *`, tenantID); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil

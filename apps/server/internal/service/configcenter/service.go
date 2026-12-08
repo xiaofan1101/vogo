@@ -7,10 +7,10 @@ import (
 
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/security/envelope"
 )
 

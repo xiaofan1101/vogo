@@ -9,11 +9,11 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -118,7 +118,7 @@ func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 	if err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Fields("id, status, identity_source_id, valid_from, valid_until").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-		Scan(&actor); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&actor); err != nil && !pgmodel.IsNoRows(err) {
 		return gerror.Wrap(err, "复核 CSV 导出账号失败")
 	}
 	if actor.Id == 0 {
@@ -132,7 +132,7 @@ func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 		 WHERE tenant_id = $1
 		   AND principal_type = $2
 		   AND principal_id = $3
-	`, tenantId, SessionPrincipalAdmin, userId).Scan(&session); err != nil && !dbmodel.IsNoRows(err) {
+	`, tenantId, SessionPrincipalAdmin, userId).Scan(&session); err != nil && !pgmodel.IsNoRows(err) {
 		return gerror.Wrap(err, "复核 CSV 导出会话版本失败")
 	}
 	if err := ValidateAdminIdentityTx(ctx, tx, tenantId, userId, actor.IdentitySourceId); err != nil {

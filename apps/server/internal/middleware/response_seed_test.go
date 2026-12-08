@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 )
 
 // 接口返回的内置数据编码（如内置角色名）按请求语言换成译文，用户填写的名称原样返回。

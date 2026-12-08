@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
 )
@@ -43,7 +43,7 @@ func DecodeStorageConfig(ctx context.Context, row StorageConfigRow) (StorageConf
 // DefaultStorageConfig 返回新上传使用的默认配置。
 func DefaultStorageConfig(ctx context.Context) (StorageConfig, error) {
 	var row StorageConfigRow
-	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true, Status: consts.StatusEnabled}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true, Status: consts.StatusEnabled}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return StorageConfig{}, err
 	}
 	if row.Id == 0 {
@@ -55,7 +55,7 @@ func DefaultStorageConfig(ctx context.Context) (StorageConfig, error) {
 // LoadStorageConfig 在调用方事务之外读取存储配置；停用的配置仍可读取，已有附件需要继续下载和删除。
 func LoadStorageConfig(ctx context.Context, id int64) (StorageConfig, error) {
 	var row StorageConfigRow
-	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return StorageConfig{}, err
 	}
 	if row.Id == 0 {
@@ -68,7 +68,7 @@ func LoadStorageConfig(ctx context.Context, id int64) (StorageConfig, error) {
 // 上传在事务外写文件，记录前锁住配置行并确认它仍存在、存储位置没变，否则这次上传失败。
 func MarkStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used StorageConfig) error {
 	var row StorageConfigRow
-	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if row.Id == 0 || !SameStorageLocation(row.Driver, row.LocalPath, row.Endpoint, row.Bucket, row.Region, used) {
@@ -77,7 +77,7 @@ func MarkStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used StorageConfig
 	if row.InUse {
 		return nil
 	}
-	_, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).Data(do.SysStorageConfig{InUse: true}).Update()
+	_, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).Data(do.SysStorageConfig{InUse: true}).Update()
 	return err
 }
 

@@ -5,12 +5,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 )
 
 // ManagedClient is used only after the unified HTTP gate establishes identity.

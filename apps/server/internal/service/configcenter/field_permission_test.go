@@ -3,7 +3,7 @@ package configcenter
 import (
 	"context"
 	"testing"
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 )
 
 func TestImportAndSyncCompareReadOnlyValues(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 )
 
 // CSV 导入和编辑表单一样，超过数据库字段长度的值在导入时逐行提示，不写库。

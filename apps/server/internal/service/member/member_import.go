@@ -7,11 +7,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemcsvio "vogo/internal/service/system/csvio"
-	"vogo/internal/tenancy"
 	"vogo/utility/tenantslots"
 )
 

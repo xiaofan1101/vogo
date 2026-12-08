@@ -18,7 +18,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/security/safelog"
 )
 

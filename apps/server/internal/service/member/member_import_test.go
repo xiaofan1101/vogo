@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 )
 
 // blockingCSVReader 在第一次读取时发出通知，然后一直阻塞到 release 关闭，用来让导入停在读取文件这一步。

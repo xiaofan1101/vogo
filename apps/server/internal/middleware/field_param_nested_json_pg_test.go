@@ -16,9 +16,9 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	systemAPI "vogo/api/admin/system"
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/consts"
-	"vogo/internal/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/pgtest"
 )

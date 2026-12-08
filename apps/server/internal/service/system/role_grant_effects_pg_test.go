@@ -9,9 +9,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
@@ -370,7 +370,7 @@ func TestRemovingAnIdentityMappingCannotLoosenFieldsBeyondTheOperatorPostgres(t 
 			return err
 		}
 		sourceID := snowflake.GenID()
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "映射收回回归", Status: consts.StatusEnabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "映射收回回归", Status: consts.StatusEnabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "restricted", RoleId: lf.hidden}).Insert(); err != nil {
@@ -384,7 +384,7 @@ func TestRemovingAnIdentityMappingCannotLoosenFieldsBeyondTheOperatorPostgres(t 
 			return fmt.Errorf("a role still granted by another mapping is not removed, got %v", err)
 		}
 		// 身份源已停用时去掉映射同样要检查，否则先停用、删映射、再启用就能绕过。
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{Id: sourceID}).Data(do.AdminIdentitySource{Status: consts.StatusDisabled}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{Id: sourceID}).Data(do.AdminIdentitySource{Status: consts.StatusDisabled}).Update()); err != nil {
 			return err
 		}
 		if err := systemidentity.EnsureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {

@@ -11,15 +11,15 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/infra/notification"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
-	"vogo/internal/tenancy"
 )
 
 // fakeExpiryReminderSender 记录到期提醒的邮件和短信，代替真实的 SMTP 和短信服务商。
@@ -75,7 +75,7 @@ func setExpiryContacts(t *testing.T, ctx context.Context, tenant string, users [
 func expiringTenantSnapshot(t *testing.T, ctx context.Context, tenant string) expiryReminderTenant {
 	t.Helper()
 	var row expiryReminderTenant
-	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Id: tenant}).Scan(&row); err != nil {
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Id: tenant}).Scan(&row); err != nil {
 		t.Fatal(err)
 	}
 	return row

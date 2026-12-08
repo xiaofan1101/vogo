@@ -5,10 +5,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
@@ -30,7 +30,7 @@ func CreateLocalEmployeeTx(ctx context.Context, tx gdb.TX, tenant string, userID
 	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
 		return err
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: tenant, UserId: userID, PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), CreatedBy: bizctx.UserID(ctx)}).Insert())
+	return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: tenant, UserId: userID, PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), CreatedBy: bizctx.UserID(ctx)}).Insert())
 }
 
 // SyncLocalEmployeeDeptTx 本地账号换部门时人员主部门随之调整；目录人员的主部门来自任职关系，不受影响。
@@ -47,7 +47,7 @@ func SyncLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, user
 	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
 		return err
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Int64()}).
+	return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Int64()}).
 		Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: gdb.Raw("version+1"), UpdatedBy: bizctx.UserID(ctx)}).
 		Update())
 }
@@ -58,7 +58,7 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 		return nil
 	}
 	var dept entity.AdminDept
-	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: deptID}).Fields("id,status,identity_source_id").LockUpdate().Scan(&dept); err != nil && !dbmodel.IsNoRows(err) {
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: deptID}).Fields("id,status,identity_source_id").LockUpdate().Scan(&dept); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if dept.Id == 0 || dept.Status != 1 || dept.IdentitySourceId != 0 {
@@ -130,11 +130,11 @@ func BindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 		if local.PrimaryIdentityId > 0 {
 			return inputerror.Invalid("employee.account_linked_other")
 		}
-		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Id, Version: local.Version}).Data(do.AdminEmployee{UserId: gdb.Raw("NULL"), MergedIntoId: target.Id, Version: local.Version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Id, Version: local.Version}).Data(do.AdminEmployee{UserId: gdb.Raw("NULL"), MergedIntoId: target.Id, Version: local.Version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 			return err
 		}
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: target.Id, Version: target.Version}).Data(do.AdminEmployee{UserId: userID, Version: target.Version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
+	return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: target.Id, Version: target.Version}).Data(do.AdminEmployee{UserId: userID, Version: target.Version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
 }
 
 func ValidateEmployeeAccountRestoreTx(ctx context.Context, tx gdb.TX, userID int64) error {

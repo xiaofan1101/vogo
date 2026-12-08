@@ -8,19 +8,19 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -51,7 +51,7 @@ func ensurePlatformStorageAccess(ctx context.Context) error {
 // loadStorageConfigTx 锁住配置行后读取，供编辑、删除、设默认使用，与上传记录「已使用」互斥。
 func loadStorageConfigTx(ctx context.Context, tx gdb.TX, id int64) (systemattachment.StorageConfig, error) {
 	var row systemattachment.StorageConfigRow
-	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return systemattachment.StorageConfig{}, err
 	}
 	if row.Id == 0 {
@@ -77,7 +77,7 @@ func (s *sStorageConfig) List(ctx context.Context) ([]model.StorageConfigItem, e
 		return nil, err
 	}
 	var rows []systemattachment.StorageConfigRow
-	if err := dbmodel.Public(ctx, dao.SysStorageConfig).OrderDesc("is_default").OrderAsc("id").Scan(&rows); err != nil {
+	if err := pgmodel.Public(ctx, dao.SysStorageConfig).OrderDesc("is_default").OrderAsc("id").Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]model.StorageConfigItem, 0, len(rows))
@@ -154,10 +154,10 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 			Status: in.Status, Remark: in.Remark, UpdatedBy: userId,
 		}
 		if in.Id > 0 {
-			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(data).Update())
+			return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(data).Update())
 		}
 		data.Id, data.CreatedBy = id, userId
-		_, err = dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Data(data).Insert()
+		_, err = pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Data(data).Insert()
 		return err
 	})
 	return id, err
@@ -186,7 +186,7 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 		if config.Status != consts.StatusEnabled {
 			return inputerror.Invalid("storage.disabled_cannot_be_default")
 		}
-		migrating, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageMigration).
+		migrating, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageMigration).
 			Where(do.SysStorageMigration{SourceConfigId: id, Status: storageMigrationRunning}).Count()
 		if err != nil {
 			return err
@@ -198,10 +198,10 @@ func (s *sStorageConfig) SetDefault(ctx context.Context, id int64) error {
 			config.AccessKey != probed.AccessKey || config.SecretKey != probed.SecretKey {
 			return inputerror.Invalid("storage.changed_during_default_test")
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).Data(do.SysStorageConfig{IsDefault: false}).Update(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true}).Data(do.SysStorageConfig{IsDefault: false}).Update(); err != nil {
 			return err
 		}
-		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(do.SysStorageConfig{IsDefault: true, UpdatedBy: bizctx.UserID(ctx)}).Update())
+		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Data(do.SysStorageConfig{IsDefault: true, UpdatedBy: bizctx.UserID(ctx)}).Update())
 	})
 }
 
@@ -224,7 +224,7 @@ func (s *sStorageConfig) Delete(ctx context.Context, id int64) error {
 		if err := rejectBackupStorageInUseTx(ctx, tx, id, "storage.backup_target_cannot_delete"); err != nil {
 			return err
 		}
-		return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Delete())
+		return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Delete())
 	})
 }
 

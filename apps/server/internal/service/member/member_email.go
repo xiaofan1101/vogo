@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/passwordreset"
@@ -153,7 +153,7 @@ func (s *sMemberAuth) ChangeEmail(ctx context.Context, in model.MemberEmailChang
 		if err := passwordreset.Consume(ctx, subject, a.MemberId, in.Code); err != nil {
 			return memberEmailCodeError(err)
 		}
-		if err := dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: a.TenantId, Id: a.MemberId}).
+		if err := pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: a.TenantId, Id: a.MemberId}).
 			Data(do.TenantMember{Email: email, EmailVerifiedAt: gtime.Now()}).Update()); err != nil {
 			return err
 		}
@@ -181,7 +181,7 @@ func (s *sMemberAuth) UnbindEmail(ctx context.Context, in model.MemberCredential
 		if err := clearMemberEmailVerificationTx(ctx, tx, a.TenantId, a.MemberId); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: a.TenantId, Id: a.MemberId}).Data(do.TenantMember{Email: ""}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: a.TenantId, Id: a.MemberId}).Data(do.TenantMember{Email: ""}).Update()); err != nil {
 			return err
 		}
 		return memberAuthAuditTx(ctx, tx, a.TenantId, a.MemberId, 0, "email", "unbind_email", "success")

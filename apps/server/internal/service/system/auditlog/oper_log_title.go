@@ -7,9 +7,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 )

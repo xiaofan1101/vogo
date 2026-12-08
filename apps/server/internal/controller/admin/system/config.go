@@ -6,9 +6,9 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "vogo/api/admin/system"
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 	commonController "vogo/internal/controller/admin/common"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/observability"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"

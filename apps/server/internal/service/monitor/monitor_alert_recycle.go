@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	recycleservice "vogo/internal/service/system/recycle"
 )
 

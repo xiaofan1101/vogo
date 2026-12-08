@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
 	systemattachment "vogo/internal/service/system/attachment"
 )
 

@@ -8,7 +8,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
@@ -17,7 +18,6 @@ import (
 	systemmenu "vogo/internal/service/system/menu"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )

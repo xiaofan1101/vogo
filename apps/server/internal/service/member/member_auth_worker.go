@@ -9,9 +9,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
@@ -33,7 +33,7 @@ func (s *sMemberAuth) StartWorker(ctx context.Context) {
 				case <-ticker.C:
 					// Disabled tenants still need expiry cleanup and already-committed revocations.
 					var tenants []entity.Tenant
-					err := dbmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
+					err := pgmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
 					if err != nil {
 						g.Log().Warningf(ctx, "会员认证任务租户读取失败 error=%s", safelog.DiagnosticError(err))
 						continue
@@ -75,7 +75,7 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 			return err
 		}
 		err := dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Status: "pending"}).WhereLTE("next_attempt_at", gtime.Now()).Order("next_attempt_at,id").Limit(1).LockUpdate().Scan(&row)
-		if err != nil && !dbmodel.IsNoRows(err) {
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {
@@ -83,11 +83,11 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 		}
 		if row.GrantId > 0 {
 			var grant entity.PlatformMemberOauthGrant
-			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId}).Fields("id,status,generation,active_reference_count").LockUpdate().Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+			if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId}).Fields("id,status,generation,active_reference_count").LockUpdate().Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if grant.Id == 0 || grant.Generation != row.Generation || grant.Status != "revoking" || grant.ActiveReferenceCount != 0 {
-				err := dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "done", CredentialCipher: "", LastErrorCode: "obsolete_generation"}).Update())
+				err := pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "done", CredentialCipher: "", LastErrorCode: "obsolete_generation"}).Update())
 				row.Id = 0
 				return err
 			}
@@ -95,9 +95,9 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 		if err := memberOpen(ctx, tenant, row.Id, "revoke", row.CredentialCipher, &payload); err != nil || payload.Config.Provider != "apple" || payload.Token == "" {
 			// A damaged task must remain reviewable without starving later revocations.
 			invalidCredentials = true
-			return dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "failed", LastErrorCode: "credential_unavailable"}).Update())
+			return pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "failed", LastErrorCode: "credential_unavailable"}).Update())
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "running", Attempts: row.Attempts + 1, LeaseUntil: memberSafeExpiry(time.Now(), 60)}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "running", Attempts: row.Attempts + 1, LeaseUntil: memberSafeExpiry(time.Now(), 60)}).Update())
 	})
 	if err != nil || row.Id == 0 {
 		return row.Id > 0, err
@@ -117,11 +117,11 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 				data.Status = "failed"
 			}
 		}
-		if err := dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "running", Attempts: row.Attempts + 1}).Data(data).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "running", Attempts: row.Attempts + 1}).Data(data).Update()); err != nil {
 			return err
 		}
 		if sendErr == nil && row.GrantId > 0 {
-			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId, Status: "revoking", Generation: row.Generation, ActiveReferenceCount: 0}).Data(memberRevokedGrantData(row.GrantId)).Update())
+			return pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId, Status: "revoking", Generation: row.Generation, ActiveReferenceCount: 0}).Data(memberRevokedGrantData(row.GrantId)).Update())
 		}
 		return nil
 	})

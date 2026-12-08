@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/listfilter"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/listfilter"
 	"vogo/internal/testutil/bizfixture"
 )
 

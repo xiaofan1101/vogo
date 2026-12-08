@@ -3,8 +3,8 @@ package menuseed
 import (
 	"strings"
 
+	recyclecatalog "vogo/internal/base/recyclecatalog"
 	"vogo/internal/service/system/platformmenu"
-	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
 type TenantMenuSeedRow struct {

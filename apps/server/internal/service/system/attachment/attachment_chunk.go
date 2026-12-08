@@ -19,16 +19,16 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -166,7 +166,7 @@ func (s *sAttachment) resumeChunkUpload(ctx context.Context, tenantId string, ke
 		var row entity.SysAttachmentChunkUpload
 		if err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(key).
 			WhereIn("status", []string{chunkUploadStatusUploading, chunkUploadStatusMerging}).
-			LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {
@@ -193,7 +193,7 @@ func (s *sAttachment) resumeChunkUpload(ctx context.Context, tenantId string, ke
 // ensureChunkUploadCapacityTx 在建续传记录的同一事务里检查用户未完成的大文件数，以及「已用 + 本租户所有未完成大文件 + 本文件」
 // 不超过存储配额。先锁住租户行（与登记附件复核配额用同一把锁），同一租户同时开始的上传依次检查，不会一起超额。
 func ensureChunkUploadCapacityTx(ctx context.Context, tx gdb.TX, tenantId string, userId, size int64) error {
-	tenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantId}).Fields("id").LockUpdate().One()
+	tenant, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantId}).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
@@ -571,7 +571,7 @@ func loadOwnChunkUpload(ctx context.Context, tenantId string, userId, uploadId i
 		return dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentChunkUpload{TenantId: tenantId, Id: uploadId, CreatedBy: userId}).Scan(&row)
 	})
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return row, err
 	}
 	// 别人的续传记录与不存在的记录返回同样的提示。
@@ -586,7 +586,7 @@ func loadChunkUploadState(ctx context.Context, tenantId string, userId, uploadId
 	err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.SysAttachmentChunkUpload
 		if err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).
-			Where(do.SysAttachmentChunkUpload{TenantId: tenantId, Id: uploadId, CreatedBy: userId}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			Where(do.SysAttachmentChunkUpload{TenantId: tenantId, Id: uploadId, CreatedBy: userId}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {

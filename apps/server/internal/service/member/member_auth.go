@@ -13,18 +13,18 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	"vogo/internal/security/memberoauth"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 	"vogo/utility/viewtime"
 )
 
@@ -87,13 +87,13 @@ func memberTenantForHost(ctx context.Context, rawHost string) (string, error) {
 		return "", err
 	}
 	var row entity.Tenant
-	q := dbmodel.Public(ctx, dao.Tenant).Fields("id,status,expire_at").WhereNull("deleted_at")
+	q := pgmodel.Public(ctx, dao.Tenant).Fields("id,status,expire_at").WhereNull("deleted_at")
 	if dev := memberDevTenant(rawHost); dev != "" {
 		q = q.Where(do.Tenant{Id: dev})
 	} else {
 		q = q.Where("LOWER(domain) = ?", host)
 	}
-	if err := q.Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := q.Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return "", memberAuthError("member_auth.member_auth_unavailable")
 	}
 	if !memberTenantUsable(row) {
@@ -183,7 +183,7 @@ func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, a
 	if lock {
 		q = q.LockUpdate()
 	}
-	if err := q.Scan(&out.Row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := q.Scan(&out.Row); err != nil && !pgmodel.IsNoRows(err) {
 		return out, err
 	}
 	r := out.Row
@@ -191,19 +191,19 @@ func memberProviderTx(ctx context.Context, tx gdb.TX, tenant string, id int64, a
 		return out, memberAuthError("member_auth.provider_unavailable")
 	}
 	if r.Mode == "platform" {
-		q := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: r.PlatformAppId}).Fields(memberAppFields)
+		q := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthApp).Where(do.PlatformMemberOauthApp{Id: r.PlatformAppId}).Fields(memberAppFields)
 		if lock {
 			q = q.LockUpdate()
 		}
-		if err := q.Scan(&out.App); err != nil && !dbmodel.IsNoRows(err) {
+		if err := q.Scan(&out.App); err != nil && !pgmodel.IsNoRows(err) {
 			return out, err
 		}
 		var grant entity.PlatformMemberOauthAppTenant
-		q = dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: r.PlatformAppId}).Fields("id,status,version")
+		q = pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Where(do.PlatformMemberOauthAppTenant{TenantId: tenant, AppId: r.PlatformAppId}).Fields("id,status,version")
 		if lock {
 			q = q.LockUpdate()
 		}
-		if err := q.Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+		if err := q.Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 			return out, err
 		}
 		if out.App.Id == 0 || grant.Id == 0 || out.App.Provider != r.Provider || (active && (out.App.Status != 1 || grant.Status != 1)) {

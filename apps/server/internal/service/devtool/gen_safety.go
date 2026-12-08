@@ -16,7 +16,7 @@ import (
 
 	"vogo/hack/cli/generator"
 	"vogo/hack/cli/parser"
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 )
 
 // 代码生成把模块名、表名拼进输出路径和源码，把字段说明、表注释、菜单名原样拼进 Go 与 Vue 源码（text/template 不转义），

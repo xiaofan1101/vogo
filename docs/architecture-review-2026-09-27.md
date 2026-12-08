@@ -108,7 +108,7 @@ Worker 与 HTTP 同进程本身不构成错误；[cmd.go](../apps/server/interna
 
 - [TenantResolver](../apps/server/internal/middleware/tenant.go#L112) 用数据库事务包住请求处理，回调返回 `r.GetError()`；路径例外列表没有实际接口 `POST /api/v1/admin/sms/send`。
 - [短信控制器](../apps/server/internal/controller/admin/sms/sms.go#L80) 原样传递上下文与 Service 错误。
-- [WithTenantContext](../apps/server/internal/tenancy/tenant_scope.go#L232) 使用 `PropagationRequired`。已核对安装的 GoFrame v2.10.0：存在事务时复用当前事务，内层回调退出不会独立提交。
+- [WithTenantContext](../apps/server/internal/base/tenancy/tenant_scope.go#L232) 使用 `PropagationRequired`。已核对安装的 GoFrame v2.10.0：存在事务时复用当前事务，内层回调退出不会独立提交。
 - [sms.go](../apps/server/internal/service/sms/sms.go#L505) 先准备发送记录，在 [607 行](../apps/server/internal/service/sms/sms.go#L607) 调网关，再更新状态；[633 行](../apps/server/internal/service/sms/sms.go#L633) 在失败或结果未知时返回 error。
 
 **后果：**看似分成“准备、发送、收尾”的三个阶段，实际上仍处在一个请求事务中。网关可能已经发送短信，本地 `sending/unknown/failed` 记录与幂等键却被回滚。重复请求可能再次触发外部发送；HTTP 等待也持续占用数据库事务。已有 `Idempotency-Key` 会发给网关，但是否阻止重复取决于网关契约，不能代替本地记录。

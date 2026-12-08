@@ -9,13 +9,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -27,10 +27,10 @@ func TestOrderPaymentRefreshesTheTenantBrandPostgres(t *testing.T) {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: 1})
 	packageID, orderID := "p"+suffix, "o"+suffix
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{Id: packageID, Name: "品牌套餐", Code: packageID, AllowCustomBrand: true}).Insert(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{Id: packageID, Name: "品牌套餐", Code: packageID, AllowCustomBrand: true}).Insert(); err != nil {
 			return err
 		}
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: orderID, TenantId: tenantID, PackageId: packageID, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Months: 1, Status: commerceOrderStatusPending}).Insert()
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{Id: orderID, TenantId: tenantID, PackageId: packageID, OrderNo: "O" + suffix, AmountCents: 500, Currency: "CNY", Months: 1, Status: commerceOrderStatusPending}).Insert()
 		return err
 	})
 	if err != nil {

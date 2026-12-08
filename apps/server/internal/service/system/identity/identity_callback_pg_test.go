@@ -11,11 +11,11 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -335,7 +335,7 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 		state, _ := identityNonce()
 		browser, _ := identityNonce()
 		ticket := entity.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
-		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		result := identitySAMLResult{User: directory.User{ID: "acs-subject", Username: "acs-user", Active: true}, ValidUntil: time.Now().Add(time.Minute)}
@@ -399,7 +399,7 @@ func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
 			state, _ = identityNonce()
 			browser, _ = identityNonce()
 			ticket := entity.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
-			if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 				return "", "", 0, err
 			}
 			result := identitySAMLResult{User: directory.User{ID: "exchange-subject", Username: "exchange-user", Active: true}, ValidUntil: time.Now().Add(time.Minute)}

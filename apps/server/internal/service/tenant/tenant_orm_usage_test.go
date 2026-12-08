@@ -22,10 +22,10 @@ func TestTenantServiceSwitchedCrudUsesGoFrameOrm(t *testing.T) {
 
 	// 切换后应出现的 dao/do 用法。
 	required := []string{
-		"dbmodel.Public(ctx, dao.TenantPackage)",       // getQuotas 套餐默认值
+		"pgmodel.Public(ctx, dao.TenantPackage)",       // getQuotas 套餐默认值
 		"dao.AdminNotice.Ctx(ctx)",                     // NotifyQuotaThreshold 去重计数 + 通知写入
-		"dbmodel.Public(ctx, dao.Tenant)",              // Edit 存在性计数 / SetStatus
-		"dbmodel.Public(ctx, dao.TenantRenewalRecord)", // RenewRecords 计数
+		"pgmodel.Public(ctx, dao.Tenant)",              // Edit 存在性计数 / SetStatus
+		"pgmodel.Public(ctx, dao.TenantRenewalRecord)", // RenewRecords 计数
 		"do.TenantPackage{",
 		"do.AdminNotice{",
 		"do.Tenant{",

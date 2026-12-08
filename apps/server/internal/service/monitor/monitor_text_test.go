@@ -9,9 +9,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 )

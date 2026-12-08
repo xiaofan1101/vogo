@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
@@ -21,7 +21,7 @@ func TestReadonlyQuotaCannotBeChangedOrClearedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 用真实的配额项：未知配额项会先被入参校验拒绝，测不到字段权限。
 		key := "max_users"
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Data(do.Tenant{QuotaMaxUsers: 17}).Update(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Data(do.Tenant{QuotaMaxUsers: 17}).Update(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id", f.Role).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"tenant.quotaOverrides:readonly"})}).Update(); err != nil {
@@ -34,7 +34,7 @@ func TestReadonlyQuotaCannotBeChangedOrClearedPostgres(t *testing.T) {
 				return errors.New("readonly quota changed")
 			}
 		}
-		row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Fields("quota_max_users").One()
+		row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Fields("quota_max_users").One()
 		if err != nil {
 			return err
 		}

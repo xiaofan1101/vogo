@@ -17,9 +17,9 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 )
 

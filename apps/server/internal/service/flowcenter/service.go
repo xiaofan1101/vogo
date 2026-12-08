@@ -13,9 +13,10 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -24,7 +25,6 @@ import (
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 

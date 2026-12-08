@@ -11,11 +11,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/passwordcheck"
@@ -26,7 +27,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -119,7 +119,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			LockUpdate().
 			Scan(&user)
-		if err != nil && !dbmodel.IsNoRows(err) {
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		// 不存在的账号同样检查，失败过多的提示不能用来判断账号是否存在。

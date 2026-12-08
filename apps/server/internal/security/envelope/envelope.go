@@ -18,7 +18,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // JSONKey 是 JSON 对象里装信封的键：jsonb 列存 {"$vogoEncrypted": "vogo:e1:..."}。

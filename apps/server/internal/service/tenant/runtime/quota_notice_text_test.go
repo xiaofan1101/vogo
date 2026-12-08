@@ -4,15 +4,14 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
-	"vogo/internal/service/notification/inbox"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 )
 
 // 配额提醒写进 admin_notice 的是编码和参数，同一条记录按中文、英文读出各是什么；配额名称也随查看人的语言翻译。
 func TestQuotaNoticeRendersPerViewerLanguage(t *testing.T) {
 	for _, key := range []string{quotaNoticeTitleKey, quotaNoticeContentKey} {
-		if !inbox.IsTextKey(key) || !i18n.Has(key) {
+		if !i18n.IsInboxTextKey(key) || !i18n.Has(key) {
 			t.Fatalf("站内信编码 %s 没有登记或没有按 inbox_ 命名", key)
 		}
 	}

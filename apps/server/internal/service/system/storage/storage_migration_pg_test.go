@@ -12,16 +12,16 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -303,7 +303,7 @@ func TestStoppingAMigrationStopsTheBatchInFlightPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	var inFlight entity.SysStorageMigration
-	if err := dbmodel.Public(context.Background(), dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id}).Scan(&inFlight); err != nil {
+	if err := pgmodel.Public(context.Background(), dao.SysStorageMigration).Where(do.SysStorageMigration{Id: id}).Scan(&inFlight); err != nil {
 		t.Fatal(err)
 	}
 	if err := StorageConfig().StopMigration(platformContext(), id); err != nil {

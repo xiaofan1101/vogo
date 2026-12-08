@@ -3,7 +3,7 @@ package member
 import (
 	"context"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 )
 
 // memberRevokeErrorKeys 是第三方登录解绑任务失败分类（tenant_member_oauth_revoke_task.last_error_code）对应的提示编码。

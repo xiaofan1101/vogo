@@ -9,22 +9,22 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gmode"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/runmode"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/service/system/platformmenu"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/tree"
@@ -83,7 +83,7 @@ func LoadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id
 		Fields("id, pid, level, tree_path, auth_code, path, type, status, title, remark").
 		Where(do.AdminMenu{Id: id, TenantId: tenantId}).
 		LockUpdate().
-		Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&state); err != nil && !pgmodel.IsNoRows(err) {
 		return menuMutationState{}, err
 	}
 	if state.Id == 0 {
@@ -575,7 +575,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			Order("id ASC").
 			Limit(1).
 			LockUpdate().
-			Scan(&child); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&child); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if child.Id > 0 {

@@ -9,8 +9,8 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
@@ -129,7 +129,7 @@ func maintenanceTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&rows); err != nil {
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&rows); err != nil {
 		return nil, err
 	}
 	result := make([]string, 0, len(rows))
@@ -168,7 +168,7 @@ func (s *Service) cleanupTenantJobData(
 		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.ExecutionDays), config.BatchSize}},
 	}
 	for _, category := range categories {
-		deleted, drained, err := dbmodel.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
+		deleted, drained, err := pgmodel.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
 			return s.deleteExpiredBatch(ctx, tenantID, category.sql, category.args...)
 		})
 		if err != nil {

@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/lib/pq"
 
-	"vogo/internal/tenancy"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/utility/snowflake"

@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
 

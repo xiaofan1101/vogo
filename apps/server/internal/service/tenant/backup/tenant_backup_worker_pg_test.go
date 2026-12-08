@@ -14,8 +14,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/testutil/pgtest"
@@ -52,7 +52,7 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			_, err := dbmodel.Public(context.Background(), dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: job.id, TenantId: job.tenantId}).Delete()
+			_, err := pgmodel.Public(context.Background(), dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: job.id, TenantId: job.tenantId}).Delete()
 			if err != nil {
 				t.Error(err)
 			}
@@ -73,7 +73,7 @@ func backupTestExpireLease(t *testing.T, ctx context.Context, job tenantBackupEx
 func backupTestRecord(t *testing.T, ctx context.Context, job tenantBackupExportJob) entity.TenantBackupRecord {
 	t.Helper()
 	var row entity.TenantBackupRecord
-	if err := dbmodel.Public(ctx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: job.id, TenantId: job.tenantId}).Scan(&row); err != nil {
+	if err := pgmodel.Public(ctx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: job.id, TenantId: job.tenantId}).Scan(&row); err != nil {
 		t.Fatal(err)
 	}
 	return row

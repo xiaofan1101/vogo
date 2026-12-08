@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 
 import { $t } from '#/locales';
 
-import catalog from '../../../server/internal/listfilter/catalog.json';
+import catalog from '../../../server/internal/base/listfilter/catalog.json';
 
 export type ListFilterResource = keyof typeof catalog;
 interface FieldDefinition {

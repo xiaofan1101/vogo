@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -35,7 +35,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: kind, Status: 1, Version: 1, Settings: settings}).Insert()); err != nil {
+				if err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: kind, Status: 1, Version: 1, Settings: settings}).Insert()); err != nil {
 					return err
 				}
 				before, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.User}).Fields("id,username,real_name,email,phone,identity_source_id,local_login_enabled,dept_id").One()
@@ -122,7 +122,7 @@ func TestIdentityAutoCreationRequiresMatchedRolePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "Okta", Kind: "okta", Status: 1, Version: 1, StaleSeconds: 600}
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Version: 1}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Version: 1}).Insert()); err != nil {
 			return err
 		}
 		u := directory.User{ID: "stable", Username: f.Username + "_new", Name: "员工", Active: true, Groups: []string{"allowed"}}
@@ -227,7 +227,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: bizctx.TenantID(ctx), SourceId: id, SourceVersion: source.Version, Mode: "preview", Status: "ready", CreatedAt: gtime.Now(), Snapshot: payload}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: runID, TenantId: bizctx.TenantID(ctx), SourceId: id, SourceVersion: source.Version, Mode: "preview", Status: "ready", CreatedAt: gtime.Now(), Snapshot: payload}).Insert()); err != nil {
 			return err
 		}
 		if err = applyIdentityRunTx(ctx, tx, runID, false); err != nil {

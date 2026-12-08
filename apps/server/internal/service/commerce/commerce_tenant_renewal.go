@@ -12,19 +12,19 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/service/notification/inbox"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -78,12 +78,12 @@ func (s *sCommerce) TenantOrderList(ctx context.Context, req *model.TenantOwnOrd
 // TenantPendingRenewal 返回租户当前待支付的续费申请，没有时返回 nil。
 func (s *sCommerce) TenantPendingRenewal(ctx context.Context, tenantId string) (*model.TenantPendingRenewal, error) {
 	var pending model.TenantPendingRenewal
-	if err := dbmodel.Public(ctx, dao.TenantOrder).
+	if err := pgmodel.Public(ctx, dao.TenantOrder).
 		Fields(`id, order_no, amount_cents, currency, months,
 			COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
 		Where(do.TenantOrder{TenantId: tenantId, OrderType: consts.TenantOrderTypeRenewal, Status: commerceOrderStatusPending}).
 		WhereNull("deleted_at").
-		Scan(&pending); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&pending); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if pending.OrderId == "" {
@@ -115,8 +115,8 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 			Name      string `json:"name"`
 			PackageId string `json:"package_id"`
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id, name, COALESCE(package_id, '') AS package_id").
-			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").LockShared().Scan(&tenant); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id, name, COALESCE(package_id, '') AS package_id").
+			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").LockShared().Scan(&tenant); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if tenant.Id == "" {
@@ -131,16 +131,16 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 			MonthlyPriceCents int64  `json:"monthly_price_cents"`
 		}
 		if err := tx.Ctx(ctx).Raw(`SELECT id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents
-			FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE`, tenant.PackageId).Scan(&tenantPackage); err != nil && !dbmodel.IsNoRows(err) {
+			FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE`, tenant.PackageId).Scan(&tenantPackage); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if tenantPackage.Id == "" {
 			return inputerror.Invalid("commerce.renewal_package_missing")
 		}
-		existing, err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("order_no").
+		existing, err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("order_no").
 			Where(do.TenantOrder{TenantId: tenantId, OrderType: consts.TenantOrderTypeRenewal, Status: commerceOrderStatusPending}).
 			WhereNull("deleted_at").Value()
-		if err != nil && !dbmodel.IsNoRows(err) {
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if !existing.IsEmpty() {
@@ -150,7 +150,7 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 			return err
 		}
 		tenantName = tenant.Name
-		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
+		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
 			Id: output.OrderId, OrderNo: output.OrderNo, TenantId: tenantId, PackageId: tenantPackage.Id,
 			Subject:     normalizeCommerceSubject(ctx, "", tenant.Name, tenantPackage.Name, months),
 			AmountCents: output.AmountCents, Currency: normalizeCommerceCurrency(""), Months: months,
@@ -183,9 +183,9 @@ func (s *sCommerce) TenantRenewalCancel(ctx context.Context, orderId string) (*m
 		Status    int    `json:"status"`
 		OrderType string `json:"order_type"`
 	}
-	if err := dbmodel.Public(ctx, dao.TenantOrder).Fields("id, status, order_type").
+	if err := pgmodel.Public(ctx, dao.TenantOrder).Fields("id, status, order_type").
 		Where(do.TenantOrder{Id: orderId, TenantId: tenantId}).WhereNull("deleted_at").
-		Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	switch {

@@ -5,10 +5,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 )
 
 type deletedTargetKey struct{}

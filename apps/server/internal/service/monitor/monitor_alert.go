@@ -16,12 +16,13 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/notification"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -30,7 +31,6 @@ import (
 	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
 	notificationreceiver "vogo/internal/service/notification/receiver"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
@@ -505,7 +505,7 @@ func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.Mo
 			RuleName string `json:"rule_name"`
 		}
 		if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).As("i").LeftJoin("monitor_alert_rule r", "r.id=i.rule_id AND r.tenant_id=i.tenant_id").
-			Fields("i.*,COALESCE(r.name,'') AS rule_name").Where("i.id", id).Where("i.tenant_id", tenantId).WhereNull("i.deleted_at").Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			Fields("i.*,COALESCE(r.name,'') AS rule_name").Where("i.id", id).Where("i.tenant_id", tenantId).WhereNull("i.deleted_at").Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {
@@ -659,7 +659,7 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 	dedupeKey := fmt.Sprintf("%d:%s", rule.Id, rule.Metric)
 	var incident entity.MonitorAlertIncident
 	if err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Where(do.MonitorAlertIncident{TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey}).
-		WhereIn("status", []string{"firing", "acknowledged"}).Order("created_at DESC").Limit(1).Scan(&incident); err != nil && !dbmodel.IsNoRows(err) {
+		WhereIn("status", []string{"firing", "acknowledged"}).Order("created_at DESC").Limit(1).Scan(&incident); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	newIncident := incident.Id == 0
@@ -752,7 +752,7 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 			Available *bool `json:"available"`
 		}
 		query := fmt.Sprintf("SELECT %s AS available FROM public.monitor_host_sample ORDER BY sampled_at DESC LIMIT 1", field)
-		if err := tx.Ctx(ctx).Raw(query).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+		if err := tx.Ctx(ctx).Raw(query).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return 0, false, err
 		}
 		if row.Available == nil {

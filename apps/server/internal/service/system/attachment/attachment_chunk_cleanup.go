@@ -9,12 +9,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 // CleanupExpiredChunkUploadsCron 删除超过 24 小时没有新分片的续传记录：放弃对象存储里的分片上传或删除本地分片，再删除记录；

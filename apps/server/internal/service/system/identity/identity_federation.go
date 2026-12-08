@@ -10,15 +10,15 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/tenancy"
 )
 
 const identitySAMLPurpose = "identity_ticket.saml"
@@ -151,7 +151,7 @@ func stageIdentitySAMLTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	if err != nil {
 		return err
 	}
-	return dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: source.Id, SourceVersion: source.Version}).WhereGT("expires_at", gtime.Now()).Where("payload = '{}'::jsonb").Data(do.AdminIdentityTicket{Payload: payload}).Update())
+	return pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: source.Id, SourceVersion: source.Version}).WhereGT("expires_at", gtime.Now()).Where("payload = '{}'::jsonb").Data(do.AdminIdentityTicket{Payload: payload}).Update())
 }
 
 func identitySAMLUser(ctx context.Context, ticket entity.AdminIdentityTicket) (directory.User, error) {

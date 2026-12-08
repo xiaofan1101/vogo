@@ -7,19 +7,19 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 	"vogo/utility/tree"
@@ -242,7 +242,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				Fields("level, tree_path").LockUpdate().
 				Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
 				Scan(&parent); err != nil {
-				if dbmodel.IsNoRows(err) {
+				if pgmodel.IsNoRows(err) {
 					return inputerror.New(consts.CodeParamInvalid, "dept.parent_not_found")
 				}
 				return err

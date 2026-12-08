@@ -15,13 +15,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -255,7 +255,7 @@ func loadChunkMergeInput(ctx context.Context, tenantId string, uploadId, token i
 	var parts []entity.SysAttachmentChunkPart
 	err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).
-			Where(do.SysAttachmentChunkUpload{TenantId: tenantId, Id: uploadId, Status: chunkUploadStatusMerging, MergeToken: token}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			Where(do.SysAttachmentChunkUpload{TenantId: tenantId, Id: uploadId, Status: chunkUploadStatusMerging, MergeToken: token}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {
@@ -264,7 +264,7 @@ func loadChunkMergeInput(ctx context.Context, tenantId string, uploadId, token i
 		return dao.SysAttachmentChunkPart.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentChunkPart{TenantId: tenantId, UploadId: uploadId}).Order("chunk_index ASC").Scan(&parts)
 	})
-	if dbmodel.IsNoRows(err) {
+	if pgmodel.IsNoRows(err) {
 		err = nil
 	}
 	return row, parts, err

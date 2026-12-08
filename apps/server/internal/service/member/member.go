@@ -20,14 +20,15 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -43,7 +44,6 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	phonevalidation "vogo/utility/phone"
 	"vogo/utility/snowflake"
@@ -260,7 +260,7 @@ func validateMemberAvatarAttachment(ctx context.Context, tx gdb.TX, tenantId str
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
 		Fields("id, size, ext, mime_type, status, COALESCE(created_by, 0) AS created_by").
 		Where(do.SysAttachment{Id: attachmentId, TenantId: tenantId}).
-		Scan(&attachment); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&attachment); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	expectedMIME, supported := memberAvatarMIMEByExtension["."+strings.TrimPrefix(strings.ToLower(attachment.Ext), ".")]
@@ -673,7 +673,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Fields("COALESCE(level_id, 0) AS level_id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
 				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
 				Scan(&current); err != nil {
-				if dbmodel.IsNoRows(err) {
+				if pgmodel.IsNoRows(err) {
 					return inputerror.New(consts.CodeUserNotFound, "member.not_found")
 				}
 				return err
@@ -798,7 +798,7 @@ func validateMemberLevel(ctx context.Context, tx gdb.TX, tenantId string, levelI
 	var level struct {
 		Id int64 `json:"id"`
 	}
-	if err := levelModel.Fields("id").LockUpdate().Scan(&level); err != nil && !dbmodel.IsNoRows(err) {
+	if err := levelModel.Fields("id").LockUpdate().Scan(&level); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if level.Id == 0 {
@@ -823,7 +823,7 @@ func validateMemberGroup(ctx context.Context, tx gdb.TX, tenantId string, groupI
 	}
 	if err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Fields("id").
 		Where(do.TenantMemberGroup{Id: groupId, TenantId: tenantId, Status: consts.StatusEnabled}).
-		LockUpdate().Scan(&group); err != nil && !dbmodel.IsNoRows(err) {
+		LockUpdate().Scan(&group); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if group.Id == 0 {
@@ -1071,7 +1071,7 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 				Id int64 `json:"id"`
 			}
 			if err := dao.TenantMemberLevel.Ctx(ctx).TX(tx).Fields("id").
-				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).LockUpdate().Scan(&level); err != nil && !dbmodel.IsNoRows(err) {
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).LockUpdate().Scan(&level); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if level.Id == 0 {
@@ -1336,7 +1336,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			Fields("id, user_id, username, password, nickname, status, local_login_enabled, deleted_at, deleted_by, anonymized_at, login_failure_reset_at").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			LockUpdate().
-			Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		// 同一 IP 对这个账号失败过多时暂停登录，在验证码和密码之前判断；不存在的账号同样检查。
@@ -1410,7 +1410,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
 			Fields("id, tenant_id, user_id, username, phone, email, email_verified_at IS NOT NULL AS email_verified, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, COALESCE(group_id, 0) AS group_id, points, balance, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
 			Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
-			Scan(&profile); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&profile); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil

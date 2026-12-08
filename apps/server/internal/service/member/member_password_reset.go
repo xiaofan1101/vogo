@@ -10,11 +10,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
@@ -24,7 +25,6 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 )
 
 // 会员找回密码按来源 IP 段的限额：账号级的 60 秒 / 24 小时限额之外，再挡住同一来源轮换号码批量发送或猜测。
@@ -144,7 +144,7 @@ func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target mem
 		}
 		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Fields("id, member_id").
 			Where(do.TenantMemberPhoneIdentity{TenantId: target.tenant, PhoneHash: phoneHash, Status: "active"}).
-			Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return account, err
 		}
 		if identity.MemberId == 0 {
@@ -159,7 +159,7 @@ func findMemberPasswordResetAccountTx(ctx context.Context, tx gdb.TX, target mem
 		memberQuery = memberQuery.LockUpdate()
 	}
 	identityID := account.IdentityId
-	if err := memberQuery.Scan(&account); err != nil && !dbmodel.IsNoRows(err) {
+	if err := memberQuery.Scan(&account); err != nil && !pgmodel.IsNoRows(err) {
 		return account, err
 	}
 	account.IdentityId = identityID

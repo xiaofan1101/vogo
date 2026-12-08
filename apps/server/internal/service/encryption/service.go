@@ -11,19 +11,19 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gmode"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/env/runmode"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
-	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
 	"vogo/internal/security/kms"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/internal/tenancy"
 )
 
 // 各数值的取值范围（拟）：复用和缓存最长 30 天；加密次数上限低于 AES-GCM 随机 nonce 的 2³² 次安全上限。

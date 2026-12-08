@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/testutil/sourcecheck"
 )
 

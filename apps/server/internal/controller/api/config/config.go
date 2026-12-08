@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	configv1 "vogo/api/api/config/v1"
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
 	systemopenapi "vogo/internal/service/system/openapi"

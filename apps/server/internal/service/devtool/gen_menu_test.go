@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"vogo/hack/cli/generator"
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 func genMenuTitleContext(lang i18n.Lang) context.Context {

@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/service/system/menuseed"
-	tenantvalidation "vogo/internal/tenancy/validation"
 )
 
 func TestBuildTenantSeedMenuAllowSetIncludesAncestors(t *testing.T) {

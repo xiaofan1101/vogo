@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
 	notificationinbox "vogo/internal/service/notification/inbox"

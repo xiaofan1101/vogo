@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
 

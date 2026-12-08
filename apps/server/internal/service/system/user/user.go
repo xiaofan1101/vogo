@@ -12,16 +12,17 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	"vogo/internal/security/identityaccess"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
@@ -34,7 +35,6 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	phonevalidation "vogo/utility/phone"
 	"vogo/utility/snowflake"
@@ -66,7 +66,7 @@ func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfil
 			Fields("u.id AS user_id, u.username, u.real_name, u.email, u.phone, u.gender, u.identity_source_id, "+
 				"u.post_ids, u.last_login_at, u.created_at, COALESCE(d.name, '') AS dept_name").
 			Where("u.id", bizctx.UserID(ctx)).Where("u.tenant_id", tenantId).
-			Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.UserId == 0 {
@@ -122,7 +122,7 @@ func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.Notificat
 		Fields("notification_preferences").
 		Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Scan(&row); err != nil {
-		if dbmodel.IsNoRows(err) {
+		if pgmodel.IsNoRows(err) {
 			return preferences, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return preferences, err
@@ -166,7 +166,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Fields("id, username, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, must_change_password, identity_source_id, local_login_enabled, mfa_enabled_at, password_changed_at").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if user.Id == 0 {
@@ -717,7 +717,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := dao.AdminUser.Ctx(ctx).TX(tx).
 				Fields("id, dept_id, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, username, real_name, email, phone, status, valid_from, valid_until").
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-				Scan(&currentAccess); err != nil && !dbmodel.IsNoRows(err) {
+				Scan(&currentAccess); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if currentAccess.Id == 0 {
@@ -1315,7 +1315,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 		Id          int64       `json:"id"`
 		LockedUntil *gtime.Time `json:"locked_until"`
 	}
-	if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, locked_until").Where(do.AdminUser{Id: id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id, locked_until").Where(do.AdminUser{Id: id, TenantId: tenantId}).LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if current.Id == 0 {
@@ -1462,7 +1462,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 			Fields("id, password").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			LockUpdate().
-			Scan(&user); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&user); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if user.Id == 0 {

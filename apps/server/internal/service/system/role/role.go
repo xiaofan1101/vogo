@@ -11,23 +11,23 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
-	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -109,7 +109,7 @@ func LoadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, 
 		Fields("id, tenant_id, code, is_builtin, data_scope, status, valid_from, valid_until, name, remark").
 		Where(do.AdminRole{Id: roleId, TenantId: tenantId}).
 		LockUpdate()
-	if err := model.Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
+	if err := model.Scan(&state); err != nil && !pgmodel.IsNoRows(err) {
 		return RoleProtectionState{}, err
 	}
 	if state.Id == 0 {

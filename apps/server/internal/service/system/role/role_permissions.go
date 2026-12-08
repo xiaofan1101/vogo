@@ -12,12 +12,13 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -25,7 +26,6 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemopenapi "vogo/internal/service/system/openapi"
 	systemorg "vogo/internal/service/system/org"
-	"vogo/internal/tenancy"
 )
 
 func permissionConflict() error {
@@ -54,7 +54,7 @@ func LoadRolePermissionSnapshotTx(ctx context.Context, tx gdb.TX, tenantID strin
 	if lock {
 		query = query.LockUpdate()
 	}
-	if err := query.Scan(&output.Role); err != nil && !dbmodel.IsNoRows(err) {
+	if err := query.Scan(&output.Role); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if output.Role.Id == 0 {

@@ -3,7 +3,7 @@ package menuaccess
 import (
 	"net/url"
 	"strings"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // MemberOperationInputError 创建会员运营功能的参数报错；key 是翻译表里的编码。

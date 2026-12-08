@@ -9,11 +9,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
-	"vogo/internal/tenancy"
 )
 
 // BrandGroup 是品牌设置分组；租户能否修改由套餐的「允许自定义品牌」决定，平台的品牌是所有租户的默认品牌。
@@ -78,7 +78,7 @@ func (s *sConfig) customBrandAllowed(ctx context.Context, tenantId string) (bool
 	}
 	var allowed bool
 	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		value, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).As("t").
+		value, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).As("t").
 			InnerJoin("public."+dao.TenantPackage.Table()+" p", "p.id=t.package_id AND p.deleted_at IS NULL").
 			Where("t.id", tenantId).WhereNull("t.deleted_at").Value("p.allow_custom_brand")
 		allowed = value.Bool()

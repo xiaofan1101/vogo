@@ -7,13 +7,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 )
 
 // UserPreferencesMaxBytes 偏好设置 JSON 的长度上限。前端只保存与默认值不同的项，
@@ -32,7 +32,7 @@ func (s *sUser) GetPreferences(ctx context.Context) (map[string]any, error) {
 			Where(do.AdminUser{Id: bizctx.UserID(ctx), TenantId: tenant}).
 			Scan(&row)
 	}); err != nil {
-		if dbmodel.IsNoRows(err) {
+		if pgmodel.IsNoRows(err) {
 			return nil, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
 		return nil, err

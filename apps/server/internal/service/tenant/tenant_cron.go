@@ -9,17 +9,17 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/service/notification/inbox"
-	"vogo/internal/tenancy"
 )
 
 type sTenantCron struct{}
@@ -41,7 +41,7 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 
 	// 1. 启用 → 已过期：expire_at 已过且尚未进入宽限期计算
 	// 平台租户没有到期时间（数据库约束 chk_tenant_platform），这里再显式排除一次。
-	res1, err := dbmodel.Public(ctx, dao.Tenant).
+	res1, err := pgmodel.Public(ctx, dao.Tenant).
 		Where(do.Tenant{Status: consts.TenantStatusEnabled}).
 		WhereNot("id", consts.DefaultTenantId).
 		WhereNotNull("expire_at").
@@ -56,7 +56,7 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 	}
 
 	// 2. 已过期 → 停用：expire_at + grace_days 天 <= now
-	res2, err := dbmodel.Public(ctx, dao.Tenant).
+	res2, err := pgmodel.Public(ctx, dao.Tenant).
 		Where(do.Tenant{Status: consts.TenantStatusExpired}).
 		WhereNot("id", consts.DefaultTenantId).
 		WhereNotNull("expire_at").
@@ -82,7 +82,7 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 	processed, failed := 0, 0
 	for {
 		var tenants []expiryReminderTenant
-		err := dbmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Status: consts.TenantStatusEnabled}).WhereGT("id", cursor).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Order("id").Limit(100).Scan(&tenants)
+		err := pgmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Status: consts.TenantStatusEnabled}).WhereGT("id", cursor).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Order("id").Limit(100).Scan(&tenants)
 		if err != nil {
 			return inputerror.Wrap(err, "tenant.expiring_query_failed")
 		}
@@ -123,7 +123,7 @@ func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryRem
 	var firstDelivered []expiryReminderContact
 	err := tenancy.Service().WithTenantContext(ctx, tenant.Id, func(ctx context.Context, tx gdb.TX) error {
 		// Renewal or disablement between discovery and delivery cancels this snapshot.
-		current, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: tenant.Id, Status: consts.TenantStatusEnabled, ExpireAt: tenant.ExpireAt}).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Lock(gdb.LockForShare).One()
+		current, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: tenant.Id, Status: consts.TenantStatusEnabled, ExpireAt: tenant.ExpireAt}).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Lock(gdb.LockForShare).One()
 		if err != nil {
 			return err
 		}
@@ -136,7 +136,7 @@ func (s *sTenantCron) notifyExpiringTenant(ctx context.Context, tenant expiryRem
 		}
 		var recipients []expiryReminderContact
 		if err = inbox.ActiveBuiltinRoleUsers(ctx, tx, tenant.Id, codes, now).
-			Fields("u.id, u.email, u.phone, u.notification_preferences").Scan(&recipients); err != nil && !dbmodel.IsNoRows(err) {
+			Fields("u.id, u.email, u.phone, u.notification_preferences").Scan(&recipients); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if len(recipients) == 0 {

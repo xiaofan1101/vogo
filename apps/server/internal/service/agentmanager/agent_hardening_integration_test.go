@@ -18,12 +18,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 )

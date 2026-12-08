@@ -20,7 +20,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	notificationinbox "vogo/internal/service/notification/inbox"

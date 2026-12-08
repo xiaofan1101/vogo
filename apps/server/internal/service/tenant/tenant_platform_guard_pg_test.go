@@ -12,10 +12,10 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -27,7 +27,7 @@ import (
 // insertGuardPackageTx 建一个启用的套餐，返回 ID。
 func insertGuardPackageTx(ctx context.Context, tx gdb.TX, status int) (string, error) {
 	id := fmt.Sprint(snowflake.GenID())
-	_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{
+	_, err := pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{
 		Id: id, Name: "守卫套餐" + id, Code: "guard_" + id, MaxUsers: 5, MaxStorage: 100, Status: status,
 	}).Insert()
 	return id, err
@@ -36,7 +36,7 @@ func insertGuardPackageTx(ctx context.Context, tx gdb.TX, status int) (string, e
 // insertGuardTenantTx 建一个使用 packageID 的租户，返回 ID。
 func insertGuardTenantTx(ctx context.Context, tx gdb.TX, packageID string, status int) (string, error) {
 	id := fmt.Sprintf("guard_%d", snowflake.GenID()%1_000_000_000)
-	_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
+	_, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 		Id: id, Name: "守卫租户", PackageId: packageID, Status: status,
 		ExpireAt: gtime.New(time.Now().Add(30 * 24 * time.Hour)), GraceDays: 7,
 	}).Insert()
@@ -44,7 +44,7 @@ func insertGuardTenantTx(ctx context.Context, tx gdb.TX, packageID string, statu
 }
 
 func platformTenantRow(ctx context.Context, tx gdb.TX) (gdb.Record, error) {
-	return dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("package_id,expire_at,status,grace_days").Where(do.Tenant{Id: consts.DefaultTenantId}).One()
+	return pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("package_id,expire_at,status,grace_days").Where(do.Tenant{Id: consts.DefaultTenantId}).One()
 }
 
 // 修复前编辑平台租户 default 不受保护：在列表里正常编辑一次就会给它绑上套餐和到期时间，
@@ -96,7 +96,7 @@ func TestTenantEditDoesNotWriteExpiryOrStatusPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		before, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("expire_at").Where(do.Tenant{Id: tenant}).Value()
+		before, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("expire_at").Where(do.Tenant{Id: tenant}).Value()
 		if err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func TestTenantEditDoesNotWriteExpiryOrStatusPostgres(t *testing.T) {
 			ExpireAt: "2020-01-01 00:00:00", GraceDays: 7, Status: consts.TenantStatusDisabled}); err != nil {
 			return err
 		}
-		row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("name,expire_at,status").Where(do.Tenant{Id: tenant}).One()
+		row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("name,expire_at,status").Where(do.Tenant{Id: tenant}).One()
 		if err != nil {
 			return err
 		}
@@ -159,7 +159,7 @@ func TestMissingPackageQuotaFailsClosedPostgres(t *testing.T) {
 		if err = TenantPackage().Delete(ctx, []string{pkg}); err == nil {
 			return errors.New("a package still used by an expired tenant must not be deleted")
 		}
-		if _, err = dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: pkg}).Data(g.Map{"deleted_at": gtime.Now()}).Update(); err != nil {
+		if _, err = pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: pkg}).Data(g.Map{"deleted_at": gtime.Now()}).Update(); err != nil {
 			return err
 		}
 		if err = tenantruntime.Service().EnsureQuotaAvailable(ctx, tenant, "max_users", 1); err == nil {

@@ -9,11 +9,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
@@ -68,7 +68,7 @@ type backupStorageGuard struct{}
 
 func (backupStorageGuard) Probe(ctx context.Context, id int64) (string, error) {
 	var row systemattachment.StorageConfigRow
-	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return "", err
 	}
 	if err := checkBackupStorageCandidate(row); err != nil {
@@ -86,7 +86,7 @@ func (backupStorageGuard) Probe(ctx context.Context, id int64) (string, error) {
 
 func (backupStorageGuard) CheckTx(ctx context.Context, tx gdb.TX, id int64, fingerprint string) error {
 	var row systemattachment.StorageConfigRow
-	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).LockShared().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).LockShared().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if err := checkBackupStorageCandidate(row); err != nil {

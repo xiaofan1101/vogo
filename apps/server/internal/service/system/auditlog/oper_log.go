@@ -5,12 +5,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 )
 

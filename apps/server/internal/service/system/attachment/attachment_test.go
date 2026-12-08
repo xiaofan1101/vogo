@@ -26,10 +26,10 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 
 	commonv1 "vogo/api/admin/common"
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/testutil/uploadtest"
 )

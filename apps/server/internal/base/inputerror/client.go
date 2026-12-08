@@ -1,0 +1,64 @@
+package inputerror
+
+import (
+	"context"
+	"strings"
+
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/base/i18n"
+)
+
+const clientMessageMaxBytes = 512
+
+// RequestFailedKey 是报错信息不能原样返回（空白、过长、多行）时给调用方的通用提示。
+const RequestFailedKey = "common.request_failed"
+
+// ClientText 返回可以告诉调用方的报错：编码（reason）和按请求语言渲染的提示。按编码创建的报错和校验标签里写的编码都翻译；
+// 带客户端错误码、但提示是数据的报错（如管理员填写的维护提示）原样返回提示、编码为空。数据库等内部错误返回 false，
+// 调用方应改用通用提示并在服务端记录原始错误。
+func ClientText(ctx context.Context, err error) (reason, message string, ok bool) {
+	if !IsClientError(err) {
+		return "", "", false
+	}
+	if keyed, found := Message(err); found {
+		return keyed.Key, i18n.Render(ctx, keyed), true
+	}
+	current := ""
+	if top := gerror.Current(err); top != nil {
+		current = strings.TrimSpace(top.Error())
+	}
+	if i18n.Has(current) {
+		return current, i18n.T(ctx, current, nil), true
+	}
+	if safe := SafeMessage(current); safe != "" {
+		return "", safe, true
+	}
+	return RequestFailedKey, i18n.T(ctx, RequestFailedKey, nil), true
+}
+
+// IsClientError 判断报错能否告诉调用方（带客户端错误码）；数据库等内部错误返回 false。
+func IsClientError(err error) bool {
+	return err != nil && IsClientErrorCode(gerror.Code(err).Code())
+}
+
+// SafeMessage 拒绝空白、过长或多行的信息，避免把诊断内容原样返回给调用方；不能返回时为空。
+func SafeMessage(message string) string {
+	message = strings.TrimSpace(message)
+	if message == "" || len(message) > clientMessageMaxBytes || strings.ContainsAny(message, "\r\n\x00") {
+		return ""
+	}
+	return message
+}
+
+// IsClientErrorCode 判断错误码是否属于可以直接告诉调用方的客户端错误。
+func IsClientErrorCode(code int) bool {
+	return (code >= 10001 && code <= 10004) ||
+		(code >= 20001 && code <= 30099) ||
+		code == gcode.CodeValidationFailed.Code() || code == gcode.CodeInvalidParameter.Code() ||
+		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||
+		code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() ||
+		code == gcode.CodeNotFound.Code() || code == gcode.CodeInvalidRequest.Code() ||
+		code == gcode.CodeBusinessValidationFailed.Code() || code == gcode.CodeServerBusy.Code()
+}

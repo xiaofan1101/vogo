@@ -17,14 +17,14 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 

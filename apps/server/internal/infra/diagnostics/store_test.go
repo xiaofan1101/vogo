@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/testutil/pgtest"
 )
 

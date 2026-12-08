@@ -11,10 +11,10 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )

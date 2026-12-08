@@ -7,12 +7,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model"
-	"vogo/internal/operlog"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 )
 
 // tenantActivityTypes 是租户详情「最近操作」列出的操作对象类型：租户本身和它的备份（备份的操作对象记的是租户编号）。

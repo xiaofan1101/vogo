@@ -6,11 +6,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/security/passwordcheck"
-	"vogo/internal/tenancy"
 )
 
 // VerifyCurrentAdmin 是敏感操作前的再次核验：核对当前后台账号的密码；账号开了两步验证时还要核对动态码（不接受恢复码）。

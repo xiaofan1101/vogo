@@ -11,9 +11,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
@@ -88,7 +88,7 @@ func (s *sMemberAuth) anonymizeExpiredMember(ctx context.Context, tenant string,
 	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var member entity.TenantMember
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: memberID}).
-			WhereLT("deleted_at", cutoff).WhereNull("anonymized_at").LockUpdate().Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+			WhereLT("deleted_at", cutoff).WhereNull("anonymized_at").LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if member.Id == 0 {
@@ -139,7 +139,7 @@ func clearMemberPointsForCleanupTx(ctx context.Context, tx gdb.TX, member entity
 	if member.Points <= 0 {
 		return nil
 	}
-	return dbmodel.RequireOne(dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: member.TenantId, MemberId: member.Id,
+	return pgmodel.RequireOne(dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: member.TenantId, MemberId: member.Id,
 		ChangeType: memberPointsChangeDataCleared, Points: -member.Points, Balance: 0, Reason: memberPointsReasonDataCleared}).Insert())
 }
 
@@ -260,13 +260,13 @@ func anonymizeMemberRowTx(ctx context.Context, tx gdb.TX, member entity.TenantMe
 		return dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: member.TenantId, Id: member.Id}).WhereNotNull("deleted_at").WhereNull("anonymized_at")
 	}
 	// do 对象的时间字段不能写入 NULL，沿用匿名结构体写法；邮箱验证时间要先于或与邮箱同时清空。
-	if err := dbmodel.RequireOne(row().Data(struct {
+	if err := pgmodel.RequireOne(row().Data(struct {
 		EmailVerifiedAt any `orm:"email_verified_at"`
 		Birthday        any `orm:"birthday"`
 	}{}).Update()); err != nil {
 		return err
 	}
-	return dbmodel.RequireOne(row().Data(do.TenantMember{
+	return pgmodel.RequireOne(row().Data(do.TenantMember{
 		Username:           memberDeletedUsernamePrefix + strings.ToLower(member.UserId),
 		Phone:              "",
 		Email:              "",

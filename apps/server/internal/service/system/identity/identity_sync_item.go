@@ -3,7 +3,7 @@ package identity
 import (
 	"context"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility/snowflake"

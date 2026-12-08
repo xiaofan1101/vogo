@@ -19,14 +19,14 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	forward "vogo/internal/infra/logforward"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

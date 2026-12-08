@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/entity"
 )
 
@@ -48,7 +48,7 @@ func (s *Service) cleanupDiagnostics(ctx context.Context, now time.Time) error {
 	var tenants []struct {
 		Id string `json:"id"`
 	}
-	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&tenants); err != nil {
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&tenants); err != nil {
 		return err
 	}
 	for _, tenant := range tenants {
@@ -75,7 +75,7 @@ func (s *Service) cleanupTenantDiagnostics(ctx context.Context, tenantID string,
 	for _, configuration := range configurations {
 		environmentID := configuration.RuntimeEnvironmentId
 		cutoff := now.AddDate(0, 0, -diagnosticRetentionDays(configuration.Settings))
-		deleted, drained, err := dbmodel.DeleteInBatchesWithinBudget(ctx, diagnosticCleanupBatchSize, diagnosticCleanupTimeBudget, func() (int64, error) {
+		deleted, drained, err := pgmodel.DeleteInBatchesWithinBudget(ctx, diagnosticCleanupBatchSize, diagnosticCleanupTimeBudget, func() (int64, error) {
 			return s.deleteExpiredDiagnosticBatch(ctx, tenantID, environmentID, cutoff)
 		})
 		if err != nil {

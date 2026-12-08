@@ -13,15 +13,15 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
-	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -132,7 +132,7 @@ func runRewrap(ctx context.Context, settings envelope.Settings, status *RewrapSt
 // allTenantIDs 返回全部租户，包括已删除、还能从回收站恢复的：它们的密文也要改用新主密钥，
 // 否则删掉历史主密钥后恢复出来就解不开。
 func allTenantIDs(ctx context.Context) ([]string, error) {
-	values, err := dbmodel.Public(ctx, dao.Tenant).Unscoped().Fields(dao.Tenant.Columns().Id).OrderAsc(dao.Tenant.Columns().Id).Array()
+	values, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields(dao.Tenant.Columns().Id).OrderAsc(dao.Tenant.Columns().Id).Array()
 	if err != nil {
 		return nil, err
 	}

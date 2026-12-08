@@ -17,7 +17,7 @@ func TestTenantBackupTransferLoadsRecordInIndependentShortTransaction(t *testing
 	}
 
 	helper := sourcecheck.FunctionBody(t, source, "loadTenantBackupRecordInShortTransaction")
-	for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew", "dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord)"} {
+	for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew", "pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord)"} {
 		if !strings.Contains(helper, expected) {
 			t.Fatalf("backup record loader must use an explicit independent public-schema transaction, missing %s", expected)
 		}
@@ -54,7 +54,7 @@ func TestGeneratorExecuteKeepsProcessAndFilesystemIOOutsideTenantTransactions(t 
 			t.Fatalf("generation finalizer is missing %s", expected)
 		}
 	}
-	ScopeInfo := sourcecheck.Read(t, "../../tenancy/tenant_scope.go")
+	ScopeInfo := sourcecheck.Read(t, "../../base/tenancy/tenant_scope.go")
 	newTenantTransaction := sourcecheck.MethodBody(t, ScopeInfo, "WithNewTenantContext")
 	for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew", "SetTenantScopeTx"} {
 		if !strings.Contains(newTenantTransaction, expected) {

@@ -16,22 +16,22 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/logforward"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
 	notificationchannel "vogo/internal/service/notification/channel"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	phonevalidation "vogo/utility/phone"
 	"vogo/utility/snowflake"
@@ -300,7 +300,7 @@ func (s *sSMS) Preview(ctx context.Context, input *model.SmsPreviewInput) (*mode
 	output := &model.SmsPreviewOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var template entity.SmsTemplate
-		if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.TemplateId, TenantId: tenantID}).Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.TemplateId, TenantId: tenantID}).Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if template.Id == 0 {
@@ -385,7 +385,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 				if updateErr != nil {
 					return updateErr
 				}
-				if updateErr = dbmodel.RequireSingleRow(result, "sms.send_status_changed"); updateErr != nil {
+				if updateErr = pgmodel.RequireSingleRow(result, "sms.send_status_changed"); updateErr != nil {
 					return updateErr
 				}
 				existing.Status = "unknown"
@@ -396,7 +396,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 
 		var existing entity.SmsSendLog
 		if err = dao.SmsSendLog.Ctx(ctx).TX(tx).
-			Where(do.SmsSendLog{TenantId: tenantID, RequestId: requestID}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			Where(do.SmsSendLog{TenantId: tenantID, RequestId: requestID}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if existing.Id != 0 {
@@ -404,7 +404,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		}
 
 		var template entity.SmsTemplate
-		if err = dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.TemplateId, TenantId: tenantID, Status: consts.StatusEnabled}).Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+		if err = dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: input.TemplateId, TenantId: tenantID, Status: consts.StatusEnabled}).Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if template.Id == 0 {
@@ -454,7 +454,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			return nil
 		}
 		if err = dao.SmsSendLog.Ctx(ctx).TX(tx).
-			Where(do.SmsSendLog{TenantId: tenantID, RequestId: requestID}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			Where(do.SmsSendLog{TenantId: tenantID, RequestId: requestID}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if existing.Id == 0 {
@@ -498,7 +498,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		if err != nil {
 			return err
 		}
-		if err := dbmodel.RequireSingleRow(result, "sms.send_status_changed"); err != nil {
+		if err := pgmodel.RequireSingleRow(result, "sms.send_status_changed"); err != nil {
 			return err
 		}
 		logforward.MarkNew(ctx, tenantID, logforward.SMS)

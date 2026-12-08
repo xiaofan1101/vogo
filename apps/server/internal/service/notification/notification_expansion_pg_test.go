@@ -10,7 +10,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
@@ -18,7 +19,6 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 )
 

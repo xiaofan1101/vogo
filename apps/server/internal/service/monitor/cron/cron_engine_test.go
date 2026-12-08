@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/security/safelog"
 )
 

@@ -6,8 +6,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/security/ipallowlist"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"

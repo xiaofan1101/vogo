@@ -9,13 +9,13 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	contentschema "vogo/internal/base/contentschema"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	contentschema "vogo/internal/service/content/schema"
 	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 )
 
 // PortalSitemapMaxEntries 是一份 sitemap.xml 最多收录的地址数，即 sitemaps.org 协议对单个文件的上限。

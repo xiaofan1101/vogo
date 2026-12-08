@@ -9,15 +9,15 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	membermenu "vogo/internal/service/member/menuaccess"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -49,7 +49,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 		}
 		var previous entity.TenantMemberPointsLog
 		err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Where(do.TenantMemberPointsLog{TenantId: tenantID, RequestId: req.RequestID}).Scan(&previous)
-		if err != nil && !dbmodel.IsNoRows(err) {
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if previous.Id != 0 {

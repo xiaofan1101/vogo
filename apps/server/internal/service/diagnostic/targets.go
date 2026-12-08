@@ -6,14 +6,14 @@ import (
 	"strconv"
 	"strings"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy/validation"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/infra/diagnostics"
-	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -75,7 +75,7 @@ func findTarget(ctx context.Context, tenantID string, targetType diagnostics.Tar
 // serverTargets 返回租约有效的 Server 实例；nodeID 不为空时只查这一个（0 也是有效的节点编号）。
 func serverTargets(ctx context.Context, nodeID *int64) ([]Target, error) {
 	columns := dao.ServerNodeLease.Columns()
-	model := dbmodel.Public(ctx, dao.ServerNodeLease).Where(columns.LeaseUntil + " > NOW()").OrderAsc(columns.NodeId)
+	model := pgmodel.Public(ctx, dao.ServerNodeLease).Where(columns.LeaseUntil + " > NOW()").OrderAsc(columns.NodeId)
 	if nodeID != nil {
 		model = model.Where(do.ServerNodeLease{NodeId: *nodeID})
 	}

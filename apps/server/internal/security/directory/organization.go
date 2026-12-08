@@ -3,7 +3,7 @@ package directory
 import (
 	"sort"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // Local department IDs are tenant-bound by the service before saving and applying.

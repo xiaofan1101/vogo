@@ -11,15 +11,15 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -147,7 +147,7 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 		tenant := bizctx.TenantID(ctx)
 		var existing entity.OpenApiRegistration
 		if id > 0 {
-			if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if existing.Id == 0 || existing.Code != in.Code {
@@ -297,7 +297,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		tenant := bizctx.TenantID(ctx)
 		var existing entity.OpenApiToken
 		if id > 0 {
-			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if existing.Id == 0 {
@@ -309,7 +309,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		}
 		unchangedRevocation := id > 0 && in.Status == 2 && in.RoleId == existing.RoleId && sameAPIScope(in.OpenAPIScope, apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes))
 		var role openAPIRoleState
-		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if !unchangedRevocation && (role.Id == 0 || systemaccess.RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != systemaccess.AccountEffectiveStatusActive) {
@@ -385,14 +385,14 @@ func (s *sOpenAPIManagement) RotateToken(ctx context.Context, id int64) (string,
 		tenant := bizctx.TenantID(ctx)
 		// 轮换会把新明文交给操作人；Token 停用时也要检查，否则别人启用后这份明文就能用。
 		var existing entity.OpenApiToken
-		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: tenant, Id: id}).LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if existing.Id == 0 {
 			return managedAPIInvalid("openapi.token_not_found")
 		}
 		var role openAPIRoleState
-		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: existing.RoleId}).Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: existing.RoleId}).Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		existingScope := apiScope(existing.ConfigAppId, existing.ConfigEnvironmentId, existing.JobId, existing.NamespaceScopes)
@@ -487,10 +487,10 @@ func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope mod
 			aq = aq.LockUpdate()
 			eq = eq.LockUpdate()
 		}
-		if err := aq.Scan(&app); err != nil && !dbmodel.IsNoRows(err) {
+		if err := aq.Scan(&app); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		if err := eq.Scan(&env); err != nil && !dbmodel.IsNoRows(err) {
+		if err := eq.Scan(&env); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if app.Id == 0 || env.Id == 0 {
@@ -511,7 +511,7 @@ func validateAPIScopeTx(ctx context.Context, tx gdb.TX, tenant string, scope mod
 		if lock {
 			q = q.LockUpdate()
 		}
-		if err := q.Scan(&job); err != nil && !dbmodel.IsNoRows(err) {
+		if err := q.Scan(&job); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if job.Id == 0 {

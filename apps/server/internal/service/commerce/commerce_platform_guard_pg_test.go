@@ -10,10 +10,10 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/internal/operlog"
 	"vogo/internal/testutil/pgtest"
 )
 

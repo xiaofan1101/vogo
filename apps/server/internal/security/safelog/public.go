@@ -8,8 +8,8 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 // 写进表里的失败原因用的编码（common.json）：数据库错误的通用提示、多个错误的汇总、不翻译的原文。

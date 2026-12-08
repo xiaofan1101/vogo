@@ -9,9 +9,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/hack/cli/generator"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 )
 

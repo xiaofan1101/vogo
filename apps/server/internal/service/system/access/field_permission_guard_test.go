@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 )
 
 // 用大小写或符号改写的参数名（如 Id、Remark）会被 GoFrame 绑定，却躲过按规范键名进行的字段检查，必须直接拒绝。

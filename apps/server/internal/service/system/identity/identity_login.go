@@ -13,12 +13,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -32,7 +33,6 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -118,7 +118,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 		if current.Status != 1 || current.Version != source.Version {
 			return directory.ErrCredentials
 		}
-		return dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
+		return pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
 	})
 	return location, browser, err
 }
@@ -182,7 +182,7 @@ func consumeIdentityTicketTx(ctx context.Context, tx gdb.TX, state, browser stri
 	if ticket.Id == 0 {
 		return ticket, directory.ErrCredentials
 	}
-	err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), Id: ticket.Id}).Delete())
+	err := pgmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), Id: ticket.Id}).Delete())
 	return ticket, err
 }
 func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username, password string) (out *model.LoginOutput, err error) {
@@ -472,10 +472,10 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if err := systemorg.BindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "identity.reason_pending_verification", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "identity.reason_pending_verification", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {
 			return err
 		}
 		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, userID)

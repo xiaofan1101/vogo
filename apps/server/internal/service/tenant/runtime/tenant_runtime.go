@@ -9,20 +9,20 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/ratelimit"
 	"vogo/internal/security/safelog"
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -35,15 +35,15 @@ func (s *sTenantRuntime) GetQuotas(ctx context.Context, tenantId, packageId stri
 	}
 	if packageId != "" {
 		pkgCols := dao.TenantPackage.Columns()
-		if err := dbmodel.Public(ctx, dao.TenantPackage).
+		if err := pgmodel.Public(ctx, dao.TenantPackage).
 			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage).
 			Where(do.TenantPackage{Id: packageId}).
-			Scan(&pkg); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&pkg); err != nil && !pgmodel.IsNoRows(err) {
 			return nil, err
 		}
 	}
 
-	overrideMap, err := LoadQuotaOverrides(ctx, dbmodel.Public(ctx, dao.Tenant), tenantId)
+	overrideMap, err := LoadQuotaOverrides(ctx, pgmodel.Public(ctx, dao.Tenant), tenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +213,7 @@ func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, k
 		return 0, err
 	}
 
-	overrides, err := LoadQuotaOverrides(ctx, dbmodel.Public(ctx, dao.Tenant), tenantId)
+	overrides, err := LoadQuotaOverrides(ctx, pgmodel.Public(ctx, dao.Tenant), tenantId)
 	if err != nil {
 		return 0, err
 	}
@@ -236,7 +236,7 @@ func (s *sTenantRuntime) getEffectiveQuotaLimit(ctx context.Context, tenantId, k
 			LEFT JOIN public.tenant_package tp ON tp.id = t.package_id AND tp.deleted_at IS NULL
 			WHERE t.id = $1 AND t.deleted_at IS NULL`, column),
 		tenantId,
-	).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return 0, err
 	}
 	// 套餐缺失时 0 不能当作“不限”：按拒绝处理，等平台为租户重新指定套餐。
@@ -329,7 +329,7 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 		args = nil
 		err = g.DB().Ctx(ctx).Raw(buildTenantPublicConfigQuery(where), args...).Scan(&row)
 	}
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	result := row.TenantPublicConfigOutput
@@ -390,7 +390,7 @@ func applyPublicProfile(ctx context.Context, result *model.TenantPublicConfigOut
 }
 
 func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error) bool {
-	return tenantId == "" && host != "" && dbmodel.IsNoRows(err)
+	return tenantId == "" && host != "" && pgmodel.IsNoRows(err)
 }
 
 func buildTenantPublicConfigQuery(where string) string {

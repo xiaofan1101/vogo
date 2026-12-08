@@ -6,17 +6,17 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
 func EnsureAttachmentQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, size int64) error {
-	tenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
+	tenant, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
 	if err != nil {
 		return err
 	}
@@ -46,7 +46,7 @@ func softDeleteAttachmentsRetainingObjectsTx(ctx context.Context, tx gdb.TX, ids
 }
 
 func validateAttachmentPublicReferencesTx(ctx context.Context, tx gdb.TX, id int64) error {
-	for _, query := range []*gdb.Model{dbmodel.PublicTX(ctx, tx, dao.TenantContract), dbmodel.PublicTX(ctx, tx, dao.TenantInvoice)} {
+	for _, query := range []*gdb.Model{pgmodel.PublicTX(ctx, tx, dao.TenantContract), pgmodel.PublicTX(ctx, tx, dao.TenantInvoice)} {
 		// 附件编号全局唯一；平台上传的合同、发票文件挂在客户租户的记录上，所以只按附件编号查。
 		found, err := query.Unscoped().Where("attachment_id", id).Fields("id").Limit(1).LockUpdate().One()
 		if err != nil {

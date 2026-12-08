@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/model"
 )
 

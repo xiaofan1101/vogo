@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	recyclecatalog "vogo/internal/base/recyclecatalog"
 	"vogo/internal/service/system/menuseed"
-	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
 func TestDeletedDataMutationRequiresViewAndAction(t *testing.T) {

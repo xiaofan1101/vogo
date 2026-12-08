@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 )
@@ -66,7 +66,7 @@ func LoadUserProtectionState(ctx context.Context, tenantId string, userId int64,
 	if lock {
 		model = model.LockUpdate()
 	}
-	if err := model.Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
+	if err := model.Scan(&state); err != nil && !pgmodel.IsNoRows(err) {
 		return UserProtectionState{}, err
 	}
 	if state.Id == 0 {

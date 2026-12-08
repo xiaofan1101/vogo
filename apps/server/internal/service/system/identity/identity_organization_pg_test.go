@@ -8,9 +8,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -27,7 +27,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "主目录", Status: 1, Version: 1, StaleSeconds: 600}
-		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "a", Name: "研发"}, {ID: "b", Name: "支持"}}, Users: []directory.User{{ID: "person", Username: "directory_only", Name: "同步员工", Active: true, DepartmentIDs: []string{"b", "a"}}}}
@@ -68,7 +68,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 			return fmt.Errorf("directory identity without employee was silently backfilled")
 		}
 		secondary := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "moka", Name: "辅助", Status: 1, Version: 1}
-		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: secondary.Id, TenantId: tenant, Kind: secondary.Kind, Name: secondary.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: secondary.Id, TenantId: tenant, Kind: secondary.Kind, Name: secondary.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		mapped := directory.Config{Kind: "moka", Organization: &directory.OrganizationConfig{Mode: "mapped", RootDeptID: source.RootDeptId, Mappings: []directory.OrganizationMapping{{ExternalID: "a", DeptID: org["a"]}}}}
@@ -185,7 +185,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 			return fmt.Errorf("authorization department change did not invalidate sessions")
 		}
 		third := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "其他目录", Status: 1, Version: 1, StaleSeconds: 600}
-		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: third.Id, TenantId: tenant, Kind: third.Kind, Name: third.Name, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: third.Id, TenantId: tenant, Kind: third.Kind, Name: third.Name, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		if _, err = applyIdentityUserTx(ctx, tx, third, cfg, u, org, nil, false); err != nil {
@@ -197,7 +197,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		}
 		otherUser := snowflake.GenID()
 		// 本地账号只能归属本地部门，绑定目录人员前先不分配部门。
-		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
 			return err
 		}
 		if err = systemorg.CreateLocalEmployeeTx(ctx, tx, tenant, otherUser); err != nil {

@@ -8,16 +8,16 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/accountmfa"
 	"vogo/internal/security/passwordcheck"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/tenancy"
 )
 
 // defaultMfaIssuer 是租户没有系统名称时验证器里显示的发行方。

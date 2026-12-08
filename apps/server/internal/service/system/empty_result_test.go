@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/dbmodel"
+	"vogo/internal/base/pgmodel"
 )
 
 func TestNoRowsErrorRequiresSentinel(t *testing.T) {
@@ -30,7 +30,7 @@ func TestNoRowsErrorRequiresSentinel(t *testing.T) {
 		{name: "connection error", err: errors.New("database connection closed")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := dbmodel.IsNoRows(test.err); got != test.want {
+			if got := pgmodel.IsNoRows(test.err); got != test.want {
 				t.Fatalf("IsNoRows(%v) = %v, want %v", test.err, got, test.want)
 			}
 		})

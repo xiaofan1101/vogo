@@ -12,10 +12,11 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/infra/notification"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -24,7 +25,6 @@ import (
 	"vogo/internal/security/safelog"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
-	"vogo/internal/tenancy"
 	"vogo/utility/tenantdispatch"
 )
 
@@ -75,7 +75,7 @@ func (s *sNotificationCenter) run(ctx context.Context) {
 
 // activeNotificationTenants 返回启用的租户，按 ID 排序；调度器在其中轮转，名额长期占满时排在后面的租户也能轮到。
 func activeNotificationTenants(ctx context.Context) ([]string, error) {
-	values, err := dbmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id").Array()
+	values, err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id").Array()
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +121,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		}
 	}
 	row, err = nextNotificationDeliveryTx(ctx, tx, tenant)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return row, err
 	}
 	if row.Id == 0 {
@@ -135,7 +135,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		if updateErr != nil {
 			return row, updateErr
 		}
-		if err := dbmodel.RequireSingleRow(result, "notification.claim_changed"); err != nil {
+		if err := pgmodel.RequireSingleRow(result, "notification.claim_changed"); err != nil {
 			return row, err
 		}
 		row.Id = 0
@@ -146,7 +146,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 	if err != nil {
 		return row, err
 	}
-	return row, dbmodel.RequireSingleRow(result, "notification.claim_changed")
+	return row, pgmodel.RequireSingleRow(result, "notification.claim_changed")
 }
 func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sender notificationDeliverySender) (bool, error) {
 	if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil {
@@ -197,7 +197,7 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireSingleRow(result, "notification.delivery_timed_out")
+		return pgmodel.RequireSingleRow(result, "notification.delivery_timed_out")
 	})
 	return true, err
 }
@@ -238,7 +238,7 @@ func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelive
 func nextNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (entity.NotificationDelivery, error) {
 	var row entity.NotificationDelivery
 	err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Status: "queued"}).Fields("id,tenant_id,notice_id,user_id,title,channel,payload,status,attempts").Order("id").Limit(1).LockUpdateSkipLocked().Scan(&row)
-	if dbmodel.IsNoRows(err) {
+	if pgmodel.IsNoRows(err) {
 		err = nil
 	}
 	return row, err

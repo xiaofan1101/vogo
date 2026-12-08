@@ -3,7 +3,7 @@ package middleware
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/tenancy"
+	"vogo/internal/base/tenancy"
 )
 
 // statementTimeoutExemptRoutes 是在 HTTP 请求里同步执行、单条语句可能合理超过 tenancy.RequestStatementTimeout 的平台维护操作。

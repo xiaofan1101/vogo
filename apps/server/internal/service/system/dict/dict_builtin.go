@@ -7,13 +7,13 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 )
 
 var errPlatformDictReadDone = errors.New("rollback platform dictionary read scope")
@@ -78,7 +78,7 @@ func ensureBuiltinDictItemEditTx(ctx context.Context, tx gdb.TX, tenant string, 
 		Value    string `json:"value"`
 	}
 	if id > 0 {
-		if err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: tenant, Id: id}).Fields("dict_type,value").Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.SysDictData.Ctx(ctx).TX(tx).Where(do.SysDictData{TenantId: tenant, Id: id}).Fields("dict_type,value").Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 	}

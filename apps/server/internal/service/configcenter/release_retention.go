@@ -8,11 +8,11 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
-	"vogo/internal/tenancy"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 )
 
 const (
@@ -78,7 +78,7 @@ func CleanupReleaseHistoryCron(ctx context.Context) error {
 // cleanupTenantReleases 按 policy 分批删除一个租户超出保留数的发布记录，每批一个独立的短事务，按时间预算循环。
 // 返回删除的条数，以及是否已删完。
 func cleanupTenantReleases(ctx context.Context, scope tenancy.ScopeInfo, policy releaseRetentionPolicy) (int64, bool, error) {
-	return dbmodel.DeleteInBatchesWithinBudget(ctx, policy.BatchSize, policy.TimeBudget, func() (int64, error) {
+	return pgmodel.DeleteInBatchesWithinBudget(ctx, policy.BatchSize, policy.TimeBudget, func() (int64, error) {
 		var affected int64
 		err := withReleaseCleanupTenant(ctx, scope, func(ctx context.Context, tx gdb.TX) error {
 			result, err := tx.ExecContext(ctx, buildDeleteExcessReleasesSQL(),

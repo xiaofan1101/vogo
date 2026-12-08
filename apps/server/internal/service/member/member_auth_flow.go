@@ -11,9 +11,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -107,7 +107,7 @@ func memberFlowTx(ctx context.Context, tx gdb.TX, tenant string, id int64, lock 
 	if lock {
 		q = q.LockUpdate()
 	}
-	if err := q.Scan(&f); err != nil && !dbmodel.IsNoRows(err) {
+	if err := q.Scan(&f); err != nil && !pgmodel.IsNoRows(err) {
 		return f, err
 	}
 	if f.Id == 0 || f.ExpiresAt == nil || !f.ExpiresAt.After(gtime.Now()) {
@@ -196,7 +196,7 @@ func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.Mem
 			}
 			expires = qr.ExpiresAt
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: tenant, ProviderId: p.Row.Id, ConfigVersion: p.Row.Version, PlatformAppVersion: p.App.Version, StateHash: memberoauth.Hash(state), CompletionChallenge: in.Challenge, EntryHash: memberoauth.Hash(entry), Purpose: in.Purpose, Scene: in.Scene, MemberId: in.Auth.MemberId, SessionVersion: in.Auth.SessionVersion, SessionHash: memberoauth.Hash(in.Auth.SessionId), QrSessionId: in.QRSessionID, Origin: in.Origin, Status: "created", PrivateCipher: private, ExpiresAt: expires}).Insert())
+		return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: id, TenantId: tenant, ProviderId: p.Row.Id, ConfigVersion: p.Row.Version, PlatformAppVersion: p.App.Version, StateHash: memberoauth.Hash(state), CompletionChallenge: in.Challenge, EntryHash: memberoauth.Hash(entry), Purpose: in.Purpose, Scene: in.Scene, MemberId: in.Auth.MemberId, SessionVersion: in.Auth.SessionVersion, SessionHash: memberoauth.Hash(in.Auth.SessionId), QrSessionId: in.QRSessionID, Origin: in.Origin, Status: "created", PrivateCipher: private, ExpiresAt: expires}).Insert())
 	})
 	if err != nil {
 		return nil, err
@@ -250,7 +250,7 @@ func (s *sMemberAuth) Entry(ctx context.Context, ticket, browser string) (string
 				return err
 			}
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "created"}).Data(do.TenantMemberOauthFlow{Status: "started", BrowserHash: memberoauth.Hash(browser)}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "created"}).Data(do.TenantMemberOauthFlow{Status: "started", BrowserHash: memberoauth.Hash(browser)}).Update())
 	})
 	return location, browser, err
 }
@@ -295,7 +295,7 @@ func (s *sMemberAuth) AppleReceive(ctx context.Context, state, code string, appI
 		if err != nil {
 			return err
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "started"}).Data(do.TenantMemberOauthFlow{Status: "callback_received", PrivateCipher: sealed, ResultHash: memberoauth.Hash(resume)}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "started"}).Data(do.TenantMemberOauthFlow{Status: "callback_received", PrivateCipher: sealed, ResultHash: memberoauth.Hash(resume)}).Update())
 	})
 	if err != nil {
 		return "", err
@@ -369,7 +369,7 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 		if code == "" || len(code) > 8192 {
 			return memberAuthError("member_auth.authorization_failed")
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: expected}).Data(do.TenantMemberOauthFlow{Status: "exchanging", ResultHash: "", PrivateCipher: ""}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: expected}).Data(do.TenantMemberOauthFlow{Status: "exchanging", ResultHash: "", PrivateCipher: ""}).Update())
 	})
 	if err != nil {
 		return "", err
@@ -380,7 +380,7 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 			if err := memberCheckEventWatermarkTx(ctx, tx, f, p.Config, identity.Subject); err != nil {
 				return err
 			}
-			return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "exchanging"}).Data(do.TenantMemberOauthFlow{Status: "failed", PrivateCipher: ""}).Update())
+			return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "exchanging"}).Data(do.TenantMemberOauthFlow{Status: "failed", PrivateCipher: ""}).Update())
 		})
 		return "", memberAuthError("member_auth.authorization_failed")
 	}
@@ -404,7 +404,7 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 		if err := memberCheckEventWatermarkTx(ctx, tx, f, p.Config, identity.Subject); err != nil {
 			return err
 		}
-		return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "exchanging"}).WhereGT("expires_at", gtime.Now()).Data(do.TenantMemberOauthFlow{Status: "verified", PrivateCipher: sealed, ResultHash: memberoauth.Hash(result), ResultExpiresAt: memberSafeExpiry(time.Now(), 60)}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "exchanging"}).WhereGT("expires_at", gtime.Now()).Data(do.TenantMemberOauthFlow{Status: "verified", PrivateCipher: sealed, ResultHash: memberoauth.Hash(result), ResultExpiresAt: memberSafeExpiry(time.Now(), 60)}).Update())
 	})
 	if err != nil {
 		return "", err
@@ -420,5 +420,5 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 }
 
 func memberAuthAuditTx(ctx context.Context, tx gdb.TX, tenant string, member, identity int64, provider, action, code string) error {
-	return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, MemberId: member, IdentityId: identity, Provider: provider, Action: action, ResultCode: code, TraceId: bizctx.TraceID(ctx)}).Insert())
+	return pgmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, MemberId: member, IdentityId: identity, Provider: provider, Action: action, ResultCode: code, TraceId: bizctx.TraceID(ctx)}).Insert())
 }

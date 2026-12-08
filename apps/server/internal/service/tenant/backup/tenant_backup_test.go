@@ -11,11 +11,11 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
+	"vogo/internal/base/tenancy"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/agentmanager"
 	"vogo/internal/service/jobcenter"
-	"vogo/internal/tenancy"
 )
 
 func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {

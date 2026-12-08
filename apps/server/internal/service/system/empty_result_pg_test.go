@@ -13,7 +13,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
@@ -24,7 +25,6 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

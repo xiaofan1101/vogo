@@ -7,7 +7,7 @@ import (
 )
 
 func TestTenantScopeLocatorsExcludeSoftDeletedTenants(t *testing.T) {
-	source, err := os.ReadFile("../../tenancy/tenant_scope.go")
+	source, err := os.ReadFile("../../base/tenancy/tenant_scope.go")
 	if err != nil {
 		t.Fatalf("read tenant_scope.go: %v", err)
 	}

@@ -6,8 +6,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	systemcredential "vogo/internal/service/system/credential"
 )
@@ -33,5 +33,5 @@ func setMemberPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, where 
 	data := extra
 	data.Password = hash
 	data.PasswordHistory = gjson.New(systemcredential.NextPasswordHistory(current.Password, history, count))
-	return dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
+	return pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
 }

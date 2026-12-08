@@ -9,20 +9,20 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	contentschema "vogo/internal/base/contentschema"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
-	contentschema "vogo/internal/service/content/schema"
 	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -100,7 +100,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 				Fields("id,published_at").
 				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).
 				LockUpdate().
-				Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+				Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if current.Id == 0 {
@@ -168,7 +168,7 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 			}
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
 				Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: contentschema.ArticleType}).LockUpdate().
-				Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+				Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if current.PublishedAt == nil {
@@ -250,7 +250,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 		}
 		if err := model.
 			Fields(cmsArticleListFields(true)).
-			Scan(&item); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil

@@ -16,19 +16,19 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	forward "vogo/internal/infra/logforward"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 	"vogo/utility/viewtime"
 )
@@ -412,7 +412,7 @@ func existingTenantIDs(ctx context.Context, ids []string) ([]string, error) {
 	if len(unique) == 0 || len(unique) > maxScopeTenants {
 		return nil, inputerror.Invalid("logforward.scope_tenants_invalid")
 	}
-	count, err := dbmodel.Public(ctx, dao.Tenant).WhereIn(dao.Tenant.Columns().Id, unique).WhereNull(dao.Tenant.Columns().DeletedAt).Count()
+	count, err := pgmodel.Public(ctx, dao.Tenant).WhereIn(dao.Tenant.Columns().Id, unique).WhereNull(dao.Tenant.Columns().DeletedAt).Count()
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +480,7 @@ func settingsChanged(before entity.LogForwardTarget, in model.LogForwardTargetSa
 func loadTargetTx(ctx context.Context, tx gdb.TX, tenantID string, id int64) (entity.LogForwardTarget, error) {
 	var row entity.LogForwardTarget
 	err := dao.LogForwardTarget.Ctx(ctx).TX(tx).Where(do.LogForwardTarget{Id: id, TenantId: tenantID}).Scan(&row)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return row, err
 	}
 	if row.Id == 0 {

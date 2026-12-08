@@ -5,15 +5,15 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemcredential "vogo/internal/service/system/credential"
-	"vogo/internal/tenancy"
 )
 
 // UnlockScreen 锁屏解锁：由服务端核对当前账号的登录密码，浏览器不保存锁屏密码。
@@ -37,7 +37,7 @@ func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, password, identity_source_id, local_login_enabled").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-			Scan(&user); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&user); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if user.Id == 0 {

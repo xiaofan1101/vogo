@@ -9,14 +9,14 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -40,7 +40,7 @@ func expiryNotificationFixture(t *testing.T, withAdmins bool) (context.Context, 
 		}
 	})
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{ExpireAt: gtime.New(time.Now().Add(72 * time.Hour).UTC().Truncate(time.Second))}).Update(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{ExpireAt: gtime.New(time.Now().Add(72 * time.Hour).UTC().Truncate(time.Second))}).Update(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: tenant, Code: consts.RoleCodeTenantAdmin, Name: "租户管理员", IsBuiltin: true, DataScope: 1, Status: 1}).Insert(); err != nil {
@@ -69,7 +69,7 @@ func expiryNotificationFixture(t *testing.T, withAdmins bool) (context.Context, 
 func TestTenantExpiryNotificationReachesAdminsPostgres(t *testing.T) {
 	ctx, tenant, users := expiryNotificationFixture(t, true)
 	var stale expiryReminderTenant
-	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Id: tenant}).Scan(&stale); err != nil {
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Id: tenant}).Scan(&stale); err != nil {
 		t.Fatal(err)
 	}
 	results := make(chan error, 2)
@@ -102,7 +102,7 @@ func TestTenantExpiryNotificationReachesAdminsPostgres(t *testing.T) {
 		if count != 2 {
 			return fmt.Errorf("retry created duplicate/orphan notices: %d", count)
 		}
-		_, err = dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{ExpireAt: gtime.New(time.Now().Add(120 * time.Hour).UTC().Truncate(time.Second))}).Update()
+		_, err = pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{ExpireAt: gtime.New(time.Now().Add(120 * time.Hour).UTC().Truncate(time.Second))}).Update()
 		return err
 	}); err != nil {
 		t.Fatal(err)

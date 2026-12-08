@@ -12,7 +12,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"

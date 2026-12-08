@@ -8,13 +8,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/tenancy"
 )
 
 func ActiveManagedAPITenantTx(ctx context.Context, tx gdb.TX, tenant string) error {
@@ -23,7 +23,7 @@ func ActiveManagedAPITenantTx(ctx context.Context, tx gdb.TX, tenant string) err
 		Status   int
 		ExpireAt *gtime.Time
 	}
-	if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,status,expire_at").Where(do.Tenant{Id: tenant}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,status,expire_at").Where(do.Tenant{Id: tenant}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if row.Id == "" || row.Status != consts.TenantStatusEnabled || tenant != consts.DefaultTenantId && row.ExpireAt != nil && !row.ExpireAt.After(gtime.Now()) {
@@ -52,7 +52,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 	var locator entity.OpenApiAccessLocator
 	if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		return ManagedAPILocatorTX(ctx, tx).Fields("key_id,kind,tenant_id,record_id").Where(do.OpenApiAccessLocator{KeyId: key, Kind: kind}).Scan(&locator)
-	}); err != nil && !dbmodel.IsNoRows(err) {
+	}); err != nil && !pgmodel.IsNoRows(err) {
 		return identity, err
 	}
 	if locator.RecordId <= 0 || locator.TenantId == "" {
@@ -68,7 +68,7 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 	err = tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if !identity.Public {
 			var row entity.OpenApiToken
-			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,secret_hash,token_key").Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields("id,secret_hash,token_key").Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if row.Id == 0 || !verifyManagedAPIToken(token, row.SecretHash) {
@@ -102,7 +102,7 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 	if identity.RegistrationId > 0 {
 		q = q.Where("id", identity.RegistrationId)
 	}
-	if err := q.Scan(&registration); err != nil && !dbmodel.IsNoRows(err) {
+	if err := q.Scan(&registration); err != nil && !pgmodel.IsNoRows(err) {
 		return identity, err
 	}
 	if registration.Id == 0 {
@@ -120,7 +120,7 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 			return identity, managedAPIDenied()
 		}
 		var token entity.OpenApiToken
-		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Scan(&token); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.OpenApiToken.Ctx(ctx).TX(tx).Fields(apiTokenFields).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: identity.Key}).Scan(&token); err != nil && !pgmodel.IsNoRows(err) {
 			return identity, err
 		}
 		gate.TokenActive = token.Id > 0 && token.Status == 1
@@ -130,7 +130,7 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 		}
 		if token.RoleId > 0 {
 			var role openAPIRoleState
-			if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: identity.TenantId, Id: token.RoleId}).Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: identity.TenantId, Id: token.RoleId}).Scan(&role); err != nil && !pgmodel.IsNoRows(err) {
 				return identity, err
 			}
 			gate.RoleAllowed = openAPIRoleAllows(role, code, time.Now())
@@ -150,5 +150,5 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 func ManagedAPILocatorTX(ctx context.Context, tx gdb.TX) *gdb.Model {
 	// Locators have no soft-delete column. Avoid soft-delete metadata discovery
 	// on schema-qualified names while retaining the explicit public namespace.
-	return dbmodel.PublicTX(ctx, tx, dao.OpenApiAccessLocator).Unscoped()
+	return pgmodel.PublicTX(ctx, tx, dao.OpenApiAccessLocator).Unscoped()
 }

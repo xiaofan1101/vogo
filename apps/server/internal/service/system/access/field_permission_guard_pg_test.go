@@ -10,11 +10,11 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/fieldpolicy"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 )
 

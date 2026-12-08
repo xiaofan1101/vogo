@@ -11,8 +11,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
-	"vogo/internal/i18n"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility/snowflake"
 )

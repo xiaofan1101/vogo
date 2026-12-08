@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/tenancy"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 )
 
 const (

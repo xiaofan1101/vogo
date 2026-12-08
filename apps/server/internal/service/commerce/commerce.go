@@ -18,22 +18,22 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 	"vogo/utility/weburl"
 )
@@ -281,7 +281,7 @@ func canTransitCommerceContractStatus(from, to string) bool {
 
 func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
 	// 软删除条件在这里显式带上表别名；关联的租户表、套餐表也有 deleted_at，ORM 自动追加的不带别名条件会引起列名歧义。
-	query := dbmodel.Public(ctx, dao.TenantOrder).As("o").Unscoped().WhereNull("o.deleted_at")
+	query := pgmodel.Public(ctx, dao.TenantOrder).As("o").Unscoped().WhereNull("o.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("o.tenant_id", req.TenantId)
 	}
@@ -327,11 +327,11 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		Id   string `json:"id"`
 		Name string `json:"name"`
 	}
-	if err := dbmodel.Public(ctx, dao.Tenant).
+	if err := pgmodel.Public(ctx, dao.Tenant).
 		Fields("id, name").
 		Where(do.Tenant{Id: req.TenantId}).
 		WhereNull("deleted_at").
-		Scan(&tenant); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&tenant); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if tenant.Id == "" {
@@ -345,8 +345,8 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 	// 套餐行加共享锁直到订单写入提交：删除套餐先加排他锁再检查待支付订单，不会在检查之后又冒出指向它的订单。
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 租户行加共享锁：删除租户先锁租户行再检查待支付订单，不会在检查之后又冒出这个租户的订单。
-		lockedTenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: req.TenantId}).WhereNull("deleted_at").LockShared().Value()
-		if err != nil && !dbmodel.IsNoRows(err) {
+		lockedTenant, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: req.TenantId}).WhereNull("deleted_at").LockShared().Value()
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if lockedTenant.IsEmpty() {
@@ -358,7 +358,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 			MonthlyPriceCents int64  `json:"monthly_price_cents"`
 		}
 		if err := tx.Ctx(ctx).Raw(`SELECT id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents
-			FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE`, req.PackageId).Scan(&tenantPackage); err != nil && !dbmodel.IsNoRows(err) {
+			FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE`, req.PackageId).Scan(&tenantPackage); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if tenantPackage.Id == "" {
@@ -372,7 +372,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 			return err
 		}
 		subject := normalizeCommerceSubject(ctx, req.Subject, tenant.Name, tenantPackage.Name, req.Months)
-		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
+		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Data(do.TenantOrder{
 			Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
 			Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
 			Months: req.Months, Status: commerceOrderStatusPending, OrderType: consts.TenantOrderTypePlatform, CreatedBy: bizctx.UserID(ctx),
@@ -443,7 +443,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			  FROM public.tenant_order
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, orderId).Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		`, orderId).Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if order.Id == "" {
@@ -464,7 +464,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		}
 		// 套餐行加共享锁：删除套餐会等这笔付款提交，且待支付订单存在时删除会被拒绝，正常情况下这里总能找到套餐。
 		lockedPackage, err := tx.Ctx(ctx).Raw("SELECT id FROM public.tenant_package WHERE id=$1 AND deleted_at IS NULL FOR SHARE", order.PackageId).Value()
-		if err != nil && !dbmodel.IsNoRows(err) {
+		if err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if lockedPackage.IsEmpty() {
@@ -506,7 +506,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			  FROM public.tenant
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, order.TenantId).Scan(&tenantRow); err != nil && !dbmodel.IsNoRows(err) {
+		`, order.TenantId).Scan(&tenantRow); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if tenantRow.Id == "" {
@@ -567,11 +567,11 @@ func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider,
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`
 	}
-	if err := dbmodel.Public(ctx, dao.TenantOrder).
+	if err := pgmodel.Public(ctx, dao.TenantOrder).
 		Fields("id, amount_cents").
 		Where(do.TenantOrder{OrderNo: strings.TrimSpace(orderNo)}).
 		WhereNull("deleted_at").
-		Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -597,7 +597,7 @@ func (s *sCommerce) PaymentChannelList(ctx context.Context, req *model.CommerceP
 }
 
 func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentListInput) (*model.CommercePaymentListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantPayment).As("p")
+	query := pgmodel.Public(ctx, dao.TenantPayment).As("p")
 	if req.TenantId != "" {
 		query = query.Where("p.tenant_id", req.TenantId)
 	}
@@ -634,7 +634,7 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentL
 }
 
 func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundListInput) (*model.CommerceRefundListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantRefund).As("r")
+	query := pgmodel.Public(ctx, dao.TenantRefund).As("r")
 	if req.TenantId != "" {
 		query = query.Where("r.tenant_id", req.TenantId)
 	}
@@ -727,7 +727,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			AmountCents                     int64
 			Status                          int
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Where("id", plan.OrderId).Fields("id,order_no,tenant_id,currency,amount_cents,status").LockUpdate().Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Where("id", plan.OrderId).Fields("id,order_no,tenant_id,currency,amount_cents,status").LockUpdate().Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
@@ -735,7 +735,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 		}
 		plan.TenantId, plan.OrderNo, plan.Currency, plan.OrderAmountCents = order.TenantId, order.OrderNo, order.Currency, order.AmountCents
 		var existing entity.TenantRefund
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{Id: plan.Id, TenantId: order.TenantId}).Fields("id,order_id,amount_cents,status,reason,provider,provider_trade_no,provider_refund_no,created_at").LockUpdate().Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{Id: plan.Id, TenantId: order.TenantId}).Fields("id,order_id,amount_cents,status,reason,provider,provider_trade_no,provider_refund_no,created_at").LockUpdate().Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if existing.Id != "" {
@@ -748,7 +748,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			}
 			return nil
 		}
-		reserved, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).Fields("COALESCE(SUM(amount_cents),0)").Value()
+		reserved, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).Fields("COALESCE(SUM(amount_cents),0)").Value()
 		if err != nil {
 			return err
 		}
@@ -756,14 +756,14 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			return err
 		}
 		var payment struct{ Provider, ProviderTradeNo string }
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: order.TenantId, OrderId: order.Id, Status: "success"}).Fields("provider,provider_trade_no").Order("paid_at DESC NULLS LAST, created_at DESC").Limit(1).Scan(&payment); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: order.TenantId, OrderId: order.Id, Status: "success"}).Fields("provider,provider_trade_no").Order("paid_at DESC NULLS LAST, created_at DESC").Limit(1).Scan(&payment); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if strings.TrimSpace(payment.Provider) == "" {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.refund_payment_missing")
 		}
 		plan.Provider, plan.ProviderTradeNo, plan.CreatedAt = payment.Provider, payment.ProviderTradeNo, time.Now().UTC()
-		insertResult, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Data(do.TenantRefund{Id: plan.Id, TenantId: plan.TenantId, OrderId: plan.OrderId, AmountCents: plan.AmountCents, Status: plan.Status, Reason: plan.Reason, Provider: plan.Provider, ProviderTradeNo: plan.ProviderTradeNo, CreatedBy: bizctx.UserID(ctx), NextQueryAt: gtime.New(plan.CreatedAt.Add(time.Minute))}).Insert()
+		insertResult, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Data(do.TenantRefund{Id: plan.Id, TenantId: plan.TenantId, OrderId: plan.OrderId, AmountCents: plan.AmountCents, Status: plan.Status, Reason: plan.Reason, Provider: plan.Provider, ProviderTradeNo: plan.ProviderTradeNo, CreatedBy: bizctx.UserID(ctx), NextQueryAt: gtime.New(plan.CreatedAt.Add(time.Minute))}).Insert()
 		if err != nil {
 			return err
 		}
@@ -799,11 +799,11 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`
 	}
-	if err := dbmodel.Public(ctx, dao.TenantOrder).
+	if err := pgmodel.Public(ctx, dao.TenantOrder).
 		Fields("id, amount_cents").
 		Where(do.TenantOrder{Id: req.OrderId}).
 		WhereNull("deleted_at").
-		Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -825,7 +825,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 }
 
 func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceListInput) (*model.CommerceInvoiceListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantInvoice).As("i").WhereNull("i.deleted_at")
+	query := pgmodel.Public(ctx, dao.TenantInvoice).As("i").WhereNull("i.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("i.tenant_id", req.TenantId)
 	}
@@ -870,23 +870,23 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 			AmountCents int64  `json:"amount_cents"`
 			Status      int    `json:"status"`
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).
 			Fields("id, tenant_id, amount_cents, status").
 			Where(do.TenantOrder{Id: req.OrderId}).
-			WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+			WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_requires_paid_order")
 		}
 		// 订单行锁与退款创建串行：可开票金额 = 订单金额 - 有效发票（已申请、已开具） - 已退款和退款中的金额。
-		invoiced, err := dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: order.TenantId, OrderId: order.Id}).
+		invoiced, err := pgmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: order.TenantId, OrderId: order.Id}).
 			WhereIn("status", []string{commerceInvoiceStatusApplied, commerceInvoiceStatusIssued}).WhereNull("deleted_at").
 			Fields("COALESCE(SUM(amount_cents),0)").Value()
 		if err != nil {
 			return err
 		}
-		refunded, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).
+		refunded, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).
 			WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).
 			Fields("COALESCE(SUM(amount_cents),0)").Value()
 		if err != nil {
@@ -896,7 +896,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 		if available <= 0 {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_amount_exhausted")
 		}
-		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Data(do.TenantInvoice{
+		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantInvoice).Data(do.TenantInvoice{
 			Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
 			TaxNo: req.TaxNo, AmountCents: available, Status: commerceInvoiceStatusApplied,
 			Remark: req.Remark, CreatedBy: bizctx.UserID(ctx),
@@ -940,7 +940,7 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 				  FROM public.tenant_invoice
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, req.Id).Scan(&invoice); err != nil && !dbmodel.IsNoRows(err) {
+		`, req.Id).Scan(&invoice); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if invoice.Id == "" {
@@ -981,7 +981,7 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 }
 
 func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContractListInput) (*model.CommerceContractListOutput, error) {
-	query := dbmodel.Public(ctx, dao.TenantContract).As("c").WhereNull("c.deleted_at")
+	query := pgmodel.Public(ctx, dao.TenantContract).As("c").WhereNull("c.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("c.tenant_id", req.TenantId)
 	}
@@ -1045,15 +1045,15 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 			Id       string `json:"id"`
 			TenantId string `json:"tenant_id"`
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("id, tenant_id").
-			Where(do.TenantOrder{Id: req.OrderId}).WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("id, tenant_id").
+			Where(do.TenantOrder{Id: req.OrderId}).WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if order.Id == "" {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.order_not_found")
 		}
 		if req.Id == "" {
-			_, err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).Data(do.TenantContract{
+			_, err := pgmodel.PublicTX(ctx, tx, dao.TenantContract).Data(do.TenantContract{
 				Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
 				AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
 				Remark: req.Remark, CreatedBy: bizctx.UserID(ctx),
@@ -1065,9 +1065,9 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 			Id     string `json:"id"`
 			Status string `json:"status"`
 		}
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).Fields("id, status").
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantContract).Fields("id, status").
 			Where(do.TenantContract{Id: id, TenantId: order.TenantId, OrderId: order.Id}).
-			WhereNull("deleted_at").LockUpdate().Scan(&current); err != nil && !dbmodel.IsNoRows(err) {
+			WhereNull("deleted_at").LockUpdate().Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if current.Id == "" {
@@ -1076,7 +1076,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 		if current.Status != commerceContractStatusDraft && current.Status != commerceContractStatusRejected {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.contract_not_editable")
 		}
-		updateResult, err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).
+		updateResult, err := pgmodel.PublicTX(ctx, tx, dao.TenantContract).
 			Data(do.TenantContract{
 				Name: req.Name, AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl,
 				Status: status, Remark: req.Remark, UpdatedBy: bizctx.UserID(ctx),
@@ -1122,7 +1122,7 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 			  FROM public.tenant_contract
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, req.Id).Scan(&contract); err != nil && !dbmodel.IsNoRows(err) {
+		`, req.Id).Scan(&contract); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if contract.Id == "" {

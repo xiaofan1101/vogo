@@ -16,13 +16,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/processcheck"
 	"vogo/utility/snowflake"
 )
@@ -268,7 +268,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 	for i := 0; i < scenario.tenants; i++ {
 		tenant := fmt.Sprintf("cap_%d", snowflake.GenID())
 		tenants = append(tenants, tenant)
-		if _, err := dbmodel.Public(ctx, dao.Tenant).Data(do.Tenant{Id: tenant, Name: "同步容量测试", Status: 1}).Insert(); err != nil {
+		if _, err := pgmodel.Public(ctx, dao.Tenant).Data(do.Tenant{Id: tenant, Name: "同步容量测试", Status: 1}).Insert(); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
@@ -286,7 +286,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 				t.Error(err)
 				return
 			}
-			if _, err := dbmodel.Public(cleanup, dao.Tenant).Where(do.Tenant{Id: tenant}).Delete(); err != nil {
+			if _, err := pgmodel.Public(cleanup, dao.Tenant).Where(do.Tenant{Id: tenant}).Delete(); err != nil {
 				t.Error(err)
 			}
 		})

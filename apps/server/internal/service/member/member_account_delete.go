@@ -6,9 +6,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -66,11 +66,11 @@ func softDeleteMemberTx(ctx context.Context, tx gdb.TX, tenant string, memberID,
 	}
 	where := do.TenantMember{TenantId: tenant, Id: memberID}
 	if deletedBy > 0 {
-		if err := dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Data(do.TenantMember{DeletedBy: deletedBy}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Data(do.TenantMember{DeletedBy: deletedBy}).Update()); err != nil {
 			return err
 		}
 	}
-	return dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Delete())
+	return pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Delete())
 }
 
 // memberSelfDeletedRestorable 判断已删除的会员能否由本人登录恢复：本人注销（删除人为空）且还没清除个人数据。
@@ -81,7 +81,7 @@ func memberSelfDeletedRestorable(member entity.TenantMember) bool {
 
 // restoreSelfDeletedMemberTx 恢复本人注销的会员：去掉删除标记，资料、积分、登录方式都还在，恢复后照常使用。
 func restoreSelfDeletedMemberTx(ctx context.Context, tx gdb.TX, tenant string, memberID int64) error {
-	if err := dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: memberID}).
+	if err := pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: memberID}).
 		WhereNotNull("deleted_at").WhereNull("deleted_by").WhereNull("anonymized_at").
 		Data(struct {
 			DeletedAt any `orm:"deleted_at"`

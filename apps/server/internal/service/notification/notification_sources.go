@@ -5,11 +5,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	notificationinbox "vogo/internal/service/notification/inbox"
-	"vogo/internal/tenancy"
 )
 
 // RecordSystemInbox is used by trusted system producers. sourceKey is a stable

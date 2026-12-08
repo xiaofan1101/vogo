@@ -8,12 +8,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
-	"vogo/internal/tenancy"
 )
 
 type deletedAttachmentProof struct {

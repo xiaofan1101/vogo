@@ -3,7 +3,7 @@ package user
 import (
 	"unicode/utf8"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // AccountRemarkMaxRunes 是后台账号和会员备注的上限，与接口的 max-length 一致。备注列是 text，CSV 导入直接调用服务层，

@@ -17,26 +17,26 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gfile"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/datadir"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/operlog"
-	"vogo/internal/relations"
 	"vogo/internal/security/agentsecret"
 	commerceservice "vogo/internal/service/commerce"
 	systemconfig "vogo/internal/service/system/config"
 	systemdict "vogo/internal/service/system/dict"
 	systemstorage "vogo/internal/service/system/storage"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -226,7 +226,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 		return nil, err
 	}
 	baseModel := func() *gdb.Model {
-		model := dbmodel.Public(ctx, dao.TenantBackupRecord).WhereIn("type", tenantBackupRecordTypes)
+		model := pgmodel.Public(ctx, dao.TenantBackupRecord).WhereIn("type", tenantBackupRecordTypes)
 		if req.TenantId != "" {
 			model = model.Where("tenant_id", req.TenantId)
 		}
@@ -334,7 +334,7 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 		return tenantBackupExportJob{}, err
 	}
 	return newExportJob(ctx, backupId, options.tenantId, path, options.backupType, func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error {
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
 			Id: job.id, TenantId: job.tenantId, Type: options.backupType, Status: "queued",
 			Driver: job.driver, StorageConfigId: storageConfigIdValue(job.storageConfigId), Path: job.path,
 			Remark: options.remark, CreatedBy: options.createdBy,
@@ -434,10 +434,10 @@ var tenantBackupRecordTypes = []string{"manual", "archive"}
 
 func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (record tenantBackupTransferRecord, err error) {
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Fields("tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id").
 			Where(do.TenantBackupRecord{Id: id}).WhereIn("type", tenantBackupRecordTypes).
-			Scan(&record); err != nil && !dbmodel.IsNoRows(err) {
+			Scan(&record); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil
@@ -464,8 +464,8 @@ func readTenantBackupSnapshot(ctx context.Context, tenantId string, now time.Tim
 	// when a background worker has no authenticated HTTP request context.
 	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew, Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(ctx context.Context, tx gdb.TX) error {
 		var scope tenancy.ScopeInfo
-		if err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Fields(dao.Tenant.Columns().Id).
-			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&scope); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields(dao.Tenant.Columns().Id).
+			Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&scope); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if scope.Id == "" {
@@ -654,7 +654,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	}
 	packageId := metadata.PackageId
 	if sameTenant {
-		current, err := dbmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: targetTenantId}).Value(dao.Tenant.Columns().PackageId)
+		current, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: targetTenantId}).Value(dao.Tenant.Columns().PackageId)
 		if err != nil {
 			return err
 		}
@@ -802,7 +802,7 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 	}
 	if err := tx.Ctx(ctx).Raw(`
 		SELECT id,archive_status FROM public.tenant WHERE id=$1 FOR UPDATE
-	`, targetTenantId).Scan(&existing); err != nil && !dbmodel.IsNoRows(err) {
+	`, targetTenantId).Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if sourceTenantId != targetTenantId && existing.Id != "" {

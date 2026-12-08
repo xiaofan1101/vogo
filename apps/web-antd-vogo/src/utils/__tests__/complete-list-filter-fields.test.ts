@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import catalog from '../../../../server/internal/listfilter/catalog.json';
+import catalog from '../../../../server/internal/base/listfilter/catalog.json';
 import enFilters from '../../locales/langs/en-US/listFilter.json';
 import enTasks from '../../locales/langs/en-US/task-center.json';
 import zhFilters from '../../locales/langs/zh-CN/listFilter.json';

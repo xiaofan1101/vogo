@@ -9,8 +9,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -27,7 +27,7 @@ func memberQRTx(ctx context.Context, tx gdb.TX, tenant string, id int64, lock bo
 		q = q.LockUpdate()
 	}
 	err := q.Scan(&qr)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return qr, err
 	}
 	if qr.Id == 0 || qr.ExpiresAt == nil || qr.ExpiresAt.Before(gtime.Now()) {
@@ -74,7 +74,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 		if !memberoauth.Supports(p.Row.Provider, "broker_qr") {
 			return memberAuthError("member_auth.scenario_unsupported")
 		}
-		return dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Data(do.TenantMemberQrSession{Id: qr.Id, TenantId: tenant, ProviderId: p.Row.Id, ConfigVersion: p.Row.Version, ScanTicketHash: memberoauth.Hash(proof), PollProofHash: in.PollChallenge, CompletionChallenge: in.CompletionChallenge, Origin: in.Origin, DeviceHint: in.DeviceHint, DisplayCode: display, ExpiresAt: qr.ExpiresAt}).Insert())
+		return pgmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Data(do.TenantMemberQrSession{Id: qr.Id, TenantId: tenant, ProviderId: p.Row.Id, ConfigVersion: p.Row.Version, ScanTicketHash: memberoauth.Hash(proof), PollProofHash: in.PollChallenge, CompletionChallenge: in.CompletionChallenge, Origin: in.Origin, DeviceHint: in.DeviceHint, DisplayCode: display, ExpiresAt: qr.ExpiresAt}).Insert())
 	})
 	if err != nil {
 		return nil, err
@@ -169,10 +169,10 @@ func (s *sMemberAuth) QRConfirmation(ctx context.Context, ticket, browser, verif
 			if !memberoauth.ValidChallenge(verifier) || !memberoauth.Equal(f.CompletionChallenge, memberoauth.Hash(verifier)) {
 				return memberAuthError("member_auth.browser_mismatch")
 			}
-			if err = dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "verified", ResultHash: memberoauth.Hash(ticket)}).Data(do.TenantMemberOauthFlow{ResultHash: ""}).Update()); err != nil {
+			if err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: loc.Tenant, Id: f.Id, Status: "verified", ResultHash: memberoauth.Hash(ticket)}).Data(do.TenantMemberOauthFlow{ResultHash: ""}).Update()); err != nil {
 				return err
 			}
-			if err = dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: loc.Tenant, Id: qr.Id, Status: "pending"}).Data(do.TenantMemberQrSession{Status: "approved", ApprovedFlowId: f.Id}).Update()); err != nil {
+			if err = pgmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: loc.Tenant, Id: qr.Id, Status: "pending"}).Data(do.TenantMemberQrSession{Status: "approved", ApprovedFlowId: f.Id}).Update()); err != nil {
 				return err
 			}
 			qr.Status = "approved"
@@ -204,7 +204,7 @@ func (s *sMemberAuth) QRStatus(ctx context.Context, id int64, proof string, canc
 			return memberAuthError("member_auth.qr_expired")
 		}
 		if cancel && qr.Status != "completed" && qr.Status != "cancelled" {
-			if err = dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant, Id: id, Status: qr.Status}).Data(do.TenantMemberQrSession{Status: "cancelled"}).Update()); err != nil {
+			if err = pgmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant, Id: id, Status: qr.Status}).Data(do.TenantMemberQrSession{Status: "cancelled"}).Update()); err != nil {
 				return err
 			}
 			qr.Status = "cancelled"
@@ -253,7 +253,7 @@ func (s *sMemberAuth) QRComplete(ctx context.Context, id int64, in model.MemberA
 		if out.Result != nil && out.Result.Status == "registration_required" {
 			status = "registering"
 		}
-		return dbmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant, Id: id, Status: qr.Status}).Data(do.TenantMemberQrSession{Status: status, ConsumedAt: gtime.Now()}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant, Id: id, Status: qr.Status}).Data(do.TenantMemberQrSession{Status: status, ConsumedAt: gtime.Now()}).Update())
 	})
 	if err != nil {
 		return nil, err

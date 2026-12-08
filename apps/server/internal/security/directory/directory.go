@@ -12,9 +12,9 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 )
 
 // 这些错误的说明直接展示给用户，带客户端错误码，避免被统一换成“系统内部错误”。

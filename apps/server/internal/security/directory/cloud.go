@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 type cloudProvider struct {

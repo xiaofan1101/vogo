@@ -7,8 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/security/ratelimit"
 	"vogo/internal/security/safelog"
 )
@@ -45,7 +45,7 @@ func (s *sTenantRuntime) InvalidateRateLimitScale(tenantID string) {
 }
 
 func loadRateLimitScale(ctx context.Context, tenantID string) (int64, bool, error) {
-	overrides, err := LoadQuotaOverrides(ctx, dbmodel.Public(ctx, dao.Tenant), tenantID)
+	overrides, err := LoadQuotaOverrides(ctx, pgmodel.Public(ctx, dao.Tenant), tenantID)
 	if err != nil {
 		return 0, false, err
 	}

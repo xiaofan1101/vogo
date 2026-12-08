@@ -10,8 +10,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
@@ -37,7 +37,7 @@ func applyCommerceRefundResult(ctx context.Context, plan commerceRefundPlan, rem
 	var status string
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.TenantRefund
-		query := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id})
+		query := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id})
 		if err := query.Fields("id,order_id,amount_cents,status,provider,provider_trade_no,provider_refund_no,refunded_at,created_at").LockUpdate().Scan(&row); err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func applyCommerceRefundResult(ctx context.Context, plan commerceRefundPlan, rem
 		if status == commerceRefundSuccess {
 			data.RefundedAt = gtime.New(remote.SuccessAt)
 		}
-		result, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id, Status: row.Status}).Data(data).Update()
+		result, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id, Status: row.Status}).Data(data).Update()
 		if err != nil {
 			return err
 		}
@@ -69,9 +69,9 @@ func applyCommerceRefundResult(ctx context.Context, plan commerceRefundPlan, rem
 
 func loadCommerceRefundPlan(ctx context.Context, tx gdb.TX, tenantID, refundID string) (commerceRefundPlan, error) {
 	var plan commerceRefundPlan
-	query := dbmodel.Public(ctx, dao.TenantRefund)
+	query := pgmodel.Public(ctx, dao.TenantRefund)
 	if tx != nil {
-		query = dbmodel.PublicTX(ctx, tx, dao.TenantRefund)
+		query = pgmodel.PublicTX(ctx, tx, dao.TenantRefund)
 	}
 	err := query.As("r").
 		InnerJoin("public.tenant_order o", "o.id=r.order_id AND o.tenant_id=r.tenant_id").
@@ -91,7 +91,7 @@ func acceptWechatRefundNotification(ctx context.Context, remote paymentProviderR
 	// Resolve the owning tenant from the immutable refund + order identifiers;
 	// every subsequent read/write explicitly includes that tenant.
 	var locator struct{ TenantId string }
-	err := dbmodel.Public(ctx, dao.TenantRefund).As("r").
+	err := pgmodel.Public(ctx, dao.TenantRefund).As("r").
 		InnerJoin("public.tenant_order o", "o.id=r.order_id AND o.tenant_id=r.tenant_id").
 		Where("r.id", remote.RefundNo).Where("r.provider", "wechat_pay").
 		Where("r.provider_trade_no", remote.ProviderTradeNo).Where("o.order_no", remote.OrderNo).
@@ -117,7 +117,7 @@ func claimCommerceRefundQueries(ctx context.Context, limit int) ([]commerceRefun
 	limit = min(max(limit, 1), 5)
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var rows []entity.TenantRefund
-		if err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{Provider: "wechat_pay"}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundAbnormal}).WhereLTE("next_query_at", gtime.Now()).Fields("id,tenant_id").Order("next_query_at,id").Limit(limit).Lock("FOR UPDATE SKIP LOCKED").Scan(&rows); err != nil {
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{Provider: "wechat_pay"}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundAbnormal}).WhereLTE("next_query_at", gtime.Now()).Fields("id,tenant_id").Order("next_query_at,id").Limit(limit).Lock("FOR UPDATE SKIP LOCKED").Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -125,7 +125,7 @@ func claimCommerceRefundQueries(ctx context.Context, limit int) ([]commerceRefun
 			if err != nil {
 				return err
 			}
-			result, err := dbmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: row.TenantId, Id: row.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(2 * time.Minute))}).Update()
+			result, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: row.TenantId, Id: row.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(2 * time.Minute))}).Update()
 			if err != nil {
 				return err
 			}
@@ -158,7 +158,7 @@ func reconcileCommerceRefunds(ctx context.Context, limit int) (checked, failed i
 		failed++
 		g.Log().Warningf(ctx, "查询微信退款失败 refund_id=%s error=%s", plan.Id, safelog.DiagnosticError(queryErr))
 		finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		result, updateErr := dbmodel.Public(finishCtx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundAbnormal}).Data(do.TenantRefund{LastQueryAt: gtime.Now(), LastErrorCode: "provider_query_failed", NextQueryAt: gtime.New(time.Now().Add(refundQueryDelay(plan.CreatedAt, time.Now())))}).Update()
+		result, updateErr := pgmodel.Public(finishCtx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundAbnormal}).Data(do.TenantRefund{LastQueryAt: gtime.Now(), LastErrorCode: "provider_query_failed", NextQueryAt: gtime.New(time.Now().Add(refundQueryDelay(plan.CreatedAt, time.Now())))}).Update()
 		finishCancel()
 		if updateErr != nil {
 			return checked, failed, updateErr

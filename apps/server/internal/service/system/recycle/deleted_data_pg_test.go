@@ -11,10 +11,11 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
@@ -22,7 +23,6 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -342,7 +342,7 @@ func TestDeletedMenuPackageValidationPreservesTenantScopePostgres(t *testing.T) 
 		if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: packageID, Name: "删除套餐回归", Code: packageID, Status: 1, MenuIds: gjson.New([]int64{})}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "删除范围回归", Status: 1, PackageId: packageID}).Insert(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "删除范围回归", Status: 1, PackageId: packageID}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: templateID, TenantId: consts.DefaultTenantId, Name: code, Title: "套餐菜单回归", Type: 3, AuthCode: code, Status: 1}).Insert(); err != nil {
@@ -356,7 +356,7 @@ func TestDeletedMenuPackageValidationPreservesTenantScopePostgres(t *testing.T) 
 			return err
 		}
 		// Use the exact persisted identifying fields, as a real restore does.
-		row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where("id", tenantID).Fields("id AS name").One()
+		row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where("id", tenantID).Fields("id AS name").One()
 		if err != nil {
 			return err
 		}
@@ -401,7 +401,7 @@ func TestDeletedUserRestoreRespectsQuotaPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Data(do.Tenant{QuotaMaxUsers: usage}).Update(); err != nil {
+		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: consts.DefaultTenantId}).Data(do.Tenant{QuotaMaxUsers: usage}).Update(); err != nil {
 			return err
 		}
 		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err == nil || !strings.Contains(err.Error(), "配额") {

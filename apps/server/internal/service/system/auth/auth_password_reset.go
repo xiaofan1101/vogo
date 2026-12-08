@@ -13,11 +13,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/infra/logforward"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
@@ -28,7 +29,6 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 	"vogo/utility/snowflake"
 )
 
@@ -98,7 +98,7 @@ func findAdminPasswordResetAccountTx(ctx context.Context, tx gdb.TX, tenant, use
 	if lock {
 		query = query.LockUpdate()
 	}
-	if err := query.Scan(&account); err != nil && !dbmodel.IsNoRows(err) {
+	if err := query.Scan(&account); err != nil && !pgmodel.IsNoRows(err) {
 		return account, err
 	}
 	return account, nil

@@ -9,12 +9,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model/do"
-	"vogo/internal/tenancy"
 )
 
 // LegalGroup 是协议分组：官网注册时会员需要同意的用户协议和隐私政策。不受套餐的自定义品牌限制；

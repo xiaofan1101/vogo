@@ -6,8 +6,8 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	systemrole "vogo/internal/service/system/role"
 )

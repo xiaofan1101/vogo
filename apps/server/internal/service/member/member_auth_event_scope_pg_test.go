@@ -18,12 +18,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/memberoauth"
-	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -47,7 +47,7 @@ func alipayTestProviderTx(ctx context.Context, tx gdb.TX, tenant, clientID strin
 	if err != nil {
 		return 0, nil, err
 	}
-	err = dbmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthProvider{Id: id, TenantId: tenant, Provider: "alipay", Mode: "custom",
+	err = pgmodel.RequireOne(dao.TenantMemberOauthProvider.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthProvider{Id: id, TenantId: tenant, Provider: "alipay", Mode: "custom",
 		ClientId: clientID, CredentialsCipher: cipher, IdentityNamespace: memberIdentityNamespace(cfg), Status: 1, Version: 1, SecurityVersion: 1,
 		AllowRegistration: true, MigrationUntil: memberSafeExpiry(time.Now(), 3600)}).Insert())
 	return id, key, err

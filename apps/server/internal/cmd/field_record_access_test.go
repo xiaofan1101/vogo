@@ -4,7 +4,7 @@ import (
 	"sort"
 	"testing"
 
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 )
 
 // recordsWithoutRowScope 是字段守卫按记录比对、但没有行级数据范围的资源：这些记录对有菜单权限的操作人在租户内

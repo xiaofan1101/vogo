@@ -3,7 +3,7 @@ package backup
 import (
 	"testing"
 
-	"vogo/internal/fieldpolicy"
+	"vogo/internal/base/fieldpolicy"
 )
 
 func TestBackupDoesNotBypassFieldPermissions(t *testing.T) {

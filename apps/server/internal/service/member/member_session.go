@@ -7,8 +7,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -17,7 +18,6 @@ import (
 	"vogo/internal/security/token"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
 )
 
 type memberSessionSource struct {
@@ -76,7 +76,7 @@ func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string,
 		return false
 	}
 	// 会员路由不经过后台的租户中间件：每次请求都复查租户，停用或到期后已登录的会员立即失效。
-	usable, err := memberTenantUsableIn(dbmodel.Public(ctx, dao.Tenant), tenantId)
+	usable, err := memberTenantUsableIn(pgmodel.Public(ctx, dao.Tenant), tenantId)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取会员所属租户失败 error=%s", safelog.DiagnosticError(err))
 		return false
@@ -96,7 +96,7 @@ func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string,
 func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, member int64, source memberSessionSource) error {
 	if source.Method == "sms" {
 		var identity entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		cfg, err := memberSMSConfigTx(ctx, tx, tenant)
@@ -112,7 +112,7 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 		return memberSessionExpiredError()
 	}
 	var identity entity.TenantMemberIdentity
-	if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id,provider,identity_namespace,upstream_grant_id").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+	if err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Id: source.IdentityID, MemberId: member, Status: "active", SecurityVersion: source.IdentityVersion}).Fields("id,provider,identity_namespace,upstream_grant_id").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	p, err := memberProviderTx(ctx, tx, tenant, source.ProviderID, true, false)
@@ -124,7 +124,7 @@ func validateMemberSourceTx(ctx context.Context, tx gdb.TX, tenant string, membe
 	}
 	if identity.UpstreamGrantId > 0 {
 		var grant entity.PlatformMemberOauthGrant
-		if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId, Status: "active"}).Fields("id").Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: identity.UpstreamGrantId, Status: "active"}).Fields("id").Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if grant.Id == 0 {

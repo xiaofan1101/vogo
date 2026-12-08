@@ -243,7 +243,7 @@ apps/server/internal/service/system/
 
 system 以外的改动（3.5）：
 apps/server/internal/
-├── dbmodel/                 + DeleteInBatchesWithinBudget、RequireAffected（原 requireAllRowsAffected）
+├── pgmodel/                 + DeleteInBatchesWithinBudget、RequireAffected（原 requireAllRowsAffected）
 ├── utility/tree/            新建：buildTreeByParent
 ├── utility/batchids/        + SameSet、Strings、Contains（原 sameInt64Set、stringifyInt64Slice、containsInt64）
 └── testutil/bizfixture/     + 8 个共用测试夹具（4.6）
@@ -385,7 +385,7 @@ graph BT
 
 | 文件 | 行数 | 处理 |
 | --- | ---: | --- |
-| `dict_builtin.go` | 116 | 其余搬入；拆出到 dbmodel（包外）：requireAllRowsAffected |
+| `dict_builtin.go` | 116 | 其余搬入；拆出到 pgmodel（包外）：requireAllRowsAffected |
 | `dict_data.go` | 233 | 整文件搬入 |
 | `dict_options.go` | 242 | 整文件搬入 |
 | `dict_text.go` | 22 | 整文件搬入 |
@@ -430,7 +430,7 @@ graph BT
 
 | 文件 | 行数 | 处理 |
 | --- | ---: | --- |
-| `database_maintenance.go` | 784 | 其余搬入；拆出到 dbmodel（包外）：DeleteInBatchesWithinBudget<br>拆出到 auditlog：deleteLogsInIDBatches, logDeleteBatchSize, type logIDRange<br>拆出到 openapi：formatOrphanCount, orphanScanRowLimit |
+| `database_maintenance.go` | 784 | 其余搬入；拆出到 pgmodel（包外）：DeleteInBatchesWithinBudget<br>拆出到 auditlog：deleteLogsInIDBatches, logDeleteBatchSize, type logIDRange<br>拆出到 openapi：formatOrphanCount, orphanScanRowLimit |
 
 #### session
 
@@ -544,8 +544,8 @@ graph BT
 
 | 函数 | 现在在 | 去处 | 理由 |
 | --- | --- | --- | --- |
-| `DeleteInBatchesWithinBudget` | `database_maintenance.go` | `internal/dbmodel` | 只是「分批删、到时间就停」的循环控制；agentmanager、configcenter、jobcenter 只为它导入根包 |
-| `requireAllRowsAffected` | `dict_builtin.go` | `internal/dbmodel`，与已有的 `RequireOne`、`RequireSingleRow` 并列 | `dict`、`gallery`、`org` 三个子包都用 |
+| `DeleteInBatchesWithinBudget` | `database_maintenance.go` | `internal/base/pgmodel` | 只是「分批删、到时间就停」的循环控制；agentmanager、configcenter、jobcenter 只为它导入根包 |
+| `requireAllRowsAffected` | `dict_builtin.go` | `internal/base/pgmodel`，与已有的 `RequireOne`、`RequireSingleRow` 并列 | `dict`、`gallery`、`org` 三个子包都用 |
 | `buildTreeByParent` | `tree_build.go` | 新建 `utility/tree` | `menu`、`org` 都用；泛型函数，无业务 |
 | `sameInt64Set`、`stringifyInt64Slice` | `user.go`、`id_string.go` | `utility/batchids`（已有，放 ID 列表工具） | `user`、`role`、`identity` 都用 |
 | `containsInt64` | `user.go` | `utility/batchids`，改名 `Contains` | 它对 0 返回 false（ID 0 表示没有），和标准库 `slices.Contains` 不等价，不能直接替换 |
@@ -640,7 +640,7 @@ graph BT
 | `service/system/recycle` | access(23)、attachment(7)、dict(1)、guard(7)、org(4)、role(2)、session(3) |
 | `service/tenant` | access(3)、credential(4)、org(1)、session(2)、user(1) |
 | `service/tenant/backup` | access(2)、attachment(3)、dict(1)、identity(3)、openapi(3)、session(1)、storage(6) |
-| `service/configcenter` | access(2)、openapi(6)；`DeleteInBatchesWithinBudget` 改用 dbmodel |
+| `service/configcenter` | access(2)、openapi(6)；`DeleteInBatchesWithinBudget` 改用 pgmodel |
 | `service/jobcenter` | access(5)、openapi(4)；同上 |
 | `service/agentmanager` | access(5)；同上 |
 | `service/content`、`diagnostic`、`flowcenter` | 只有 access |
@@ -681,7 +681,7 @@ Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`
 - `docs/saas-architecture-design.md:40`、`docs/design/field-permissions/design.md:17`、`docs/design/field-permissions/role-permissions.md:117-118`、`docs/design/member-social-login.md:20`、`docs/dictionaries.md:40`：链接到具体文件，改成子包路径。
 - `docs/design/api-management-qa.md:25`、`docs/runtime-reliability-validation-2026-09-29.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
 - `apps/server/hack/permission-regression/main.go:26`：写死了 `./internal/service/system`，要跑的测试会分散到 role、openapi、access、user，改成 `./internal/service/system/...`。
-- `api/admin/input_bounds_test.go:112,118`、`internal/i18n/coverage_test.go:28-39`、`internal/security/accountmfa/totp.go:2`：说明文字里的路径。
+- `api/admin/input_bounds_test.go:112,118`、`internal/base/i18n/coverage_test.go:28-39`、`internal/security/accountmfa/totp.go:2`：说明文字里的路径。
 - `docs/superpowers/` 下的历史方案不改（根目录 AGENTS.md：历史执行步骤不自动成为当前流程）。
 
 ### 4.8 导入别名
@@ -725,7 +725,7 @@ go test ./internal/service/system/... ./internal/middleware/... ./internal/contr
 
 | 步 | 内容 | 本步完成后的状态 | 受影响的包外服务（`go test` 要加上） |
 | --- | --- | --- | --- |
-| 0a | 通用小函数离开根包（3.5）：新建 `utility/tree`；`dbmodel`、`batchids` 加函数；`identityError`、`StrconvIdentity` 就地改写 | 根包少 8 个工具函数 | `./internal/dbmodel/... ./utility/... ./internal/service/agentmanager/... ./internal/service/configcenter/... ./internal/service/jobcenter/... ./internal/service/tenant/backup/...` |
+| 0a | 通用小函数离开根包（3.5）：新建 `utility/tree`；`pgmodel`、`batchids` 加函数；`identityError`、`StrconvIdentity` 就地改写 | 根包少 8 个工具函数 | `./internal/base/pgmodel/... ./utility/... ./internal/service/agentmanager/... ./internal/service/configcenter/... ./internal/service/jobcenter/... ./internal/service/tenant/backup/...` |
 | 0b | 改挂 14 个方法（3.4），先在根包里变成包级函数，包外调用方同步改（第 2 步搬出 `access` 时这些调用方只再改一次导入前缀） | `Role()`、`Menu()`、`Auth()` 只剩各自业务方法 | 3.4 表里列的全部包外调用方 |
 | 0c | 按 3.3 拆其余标了「拆出」的 14 个文件（`id_string.go`、`tree_build.go` 在 0a 已删，`field_permission_sources.go` 在 0d 处理）：把列出的声明挪到目标子包对应的文件（新文件名我拟，例如 `access_status.go`、`field_permission_set.go`、`super_admin_protection.go`、`directory_guard.go`、`login_rate.go`、`storage_store.go`），重命名 `fieldPermissionCatalog` | 复跑脚本：每个文件只属于一个子包 | 无（只在根包内） |
 | 0d | 拆 `field_permission_sources.go` 的三条登记（3.7） | 登记跟着资源所在文件 | `./internal/cmd/...` |
@@ -801,7 +801,7 @@ git diff --check
 | 当前操作人的权限读取 | `access` | `permission`、`scope` | 数据范围、字段权限、权限码都是「能访问什么」 |
 | 开放 API | `openapi` | `apiaccess` | 与现有文件前缀 `open_api_` 一致 |
 | 账号与授权变更守卫 | `guard` | `grant`、`protect` | 里面全是「变更前先检查」的函数 |
-| 登录日志与操作日志 | `auditlog` | `syslog`、`logs` | `operlog` 已被 `internal/operlog` 占用 |
+| 登录日志与操作日志 | `auditlog` | `syslog`、`logs` | `operlog` 已被 `internal/base/operlog` 占用 |
 | 字典 | `dict` | — | |
 | 附件 | `attachment` | `file` | |
 | 存储配置 | `storage` | `objectstorage` | |
@@ -821,7 +821,7 @@ git diff --check
 
 **a）部门、岗位、员工合成 `org`。** 部门 `dept*.go` 509 行、岗位 `post.go` 172 行、员工 `employee*.go` 469 行。员工依赖部门；部门的 controller（`controller/admin/system/dept.go`）现在就同时调用部门服务和员工服务。分成三个包也没有环（依赖是 `employee → dept`），只是多两个很小的包。我建议合成一个 `org`。
 
-**b）登录日志、操作日志合成 `auditlog`。** 两者加起来约 857 行，都只依赖 `access`，前端都在「监控」菜单下。分开的话操作日志不能叫 `operlog`（`internal/operlog` 已存在，是业务写操作日志用的入口），要另起名。我建议合成。
+**b）登录日志、操作日志合成 `auditlog`。** 两者加起来约 857 行，都只依赖 `access`，前端都在「监控」菜单下。分开的话操作日志不能叫 `operlog`（`internal/base/operlog` 已存在，是业务写操作日志用的入口），要另起名。我建议合成。
 
 **c）附件和存储配置分两个包。** `attachment` 约 4,256 行，`storage` 约 1,150 行。分开时，存储配置的「读取」部分（`loadStorageConfig` 等 12 个声明）要从 `storage_config.go` 挪到 `attachment`，因为上传下载要读配置；存储配置的增删改、迁移、探测留在 `storage`。合成一个包约 5,400 行，是拆分后最大的包，但不用拆 `storage_config.go`。我建议分开：两者各有 controller，备份只用 `storage`。
 

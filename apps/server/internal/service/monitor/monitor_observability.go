@@ -10,14 +10,14 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 	"vogo/utility/viewtime"
 )
 
@@ -44,7 +44,7 @@ type monitorHistogramRow struct {
 }
 
 func optionalMonitorSampleError(err error) error {
-	if dbmodel.IsNoRows(err) {
+	if pgmodel.IsNoRows(err) {
 		return nil
 	}
 	return err

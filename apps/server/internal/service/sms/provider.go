@@ -15,8 +15,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/outboundhttp"
 	"vogo/internal/security/safelog"

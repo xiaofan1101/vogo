@@ -13,8 +13,8 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"

@@ -5,17 +5,17 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 )
 
 type sEmployee struct{}
@@ -205,7 +205,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 			if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
 				return err
 			}
-			if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: employee.UserId}).Data(do.AdminUser{DeptId: deptID, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: employee.UserId}).Data(do.AdminUser{DeptId: deptID, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 				return err
 			}
 			if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, employee.UserId); err != nil {
@@ -221,7 +221,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return inputerror.Invalid("employee.primary_dept_invalid")
 			}
 		}
-		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
+		return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
 	})
 	if err == nil && movedAccount > 0 {
 		systemsession.CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), movedAccount)
@@ -295,14 +295,14 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 		if _, err := dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: tenant, EmployeeId: from}).Data(do.AdminEmployeeDepartment{EmployeeId: to}).Update(); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: from, Version: fromVersion}).Data(do.AdminEmployee{MergedIntoId: to, UserId: gdb.Raw("NULL"), Version: fromVersion + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: from, Version: fromVersion}).Data(do.AdminEmployee{MergedIntoId: to, UserId: gdb.Raw("NULL"), Version: fromVersion + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 			return err
 		}
 		update := do.AdminEmployee{Version: toVersion + 1, UpdatedBy: bizctx.UserID(ctx)}
 		if toEmployee.UserId == 0 && fromEmployee.UserId > 0 {
 			update.UserId = fromEmployee.UserId
 		}
-		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: to, Version: toVersion}).Data(update).Update())
+		return pgmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: to, Version: toVersion}).Data(update).Update())
 	})
 }
 

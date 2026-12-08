@@ -18,15 +18,15 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/operlog"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/operlog"
 	"vogo/internal/security/antivirus"
 	"vogo/internal/testutil/pgtest"
 	"vogo/internal/testutil/uploadtest"
@@ -71,7 +71,7 @@ func chunkTestTenant(t *testing.T) (string, int64) {
 		ctx := context.Background()
 		err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 			var rows []entity.SysAttachmentChunkUpload
-			if err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(do.SysAttachmentChunkUpload{TenantId: tenantId, CreatedBy: userId}).Scan(&rows); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(do.SysAttachmentChunkUpload{TenantId: tenantId, CreatedBy: userId}).Scan(&rows); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			uploads, attachmentIds := []int64{}, []int64{}
@@ -141,7 +141,7 @@ func loadChunkRow(t *testing.T, tenantId string, uploadId int64) entity.SysAttac
 		return dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(do.SysAttachmentChunkUpload{TenantId: tenantId, Id: uploadId}).Scan(&row)
 	})
 	// 记录已删除时返回零值。
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		t.Fatalf("load chunk upload: %v", err)
 	}
 	return row

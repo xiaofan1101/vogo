@@ -108,7 +108,7 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 			return err
 		}
 		component := strings.Split(filepath.ToSlash(relative), "/")[0]
-		foundation := component == "bizctx" || component == "dbmodel" || component == "tenancy" || component == "infra" || component == "env"
+		foundation := component == "base" || component == "infra" || component == "env"
 		for _, spec := range file.Imports {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
@@ -169,7 +169,7 @@ func TestUtilityHoldsOnlyGeneralTools(t *testing.T) {
 			t.Errorf("utility 根目录不放代码，%s 应放进对应的工具子包", entry.Name())
 		}
 	}
-	allowed := map[string]bool{"vogo/internal/inputerror": true, "vogo/internal/consts": true}
+	allowed := map[string]bool{"vogo/internal/base/inputerror": true, "vogo/internal/consts": true}
 	err = filepath.WalkDir(utilityDir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr

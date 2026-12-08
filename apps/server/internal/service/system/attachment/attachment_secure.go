@@ -21,17 +21,17 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/objectstore"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/outboundhttp"
 	"vogo/internal/security/token"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -186,7 +186,7 @@ func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, t
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
 		Fields("id, driver, path, name, mime_type").
 		Where(do.SysAttachment{Id: attachmentID, TenantId: tenantID}).
-		Scan(&attachment); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&attachment); err != nil && !pgmodel.IsNoRows(err) {
 		return localAttachmentDownloadTarget{}, err
 	}
 	if attachment.ID == 0 || strings.ToLower(strings.TrimSpace(attachment.Driver)) != "local" {
@@ -200,7 +200,7 @@ func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, t
 		Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, AttachmentId: attachment.ID}).
 		Order("created_at DESC").
 		Limit(1).
-		Scan(&queueItem); err != nil && !dbmodel.IsNoRows(err) {
+		Scan(&queueItem); err != nil && !pgmodel.IsNoRows(err) {
 		return localAttachmentDownloadTarget{}, err
 	}
 	locator, err := AttachmentLocatorFromSnapshot(queueItem.URL, attachment.Driver, attachment.Path)

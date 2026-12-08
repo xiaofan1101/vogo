@@ -7,19 +7,19 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -250,6 +250,6 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 			WhereIn("id", ids).
 			Data(do.SysDictType{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return dbmodel.RequireAffected(result, err, len(ids), "dict.not_found")
+		return pgmodel.RequireAffected(result, err, len(ids), "dict.not_found")
 	}))
 }

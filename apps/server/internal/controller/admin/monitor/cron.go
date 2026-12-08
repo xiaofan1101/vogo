@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/monitor"
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
 	cronservice "vogo/internal/service/monitor/cron"
 )
 

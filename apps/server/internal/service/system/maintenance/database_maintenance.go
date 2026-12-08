@@ -11,16 +11,16 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/relations"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/relations"
 	smsservice "vogo/internal/service/sms"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -467,7 +467,7 @@ func ClaimTenantPurge(ctx context.Context, tenantId string) (bool, error) {
 			 WHERE id=$1 AND id<>'default' AND deleted_at IS NOT NULL
 			   AND purge_after IS NOT NULL AND purge_after<=NOW()
 			 FOR UPDATE
-		`, tenantId).Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
+		`, tenantId).Scan(&state); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if state.ArchiveStatus != "archived" && state.ArchiveStatus != "purging" {
@@ -518,7 +518,7 @@ func PurgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, e
 		if err := tx.Ctx(ctx).Raw(`
 			SELECT archive_status FROM public.tenant
 			 WHERE id=$1 AND deleted_at IS NOT NULL FOR UPDATE
-		`, scope.Id).Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
+		`, scope.Id).Scan(&state); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if state.ArchiveStatus != "purging" {

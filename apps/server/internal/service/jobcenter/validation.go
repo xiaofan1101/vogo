@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	jobmodel "vogo/internal/model/jobcenter"
 )
 

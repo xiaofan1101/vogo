@@ -15,9 +15,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -46,7 +46,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		Status               string `json:"status"`
 	}
 	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		return optionalScanError(dbmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
+		return optionalScanError(pgmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
 			Fields("tenant_id,runtime_environment_id,node_id,agent_type,status").
 			Where(do.AgentIdentityLocator{TokenId: tokenID}).Scan(&locator))
 	}); err != nil {

@@ -2,31 +2,19 @@ package inbox
 
 import (
 	"context"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
-	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/utility/snowflake"
 )
 
-// IsTextKey 判断编码是否为系统站内信（后台站内信、会员消息）的标题或正文：登记在 inbox.json，或在各模块自己的翻译表里
-// 以 inbox_ 开头命名（如 flow.inbox_todo_title）。收件箱按译文搜索时只在这些编码里找。
-func IsTextKey(key string) bool {
-	return strings.HasPrefix(key, "inbox.") || strings.Contains(key, ".inbox_")
-}
-
-// TextKeys 返回全部系统站内信编码。
-func TextKeys() []string {
-	return i18n.Keys(IsTextKey)
-}
-
-// SystemText 是系统站内信的标题和正文：存翻译编码和两段共用的参数，读出时按查看人的语言渲染。编码要满足 IsTextKey。
+// SystemText 是系统站内信的标题和正文：存翻译编码和两段共用的参数，读出时按查看人的语言渲染。编码要满足 i18n.IsInboxTextKey。
 type SystemText struct {
 	TitleKey   string
 	ContentKey string
@@ -75,7 +63,7 @@ func IsSystemSource(sourceKind string) bool {
 
 func (t SystemText) validate() error {
 	for _, key := range []string{t.TitleKey, t.ContentKey} {
-		if !IsTextKey(key) || !i18n.Has(key) {
+		if !i18n.IsInboxTextKey(key) || !i18n.Has(key) {
 			return gerror.Newf("系统站内信编码 %q 没有登记，或没有按 inbox.json、<领域>.inbox_* 命名", key)
 		}
 	}

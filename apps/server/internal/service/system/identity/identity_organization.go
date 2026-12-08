@@ -8,11 +8,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -115,13 +115,13 @@ func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.Ad
 		values := do.AdminIdentityOrgUnit{DeptId: target, ParentExternalId: d.ParentID, ExternalName: d.Name, Status: status}
 		var err error
 		if old.Id > 0 {
-			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id, SourceId: source.Id}).Data(values).Update())
+			err = pgmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id, SourceId: source.Id}).Data(values).Update())
 		} else {
 			values.Id = snowflake.GenID()
 			values.TenantId = source.TenantId
 			values.SourceId = source.Id
 			values.ExternalId = d.ID
-			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(values).Insert())
+			err = pgmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(values).Insert())
 		}
 		if err != nil {
 			return nil, err
@@ -129,13 +129,13 @@ func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.Ad
 	}
 	for _, old := range existing {
 		if !seen[old.ExternalId] {
-			if err := dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id}).Data(do.AdminIdentityOrgUnit{Status: "missing"}).Update()); err != nil {
+			if err := pgmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id}).Data(do.AdminIdentityOrgUnit{Status: "missing"}).Update()); err != nil {
 				return nil, err
 			}
 		}
 	}
 	source.RootDeptId = cfg.Organization.RootDeptID
-	return ids, dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: source.TenantId, Id: source.Id}).Data(do.AdminIdentitySource{RootDeptId: source.RootDeptId}).Update())
+	return ids, pgmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: source.TenantId, Id: source.Id}).Data(do.AdminIdentitySource{RootDeptId: source.RootDeptId}).Update())
 }
 
 // annotateOrganizationPlan 补充组织同步的说明：映射模式下部门项的处理方式，人员项的员工任职说明（接在已有说明之后）。

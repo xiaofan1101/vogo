@@ -11,8 +11,8 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 )
 
 // 写进表的失败原因要存编码和参数，读出时按查看人语言渲染；数据库错误、URL 口令等不能随参数进表。

@@ -7,8 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 )
 
 // 后台手工确认收款登记的凭证：凭证号写入支付流水的渠道交易号（provider_trade_no，varchar(128)），

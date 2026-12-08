@@ -6,9 +6,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -54,7 +54,7 @@ func (s *sMemberAuth) RetryRevoke(ctx context.Context, id int64) error {
 	}
 	tenant := bizctx.TenantID(ctx)
 	return withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: id, Status: "failed"}).Data(do.TenantMemberOauthRevokeTask{Status: "pending", Attempts: 0, NextAttemptAt: gtime.Now()}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: id, Status: "failed"}).Data(do.TenantMemberOauthRevokeTask{Status: "pending", Attempts: 0, NextAttemptAt: gtime.Now()}).Update()); err != nil {
 			return err
 		}
 		return memberAuthAuditTx(ctx, tx, tenant, 0, 0, "apple", "revoke_retry", "scheduled")

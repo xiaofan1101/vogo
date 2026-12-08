@@ -13,8 +13,8 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 	"github.com/lib/pq"
 
+	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/inputerror"
 	membermenu "vogo/internal/service/member/menuaccess"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/internal/testutil/uploadtest"

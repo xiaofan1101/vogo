@@ -12,9 +12,9 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	systemAPI "vogo/api/admin/system"
+	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/fieldpolicy"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"

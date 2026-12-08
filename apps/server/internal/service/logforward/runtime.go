@@ -22,13 +22,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/glog"
 
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/env/datadir"
 	forward "vogo/internal/infra/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/tenancy"
 )
 
 // 服务运行日志：平时由日志处理函数把每一行放进内存队列，每秒发给平台目标；发不出去或队列超过上限时丢掉内存队列，

@@ -4,9 +4,9 @@ import (
 	"regexp"
 	"strings"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
 	"vogo/internal/infra/notification"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 )
 

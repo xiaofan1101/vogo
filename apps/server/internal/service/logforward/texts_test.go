@@ -3,7 +3,7 @@ package logforward
 import (
 	"testing"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 	forward "vogo/internal/infra/logforward"
 )
 

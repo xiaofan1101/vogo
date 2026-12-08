@@ -3,7 +3,7 @@ package commerce
 import (
 	"context"
 
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 )
 
 // refundErrorKeys 是退款最近查询错误分类（tenant_refund.last_error_code）对应的提示编码。

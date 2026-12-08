@@ -9,10 +9,11 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -22,7 +23,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 )
 
 // 会员管理二次验证的动态码尝试次数：同一会员每 5 分钟最多 5 次（开启、关闭、换恢复码共用），与后台核对当前密码的限额相同。
@@ -44,7 +44,7 @@ func memberMfaSubject(member entity.TenantMember) systemcredential.MfaSubject {
 }
 
 func updateMemberMfaTx(ctx context.Context, tx gdb.TX, tenant string, memberID int64, data g.Map) error {
-	return dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: memberID}).Data(data).Update())
+	return pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: memberID}).Data(data).Update())
 }
 
 // withPortalMemberMfa 在租户事务里锁住当前会员并执行 fn；会话失效时返回会话过期。
@@ -213,7 +213,7 @@ func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
 			return err
 		}
 		var member entity.TenantMember
-		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, Id: id}).LockUpdate().Scan(&member); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, Id: id}).LockUpdate().Scan(&member); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if member.Id == 0 {

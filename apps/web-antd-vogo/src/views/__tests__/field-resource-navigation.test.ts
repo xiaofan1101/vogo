@@ -23,7 +23,7 @@ vi.mock('#/locales', () => ({
 
 /** 服务端按界面语言翻译好内置菜单标题后返回。 */
 const menuTitles: Record<string, string> = JSON.parse(
-  readFileSync('apps/server/internal/i18n/locales/zh-CN/menu.json', 'utf8'),
+  readFileSync('apps/server/internal/base/i18n/locales/zh-CN/menu.json', 'utf8'),
 );
 const menus = Object.entries(menuTitles)
   .filter(([key]) => key.startsWith('menu.seed.'))
@@ -105,7 +105,7 @@ describe('field resource navigation', () => {
   });
   it('places the entire current catalog in the ten approved groups exactly once', () => {
     const catalog = JSON.parse(
-      readFileSync('apps/server/internal/fieldpolicy/catalog.json', 'utf8'),
+      readFileSync('apps/server/internal/base/fieldpolicy/catalog.json', 'utf8'),
     );
     const groups = groupFieldResources(catalog.resources);
     expect(groups.map((group) => [group.module, group.resources.length])).toEqual([

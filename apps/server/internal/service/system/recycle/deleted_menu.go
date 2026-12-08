@@ -7,14 +7,14 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/service/system/menuseed"
-	"vogo/internal/tenancy"
 )
 
 // Restoring a tenant's old template menu must not undo a package downgrade.
@@ -23,7 +23,7 @@ func validateDeletedMenuPackageTx(ctx context.Context, tx gdb.TX, row gdb.Record
 	if bizctx.TenantID(ctx) == consts.DefaultTenantId {
 		return nil
 	}
-	tenant, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).
+	tenant, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).
 		Where(do.Tenant{Id: bizctx.TenantID(ctx)}).Fields("package_id").LockUpdate().One()
 	if err != nil {
 		return err
@@ -33,7 +33,7 @@ func validateDeletedMenuPackageTx(ctx context.Context, tx gdb.TX, row gdb.Record
 	}
 	var packageIDs []int64
 	if id := tenant["package_id"].String(); id != "" {
-		pkg, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id, Status: 1}).Fields("menu_ids").LockUpdate().One()
+		pkg, err := pgmodel.PublicTX(ctx, tx, dao.TenantPackage).Where(do.TenantPackage{Id: id, Status: 1}).Fields("menu_ids").LockUpdate().One()
 		if err != nil {
 			return err
 		}

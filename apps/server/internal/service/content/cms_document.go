@@ -7,20 +7,20 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	contentschema "vogo/internal/base/contentschema"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/listfilter"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/inputerror"
-	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
-	contentschema "vogo/internal/service/content/schema"
 	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -308,7 +308,7 @@ func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
 			}
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
 				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&current); err != nil {
-				if dbmodel.IsNoRows(err) {
+				if pgmodel.IsNoRows(err) {
 					return cmsDocumentParamError("content.document_not_found")
 				}
 				return err
@@ -425,7 +425,7 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 			Where("a.slug", slug).
 			Where("c.type", contentschema.DocumentType).
 			Where("c.status", consts.StatusEnabled).
-			Fields(cmsDocumentFields(true)).Scan(&item); err != nil && !dbmodel.IsNoRows(err) {
+			Fields(cmsDocumentFields(true)).Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return nil
@@ -538,7 +538,7 @@ func currentDocumentStateTx(ctx context.Context, tx gdb.TX, tenantID string, id 
 	}
 	if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("status,published_at").
 		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).LockUpdate().Scan(&state); err != nil {
-		if dbmodel.IsNoRows(err) {
+		if pgmodel.IsNoRows(err) {
 			return state, cmsDocumentParamError("content.document_not_found")
 		}
 		return state, err
@@ -573,7 +573,7 @@ func documentCategoryCreatesCycleTx(ctx context.Context, tx gdb.TX, tenantID str
 		}
 		if err := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("pid").
 			Where(do.CmsCategory{Id: parentID, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&row); err != nil {
-			if dbmodel.IsNoRows(err) {
+			if pgmodel.IsNoRows(err) {
 				return false, cmsDocumentParamError("content.category_not_found")
 			}
 			return false, err

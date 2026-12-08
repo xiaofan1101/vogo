@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // Federation providers authenticate one person; they cannot enumerate a directory.

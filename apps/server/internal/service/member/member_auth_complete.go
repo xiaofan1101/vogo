@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -23,7 +23,7 @@ const memberCredentialFields = "id,tenant_id,user_id,username,nickname,password,
 
 func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, error) {
 	var m entity.TenantMember
-	if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: id}).Fields(memberCredentialFields).LockUpdate().Scan(&m); err != nil && !dbmodel.IsNoRows(err) {
+	if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: id}).Fields(memberCredentialFields).LockUpdate().Scan(&m); err != nil && !pgmodel.IsNoRows(err) {
 		return m, err
 	}
 	if m.Id == 0 || m.Status != 1 {
@@ -37,7 +37,7 @@ func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (en
 func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, bool, error) {
 	var m entity.TenantMember
 	if err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: tenant, Id: id}).
-		Fields(memberCredentialFields + ",deleted_at,deleted_by,anonymized_at").LockUpdate().Scan(&m); err != nil && !dbmodel.IsNoRows(err) {
+		Fields(memberCredentialFields + ",deleted_at,deleted_by,anonymized_at").LockUpdate().Scan(&m); err != nil && !pgmodel.IsNoRows(err) {
 		return m, false, err
 	}
 	if m.Id == 0 || m.Status != 1 || (m.DeletedAt != nil && !memberSelfDeletedRestorable(m)) {
@@ -56,7 +56,7 @@ func memberLoginMemberTx(ctx context.Context, tx gdb.TX, tenant string, id int64
 func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p memberResolvedProvider, subject string) (entity.TenantMemberIdentity, error) {
 	var identity entity.TenantMemberIdentity
 	err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: subject}).WhereNot("status", "unlinked").Fields(memberIdentityFields).Scan(&identity)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return identity, err
 	}
 	if identity.Id > 0 && identity.Status != "active" {
@@ -97,7 +97,7 @@ func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, membe
 		}
 		row.UpstreamGrantId = grant.Id
 	}
-	err := dbmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, UnionSubject: external.UnionID, Status: "active", LastProviderId: p.Row.Id, UpstreamGrantId: row.UpstreamGrantId, SecurityVersion: 1, DisplayName: external.Nickname, CredentialCipher: cipher, LastAuthenticatedAt: gtime.Now()}).Insert())
+	err := pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, UnionSubject: external.UnionID, Status: "active", LastProviderId: p.Row.Id, UpstreamGrantId: row.UpstreamGrantId, SecurityVersion: 1, DisplayName: external.Nickname, CredentialCipher: cipher, LastAuthenticatedAt: gtime.Now()}).Insert())
 	if err != nil {
 		return row, err
 	}
@@ -121,7 +121,7 @@ func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvi
 	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "member-grant:"+namespace+":"+hash); err != nil {
 		return grant, err
 	}
-	if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{AuthorizationNamespace: namespace, SubjectHash: hash}).Fields("id,app_id,status,generation,active_reference_count,credential_cipher").LockUpdate().Scan(&grant); err != nil && !dbmodel.IsNoRows(err) {
+	if err := pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{AuthorizationNamespace: namespace, SubjectHash: hash}).Fields("id,app_id,status,generation,active_reference_count,credential_cipher").LockUpdate().Scan(&grant); err != nil && !pgmodel.IsNoRows(err) {
 		return grant, err
 	}
 	if grant.Status == "revoking" {
@@ -136,7 +136,7 @@ func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvi
 		if err != nil {
 			return grant, err
 		}
-		err = dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Data(do.PlatformMemberOauthGrant{Id: grant.Id, AppId: p.App.Id, AuthorizationNamespace: namespace, SubjectHash: hash, Status: "active", Generation: 1, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Insert())
+		err = pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Data(do.PlatformMemberOauthGrant{Id: grant.Id, AppId: p.App.Id, AuthorizationNamespace: namespace, SubjectHash: hash, Status: "active", Generation: 1, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Insert())
 		return grant, err
 	}
 	if add {
@@ -149,7 +149,7 @@ func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvi
 			return grant, err
 		}
 	}
-	err = dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id}).Data(do.PlatformMemberOauthGrant{Status: grant.Status, Generation: grant.Generation, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Update())
+	err = pgmodel.RequireOne(pgmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id}).Data(do.PlatformMemberOauthGrant{Status: grant.Status, Generation: grant.Generation, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Update())
 	return grant, err
 }
 
@@ -260,7 +260,7 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 			if err != nil {
 				return out, err
 			}
-			if err = dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "awaiting_registration_confirmation", ResultHash: memberoauth.Hash(grant), ResultExpiresAt: memberSafeExpiry(time.Now(), 60)}).Update()); err != nil {
+			if err = pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "awaiting_registration_confirmation", ResultHash: memberoauth.Hash(grant), ResultExpiresAt: memberSafeExpiry(time.Now(), 60)}).Update()); err != nil {
 				return out, err
 			}
 			out.Result = &model.MemberAuthResult{Status: "registration_required", Grant: grant, FlowID: f.Id}
@@ -298,10 +298,10 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 			return out, err
 		}
 	}
-	if err = dbmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: f.TenantId, Id: identity.Id, Status: "active"}).Data(do.TenantMemberIdentity{LastAuthenticatedAt: gtime.Now(), LastProviderId: p.Row.Id}).Update()); err != nil {
+	if err = pgmodel.RequireOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: f.TenantId, Id: identity.Id, Status: "active"}).Data(do.TenantMemberIdentity{LastAuthenticatedAt: gtime.Now(), LastProviderId: p.Row.Id}).Update()); err != nil {
 		return out, err
 	}
-	if err = dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: f.TenantId, Id: out.Member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
+	if err = pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: f.TenantId, Id: out.Member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
 		return out, err
 	}
 	if err = memberAuthAuditTx(ctx, tx, f.TenantId, out.Member.Id, identity.Id, p.Row.Provider, "login", "success"); err != nil {
@@ -310,5 +310,5 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 	return out, s.finishFlowTx(ctx, tx, f)
 }
 func (s *sMemberAuth) finishFlowTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow) error {
-	return dbmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "completed", PrivateCipher: "", ResultHash: ""}).Update())
+	return pgmodel.RequireOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "completed", PrivateCipher: "", ResultHash: ""}).Update())
 }

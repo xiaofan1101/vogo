@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"vogo/internal/i18n"
+	"vogo/internal/base/i18n"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"

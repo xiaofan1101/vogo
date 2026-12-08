@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 )
@@ -110,5 +110,5 @@ func SetAdminPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, userId 
 	data.Password = hash
 	data.PasswordChangedAt = gtime.Now()
 	data.PasswordHistory = gjson.New(NextPasswordHistory(current.Password, history, count))
-	return dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
+	return pgmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
 }

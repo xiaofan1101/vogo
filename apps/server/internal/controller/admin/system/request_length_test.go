@@ -8,7 +8,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	v1 "vogo/api/admin/system"
-	"vogo/internal/inputerror"
+	"vogo/internal/base/inputerror"
 )
 
 // 接口允许的长度不能超过数据库字段，否则超长输入会变成数据库错误而不是明确的提示。

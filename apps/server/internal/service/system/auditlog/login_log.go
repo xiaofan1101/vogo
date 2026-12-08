@@ -9,18 +9,18 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/fieldpolicy"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/logforward"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/tenancy"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -80,7 +80,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 		if err := dao.SysLoginLog.Ctx(ctx).TX(tx).Fields("device_hash, ip").
 			Where(do.SysLoginLog{TenantId: tenantId, UserId: userId, Status: loginLogStatus(true)}).
 			WhereGTE("login_time", gtime.New(now.Add(-LoginAlertLookback))).
-			OrderDesc("login_time").Limit(loginAlertHistoryLimit).Scan(&previous); err != nil && !dbmodel.IsNoRows(err) {
+			OrderDesc("login_time").Limit(loginAlertHistoryLimit).Scan(&previous); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 	}

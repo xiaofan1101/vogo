@@ -7,11 +7,11 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
@@ -234,7 +234,7 @@ func EnsureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId st
 // EnsureUserExistsTx 只确认账号在当前租户存在，不暴露其他信息。
 func EnsureUserExistsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) error {
 	value, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Id: userId}).Fields("id").Value()
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if value.Int64() == 0 {

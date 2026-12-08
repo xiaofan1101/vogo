@@ -12,11 +12,11 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/i18n"
 	"vogo/internal/infra/logforward"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -156,7 +156,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		if !allowed {
 			return memberAuthError("member_auth.phone_region_unavailable")
 		}
-		if err = dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, RequestId: in.RequestID}).Fields(memberSMSFields).LockUpdate().Scan(&challenge); err != nil && !dbmodel.IsNoRows(err) {
+		if err = dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, RequestId: in.RequestID}).Fields(memberSMSFields).LockUpdate().Scan(&challenge); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if challenge.Id > 0 {
@@ -173,7 +173,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		}
 		if in.Purpose == "reauth" {
 			var identity entity.TenantMemberPhoneIdentity
-			if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, MemberId: in.Auth.MemberId, PhoneHash: phoneHash, Status: "active"}).Fields("id").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+			if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, MemberId: in.Auth.MemberId, PhoneHash: phoneHash, Status: "active"}).Fields("id").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
 			if identity.Id == 0 {
@@ -181,7 +181,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			}
 		}
 		var template entity.SmsTemplate
-		if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Id: cfg.TemplateId, Status: 1}).Fields("id,code,content,signature,provider_template_id").LockUpdate().Scan(&template); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenant, Id: cfg.TemplateId, Status: 1}).Fields("id,code,content,signature,provider_template_id").LockUpdate().Scan(&template); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if template.Id == 0 || !memberSMSTemplate(template.Content) {
@@ -200,7 +200,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		}
 		now := time.Now().UTC()
 		var latest entity.TenantMemberSmsChallenge
-		if err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, PhoneHash: phoneHash}).Fields("id,generation,created_at").Order("created_at DESC,id DESC").Limit(1).Scan(&latest); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, PhoneHash: phoneHash}).Fields("id,generation,created_at").Order("created_at DESC,id DESC").Limit(1).Scan(&latest); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if latest.Id > 0 && latest.CreatedAt != nil && now.Sub(latest.CreatedAt.Time) < time.Duration(cfg.ResendIntervalSeconds)*time.Second {
@@ -234,7 +234,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 		if err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: id, TenantId: tenant, PhoneHash: phoneHash, KeyVersion: challenge.KeyVersion, PhoneCipher: cipher, Purpose: in.Purpose, Generation: generation, CodeMac: mac, BrowserChallenge: in.Challenge, MemberId: in.Auth.MemberId, SessionVersion: in.Auth.SessionVersion, SessionHash: memberoauth.Hash(in.Auth.SessionId), ConfigVersion: cfg.ConfigVersion, RequestId: in.RequestID, SendLogId: logID, ExpiresAt: challenge.ExpiresAt}).Insert()); err != nil {
+		if err = pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: id, TenantId: tenant, PhoneHash: phoneHash, KeyVersion: challenge.KeyVersion, PhoneCipher: cipher, Purpose: in.Purpose, Generation: generation, CodeMac: mac, BrowserChallenge: in.Challenge, MemberId: in.Auth.MemberId, SessionVersion: in.Auth.SessionVersion, SessionHash: memberoauth.Hash(in.Auth.SessionId), ConfigVersion: cfg.ConfigVersion, RequestId: in.RequestID, SendLogId: logID, ExpiresAt: challenge.ExpiresAt}).Insert()); err != nil {
 			return err
 		}
 		// Use the ORM-maintained timestamp so the response matches the persisted resend deadline.
@@ -253,7 +253,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return memberAuthError("member_auth.invalid_sms_template")
 		}
 		prepared = smsservice.SmsPreparedSend{LogID: logID, RequestID: in.RequestID, Provider: channel.Provider, TemplateCode: template.Code, ProviderTemplateID: template.ProviderTemplateId, Signature: template.Signature, Content: rendered, Variables: map[string]string{"code": code}, VariableOrder: smsservice.SmsTemplateVariablesInOrder(template.Content)}
-		return dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: smsservice.SystemSmsRequestID("auth", id), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsPhoneHash, TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: channel.Provider, Status: "sending"}).Insert())
+		return pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: logID, TenantId: tenant, RequestId: smsservice.SystemSmsRequestID("auth", id), TemplateId: template.Id, TemplateCode: template.Code, PhoneMasked: smsservice.MaskSMSPhone(phone), PhoneHash: smsPhoneHash, TemplateSnapshot: redacted, Variables: gjson.New(map[string]string{"code": "[REDACTED]"}), Provider: channel.Provider, Status: "sending"}).Insert())
 	})
 	if err != nil {
 		return nil, err
@@ -272,7 +272,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	}
 	publicError := smsservice.SmsPublicMessage(sendErr)
 	finishErr := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := dbmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update()); err != nil {
+		if err := pgmodel.RequireOne(dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenant, Id: logID, Status: "sending"}).Data(do.SmsSendLog{Status: status, ProviderMessageId: messageID, Error: publicError.Key, TextParams: i18n.ParamsJSON(publicError.Params), FinishedAt: gtime.Now()}).Update()); err != nil {
 			return err
 		}
 		logforward.MarkNew(ctx, tenant, logforward.SMS)
@@ -294,7 +294,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 func memberSMSChallengeTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMemberSmsChallenge, error) {
 	var c entity.TenantMemberSmsChallenge
 	err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: id}).Fields(memberSMSFields).LockUpdate().Scan(&c)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return c, err
 	}
 	if c.Id == 0 || c.ExpiresAt == nil || c.ExpiresAt.Before(gtime.Now()) {
@@ -368,7 +368,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 				data.Status = "failed"
 				data.CodeMac = ""
 			}
-			if err := dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active", Attempts: c.Attempts}).Data(data).Update()); err != nil {
+			if err := pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active", Attempts: c.Attempts}).Data(data).Update()); err != nil {
 				return err
 			}
 			failure = memberAuthError("member_auth.sms_code_invalid_or_expired")
@@ -379,7 +379,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			return err
 		}
 		var identity entity.TenantMemberPhoneIdentity
-		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version,phone_hash").Scan(&identity); err != nil && !dbmodel.IsNoRows(err) {
+		if err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberPhoneIdentity{TenantId: tenant, PhoneHash: c.PhoneHash}).WhereNot("status", "unlinked").Fields("id,member_id,status,security_version,phone_hash").Scan(&identity); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if identity.Id > 0 && identity.Status != "active" {
@@ -394,7 +394,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 					return err
 				}
 				source = memberSessionSource{Method: "sms", IdentityID: identity.Id, IdentityVersion: identity.SecurityVersion, SourceVersion: cfg.SecurityVersion, Scene: "web"}
-				if err = dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
+				if err = pgmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
 					return err
 				}
 				if err = memberAuthAuditTx(ctx, tx, tenant, member.Id, identity.Id, "sms", "login", "success"); err != nil {
@@ -419,7 +419,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 				if err != nil {
 					return err
 				}
-				if err = dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active"}).Data(do.TenantMemberSmsChallenge{Status: "verified", CodeMac: "", OperationHash: memberoauth.Hash(grant), ConsumedAt: gtime.Now()}).Update()); err != nil {
+				if err = pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active"}).Data(do.TenantMemberSmsChallenge{Status: "verified", CodeMac: "", OperationHash: memberoauth.Hash(grant), ConsumedAt: gtime.Now()}).Update()); err != nil {
 					return err
 				}
 				state := "phone_verified"
@@ -430,7 +430,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 				return nil
 			}
 		}
-		return dbmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active"}).Data(do.TenantMemberSmsChallenge{Status: "completed", CodeMac: "", PhoneCipher: "", ConsumedAt: gtime.Now()}).Update())
+		return pgmodel.RequireOne(dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant, Id: c.Id, Status: "active"}).Data(do.TenantMemberSmsChallenge{Status: "completed", CodeMac: "", PhoneCipher: "", ConsumedAt: gtime.Now()}).Update())
 	})
 	if err != nil {
 		return nil, err

@@ -5,10 +5,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	recycleservice "vogo/internal/service/system/recycle"
@@ -24,7 +24,7 @@ func lockDeletedMemberTx(ctx context.Context, tx gdb.TX, row gdb.Record) (entity
 	var member entity.TenantMember
 	err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{TenantId: bizctx.TenantID(ctx), Id: row["id"].Int64()}).
 		WhereNotNull("deleted_at").LockUpdate().Scan(&member)
-	if err != nil && !dbmodel.IsNoRows(err) {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return member, err
 	}
 	if member.Id == 0 {

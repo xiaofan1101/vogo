@@ -7,14 +7,14 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/internal/tenancy"
 )
 
 type sDashboard struct{}
@@ -41,7 +41,7 @@ func (s *sDashboard) GetStats(ctx context.Context) (*model.DashboardStatsOutput,
 		var err error
 		if tenantId == "default" {
 			// 租户总数属于平台视角，普通租户不能看到该统计。
-			tenantTotal, err = dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).Count()
+			tenantTotal, err = pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).Count()
 			if err != nil {
 				g.Log().Warningf(ctx, "查询租户总数失败 error=%s", safelog.DiagnosticError(err))
 				return err

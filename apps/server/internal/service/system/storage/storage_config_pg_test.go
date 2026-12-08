@@ -11,10 +11,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/datadir"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/bizfixture"
@@ -59,7 +59,7 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		stored, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where("id", id).Value("secret_cipher")
+		stored, err := pgmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where("id", id).Value("secret_cipher")
 		if err != nil {
 			return err
 		}

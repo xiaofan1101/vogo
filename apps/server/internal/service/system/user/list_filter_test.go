@@ -3,7 +3,7 @@ package user
 import (
 	"testing"
 
-	"vogo/internal/listfilter"
+	"vogo/internal/base/listfilter"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
 )

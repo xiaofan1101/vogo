@@ -10,13 +10,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/safelog"
-	"vogo/internal/tenancy"
 )
 
 const (
@@ -118,7 +118,7 @@ func scanIdentityCandidates(ctx context.Context, cursor *string) ([]identityCand
 	var tenants []string
 	scanCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	rows, err := dbmodel.Public(scanCtx, dao.Tenant).Fields("id").WhereGT("id", *cursor).Where(do.Tenant{Status: 1}).Order("id").Limit(20).Array()
+	rows, err := pgmodel.Public(scanCtx, dao.Tenant).Fields("id").WhereGT("id", *cursor).Where(do.Tenant{Status: 1}).Order("id").Limit(20).Array()
 	if err != nil {
 		return nil, err
 	}

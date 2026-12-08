@@ -14,19 +14,19 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/lib/pq"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/i18n"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
 	"vogo/internal/env/datadir"
-	"vogo/internal/i18n"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/internal/tenancy"
-	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility/snowflake"
 )
 
@@ -127,7 +127,7 @@ func (s *sTenantDataExport) List(ctx context.Context, in *model.TenantDataExport
 	output := &model.TenantDataExportListOutput{Items: []model.TenantDataExportItem{}, RetentionDays: dataExportRetentionDays(ctx, tenantId)}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := func() *gdb.Model {
-			return dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType})
+			return pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType})
 		}
 		total, err := query().Count()
 		if err != nil {
@@ -141,7 +141,7 @@ func (s *sTenantDataExport) List(ctx context.Context, in *model.TenantDataExport
 			COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
 			COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
 			COALESCE(to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expires_at`).
-			Order("created_at DESC, id DESC").Page(in.Page, in.PageSize).Scan(&output.Items); err != nil && !dbmodel.IsNoRows(err) {
+			Order("created_at DESC, id DESC").Page(in.Page, in.PageSize).Scan(&output.Items); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		return fillDataExportCreatorNames(ctx, tx, tenantId, output.Items)
@@ -172,7 +172,7 @@ func fillDataExportCreatorNames(ctx context.Context, tx gdb.TX, tenantId string,
 		RealName string `json:"real_name"`
 	}
 	if err := dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Fields("id, username, real_name").
-		Where(do.AdminUser{TenantId: tenantId}).WhereIn("id", ids).Scan(&users); err != nil && !dbmodel.IsNoRows(err) {
+		Where(do.AdminUser{TenantId: tenantId}).WhereIn("id", ids).Scan(&users); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	names := make(map[int64]string, len(users))
@@ -197,7 +197,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 	if err != nil {
 		return nil, err
 	}
-	unfinished, err := dbmodel.Public(ctx, dao.TenantBackupRecord).
+	unfinished, err := pgmodel.Public(ctx, dao.TenantBackupRecord).
 		Where(do.TenantBackupRecord{TenantId: tenantId, Type: tenantDataExportType}).
 		WhereIn("status", []string{"queued", "running"}).Count()
 	if err != nil {
@@ -226,7 +226,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 func (s *sTenantBackup) insertDataExportRecord(ctx context.Context, tenantId, exportId, path string, createdBy int64, retentionDays int) (tenantBackupExportJob, error) {
 	language := string(i18n.FromContext(ctx))
 	return newExportJob(ctx, exportId, tenantId, path, tenantDataExportType, func(ctx context.Context, tx gdb.TX, job tenantBackupExportJob) error {
-		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Data(do.TenantBackupRecord{
 			Id: job.id, TenantId: tenantId, Type: tenantDataExportType, Status: "queued", Driver: job.driver,
 			StorageConfigId: storageConfigIdValue(job.storageConfigId), Path: path, Language: language,
 			CreatedBy: createdBy, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
@@ -274,10 +274,10 @@ func loadTenantDataExportRecord(ctx context.Context, tenantId, id string) (recor
 		return record, nil
 	}
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Fields("id, tenant_id, status, driver, path, object_key, COALESCE(storage_config_id, 0) AS storage_config_id, expires_at, expires_at > NOW() AS downloadable").
 			Where(do.TenantBackupRecord{Id: id, TenantId: tenantId, Type: tenantDataExportType}).Scan(&record)
-		if dbmodel.IsNoRows(err) {
+		if pgmodel.IsNoRows(err) {
 			return nil
 		}
 		return err

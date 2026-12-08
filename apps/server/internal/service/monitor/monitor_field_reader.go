@@ -5,9 +5,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/dao"
-	"vogo/internal/fieldpolicy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )

@@ -7,18 +7,18 @@ import (
 
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/bizctx"
+	"vogo/internal/base/bizctx"
+	"vogo/internal/base/inputerror"
+	"vogo/internal/base/pgmodel"
+	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/dbmodel"
-	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	commerceservice "vogo/internal/service/commerce"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/platformmenu"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	tenantvalidation "vogo/internal/tenancy/validation"
 )
 
 // expiringWithin 是「即将到期」的提前量，与到期提醒任务的 7 天一致。
@@ -58,9 +58,9 @@ func (s *sTenantSubscription) Overview(ctx context.Context) (*model.TenantSubscr
 		return nil, err
 	}
 	var tenant subscriptionTenantRow
-	if err := dbmodel.Public(ctx, dao.Tenant).
+	if err := pgmodel.Public(ctx, dao.Tenant).
 		Fields("id, name, COALESCE(status, 1) AS status, COALESCE(package_id, '') AS package_id, expire_at, COALESCE(grace_days, 0) AS grace_days").
-		Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&tenant); err != nil && !dbmodel.IsNoRows(err) {
+		Where(do.Tenant{Id: tenantId}).WhereNull("deleted_at").Scan(&tenant); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	if tenant.Id == "" {
@@ -68,8 +68,8 @@ func (s *sTenantSubscription) Overview(ctx context.Context) (*model.TenantSubscr
 	}
 	var pkg subscriptionPackageRow
 	if tenant.PackageId != "" {
-		if err := dbmodel.Public(ctx, dao.TenantPackage).Fields("id, name, monthly_price_cents").
-			Where(do.TenantPackage{Id: tenant.PackageId}).WhereNull("deleted_at").Scan(&pkg); err != nil && !dbmodel.IsNoRows(err) {
+		if err := pgmodel.Public(ctx, dao.TenantPackage).Fields("id, name, monthly_price_cents").
+			Where(do.TenantPackage{Id: tenant.PackageId}).WhereNull("deleted_at").Scan(&pkg); err != nil && !pgmodel.IsNoRows(err) {
 			return nil, err
 		}
 	}
@@ -148,7 +148,7 @@ func subscriptionModules(ctx context.Context, tenantId string) ([]model.TenantSu
 	if err := dao.AdminMenu.Ctx(ctx).Fields("name, title, icon, path, auth_code").
 		Where(do.AdminMenu{TenantId: tenantId, Status: consts.StatusEnabled}).
 		Where("pid", 0).WhereIn("type", []int{1, 2}).
-		Order("sort ASC, id ASC").Scan(&rows); err != nil && !dbmodel.IsNoRows(err) {
+		Order("sort ASC, id ASC").Scan(&rows); err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
 	modules := make([]model.TenantSubscriptionModule, 0, len(rows))

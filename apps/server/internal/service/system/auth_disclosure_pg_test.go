@@ -23,6 +23,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
+	systemidentity "vogo/internal/service/system/identity"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -163,7 +164,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 	}); err != nil {
 		t.Fatal(err)
 	}
-	normalized, err := identityPasswordLoginGate(ctx, utility.GenID(), "  "+strings.ToUpper(username)+" ")
+	normalized, err := systemidentity.IdentityPasswordLoginGate(ctx, utility.GenID(), "  "+strings.ToUpper(username)+" ")
 	if err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("a locked enterprise account must be rejected before the directory is asked, got %v", err)
 	}

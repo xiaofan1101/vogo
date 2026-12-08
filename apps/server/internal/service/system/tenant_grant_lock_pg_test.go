@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemidentity "vogo/internal/service/system/identity"
 	systemrole "vogo/internal/service/system/role"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -134,7 +135,7 @@ func TestIdentitySourceSaveQueuesOnTheTenantGrantLockPostgres(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := IdentitySource().Save(seed.as(seed.first), model.IdentitySourceInput{Id: utility.GenID(), Name: "授权锁身份源", Status: 2,
+		_, err := systemidentity.IdentitySource().Save(seed.as(seed.first), model.IdentitySourceInput{Id: utility.GenID(), Name: "授权锁身份源", Status: 2,
 			SyncInterval: 300, StaleSeconds: 60})
 		done <- err
 	}()

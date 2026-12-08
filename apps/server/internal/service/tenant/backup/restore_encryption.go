@@ -10,8 +10,8 @@ import (
 	"vogo/internal/service/jobcenter"
 	logforwardservice "vogo/internal/service/logforward"
 	notificationchannel "vogo/internal/service/notification/channel"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemidentity "vogo/internal/service/system/identity"
 )
 
 // 恢复到新租户时重新加密：存数据库的信封绑定租户和对象编号，先按源租户和原编号解开（在改写编号之前），
@@ -26,9 +26,9 @@ type restoreSealedObject struct {
 }
 
 var restoreSealedObjects = map[string]restoreSealedObject{
-	"admin_external_identity": {column: "snapshot", purpose: systemservice.IdentityEmployeePurpose, optional: true},
-	"admin_identity_source":   {column: "settings", purpose: systemservice.IdentityConfigPurpose},
-	"admin_identity_sync_run": {column: "snapshot", purpose: systemservice.IdentitySnapshotPurpose},
+	"admin_external_identity": {column: "snapshot", purpose: systemidentity.IdentityEmployeePurpose, optional: true},
+	"admin_identity_source":   {column: "settings", purpose: systemidentity.IdentityConfigPurpose},
+	"admin_identity_sync_run": {column: "snapshot", purpose: systemidentity.IdentitySnapshotPurpose},
 	"notification_channel":    {column: "settings", purpose: notificationchannel.NotificationChannelPurpose},
 	"notification_delivery":   {column: "payload", purpose: notificationchannel.NotificationPayloadPurpose},
 	"job_definition":          {column: "handler_params", purpose: jobcenter.PurposeJobHandlerParams},

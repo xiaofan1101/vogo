@@ -9,13 +9,13 @@ import (
 	api "vogo/api/admin/common"
 	"vogo/internal/i18n"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemidentity "vogo/internal/service/system/identity"
 )
 
 const identityBrowserCookie = "vogo_identity_browser"
 
 func (c *cAuth) IdentityProviders(ctx context.Context, in *api.IdentityProvidersReq) (*api.IdentityProvidersRes, error) {
-	items, err := systemservice.IdentitySource().Providers(ctx)
+	items, err := systemidentity.IdentitySource().Providers(ctx)
 	out := api.IdentityProvidersRes{}
 	for _, item := range items {
 		out = append(out, api.IdentityPublicProvider{ID: item.ID, Name: item.Name, Kind: item.Kind})
@@ -27,7 +27,7 @@ func (c *cAuth) IdentityAuthorize(ctx context.Context, in *api.IdentityAuthorize
 	if err := validateIdentityRequestOrigin(ctx, r); err != nil {
 		return nil, err
 	}
-	location, browser, err := systemservice.IdentitySource().Authorize(ctx, in.Id)
+	location, browser, err := systemidentity.IdentitySource().Authorize(ctx, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (c *cAuth) IdentityCallback(ctx context.Context, in *api.IdentityCallbackRe
 	if err := validateIdentityRequestOrigin(ctx, r); err != nil {
 		return nil, err
 	}
-	out, err := systemservice.IdentitySource().Callback(ctx, in.State, in.Code, r.Cookie.Get(identityBrowserCookie).String())
+	out, err := systemidentity.IdentitySource().Callback(ctx, in.State, in.Code, r.Cookie.Get(identityBrowserCookie).String())
 	r.Cookie.SetHttpCookie(&http.Cookie{Name: identityBrowserCookie, Value: "", Path: "/api/v1/admin/auth/identity", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	if err != nil {
 		return nil, err
@@ -54,7 +54,7 @@ func (c *cAuth) IdentityPassword(ctx context.Context, in *api.IdentityPasswordRe
 	if err := validateIdentityRequestOrigin(ctx, ghttp.RequestFromCtx(ctx)); err != nil {
 		return nil, err
 	}
-	out, err := systemservice.IdentitySource().PasswordLogin(ctx, in.Id, in.Username, in.Password)
+	out, err := systemidentity.IdentitySource().PasswordLogin(ctx, in.Id, in.Username, in.Password)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (c *cAuth) IdentityPassword(ctx context.Context, in *api.IdentityPasswordRe
 }
 
 func (c *cAuth) IdentitySAMLACS(ctx context.Context, in *api.IdentitySAMLACSReq) (*api.IdentitySAMLACSRes, error) {
-	target, err := systemservice.IdentitySource().SAMLACS(ctx, in.RelayState, in.SAMLResponse)
+	target, err := systemidentity.IdentitySource().SAMLACS(ctx, in.RelayState, in.SAMLResponse)
 	if err != nil {
 		return nil, err
 	}

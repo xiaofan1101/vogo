@@ -20,7 +20,7 @@ import (
 
 // 身份源映射会在登录和同步时把角色授给该源所有匹配的账号。成员范围检查（ensureRoleMembersWithinActorScopeTx）
 // 只数得到此刻经映射生效的成员，数不到已过期、以后才登录或以后才命中的账号；扩大被映射的角色等于把新内容授给这些
-// 操作人看不到的账号，与新增映射一样（见 ensureIdentityMappingRolesGrantableTx）要求全部数据范围。
+// 操作人看不到的账号，与新增映射一样（见 EnsureIdentityMappingRolesGrantableTx）要求全部数据范围。
 
 // ensureMappedRolesExpandableTx 角色被任何身份源映射引用时，扩大它授出的内容或让它重新生效要求操作人的数据范围是全部。
 // scope 必须是改动前读到的操作人数据范围。

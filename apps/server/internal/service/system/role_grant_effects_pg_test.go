@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemidentity "vogo/internal/service/system/identity"
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
@@ -375,18 +376,18 @@ func TestRemovingAnIdentityMappingCannotLoosenFieldsBeyondTheOperatorPostgres(t 
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "restricted", RoleId: lf.hidden}).Insert(); err != nil {
 			return err
 		}
-		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {
+		if err := systemidentity.EnsureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {
 			return fmt.Errorf("dropping the mapping of a restrictive role must not loosen members beyond the operator, got %v", err)
 		}
 		regrouped := []model.IdentityMapping{{ExternalGroup: "everyone", RoleId: lf.hidden}}
-		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, regrouped); err != nil {
+		if err := systemidentity.EnsureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, regrouped); err != nil {
 			return fmt.Errorf("a role still granted by another mapping is not removed, got %v", err)
 		}
 		// 身份源已停用时去掉映射同样要检查，否则先停用、删映射、再启用就能绕过。
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{Id: sourceID}).Data(do.AdminIdentitySource{Status: consts.StatusDisabled}).Update()); err != nil {
 			return err
 		}
-		if err := ensureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {
+		if err := systemidentity.EnsureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {
 			return fmt.Errorf("dropping the mapping while disabling the source must be checked too, got %v", err)
 		}
 		return nil

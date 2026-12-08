@@ -32,8 +32,8 @@ import (
 	monitorservice "vogo/internal/service/monitor"
 	cronservice "vogo/internal/service/monitor/cron"
 	notificationservice "vogo/internal/service/notification"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemidentity "vogo/internal/service/system/identity"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/utility"
 )
@@ -827,7 +827,7 @@ var (
 
 			systemconfig.Config().StartRuntimeRefresh(ctx)
 			monitorservice.MonitorTelemetry().Start(ctx)
-			systemservice.IdentitySource().Start(ctx)
+			systemidentity.IdentitySource().Start(ctx)
 			notificationservice.NotificationCenter().Start(ctx)
 			memberservice.MemberAuth().StartWorker(ctx)
 			commerceservice.Commerce().StartRefundReconciler(ctx)

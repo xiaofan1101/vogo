@@ -8,7 +8,7 @@ import (
 
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
-	systemservice "vogo/internal/service/system"
+	systemidentity "vogo/internal/service/system/identity"
 )
 
 func TestIdentityRestoreNeverReactivatesAuthority(t *testing.T) {
@@ -72,7 +72,7 @@ func TestIdentityOrganizationRestoreRequiresCurrentConfiguration(t *testing.T) {
 
 func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	ctx := context.Background()
-	payload, err := envelope.EncryptJSONObject(ctx, "old", int64(1), systemservice.IdentityEmployeePurpose, map[string]any{"id": "employee", "email": "employee@example.invalid"})
+	payload, err := envelope.EncryptJSONObject(ctx, "old", int64(1), systemidentity.IdentityEmployeePurpose, map[string]any{"id": "employee", "email": "employee@example.invalid"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +94,11 @@ func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	if row["user_id"] != nil || restoreInt64(row["source_version"]) != 0 || strings.Contains(string(result), "employee@example.invalid") {
 		t.Fatal("restore created authority or exposed profile")
 	}
-	value, err := envelope.DecryptJSONObject(ctx, "new", restoreInt64(row["id"]), systemservice.IdentityEmployeePurpose, restoreJSONObject(row["snapshot"]))
+	value, err := envelope.DecryptJSONObject(ctx, "new", restoreInt64(row["id"]), systemidentity.IdentityEmployeePurpose, restoreJSONObject(row["snapshot"]))
 	if err != nil || value["id"] != "employee" {
 		t.Fatal("employee profile not rebound to restored tenant")
 	}
-	if _, err = envelope.DecryptJSONObject(ctx, "old", int64(1), systemservice.IdentityEmployeePurpose, restoreJSONObject(row["snapshot"])); err == nil {
+	if _, err = envelope.DecryptJSONObject(ctx, "old", int64(1), systemidentity.IdentityEmployeePurpose, restoreJSONObject(row["snapshot"])); err == nil {
 		t.Fatal("old tenant can decrypt restored employee")
 	}
 	if len(restoreJSONObject(rows[1]["snapshot"])) != 0 {

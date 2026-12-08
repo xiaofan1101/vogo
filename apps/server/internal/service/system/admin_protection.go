@@ -40,7 +40,7 @@ func builtinRoleIdsByCodeTx(ctx context.Context, tx gdb.TX, tenantId string, cod
 
 func intersectsInt64s(values, targets []int64) bool {
 	for _, value := range values {
-		if containsInt64(targets, value) {
+		if batchids.Contains(targets, value) {
 			return true
 		}
 	}

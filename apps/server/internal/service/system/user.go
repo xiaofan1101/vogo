@@ -350,7 +350,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		if err != nil {
 			return nil, err
 		}
-		isPlatformSuperAdmin := containsInt64(roleIds, superRoleId)
+		isPlatformSuperAdmin := batchids.Contains(roleIds, superRoleId)
 		isPermanentPlatformSuperAdmin := isPlatformSuperAdmin &&
 			isPermanentPlatformSuperAdminAccount(item.Status, item.ValidFrom, item.ValidUntil)
 		deptScopeIds, err := loadUserDeptScopeIds(ctx, tenantId, item.Id)
@@ -371,10 +371,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			DeptId:                   item.DeptId,
 			DeptName:                 item.DeptName,
 			PostIds:                  item.PostIds,
-			RoleIds:                  stringifyInt64Slice(roleIds),
+			RoleIds:                  batchids.Strings(roleIds),
 			IsPlatformSuperAdmin:     isPlatformSuperAdmin,
 			IsLastPlatformSuperAdmin: isPermanentPlatformSuperAdmin && permanentSuperCount == 1,
-			DeptScopeIds:             stringifyInt64Slice(deptScopeIds),
+			DeptScopeIds:             batchids.Strings(deptScopeIds),
 			ValidFrom:                item.ValidFrom,
 			ValidUntil:               item.ValidUntil,
 			LockedUntil:              item.LockedUntil,
@@ -751,10 +751,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			nextRoleIds := currentRoleIds
 			if req.RoleIds != nil {
 				nextRoleIds = req.RoleIds
-				accountAccessChanged = !sameInt64Set(currentRoleIds, nextRoleIds)
+				accountAccessChanged = !batchids.SameSet(currentRoleIds, nextRoleIds)
 			}
-			currentHasSuperRole := containsInt64(currentRoleIds, superRoleId)
-			nextHasSuperRole := containsInt64(nextRoleIds, superRoleId)
+			currentHasSuperRole := batchids.Contains(currentRoleIds, superRoleId)
+			nextHasSuperRole := batchids.Contains(nextRoleIds, superRoleId)
 			if err = ValidatePlatformSuperAdminMutationActor(
 				ctx, tenantId, userId, superRoleId, currentHasSuperRole || nextHasSuperRole,
 			); err != nil {
@@ -832,7 +832,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return inputerror.New(consts.CodeUserExists, "user.username_exists")
 			}
 			if err = ValidatePlatformSuperAdminMutationActor(
-				ctx, tenantId, userId, superRoleId, containsInt64(req.RoleIds, superRoleId),
+				ctx, tenantId, userId, superRoleId, batchids.Contains(req.RoleIds, superRoleId),
 			); err != nil {
 				return err
 			}
@@ -956,35 +956,6 @@ func sameOptionalGTime(left, right *gtime.Time) bool {
 		return left == nil && right == nil
 	}
 	return left.Time.Equal(right.Time)
-}
-
-func containsInt64(values []int64, target int64) bool {
-	if target == 0 {
-		return false
-	}
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
-}
-
-func sameInt64Set(left, right []int64) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	seen := make(map[int64]int, len(left))
-	for _, value := range left {
-		seen[value]++
-	}
-	for _, value := range right {
-		if seen[value] == 0 {
-			return false
-		}
-		seen[value]--
-	}
-	return true
 }
 
 func loadUserRoleIds(ctx context.Context, tenantId string, userId int64) ([]int64, error) {

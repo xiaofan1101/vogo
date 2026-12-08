@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"time"
 
+	"vogo/internal/inputerror"
 	"vogo/internal/utility/tenantslots"
 )
 
@@ -108,5 +109,5 @@ func (s *tenantPasswordSlots) acquire(ctx context.Context, tenantId string) (fun
 }
 
 func passwordSlotsBusyError() error {
-	return identityError("auth.too_many_requests")
+	return inputerror.Invalid("auth.too_many_requests")
 }

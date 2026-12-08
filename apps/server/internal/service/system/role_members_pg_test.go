@@ -3,12 +3,15 @@ package system
 import (
 	"context"
 	"fmt"
-	"github.com/gogf/gf/v2/os/gtime"
 	"strings"
 	"testing"
 	"time"
+
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/utility/batchids"
+
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -40,7 +43,7 @@ func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 		if roles, err = loadUserRoleIds(ctx, consts.DefaultTenantId, f.User); err != nil {
 			return err
 		}
-		if containsInt64(roles, f.Role) {
+		if batchids.Contains(roles, f.Role) {
 			t.Fatalf("removed member still holds the role: %v", roles)
 		}
 

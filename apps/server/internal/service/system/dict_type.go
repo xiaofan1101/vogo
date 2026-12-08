@@ -10,6 +10,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -249,6 +250,6 @@ func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) erro
 			WhereIn("id", ids).
 			Data(do.SysDictType{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, len(ids), "dict.not_found")
+		return dbmodel.RequireAffected(result, err, len(ids), "dict.not_found")
 	}))
 }

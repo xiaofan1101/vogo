@@ -25,6 +25,7 @@ import (
 	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
+	"vogo/internal/utility/tree"
 	"vogo/internal/utility/weburl"
 	"vogo/utility"
 )
@@ -844,7 +845,7 @@ func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
 
 // buildMenuTree 构建前端路由菜单树，顶级菜单作为根。
 func buildMenuTree(items []model.MenuItem) []model.MenuItem {
-	return buildTreeByParent(items,
+	return tree.BuildByParent(items,
 		func(item model.MenuItem) (int64, int64) { return item.Id, item.Pid },
 		func(item model.MenuItem) bool { return item.Pid == 0 },
 		func(item model.MenuItem, children []model.MenuItem) model.MenuItem {
@@ -855,7 +856,7 @@ func buildMenuTree(items []model.MenuItem) []model.MenuItem {
 
 // buildMenuListTree 构建菜单管理树，顶级菜单作为根。
 func buildMenuListTree(items []model.MenuListItem) []model.MenuListItem {
-	return buildTreeByParent(items,
+	return tree.BuildByParent(items,
 		func(item model.MenuListItem) (int64, int64) { return item.Id, item.Pid },
 		func(item model.MenuListItem) bool { return item.Pid == 0 },
 		func(item model.MenuListItem, children []model.MenuListItem) model.MenuListItem {

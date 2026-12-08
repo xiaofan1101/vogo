@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/gogf/gf/v2/frame/g"
 )
@@ -18,7 +19,7 @@ type verifyAttempt struct {
 // startVerifyAttempt 为一次核验计数；同一账号 5 分钟内输错满 currentPasswordAccountLimit 次（或同一 IP 每分钟超过
 // currentPasswordIPLimit 次）后拒绝，提示「验证尝试过于频繁」。
 func startVerifyAttempt(ctx context.Context, tenant, kind string, userId int64) (*verifyAttempt, error) {
-	entries := rateEntries(ctx, tenant, kind, StrconvIdentity(userId), currentPasswordIPLimit, currentPasswordAccountLimit)
+	entries := rateEntries(ctx, tenant, kind, strconv.FormatInt(userId, 10), currentPasswordIPLimit, currentPasswordAccountLimit)
 	if err := countAttempt(ctx, entries, "auth.verify_too_frequent"); err != nil {
 		return nil, err
 	}

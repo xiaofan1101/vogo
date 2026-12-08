@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -23,7 +24,7 @@ func employeeFields(ctx context.Context, row entity.AdminExternalIdentity, out *
 	}
 	data, err := envelope.DecryptJSONObject(ctx, bizctx.TenantID(ctx), row.Id, IdentityEmployeePurpose, row.Snapshot.Map())
 	if err != nil {
-		return identityError("identity.employee_decrypt_failed")
+		return inputerror.Invalid("identity.employee_decrypt_failed")
 	}
 	raw, err := json.Marshal(data)
 	if err != nil {

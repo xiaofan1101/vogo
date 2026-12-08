@@ -11,7 +11,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
 )
 
 const (
@@ -76,7 +75,7 @@ func (s *Service) cleanupTenantDiagnostics(ctx context.Context, tenantID string,
 	for _, configuration := range configurations {
 		environmentID := configuration.RuntimeEnvironmentId
 		cutoff := now.AddDate(0, 0, -diagnosticRetentionDays(configuration.Settings))
-		deleted, drained, err := systemservice.DeleteInBatchesWithinBudget(ctx, diagnosticCleanupBatchSize, diagnosticCleanupTimeBudget, func() (int64, error) {
+		deleted, drained, err := dbmodel.DeleteInBatchesWithinBudget(ctx, diagnosticCleanupBatchSize, diagnosticCleanupTimeBudget, func() (int64, error) {
 			return s.deleteExpiredDiagnosticBatch(ctx, tenantID, environmentID, cutoff)
 		})
 		if err != nil {

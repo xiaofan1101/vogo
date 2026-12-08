@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -11,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -27,7 +29,7 @@ func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("identity.org_mapping_requires_full_scope")
+		return inputerror.Invalid("identity.org_mapping_requires_full_scope")
 	}
 	return nil
 }
@@ -58,16 +60,16 @@ func validateOrganizationTx(ctx context.Context, tx gdb.TX, sourceID int64, cfg 
 	}
 	root, ok := byID[cfg.Organization.RootDeptID]
 	if !ok || root.Status != 1 {
-		return identityError("identity.target_root_unavailable")
+		return inputerror.Invalid("identity.target_root_unavailable")
 	}
 	if root.IdentitySourceId == sourceID {
-		return identityError("identity.secondary_maps_to_self")
+		return inputerror.Invalid("identity.secondary_maps_to_self")
 	}
 	prefix := fmt.Sprintf("%s%d/", root.TreePath, root.Id)
 	for _, id := range ids {
 		d, ok := byID[id]
 		if !ok || d.Status != 1 || d.IdentitySourceId != root.IdentitySourceId || (id != root.Id && !strings.HasPrefix(d.TreePath, prefix)) {
-			return identityError("identity.mapped_dept_outside_target")
+			return inputerror.Invalid("identity.mapped_dept_outside_target")
 		}
 	}
 	return nil
@@ -84,7 +86,7 @@ func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.Ad
 			return nil, err
 		}
 		if n > 0 {
-			return nil, identityError("identity.org_still_mapped")
+			return nil, inputerror.Invalid("identity.org_still_mapped")
 		}
 	}
 	configured := map[string]int64{}
@@ -155,7 +157,7 @@ func annotateOrganizationPlan(snap directory.Snapshot, cfg directory.Config, ite
 				item.Reasons = identityReasons("identity.reason_dept_unmapped")
 			} else {
 				item.Action = "update"
-				item.Reasons = identityReasons("identity.reason_dept_mapped", i18n.Params{"deptId": StrconvIdentity(mapped[item.ExternalId])})
+				item.Reasons = identityReasons("identity.reason_dept_mapped", i18n.Params{"deptId": strconv.FormatInt(mapped[item.ExternalId], 10)})
 			}
 		}
 		if item.ObjectType == "user" {

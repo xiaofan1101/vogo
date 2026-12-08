@@ -38,3 +38,14 @@ func RequireOne(result sql.Result, err error) error {
 func IsNoRows(err error) bool {
 	return errors.Is(err, sql.ErrNoRows)
 }
+
+// RequireAffected 更新的行数少于请求的记录数时，说明有记录已被删除，提示刷新而不是假装成功；key 是翻译表里的编码。
+func RequireAffected(result sql.Result, err error, want int, key string) error {
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(want) {
+		return inputerror.Invalid(key)
+	}
+	return nil
+}

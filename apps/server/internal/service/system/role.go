@@ -172,7 +172,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 		if err != nil {
 			return nil, err
 		}
-		result[i].DeptIds = stringifyInt64Slice(deptIds)
+		result[i].DeptIds = batchids.Strings(deptIds)
 	}
 	if err := audituser.Fill(ctx, tenantId, result, func(item *model.RoleItem) *model.AuditInfo {
 		return &item.AuditInfo

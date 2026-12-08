@@ -9,6 +9,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -26,7 +27,7 @@ func LockEmployeeDirectoryTx(ctx context.Context, tx gdb.TX) error {
 func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, row *entity.AdminExternalIdentity, u directory.User, orgMap map[string]int64) error {
 	tenant := source.TenantId
 	if row.Id > 0 && row.EmployeeId <= 0 {
-		return identityError("identity.employee_link_missing_sync")
+		return inputerror.Invalid("identity.employee_link_missing_sync")
 	}
 	validMap := map[string]int64{}
 	ids := []int64{}
@@ -42,7 +43,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 			return err
 		}
 		if len(depts) != len(batchids.UniqueInt64s(ids)) {
-			return identityError("identity.employee_dept_mapping_stale")
+			return inputerror.Invalid("identity.employee_dept_mapping_stale")
 		}
 		active := map[int64]bool{}
 		for _, d := range depts {
@@ -73,7 +74,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 			return err
 		}
 		if employee.Id == 0 {
-			return identityError("identity.employee_record_missing")
+			return inputerror.Invalid("identity.employee_record_missing")
 		}
 	}
 	payload, err := identityJSON(ctx, tenant, row.Id, IdentityEmployeePurpose, u)
@@ -156,7 +157,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExternalIdentity) error {
 	tenant := bizctx.TenantID(ctx)
 	if row.EmployeeId <= 0 {
-		return identityError("identity.employee_link_missing_status")
+		return inputerror.Invalid("identity.employee_link_missing_status")
 	}
 	if _, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: row.Id}).Data(do.AdminExternalIdentity{EmploymentStatus: "missing"}).Update(); err != nil {
 		return err
@@ -169,7 +170,7 @@ func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExter
 		return err
 	}
 	if employee.Id == 0 {
-		return identityError("identity.employee_record_missing_status")
+		return inputerror.Invalid("identity.employee_record_missing_status")
 	}
 	clear := employee.PrimaryIdentityId == row.Id
 	if employee.PrimaryMode == "manual" {

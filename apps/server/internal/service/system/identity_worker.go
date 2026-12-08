@@ -13,6 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
@@ -127,10 +128,10 @@ func (s *sIdentitySource) processIdentitySyncWithReader(ctx context.Context, sou
 			return err
 		}
 		if active != 1 {
-			return identityError("identity.sync_lease_expired")
+			return inputerror.Invalid("identity.sync_lease_expired")
 		}
 		if current.Version != run.SourceVersion {
-			readErr = identityError("identity.config_changed_preview")
+			readErr = inputerror.Invalid("identity.config_changed_preview")
 		}
 		if readErr != nil {
 			if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{LastError: "identity.run_read_failed"}).Update(); err != nil {

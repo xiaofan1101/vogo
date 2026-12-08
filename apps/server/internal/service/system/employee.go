@@ -24,7 +24,7 @@ func Employee() *sEmployee { return employeeService }
 
 func employeePermission(ctx context.Context, action string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
-		return identityError("employee.context_missing")
+		return inputerror.Invalid("employee.context_missing")
 	}
 	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:dept:" + action})
 	if err != nil {
@@ -44,7 +44,7 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("employee.reassign_requires_all")
+		return inputerror.Invalid("employee.reassign_requires_all")
 	}
 	return nil
 }
@@ -79,7 +79,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 		return nil, 0, false, err
 	}
 	if q.Unassigned && q.DeptId > 0 {
-		return nil, 0, false, identityError("employee.unassigned_with_dept")
+		return nil, 0, false, inputerror.Invalid("employee.unassigned_with_dept")
 	}
 	out := []model.EmployeeItem{}
 	total := 0
@@ -168,7 +168,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 
 func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) error {
 	if id <= 0 || version <= 0 || deptID < 0 {
-		return identityError("employee.params_invalid")
+		return inputerror.Invalid("employee.params_invalid")
 	}
 	var movedAccount int64
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
@@ -184,7 +184,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 			return err
 		}
 		if employee.Id == 0 || employee.Version != version {
-			return identityError("employee.record_changed")
+			return inputerror.Invalid("employee.record_changed")
 		}
 		if employee.PrimaryIdentityId == 0 {
 			// 本地人员的主部门就是账号的部门，也是数据权限的依据：两者一起改，账号旧会话失效。
@@ -193,7 +193,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return err
 			}
 			if account.IsEmpty() {
-				return identityError("employee.account_deleted")
+				return inputerror.Invalid("employee.account_deleted")
 			}
 			if account["dept_id"].Int64() != deptID {
 				if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenant, employee.UserId); err != nil {
@@ -216,7 +216,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return err
 			}
 			if count == 0 {
-				return identityError("employee.primary_dept_invalid")
+				return inputerror.Invalid("employee.primary_dept_invalid")
 			}
 		}
 		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
@@ -229,7 +229,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 
 func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVersion int64) error {
 	if from == to || from <= 0 || to <= 0 {
-		return identityError("employee.link_same_record")
+		return inputerror.Invalid("employee.link_same_record")
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		if err := requireEmployeeManager(ctx, tx); err != nil {
@@ -244,12 +244,12 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 			return err
 		}
 		if len(employees) != 2 {
-			return identityError("employee.link_unavailable")
+			return inputerror.Invalid("employee.link_unavailable")
 		}
 		var fromEmployee, toEmployee entity.AdminEmployee
 		for _, e := range employees {
 			if e.PrimaryIdentityId == 0 {
-				return identityError("employee.local_use_binding")
+				return inputerror.Invalid("employee.local_use_binding")
 			}
 			if e.Id == from {
 				fromEmployee = e
@@ -261,7 +261,7 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 				expected = toVersion
 			}
 			if e.Version != expected {
-				return identityError("employee.record_changed")
+				return inputerror.Invalid("employee.record_changed")
 			}
 		}
 		var identities []entity.AdminExternalIdentity
@@ -280,12 +280,12 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 				users[i.UserId] = true
 			}
 			if sources[i.SourceId] {
-				return identityError("employee.same_source_link")
+				return inputerror.Invalid("employee.same_source_link")
 			}
 			sources[i.SourceId] = true
 		}
 		if len(users) > 1 {
-			return identityError("employee.accounts_conflict")
+			return inputerror.Invalid("employee.accounts_conflict")
 		}
 		if _, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: from}).Data(do.AdminExternalIdentity{EmployeeId: to}).Update(); err != nil {
 			return err

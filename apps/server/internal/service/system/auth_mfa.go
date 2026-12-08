@@ -79,7 +79,7 @@ func startLoginMfa(ctx context.Context, user adminLoginAccount) (*model.LoginOut
 	if _, err := g.Redis().Do(ctx, "EVAL", loginMfaIssueScript, 1, loginMfaTicketKey(ticket),
 		user.TenantId, strconv.FormatInt(user.Id, 10), user.Username, int(LoginMfaTicketTTL/time.Second)); err != nil {
 		g.Log().Warningf(ctx, "保存二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-		return nil, identityError("auth.login_unavailable")
+		return nil, inputerror.Invalid("auth.login_unavailable")
 	}
 	return &model.LoginOutput{TenantID: user.TenantId, Username: user.Username, UserID: user.Id, MfaRequired: true, MfaTicket: ticket}, nil
 }
@@ -94,7 +94,7 @@ func claimLoginMfaTicket(ctx context.Context, ticket string) (loginMfaClaim, err
 	value, err := g.Redis().Do(ctx, "EVAL", loginMfaClaimScript, 1, key, LoginMfaMaxAttempts)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-		return loginMfaClaim{}, identityError("auth.login_unavailable")
+		return loginMfaClaim{}, inputerror.Invalid("auth.login_unavailable")
 	}
 	fields := value.Strings()
 	if value.IsNil() || len(fields) != 4 {
@@ -163,7 +163,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		deleted, err := g.Redis().Do(ctx, "DEL", claim.key)
 		if err != nil {
 			g.Log().Warningf(ctx, "作废二次验证票据失败 error=%s", safelog.DiagnosticError(err))
-			return identityError("auth.login_unavailable")
+			return inputerror.Invalid("auth.login_unavailable")
 		}
 		if deleted.Int() != 1 {
 			return loginMfaTicketInvalidError()

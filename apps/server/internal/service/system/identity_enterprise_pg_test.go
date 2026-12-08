@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/testutil/bizfixture"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -102,7 +103,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if !reflect.DeepEqual(before.Map(), after.Map()) || beforeSession != afterSession || !sameInt64Set(beforeRoles, afterRoles) {
+				if !reflect.DeepEqual(before.Map(), after.Map()) || beforeSession != afterSession || !batchids.SameSet(beforeRoles, afterRoles) {
 					return fmt.Errorf("HR import changed existing account/profile/session/roles")
 				}
 				count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, IdentitySourceId: source.Id}).Count()

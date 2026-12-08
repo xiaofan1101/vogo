@@ -117,7 +117,7 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 	if err != nil {
 		return false, err
 	}
-	if containsInt64(current, c.roleId) == c.add {
+	if batchids.Contains(current, c.roleId) == c.add {
 		if c.add {
 			return false, nil
 		}
@@ -174,8 +174,8 @@ func ensureRoleNoLongerEffectiveTx(ctx context.Context, tx gdb.TX, tenantId stri
 
 // validateSuperAdmin 只有平台超级管理员能改动超级管理员的角色，且必须保留一个永久有效的超级管理员。
 func (c roleMemberChange) validateSuperAdmin(ctx context.Context, userId int64, state userProtectionState, current, next []int64) error {
-	currentHasSuper := containsInt64(current, c.superRoleId)
-	nextHasSuper := containsInt64(next, c.superRoleId)
+	currentHasSuper := batchids.Contains(current, c.superRoleId)
+	nextHasSuper := batchids.Contains(next, c.superRoleId)
 	if err := ValidatePlatformSuperAdminMutationActor(ctx, c.tenantId, c.actor, c.superRoleId, currentHasSuper || nextHasSuper); err != nil {
 		return err
 	}

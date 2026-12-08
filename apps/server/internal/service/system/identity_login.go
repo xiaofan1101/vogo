@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -273,7 +274,7 @@ func identityPasswordLoginGate(ctx context.Context, sourceId int64, username str
 // 失败锁定按条目的登录名统计（凭据错误也记在这个名字上，见 identityFailureRecordName）。
 func identityEntryLoginGate(ctx context.Context, sourceId int64, typed string, entry directory.User) error {
 	if entry.ID != "" {
-		if err := loginRate(ctx, bizctx.TenantID(ctx), "identity-entry", accountAtClientIP(ctx, StrconvIdentity(sourceId)+"#"+entry.ID), 0, identityLoginAccountLimit); err != nil {
+		if err := loginRate(ctx, bizctx.TenantID(ctx), "identity-entry", accountAtClientIP(ctx, strconv.FormatInt(sourceId, 10)+"#"+entry.ID), 0, identityLoginAccountLimit); err != nil {
 			return err
 		}
 	}
@@ -421,20 +422,20 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		if row.Id == 0 {
-			return identityError("identity.record_not_found")
+			return inputerror.Invalid("identity.record_not_found")
 		}
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
 			return err
 		}
 		if (directory.Config{Kind: source.Kind}).DataOnly() {
-			return identityError("identity.hr_source_cannot_bind")
+			return inputerror.Invalid("identity.hr_source_cannot_bind")
 		}
 		if source.Status != 1 {
-			return identityError("identity.source_disabled")
+			return inputerror.Invalid("identity.source_disabled")
 		}
 		if row.UserId > 0 && row.UserId != userID {
-			return identityError("identity.already_linked")
+			return inputerror.Invalid("identity.already_linked")
 		}
 		if row.EmployeeId > 0 {
 			n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: row.EmployeeId}).WhereNotNull("user_id").WhereNot("user_id", userID).Count()
@@ -442,7 +443,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 				return err
 			}
 			if n > 0 {
-				return identityError("identity.employee_has_account")
+				return inputerror.Invalid("identity.employee_has_account")
 			}
 		}
 		var user entity.AdminUser
@@ -450,7 +451,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		if user.Id == 0 || user.IdentitySourceId != 0 && user.IdentitySourceId != row.SourceId {
-			return identityError("identity.account_unavailable")
+			return inputerror.Invalid("identity.account_unavailable")
 		}
 		if err := checkUserDataScopeAccess(ctx, userID); err != nil {
 			return err
@@ -468,7 +469,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		if protected > 0 {
-			return identityError("identity.builtin_admin_local_only")
+			return inputerror.Invalid("identity.builtin_admin_local_only")
 		}
 		if err := bindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
 			return err
@@ -493,14 +494,14 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 			return err
 		}
 		if row.Id == 0 {
-			return identityError("identity.record_not_found")
+			return inputerror.Invalid("identity.record_not_found")
 		}
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
 			return err
 		}
 		if (directory.Config{Kind: source.Kind}).DataOnly() {
-			return identityError("identity.hr_source_no_login")
+			return inputerror.Invalid("identity.hr_source_no_login")
 		}
 		// 和绑定一样，只能撤销自己可以管理的账号的绑定：账号在数据范围内，且权限不超出操作人。
 		// 加锁顺序与绑定一致：身份记录、身份源、平台超级管理员角色。
@@ -614,7 +615,7 @@ func localLoginRate(ctx context.Context, tenant, username string) error {
 }
 
 func identityLoginRate(ctx context.Context, source int64, username string) error {
-	return loginRate(ctx, bizctx.TenantID(ctx), "identity", accountAtClientIP(ctx, StrconvIdentity(source)+":"+username), identityLoginIPLimit, identityLoginAccountLimit)
+	return loginRate(ctx, bizctx.TenantID(ctx), "identity", accountAtClientIP(ctx, strconv.FormatInt(source, 10)+":"+username), identityLoginIPLimit, identityLoginAccountLimit)
 }
 
 // accountAtClientIP 匿名登录的账号计数按“账号 + IP”分开：同一 IP 对同一账号的尝试受限，其他 IP 上的账号主人不受影响，
@@ -663,10 +664,10 @@ func countAttempt(ctx context.Context, entries []rateEntry, tooFrequentKey strin
 	for _, entry := range entries {
 		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, entry.redisKey(), entry.ttl)
 		if err != nil {
-			return identityError("auth.login_unavailable")
+			return inputerror.Invalid("auth.login_unavailable")
 		}
 		if value.Int() > entry.limit {
-			return identityError(tooFrequentKey)
+			return inputerror.Invalid(tooFrequentKey)
 		}
 	}
 	return nil

@@ -12,7 +12,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -169,7 +168,7 @@ func (s *Service) cleanupTenantJobData(
 		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.ExecutionDays), config.BatchSize}},
 	}
 	for _, category := range categories {
-		deleted, drained, err := systemservice.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
+		deleted, drained, err := dbmodel.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
 			return s.deleteExpiredBatch(ctx, tenantID, category.sql, category.args...)
 		})
 		if err != nil {

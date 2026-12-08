@@ -8,6 +8,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/utility"
@@ -21,7 +22,7 @@ func CreateLocalEmployeeTx(ctx context.Context, tx gdb.TX, tenant string, userID
 		return err
 	}
 	if account.IsEmpty() {
-		return identityError("employee.account_not_found")
+		return inputerror.Invalid("employee.account_not_found")
 	}
 	deptID := account["dept_id"].Int64()
 	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
@@ -59,7 +60,7 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 		return err
 	}
 	if dept.Id == 0 || dept.Status != 1 || dept.IdentitySourceId != 0 {
-		return identityError("employee.local_dept_required")
+		return inputerror.Invalid("employee.local_dept_required")
 	}
 	return nil
 }
@@ -105,10 +106,10 @@ func bindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 		return err
 	}
 	if target.Id == 0 || target.PrimaryIdentityId == 0 {
-		return identityError("employee.directory_link_invalid")
+		return inputerror.Invalid("employee.directory_link_invalid")
 	}
 	if target.UserId > 0 && target.UserId != userID {
-		return identityError("employee.linked_other_account")
+		return inputerror.Invalid("employee.linked_other_account")
 	}
 	if target.UserId == userID {
 		return nil
@@ -122,10 +123,10 @@ func bindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 			return err
 		}
 		if local.Id == 0 {
-			return identityError("employee.account_missing_person")
+			return inputerror.Invalid("employee.account_missing_person")
 		}
 		if local.PrimaryIdentityId > 0 {
-			return identityError("employee.account_linked_other")
+			return inputerror.Invalid("employee.account_linked_other")
 		}
 		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: local.Id, Version: local.Version}).Data(do.AdminEmployee{UserId: gdb.Raw("NULL"), MergedIntoId: target.Id, Version: local.Version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 			return err
@@ -148,7 +149,7 @@ func ValidateEmployeeAccountRestoreTx(ctx context.Context, tx gdb.TX, userID int
 		return err
 	}
 	if dept.IsEmpty() {
-		return identityError("employee.dept_unavailable")
+		return inputerror.Invalid("employee.dept_unavailable")
 	}
 	return nil
 }

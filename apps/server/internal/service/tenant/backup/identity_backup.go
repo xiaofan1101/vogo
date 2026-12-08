@@ -3,9 +3,9 @@ package backup
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"vogo/internal/security/directory"
-	systemservice "vogo/internal/service/system"
 )
 
 // identityRestoreSyncRunMessage 是恢复后同步记录的错误说明（编码，同步记录列表按查看人的语言渲染）。
@@ -79,7 +79,7 @@ func (r *tenantRestoreRewriter) rewriteIdentityOrganization(table string, row ma
 		if !ok {
 			return fmt.Errorf("organization mapping references missing department")
 		}
-		m[key] = systemservice.StrconvIdentity(restoreInt64(next))
+		m[key] = strconv.FormatInt(restoreInt64(next), 10)
 		return nil
 	}
 	if err := rewrite(org, "rootDeptId"); err != nil {

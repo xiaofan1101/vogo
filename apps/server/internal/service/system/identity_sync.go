@@ -15,12 +15,14 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/i18n"
+	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -41,7 +43,7 @@ func (s *sIdentitySource) Preview(ctx context.Context, id int64) (int64, error) 
 }
 func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, mode string) (int64, error) {
 	if (directory.Config{Kind: source.Kind}).LoginOnly() {
-		return 0, identityError("identity.login_only_no_sync")
+		return 0, inputerror.Invalid("identity.login_only_no_sync")
 	}
 	q := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: source.TenantId, SourceId: source.Id}).WhereIn("status", []string{"queued", "running"})
 	count, err := q.Count()
@@ -49,7 +51,7 @@ func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminId
 		return 0, err
 	}
 	if count > 0 {
-		return 0, identityError("identity.sync_running")
+		return 0, inputerror.Invalid("identity.sync_running")
 	}
 	id := utility.GenID()
 	err = dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: id, TenantId: source.TenantId, SourceId: source.Id, SourceVersion: source.Version, Mode: mode, Status: "queued", ActorId: bizctx.UserID(ctx)}).Insert())
@@ -222,14 +224,14 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 		return err
 	}
 	if run.Id == 0 {
-		return identityError("identity.preview_not_found")
+		return inputerror.Invalid("identity.preview_not_found")
 	}
 	source, err := sourceTx(ctx, tx, run.SourceId, true)
 	if err != nil {
 		return err
 	}
 	if source.Status != 1 || source.Version != run.SourceVersion {
-		return identityError("identity.preview_requires_enabled")
+		return inputerror.Invalid("identity.preview_requires_enabled")
 	}
 	if scheduled {
 		count, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: source.Id, SourceVersion: source.Version, Status: "applied"}).Count()
@@ -237,11 +239,11 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 			return err
 		}
 		if count == 0 {
-			return identityError("identity.preview_confirm_required")
+			return inputerror.Invalid("identity.preview_confirm_required")
 		}
 	}
 	if run.CreatedAt == nil || time.Since(run.CreatedAt.Time) > 10*time.Minute {
-		return identityError("identity.preview_expired")
+		return inputerror.Invalid("identity.preview_expired")
 	}
 	// 之后生成的预览已经应用时，这份预览读到的是更早的目录，应用会覆盖较新的结果。
 	newer, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: source.Id, Status: "applied"}).
@@ -250,7 +252,7 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 		return err
 	}
 	if newer > 0 {
-		return identityError("identity.preview_superseded")
+		return inputerror.Invalid("identity.preview_superseded")
 	}
 	cfg, err := sourceConfig(ctx, source)
 	if err != nil {
@@ -266,7 +268,7 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 	}
 	_, revoked, active := buildIdentityPlan(snap, users, orgs, cfg)
 	if scheduled && (len(snap.Users) == 0 || active > 0 && revoked*100 > active*source.MaxRevokePercent) {
-		return identityError("identity.revoke_threshold_exceeded")
+		return inputerror.Invalid("identity.revoke_threshold_exceeded")
 	}
 	var orgMap map[string]int64
 	if cfg.Organization.Mapped() {
@@ -333,7 +335,7 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 		return nil, err
 	}
 	if rootCount != 1 {
-		return nil, identityError("identity.root_dept_deleted")
+		return nil, inputerror.Invalid("identity.root_dept_deleted")
 	}
 	if err := dbmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: source.RootDeptId, IdentitySourceId: source.Id}).Data(do.AdminDept{Name: source.Name, UpdatedBy: actor}).Update()); err != nil {
 		return nil, err
@@ -553,7 +555,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: old.UserId, IdentitySourceId: source.Id}).Data(profile).Update()); err != nil {
 			return 0, err
 		}
-		if dept != account.DeptId || !sameInt64Set(previousRoles, nextRoles) {
+		if dept != account.DeptId || !batchids.SameSet(previousRoles, nextRoles) {
 			if err = BumpAdminSessionVersionTx(ctx, tx, tenant, old.UserId); err != nil {
 				return 0, err
 			}

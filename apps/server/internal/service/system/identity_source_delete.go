@@ -7,6 +7,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 )
@@ -33,7 +34,7 @@ func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
 			return err
 		}
 		if source.Status == 1 {
-			return identityError("identity.disable_before_delete")
+			return inputerror.Invalid("identity.disable_before_delete")
 		}
 		for _, ref := range identitySourceSyncedData {
 			// 回收站里的账号和部门同样属于该身份源，一并计入。
@@ -42,7 +43,7 @@ func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
 				return err
 			}
 			if count > 0 {
-				return identityError("identity.used_source_cannot_delete")
+				return inputerror.Invalid("identity.used_source_cannot_delete")
 			}
 		}
 		return deleteIdentitySourceTx(ctx, tx, tenant, id)

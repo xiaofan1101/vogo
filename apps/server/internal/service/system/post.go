@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -167,6 +168,6 @@ func (s *sPost) SetStatus(ctx context.Context, ids []int64, status int) error {
 			WhereIn("id", ids).
 			Data(do.AdminPost{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, len(ids), "post.some_not_found")
+		return dbmodel.RequireAffected(result, err, len(ids), "post.some_not_found")
 	})
 }

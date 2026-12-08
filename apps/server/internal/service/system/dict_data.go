@@ -9,6 +9,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
@@ -156,7 +157,7 @@ func editDictDataTx(ctx context.Context, tx gdb.TX, req *model.DictDataEditInput
 				UpdatedBy: bizctx.UserID(ctx),
 			}).
 			Update()
-		return requireAllRowsAffected(result, err, 1, "dict.item_not_found")
+		return dbmodel.RequireAffected(result, err, 1, "dict.item_not_found")
 	}
 
 	_, err := dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{
@@ -228,6 +229,6 @@ func (s *sDictData) SetStatus(ctx context.Context, ids []int64, status int) erro
 			WhereIn("id", ids).
 			Data(do.SysDictData{Status: status, UpdatedBy: bizctx.UserID(ctx)}).
 			Update()
-		return requireAllRowsAffected(result, err, len(ids), "dict.item_not_found")
+		return dbmodel.RequireAffected(result, err, len(ids), "dict.item_not_found")
 	}))
 }

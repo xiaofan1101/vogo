@@ -466,7 +466,7 @@ func visibleOnlineItems(ctx context.Context, tenantId string, items []model.Onli
 func filterOnlineItems(items []model.OnlineItem, visibleUserIds []int64, showUsername, showRealName bool) []model.OnlineItem {
 	result := make([]model.OnlineItem, 0, len(items))
 	for _, item := range items {
-		if !containsInt64(visibleUserIds, item.UserId) {
+		if !batchids.Contains(visibleUserIds, item.UserId) {
 			continue
 		}
 		if !showUsername {

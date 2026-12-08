@@ -19,6 +19,7 @@ import (
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
+	"vogo/internal/utility/tree"
 	"vogo/utility"
 )
 
@@ -196,7 +197,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			}
 		}
 		if req.Id > 0 && req.Id == req.Pid {
-			return identityError("dept.move_into_self")
+			return inputerror.Invalid("dept.move_into_self")
 		}
 		// 上级没变时只是修改部门信息，不需要上级部门的数据权限。
 		moved := true
@@ -238,7 +239,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				return err
 			}
 			if req.Id > 0 && strings.Contains(parent.TreePath, fmt.Sprintf("/%d/", req.Id)) {
-				return identityError("dept.move_into_self")
+				return inputerror.Invalid("dept.move_into_self")
 			}
 			level = parent.Level + 1
 			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
@@ -376,7 +377,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if count > 0 {
-				return identityError("dept.has_local_people")
+				return inputerror.Invalid("dept.has_local_people")
 			}
 			for _, table := range []string{"admin_identity_org_unit", "admin_employee_department"} {
 				n, err := tx.Model(table).Where("tenant_id", tenantID).Where("dept_id", id).Where("status", "active").Count()
@@ -384,7 +385,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 					return err
 				}
 				if n > 0 {
-					return identityError("dept.has_source_links")
+					return inputerror.Invalid("dept.has_source_links")
 				}
 			}
 			batchID := utility.GenID()
@@ -435,7 +436,7 @@ func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 			return err
 		}
 		if n != int64(len(ids)) {
-			return identityError("dept.some_not_found")
+			return inputerror.Invalid("dept.some_not_found")
 		}
 		return nil
 	})
@@ -447,7 +448,7 @@ func buildVisibleDeptTree(items []model.DeptItem) []model.DeptItem {
 	for _, item := range items {
 		visible[item.Id] = true
 	}
-	return buildTreeByParent(items,
+	return tree.BuildByParent(items,
 		func(item model.DeptItem) (int64, int64) { return item.Id, item.Pid },
 		func(item model.DeptItem) bool { return item.Pid == 0 || !visible[item.Pid] },
 		func(item model.DeptItem, children []model.DeptItem) model.DeptItem {
@@ -466,10 +467,10 @@ func ensureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64)
 		return err
 	}
 	if row.Id == 0 {
-		return identityError("dept.not_found")
+		return inputerror.Invalid("dept.not_found")
 	}
 	if row.IdentitySourceId != 0 {
-		return identityError("dept.synced_from_identity_source")
+		return inputerror.Invalid("dept.synced_from_identity_source")
 	}
 	return nil
 }

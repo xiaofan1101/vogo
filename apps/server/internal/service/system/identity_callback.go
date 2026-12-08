@@ -12,6 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/requestorigin"
 	"vogo/internal/tenancy"
@@ -26,7 +27,7 @@ import (
 // 平台租户既没有登记域名、也没有配置前端 Origin 时，所有回调地址都被拒绝。
 // errIdentityCallbackRejected 是回调地址不属于租户时的配置错误；保存身份源时原样返回给管理员，
 // 登录入口改为 identityCallbackUntrustedKey，见 identitySourceCallbacksTrusted。
-var errIdentityCallbackRejected = identityError("identity.callback_untrusted")
+var errIdentityCallbackRejected = inputerror.Invalid("identity.callback_untrusted")
 
 // identityCallbackUntrustedKey 是登录入口（发起登录、SAML 跳转、兑换登录结果）在回调地址失效时给登录用户的提示编码：
 // 登录用户无法修正配置，也不需要知道回调归属的判断规则。具体原因写入服务端日志。
@@ -87,7 +88,7 @@ func identitySourceCallbacksTrusted(ctx context.Context, tenant string, sourceID
 	})
 	if errors.Is(err, errIdentityCallbackRejected) {
 		g.Log().Warningf(ctx, "企业登录已拒绝：身份源的回调地址已不属于租户登记的域名或部署配置的前端地址 tenant=%s source=%d", tenant, sourceID)
-		return identityError(identityCallbackUntrustedKey)
+		return inputerror.Invalid(identityCallbackUntrustedKey)
 	}
 	return err
 }

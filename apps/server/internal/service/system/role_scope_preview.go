@@ -71,7 +71,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		}
 		output.CurrentScope, output.CurrentDeptIds = current.Scope, []string{}
 		if deptVisible && fields.CanView("system:user", "deptScopeIds") {
-			output.CurrentDeptIds = stringifyInt64Slice(visibleDeptIds(operator, current.DeptTreeIds))
+			output.CurrentDeptIds = batchids.Strings(visibleDeptIds(operator, current.DeptTreeIds))
 		}
 		ids := []int64{}
 		if input.DataScope == DataScopeDept && deptVisible && user.DeptId > 0 {
@@ -90,7 +90,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			}
 			ids = append(ids, extra...)
 		}
-		output.ProposedDeptIds = stringifyInt64Slice(visibleDeptIds(operator, batchids.UniqueInt64s(ids)))
+		output.ProposedDeptIds = batchids.Strings(visibleDeptIds(operator, batchids.UniqueInt64s(ids)))
 		return nil
 	})
 	return output, err

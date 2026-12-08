@@ -43,13 +43,9 @@ func init() {
 	envelope.RegisterField(envelope.Field{Table: "shared.admin_identity_sync_run", Column: "snapshot", JSON: true})
 }
 
-// identityError 创建身份源相关的参数报错；key 是翻译表里的编码。
-func identityError(key string) error {
-	return inputerror.Invalid(key)
-}
 func identityPermission(ctx context.Context, code string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
-		return identityError("identity.manage_forbidden")
+		return inputerror.Invalid("identity.manage_forbidden")
 	}
 	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
 	if err != nil {
@@ -75,18 +71,18 @@ func sourceTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.Admin
 	}
 	err := identityOptional(q.Fields("id,tenant_id,name,kind,status,version,settings,auto_create,sync_interval,stale_seconds,max_revoke_percent,root_dept_id,last_sync_at,last_error,next_sync_at").Scan(&s))
 	if err == nil && s.Id == 0 {
-		err = identityError("identity.source_not_found")
+		err = inputerror.Invalid("identity.source_not_found")
 	}
 	return s, err
 }
 func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.Config, error) {
 	var cfg directory.Config
 	if s.Settings == nil {
-		return cfg, identityError("identity.config_missing")
+		return cfg, inputerror.Invalid("identity.config_missing")
 	}
 	raw, err := envelope.DecryptJSONObject(ctx, s.TenantId, s.Id, IdentityConfigPurpose, s.Settings.Map())
 	if err != nil {
-		return cfg, identityError("identity.config_decrypt_failed")
+		return cfg, inputerror.Invalid("identity.config_decrypt_failed")
 	}
 	bytes, err := json.Marshal(raw)
 	if err == nil {
@@ -120,13 +116,13 @@ func inheritIdentitySecrets(kind string, old, next directory.Config) (directory.
 	authorityChanged := identitySecretAuthorityChanged(old, next)
 	if next.Secret == "" && !(next.Federation != nil && next.Federation.TokenAuthMethod == "none" && kind != "saml") && old.Secret != "" {
 		if authorityChanged {
-			return next, identityError("identity.secret_reentry_required")
+			return next, inputerror.Invalid("identity.secret_reentry_required")
 		}
 		next.Secret = old.Secret
 	}
 	if next.DirectorySecret == "" && old.DirectorySecret != "" {
 		if authorityChanged {
-			return next, identityError("identity.directory_secret_reentry_required")
+			return next, inputerror.Invalid("identity.directory_secret_reentry_required")
 		}
 		next.DirectorySecret = old.DirectorySecret
 	}
@@ -157,7 +153,7 @@ func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenan
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("identity.mapping_requires_full_scope")
+		return inputerror.Invalid("identity.mapping_requires_full_scope")
 	}
 	return ensureRolesGrantableTx(ctx, tx, tenant, roles)
 }
@@ -174,7 +170,7 @@ func ensureMappedSourceSaveScopeTx(ctx context.Context, tx gdb.TX, mappings []mo
 		return err
 	}
 	if scope.Scope != DataScopeAll {
-		return identityError("identity.enabled_mapping_requires_full_scope")
+		return inputerror.Invalid("identity.enabled_mapping_requires_full_scope")
 	}
 	return nil
 }
@@ -222,11 +218,11 @@ func addedIdentityMappingRolesTx(ctx context.Context, tx gdb.TX, sourceId int64,
 	}
 	existing := make(map[string]bool, len(previous))
 	for _, mapping := range previous {
-		existing[mapping.ExternalGroup+":"+StrconvIdentity(mapping.RoleId)] = true
+		existing[mapping.ExternalGroup+":"+strconv.FormatInt(mapping.RoleId, 10)] = true
 	}
 	added := []int64{}
 	for _, mapping := range mappings {
-		if !existing[mapping.ExternalGroup+":"+StrconvIdentity(mapping.RoleId)] {
+		if !existing[mapping.ExternalGroup+":"+strconv.FormatInt(mapping.RoleId, 10)] {
 			added = append(added, mapping.RoleId)
 		}
 	}
@@ -335,13 +331,13 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		return 0, err
 	}
 	if strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 64 || len(in.Mappings) > 2000 {
-		return 0, identityError("identity.name_or_mappings_invalid")
+		return 0, inputerror.Invalid("identity.name_or_mappings_invalid")
 	}
 	if in.Status != 1 && in.Status != 2 {
-		return 0, identityError("identity.source_status_invalid")
+		return 0, inputerror.Invalid("identity.source_status_invalid")
 	}
 	if in.SyncInterval < 300 || in.SyncInterval > 86400 || in.StaleSeconds < 60 || in.StaleSeconds > 3600 || in.MaxRevokePercent < 0 || in.MaxRevokePercent > 100 {
-		return 0, identityError("identity.sync_settings_invalid")
+		return 0, inputerror.Invalid("identity.sync_settings_invalid")
 	}
 	tenant := bizctx.TenantID(ctx)
 	id := in.Id
@@ -359,7 +355,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return err
 			}
 			if previous.Version != in.Version || previous.Kind != in.Kind {
-				return identityError("identity.kind_change_conflict")
+				return inputerror.Invalid("identity.kind_change_conflict")
 			}
 			old, err := sourceConfig(ctx, previous)
 			if err != nil {
@@ -386,7 +382,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 					return err
 				}
 				if n > 0 && authorityChanged {
-					return identityError("identity.bound_change_requires_new_source")
+					return inputerror.Invalid("identity.bound_change_requires_new_source")
 				}
 				// IdP 证书是 SAML 断言的信任根：换成自己的证书就能伪造任意已绑定账号的登录。
 				// 证书到期轮换是正常运维，已有绑定时只允许内置管理员更换。
@@ -413,7 +409,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			return err
 		}
 		if in.Kind == "saml" && in.Config.AppID == "" {
-			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + StrconvIdentity(id)
+			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + strconv.FormatInt(id, 10)
 		}
 		// 目录包的配置校验返回按编码创建的报错，原样返回，按请求语言渲染。
 		if err := directory.PrepareSAML(&in.Config); err != nil {
@@ -429,17 +425,17 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			}
 		}
 		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {
-			return identityError("identity.auto_create_requires_scope")
+			return inputerror.Invalid("identity.auto_create_requires_scope")
 		}
 		if in.Config.DataOnly() && (in.AutoCreate || len(in.Mappings) > 0 || len(in.Config.AllowedGroups) > 0) {
-			return identityError("identity.hr_source_no_accounts")
+			return inputerror.Invalid("identity.hr_source_no_accounts")
 		}
 		roles := []int64{}
 		seen := map[string]bool{}
 		for _, mapping := range in.Mappings {
-			key := mapping.ExternalGroup + ":" + StrconvIdentity(mapping.RoleId)
+			key := mapping.ExternalGroup + ":" + strconv.FormatInt(mapping.RoleId, 10)
 			if mapping.ExternalGroup == "" || mapping.RoleId <= 0 || seen[key] {
-				return identityError("identity.role_mappings_invalid")
+				return inputerror.Invalid("identity.role_mappings_invalid")
 			}
 			seen[key] = true
 			roles = append(roles, mapping.RoleId)
@@ -458,7 +454,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				return err
 			}
 			if protected > 0 {
-				return identityError("identity.builtin_admin_role_forbidden")
+				return inputerror.Invalid("identity.builtin_admin_role_forbidden")
 			}
 		}
 		if err := ensureMappedSourceSaveScopeTx(ctx, tx, in.Mappings, in.Status); err != nil {
@@ -531,7 +527,7 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 		return err
 	}
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
-		return identityError("identity.source_status_invalid")
+		return inputerror.Invalid("identity.source_status_invalid")
 	}
 	tenant := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -540,7 +536,7 @@ func (s *sIdentitySource) SetStatus(ctx context.Context, id, version int64, stat
 			return err
 		}
 		if source.Version != version {
-			return identityError("identity.source_changed")
+			return inputerror.Invalid("identity.source_changed")
 		}
 		if source.Status == status {
 			return nil
@@ -637,8 +633,6 @@ func ValidateAdminIdentityTx(ctx context.Context, tx gdb.TX, tenant string, user
 	return nil
 }
 
-func StrconvIdentity(id int64) string { return strconv.FormatInt(id, 10) }
-
 // Directory credentials are managed at their source; ordinary password endpoints cannot create a fallback.
 func ensureLocalCredentialTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
 	var row entity.AdminUser
@@ -646,7 +640,7 @@ func ensureLocalCredentialTx(ctx context.Context, tx gdb.TX, tenant string, id i
 		return err
 	}
 	if row.Id == 0 || row.IdentitySourceId != 0 || !row.LocalLoginEnabled {
-		return identityError("identity.password_managed_by_source")
+		return inputerror.Invalid("identity.password_managed_by_source")
 	}
 	return nil
 }
@@ -658,7 +652,7 @@ func ensureDirectoryProfileTx(ctx context.Context, tx gdb.TX, tenant string, use
 		return err
 	}
 	if row.IdentitySourceId != 0 && (row.RealName != name || row.Email != email || row.Phone != phone || dept != nil && row.DeptId != *dept) {
-		return identityError("identity.profile_managed_by_source")
+		return inputerror.Invalid("identity.profile_managed_by_source")
 	}
 	return nil
 }
@@ -680,7 +674,7 @@ func ensureDirectoryRolesTx(ctx context.Context, tx gdb.TX, tenant string, userI
 		return err
 	}
 	if count > 0 {
-		return identityError("identity.enterprise_admin_role_forbidden")
+		return inputerror.Invalid("identity.enterprise_admin_role_forbidden")
 	}
 	return nil
 }

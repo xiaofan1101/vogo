@@ -1,0 +1,154 @@
+# Server 目录结构设计（2026-12-08 定稿）
+
+本文对照 GoFrame 官方模板、HotGo 和几个知名 Go 项目，评估 `apps/server` 当前的目录结构，给出目标结构和分阶段的迁移步骤。
+文中的方案、名字和分阶段是本文拟的，用户 2026-12-08 确认按建议执行，决定见第八节。
+
+## 一、参照对象
+
+| 项目 | 和本项目的关系 | 它怎么组织 |
+| --- | --- | --- |
+| GoFrame 官方模板（`gf init`，仓库技能 `框架设计/工程开发设计/工程目录设计.md`） | 本项目用的框架，`gf gen dao`、`gf gen ctrl`、`gf pack` 都按它的目录工作 | 根目录 `api`、`hack`、`internal`、`manifest`、`resource`、`utility`、`main.go`；`internal` 下 `cmd`、`consts`、`controller`、`dao`、`model/{do,entity}`、`service/<模块>`、`packed`。路由在 `cmd` 里注册 |
+| HotGo（`bufanyun/hotgo/server`） | 同样基于 GoFrame 的后台系统 | 在官方模板上加了：`internal/router`（`admin.go`、`api.go`、`home.go`、`websocket.go`，路由从 `cmd` 拆出）、`internal/global`（启动初始化）、`internal/crons`、`internal/queues`、`internal/library`（缓存、验证码、令牌、存储、支付等项目公共能力，20 个包）、`internal/model/input/<区域>in`（按区域拆输入模型）；`utility` 只放通用工具 |
+| Go 官方《Organizing a Go module》 | 通用约定 | 服务端项目的业务代码放 `internal`，命令放 `cmd`；包名短而有意义，避免 `util`、`common` 这类空泛名字 |
+| Kratos 模板、Gitea、Grafana | 规模更大的 Go 服务端项目 | 共同点：路由注册单独成层（Gitea `routers/`、Grafana `pkg/api`），启动编排单独成层（Kratos `internal/server`），通用基础能力集中放（Gitea `modules/`、Grafana `pkg/infra`），业务按领域分包（Gitea `services/<领域>`、Grafana `pkg/services/<领域>`） |
+
+不照搬的部分：
+
+- **GoFrame 旧版的 `logic` + `service` 接口两层**（HotGo 在用）：项目规则已经禁止 `internal/logic`，`service/<模块>` 直接实现，和 GoFrame 当前文档一致。
+- **Kratos 的 `biz`/`data`/`server` 分层**：和 GoFrame 的生成工具不兼容。
+- **`pkg/` 目录**：`internal` 已经限制了可见性，再套一层 `pkg` 没有意义。
+
+## 二、现状（2026-12-08，提交 `43a9b620a`）
+
+```text
+apps/server/
+├── main.go
+├── main                 ← 本机编译出的 73 MB 二进制（已忽略，不进 git）
+├── api/{admin,api}/     接口定义，96 个文件
+├── hack/                开发工具：cli（自研代码生成）、contract、permission-regression、两个 go 程序、python 脚本，另有 10 个本机空目录
+├── internal/
+│   ├── cmd/             8 个文件；cmd.go 932 行，其中 Main 命令一个函数约 800 行：启动检查 + 全部路由注册 + 启动 14 个后台任务
+│   ├── controller/{admin,api}/<模块>/
+│   ├── service/<模块>/  21 个模块
+│   ├── dao/             生成
+│   ├── model/           35 个文件、465 个类型平铺在一个包里，另有 agentmanager、flowcenter、jobcenter 三个子包，do、entity 生成
+│   ├── middleware/      23 个文件
+│   ├── consts/ packed/
+│   ├── base/            11 个项目公共约定包（今天刚整理）
+│   ├── env/ infra/ security/
+│   └── integration/ testutil/
+├── manifest/            config（1 个跟踪文件 + 3 个本机文件）、sql、i18n（只有 .gitkeep）、protobuf（只有占位）、2 个本机空目录
+├── resource/            public（打包的前端）、template（只有 .gitkeep）、2 个本机空目录
+└── utility/<名称>/      8 个通用工具包
+```
+
+## 三、问题
+
+| # | 问题 | 依据 |
+| --- | --- | --- |
+| 1 | **`cmd` 职责过多**：一个 800 行的函数同时做启动检查、注册约 590 处路由和中间件、启动 14 个后台任务；还混着启动安全检查、节点号租约、前端静态文件服务 | HotGo 把路由拆到 `router`、启动初始化拆到 `global`；Gitea、Grafana、Kratos 也都把路由和启动编排分开 |
+| 2 | **翻译文案放在代码包里**：124 个 JSON 在 `internal/base/i18n/locales`，`manifest/i18n` 却是空的 | GoFrame 约定 `manifest` 放交付用的数据（配置、SQL、i18n），HotGo 也把 i18n 放在 `manifest/i18n` |
+| 3 | **本机遗留**：14 个空目录（`hack` 下 10 个一次性迁移和临时工具目录，`manifest`、`resource` 下 4 个迁移和上传目录）、根目录的二进制、`manifest/config` 里的本机证书和注册表文件、两个没用到的模板占位 | 这些不在 git 里，但在 IDE 里显示，让人误以为还有迁移工具 |
+| 4 | **`hack` 根目录混放**：两个 `//go:build ignore` 的 go 程序和 python 脚本、json 和子目录工具放在一起 | 小问题；每个工具一个子目录更好找 |
+| 5 | **`model` 平铺 465 个类型**：靠文件名前缀区分模块，只有 3 个模块有子包 | GoFrame 模板本身就是平铺；HotGo 按区域拆成约 7 个包（不是每个模块一个）。属于可选优化，见第五节 |
+
+已经合理、不建议动的：`api`、`controller`、`service` 按模块一一对应；`dao`、`do`、`entity` 由工具生成；`base`、`env`、`infra`、`security` 四组公共能力（和 HotGo 的 `library` 作用相同，分得更细）；`utility` 只放通用工具；`integration`、`testutil` 测试支持；`consts`、`packed`、`middleware`。
+
+## 四、目标结构
+
+```text
+apps/server/
+├── main.go                 只做 cmd.Main.Run
+├── api/
+│   ├── admin/<模块>/        后台接口 Req/Res
+│   └── api/<模块>/v1/       前台与开放接口 Req/Res
+├── internal/
+│   ├── cmd/                只放命令定义：main（调用 boot）、version、openapi
+│   ├── boot/        【新】  启动编排：启动检查、节点号租约、按顺序启动后台任务、优雅退出
+│   ├── router/      【新】  路由注册：admin.go、api.go、frontend.go（前端静态文件和页面回退）
+│   ├── controller/{admin,api}/<模块>/
+│   ├── service/<模块>/
+│   ├── middleware/
+│   ├── dao/                生成
+│   ├── model/              Input/Output；do、entity 生成（是否按模块拆见第五节）
+│   ├── consts/  packed/
+│   ├── base/  env/  infra/  security/   项目公共能力（不变）
+│   ├── integration/  testutil/          测试支持（不变）
+├── manifest/
+│   ├── config/             只放仓库里的开发配置
+│   ├── i18n/<语言>/*.json   【移入】翻译文案
+│   └── sql/                初始化 SQL
+├── resource/public/        打包进二进制的前端
+├── utility/<名称>/          通用工具（不变）
+└── hack/
+    ├── cli/                自研代码生成命令
+    ├── contract/  permission-regression/
+    └── tools/       【整理】gen-api-contract/、gen-permission-matrix/、field-catalog/ 各一个子目录
+```
+
+`internal` 根目录从 14 个变成 16 个（加 `boot`、`router`），每个目录只有一种职责。
+
+### 4.1 `cmd` 拆成 `cmd`、`boot`、`router`
+
+| 现在在 `cmd` | 去向 | 说明 |
+| --- | --- | --- |
+| `Main` 命令定义、`version.go`、`openapi.go` | 留在 `cmd` | `Main` 只剩几行：调 `boot.Run(ctx)` |
+| 启动检查 `database_security.go`、`startup_services.go`、`startup_config.go` | `boot/check*.go` | 启动前的生产检查 |
+| 节点号租约 `snowflake_lease.go` | `boot/node_lease.go` | 启动时领取、运行中续期 |
+| 启动 14 个后台任务（定时任务、任务中心、通知、备份……） | `boot/workers.go` | 一处列出启动顺序和失败处理 |
+| 后台路由注册 | `router/admin.go` | 按模块分组，可再拆 `admin_system.go` 等 |
+| 前台与开放接口路由 | `router/api.go` | |
+| 前端静态文件、页面回退、安全响应头绑定 `site_files.go` 与 `bindFrontendRoutes` 等 | `router/frontend.go` | |
+| 25 个测试文件 | 跟着被测代码走 | 读源码的契约测试要改相对路径 |
+
+依赖方向：`cmd → boot → router → controller → service`；`boot` 不被业务代码引用。结构测试加一条：`service`、`controller` 不能引用 `cmd`、`boot`、`router`。
+
+### 4.2 翻译文案移到 `manifest/i18n`
+
+- 124 个 JSON 从 `internal/base/i18n/locales/<语言>/` 移到 `manifest/i18n/<语言>/`。
+- `manifest/i18n/embed.go`（新，包名 `i18nfiles`）用 `go:embed` 把它们编进程序；`internal/base/i18n` 改为读这个包。
+- 跟着改的：后端规则里的路径、前端两个直接读翻译表的测试、字段权限目录脚本、文档。
+
+### 4.3 清理本机遗留（不进 git）
+
+- 删除 14 个空目录（都没有文件）：`hack/{flow,identity,member-auth,notification,open-api,role-permission}-migrate`、`hack/notification-qa-cleanup-20260908`、`hack/codegen_tempdb`、`hack/sqlsnapshot`、`hack/sqlverify`、`manifest/{migrations,tenant_migrations}`、`resource/{migrations,upload}` 中的空目录。
+- 根目录的 `main` 二进制删除；以后本地编译输出到已忽略的 `.dev/` 或 `dist/`（`vogo.sh` 已经这样做）。
+- `manifest/config` 里的 `agent_ca.crt`、`agent_ca.key`、`agent_registry.json`：代码不再读取它们，是早期本机生成的文件。删除前要用户确认（含私钥）。
+- 删除没用到的占位：`manifest/protobuf/.keep-if-necessary`（项目没有 gRPC）、`resource/template/.gitkeep`（没有模板渲染）。
+
+### 4.4 `hack` 每个工具一个子目录
+
+`gen_api_contract.go`、`gen_permission_matrix.go` 各自放进 `hack/tools/<名称>/main.go`，`field_catalog.py` 和 `field-policy-labels.json` 放进 `hack/tools/field-catalog/`；`hack.mk`、`config.yaml`（`gf` 的配置）留在 `hack` 根目录，`gf` 按这个位置找配置。
+
+## 五、`model` 要不要按模块拆（已定：方案 A）
+
+| 方案 | 做法 | 好处 | 代价 |
+| --- | --- | --- | --- |
+| A：保持平铺（建议） | 不动 | 与 GoFrame 模板一致；跨模块共用的类型不用决定归属 | 465 个类型在一个包里，靠文件名前缀找 |
+| B：按模块拆 | `model/<模块>/`，和 `service` 模块一一对应；包名要和 service 包区分（例如 HotGo 的 `sysin` 写法，`systemin`） | 和 api/controller/service 对齐，打开一个模块就能看到它的全部输入输出 | 447 个文件要改引用和调用前缀；被多个模块共用的类型要逐个定归属，容易引出新的跨模块依赖 |
+
+## 六、迁移步骤（每步单独可编译、可测试、可提交）
+
+| 步骤 | 内容 | 改动量（估） | 验证 |
+| --- | --- | --- | --- |
+| 0 | 清理本机遗留（4.3） | 不进 git | 无 |
+| 1 | 拆 `cmd` 为 `cmd`、`boot`、`router`（4.1） | 约 12 个文件、930 行搬移，路由代码原样搬 | 全量测试；结构测试新增依赖方向检查；本地启动一次核对路由数量不变（`gf` 启动日志里的路由表） |
+| 2 | 翻译文案移到 `manifest/i18n`（4.2） | 124 个 JSON 移动，约 8 个文件改路径 | 全量测试，`i18n` 覆盖测试，前端两个测试 |
+| 3 | `hack` 工具分目录（4.4） | 5 个文件 | 运行一次各工具的 `--check` 或干跑 |
+| 4 | （仅当选方案 B）`model` 按模块拆 | 约 450 个文件 | 全量测试 |
+
+每步完成后同步后端规则、`docs/server-service-boundaries.md` 和全仓文档里的路径（按「改代码同步改文档」的约定）。
+
+## 七、风险和自知的弱点
+
+- 第 1 步搬的是启动和路由这条主链路。路由注册的顺序、中间件挂载顺序必须原样保留，否则权限、限流、租户上下文可能挂错位置。只能原样搬，不在搬的同时改逻辑；启动后要核对路由表。
+- `router` 拆出后，`cmd` 里依赖启动顺序的隐含前提（例如先初始化节点号，再注册会生成 ID 的路由）要在 `boot` 里写明，不然以后容易被打乱。
+- 第 2 步之后，翻译文案的位置和代码分开了；新增编码时要同时改 `manifest/i18n` 和代码，后端规则要写清楚。
+- 本文没有调研 Gitea、Grafana 的全部细节，只引用了它们路由、基础能力、领域分包的共同做法。
+
+## 八、用户的决定（2026-12-08）
+
+1. 第 0～3 步照做，每步单独编译、测试、提交。
+2. `model` 选方案 A，保持平铺。
+3. 新目录名用 `boot`、`router`。
+4. `manifest/config` 里的 `agent_ca.crt`、`agent_ca.key`、`agent_registry.json` 删除；`.gitignore` 里对应的三条一并删除。

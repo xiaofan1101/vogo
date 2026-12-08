@@ -25,6 +25,7 @@ import (
 	"vogo/internal/security/accountmfa"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
+	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -68,7 +69,7 @@ func newMfaTestAccount(t *testing.T, password string) mfaTestAccount {
 			t.Errorf("cleanup session version: %v", err)
 		}
 	})
-	session := bizctx.WithValues(loginContextFromIP(tenantID), bizctx.Values{UserID: userID, Username: username})
+	session := bizctx.WithValues(bizfixture.LoginContextFromIP(tenantID), bizctx.Values{UserID: userID, Username: username})
 	return mfaTestAccount{tenantID: tenantID, username: username, password: password, userID: userID, session: session}
 }
 
@@ -154,7 +155,7 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	if pending.MfaSecret == "" || strings.Contains(pending.MfaSecret, setup.Secret) || pending.MfaEnabledAt != nil {
 		t.Fatal("setup must store only the sealed secret and keep MFA off until a code is confirmed")
 	}
-	if out := account.login(t, loginContextFromIP(account.tenantID)); out.MfaRequired || out.AccessToken == "" {
+	if out := account.login(t, bizfixture.LoginContextFromIP(account.tenantID)); out.MfaRequired || out.AccessToken == "" {
 		t.Fatalf("an unconfirmed binding must not change sign-in, got %+v", out)
 	}
 
@@ -218,7 +219,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	account := newMfaTestAccount(t, "Mfa-Login-7140!")
 	secret, codes, step := enableAccountMfa(t, account)
 
-	client := loginContextFromIP(account.tenantID)
+	client := bizfixture.LoginContextFromIP(account.tenantID)
 	first := account.login(t, client)
 	if !first.MfaRequired || first.MfaTicket == "" || first.AccessToken != "" {
 		t.Fatalf("the password step must return only an MFA ticket, got %+v", first)
@@ -258,7 +259,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	_, err = verify(client, first.MfaTicket, accountmfa.CodeAt(secret, step+1))
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "reused ticket")
 
-	second := account.login(t, loginContextFromIP(account.tenantID))
+	second := account.login(t, bizfixture.LoginContextFromIP(account.tenantID))
 	_, err = verify(client, second.MfaTicket, accountmfa.CodeAt(secret, step+1))
 	requireErrorCode(t, err, consts.CodePasswordWrong, "replayed login code")
 	if out, err := verify(client, second.MfaTicket, codes[0]); err != nil || out.AccessToken == "" {
@@ -271,7 +272,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 		t.Fatalf("a used recovery code must be removed, %d left", remaining)
 	}
 
-	third := account.login(t, loginContextFromIP(account.tenantID))
+	third := account.login(t, bizfixture.LoginContextFromIP(account.tenantID))
 	_, err = verify(client, third.MfaTicket, codes[0])
 	requireErrorCode(t, err, consts.CodePasswordWrong, "reused recovery code")
 	typed := strings.ToLower(strings.ReplaceAll(codes[1], "-", ""))
@@ -288,19 +289,19 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 	good := accountmfa.CodeAt(secret, step+1)
 	wrong := accountmfa.CodeAt(secret, step-5)
 
-	expiring := account.login(t, loginContextFromIP(account.tenantID))
+	expiring := account.login(t, bizfixture.LoginContextFromIP(account.tenantID))
 	if _, err := g.Redis().Do(context.Background(), "PEXPIRE", loginMfaTicketKey(expiring.MfaTicket), 1); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
-	_, err := Auth().VerifyLoginMfa(loginContextFromIP(account.tenantID), model.LoginMfaInput{Ticket: expiring.MfaTicket, Code: good})
+	_, err := Auth().VerifyLoginMfa(bizfixture.LoginContextFromIP(account.tenantID), model.LoginMfaInput{Ticket: expiring.MfaTicket, Code: good})
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "expired ticket")
 
 	maxFailures := systemconfig.Config().RuntimeIntForTenant(context.Background(), account.tenantID, "security.login.maxFailedAttempts", 5)
 	if maxFailures < 1 || maxFailures > LoginMfaMaxAttempts {
 		t.Fatalf("test requires 1 <= security.login.maxFailedAttempts <= %d, got %d", LoginMfaMaxAttempts, maxFailures)
 	}
-	attacker := loginContextFromIP(account.tenantID)
+	attacker := bizfixture.LoginContextFromIP(account.tenantID)
 	ticket := account.login(t, attacker).MfaTicket
 	for attempt := 1; attempt < LoginMfaMaxAttempts; attempt++ {
 		_, err := Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
@@ -322,7 +323,7 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 	if _, err := Auth().Login(attacker, model.LoginInput{TenantID: account.tenantID, Username: account.username, Password: account.password}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("wrong second-step codes must count toward the account + IP lock, got %v", err)
 	}
-	if out := account.login(t, loginContextFromIP(account.tenantID)); !out.MfaRequired {
+	if out := account.login(t, bizfixture.LoginContextFromIP(account.tenantID)); !out.MfaRequired {
 		t.Fatal("another IP must still reach the second step")
 	}
 }

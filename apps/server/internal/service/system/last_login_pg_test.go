@@ -69,7 +69,7 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 		_, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId})
 		return err
 	}
-	attacker := loginContextFromIP(consts.DefaultTenantId)
+	attacker := bizfixture.LoginContextFromIP(consts.DefaultTenantId)
 	for attempt := 1; attempt <= localLoginAccountLimit; attempt++ {
 		// 达到失败锁定阈值后返回“登录失败次数过多”，同样计入限流。
 		if err := login(attacker); err == nil || strings.Contains(err.Error(), "过于频繁") {
@@ -79,7 +79,7 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 	if err := login(attacker); err == nil || !strings.Contains(err.Error(), "过于频繁") {
 		t.Fatalf("attempts beyond the limit from the same IP must be throttled, got %v", err)
 	}
-	if err := login(loginContextFromIP(consts.DefaultTenantId)); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
+	if err := login(bizfixture.LoginContextFromIP(consts.DefaultTenantId)); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
 		t.Fatalf("another IP must not be throttled by someone else's attempts, got %v", err)
 	}
 }

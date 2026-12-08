@@ -16,23 +16,10 @@ import (
 	"vogo/utility"
 )
 
-func insertScopedRole(ctx context.Context, tx gdb.TX, scope int, deptIds ...int64) (int64, error) {
-	id := utility.GenID()
-	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "范围角色", Code: fmt.Sprintf("scope_role_%d", id), DataScope: scope, Status: 1}).Insert(); err != nil {
-		return 0, err
-	}
-	for _, dept := range deptIds {
-		if _, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: id, DeptId: dept}).Insert(); err != nil {
-			return 0, err
-		}
-	}
-	return id, nil
-}
-
 // 只能管理本部门数据的管理员，不能通过分配角色给任何人（包括自己）超出自己范围的数据权限。
 func TestRoleAssignmentCannotExceedTheOperatorsDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		wide, err := insertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
 		if err != nil {
 			return err
 		}
@@ -70,11 +57,11 @@ func TestExistingGrantsOutsideTheOperatorsScopeDoNotBlockEditsPostgres(t *testin
 		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: target, DeptId: 2}).Insert(); err != nil {
 			return err
 		}
-		wide, err := insertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
 		if err != nil {
 			return err
 		}
-		narrow, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		narrow, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}

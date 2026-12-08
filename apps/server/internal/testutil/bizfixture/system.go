@@ -1,0 +1,108 @@
+package bizfixture
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/utility"
+)
+
+// 后台账号、角色、部门的通用测试数据，供 service/system 各子包的测试共用。
+
+// InsertScopedRole 在默认租户插入一个指定数据范围的启用角色，deptIds 是自定义范围的部门。
+func InsertScopedRole(ctx context.Context, tx gdb.TX, scope int, deptIds ...int64) (int64, error) {
+	id := utility.GenID()
+	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "范围角色", Code: fmt.Sprintf("scope_role_%d", id), DataScope: scope, Status: 1}).Insert(); err != nil {
+		return 0, err
+	}
+	for _, dept := range deptIds {
+		if _, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: id, DeptId: dept}).Insert(); err != nil {
+			return 0, err
+		}
+	}
+	return id, nil
+}
+
+// SetRoleFieldPermissions 把角色的字段权限整体替换为 codes。
+func SetRoleFieldPermissions(ctx context.Context, tx gdb.TX, roleId int64, codes ...string) error {
+	_, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: roleId, TenantId: consts.DefaultTenantId}).Data(do.AdminRole{FieldPermissions: gjson.New(codes)}).Update()
+	return err
+}
+
+// InsertGrantEffectUser 在默认租户插入一个启用的后台用户，挂到 deptId 并授予 roleIds。
+func InsertGrantEffectUser(ctx context.Context, tx gdb.TX, deptId int64, roleIds ...int64) (int64, error) {
+	id := utility.GenID()
+	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("grant_effect_%d", id), Password: "unusable-test-hash", RealName: "授权影响", Status: 1, DeptId: deptId}).Insert(); err != nil {
+		return 0, err
+	}
+	for _, roleId := range roleIds {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: id, RoleId: roleId}).Insert(); err != nil {
+			return 0, err
+		}
+	}
+	return id, nil
+}
+
+// ActorRoleID 返回夹具操作人当前的角色 ID。
+func ActorRoleID(ctx context.Context, tx gdb.TX, f Fixture) (int64, error) {
+	value, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
+	return value.Int64(), err
+}
+
+// InsertDeptTree 建一个顶级部门和它的一个下级部门。
+func InsertDeptTree(ctx context.Context, tx gdb.TX) (parent, child int64, err error) {
+	parent, child = utility.GenID(), utility.GenID()
+	rows := []do.AdminDept{
+		{Id: parent, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("范围上级%d", parent), Status: 1},
+		{Id: child, TenantId: consts.DefaultTenantId, Pid: parent, Level: 2, TreePath: fmt.Sprintf("0/%d/", parent), Name: fmt.Sprintf("范围下级%d", child), Status: 1},
+	}
+	for _, row := range rows {
+		if _, err = dao.AdminDept.Ctx(ctx).TX(tx).Data(row).Insert(); err != nil {
+			return 0, 0, err
+		}
+	}
+	return parent, child, nil
+}
+
+// SetActorDept 把夹具操作人调到 deptId。
+func SetActorDept(ctx context.Context, tx gdb.TX, f Fixture, deptId int64) error {
+	_, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: deptId}).Update()
+	return err
+}
+
+// InsertRoleWithMenus 插入一个数据范围为 scope 的角色，并按权限码授予已有的按钮菜单。
+func InsertRoleWithMenus(ctx context.Context, tx gdb.TX, scope int, codes ...string) (int64, error) {
+	roleID, err := InsertScopedRole(ctx, tx, scope)
+	if err != nil {
+		return 0, err
+	}
+	for _, code := range codes {
+		menuID, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Type: 3, AuthCode: code}).Fields("id").Value()
+		if err != nil {
+			return 0, err
+		}
+		if menuID.Int64() == 0 {
+			return 0, fmt.Errorf("menu %s is missing", code)
+		}
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: menuID.Int64()}).Insert(); err != nil {
+			return 0, err
+		}
+	}
+	return roleID, nil
+}
+
+// LoginContextFromIP 返回带租户和随机测试 IP 的请求上下文，用于登录限流、验证码类测试。
+func LoginContextFromIP(tenantID string) context.Context {
+	id := utility.GenID()
+	return bizctx.WithValues(context.Background(), bizctx.Values{
+		TenantID: tenantID,
+		ClientIP: fmt.Sprintf("203.0.%d.%d", id%250, id/250%250),
+	})
+}

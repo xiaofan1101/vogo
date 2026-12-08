@@ -22,20 +22,20 @@ func setupDormantManageFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
 		return mf, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return mf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return mf, err
 	}
 	for _, id := range []*int64{&mf.wide, &mf.within, &mf.restriction} {
-		if *id, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 			return mf, err
 		}
 	}
 	for _, id := range []int64{mf.within, mf.restriction} {
-		if err := setRoleFieldPermissions(ctx, tx, id, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, id, "system:user.realName:hidden"); err != nil {
 			return mf, err
 		}
 	}
@@ -64,7 +64,7 @@ func runManageActions(t *testing.T, actions []manageAction, check func(manageAct
 					if err != nil {
 						return err
 					}
-					target, err := insertGrantEffectUser(ctx, tx, 0, tc.roles(mf)...)
+					target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, tc.roles(mf)...)
 					if err != nil {
 						return err
 					}

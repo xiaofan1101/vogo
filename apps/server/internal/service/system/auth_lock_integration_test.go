@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
+	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -81,8 +82,8 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	if maxAttempts < 2 || maxAttempts+3 > localLoginAccountLimit {
 		t.Fatalf("integration test requires 2 <= security.login.maxFailedAttempts <= %d, got %d", localLoginAccountLimit-3, maxAttempts)
 	}
-	attacker := loginContextFromIP(tenantID)
-	owner := loginContextFromIP(tenantID)
+	attacker := bizfixture.LoginContextFromIP(tenantID)
+	owner := bizfixture.LoginContextFromIP(tenantID)
 	login := func(ctx context.Context, password string) error {
 		_, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: password, TenantID: tenantID})
 		return err
@@ -134,7 +135,7 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 			t.Errorf("cleanup login logs: %v", err)
 		}
 	})
-	ctx := loginContextFromIP(tenantID)
+	ctx := bizfixture.LoginContextFromIP(tenantID)
 	maxAttempts := systemconfig.Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
 	for range maxAttempts {
 		if _, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
@@ -144,14 +145,6 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 	if _, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("an unknown username must be paused like an existing one, got %v", err)
 	}
-}
-
-func loginContextFromIP(tenantID string) context.Context {
-	id := utility.GenID()
-	return bizctx.WithValues(context.Background(), bizctx.Values{
-		TenantID: tenantID,
-		ClientIP: fmt.Sprintf("203.0.%d.%d", id%250, id/250%250),
-	})
 }
 
 func loadAdminSessionVersion(t *testing.T, ctx context.Context, tenantID string, userID int64) int64 {

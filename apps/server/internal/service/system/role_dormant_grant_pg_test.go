@@ -27,22 +27,22 @@ func setupDormantGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 		return df, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return df, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return df, err
 	}
 	for _, id := range []*int64{&df.wide, &df.restriction} {
-		if *id, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 			return df, err
 		}
 		if err := dormant(ctx, tx, *id); err != nil {
 			return df, err
 		}
 	}
-	return df, setRoleFieldPermissions(ctx, tx, df.restriction, "system:user.realName:hidden")
+	return df, bizfixture.SetRoleFieldPermissions(ctx, tx, df.restriction, "system:user.realName:hidden")
 }
 
 // 已停用、已过期的角色此刻不生效，不在账号的字段时间线里；但以后可能被别人重新启用或延长有效期，到时账号就拿到
@@ -69,14 +69,14 @@ func TestGrantingADormantRoleIsCheckedAsTheWholeRolePostgres(t *testing.T) {
 				Status: 1, RoleIds: []int64{roleId}})
 		}},
 		{"replace account roles", func(ctx context.Context, tx gdb.TX, roleId int64) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0)
 			if err != nil {
 				return err
 			}
 			return replaceAccountRoles(ctx, tx, target, roleId)
 		}},
 		{"add a member", func(ctx context.Context, tx gdb.TX, roleId int64) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0)
 			if err != nil {
 				return err
 			}

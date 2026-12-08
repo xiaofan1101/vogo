@@ -28,11 +28,11 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 				return err
 			}
 		}
-		outsider, err := insertGrantEffectUser(ctx, tx, other)
+		outsider, err := bizfixture.InsertGrantEffectUser(ctx, tx, other)
 		if err != nil {
 			return err
 		}
-		insider, err := insertGrantEffectUser(ctx, tx, own)
+		insider, err := bizfixture.InsertGrantEffectUser(ctx, tx, own)
 		if err != nil {
 			return err
 		}
@@ -41,7 +41,7 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 				return err
 			}
 		}
-		if err := setActorDept(ctx, tx, f, own); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, own); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:list"}); err != nil {

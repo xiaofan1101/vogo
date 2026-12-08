@@ -26,22 +26,22 @@ func setupDormantLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
 		return df, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return df, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return df, err
 	}
 	for _, id := range []*int64{&df.wide, &df.restriction} {
-		if *id, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 			return df, err
 		}
 	}
-	if err := setRoleFieldPermissions(ctx, tx, df.restriction, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, df.restriction, "system:user.realName:hidden"); err != nil {
 		return df, err
 	}
-	if df.target, err = insertGrantEffectUser(ctx, tx, 0); err != nil {
+	if df.target, err = bizfixture.InsertGrantEffectUser(ctx, tx, 0); err != nil {
 		return df, err
 	}
 	for _, roleId := range []int64{df.restriction, df.wide} {
@@ -54,11 +54,11 @@ func setupDormantLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 
 // addRestriction 再建一个隐藏姓名的角色直接授给账号，untilHours 为 0 表示长期有效，否则若干小时后到期。
 func addRestriction(ctx context.Context, tx gdb.TX, userId int64, untilHours int) (int64, error) {
-	roleId, err := insertScopedRole(ctx, tx, DataScopeSelf)
+	roleId, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 	if err != nil {
 		return 0, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, roleId, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, roleId, "system:user.realName:hidden"); err != nil {
 		return 0, err
 	}
 	if untilHours != 0 {

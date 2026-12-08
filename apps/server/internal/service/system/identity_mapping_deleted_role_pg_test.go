@@ -20,7 +20,7 @@ func TestIdentitySourceSavesAfterAMappedRoleIsDeletedPostgres(t *testing.T) {
 	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "http://localhost:8888")
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:8888"})
-		role, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}

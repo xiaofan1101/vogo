@@ -35,7 +35,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		}); err != nil {
 			return err
 		}
-		broader, err := insertRoleWithMenus(ctx, tx, "system:user:list", "system:role:delete")
+		broader, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list", "system:role:delete")
 		if err != nil {
 			return err
 		}
@@ -69,7 +69,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			return err
 		}
 
-		within, err := insertRoleWithMenus(ctx, tx, "system:user:list")
+		within, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list")
 		if err != nil {
 			return err
 		}

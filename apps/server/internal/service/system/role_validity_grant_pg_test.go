@@ -81,14 +81,14 @@ func TestShorteningARoleCannotLoosenMembersBeyondTheOperatorPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		another, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		another, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, another, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, another, "system:user.realName:hidden"); err != nil {
 			return err
 		}
-		if _, err := insertGrantEffectUser(ctx, tx, 0, lf.hidden, another); err != nil {
+		if _, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, lf.hidden, another); err != nil {
 			return err
 		}
 		if err := editRoleValidity(ctx, tx, another, nil, hoursFromNow(24)); err != nil {
@@ -121,7 +121,7 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 				if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
 					return err
 				}
-				role, err := insertRoleWithMenus(ctx, tx, "system:user:delete")
+				role, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
 				if err != nil {
 					return err
 				}
@@ -132,7 +132,7 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 					return fmt.Errorf("%s re-grants menus beyond the operator and must be rejected, got %v", tc.name, err)
 				}
 				// 角色授出的内容都在操作人上限内时，延长有效期照常允许。
-				inside, err := insertRoleWithMenus(ctx, tx, "system:role:edit")
+				inside, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:role:edit")
 				if err != nil {
 					return err
 				}

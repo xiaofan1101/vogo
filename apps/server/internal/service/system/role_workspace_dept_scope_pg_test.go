@@ -24,15 +24,15 @@ func findWorkspaceDept(depts []model.RolePermissionDept, id int64) *model.RolePe
 // 角色权限工作区只返回操作人数据范围内的部门，与部门列表一致；范围外部门的名称和层级不外泄。
 func TestRoleWorkspaceListsOnlyDepartmentsInTheOperatorsScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		parent, child, err := insertDeptTree(ctx, tx)
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		outside, outsideChild, err := insertDeptTree(ctx, tx)
+		outside, outsideChild, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := setActorDept(ctx, tx, f, parent); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:role:edit"}); err != nil {

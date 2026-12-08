@@ -29,20 +29,20 @@ func setupExpiringGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 		return ef, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return ef, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return ef, err
 	}
 	for _, id := range []*int64{&ef.wide, &ef.lasting, &ef.expiring} {
-		if *id, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 			return ef, err
 		}
 	}
 	for _, id := range []int64{ef.lasting, ef.expiring} {
-		if err := setRoleFieldPermissions(ctx, tx, id, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, id, "system:user.realName:hidden"); err != nil {
 			return ef, err
 		}
 	}
@@ -57,28 +57,28 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 		action func(context.Context, gdb.TX, expiringGrantFixture) error
 	}{
 		{"add member", func(ctx context.Context, tx gdb.TX, ef expiringGrantFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0, ef.expiring)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.expiring)
 			if err != nil {
 				return err
 			}
 			return Role().AddMembers(ctx, ef.wide, []int64{target})
 		}},
 		{"replace account roles", func(ctx context.Context, tx gdb.TX, ef expiringGrantFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0, ef.lasting)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.lasting)
 			if err != nil {
 				return err
 			}
 			return replaceAccountRoles(ctx, tx, target, ef.wide, ef.expiring)
 		}},
 		{"replace roles of an account restricted only until expiry", func(ctx context.Context, tx gdb.TX, ef expiringGrantFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0, ef.expiring)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.expiring)
 			if err != nil {
 				return err
 			}
 			return replaceAccountRoles(ctx, tx, target, ef.wide, ef.expiring)
 		}},
 		{"disable the lasting restriction", func(ctx context.Context, tx gdb.TX, ef expiringGrantFixture) error {
-			if _, err := insertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting, ef.expiring); err != nil {
+			if _, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting, ef.expiring); err != nil {
 				return err
 			}
 			return Role().SetStatus(ctx, []int64{ef.lasting}, consts.StatusDisabled)
@@ -104,7 +104,7 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		target, err := insertGrantEffectUser(ctx, tx, 0, ef.lasting)
+		target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.lasting)
 		if err != nil {
 			return err
 		}
@@ -115,15 +115,15 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 			return fmt.Errorf("granting an expiring restriction must be allowed, got %v", err)
 		}
 		// 账号只有会到期的角色时，到期后没有任何角色和权限；再加一个会到期的角色不算放宽。
-		temporary, err := insertGrantEffectUser(ctx, tx, 0, ef.expiring)
+		temporary, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.expiring)
 		if err != nil {
 			return err
 		}
-		another, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		another, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, another, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, another, "system:user.realName:hidden"); err != nil {
 			return err
 		}
 		if err := setRoleValidity(ctx, tx, another, nil, hoursFromNow(48)); err != nil {
@@ -157,21 +157,21 @@ func TestManagingAnAccountHeldBackOnlyByAnExpiringRestrictionIsRejectedPostgres(
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd"}); err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 			return err
 		}
-		heldBack, err := insertGrantEffectUser(ctx, tx, 0, ef.wide, ef.expiring)
+		heldBack, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.wide, ef.expiring)
 		if err != nil {
 			return err
 		}
 		if err := User().ResetPassword(ctx, []int64{heldBack}, "Reset-Pass-8462!"); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
 			return fmt.Errorf("an account whose only lasting role is wider than the operator must not be manageable, got %v", err)
 		}
-		lasting, err := insertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting)
+		lasting, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, ef.wide, ef.lasting)
 		if err != nil {
 			return err
 		}
@@ -193,23 +193,23 @@ func setupStaggeredExpiryFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fi
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
 		return sf, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return sf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return sf, err
 	}
-	if sf.restriction, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if sf.restriction, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return sf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, sf.restriction, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, sf.restriction, "system:user.realName:hidden"); err != nil {
 		return sf, err
 	}
 	if err := setRoleValidity(ctx, tx, sf.restriction, nil, gtime.New(time.Now().Add(restrictionLife))); err != nil {
 		return sf, err
 	}
-	if sf.wide, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if sf.wide, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return sf, err
 	}
 	return sf, setRoleValidity(ctx, tx, sf.wide, nil, gtime.New(time.Now().Add(wideLife)))
@@ -228,14 +228,14 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 				Status: 1, RoleIds: []int64{sf.restriction, sf.wide}})
 		}},
 		{"add the wide role behind the restriction", "到期后", func(ctx context.Context, tx gdb.TX, sf staggeredExpiryFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0, sf.restriction)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, sf.restriction)
 			if err != nil {
 				return err
 			}
 			return Role().AddMembers(ctx, sf.wide, []int64{target})
 		}},
 		{"reset the password of an account held back until the restriction expires", "超出你的权限范围", func(ctx context.Context, tx gdb.TX, sf staggeredExpiryFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0, sf.restriction, sf.wide)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, sf.restriction, sf.wide)
 			if err != nil {
 				return err
 			}
@@ -282,19 +282,19 @@ func setupPendingGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 		return pf, err
 	}
 	var err error
-	if pf.pending, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if pf.pending, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return pf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, pf.pending, "system:user.phone:editable"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, pf.pending, "system:user.phone:editable"); err != nil {
 		return pf, err
 	}
 	if err := setRoleValidity(ctx, tx, pf.pending, hoursFromNow(1), nil); err != nil {
 		return pf, err
 	}
-	if pf.restriction, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if pf.restriction, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return pf, err
 	}
-	return pf, setRoleFieldPermissions(ctx, tx, pf.restriction, "system:user.phone:hidden")
+	return pf, bizfixture.SetRoleFieldPermissions(ctx, tx, pf.restriction, "system:user.phone:hidden")
 }
 
 // 待生效的角色到点后会授出它的字段：账号那时没有别的角色压住时，字段只由这个角色决定。授予和管理都要把它生效后的
@@ -310,14 +310,14 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 				Status: 1, RoleIds: []int64{pf.pending}})
 		}},
 		{"add the pending role to an account without roles", "超出自己的字段权限", func(ctx context.Context, tx gdb.TX, pf pendingGrantFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0)
 			if err != nil {
 				return err
 			}
 			return Role().AddMembers(ctx, pf.pending, []int64{target})
 		}},
 		{"reset the password of an account holding only the pending role", "超出你的权限范围", func(ctx context.Context, tx gdb.TX, pf pendingGrantFixture) error {
-			target, err := insertGrantEffectUser(ctx, tx, 0, pf.pending)
+			target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, pf.pending)
 			if err != nil {
 				return err
 			}
@@ -344,7 +344,7 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		target, err := insertGrantEffectUser(ctx, tx, 0, pf.restriction)
+		target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, pf.restriction)
 		if err != nil {
 			return err
 		}

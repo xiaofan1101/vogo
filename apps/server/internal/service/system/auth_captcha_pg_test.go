@@ -11,6 +11,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
+	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -64,7 +65,7 @@ func TestAdminLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	const password = "Captcha-Login-7315!"
 	tenantID := consts.DefaultTenantId
 	username := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
-	attacker := loginContextFromIP(tenantID)
+	attacker := bizfixture.LoginContextFromIP(tenantID)
 	login := func(ctx context.Context, password, captchaID, answer string) error {
 		_, err := Auth().Login(ctx, model.LoginInput{TenantID: tenantID, Username: username, Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
 		return err
@@ -80,7 +81,7 @@ func TestAdminLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	if err := login(attacker, password, testCaptchaID, testCaptchaAnswer); err != nil {
 		t.Fatalf("the right password with a valid captcha must sign in, got %v", err)
 	}
-	if err := login(loginContextFromIP(tenantID), password, "", ""); err != nil {
+	if err := login(bizfixture.LoginContextFromIP(tenantID), password, "", ""); err != nil {
 		t.Fatalf("another IP must sign in without a captcha, got %v", err)
 	}
 }
@@ -99,7 +100,7 @@ func TestAdminLoginCaptchaCountsFailuresPerIPPostgres(t *testing.T) {
 		createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true}),
 	}
 	target := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
-	sprayer := loginContextFromIP(tenantID)
+	sprayer := bizfixture.LoginContextFromIP(tenantID)
 	for _, username := range sprayed {
 		if _, err := Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: username, Password: "Wrong-Password-1!"}); err == nil || gerror.Code(err).Code() == consts.CodeCaptchaRequired {
 			t.Fatalf("a single failure per account must not ask for a captcha yet, got %v", err)

@@ -36,11 +36,11 @@ func TestDirectoryEmployeeNamesFollowAccountFieldPermissionsPostgres(t *testing.
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dept:members"}); err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.username:hidden", "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.username:hidden", "system:user.realName:hidden"); err != nil {
 			return err
 		}
 		for _, keyword := range []string{username, displayName} {
@@ -63,7 +63,7 @@ func TestDirectoryEmployeeNamesFollowAccountFieldPermissionsPostgres(t *testing.
 			return fmt.Errorf("hidden directory names must not be returned, got username=%q name=%q", items[0].Username, items[0].DisplayName)
 		}
 		// 能看到的字段照常输出、照常搜索。
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 			return err
 		}
 		items, total, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: username})

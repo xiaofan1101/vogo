@@ -69,7 +69,7 @@ func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		narrow, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		narrow, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -114,11 +114,11 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 func TestIdentityRevokeRequiresAManageableAccountPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		strong, err := insertRoleWithMenus(ctx, tx, "system:user:delete")
+		strong, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
 		if err != nil {
 			return err
 		}
-		target, err := insertGrantEffectUser(ctx, tx, 0, strong)
+		target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, strong)
 		if err != nil {
 			return err
 		}
@@ -184,12 +184,12 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
 		// 邮箱、手机号默认隐藏：这里放开手机号、隐藏邮箱，确认两者分别按字段权限处理。
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.email:hidden", "system:user.phone:readonly"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.email:hidden", "system:user.phone:readonly"); err != nil {
 			return err
 		}
 		if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{DeptId: inside}).Update()); err != nil {
@@ -219,7 +219,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 			return fmt.Errorf("hidden fields and out-of-scope departments must be removed, got %+v", items[0])
 		}
 
-		insideUser, err := insertGrantEffectUser(ctx, tx, inside)
+		insideUser, err := bizfixture.InsertGrantEffectUser(ctx, tx, inside)
 		if err != nil {
 			return err
 		}
@@ -296,11 +296,11 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 			return err
 		}
 		hrSource, loginSource := utility.GenID(), utility.GenID()
@@ -335,7 +335,7 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 			}
 		}
 		// 用户名也隐藏时两列都置空，关键字搜索不再命中任何行。
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden", "system:user.username:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden", "system:user.username:hidden"); err != nil {
 			return err
 		}
 		items, _, err := IdentitySource().Accounts(ctx, model.IdentityQuery{SourceId: loginSource})

@@ -23,13 +23,13 @@ func hideActorUsername(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, sco
 	if err != nil {
 		return err
 	}
-	return setRoleFieldPermissions(ctx, tx, role.Int64(), "system:user.username:hidden")
+	return bizfixture.SetRoleFieldPermissions(ctx, tx, role.Int64(), "system:user.username:hidden")
 }
 
 // 部门人员列表里本地人员的用户名来自账号，同样受账号用户名字段权限控制；隐藏时也不能用关键字反查。
 func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		parent, _, err := insertDeptTree(ctx, tx)
+		parent, _, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func TestScopePreviewHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, role.Int64()); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, role.Int64()); err != nil {
 			return err
 		}
 		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: DataScopeSelf})

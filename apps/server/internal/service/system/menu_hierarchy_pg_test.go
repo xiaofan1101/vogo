@@ -122,7 +122,7 @@ func TestMovedMenusKeepTheirRolesParentsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		role, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}

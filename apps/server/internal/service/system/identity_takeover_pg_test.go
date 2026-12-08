@@ -28,11 +28,11 @@ func TestIdentityBindCannotTakeOverAccountsAboveTheOperatorPostgres(t *testing.T
 		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "attacker", Username: "attacker", Status: "active"}).Insert()); err != nil {
 			return err
 		}
-		strong, err := insertRoleWithMenus(ctx, tx, "system:user:delete")
+		strong, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
 		if err != nil {
 			return err
 		}
-		target, err := insertGrantEffectUser(ctx, tx, 0, strong)
+		target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, strong)
 		if err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func TestIdentitySourceReenableChecksExistingMappingsPostgres(t *testing.T) {
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "重新启用回归", Status: consts.StatusDisabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
-		wide, err := insertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
 		if err != nil {
 			return err
 		}

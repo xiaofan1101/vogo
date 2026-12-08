@@ -18,24 +18,6 @@ import (
 	"vogo/utility"
 )
 
-func insertGrantEffectUser(ctx context.Context, tx gdb.TX, deptId int64, roleIds ...int64) (int64, error) {
-	id := utility.GenID()
-	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("grant_effect_%d", id), Password: "unusable-test-hash", RealName: "授权影响", Status: 1, DeptId: deptId}).Insert(); err != nil {
-		return 0, err
-	}
-	for _, roleId := range roleIds {
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: id, RoleId: roleId}).Insert(); err != nil {
-			return 0, err
-		}
-	}
-	return id, nil
-}
-
-func actorRoleID(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (int64, error) {
-	value, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
-	return value.Int64(), err
-}
-
 type loosenFixture struct {
 	readonly, hidden, target int64
 }
@@ -51,26 +33,26 @@ func setupFieldLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtur
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
 		return lf, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return lf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user."+field+":hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user."+field+":hidden"); err != nil {
 		return lf, err
 	}
-	if lf.readonly, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if lf.readonly, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return lf, err
 	}
-	if lf.hidden, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if lf.hidden, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return lf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, lf.readonly, "system:user."+field+":readonly"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, lf.readonly, "system:user."+field+":readonly"); err != nil {
 		return lf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, lf.hidden, "system:user."+field+":hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, lf.hidden, "system:user."+field+":hidden"); err != nil {
 		return lf, err
 	}
-	lf.target, err = insertGrantEffectUser(ctx, tx, 0, lf.readonly, lf.hidden)
+	lf.target, err = bizfixture.InsertGrantEffectUser(ctx, tx, 0, lf.readonly, lf.hidden)
 	return lf, err
 }
 
@@ -110,11 +92,11 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.phone:readonly"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.phone:readonly"); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: lf.hidden}).Insert(); err != nil {
@@ -131,11 +113,11 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		another, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		another, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, another, "system:user.phone:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, another, "system:user.phone:hidden"); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: lf.target, RoleId: another}).Insert(); err != nil {
@@ -197,23 +179,23 @@ func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
 				return sf, err
 			}
 		}
-		if err := setActorDept(ctx, tx, f, own); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, own); err != nil {
 			return sf, err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit", "system:role:delete", "system:user:resetPwd"}); err != nil {
 			return sf, err
 		}
 		var err error
-		if sf.beyond, err = insertRoleWithMenus(ctx, tx, "system:user:delete"); err != nil {
+		if sf.beyond, err = bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete"); err != nil {
 			return sf, err
 		}
-		if _, err = insertGrantEffectUser(ctx, tx, own, sf.beyond); err != nil {
+		if _, err = bizfixture.InsertGrantEffectUser(ctx, tx, own, sf.beyond); err != nil {
 			return sf, err
 		}
-		if sf.outside, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if sf.outside, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 			return sf, err
 		}
-		_, err = insertGrantEffectUser(ctx, tx, other, sf.outside)
+		_, err = bizfixture.InsertGrantEffectUser(ctx, tx, other, sf.outside)
 		return sf, err
 	}
 	edit := func(ctx context.Context, tx gdb.TX, roleId int64, change func(*model.RoleEditInput)) error {
@@ -278,11 +260,11 @@ func TestRemovingMembersRequiresTheAccountWithinTheOperatorPostgres(t *testing.T
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:list", "system:role:edit", "system:user:resetPwd"}); err != nil {
 			return err
 		}
-		wide, err := insertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
 		if err != nil {
 			return err
 		}
-		target, err := insertGrantEffectUser(ctx, tx, dept, wide)
+		target, err := bizfixture.InsertGrantEffectUser(ctx, tx, dept, wide)
 		if err != nil {
 			return err
 		}
@@ -312,11 +294,11 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		role, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if _, err := insertGrantEffectUser(ctx, tx, other, role); err != nil {
+		if _, err := bizfixture.InsertGrantEffectUser(ctx, tx, other, role); err != nil {
 			return err
 		}
 		snapshot, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role}).Fields("name,code").One()
@@ -351,7 +333,7 @@ func TestReenablingOwnRoleByEditUsesTheCeilingBeforeTheChangePostgres(t *testing
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		role, err := insertRoleWithMenus(ctx, tx, "system:user:delete")
+		role, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
 		if err != nil {
 			return err
 		}

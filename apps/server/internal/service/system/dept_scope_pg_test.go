@@ -19,11 +19,11 @@ import (
 // 上级部门 ID 为负数时既不是顶级也不是已有部门，会绕过“只有全部数据范围能建顶级部门”的检查，直接按参数错误拒绝。
 func TestDeptRejectsNegativeParentIdPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		parent, child, err := insertDeptTree(ctx, tx)
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := setActorDept(ctx, tx, f, parent); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
@@ -49,11 +49,11 @@ func TestDeptRejectsNegativeParentIdPostgres(t *testing.T) {
 // 部门列表会显示负责人的姓名：新设或更换的负责人必须在操作人的数据范围内；负责人没变时只改部门信息，不重新检查。
 func TestDeptLeaderMustBeVisibleToTheOperatorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		parent, child, err := insertDeptTree(ctx, tx)
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := setActorDept(ctx, tx, f, parent); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {

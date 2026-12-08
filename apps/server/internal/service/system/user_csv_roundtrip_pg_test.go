@@ -26,7 +26,7 @@ import (
 func TestUserCSVExportCanBeImportedBackPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		parent, _, err := insertDeptTree(ctx, tx)
+		parent, _, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}

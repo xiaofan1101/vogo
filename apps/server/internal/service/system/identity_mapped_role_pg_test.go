@@ -33,10 +33,10 @@ func setupMappedRoleFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture
 		return mf, err
 	}
 	mf.menu = menu.Int64()
-	if mf.role, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if mf.role, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return mf, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, mf.role, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, mf.role, "system:user.realName:hidden"); err != nil {
 		return mf, err
 	}
 	if !mapped {

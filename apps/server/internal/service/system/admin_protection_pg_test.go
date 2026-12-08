@@ -29,26 +29,6 @@ func builtinPlatformAdminRoleID(ctx context.Context, tx gdb.TX) (int64, error) {
 	return value.Int64(), nil
 }
 
-func insertRoleWithMenus(ctx context.Context, tx gdb.TX, codes ...string) (int64, error) {
-	roleID, err := insertScopedRole(ctx, tx, DataScopeSelf)
-	if err != nil {
-		return 0, err
-	}
-	for _, code := range codes {
-		menuID, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Type: 3, AuthCode: code}).Fields("id").Value()
-		if err != nil {
-			return 0, err
-		}
-		if menuID.Int64() == 0 {
-			return 0, fmt.Errorf("menu %s is missing", code)
-		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: menuID.Int64()}).Insert(); err != nil {
-			return 0, err
-		}
-	}
-	return roleID, nil
-}
-
 func expectNoPermission(err error, action string) error {
 	if err == nil || !strings.Contains(err.Error(), "管理员") {
 		return fmt.Errorf("%s must be rejected for a non-admin operator, got %v", action, err)
@@ -121,11 +101,11 @@ func TestRoleGrantCannotExceedTheOperatorsMenuPermissionsPostgres(t *testing.T) 
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 			return err
 		}
-		within, err := insertRoleWithMenus(ctx, tx, "system:user:list")
+		within, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list")
 		if err != nil {
 			return err
 		}
-		beyond, err := insertRoleWithMenus(ctx, tx, "system:user:list", "system:role:delete")
+		beyond, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list", "system:role:delete")
 		if err != nil {
 			return err
 		}
@@ -166,7 +146,7 @@ func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.
 // 身份源映射的角色会在登录时授予账号：新增映射按授予角色的规则检查，已有映射不重复校验。
 func TestIdentityMappingRolesFollowTheGrantCeilingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		wide, err := insertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
 		if err != nil {
 			return err
 		}
@@ -198,15 +178,15 @@ func TestIdentityMappingRolesFollowTheGrantCeilingPostgres(t *testing.T) {
 // 账号的补充部门同样是它的数据权限：补充部门超出操作人范围时，重置密码、锁定都会让操作人借这个账号看到范围外的数据。
 func TestAccountExtraDepartmentsMustStayWithinTheOperatorsScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		parent, child, err := insertDeptTree(ctx, tx)
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		outside, _, err := insertDeptTree(ctx, tx)
+		outside, _, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := setActorDept(ctx, tx, f, parent); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: child}).Update(); err != nil {

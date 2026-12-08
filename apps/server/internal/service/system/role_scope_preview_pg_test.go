@@ -53,18 +53,18 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 				return err
 			}
 		}
-		target, err := insertScopedRole(ctx, tx, DataScopeDept)
+		target, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeDept)
 		if err != nil {
 			return err
 		}
-		user, err := insertGrantEffectUser(ctx, tx, dept, target)
+		user, err := bizfixture.InsertGrantEffectUser(ctx, tx, dept, target)
 		if err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
@@ -76,7 +76,7 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 		if preview.DeptId != fmt.Sprint(dept) || !slices.Contains(preview.ProposedDeptIds, fmt.Sprint(dept)) || !slices.Contains(preview.CurrentDeptIds, fmt.Sprint(dept)) {
 			return fmt.Errorf("a visible department must stay in the preview, got %+v", preview)
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.deptId:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.deptId:hidden"); err != nil {
 			return err
 		}
 		if preview, err = Role().ScopePreview(ctx, input); err != nil {

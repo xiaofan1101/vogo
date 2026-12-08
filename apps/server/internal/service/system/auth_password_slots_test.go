@@ -94,7 +94,7 @@ func TestLocalLoginAndPasswordChangeWaitForAPasswordSlotPostgres(t *testing.T) {
 	t.Cleanup(func() { loginPasswordSlots = previous })
 
 	username := fmt.Sprintf("slot_login_%d", utility.GenID())
-	_, err = Auth().Login(loginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Slot-Check-9274!"})
+	_, err = Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Slot-Check-9274!"})
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a local login must wait for a password slot, got %v", err)
 	}

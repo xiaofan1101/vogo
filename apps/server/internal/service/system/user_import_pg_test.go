@@ -135,15 +135,15 @@ func TestUserImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
 func TestUserImportTreatsInvisibleDepartmentsAsMissingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 用没有下级的部门：本部门范围只含这个部门本身。
-		_, inside, err := insertDeptTree(ctx, tx)
+		_, inside, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		_, outside, err := insertDeptTree(ctx, tx)
+		_, outside, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := setActorDept(ctx, tx, f, inside); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, inside); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:import", "system:user:edit"}); err != nil {

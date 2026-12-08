@@ -77,11 +77,11 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 			return fmt.Errorf("leaving your last administrator role must be rejected, got %v", err)
 		}
 
-		parent, child, err := insertDeptTree(ctx, tx)
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := setActorDept(ctx, tx, f, parent); err != nil {
+		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRole}).Delete(); err != nil {

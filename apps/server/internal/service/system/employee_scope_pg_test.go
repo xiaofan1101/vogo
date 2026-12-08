@@ -19,7 +19,7 @@ import (
 // “仅本人”范围的人员列表同样包含补充部门的人员，与用户列表和部门树一致。
 func TestSelfScopedEmployeeListIncludesExtraDepartmentsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		parent, _, err := insertDeptTree(ctx, tx)
+		parent, _, err := bizfixture.InsertDeptTree(ctx, tx)
 		if err != nil {
 			return err
 		}

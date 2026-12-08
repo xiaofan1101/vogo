@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
 	"vogo/internal/tenancy"
+	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -78,11 +79,11 @@ func TestLocalLoginRevealsAccountStateOnlyAfterThePasswordPostgres(t *testing.T)
 	}
 	for _, tc := range cases {
 		username := createLoginTestUser(t, password, tc.row)
-		_, err := Auth().Login(loginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Wrong-Password-1!"})
+		_, err := Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Wrong-Password-1!"})
 		if err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
 			t.Fatalf("%s: a wrong password must get the generic message, got %v", tc.name, err)
 		}
-		_, err = Auth().Login(loginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: password})
+		_, err = Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: password})
 		if err == nil || !strings.Contains(err.Error(), tc.state) {
 			t.Fatalf("%s: the correct password must explain the account state, got %v", tc.name, err)
 		}
@@ -141,7 +142,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 	}
 	tenantID := consts.DefaultTenantId
 	username := fmt.Sprintf("ldap_lock_%d", utility.GenID())
-	ctx := loginContextFromIP(tenantID)
+	ctx := bizfixture.LoginContextFromIP(tenantID)
 	ip := bizctx.ClientIP(ctx)
 	t.Cleanup(func() {
 		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2", tenantID, username); err != nil {

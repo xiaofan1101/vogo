@@ -52,7 +52,7 @@ func setupMenuOwnershipFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 		return mf, err
 	}
 	var err error
-	if mf.actorRole, err = actorRoleID(ctx, tx, f); err != nil {
+	if mf.actorRole, err = bizfixture.ActorRoleID(ctx, tx, f); err != nil {
 		return mf, err
 	}
 	own, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Type: menuTypeButton, AuthCode: ownCode}).Fields("id").Value()

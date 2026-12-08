@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -16,11 +15,6 @@ import (
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
-
-func setRoleFieldPermissions(ctx context.Context, tx gdb.TX, roleId int64, codes ...string) error {
-	_, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: roleId, TenantId: consts.DefaultTenantId}).Data(do.AdminRole{FieldPermissions: gjson.New(codes)}).Update()
-	return err
-}
 
 func editRoleFields(ctx context.Context, tx gdb.TX, roleId int64, codes []string) error {
 	role, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: roleId, TenantId: consts.DefaultTenantId}).Fields("name,code,data_scope").One()
@@ -40,14 +34,14 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole.Int64(), "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole.Int64(), "system:user.realName:hidden"); err != nil {
 			return err
 		}
-		role, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, role, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, role, "system:user.realName:hidden"); err != nil {
 			return err
 		}
 		if err := editRoleFields(ctx, tx, role, []string{"system:user.realName:hidden", "system:user.phone:editable"}); err == nil || !strings.Contains(err.Error(), "超出自己的字段权限") {
@@ -60,11 +54,11 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 			return fmt.Errorf("keeping or tightening field modes must be allowed, got %v", err)
 		}
 
-		wide, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, wide, "system:user.phone:readonly"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, wide, "system:user.phone:readonly"); err != nil {
 			return err
 		}
 		// 账号按所有生效角色合并后比较：只持有这个角色的新账号字段比操作人宽，不能创建。
@@ -97,20 +91,20 @@ func setupFieldCeilingFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit", "system:user:edit", "system:user:resetPwd"}); err != nil {
 		return fc, err
 	}
-	actorRole, err := actorRoleID(ctx, tx, f)
+	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 	if err != nil {
 		return fc, err
 	}
-	if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return fc, err
 	}
-	if fc.ordinary, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if fc.ordinary, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return fc, err
 	}
-	if fc.restricted, err = insertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if fc.restricted, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
 		return fc, err
 	}
-	return fc, setRoleFieldPermissions(ctx, tx, fc.restricted, "system:user.realName:hidden", "system:user.phone:hidden")
+	return fc, bizfixture.SetRoleFieldPermissions(ctx, tx, fc.restricted, "system:user.realName:hidden", "system:user.phone:hidden")
 }
 
 // 没写字段规则的角色按字段默认模式生效：操作人看不到默认可见的字段时，不能新建这样的角色，
@@ -130,7 +124,7 @@ func TestDefaultFieldModesCannotExceedTheOperatorPostgres(t *testing.T) {
 			return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", utility.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.ordinary}})
 		}, "超出自己的字段权限"},
 		{"reset the password of a colleague holding an ordinary role", func(ctx context.Context, tx gdb.TX, fc fieldCeilingFixture) error {
-			colleague, err := insertGrantEffectUser(ctx, tx, 0, fc.ordinary)
+			colleague, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, fc.ordinary)
 			if err != nil {
 				return err
 			}
@@ -163,15 +157,15 @@ func TestAccountFieldCeilingComparesTheMergedModesPostgres(t *testing.T) {
 		if err := User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", utility.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.restricted}}); err != nil {
 			return fmt.Errorf("creating an account whose fields stay within the operator must be allowed, got %v", err)
 		}
-		phoneReadonly, err := insertScopedRole(ctx, tx, DataScopeSelf)
+		phoneReadonly, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, phoneReadonly, "system:user.phone:readonly"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, phoneReadonly, "system:user.phone:readonly"); err != nil {
 			return err
 		}
 		// 单看 phoneReadonly，手机号比操作人宽；合并 restricted 后手机号和姓名都隐藏，账号没有超出操作人。
-		target, err := insertGrantEffectUser(ctx, tx, 0, fc.ordinary, phoneReadonly, fc.restricted)
+		target, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, fc.ordinary, phoneReadonly, fc.restricted)
 		if err != nil {
 			return err
 		}

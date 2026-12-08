@@ -85,7 +85,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		insideUser, err := insertGrantEffectUser(ctx, tx, inside)
+		insideUser, err := bizfixture.InsertGrantEffectUser(ctx, tx, inside)
 		if err != nil {
 			return err
 		}
@@ -136,11 +136,11 @@ func TestIdentitySyncDetailsHidePersonNamesTheOperatorCannotViewPostgres(t *test
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
-		actorRole, err := actorRoleID(ctx, tx, f)
+		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		if err := setRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
+		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 			return err
 		}
 		source := utility.GenID()

@@ -19,14 +19,7 @@ func testFallbackSettings() Settings {
 	testOnce.Do(func() {
 		key := make([]byte, dataKeySize)
 		_, _ = rand.Read(key)
-		fingerprint := Fingerprint(key)
-		localMu.Lock()
-		if localKeys == nil {
-			localKeys = map[string]LocalKey{}
-		}
-		localKeys[fingerprint] = LocalKey{Fingerprint: fingerprint, Source: "test", key: key}
-		localLoaded = time.Now().Add(100 * 365 * 24 * time.Hour)
-		localMu.Unlock()
+		fingerprint := addTestLocalKey(key)
 		settings := DefaultSettings()
 		settings.Current = &MasterKeyConfig{Mode: ModeLocal, Fingerprint: fingerprint}
 		signing, err := NewSigningKey(context.Background(), settings)
@@ -37,4 +30,18 @@ func testFallbackSettings() Settings {
 		testSettings = settings
 	})
 	return testSettings
+}
+
+// addTestLocalKey 把一把只在内存里的本地主密钥加进本节点持有的主密钥，返回指纹。之后不再定时重新扫描主密钥目录：
+// 扫描结果里没有这把主密钥，测试跑过扫描间隔时它会被丢掉。只在测试里用。
+func addTestLocalKey(key []byte) string {
+	fingerprint := Fingerprint(key)
+	localMu.Lock()
+	defer localMu.Unlock()
+	if localKeys == nil {
+		localKeys = map[string]LocalKey{}
+	}
+	localKeys[fingerprint] = LocalKey{Fingerprint: fingerprint, Source: "test", key: key}
+	localLoaded = time.Now().Add(100 * 365 * 24 * time.Hour)
+	return fingerprint
 }

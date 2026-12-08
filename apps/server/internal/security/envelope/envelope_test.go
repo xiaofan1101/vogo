@@ -3,6 +3,7 @@ package envelope
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -27,19 +28,84 @@ func useSettings(t *testing.T, settings Settings) {
 	})
 }
 
-// localSettings 准备一把只在内存里的本地主密钥。
+// localSettings 准备一把只在内存里、随机生成的本地主密钥，测试结束时移除。
 func localSettings(t *testing.T) (Settings, []byte) {
 	t.Helper()
-	key := bytes.Repeat([]byte{byte(len(t.Name()))}, dataKeySize)
-	key[0] ^= byte(time.Now().UnixNano())
-	fingerprint := Fingerprint(key)
-	loadLocalKeys(context.Background())
-	localMu.Lock()
-	localKeys[fingerprint] = LocalKey{Fingerprint: fingerprint, Source: "test", key: key}
-	localMu.Unlock()
+	key := make([]byte, dataKeySize)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := addTestLocalKey(key)
+	t.Cleanup(func() {
+		localMu.Lock()
+		delete(localKeys, fingerprint)
+		localMu.Unlock()
+	})
 	settings := DefaultSettings()
 	settings.Current = &MasterKeyConfig{Mode: ModeLocal, Fingerprint: fingerprint}
 	return settings, key
+}
+
+// 换主密钥的测试在同一个测试里先后取两把主密钥，必须是不同的两把。取的次数多于墙钟低 8 位的取值个数
+// （最多 256 种，macOS 墙钟只到微秒时只有 32 种），按测试名加墙钟凑主密钥时必然有两把相同。
+func TestLocalSettingsGivesEveryCallItsOwnMasterKey(t *testing.T) {
+	const calls = 300
+	seen := make(map[string]int, calls)
+	for i := 0; i < calls; i++ {
+		settings, _ := localSettings(t)
+		if first, dup := seen[settings.Current.Fingerprint]; dup {
+			t.Fatalf("call %d returned the master key of call %d (%s)", i, first, settings.Current.Fingerprint)
+		}
+		seen[settings.Current.Fingerprint] = i
+	}
+}
+
+// 本地主密钥目录每 30 秒重新扫描一次，扫描结果里没有测试登记的主密钥；测试跑过扫描间隔时这把主密钥不能丢。
+func TestLocalSettingsKeySurvivesTheKeyDirectoryRefresh(t *testing.T) {
+	settings, _ := localSettings(t)
+	useSettings(t, settings)
+	localMu.Lock()
+	localLoaded = localLoaded.Add(-localKeysRefresh)
+	localMu.Unlock()
+	if _, err := EncryptText(context.Background(), "acme", 1, "test", "x"); err != nil {
+		t.Fatalf("encrypt once the refresh interval has passed = %v", err)
+	}
+}
+
+// 生产里换主密钥后只让配置重新读取（Invalidate），不清本进程的数据密钥：紧接着的新信封就要用新主密钥和一把新的数据密钥，
+// 换之前的信封照常能解开。
+func TestNewEnvelopesUseTheNewMasterKeyAndANewDataKeyOnceSettingsAreReread(t *testing.T) {
+	oldSettings, _ := localSettings(t)
+	newSettings, _ := localSettings(t)
+	newSettings.History = []MasterKeyConfig{*oldSettings.Current}
+	useSettings(t, oldSettings)
+	active := oldSettings
+	SetLoader(func(context.Context) (Settings, error) { return active, nil })
+	ctx := context.Background()
+	binding := Binding{TenantID: "acme", Purpose: "test"}
+	before, err := Encrypt(ctx, []byte("before"), binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active = newSettings
+	Invalidate()
+	after, err := Encrypt(ctx, []byte("after"), binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldEnvelope, _ := parse(before)
+	newEnvelope, _ := parse(after)
+	if refs, _ := Inspect(after); len(refs) != 1 || refs[0].String() != newSettings.Current.Ref().String() {
+		t.Fatalf("master keys of the new envelope = %v, want only %v", refs, newSettings.Current.Ref())
+	}
+	if bytes.Equal(oldEnvelope.DataKeyID, newEnvelope.DataKeyID) {
+		t.Fatal("the data key wrapped by the old master key must not encrypt after the change")
+	}
+	for value, want := range map[string]string{before: "before", after: "after"} {
+		if plain, err := Decrypt(ctx, value, binding); err != nil || string(plain) != want {
+			t.Fatalf("decrypt after the change = %q, %v, want %q", plain, err, want)
+		}
+	}
 }
 
 func TestEnvelopeRoundTripBindsTheTenantObjectAndPurpose(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -21,17 +22,17 @@ import (
 // “本部门”“本部门及以下”是相对范围，同样不能超出操作人自己的范围，否则“仅本人”的管理员能把自己升到整棵部门树。
 func TestRelativeRoleScopesCannotExceedTheOperatorsScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:user:edit", "system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:edit", "system:role:edit"}); err != nil {
 			return err
 		}
-		deptRole, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeDept)
+		deptRole, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeDept)
 		if err != nil {
 			return err
 		}
 		if err := Role().AddMembers(ctx, deptRole, []int64{f.Actor}); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
 			return fmt.Errorf("a self-scoped operator must not join a department-scoped role, got %v", err)
 		}
-		selfRole, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		selfRole, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -39,10 +40,10 @@ func TestRelativeRoleScopesCannotExceedTheOperatorsScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, DataScopeDeptAndChildren, nil); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
+		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeDeptAndChildren, nil); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
 			return fmt.Errorf("widening a self role to department and children must be rejected, got %v", err)
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, DataScopeSelf, nil); err != nil {
+		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeSelf, nil); err != nil {
 			return fmt.Errorf("keeping the role's scope must be allowed, got %v", err)
 		}
 
@@ -53,17 +54,17 @@ func TestRelativeRoleScopesCannotExceedTheOperatorsScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:role:edit"}); err != nil {
 			return err
 		}
 		snapshot, err = loadRolePermissionSnapshotTx(ctx, tx, consts.DefaultTenantId, deptRole, false)
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, DataScopeDeptAndChildren, nil); err == nil {
+		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeDeptAndChildren, nil); err == nil {
 			return fmt.Errorf("a department-scoped operator must not widen a role to department and children")
 		}
-		if err := EnsureRoleDataScopeAssignable(ctx, DataScopeDept, nil); err != nil {
+		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, systemaccess.DataScopeDept, nil); err != nil {
 			return fmt.Errorf("granting a scope equal to the operator's must be allowed, got %v", err)
 		}
 		return nil
@@ -80,22 +81,22 @@ func TestExtraDepartmentGrantsIncludeTheirChildrenPostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:user:edit"}); err != nil {
 			return err
 		}
-		if err := EnsureDeptScopeGrantAssignable(ctx, []int64{parent}); err == nil {
+		if err := systemaccess.EnsureDeptScopeGrantAssignable(ctx, []int64{parent}); err == nil {
 			return fmt.Errorf("a department-only operator must not grant a department whose children are outside the scope")
 		}
-		if err := EnsureRoleDataScopeAssignable(ctx, DataScopeDept, []int64{parent}); err == nil {
+		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, systemaccess.DataScopeDept, []int64{parent}); err == nil {
 			return fmt.Errorf("custom role departments must apply the same child rule")
 		}
-		if err := EnsureDeptScopeGrantAssignable(ctx, []int64{child}); err == nil {
+		if err := systemaccess.EnsureDeptScopeGrantAssignable(ctx, []int64{child}); err == nil {
 			return fmt.Errorf("a child department outside the scope must be rejected")
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:user:edit"}); err != nil {
 			return err
 		}
-		if err := EnsureDeptScopeGrantAssignable(ctx, []int64{parent, child}); err != nil {
+		if err := systemaccess.EnsureDeptScopeGrantAssignable(ctx, []int64{parent, child}); err != nil {
 			return fmt.Errorf("departments inside the operator's tree must be grantable, got %v", err)
 		}
 		return nil
@@ -105,10 +106,10 @@ func TestExtraDepartmentGrantsIncludeTheirChildrenPostgres(t *testing.T) {
 // 启用停用的角色等同于重新授出它的菜单和数据范围，按授予角色的规则检查。
 func TestReenablingARoleCannotReleaseGrantsBeyondTheOperatorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)
 		if err != nil {
 			return err
 		}
@@ -122,7 +123,7 @@ func TestReenablingARoleCannotReleaseGrantsBeyondTheOperatorPostgres(t *testing.
 			return fmt.Errorf("disabling must stay allowed, got %v", err)
 		}
 
-		narrow, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		narrow, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -153,7 +154,7 @@ func TestScopedOperatorsCannotCreateOrMoveTopLevelDepartmentsPostgres(t *testing
 		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
 			return err
 		}
 		if err := Dept().Edit(ctx, &model.DeptEditInput{Name: fmt.Sprintf("新顶级%d", utility.GenID()), Status: 1}); err == nil {
@@ -176,7 +177,7 @@ func TestUsersCannotExpireTheirOwnAccountPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		roles, err := RoleIdsForUserTx(ctx, tx, consts.DefaultTenantId, f.Actor)
+		roles, err := systemaccess.RoleIdsForUserTx(ctx, tx, consts.DefaultTenantId, f.Actor)
 		if err != nil {
 			return err
 		}
@@ -209,7 +210,7 @@ func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, own); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:dept:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:dept:edit"}); err != nil {
 			return err
 		}
 		if err := replaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.Actor, []int64{extra}, f.Actor); err != nil {
@@ -222,7 +223,7 @@ func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, ownChild); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
 			return err
 		}
 		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: ownChild, Pid: own, Name: fmt.Sprintf("范围根改名%d", ownChild), Status: 1}); err != nil {

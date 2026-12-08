@@ -10,7 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -59,7 +59,7 @@ func memberIDsOf[T any](items []T, memberID func(T) int64) map[int64]bool {
 // 而会员列表、编辑、积分和余额调整都已按数据范围检查。
 func TestMemberChildListsFollowTheMemberDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{
 			"member:points-log:list", "member:balance:list", "member:checkin:list", "member:login-log:list",
 		}); err != nil {
 			return err
@@ -106,7 +106,7 @@ func TestMemberChildListsFollowTheMemberDataScopePostgres(t *testing.T) {
 // 修复前公告可以指定范围外的会员，“全部会员”“按分组”也不要求全部数据范围；公告接收人列表同样不按范围过滤。
 func TestMemberNoticeTargetsFollowTheMemberDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{"member:notice:add", "member:notice:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"member:notice:add", "member:notice:list"}); err != nil {
 			return err
 		}
 		mine, other, err := scopedMembersTx(ctx, tx, f)

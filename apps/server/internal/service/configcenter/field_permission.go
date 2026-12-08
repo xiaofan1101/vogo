@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"vogo/internal/fieldpolicy"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // configItemImportFields 是导入写入的配置项字段：导入把状态设为启用，不改排序。
@@ -15,7 +15,7 @@ var configItemImportFields = []string{"key", "value", "valueType", "isSecret", "
 var configItemSyncFields = append(slices.Clone(configItemImportFields), "sort")
 
 func configFieldContext(ctx context.Context) (context.Context, error) {
-	policy, err := systemservice.CurrentFieldPolicy(ctx)
+	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return ctx, err
 	}

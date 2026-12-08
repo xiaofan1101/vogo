@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -19,18 +20,18 @@ import (
 // 预览只用于展示：数据范围较窄的管理员查看更宽范围的角色时能看到预览，但只看到自己范围内的部门。
 func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: DataScopeAll})
+		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeAll})
 		if err != nil {
 			return fmt.Errorf("previewing a role broader than the operator must work: %w", err)
 		}
-		if preview.ProposedScope != DataScopeAll {
+		if preview.ProposedScope != systemaccess.DataScopeAll {
 			return fmt.Errorf("preview scope = %d", preview.ProposedScope)
 		}
 		outside := utility.GenID()
-		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: DataScopeDept, DeptIds: []int64{outside}})
+		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: []int64{outside}})
 		if err != nil {
 			return err
 		}
@@ -53,7 +54,7 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 				return err
 			}
 		}
-		target, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeDept)
+		target, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeDept)
 		if err != nil {
 			return err
 		}
@@ -61,14 +62,14 @@ func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *te
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
 		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		input := model.RoleScopePreviewInput{UserId: user, DataScope: DataScopeDept, DeptIds: []int64{extra}}
+		input := model.RoleScopePreviewInput{UserId: user, DataScope: systemaccess.DataScopeDept, DeptIds: []int64{extra}}
 		preview, err := Role().ScopePreview(ctx, input)
 		if err != nil {
 			return err

@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/operlog"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -33,7 +34,7 @@ func (s *sOperLog) TenantActivities(ctx context.Context, targetTenantId string) 
 	tenantId := bizctx.TenantID(ctx)
 	var rows []tenantActivityRow
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -42,7 +43,7 @@ func (s *sOperLog) TenantActivities(ctx context.Context, targetTenantId string) 
 			Where("l.tenant_id", tenantId).
 			WhereIn("l.target_type", tenantActivityTypes).
 			Where("l.target_ids @> ?::jsonb", gjson.New([]string{targetTenantId}).MustToJsonString())
-		query = ApplyDataScopeModelCondition(query, DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
+		query = systemaccess.ApplyDataScopeModelCondition(query, systemaccess.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
 		return query.Order("l.created_at DESC, l.id DESC").Limit(tenantActivityLimit).Scan(&rows)
 	})
 	if err != nil {

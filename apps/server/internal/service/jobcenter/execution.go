@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility"
 )
 
@@ -494,7 +494,7 @@ func (s *Service) triggerOriginAllowsScripts(ctx context.Context, tx gdb.TX, ten
 		if requestedBy <= 0 {
 			return false, nil
 		}
-		return systemservice.HasAnyAccessCode(ctx, requestedBy, []string{"job-center:job:script"})
+		return systemaccess.HasAnyAccessCode(ctx, requestedBy, []string{"job-center:job:script"})
 	case "parent":
 		if parentExecutionID <= 0 {
 			return false, nil

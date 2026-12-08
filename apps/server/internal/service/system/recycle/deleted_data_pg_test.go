@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -116,7 +117,7 @@ func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 		if err := systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:user:deleted:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:list"}); err != nil {
 			return err
 		}
 		input := &model.DeletedDataListInput{Resource: "system:user", Keyword: f.Username, Page: 1, PageSize: 10}
@@ -133,13 +134,13 @@ func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 				return fmt.Errorf("view grant allowed %s: %v", action, err)
 			}
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:user:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:restore"}); err != nil {
 			return err
 		}
 		if err := DeletedData().Restore(ctx, mutation); err == nil || !strings.Contains(err.Error(), "权限") {
 			return fmt.Errorf("restore without view permission: %v", err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{"system:user:deleted:list", "system:user:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:deleted:list", "system:user:deleted:restore"}); err != nil {
 			return err
 		}
 		list, err = DeletedData().List(ctx, input)
@@ -152,7 +153,7 @@ func TestDeletedDataRoleGrantAndDataScopePostgres(t *testing.T) {
 		if err := DeletedData().Restore(ctx, mutation); err == nil {
 			return errors.New("self scope restored another user")
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:user:deleted:list", "system:user:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:list", "system:user:deleted:restore"}); err != nil {
 			return err
 		}
 		if err := DeletedData().Restore(ctx, mutation); err != nil {
@@ -301,10 +302,10 @@ func TestDeletedDataHiddenFieldsCannotBeSearchedPostgres(t *testing.T) {
 		if err := systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:user:deleted:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:deleted:list"}); err != nil {
 			return err
 		}
-		roles, err := systemservice.RoleIdsForUserTx(ctx, tx, consts.DefaultTenantId, f.Actor)
+		roles, err := systemaccess.RoleIdsForUserTx(ctx, tx, consts.DefaultTenantId, f.Actor)
 		if err != nil {
 			return err
 		}
@@ -512,7 +513,7 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 		if err := systemservice.Dept().Delete(ctx, []int64{child, other}); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDeptAndChildren, []string{"system:dept:deleted:list", "system:dept:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:deleted:list", "system:dept:deleted:restore"}); err != nil {
 			return err
 		}
 		list, err := DeletedData().List(ctx, &model.DeletedDataListInput{Resource: "system:dept", Keyword: prefix, Page: 1, PageSize: 10})
@@ -533,13 +534,13 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		roleID := utility.GenID()
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemservice.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err
 		}
 		if err := systemservice.Role().Delete(ctx, []int64{roleID}); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
 			return err
 		}
 		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}})
@@ -554,7 +555,7 @@ func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		roleID := utility.GenID()
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "映射角色", Code: fmt.Sprintf("restore_mapped_%d", roleID), DataScope: systemservice.DataScopeSelf, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "映射角色", Code: fmt.Sprintf("restore_mapped_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: utility.GenID(), ExternalGroup: "ops", RoleId: roleID}).Insert(); err != nil {
@@ -564,14 +565,14 @@ func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
 			return err
 		}
 		// 操作人只能看到自己创建的角色，回收站里看得到这个角色。
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
 			return err
 		}
 		restore := &model.DeletedDataMutationInput{Resource: "system:role", Ids: []int64{roleID}}
 		if err := DeletedData().Restore(ctx, restore); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
 			return fmt.Errorf("restoring a mapped role without the all-data scope must be rejected, got %v", err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:deleted:list", "system:role:deleted:restore"}); err != nil {
 			return err
 		}
 		if err := DeletedData().Restore(ctx, restore); err != nil {

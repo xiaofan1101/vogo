@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	contentschema "vogo/internal/service/content/schema"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -33,7 +33,7 @@ func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategor
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output model.CmsCategoryListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		// 发布、下线和改已发布的文档都要求“发布文档”权限，与状态接口一致：已发布文档的改动会立即公开。
 		// 只有新增或编辑权限时，新建只能存草稿，修改只能改草稿和已下线的文档且保持原状态。
 		if input.Status != current.Status || current.Status == consts.StatusEnabled {
-			if err := systemservice.RequireAccessCode(ctx, documentPublishPermission, "content.document_publish_forbidden"); err != nil {
+			if err := systemaccess.RequireAccessCode(ctx, documentPublishPermission, "content.document_publish_forbidden"); err != nil {
 				return err
 			}
 		}
@@ -439,13 +439,13 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 	return &item, nil
 }
 
-func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemservice.DataScopeContext, publicOnly bool) *gdb.Model {
+func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemaccess.DataScopeContext, publicOnly bool) *gdb.Model {
 	query := dao.CmsCategory.Ctx(ctx).TX(tx).As("cat").Where("cat.tenant_id", tenantID).Where("cat.type", contentschema.DocumentType)
 	if publicOnly {
 		query = query.Where("cat.status", consts.StatusEnabled)
 	} else {
 		query = query.LeftJoin("admin_user creator", "creator.id = cat.created_by AND creator.tenant_id = cat.tenant_id AND creator.deleted_at IS NULL")
-		query = systemservice.ApplyDataScopeModelCondition(query, systemservice.DataScopeColumns{Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"}, dataScope)
+		query = systemaccess.ApplyDataScopeModelCondition(query, systemaccess.DataScopeColumns{Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"}, dataScope)
 		if status >= 0 {
 			query = query.Where("cat.status", status)
 		}
@@ -460,7 +460,7 @@ func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, k
 // publicDocumentCategoriesTx 返回公开文档目录的分类：只含启用的文档分类，不查操作人。
 func (s *sCms) publicDocumentCategoriesTx(ctx context.Context, tx gdb.TX, tenantID string) ([]model.CmsCategoryItem, error) {
 	items := []model.CmsCategoryItem{}
-	err := s.documentCategoryModel(ctx, tx, tenantID, "", consts.StatusEnabled, systemservice.DataScopeContext{}, true).
+	err := s.documentCategoryModel(ctx, tx, tenantID, "", consts.StatusEnabled, systemaccess.DataScopeContext{}, true).
 		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 		Order("cat.sort ASC, cat.id ASC").Scan(&items)
 	return items, err

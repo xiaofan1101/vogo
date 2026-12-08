@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
@@ -25,7 +26,7 @@ import (
 
 // actorIsBuiltinAdminTx 操作人是否持有内置管理员角色。内置管理员不受字段授予上限约束。
 func actorIsBuiltinAdminTx(ctx context.Context, tx gdb.TX, tenantId string) (bool, error) {
-	actorRoles, err := RoleIdsForUserTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+	actorRoles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	if err != nil {
 		return false, err
 	}
@@ -56,7 +57,7 @@ const roleMemberBatchSize = 500
 // ensureRoleManageableTx 编辑、停用、删除角色前，角色现在授出的内容必须在操作人上限内（与授予这个角色的检查相同），
 // 成员也都要在操作人的数据范围内。否则先剥掉角色超出操作人的部分，原来超出操作人的成员就变成「可管理」，
 // 再重置密码就能接管。scope 必须是改动前读到的操作人数据范围。
-func ensureRoleManageableTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, scope DataScopeContext) error {
+func ensureRoleManageableTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, scope systemaccess.DataScopeContext) error {
 	if err := ensureRoleCurrentGrantsWithinActorTx(ctx, tx, tenantId, roleId); err != nil {
 		return err
 	}
@@ -66,8 +67,8 @@ func ensureRoleManageableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 // ensureRoleMembersWithinActorScopeTx 角色的成员都要在操作人的数据范围内：扩大角色的权限会同时授给所有成员，
 // 「本部门」这类相对范围会让范围外的成员拿到操作人管不到的数据；收窄、停用、删除则会让范围外的成员变成可接管。
 // scope 必须是改动前读到的操作人数据范围：操作人自己也可能是这个角色的成员。
-func ensureRoleMembersWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, scope DataScopeContext) error {
-	if scope.Scope == DataScopeAll {
+func ensureRoleMembersWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, scope systemaccess.DataScopeContext) error {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return nil
 	}
 	members, err := roleMemberIdsTx(ctx, tx, tenantId, []int64{roleId})
@@ -79,8 +80,8 @@ func ensureRoleMembersWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantI
 		if err != nil {
 			return err
 		}
-		model := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", batch)
-		visible, err := ApplyDataScopeModelCondition(model, DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Count()
+		model := systemaccess.BindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", batch)
+		visible, err := systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Count()
 		if err != nil {
 			return err
 		}
@@ -230,7 +231,7 @@ func ensureManagedAccountFieldsWithinCeilingTx(ctx context.Context, tx gdb.TX, t
 	for _, userId := range userIds {
 		for _, role := range dormant[userId] {
 			if field := ceiling.widerField(mergeMemberRoleFields(tenantId, []memberRoleFields{role})); field != "" {
-				return fieldPermissionInputError(dormantWiderFieldMessage, i18n.Params{"field": field})
+				return systemaccess.FieldPermissionInputError(dormantWiderFieldMessage, i18n.Params{"field": field})
 			}
 		}
 	}
@@ -395,9 +396,9 @@ func timeOf(value *gtime.Time) *time.Time {
 }
 
 // mergeMemberRoleFields 合并账号生效角色的字段权限：持有平台超级管理员角色时不受限，没有角色时按字段默认值。
-func mergeMemberRoleFields(tenantId string, roles []memberRoleFields) fieldPermissionSet {
+func mergeMemberRoleFields(tenantId string, roles []memberRoleFields) systemaccess.FieldPermissionSet {
 	if len(roles) == 0 {
-		return fieldPermissionSet{}
+		return systemaccess.FieldPermissionSet{}
 	}
 	codes := make([]string, 0, len(roles))
 	permissions := make([][]string, 0, len(roles))
@@ -405,10 +406,10 @@ func mergeMemberRoleFields(tenantId string, roles []memberRoleFields) fieldPermi
 		codes = append(codes, role.code)
 		permissions = append(permissions, role.fields)
 	}
-	if hasPlatformSuperRoleCode(tenantId, codes) {
-		return newFieldPermissionSet([]string{"*"})
+	if systemaccess.HasPlatformSuperRoleCode(tenantId, codes) {
+		return systemaccess.NewFieldPermissionSet([]string{"*"})
 	}
-	return mergeFieldPermissionSets(permissions)
+	return systemaccess.MergeFieldPermissionSets(permissions)
 }
 
 // roleEditMayLoosenMembers 这次编辑是否可能放宽成员的字段权限：角色字段放宽，或角色从生效变为不生效。
@@ -417,8 +418,8 @@ func roleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.R
 		return false
 	}
 	now := time.Now()
-	wasEffective := RoleEffectiveStatusAt(now, before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil) == AccountEffectiveStatusActive
-	if wasEffective && RoleEffectiveStatusAt(now, req.Status, req.ValidFrom, req.ValidUntil) != AccountEffectiveStatusActive {
+	wasEffective := systemaccess.RoleEffectiveStatusAt(now, before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil) == systemaccess.AccountEffectiveStatusActive
+	if wasEffective && systemaccess.RoleEffectiveStatusAt(now, req.Status, req.ValidFrom, req.ValidUntil) != systemaccess.AccountEffectiveStatusActive {
 		return true
 	}
 	return req.FieldPermissions != nil && fieldModesLoosened(before.Role.FieldPermissions, req.FieldPermissions)
@@ -426,8 +427,8 @@ func roleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.R
 
 // fieldModesLoosened 判断字段权限是否有任何一项变宽。
 func fieldModesLoosened(before, after []string) bool {
-	previous, next := newFieldPermissionSet(before), newFieldPermissionSet(after)
-	for _, resource := range FieldPermissionResources {
+	previous, next := systemaccess.NewFieldPermissionSet(before), systemaccess.NewFieldPermissionSet(after)
+	for _, resource := range systemaccess.FieldPermissionResources {
 		for _, field := range resource.Fields {
 			if fieldModeRank[next.Mode(resource.Code, field.Code)] > fieldModeRank[previous.Mode(resource.Code, field.Code)] {
 				return true

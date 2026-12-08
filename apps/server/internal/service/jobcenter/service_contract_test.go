@@ -91,7 +91,7 @@ func TestExecutionDataScopeUsesImmutableSnapshot(t *testing.T) {
 func TestSelfScopeGuardsJobAndExecutionEntryPoints(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	for _, expected := range []string{
-		"scope == systemservice.DataScopeSelf",
+		"scope == systemaccess.DataScopeSelf",
 		`buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, alias, false)`,
 		`buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, alias, true)`,
 		`func (s *Service) JobDetail`,

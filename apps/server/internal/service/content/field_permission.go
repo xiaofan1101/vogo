@@ -12,7 +12,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	contentschema "vogo/internal/service/content/schema"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // 字段守卫比对文章、文档和文档分类的字段前，先做与写入时相同的创建人数据范围检查：范围外的记录按服务层的
@@ -42,10 +42,10 @@ func validateArticleRecordTx(ctx context.Context, tx gdb.TX, tenantID string, id
 
 // checkArticleDataScopeTx 判断操作人能否操作文章或文档 id（按创建人数据范围），调用方先确认记录类型。
 func checkArticleDataScopeTx(ctx context.Context, tx gdb.TX, id int64) error {
-	return systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_article", "a", id)
+	return systemaccess.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_article", "a", id)
 }
 
 // checkCategoryDataScopeTx 判断操作人能否操作文档分类 id（按创建人数据范围）。
 func checkCategoryDataScopeTx(ctx context.Context, tx gdb.TX, id int64) error {
-	return systemservice.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_category", "cat", id)
+	return systemaccess.CheckCreatorDataScopeAccessTx(ctx, tx, "cms_category", "cat", id)
 }

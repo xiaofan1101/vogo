@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -30,7 +31,7 @@ func setupLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (l
 // setupFieldLoosenFixture 操作人看不到 field；目标账号同时有「field 只读」和「field 隐藏」两个角色，所以也看不到。
 func setupFieldLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, field string) (loosenFixture, error) {
 	var lf loosenFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
 		return lf, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -40,10 +41,10 @@ func setupFieldLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtur
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user."+field+":hidden"); err != nil {
 		return lf, err
 	}
-	if lf.readonly, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if lf.readonly, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return lf, err
 	}
-	if lf.hidden, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if lf.hidden, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return lf, err
 	}
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, lf.readonly, "system:user."+field+":readonly"); err != nil {
@@ -113,7 +114,7 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		another, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		another, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -182,17 +183,17 @@ func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, own); err != nil {
 			return sf, err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit", "system:role:delete", "system:user:resetPwd"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:role:edit", "system:role:delete", "system:user:resetPwd"}); err != nil {
 			return sf, err
 		}
 		var err error
-		if sf.beyond, err = bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete"); err != nil {
+		if sf.beyond, err = bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:delete"); err != nil {
 			return sf, err
 		}
 		if _, err = bizfixture.InsertGrantEffectUser(ctx, tx, own, sf.beyond); err != nil {
 			return sf, err
 		}
-		if sf.outside, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if sf.outside, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 			return sf, err
 		}
 		_, err = bizfixture.InsertGrantEffectUser(ctx, tx, other, sf.outside)
@@ -257,10 +258,10 @@ func TestRemovingMembersRequiresTheAccountWithinTheOperatorPostgres(t *testing.T
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Data(do.AdminUser{DeptId: dept}).Update(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:list", "system:role:edit", "system:user:resetPwd"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:user:list", "system:role:edit", "system:user:resetPwd"}); err != nil {
 			return err
 		}
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)
 		if err != nil {
 			return err
 		}
@@ -291,10 +292,10 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Data(do.AdminUser{DeptId: own}).Update(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -305,7 +306,7 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: DataScopeDept, Status: 1}
+		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: systemaccess.DataScopeDept, Status: 1}
 		if err := Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
 			return fmt.Errorf("widening a role with members outside the operator's scope must be rejected, got %v", err)
 		}
@@ -319,7 +320,7 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role}).Data(do.AdminRole{Status: consts.StatusEnabled}).Update(); err != nil {
 			return err
 		}
-		edit.DataScope, edit.Name = DataScopeSelf, "改名后的角色"
+		edit.DataScope, edit.Name = systemaccess.DataScopeSelf, "改名后的角色"
 		if err := Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
 			return fmt.Errorf("editing a role with members outside the operator's scope must be rejected, got %v", err)
 		}
@@ -330,10 +331,10 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 // 操作人自己是一个已停用角色的成员时，不能借编辑把它重新启用来拿回自己没有的权限：上限按写入前计算。
 func TestReenablingOwnRoleByEditUsesTheCeilingBeforeTheChangePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		role, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
+		role, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:delete")
 		if err != nil {
 			return err
 		}
@@ -347,7 +348,7 @@ func TestReenablingOwnRoleByEditUsesTheCeilingBeforeTheChangePostgres(t *testing
 		if err != nil {
 			return err
 		}
-		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: DataScopeSelf, Status: consts.StatusEnabled}
+		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled}
 		if err := Role().Edit(ctx, edit); err == nil {
 			return fmt.Errorf("re-enabling one's own disabled role with menus beyond the operator must be rejected")
 		}

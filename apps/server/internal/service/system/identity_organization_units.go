@@ -9,6 +9,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -22,7 +23,7 @@ func (s *sIdentitySource) OrganizationUnits(ctx context.Context, id int64) ([]mo
 		if _, err := sourceTx(ctx, tx, id, false); err != nil {
 			return err
 		}
-		scope, err := CurrentDataScopeTx(ctx, tx)
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

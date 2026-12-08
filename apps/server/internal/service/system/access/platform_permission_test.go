@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"testing"
@@ -8,12 +8,12 @@ import (
 
 func TestProtectedPlatformAuthCode(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(isProtectedPlatformAuthCode("default", "tenant:edit"), false)
-		t.Assert(isProtectedPlatformAuthCode("tenant_a", "tenant:edit"), true)
-		t.Assert(isProtectedPlatformAuthCode("tenant_a", "tenant:package:edit"), true)
-		t.Assert(isProtectedPlatformAuthCode("tenant_a", "dev:gen:execute"), true)
-		t.Assert(isProtectedPlatformAuthCode("tenant_a", "system:user:add"), false)
-		t.Assert(isProtectedPlatformAuthCode("tenant_a", ""), false)
+		t.Assert(IsProtectedPlatformAuthCode("default", "tenant:edit"), false)
+		t.Assert(IsProtectedPlatformAuthCode("tenant_a", "tenant:edit"), true)
+		t.Assert(IsProtectedPlatformAuthCode("tenant_a", "tenant:package:edit"), true)
+		t.Assert(IsProtectedPlatformAuthCode("tenant_a", "dev:gen:execute"), true)
+		t.Assert(IsProtectedPlatformAuthCode("tenant_a", "system:user:add"), false)
+		t.Assert(IsProtectedPlatformAuthCode("tenant_a", ""), false)
 	})
 }
 
@@ -30,8 +30,8 @@ func TestProtectedPlatformMenuRow(t *testing.T) {
 func TestPlatformOnlySystemModulesAreProtected(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, code := range []string{"system:menu:add", "system:menu:deleted:list", "system:cron:run", "system:storage-config:edit"} {
-			t.Assert(isProtectedPlatformAuthCode("tenant_a", code), true)
-			t.Assert(isProtectedPlatformAuthCode("default", code), false)
+			t.Assert(IsProtectedPlatformAuthCode("tenant_a", code), true)
+			t.Assert(IsProtectedPlatformAuthCode("default", code), false)
 		}
 		for _, path := range []string{"/system/menu", "/system/cron", "/system/storage-config"} {
 			t.Assert(IsProtectedPlatformMenuRow("", path), true)

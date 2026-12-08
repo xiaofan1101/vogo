@@ -11,10 +11,11 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func LockPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string) (int64, error) {
-	return platformSuperAdminRoleIdTx(ctx, tx, tenantId, true)
+	return systemaccess.PlatformSuperAdminRoleIdTx(ctx, tx, tenantId, true)
 }
 
 func ValidatePlatformSuperAdminMutationActor(ctx context.Context, tenantId string, actorUserId, superRoleId int64, protected bool) error {
@@ -75,7 +76,7 @@ func loadUserProtectionState(ctx context.Context, tenantId string, userId int64,
 }
 
 func lockPlatformSuperAdminRole(ctx context.Context, tenantId string) (int64, error) {
-	return platformSuperAdminRoleId(ctx, tenantId, true)
+	return systemaccess.PlatformSuperAdminRoleId(ctx, tenantId, true)
 }
 
 func platformSuperAdminUserModel(ctx context.Context, tenantId string, superRoleId int64) *gdb.Model {
@@ -94,7 +95,7 @@ func userIsEffectivePlatformSuperAdminTx(ctx context.Context, tx gdb.TX, tenantI
 	if superRoleId == 0 {
 		return false, nil
 	}
-	count, err := bindDataScopeTransaction(effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId), tx).
+	count, err := systemaccess.BindDataScopeTransaction(effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId), tx).
 		Where("u.id", userId).
 		Count()
 	return count > 0, err

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/utility"
@@ -125,7 +126,7 @@ func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *test
 			return name.String(), status.Int(), err
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dict-type:import"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dict-type:import"}); err != nil {
 			return err
 		}
 		if err := importFile(fresh); err != nil {
@@ -146,7 +147,7 @@ func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *test
 			return fmt.Errorf("a refused import must not create anything from the same file, got %d %v", count, err)
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dict-type:import", "system:dict-type:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dict-type:import", "system:dict-type:edit"}); err != nil {
 			return err
 		}
 		if err := importFile(existing); err == nil || !strings.Contains(err.Error(), code) {
@@ -156,7 +157,7 @@ func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *test
 			return fmt.Errorf("a refused import must not change the item status, got %d %v", status, err)
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dict-type:import", "system:dict-type:edit", "system:dict-data:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dict-type:import", "system:dict-type:edit", "system:dict-data:edit"}); err != nil {
 			return err
 		}
 		if err := importFile(existing); err != nil {

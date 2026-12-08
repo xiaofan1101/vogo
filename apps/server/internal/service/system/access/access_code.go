@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	menuTypeButton = 3
+	MenuTypeButton = 3
 )
 
 // GetAccessCodes 获取用户权限码（按钮权限）
@@ -24,7 +24,7 @@ func GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	// 获取用户角色ID
-	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
+	roleIds, err := RoleIdsForUser(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -32,12 +32,12 @@ func GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
 		return []string{}, nil
 	}
 
-	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	roleCodes, err := RoleCodesForIds(ctx, tenantId, roleIds)
 	if err != nil {
 		return nil, err
 	}
 	menus := effectiveRoleMenuModel(dao.AdminMenu.Ctx(ctx), tenantId, roleIds)
-	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
+	if HasPlatformSuperRoleCode(tenantId, roleCodes) {
 		menus = effectiveMenuModel(dao.AdminMenu.Ctx(ctx), tenantId)
 	}
 	codeVals, err := effectiveButtonCodesModel(menus).Array()
@@ -61,7 +61,7 @@ func HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string)
 	allowed := false
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		allowed, err = userHasAnyAccessCodeTx(ctx, tx, tenantId, userId, requiredCodes)
+		allowed, err = UserHasAnyAccessCodeTx(ctx, tx, tenantId, userId, requiredCodes)
 		return err
 	})
 	return allowed, err
@@ -84,7 +84,7 @@ func RoleIdsForUserTx(ctx context.Context, tx gdb.TX, tenantId string, userId in
 	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, userId)
 }
 
-func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
+func HasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
 	if tenantId != consts.DefaultTenantId {
 		return false
 	}
@@ -96,7 +96,7 @@ func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
 	return false
 }
 
-func roleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]string, error) {
+func RoleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]string, error) {
 	return roleCodesForIdsModel(dao.AdminRole.Ctx(ctx), tenantId, roleIds)
 }
 
@@ -119,11 +119,11 @@ func roleCodesForIdsModel(roleModel *gdb.Model, tenantId string, roleIds []int64
 	return codes, nil
 }
 
-func roleCodesForIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) ([]string, error) {
+func RoleCodesForIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) ([]string, error) {
 	return roleCodesForIdsModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, roleIds)
 }
 
-func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
+func RoleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
 	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx), tenantId, userId)
 }
 
@@ -149,18 +149,18 @@ func roleIdsForUserModel(roleModel *gdb.Model, tenantId string, userId int64) ([
 	return roleIds, nil
 }
 
-func platformSuperAdminRoleId(ctx context.Context, tenantId string, lock bool) (int64, error) {
-	return platformSuperAdminRoleIdTx(ctx, nil, tenantId, lock)
+func PlatformSuperAdminRoleId(ctx context.Context, tenantId string, lock bool) (int64, error) {
+	return PlatformSuperAdminRoleIdTx(ctx, nil, tenantId, lock)
 }
 
-func platformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string, lock bool) (int64, error) {
+func PlatformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string, lock bool) (int64, error) {
 	if tenantId != consts.DefaultTenantId {
 		return 0, nil
 	}
 	var row struct {
 		Id int64 `json:"id"`
 	}
-	model := bindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
+	model := BindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
 		Fields("id").
 		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
 		Where("is_builtin", true)
@@ -176,11 +176,11 @@ func platformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string,
 	return row.Id, nil
 }
 
-func userHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
+func UserHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
 	if superRoleId == 0 {
 		return false, nil
 	}
-	count, err := bindDataScopeTransaction(dao.AdminUserRole.Ctx(ctx), tx).
+	count, err := BindDataScopeTransaction(dao.AdminUserRole.Ctx(ctx), tx).
 		Where(do.AdminUserRole{TenantId: tenantId, UserId: userId, RoleId: superRoleId}).
 		Count()
 	return count > 0, err

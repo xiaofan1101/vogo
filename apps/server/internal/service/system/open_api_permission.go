@@ -14,6 +14,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 const (
@@ -58,7 +59,7 @@ func validateOpenAPIPermissions(values []string) error {
 }
 
 func openAPIRoleAllows(role openAPIRoleState, code string, now time.Time) bool {
-	return role.Id > 0 && RoleEffectiveStatusAt(now, role.Status, role.ValidFrom, role.ValidUntil) == AccountEffectiveStatusActive && slices.Contains(role.Permissions, code)
+	return role.Id > 0 && systemaccess.RoleEffectiveStatusAt(now, role.Status, role.ValidFrom, role.ValidUntil) == systemaccess.AccountEffectiveStatusActive && slices.Contains(role.Permissions, code)
 }
 
 // 配置中心的后台业务权限。后台对所有人都把加密配置显示为 ******，只有“下发加密配置”才能把明文交给客户端。
@@ -150,7 +151,7 @@ func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, b
 		}
 	}
 	for _, business := range required {
-		allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{business})
+		allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{business})
 		if err != nil {
 			return err
 		}

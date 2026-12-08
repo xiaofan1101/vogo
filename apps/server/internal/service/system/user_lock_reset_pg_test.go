@@ -16,6 +16,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
@@ -25,7 +26,7 @@ import (
 // 只有“锁定账号”权限时只能延长锁定：把仍有效的锁定改短等于提前解锁，需要“解除锁定”权限。
 func TestManualLockCanOnlyBeShortenedWithUnlockPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:lock"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:lock"}); err != nil {
 			return err
 		}
 		if err := User().Lock(ctx, f.User, gtime.Now().Add(2*time.Hour)); err != nil {
@@ -37,7 +38,7 @@ func TestManualLockCanOnlyBeShortenedWithUnlockPermissionPostgres(t *testing.T) 
 		if err := User().Lock(ctx, f.User, gtime.Now().Add(3*time.Hour)); err != nil {
 			return fmt.Errorf("extending an active lock must be allowed, got %v", err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:lock", "system:user:unlock"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:lock", "system:user:unlock"}); err != nil {
 			return err
 		}
 		if err := User().Lock(ctx, f.User, gtime.Now().Add(time.Minute)); err != nil {

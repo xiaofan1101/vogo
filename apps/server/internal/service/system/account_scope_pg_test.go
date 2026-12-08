@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -30,12 +31,12 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			return err
 		}
 		target := ids[0]
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{
 			"system:user:list", "system:user:edit", "system:user:resetPwd", "system:user:delete", "monitor:online:kick",
 		}); err != nil {
 			return err
 		}
-		broader, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list", "system:role:delete")
+		broader, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:list", "system:role:delete")
 		if err != nil {
 			return err
 		}
@@ -69,7 +70,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			return err
 		}
 
-		within, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list")
+		within, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:list")
 		if err != nil {
 			return err
 		}
@@ -87,7 +88,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 func TestIdentityRevokeRequiresDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:identity-source:bind"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:identity-source:bind"}); err != nil {
 			return err
 		}
 		sourceID, identityID := utility.GenID(), utility.GenID()

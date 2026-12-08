@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -28,7 +29,7 @@ func TestUserEditKeepsDepartmentWithinDataScopePostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Data(do.AdminUser{DeptId: own}).Update(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
 			return err
 		}
 		name := fmt.Sprintf("scope_user_%d", own)
@@ -73,7 +74,7 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Data(do.AdminUser{DeptId: own}).Update(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
 			return err
 		}
 		if err := setActorUserFieldsEditable(ctx, tx, f.Actor); err != nil {
@@ -108,7 +109,7 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 			return fmt.Errorf("the account must stay in its department, dept=%v err=%v", current, err)
 		}
 		// 全部数据范围的管理员可以把账号设为未分配部门，负数仍然拒绝。
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:add", "system:user:edit"}); err != nil {
 			return err
 		}
 		if err := setActorUserFieldsEditable(ctx, tx, f.Actor); err != nil {
@@ -126,12 +127,12 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 
 func setActorUserFieldsEditable(ctx context.Context, tx gdb.TX, actor int64) error {
 	permissions := []string{}
-	for _, resource := range FieldPermissionResources {
+	for _, resource := range systemaccess.FieldPermissionResources {
 		if resource.Code != "system:user" {
 			continue
 		}
 		for _, field := range resource.Fields {
-			permissions = append(permissions, resource.Code+"."+field.Code+":"+fieldPermissionEditable)
+			permissions = append(permissions, resource.Code+"."+field.Code+":"+systemaccess.FieldPermissionEditable)
 		}
 	}
 	roleIDs, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: actor}).Fields("role_id").Array()

@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -143,7 +144,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 	tenantId := bizctx.TenantID(ctx)
 
 	// 1. 获取用户角色ID列表
-	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
+	roleIds, err := systemaccess.RoleIdsForUser(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -154,11 +155,11 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOu
 		return model.MenuTreeOutput{}, nil
 	}
 
-	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	roleCodes, err := systemaccess.RoleCodesForIds(ctx, tenantId, roleIds)
 	if err != nil {
 		return nil, err
 	}
-	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
+	if systemaccess.HasPlatformSuperRoleCode(tenantId, roleCodes) {
 		if err = dao.AdminMenu.Ctx(ctx).
 			Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, keep_alive, link, iframe_src, status, sort").
 			Where(do.AdminMenu{TenantId: tenantId, Status: 1}).
@@ -304,7 +305,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Sort:       row.Sort,
 			Remark:     row.Remark,
 
-			PlatformOnly:   IsProtectedPlatformMenuRow(row.AuthCode, row.Path),
+			PlatformOnly:   systemaccess.IsProtectedPlatformMenuRow(row.AuthCode, row.Path),
 			TenantBaseline: platformmenu.IsTenantBaselineRow(row.AuthCode, row.Path),
 		})
 	}
@@ -325,7 +326,7 @@ const (
 
 // validateMenuEditInput 校验接口层无法表达的组合规则。
 func validateMenuEditInput(req *model.MenuEditInput) error {
-	if req.Type == menuTypeButton && strings.TrimSpace(req.AuthCode) == "" {
+	if req.Type == systemaccess.MenuTypeButton && strings.TrimSpace(req.AuthCode) == "" {
 		return inputerror.New(consts.CodeParamInvalid, "menu.button_auth_code_required")
 	}
 	link, iframeSrc := strings.TrimSpace(req.Link), strings.TrimSpace(req.IframeSrc)
@@ -361,10 +362,10 @@ func ensureMenuIdentityUniqueTx(ctx context.Context, tx gdb.TX, tenantId string,
 	if count > 0 {
 		return inputerror.Invalid("menu.name_exists")
 	}
-	if req.Type != menuTypeButton {
+	if req.Type != systemaccess.MenuTypeButton {
 		return nil
 	}
-	codeQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Type: menuTypeButton, AuthCode: strings.TrimSpace(req.AuthCode)})
+	codeQuery := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Type: systemaccess.MenuTypeButton, AuthCode: strings.TrimSpace(req.AuthCode)})
 	if req.Id > 0 {
 		codeQuery = codeQuery.WhereNot("id", req.Id)
 	}
@@ -387,8 +388,8 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 	if err := validateMenuEditInput(req); err != nil {
 		return err
 	}
-	if isProtectedPlatformAuthCode(tenantId, req.AuthCode) {
-		return NewProtectedPlatformPermissionError()
+	if systemaccess.IsProtectedPlatformAuthCode(tenantId, req.AuthCode) {
+		return systemaccess.NewProtectedPlatformPermissionError()
 	}
 	if req.Id > 0 && req.Pid == req.Id {
 		return inputerror.New(consts.CodeParamInvalid, "menu.parent_self")
@@ -406,8 +407,8 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if err != nil {
 				return err
 			}
-			if IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
-				return NewProtectedPlatformPermissionError()
+			if systemaccess.IsProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
+				return systemaccess.NewProtectedPlatformPermissionError()
 			}
 			// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求菜单在操作人的授予上限内，
 			// 启停和移动写入后还要检查生效状态变化的菜单（见 menu_ownership.go）。
@@ -420,7 +421,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 				return err
 			}
 			// 按钮不进菜单树，下级会从侧边栏消失。
-			if req.Type == menuTypeButton {
+			if req.Type == systemaccess.MenuTypeButton {
 				children, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Pid: req.Id}).Count()
 				if err != nil {
 					return err
@@ -438,10 +439,10 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			if err != nil {
 				return err
 			}
-			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(parent.AuthCode, parent.Path) {
-				return NewProtectedPlatformPermissionError()
+			if tenantId != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(parent.AuthCode, parent.Path) {
+				return systemaccess.NewProtectedPlatformPermissionError()
 			}
-			if parent.Type == menuTypeButton {
+			if parent.Type == systemaccess.MenuTypeButton {
 				return inputerror.Invalid("menu.button_no_children")
 			}
 			if req.Id > 0 {
@@ -553,8 +554,8 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return inputerror.New(consts.CodeParamInvalid, "menu.not_found")
 		}
 		for _, menu := range menus {
-			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(menu.AuthCode, menu.Path) {
-				return NewProtectedPlatformPermissionError()
+			if tenantId != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(menu.AuthCode, menu.Path) {
+				return systemaccess.NewProtectedPlatformPermissionError()
 			}
 		}
 		// 删除会收回所有角色的这些菜单，菜单要在操作人的授予上限内（自己新建、没有角色持有的除外）。
@@ -627,8 +628,8 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if err != nil {
 				return err
 			}
-			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(current.AuthCode, current.Path) {
-				return NewProtectedPlatformPermissionError()
+			if tenantId != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(current.AuthCode, current.Path) {
+				return systemaccess.NewProtectedPlatformPermissionError()
 			}
 			snapshot, err := ensureMenuMutationOwnedTx(ctx, tx, tenantId, current, current.Pid, current.Type, current.AuthCode, status)
 			if err != nil {
@@ -684,8 +685,8 @@ func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
 			if _, ok := sortById[sibling["id"].Int64()]; !ok {
 				return inputerror.Invalid("menu.changed")
 			}
-			if tenantId != consts.DefaultTenantId && IsProtectedPlatformMenuRow(sibling["auth_code"].String(), sibling["path"].String()) {
-				return NewProtectedPlatformPermissionError()
+			if tenantId != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(sibling["auth_code"].String(), sibling["path"].String()) {
+				return systemaccess.NewProtectedPlatformPermissionError()
 			}
 		}
 		for _, id := range ids {

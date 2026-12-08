@@ -11,6 +11,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility"
 )
 
@@ -69,11 +70,11 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 // 字段权限允许修改账号部门；账号是内置管理员时，操作人也必须有权管理该级别的管理员。
 // 数据范围已由人员管理要求的全部部门范围覆盖。
 func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
-	permissions, err := CurrentFieldPermissions(ctx)
+	permissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
-	if err := EnsureFieldWritable(permissions, "system:user", "deptId", true); err != nil {
+	if err := systemaccess.EnsureFieldWritable(permissions, "system:user", "deptId", true); err != nil {
 		return err
 	}
 	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenant)

@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -20,7 +21,7 @@ import (
 // 按模块筛选操作日志：只列出选中模块的记录，操作名称里碰巧带着这个模块名的其他模块记录不算。
 func TestOperationLogListFiltersByModulePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"monitor:oper-log:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"monitor:oper-log:list"}); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})

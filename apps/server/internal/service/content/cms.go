@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	contentschema "vogo/internal/service/content/schema"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -265,13 +265,13 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 }
 
 func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
-	dataScope := systemservice.DataScopeContext{Scope: systemservice.DataScopeAll}
+	dataScope := systemaccess.DataScopeContext{Scope: systemaccess.DataScopeAll}
 	if !publicOnly {
 		var err error
 		if tx != nil {
-			dataScope, err = systemservice.CurrentDataScopeTx(ctx, tx)
+			dataScope, err = systemaccess.CurrentDataScopeTx(ctx, tx)
 		} else {
-			dataScope, err = systemservice.CurrentDataScope(ctx)
+			dataScope, err = systemaccess.CurrentDataScope(ctx)
 		}
 		if err != nil {
 			return nil, err
@@ -302,7 +302,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 			model = model.Where("a.status", status)
 		}
 		if !publicOnly {
-			model = systemservice.ApplyDataScopeModelCondition(model, systemservice.DataScopeColumns{
+			model = systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{
 				Alias:        "creator",
 				UserIdColumn: "id",
 				DeptIdColumn: "dept_id",

@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -90,7 +90,7 @@ func renderedNotificationRunes(text string, values map[string]string) int {
 }
 
 func requireMessageTemplateRead(ctx context.Context) error {
-	ok, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"notification:template:list", "notification:send"})
+	ok, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"notification:template:list", "notification:send"})
 	if err != nil {
 		return err
 	}

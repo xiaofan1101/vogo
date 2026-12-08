@@ -11,6 +11,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -106,7 +107,7 @@ type roleMemberChange struct {
 
 // applyTx 返回该用户的角色是否发生变化。
 func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) (bool, error) {
-	if err := checkUserDataScopeAccess(ctx, userId); err != nil {
+	if err := systemaccess.CheckUserDataScopeAccess(ctx, userId); err != nil {
 		return false, err
 	}
 	state, err := loadUserProtectionState(ctx, c.tenantId, userId, true)

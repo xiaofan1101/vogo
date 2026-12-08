@@ -21,14 +21,14 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
 func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
-	scope, err := systemservice.CurrentDataScope(ctx)
+	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gd
 }
 
 func applyExecutionSnapshotDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
-	scope, err := systemservice.CurrentDataScope(ctx)
+	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func buildJobDataScopeCondition(scope int, userID, deptID int64, deptTreeIDs []i
 	if alias != "" {
 		prefix = alias + "."
 	}
-	if scope == systemservice.DataScopeAll {
+	if scope == systemaccess.DataScopeAll {
 		return "", nil
 	}
 	deptExpression := prefix + "dept_id"
@@ -68,7 +68,7 @@ func buildJobDataScopeCondition(scope int, userID, deptID int64, deptTreeIDs []i
 	// 部门 ID 为 0 的任务不属于任何部门，只有全部数据范围的用户可见可改；
 	// 其他范围（含本人范围）一律排除，避免未归属任务对所有部门用户敞开。
 	assigned := deptExpression + " <> 0"
-	if scope == systemservice.DataScopeSelf {
+	if scope == systemaccess.DataScopeSelf {
 		extraDepartments := uniquePositiveIDs(deptTreeIDs)
 		if len(extraDepartments) == 0 {
 			return "(" + assigned + " AND " + creatorExpression + " = ?)", []any{userID}
@@ -202,7 +202,7 @@ func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
 	if !requiresTrustedExecution(handlerType) {
 		return nil
 	}
-	allowed, err := systemservice.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
 	if err != nil {
 		return err
 	}
@@ -210,7 +210,7 @@ func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
 }
 
 func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int64) (int64, error) {
-	scope, err := systemservice.CurrentDataScope(ctx)
+	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -539,7 +539,7 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 				allowed := true
 				if requiresTrustedExecution(row.HandlerType) {
 					var err error
-					allowed, err = systemservice.HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
+					allowed, err = systemaccess.HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
 					if err != nil {
 						return err
 					}
@@ -602,7 +602,7 @@ func ensureScheduleChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantID stri
 // ensureScriptDescendantPermissionTx：调度触发会经依赖链带起脚本或命令类后代（见 triggerOriginAllowsScripts），
 // 因此给带有启用的脚本或命令类后代的任务设置、修改调度，或启用带调度的这类任务，都要求脚本任务权限。
 func ensureScriptDescendantPermissionTx(ctx context.Context, tx gdb.TX, tenantID string, userID, jobID int64) error {
-	allowed, err := systemservice.HasAnyAccessCode(ctx, userID, []string{"job-center:job:script"})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, userID, []string{"job-center:job:script"})
 	if err != nil || allowed {
 		return err
 	}

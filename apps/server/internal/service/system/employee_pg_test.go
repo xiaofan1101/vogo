@@ -3,10 +3,13 @@ package system
 import (
 	"context"
 	"fmt"
-	"github.com/gogf/gf/v2/frame/g"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/gogf/gf/v2/frame/g"
+
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/pgtest"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -132,9 +135,9 @@ func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T
 		if err := dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: employeeID, TenantId: tenant, PrimaryIdentityId: identityID}).Insert()); err != nil {
 			return err
 		}
-		for _, scope := range []int{DataScopeAll, DataScopeDept} {
+		for _, scope := range []int{systemaccess.DataScopeAll, systemaccess.DataScopeDept} {
 			codes := []string{"system:identity-source:bind"}
-			if scope == DataScopeDept {
+			if scope == systemaccess.DataScopeDept {
 				codes = append(codes, "system:dept:member-edit")
 			}
 			if err := bizfixture.SetActorPermissions(ctx, tx, f, scope, codes); err != nil {
@@ -151,7 +154,7 @@ func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T
 				return fmt.Errorf("rejected binding changed local personnel")
 			}
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:bind", "system:dept:member-edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind", "system:dept:member-edit"}); err != nil {
 			return err
 		}
 		if err := IdentitySource().Bind(ctx, identityID, f.User); err != nil {
@@ -218,7 +221,7 @@ func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testi
 		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
 		person, _, _, err := Employee().List(ctx, model.EmployeeQuery{Keyword: name})

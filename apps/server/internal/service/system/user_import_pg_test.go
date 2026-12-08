@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -146,7 +147,7 @@ func TestUserImportTreatsInvisibleDepartmentsAsMissingPostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, inside); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:user:import", "system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:user:import", "system:user:edit"}); err != nil {
 			return err
 		}
 		names, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId}).WhereIn("id", []int64{inside, outside}).Fields("id,name").All()

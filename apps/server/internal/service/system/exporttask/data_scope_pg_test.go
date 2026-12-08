@@ -15,7 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -47,8 +47,8 @@ func TestExportDataScopeSnapshotFollowsEachExportTypePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 2, nil); err != nil {
 			return err
 		}
-		byDept := systemservice.DataScopeCoverage{DeptIds: []int64{dept}}
-		for exportType, want := range map[string]systemservice.DataScopeCoverage{"user": byDept, "member": byDept, "oper_log": {Self: true}, "login_log": {Self: true}} {
+		byDept := systemaccess.DataScopeCoverage{DeptIds: []int64{dept}}
+		for exportType, want := range map[string]systemaccess.DataScopeCoverage{"user": byDept, "member": byDept, "oper_log": {Self: true}, "login_log": {Self: true}} {
 			got, err := currentExportDataScope(ctx, exportType)
 			if err != nil {
 				return err
@@ -60,7 +60,7 @@ func TestExportDataScopeSnapshotFollowsEachExportTypePostgres(t *testing.T) {
 		if err := ensureExportDataScopeNotWidened(ctx, "user", byDept); err != nil {
 			return fmt.Errorf("an unchanged scope must let the export finish, got %v", err)
 		}
-		if err := ensureExportDataScopeNotWidened(ctx, "user", systemservice.DataScopeCoverage{Self: true}); !isDataScopeChanged(err) {
+		if err := ensureExportDataScopeNotWidened(ctx, "user", systemaccess.DataScopeCoverage{Self: true}); !isDataScopeChanged(err) {
 			return fmt.Errorf("a scope widened during the export must fail it, got %v", err)
 		}
 		return nil

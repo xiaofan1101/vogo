@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -168,7 +168,7 @@ func validatePublicDeletedRestorationTx(ctx context.Context, tx gdb.TX, table st
 				return inputerror.Invalid("recycle.plan_menus_deleted")
 			}
 			// 与保存套餐同一个判断：菜单本身或任一上级平台专属都不能恢复进套餐。
-			if err := systemservice.EnsurePackageMenuIdsAssignableTx(ctx, tx, ids); err != nil {
+			if err := systemaccess.EnsurePackageMenuIdsAssignableTx(ctx, tx, ids); err != nil {
 				return err
 			}
 		}

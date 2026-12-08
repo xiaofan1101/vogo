@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -32,7 +33,7 @@ func TestRestoringMenuRoleGrantsRequiresTheOperatorToOwnTheMenuPostgres(t *testi
 		if err := systemservice.Menu().Delete(ctx, []int64{menuID}); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:menu:deleted:list", "system:menu:deleted:restore"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:menu:deleted:list", "system:menu:deleted:restore"}); err != nil {
 			return err
 		}
 		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:menu", Ids: []int64{menuID}})

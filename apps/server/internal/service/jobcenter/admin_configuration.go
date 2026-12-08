@@ -18,7 +18,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/service/audituser"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
@@ -116,7 +116,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 		return err
 	}
 	if input.TrustedExecution {
-		allowed, err := systemservice.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+		allowed, err := systemaccess.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
 		if err != nil {
 			return err
 		}

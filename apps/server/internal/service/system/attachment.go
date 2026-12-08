@@ -33,6 +33,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
 	"vogo/internal/security/safelog"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -124,7 +125,7 @@ type objectAttachmentStorage struct {
 
 var attachmentTenantSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-var attachmentService = &sAttachment{checkCreatorAccess: CheckCreatorDataScopeAccessTx, uploadScanner: configuredUploadScanner}
+var attachmentService = &sAttachment{checkCreatorAccess: systemaccess.CheckCreatorDataScopeAccessTx, uploadScanner: configuredUploadScanner}
 
 func Attachment() *sAttachment {
 	return attachmentService
@@ -344,7 +345,7 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 }
 
 func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, error) {
-	dataScope, err := CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -377,7 +378,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 		if platform {
 			model = model.LeftJoin("public.sys_storage_config storage", "storage.id = a.storage_config_id")
 		}
-		return ApplyDataScopeModelCondition(model, attachmentCreatorScope, dataScope)
+		return systemaccess.ApplyDataScopeModelCondition(model, attachmentCreatorScope, dataScope)
 	}
 
 	total, err := buildModel().Count()
@@ -439,7 +440,7 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 
 	for _, id := range ids {
-		if err := CheckCreatorDataScopeAccess(ctx, "sys_attachment", "a", id); err != nil {
+		if err := systemaccess.CheckCreatorDataScopeAccess(ctx, "sys_attachment", "a", id); err != nil {
 			return err
 		}
 	}
@@ -890,7 +891,7 @@ func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, 
 func (s *sAttachment) authorizeAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) error {
 	checkCreatorAccess := s.checkCreatorAccess
 	if checkCreatorAccess == nil {
-		checkCreatorAccess = CheckCreatorDataScopeAccessTx
+		checkCreatorAccess = systemaccess.CheckCreatorDataScopeAccessTx
 	}
 	if err := checkCreatorAccess(ctx, tx, "sys_attachment", "a", id); err != nil {
 		return err

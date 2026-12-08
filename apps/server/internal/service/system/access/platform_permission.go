@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"vogo/internal/utility/batchids"
 )
 
-func isProtectedPlatformAuthCode(tenantId, authCode string) bool {
+func IsProtectedPlatformAuthCode(tenantId, authCode string) bool {
 	if tenantId == "default" || authCode == "" {
 		return false
 	}

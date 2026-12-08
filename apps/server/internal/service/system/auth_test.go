@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 )
 
@@ -39,7 +40,7 @@ func TestVerifyPassword(t *testing.T) {
 
 func TestAuthSessionExpiredErrorUsesUnauthorizedCode(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		err := AuthSessionExpiredError()
+		err := systemaccess.AuthSessionExpiredError()
 
 		t.Assert(gerror.Code(err).Code(), consts.CodeNotLoggedIn)
 		t.Assert(err.Error(), "会话已过期，请重新登录")

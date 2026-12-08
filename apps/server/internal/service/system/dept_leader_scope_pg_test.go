@@ -10,6 +10,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -44,7 +45,7 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, own); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:list"}); err != nil {
 			return err
 		}
 		tree, err := Dept().List(ctx)

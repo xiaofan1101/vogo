@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -22,7 +23,7 @@ import (
 // 操作日志按操作对象编号精确筛选；记着操作对象和变更前后的日志不能手动删除或清空，只按保留天数自动清理。
 func TestOperationLogTargetFilterAndProtectedChangesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"monitor:oper-log:list", "monitor:oper-log:delete"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"monitor:oper-log:list", "monitor:oper-log:delete"}); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})

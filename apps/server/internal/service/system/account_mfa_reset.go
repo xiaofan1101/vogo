@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -45,7 +46,7 @@ func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
 	}
 	reset := false
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkUserDataScopeAccessTx(ctx, tx, id); err != nil {
+		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
 		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)

@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -72,7 +72,7 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 			return list.Items[0], nil
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{"system:queue:list", "system:queue:retry", "system:queue:cancel"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:queue:list", "system:queue:retry", "system:queue:cancel"}); err != nil {
 			return err
 		}
 		for id, want := range map[int64][2]bool{
@@ -110,7 +110,7 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 			return fmt.Errorf("the operator may retry a purge of a file in scope, got %v", err)
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:queue:list", "system:queue:retry", "system:queue:cancel"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:queue:list", "system:queue:retry", "system:queue:cancel"}); err != nil {
 			return err
 		}
 		if item, err := listed(othersPending); err != nil || !item.CanCancel {

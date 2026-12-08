@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -64,13 +65,13 @@ func randomDeptIds(count int) []int64 {
 // 角色自定义部门和范围预览都有数量上限，超出时在查库前拒绝。
 func TestRoleDeptIdsAreCappedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		tooMany := randomDeptIds(maxRoleDeptIds + 1)
-		err := Role().Edit(ctx, &model.RoleEditInput{Name: "部门上限", Code: fmt.Sprintf("dept_cap_%d", utility.GenID()), DataScope: DataScopeSelf, Status: consts.StatusEnabled, DeptIds: tooMany})
+		tooMany := randomDeptIds(systemaccess.MaxRoleDeptIds + 1)
+		err := Role().Edit(ctx, &model.RoleEditInput{Name: "部门上限", Code: fmt.Sprintf("dept_cap_%d", utility.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: tooMany})
 		if err == nil || !strings.Contains(err.Error(), "最多") {
-			return fmt.Errorf("saving a role with more than %d departments must be rejected, got %v", maxRoleDeptIds, err)
+			return fmt.Errorf("saving a role with more than %d departments must be rejected, got %v", systemaccess.MaxRoleDeptIds, err)
 		}
-		if _, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: DataScopeDept, DeptIds: tooMany}); err == nil || !strings.Contains(err.Error(), "最多") {
-			return fmt.Errorf("previewing more than %d departments must be rejected, got %v", maxRoleDeptIds, err)
+		if _, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: tooMany}); err == nil || !strings.Contains(err.Error(), "最多") {
+			return fmt.Errorf("previewing more than %d departments must be rejected, got %v", systemaccess.MaxRoleDeptIds, err)
 		}
 		return nil
 	})
@@ -79,14 +80,14 @@ func TestRoleDeptIdsAreCappedPostgres(t *testing.T) {
 // 数据范围受限的管理员保存角色时，先用一条查询确认部门都属于本租户再展开下级；不存在的部门不会逐个查库。
 func TestRoleSaveRejectsUnknownDeptsBeforeExpandingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:role:edit"}); err != nil {
 			return err
 		}
 		before, err := deptScanCount(tx)
 		if err != nil {
 			return err
 		}
-		err = Role().Edit(ctx, &model.RoleEditInput{Name: "未知部门", Code: fmt.Sprintf("dept_unknown_%d", utility.GenID()), DataScope: DataScopeSelf, Status: consts.StatusEnabled, DeptIds: randomDeptIds(300)})
+		err = Role().Edit(ctx, &model.RoleEditInput{Name: "未知部门", Code: fmt.Sprintf("dept_unknown_%d", utility.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: randomDeptIds(300)})
 		if err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			return fmt.Errorf("departments outside the tenant must be rejected, got %v", err)
 		}
@@ -113,7 +114,7 @@ func TestDeptExpansionUsesOneQueryAndKeepsSemanticsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		expanded, err := expandDeptIdsWithChildren(ctx, tx, consts.DefaultTenantId, append(slices.Clone(roots), missing, roots[0], 0))
+		expanded, err := systemaccess.ExpandDeptIdsWithChildren(ctx, tx, consts.DefaultTenantId, append(slices.Clone(roots), missing, roots[0], 0))
 		if err != nil {
 			return err
 		}
@@ -129,7 +130,7 @@ func TestDeptExpansionUsesOneQueryAndKeepsSemanticsPostgres(t *testing.T) {
 		}
 
 		before = after
-		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: DataScopeDept, DeptIds: roots})
+		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: roots})
 		if err != nil {
 			return err
 		}

@@ -12,7 +12,7 @@ import (
 	"vogo/internal/relations"
 	contentservice "vogo/internal/service/content"
 	contentschema "vogo/internal/service/content/schema"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 )
 
@@ -22,7 +22,7 @@ var deletedRestoreHooks = map[string]func(context.Context, gdb.TX, gdb.Record) e
 
 // DeletedScopeHook 把回收站查询（别名 d）限制在操作人的数据范围内。范围规则由拥有该数据的业务模块注册，
 // 回收站不另写一份；列表、恢复和彻底删除都经过同一个 deletedDataQuery。
-type DeletedScopeHook func(ctx context.Context, tx gdb.TX, query *gdb.Model, scope systemservice.DataScopeContext) *gdb.Model
+type DeletedScopeHook func(ctx context.Context, tx gdb.TX, query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model
 
 // deletedScopeHooks 的键是必须由业务模块提供数据范围的表；未注册时 deletedDataQuery 不返回任何记录。
 var deletedScopeHooks = map[string]DeletedScopeHook{
@@ -42,7 +42,7 @@ func RegisterDeletedScopeHook(table string, hook DeletedScopeHook) {
 }
 
 // applyDeletedScopeHook 返回 handled=false 表示该表的数据范围由回收站的通用规则处理。
-func applyDeletedScopeHook(ctx context.Context, tx gdb.TX, query *gdb.Model, table string, scope systemservice.DataScopeContext) (*gdb.Model, bool) {
+func applyDeletedScopeHook(ctx context.Context, tx gdb.TX, query *gdb.Model, table string, scope systemaccess.DataScopeContext) (*gdb.Model, bool) {
 	hook, owned := deletedScopeHooks[table]
 	if !owned {
 		return query, false

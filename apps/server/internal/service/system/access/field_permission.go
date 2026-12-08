@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"context"
@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	fieldPermissionHidden   = "hidden"
-	fieldPermissionReadonly = "readonly"
-	fieldPermissionEditable = "editable"
+	FieldPermissionHidden   = "hidden"
+	FieldPermissionReadonly = "readonly"
+	FieldPermissionEditable = "editable"
 )
 
 var FieldPermissionResources = func() []model.FieldPermissionResource {
@@ -46,7 +46,7 @@ func FieldPermissionCatalog() *model.FieldPermissionCatalogOutput {
 	return &model.FieldPermissionCatalogOutput{Resources: resources}
 }
 
-func defaultFieldPermissionMode(resource, field string) string {
+func DefaultFieldPermissionMode(resource, field string) string {
 	return fieldpolicy.DefaultMode(resource, field)
 }
 func ValidateFieldPermissionCodes(values []string) error { return fieldpolicy.Validate(values) }
@@ -60,27 +60,27 @@ func HasFieldPermissionWildcard(values []string) bool {
 	return false
 }
 
-func mergeFieldPermissionSets(roleValues [][]string) fieldPermissionSet {
+func MergeFieldPermissionSets(roleValues [][]string) FieldPermissionSet {
 	if len(roleValues) == 0 {
-		return fieldPermissionSet{}
+		return FieldPermissionSet{}
 	}
 
-	merged := make(fieldPermissionSet)
-	sets := make([]fieldPermissionSet, len(roleValues))
+	merged := make(FieldPermissionSet)
+	sets := make([]FieldPermissionSet, len(roleValues))
 	for i, values := range roleValues {
-		sets[i] = newFieldPermissionSet(values)
+		sets[i] = NewFieldPermissionSet(values)
 	}
 	for _, resource := range FieldPermissionResources {
 		for _, field := range resource.Fields {
-			mode := fieldPermissionEditable
+			mode := FieldPermissionEditable
 			for _, values := range sets {
 				candidate := values.Mode(resource.Code, field.Code)
-				if candidate == fieldPermissionHidden {
-					mode = fieldPermissionHidden
+				if candidate == FieldPermissionHidden {
+					mode = FieldPermissionHidden
 					break
 				}
-				if candidate == fieldPermissionReadonly {
-					mode = fieldPermissionReadonly
+				if candidate == FieldPermissionReadonly {
+					mode = FieldPermissionReadonly
 				}
 			}
 			merged[resource.Code+"."+field.Code+":"+mode] = struct{}{}
@@ -89,15 +89,15 @@ func mergeFieldPermissionSets(roleValues [][]string) fieldPermissionSet {
 	return merged
 }
 
-func EnsureFieldWritable(permissions fieldPermissionSet, resource, field string, changed bool) error {
+func EnsureFieldWritable(permissions FieldPermissionSet, resource, field string, changed bool) error {
 	if !changed || permissions.CanEdit(resource, field) {
 		return nil
 	}
-	return fieldPermissionInputError("field_permission.field_not_writable", i18n.Params{"field": resource + "." + field})
+	return FieldPermissionInputError("field_permission.field_not_writable", i18n.Params{"field": resource + "." + field})
 }
 
 // fieldPermissionInputError 创建权限、字段授权类的报错（CodeNoPermission）；key 是翻译表里的编码。
-func fieldPermissionInputError(key string, params ...i18n.Params) error {
+func FieldPermissionInputError(key string, params ...i18n.Params) error {
 	return inputerror.New(consts.CodeNoPermission, key, params...)
 }
 
@@ -108,7 +108,7 @@ func CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
 }
 
 // localizeFieldResources 按请求语言选字段权限目录里资源和字段的名称（目录里存了中英文两份），返回新的列表。
-func localizeFieldResources(ctx context.Context, resources []model.FieldPermissionResource) []model.FieldPermissionResource {
+func LocalizeFieldResources(ctx context.Context, resources []model.FieldPermissionResource) []model.FieldPermissionResource {
 	localized := make([]model.FieldPermissionResource, 0, len(resources))
 	for _, resource := range resources {
 		fields := make([]model.FieldPermissionField, 0, len(resource.Fields))
@@ -126,28 +126,28 @@ func localizeFieldResources(ctx context.Context, resources []model.FieldPermissi
 // CurrentFieldPermissions merges the current operator's effective role field rules.
 // CurrentFieldPermissions 读取操作人的字段权限。自己开事务的接口会在进入事务前调用，
 // 这里加入调用方的租户事务，没有时开启一个，保证读到当前租户的角色。
-func CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet, error) {
+func CurrentFieldPermissions(ctx context.Context) (FieldPermissionSet, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	var result fieldPermissionSet
+	var result FieldPermissionSet
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		result, err = currentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+		result, err = CurrentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 		return err
 	})
 	return result, err
 }
 
-func currentFieldPermissionsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (fieldPermissionSet, error) {
+func CurrentFieldPermissionsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (FieldPermissionSet, error) {
 	roleIds, err := RoleIdsForUserTx(ctx, tx, tenantId, userId)
 	if err != nil || len(roleIds) == 0 {
-		return fieldPermissionSet{}, err
+		return FieldPermissionSet{}, err
 	}
-	roleCodes, err := roleCodesForIdsTx(ctx, tx, tenantId, roleIds)
+	roleCodes, err := RoleCodesForIdsTx(ctx, tx, tenantId, roleIds)
 	if err != nil {
 		return nil, err
 	}
-	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
-		return newFieldPermissionSet([]string{"*"}), nil
+	if HasPlatformSuperRoleCode(tenantId, roleCodes) {
+		return NewFieldPermissionSet([]string{"*"}), nil
 	}
 
 	var roles []entity.AdminRole
@@ -171,5 +171,5 @@ func currentFieldPermissionsTx(ctx context.Context, tx gdb.TX, tenantId string, 
 		}
 		rolePermissions = append(rolePermissions, permissions)
 	}
-	return mergeFieldPermissionSets(rolePermissions), nil
+	return MergeFieldPermissionSets(rolePermissions), nil
 }

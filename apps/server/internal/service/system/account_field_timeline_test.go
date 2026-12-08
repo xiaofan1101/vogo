@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // 性质测试不连数据库：随机生成角色（字段模式、生效时间、到期时间各不相同，或已生效、长期有效）和操作人上限，
@@ -27,7 +29,7 @@ var timelineFields = [][2]string{
 	{"system:user", "email"},
 }
 
-var timelineModes = []string{fieldPermissionHidden, fieldPermissionReadonly, fieldPermissionEditable}
+var timelineModes = []string{systemaccess.FieldPermissionHidden, systemaccess.FieldPermissionReadonly, systemaccess.FieldPermissionEditable}
 
 // timelineRole 随机角色：modes 只记写了规则的字段，没写的取字段默认模式；from 为 nil 表示此刻已生效，
 // until 为 nil 表示长期有效。
@@ -49,7 +51,7 @@ func (r timelineRole) mode(resource, field string) string {
 	if mode, ok := r.modes[resource+"."+field]; ok {
 		return mode
 	}
-	return defaultFieldPermissionMode(resource, field)
+	return systemaccess.DefaultFieldPermissionMode(resource, field)
 }
 
 func randomTimelineRole(rng *rand.Rand, now time.Time) timelineRole {
@@ -113,7 +115,7 @@ func referenceModes(roles []timelineRole, at time.Time) (modes map[string]string
 	}
 	modes = map[string]string{}
 	for _, item := range timelineFields {
-		mode := fieldPermissionEditable
+		mode := systemaccess.FieldPermissionEditable
 		for _, role := range live {
 			if candidate := role.mode(item[0], item[1]); fieldModeRank[candidate] < fieldModeRank[mode] {
 				mode = candidate

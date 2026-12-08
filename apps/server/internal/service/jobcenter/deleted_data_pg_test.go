@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -74,7 +74,7 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, []string{
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{
 			"job-center:job:deleted:list", "job-center:job:deleted:restore", "job-center:job:deleted:purge",
 			"job-center:execution:deleted:list",
 		}); err != nil {
@@ -153,14 +153,14 @@ func TestDeletedDependencyRestoreRequiresChildScriptPermissionPostgres(t *testin
 			return err
 		}
 		codes := []string{"job-center:dependency:deleted:list", "job-center:dependency:deleted:restore", "job-center:job:list"}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, codes); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, codes); err != nil {
 			return err
 		}
 		input := &model.DeletedDataMutationInput{Resource: "job-center:dependency", Ids: []int64{dependency}}
 		if err = recycleservice.DeletedData().Restore(ctx, input); err == nil {
 			return errors.New("a user without script permission restored a dependency that triggers a script job")
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, append(codes, "job-center:job:script")); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, append(codes, "job-center:job:script")); err != nil {
 			return err
 		}
 		if err = recycleservice.DeletedData().Restore(ctx, input); err != nil {

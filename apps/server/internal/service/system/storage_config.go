@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -41,7 +42,7 @@ func StorageConfig() *sStorageConfig {
 
 func ensurePlatformStorageAccess(ctx context.Context) error {
 	if bizctx.TenantID(ctx) != consts.DefaultTenantId {
-		return NewProtectedPlatformPermissionError()
+		return systemaccess.NewProtectedPlatformPermissionError()
 	}
 	return nil
 }

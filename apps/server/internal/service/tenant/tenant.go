@@ -28,6 +28,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
@@ -673,7 +674,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 		}
 	}
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		policy, err := systemservice.CurrentFieldPolicy(ctx)
+		policy, err := systemaccess.CurrentFieldPolicy(ctx)
 		if err != nil {
 			return err
 		}

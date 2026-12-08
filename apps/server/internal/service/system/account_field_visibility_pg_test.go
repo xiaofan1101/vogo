@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -33,7 +34,7 @@ func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := hideActorUsername(ctx, tx, f, DataScopeAll, []string{"system:dept:members"}); err != nil {
+		if err := hideActorUsername(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members"}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User}).Data(do.AdminUser{DeptId: parent}).Update(); err != nil {
@@ -75,10 +76,10 @@ func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 // 角色数据范围预览返回的账号名同样受账号用户名字段权限控制。
 func TestScopePreviewHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := hideActorUsername(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
+		if err := hideActorUsername(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
-		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: DataScopeSelf})
+		preview, err := Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: systemaccess.DataScopeSelf})
 		if err != nil {
 			return err
 		}
@@ -92,7 +93,7 @@ func TestScopePreviewHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, role.Int64()); err != nil {
 			return err
 		}
-		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: DataScopeSelf})
+		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: f.User, DataScope: systemaccess.DataScopeSelf})
 		if err != nil {
 			return err
 		}

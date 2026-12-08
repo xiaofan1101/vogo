@@ -12,7 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -35,7 +35,7 @@ func TestFieldGuardAnswersOutOfScopeJobsAndAlertRulesLikeTheServicePostgres(t *t
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, nil); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, nil); err != nil {
 			return err
 		}
 		_, jobScopeErr := ensureJobAccess(ctx, consts.DefaultTenantId, job)
@@ -55,7 +55,7 @@ func TestFieldGuardAnswersOutOfScopeJobsAndAlertRulesLikeTheServicePostgres(t *t
 			route := fieldpolicy.Catalog.Routes[tc.route]
 			restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{tc.policy}), route.Resource)
 			for _, enabled := range []bool{true, false} {
-				_, err := systemservice.PrepareFieldParams(restricted, route, map[string]any{"ids": []any{fmt.Sprint(tc.id)}, "enabled": enabled})
+				_, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"ids": []any{fmt.Sprint(tc.id)}, "enabled": enabled})
 				if gerror.Code(err).Code() != gerror.Code(tc.service).Code() || fmt.Sprint(err) != fmt.Sprint(tc.service) {
 					failures = append(failures, fmt.Sprintf("%s: enabled=%v on an out-of-scope record must get the service's answer %q, got %v", tc.name, enabled, tc.service.Error(), err))
 				}

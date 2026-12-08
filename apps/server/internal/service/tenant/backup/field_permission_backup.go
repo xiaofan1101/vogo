@@ -4,14 +4,14 @@ import (
 	"context"
 
 	"vogo/internal/fieldpolicy"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // A database backup is an indivisible administrative artifact. It cannot safely
 // redact individual columns and still be restorable. Require complete field
 // visibility on export/download, and edit authority before a manual restore.
 func ensureBackupFieldAccess(ctx context.Context, restore bool) error {
-	policy, err := systemservice.CurrentFieldPolicy(ctx)
+	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return err
 	}

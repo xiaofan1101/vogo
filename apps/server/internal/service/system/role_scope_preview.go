@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -22,21 +23,21 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 	if input.UserId == 0 {
 		input.UserId = bizctx.UserID(ctx)
 	}
-	if input.DataScope < DataScopeAll || input.DataScope > DataScopeSelf {
-		return nil, fieldPermissionInputError("role.data_scope_invalid")
+	if input.DataScope < systemaccess.DataScopeAll || input.DataScope > systemaccess.DataScopeSelf {
+		return nil, systemaccess.FieldPermissionInputError("role.data_scope_invalid")
 	}
-	if err := ensureRoleDeptIdsWithinLimit(input.DeptIds); err != nil {
+	if err := systemaccess.EnsureRoleDeptIdsWithinLimit(input.DeptIds); err != nil {
 		return nil, err
 	}
 	if input.UserId != bizctx.UserID(ctx) {
-		if err := checkUserDataScopeAccess(ctx, input.UserId); err != nil {
+		if err := systemaccess.CheckUserDataScopeAccess(ctx, input.UserId); err != nil {
 			return nil, err
 		}
 	}
-	output := &model.RoleScopePreview{UserId: strconv.FormatInt(input.UserId, 10), ProposedScope: input.DataScope, SelfIncluded: input.DataScope == DataScopeSelf}
+	output := &model.RoleScopePreview{UserId: strconv.FormatInt(input.UserId, 10), ProposedScope: input.DataScope, SelfIncluded: input.DataScope == systemaccess.DataScopeSelf}
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		// 预览只用于展示，不按授予规则拒绝；但只返回操作人自己数据范围内的部门。
-		operator, err := CurrentDataScopeTx(ctx, tx)
+		operator, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -48,11 +49,11 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			return err
 		}
 		if user.Id == 0 {
-			return fieldPermissionInputError("role.preview_user_unavailable")
+			return systemaccess.FieldPermissionInputError("role.preview_user_unavailable")
 		}
 		// 账号名、所属部门与用户列表一样受操作人对账号字段的权限控制：部门隐藏时不返回账号部门，也不按它展开「本部门」；
 		// 账号当前的部门范围由所属部门和补充部门算出，两者都能看时才返回。
-		fields, err := currentFieldPermissionsTx(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx))
+		fields, err := systemaccess.CurrentFieldPermissionsTx(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx))
 		if err != nil {
 			return err
 		}
@@ -65,7 +66,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		}
 		values := bizctx.Current(ctx)
 		values.UserID, values.Username = input.UserId, user.Username
-		current, err := CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)
+		current, err := systemaccess.CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)
 		if err != nil {
 			return err
 		}
@@ -74,17 +75,17 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			output.CurrentDeptIds = batchids.Strings(visibleDeptIds(operator, current.DeptTreeIds))
 		}
 		ids := []int64{}
-		if input.DataScope == DataScopeDept && deptVisible && user.DeptId > 0 {
+		if input.DataScope == systemaccess.DataScopeDept && deptVisible && user.DeptId > 0 {
 			ids = append(ids, user.DeptId)
 		}
-		if input.DataScope == DataScopeDeptAndChildren && deptVisible && user.DeptId > 0 {
-			ids, err = deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), user.DeptId)
+		if input.DataScope == systemaccess.DataScopeDeptAndChildren && deptVisible && user.DeptId > 0 {
+			ids, err = systemaccess.DeptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), user.DeptId)
 			if err != nil {
 				return err
 			}
 		}
-		if input.DataScope != DataScopeAll {
-			extra, err := expandDeptIdsWithChildren(ctx, tx, bizctx.TenantID(ctx), input.DeptIds)
+		if input.DataScope != systemaccess.DataScopeAll {
+			extra, err := systemaccess.ExpandDeptIdsWithChildren(ctx, tx, bizctx.TenantID(ctx), input.DeptIds)
 			if err != nil {
 				return err
 			}
@@ -97,8 +98,8 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 }
 
 // visibleDeptIds 只保留操作人数据范围内的部门；全部数据范围不过滤。
-func visibleDeptIds(operator DataScopeContext, ids []int64) []int64 {
-	if operator.Scope == DataScopeAll {
+func visibleDeptIds(operator systemaccess.DataScopeContext, ids []int64) []int64 {
+	if operator.Scope == systemaccess.DataScopeAll {
 		return ids
 	}
 	visible := make(map[int64]bool, len(operator.DeptTreeIds))

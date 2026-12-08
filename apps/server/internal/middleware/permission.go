@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
@@ -510,7 +511,7 @@ func Permission(r *ghttp.Request) {
 	}
 
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	allowed, err := systemservice.HasAnyAccessCode(r.GetCtx(), userId, codes)
+	allowed, err := systemaccess.HasAnyAccessCode(r.GetCtx(), userId, codes)
 	if err != nil {
 		r.SetError(inputerror.New(consts.CodeDbError, "access.permission_check_failed"))
 		return
@@ -627,12 +628,12 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
 		return
 	}
-	accountStatus := systemservice.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
-	if accountStatus != systemservice.AccountEffectiveStatusActive {
+	accountStatus := systemaccess.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
+	if accountStatus != systemaccess.AccountEffectiveStatusActive {
 		if removeErr := systemservice.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
-		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemservice.AccountEffectiveStatusKey(accountStatus)))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemaccess.AccountEffectiveStatusKey(accountStatus)))
 		return
 	}
 	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {

@@ -10,6 +10,7 @@ import (
 	"vogo/internal/model"
 	jobmodel "vogo/internal/model/jobcenter"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func init() {
@@ -38,7 +39,7 @@ func (openAPIJobAuthorizer) JobTriggerOptionsTx(ctx context.Context, tx gdb.TX, 
 	if err != nil {
 		return nil, err
 	}
-	canTriggerScripts, err := systemservice.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+	canTriggerScripts, err := systemaccess.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
 	if err != nil {
 		return nil, err
 	}

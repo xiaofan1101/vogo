@@ -20,6 +20,7 @@ import (
 	"vogo/internal/service/audituser"
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -246,7 +247,7 @@ func ensureNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantId 
 	if status == current && current != noticeActive {
 		return nil
 	}
-	return systemservice.RequireAccessCode(ctx, "system:notice:status", "notification.notice_status_forbidden")
+	return systemaccess.RequireAccessCode(ctx, "system:notice:status", "notification.notice_status_forbidden")
 }
 
 func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {

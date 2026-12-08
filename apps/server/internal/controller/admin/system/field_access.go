@@ -5,11 +5,11 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/fieldpolicy"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func (c *cRole) FieldAccess(ctx context.Context, req *v1.FieldAccessReq) (*v1.FieldAccessRes, error) {
-	policy, err := systemservice.CurrentFieldPolicy(ctx)
+	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -5,12 +5,12 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // exportDataScopeColumns 是各导出类型在列表查询里套用数据范围的列，与对应列表传给 ApplyDataScopeModelCondition 的一致：
 // 用户按账号本人和所属部门，会员按创建人和创建人部门，操作日志按操作人，登录日志按登录账号 ID。
-var exportDataScopeColumns = map[string]systemservice.DataScopeColumns{
+var exportDataScopeColumns = map[string]systemaccess.DataScopeColumns{
 	"user":      {Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"},
 	"member":    {Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"},
 	"oper_log":  {Alias: "l", UserIdColumn: "user_id"},
@@ -22,20 +22,20 @@ func exportDataScopeChangedError() error {
 }
 
 // currentExportDataScope 计算操作人此刻在该导出类型上实际可见的数据范围；加入调用方的租户事务，没有时开启一个。
-func currentExportDataScope(ctx context.Context, exportType string) (systemservice.DataScopeCoverage, error) {
+func currentExportDataScope(ctx context.Context, exportType string) (systemaccess.DataScopeCoverage, error) {
 	columns, ok := exportDataScopeColumns[exportType]
 	if !ok {
-		return systemservice.DataScopeCoverage{}, exportTaskInputError("export.task_type_invalid")
+		return systemaccess.DataScopeCoverage{}, exportTaskInputError("export.task_type_invalid")
 	}
-	scope, err := systemservice.CurrentDataScope(ctx)
+	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
-		return systemservice.DataScopeCoverage{}, err
+		return systemaccess.DataScopeCoverage{}, err
 	}
-	return systemservice.DataScopeCoverageFor(scope, columns), nil
+	return systemaccess.DataScopeCoverageFor(scope, columns), nil
 }
 
 // ensureExportDataScopeCovers 要求操作人当前的数据范围覆盖导出文件生成时记下的范围；没有记录范围的文件一律拒绝。
-func ensureExportDataScopeCovers(ctx context.Context, exportType string, built *systemservice.DataScopeCoverage) error {
+func ensureExportDataScopeCovers(ctx context.Context, exportType string, built *systemaccess.DataScopeCoverage) error {
 	if built == nil {
 		return exportDataScopeChangedError()
 	}
@@ -51,7 +51,7 @@ func ensureExportDataScopeCovers(ctx context.Context, exportType string, built *
 
 // ensureExportDataScopeNotWidened 在保存导出结果前确认生成期间数据范围没有扩大：扩大后读到的页可能超出快照，
 // 快照就不能代表文件内容，任务失败后重新导出。
-func ensureExportDataScopeNotWidened(ctx context.Context, exportType string, built systemservice.DataScopeCoverage) error {
+func ensureExportDataScopeNotWidened(ctx context.Context, exportType string, built systemaccess.DataScopeCoverage) error {
 	current, err := currentExportDataScope(ctx, exportType)
 	if err != nil {
 		return err

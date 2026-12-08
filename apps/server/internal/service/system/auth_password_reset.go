@@ -24,6 +24,7 @@ import (
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/service/notification/inbox"
 	"vogo/internal/service/passwordreset"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -58,7 +59,7 @@ type adminPasswordResetAccount struct {
 // eligible 判断账号能否找回密码：启用、在有效期内、允许本地密码登录且不归企业身份源管理。
 func (a adminPasswordResetAccount) eligible(now time.Time) bool {
 	return a.Id > 0 && a.LocalLoginEnabled && a.IdentitySourceId == 0 &&
-		AccountEffectiveStatusAt(now, a.Status, a.ValidFrom, a.ValidUntil) == AccountEffectiveStatusActive
+		systemaccess.AccountEffectiveStatusAt(now, a.Status, a.ValidFrom, a.ValidUntil) == systemaccess.AccountEffectiveStatusActive
 }
 
 // receiver 返回该方式绑定的邮箱或手机号；未绑定时返回空串。

@@ -9,6 +9,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -26,7 +27,7 @@ func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*mode
 	if err := validateOperationLogModule(req.Module); err != nil {
 		return nil, err
 	}
-	ctx, policyErr := PrepareExportReadContext(ctx, "monitor:oper-log", req)
+	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "monitor:oper-log", req)
 	if policyErr != nil {
 		return nil, policyErr
 	}
@@ -42,7 +43,7 @@ func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*mode
 }
 
 func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
-	dataScope, err := CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +64,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 		if req.EndTime != "" {
 			model = model.Where("l.created_at <= ?", req.EndTime)
 		}
-		return ApplyDataScopeModelCondition(model, DataScopeColumns{
+		return systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{
 			Alias:        "l",
 			UserIdColumn: "user_id",
 		}, dataScope)
@@ -110,7 +111,7 @@ func (s *sOperLog) Clean(ctx context.Context) error {
 func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
 	tenantId := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -121,7 +122,7 @@ func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
 			if ids != nil {
 				model = model.WhereIn("l.id", ids)
 			}
-			return ApplyDataScopeModelCondition(model, DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
+			return systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
 		}
 		candidates := func() *gdb.Model {
 			model := dao.SysLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId)

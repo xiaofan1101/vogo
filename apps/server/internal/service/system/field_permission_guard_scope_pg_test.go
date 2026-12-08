@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -48,7 +49,7 @@ func TestFieldGuardExpandsNestedJSONStringsOnEditPostgres(t *testing.T) {
 				return err
 			}
 			params := map[string]any{"id": fmt.Sprint(id), "title": "t", "content": "c", "deliverySettings": tc.settings}
-			restored, err := PrepareFieldParams(restricted, route, params)
+			restored, err := systemaccess.PrepareFieldParams(restricted, route, params)
 			if gerror.Code(err).Code() == consts.CodeParamInvalid {
 				continue
 			}
@@ -76,7 +77,7 @@ func TestFieldGuardExpandsNestedJSONStringsOnEditPostgres(t *testing.T) {
 func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		// 操作人只有本人范围：f.User 和新建的部门都在范围外。
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, nil); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, nil); err != nil {
 			return err
 		}
 		dept := utility.GenID()
@@ -91,9 +92,9 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 		}).Insert(); err != nil {
 			return err
 		}
-		userScopeErr := checkUserDataScopeAccessTx(ctx, tx, f.User)
-		deptScopeErr := checkDeptDataScopeAccess(ctx, dept)
-		memberScopeErr := CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", member)
+		userScopeErr := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, f.User)
+		deptScopeErr := systemaccess.CheckDeptDataScopeAccess(ctx, dept)
+		memberScopeErr := systemaccess.CheckCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", member)
 		if userScopeErr == nil || deptScopeErr == nil || memberScopeErr == nil {
 			return fmt.Errorf("fixture records must be outside the actor's data scope, user=%v dept=%v member=%v", userScopeErr, deptScopeErr, memberScopeErr)
 		}
@@ -117,8 +118,8 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 		} {
 			route := fieldpolicy.Catalog.Routes[tc.route]
 			restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{tc.policy}), route.Resource)
-			_, rightErr := PrepareFieldParams(restricted, route, tc.right)
-			_, wrongErr := PrepareFieldParams(restricted, route, tc.wrong)
+			_, rightErr := systemaccess.PrepareFieldParams(restricted, route, tc.right)
+			_, wrongErr := systemaccess.PrepareFieldParams(restricted, route, tc.wrong)
 			for guess, err := range map[string]error{"right": rightErr, "wrong": wrongErr} {
 				if gerror.Code(err).Code() != gerror.Code(tc.service).Code() || fmt.Sprint(err) != fmt.Sprint(tc.service) {
 					failures = append(failures, fmt.Sprintf("%s: a %s guess on an out-of-scope record must get the service's answer %q, got %v", tc.name, guess, tc.service.Error(), err))
@@ -132,10 +133,10 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 		// 范围内的记录照常比对：操作人自己的只读姓名猜错仍被拒绝，原值通过。
 		route := fieldpolicy.Catalog.Routes["POST /admin/user/edit"]
 		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"system:user.realName:readonly"}), route.Resource)
-		if _, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.Actor), "realName": "改掉的姓名"}); gerror.Code(err).Code() != consts.CodeNoPermission {
+		if _, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.Actor), "realName": "改掉的姓名"}); gerror.Code(err).Code() != consts.CodeNoPermission {
 			return fmt.Errorf("changing an in-scope read-only field must still be denied, got %v", err)
 		}
-		if _, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.Actor), "realName": "删除回归用户"}); err != nil {
+		if _, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.Actor), "realName": "删除回归用户"}); err != nil {
 			return fmt.Errorf("submitting an in-scope read-only field unchanged must pass: %w", err)
 		}
 		return nil
@@ -153,7 +154,7 @@ func TestFieldGuardDeniesRecordsItCannotReadPostgres(t *testing.T) {
 		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"agent-manager:environment.name:readonly"}), route.Resource)
 		unseen := fmt.Sprint(utility.GenID())
 		params := map[string]any{"tenantId": "another-tenant", "id": unseen, "code": "prod", "name": "改掉的名称"}
-		if _, err := PrepareFieldParams(restricted, route, params); gerror.Code(err).Code() != consts.CodeNoPermission {
+		if _, err := systemaccess.PrepareFieldParams(restricted, route, params); gerror.Code(err).Code() != consts.CodeNoPermission {
 			return fmt.Errorf("a record the guard cannot read must be denied when read-only fields are restricted, got %v", err)
 		}
 		return nil

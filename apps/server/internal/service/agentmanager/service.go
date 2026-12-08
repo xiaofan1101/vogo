@@ -27,7 +27,7 @@ import (
 	"vogo/internal/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 const websocketPathPrefix = "/api/v1/agent/ws/"
@@ -263,11 +263,11 @@ func (s *Service) Snapshots(tenantID string) []agentmodel.ConnectionSnapshot {
 }
 
 func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]agentmodel.ConnectionSnapshot, error) {
-	scope, err := systemservice.CurrentDataScope(ctx)
+	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if scope.Scope != systemservice.DataScopeAll {
+	if scope.Scope != systemaccess.DataScopeAll {
 		return nil, inputerror.New(consts.CodeNoPermission, "agent.all_data_scope_required")
 	}
 	return s.Snapshots(tenantID), nil

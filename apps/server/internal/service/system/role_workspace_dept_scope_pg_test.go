@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/model"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -35,7 +36,7 @@ func TestRoleWorkspaceListsOnlyDepartmentsInTheOperatorsScopePostgres(t *testing
 		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:role:edit"}); err != nil {
 			return err
 		}
 		workspace, err := Role().PermissionWorkspace(ctx, 0)
@@ -54,7 +55,7 @@ func TestRoleWorkspaceListsOnlyDepartmentsInTheOperatorsScopePostgres(t *testing
 			}
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 			return err
 		}
 		workspace, err = Role().PermissionWorkspace(ctx, 0)

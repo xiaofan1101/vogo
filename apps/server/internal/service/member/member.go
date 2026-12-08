@@ -36,6 +36,7 @@ import (
 	"vogo/internal/service/audituser"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
@@ -342,16 +343,16 @@ func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) 
 }
 
 func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput) (*model.MemberListOutput, error) {
-	dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 
-	ctx, policyErr := systemservice.PrepareExportReadContext(ctx, "member:tenant-member", req)
+	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "member:tenant-member", req)
 	if policyErr != nil {
 		return nil, policyErr
 	}
-	fieldPermissions, err := systemservice.CurrentFieldPermissions(ctx)
+	fieldPermissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -387,7 +388,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		if req.GroupId > 0 {
 			model = model.Where("m.group_id", req.GroupId)
 		}
-		return systemservice.ApplyDataScopeModelCondition(model, systemservice.DataScopeColumns{
+		return systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{
 			Alias:        "creator",
 			UserIdColumn: "id",
 			DeptIdColumn: "dept_id",
@@ -458,7 +459,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 }
 
 func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
-	return systemservice.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemcsvio.CsvDownloadWriter) error {
+	return systemaccess.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemcsvio.CsvDownloadWriter) error {
 		if err := writer.Write([]string{
 			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
 			"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
@@ -585,7 +586,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if err := systemservice.ValidateAccountRemark(req.Remark); err != nil {
 		return err
 	}
-	fieldPermissions, err := systemservice.CurrentFieldPermissions(ctx)
+	fieldPermissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
@@ -600,7 +601,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			{field: "birthday", changed: strings.TrimSpace(req.Birthday) != ""},
 			{field: "remark", changed: strings.TrimSpace(req.Remark) != ""},
 		} {
-			if err := systemservice.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+			if err := systemaccess.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
 				return err
 			}
 		}
@@ -647,7 +648,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 
 	invalidateSessions := false
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.ValidateFieldServiceInput(ctx, "member:tenant-member", req); err != nil {
+		if err := systemaccess.ValidateFieldServiceInput(ctx, "member:tenant-member", req); err != nil {
 			return err
 		}
 
@@ -688,7 +689,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				{field: "birthday", changed: current.Birthday != strings.TrimSpace(req.Birthday)},
 				{field: "remark", changed: current.Remark != req.Remark},
 			} {
-				if err := systemservice.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+				if err := systemaccess.EnsureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
 					return err
 				}
 			}
@@ -1136,7 +1137,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 	if err != nil {
 		return nil, err
 	}
-	dataScope, err := systemservice.CurrentDataScope(ctx)
+	dataScope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1185,7 +1186,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 	if err != nil {
 		return nil, err
 	}
-	dataScope, err := systemservice.CurrentDataScope(ctx)
+	dataScope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}

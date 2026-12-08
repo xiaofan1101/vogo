@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"context"
@@ -35,24 +35,24 @@ func effectiveRoleMenuModel(menus *gdb.Model, tenantId string, roleIds []int64) 
 
 // effectiveButtonCodesModel 在生效菜单里取按钮的权限码：只有按钮的标识参与鉴权。
 func effectiveButtonCodesModel(model *gdb.Model) *gdb.Model {
-	return model.Where("m.type", menuTypeButton).Where("m.auth_code <> ''").Fields("DISTINCT m.auth_code")
+	return model.Where("m.type", MenuTypeButton).Where("m.auth_code <> ''").Fields("DISTINCT m.auth_code")
 }
 
 // userEffectiveRolesTx 返回账号此刻生效的角色；持有平台超级管理员角色时 unrestricted 为 true，不受菜单和按钮限制。
-func userEffectiveRolesTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (roleIds []int64, unrestricted bool, err error) {
+func UserEffectiveRolesTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (roleIds []int64, unrestricted bool, err error) {
 	if roleIds, err = RoleIdsForUserTx(ctx, tx, tenantId, userId); err != nil {
 		return nil, false, err
 	}
-	codes, err := roleCodesForIdsTx(ctx, tx, tenantId, roleIds)
+	codes, err := RoleCodesForIdsTx(ctx, tx, tenantId, roleIds)
 	if err != nil {
 		return nil, false, err
 	}
-	return roleIds, hasPlatformSuperRoleCode(tenantId, codes), nil
+	return roleIds, HasPlatformSuperRoleCode(tenantId, codes), nil
 }
 
 // userHasAnyAccessCodeTx 账号是否真正拥有任一按钮权限码。
-func userHasAnyAccessCodeTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, codes []string) (bool, error) {
-	roleIds, unrestricted, err := userEffectiveRolesTx(ctx, tx, tenantId, userId)
+func UserHasAnyAccessCodeTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, codes []string) (bool, error) {
+	roleIds, unrestricted, err := UserEffectiveRolesTx(ctx, tx, tenantId, userId)
 	if err != nil || unrestricted || len(roleIds) == 0 || len(codes) == 0 {
 		return unrestricted, err
 	}
@@ -62,8 +62,8 @@ func userHasAnyAccessCodeTx(ctx context.Context, tx gdb.TX, tenantId string, use
 }
 
 // actorEffectiveMenusTx 返回 menuIds 里操作人真正拥有的菜单；unrestricted 表示平台超级管理员，不受限。
-func actorEffectiveMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (owned map[int64]bool, unrestricted bool, err error) {
-	roleIds, unrestricted, err := userEffectiveRolesTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+func ActorEffectiveMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (owned map[int64]bool, unrestricted bool, err error) {
+	roleIds, unrestricted, err := UserEffectiveRolesTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	if err != nil || unrestricted {
 		return nil, unrestricted, err
 	}
@@ -83,7 +83,7 @@ func actorEffectiveMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menu
 }
 
 // effectiveMenuIdsTx 返回 menuIds 里此刻生效的菜单。
-func effectiveMenuIdsTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (map[int64]bool, error) {
+func EffectiveMenuIdsTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (map[int64]bool, error) {
 	effective := map[int64]bool{}
 	if len(menuIds) == 0 {
 		return effective, nil

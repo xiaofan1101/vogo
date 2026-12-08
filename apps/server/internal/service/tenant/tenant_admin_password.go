@@ -19,6 +19,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -45,7 +46,7 @@ func ensureTenantAdminPasswordPermission(ctx context.Context) error {
 	if bizctx.TenantID(ctx) != consts.DefaultTenantId || bizctx.UserID(ctx) <= 0 {
 		return inputerror.New(consts.CodeNoPermission, "tenant.reset_password_platform_only")
 	}
-	return systemservice.RequireAccessCode(ctx, TenantAdminPasswordResetCode, "tenant.reset_password_forbidden")
+	return systemaccess.RequireAccessCode(ctx, TenantAdminPasswordResetCode, "tenant.reset_password_forbidden")
 }
 
 // normalizeResetTargetTenant 校验目标租户：不能是平台租户本身，平台用户的密码在用户管理里重置。

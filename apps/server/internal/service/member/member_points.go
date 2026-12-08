@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	membermenu "vogo/internal/service/member/menuaccess"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -32,11 +32,11 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 	tenantID, actor := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
 	var output model.MemberPointsAdjustOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		permissions, err := systemservice.CurrentFieldPermissions(ctx)
+		permissions, err := systemaccess.CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}
-		if err = systemservice.EnsureFieldWritable(permissions, "member:tenant-member", "points", true); err != nil {
+		if err = systemaccess.EnsureFieldWritable(permissions, "member:tenant-member", "points", true); err != nil {
 			return err
 		}
 		// PostgreSQL transaction lock serializes this key before the member row lock.

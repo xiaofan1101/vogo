@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/security/safelog"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -174,7 +175,7 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 	}
 
 	if ttl <= 0 {
-		return accountSessionUnavailableError(AccountEffectiveStatusExpired)
+		return systemaccess.AccountSessionUnavailableError(systemaccess.AccountEffectiveStatusExpired)
 	}
 
 	return saveOnlineSessionWithStore(
@@ -437,7 +438,7 @@ func onlineTenantMemberMatches(member string, session onlineSession) bool {
 
 // visibleOnlineItems 只保留操作人数据范围内账号的会话，用户名、姓名按用户字段权限返回。
 func visibleOnlineItems(ctx context.Context, tenantId string, items []model.OnlineItem) ([]model.OnlineItem, error) {
-	policy, err := CurrentFieldPolicy(ctx)
+	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -448,12 +449,12 @@ func visibleOnlineItems(ctx context.Context, tenantId string, items []model.Onli
 	userIds = batchids.UniqueInt64s(userIds)
 	visible := userIds
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		scope, err := CurrentDataScopeTx(ctx, tx)
-		if err != nil || scope.Scope == DataScopeAll || len(userIds) == 0 {
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+		if err != nil || scope.Scope == systemaccess.DataScopeAll || len(userIds) == 0 {
 			return err
 		}
 		query := dao.AdminUser.Ctx(ctx).TX(tx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", userIds).Fields("u.id")
-		values, err := ApplyDataScopeModelCondition(query, DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Array()
+		values, err := systemaccess.ApplyDataScopeModelCondition(query, systemaccess.DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Array()
 		visible = gconv.Int64s(values)
 		return err
 	})
@@ -488,10 +489,10 @@ func (s *sOnline) Kick(ctx context.Context, userId int64) error {
 		if err := ensureUserExistsTx(ctx, tx, tenantId, userId); err != nil {
 			return err
 		}
-		if err := checkUserDataScopeAccessTx(ctx, tx, userId); err != nil {
+		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, userId); err != nil {
 			return err
 		}
-		superRoleId, err := platformSuperAdminRoleIdTx(ctx, tx, tenantId, false)
+		superRoleId, err := systemaccess.PlatformSuperAdminRoleIdTx(ctx, tx, tenantId, false)
 		if err != nil {
 			return err
 		}

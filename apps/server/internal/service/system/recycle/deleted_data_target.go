@@ -7,7 +7,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -24,7 +24,7 @@ func deletedTargetContext(ctx context.Context, key, action, target string) (cont
 		return ctx, nil
 	}
 	if key != "agent-manager:environment" || bizctx.TenantID(ctx) != consts.DefaultTenantId || len(target) > 32 {
-		return ctx, systemservice.NewProtectedPlatformPermissionError()
+		return ctx, systemaccess.NewProtectedPlatformPermissionError()
 	}
 	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := authorizeDeletedData(ctx, key, action); err != nil {
@@ -34,15 +34,15 @@ func deletedTargetContext(ctx context.Context, key, action, target string) (cont
 		if err != nil {
 			return err
 		}
-		if scope.Scope != systemservice.DataScopeAll {
-			return systemservice.NewProtectedPlatformPermissionError()
+		if scope.Scope != systemaccess.DataScopeAll {
+			return systemaccess.NewProtectedPlatformPermissionError()
 		}
-		allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"agent-manager:environment:list"})
+		allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"agent-manager:environment:list"})
 		if err != nil {
 			return err
 		}
 		if !allowed {
-			return systemservice.NewProtectedPlatformPermissionError()
+			return systemaccess.NewProtectedPlatformPermissionError()
 		}
 		return nil
 	})

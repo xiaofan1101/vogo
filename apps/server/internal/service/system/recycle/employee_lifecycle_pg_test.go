@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -32,7 +33,7 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if id == 0 {
 			return fmt.Errorf("local fixture person missing")
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeSelf, []string{"system:dept:members"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:dept:members"}); err != nil {
 			return err
 		}
 		people, total, canManage, err := systemservice.Employee().List(ctx, query)
@@ -42,7 +43,7 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if err = systemservice.Employee().SetPrimary(ctx, id, version, 1); err == nil {
 			return fmt.Errorf("reader reassigned a person")
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
 		_, total, canManage, err = systemservice.Employee().List(ctx, query)
@@ -52,13 +53,13 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if err = systemservice.Employee().SetPrimary(ctx, id, version, 1); err == nil {
 			return fmt.Errorf("restricted department manager reassigned unassigned person")
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:user:list"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list"}); err != nil {
 			return err
 		}
 		if _, _, _, err = systemservice.Employee().List(ctx, query); err == nil {
 			return fmt.Errorf("account read permission implicitly grants personnel read")
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit", "system:user:delete", "system:user:deleted:list", "system:user:deleted:restore", "system:user:deleted:purge"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit", "system:user:delete", "system:user:deleted:list", "system:user:deleted:restore", "system:user:deleted:purge"}); err != nil {
 			return err
 		}
 		if err = systemservice.User().Delete(ctx, []int64{f.User}); err != nil {

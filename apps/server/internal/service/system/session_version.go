@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -110,7 +111,7 @@ func CurrentSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principal
 // ValidateAdminCSVExportActorTx revalidates the authenticated admin while a bounded export page is read.
 func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId string, userId, expectedVersion int64) error {
 	if err := validateSessionVersionIdentity(tenantId, sessionPrincipalAdmin, userId); err != nil || expectedVersion <= 0 {
-		return AuthSessionExpiredError()
+		return systemaccess.AuthSessionExpiredError()
 	}
 
 	var actor adminCSVExportActorRow
@@ -121,7 +122,7 @@ func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 		return gerror.Wrap(err, "复核 CSV 导出账号失败")
 	}
 	if actor.Id == 0 {
-		return AuthSessionExpiredError()
+		return systemaccess.AuthSessionExpiredError()
 	}
 
 	var session sessionVersionRow
@@ -137,7 +138,7 @@ func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 	if err := ValidateAdminIdentityTx(ctx, tx, tenantId, userId, actor.IdentitySourceId); err != nil {
 		return err
 	}
-	effectiveStatus := AccountEffectiveStatusAt(time.Now(), actor.Status, actor.ValidFrom, actor.ValidUntil)
+	effectiveStatus := systemaccess.AccountEffectiveStatusAt(time.Now(), actor.Status, actor.ValidFrom, actor.ValidUntil)
 	return validateAdminCSVExportActorState(actor.Id, session.Version, expectedVersion, effectiveStatus)
 }
 
@@ -149,10 +150,10 @@ func ValidateAdminCSVExportActor(ctx context.Context, tenantId string, userId, e
 
 func validateAdminCSVExportActorState(actorId, currentVersion, expectedVersion int64, effectiveStatus string) error {
 	if actorId <= 0 || !SessionVersionsMatch(currentVersion, expectedVersion) {
-		return AuthSessionExpiredError()
+		return systemaccess.AuthSessionExpiredError()
 	}
-	if effectiveStatus != AccountEffectiveStatusActive {
-		return accountSessionUnavailableError(effectiveStatus)
+	if effectiveStatus != systemaccess.AccountEffectiveStatusActive {
+		return systemaccess.AccountSessionUnavailableError(effectiveStatus)
 	}
 	return nil
 }
@@ -224,7 +225,7 @@ func ValidateAdminIdentityTx(ctx context.Context, tx gdb.TX, tenant string, user
 		return err
 	}
 	if count != 1 {
-		return AuthSessionExpiredError()
+		return systemaccess.AuthSessionExpiredError()
 	}
 	return nil
 }

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -26,7 +27,7 @@ func seedTenantRoles(t *testing.T, seed adminTenantSeed, count, nonMember int) [
 		}
 		for i := range roles {
 			roles[i] = utility.GenID()
-			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roles[i], TenantId: seed.tenant, Name: fmt.Sprintf("授权锁角色%d", i), Code: fmt.Sprintf("grant_lock_%d", roles[i]), DataScope: DataScopeSelf, Status: consts.StatusEnabled}).Insert(); err != nil {
+			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roles[i], TenantId: seed.tenant, Name: fmt.Sprintf("授权锁角色%d", i), Code: fmt.Sprintf("grant_lock_%d", roles[i]), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled}).Insert(); err != nil {
 				return err
 			}
 			if i == nonMember {
@@ -69,7 +70,7 @@ func TestRoleWritesQueueOnTheTenantGrantLockPostgres(t *testing.T) {
 		{"disable role", func() error { return Role().SetStatus(actor, []int64{roles[2]}, consts.StatusDisabled) }},
 		{"delete role", func() error { return Role().Delete(actor, []int64{roles[3]}) }},
 		{"edit role validity", func() error {
-			return Role().Edit(actor, &model.RoleEditInput{Id: roles[4], Name: "授权锁角色4", Code: fmt.Sprintf("grant_lock_%d", roles[4]), DataScope: DataScopeSelf,
+			return Role().Edit(actor, &model.RoleEditInput{Id: roles[4], Name: "授权锁角色4", Code: fmt.Sprintf("grant_lock_%d", roles[4]), DataScope: systemaccess.DataScopeSelf,
 				Status: consts.StatusEnabled, ValidUntil: hoursFromNow(24)})
 		}},
 	}

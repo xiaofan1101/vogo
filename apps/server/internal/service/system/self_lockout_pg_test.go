@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -51,7 +52,7 @@ func TestAdministratorCannotDeleteOrDisableTheirOwnAccountPostgres(t *testing.T)
 // 范围受限时改自己的部门，都可能让自己再也改不回来。
 func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:edit", "system:role:edit", "system:user:dept"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:edit", "system:role:edit", "system:user:dept"}); err != nil {
 			return err
 		}
 		ownRole, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
@@ -87,7 +88,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRole}).Delete(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: ownRole.Int64(), TenantId: consts.DefaultTenantId}).Data(do.AdminRole{DataScope: DataScopeDeptAndChildren}).Update(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: ownRole.Int64(), TenantId: consts.DefaultTenantId}).Data(do.AdminRole{DataScope: systemaccess.DataScopeDeptAndChildren}).Update(); err != nil {
 			return err
 		}
 		if err := User().SetDept(ctx, []int64{f.Actor}, child); err == nil || !strings.Contains(err.Error(), "自己的部门") {
@@ -106,7 +107,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: tenantActor, TenantId: tenant, Username: fmt.Sprintf("lockout_%d", tenantActor), Password: "unusable-test-hash", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: tenantAdmin, TenantId: tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: DataScopeAll, Status: 1}).Insert(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: tenantAdmin, TenantId: tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: systemaccess.DataScopeAll, Status: 1}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menu, TenantId: tenant, Name: fmt.Sprintf("Lockout%d", menu), Title: "目录", Path: fmt.Sprintf("/lockout-%d", menu), Type: menuTypeDirectory, Level: 1, TreePath: "0/", Status: 1}).Insert(); err != nil {
@@ -118,11 +119,11 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: tenant, RoleId: tenantAdmin, MenuId: menu}).Insert(); err != nil {
 			return err
 		}
-		role := model.RoleEditInput{Id: tenantAdmin, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: DataScopeSelf, Status: 1}
+		role := model.RoleEditInput{Id: tenantAdmin, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: systemaccess.DataScopeSelf, Status: 1}
 		if err := Role().Edit(ctx, &role); err == nil || !strings.Contains(err.Error(), "租户管理员角色") {
 			return fmt.Errorf("narrowing the tenant administrator's data scope must be rejected, got %v", err)
 		}
-		role.DataScope, role.MenuIds = DataScopeAll, []int64{}
+		role.DataScope, role.MenuIds = systemaccess.DataScopeAll, []int64{}
 		if err := Role().Edit(ctx, &role); err == nil || !strings.Contains(err.Error(), "租户管理员角色") {
 			return fmt.Errorf("removing the tenant administrator's menus must be rejected, got %v", err)
 		}

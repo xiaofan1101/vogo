@@ -14,6 +14,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
@@ -62,7 +63,7 @@ func ensureBuiltinAdminRolesManageableTx(ctx context.Context, tx gdb.TX, tenantI
 	if !intersectsInt64s(roleIds, protected) {
 		return nil
 	}
-	actorRoles, err := RoleIdsForUserTx(ctx, tx, tenantId, actorId)
+	actorRoles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, actorId)
 	if err != nil {
 		return err
 	}
@@ -174,8 +175,8 @@ func ensureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64
 	if targetId != bizctx.UserID(ctx) {
 		return nil
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
-	if err != nil || scope.Scope == DataScopeAll {
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+	if err != nil || scope.Scope == systemaccess.DataScopeAll {
 		return err
 	}
 	return inputerror.Invalid("user.own_dept_change_denied")
@@ -184,7 +185,7 @@ func ensureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64
 // ensureAccountManageableTx 管理已有账号前检查目标不是操作人无权管理的内置管理员；数据范围由调用方检查。
 // 返回目标是否持有平台超级管理员角色，供调用方继续做最后一个超级管理员的保护。
 func ensureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, targetId int64) (bool, error) {
-	hasSuperRole, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, targetId, superRoleId)
+	hasSuperRole, err := systemaccess.UserHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, targetId, superRoleId)
 	if err != nil {
 		return false, err
 	}
@@ -211,7 +212,7 @@ func ensureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId st
 		if deptErr != nil {
 			return deptErr
 		}
-		err = EnsureDeptScopeGrantAssignable(ctx, gconv.Int64s(deptIds))
+		err = systemaccess.EnsureDeptScopeGrantAssignable(ctx, gconv.Int64s(deptIds))
 	}
 	if err == nil {
 		ceiling, ceilingErr := actorFieldCeilingTx(ctx, tx, tenantId)
@@ -244,7 +245,7 @@ func ensureUserExistsTx(ctx context.Context, tx gdb.TX, tenantId string, userId 
 // actorGrantableMenusTx 操作人的菜单授予上限：此刻生效的角色持有的菜单，按整个菜单计算、不看菜单状态（停用的菜单
 // 以后可能被启用，授出它不超过操作人）。unrestricted 表示平台超级管理员，不受限。「真正拥有」见 actorEffectiveMenusTx。
 func actorGrantableMenusTx(ctx context.Context, tx gdb.TX, tenantId string) (owned map[int64]bool, unrestricted bool, err error) {
-	actorRoles, unrestricted, err := userEffectiveRolesTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+	actorRoles, unrestricted, err := systemaccess.UserEffectiveRolesTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	if err != nil || unrestricted {
 		return nil, unrestricted, err
 	}
@@ -332,7 +333,7 @@ func actorUnheldMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds
 // 所以操作人必须真正拥有这个标识：它在操作人生效角色的按钮上，按钮本身和所有上级都启用，与鉴权同一个定义。
 // 页面、目录上的标识和已停用（或上级已停用）的按钮上的标识都不算。平台超级管理员不受限。
 func ensureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCode string) error {
-	allowed, err := userHasAnyAccessCodeTx(ctx, tx, tenantId, bizctx.UserID(ctx), []string{authCode})
+	allowed, err := systemaccess.UserHasAnyAccessCodeTx(ctx, tx, tenantId, bizctx.UserID(ctx), []string{authCode})
 	if err != nil || allowed {
 		return err
 	}
@@ -368,7 +369,7 @@ func ValidateRoleRestoreGrantsTx(ctx context.Context, tx gdb.TX, fieldPermission
 // 账号要在操作人的数据范围内，角色不能超出操作人。
 func ValidateRoleGrantRestoreTx(ctx context.Context, tx gdb.TX, userId, roleId int64) error {
 	tenantId := bizctx.TenantID(ctx)
-	if err := checkUserDataScopeAccessTx(ctx, tx, userId); err != nil {
+	if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, userId); err != nil {
 		return err
 	}
 	superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)

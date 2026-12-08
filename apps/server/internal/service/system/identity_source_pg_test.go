@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -96,7 +97,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if err = ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {
 			return err
 		}
-		roles, err := RoleIdsForUserTx(ctx, tx, tenant, f.User)
+		roles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenant, f.User)
 		if err != nil {
 			return err
 		}
@@ -116,7 +117,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
 			return fmt.Errorf("revoked identity remained active")
 		}
-		roles, err = RoleIdsForUserTx(ctx, tx, tenant, f.User)
+		roles, err = systemaccess.RoleIdsForUserTx(ctx, tx, tenant, f.User)
 		if err != nil {
 			return err
 		}

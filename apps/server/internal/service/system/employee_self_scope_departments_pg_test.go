@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -47,7 +48,7 @@ func TestSelfScopedEmployeeListHidesMembershipsOutsideTheScopePostgres(t *testin
 		if _, err = dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: identity.EmployeeId}).Data(do.AdminEmployee{PrimaryDeptId: org["inside"], PrimaryMode: "manual"}).Update(); err != nil {
 			return err
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:dept:members"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:dept:members"}); err != nil {
 			return err
 		}
 		if _, err = dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: tenant, UserId: f.Actor, DeptId: org["inside"]}).Insert(); err != nil {

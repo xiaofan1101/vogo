@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -19,7 +20,7 @@ type dormantManageFixture struct {
 
 func setupDormantManageFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, dormant func(context.Context, gdb.TX, int64) error) (dormantManageFixture, error) {
 	var mf dormantManageFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
 		return mf, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -30,7 +31,7 @@ func setupDormantManageFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 		return mf, err
 	}
 	for _, id := range []*int64{&mf.wide, &mf.within, &mf.restriction} {
-		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 			return mf, err
 		}
 	}

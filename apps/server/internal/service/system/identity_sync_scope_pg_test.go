@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -58,7 +59,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		inside, outside := utility.GenID(), utility.GenID()
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:identity-source:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
 		if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.Actor}).Data(do.AdminUser{DeptId: inside}).Update()); err != nil {
@@ -117,7 +118,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 			return fmt.Errorf("organization units must only include those mapped inside the data scope, got %+v", units)
 		}
 
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
 		if _, total, err := listedSyncItems(ctx, hrRun); err != nil || total != 6 {
@@ -133,7 +134,7 @@ func TestIdentitySyncDetailsFollowDataScopePostgres(t *testing.T) {
 // 同步明细里人员的名称是目录账号的显示名，与账号姓名是同一个值：看不到账号姓名的操作人，明细里也看不到。
 func TestIdentitySyncDetailsHidePersonNamesTheOperatorCannotViewPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
 		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)

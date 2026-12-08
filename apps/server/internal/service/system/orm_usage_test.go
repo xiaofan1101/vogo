@@ -9,7 +9,7 @@ import (
 
 func TestSystemCrudServicesUseGoFrameOrm(t *testing.T) {
 	files := []string{
-		"access_code.go",
+		"access/access_code.go",
 		"dept.go",
 		"login_log.go",
 		"menu.go",

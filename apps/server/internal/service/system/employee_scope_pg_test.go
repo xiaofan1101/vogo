@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -23,7 +24,7 @@ func TestSelfScopedEmployeeListIncludesExtraDepartmentsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:dept:members"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:dept:members"}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, DeptId: parent}).Insert(); err != nil {
@@ -51,7 +52,7 @@ func TestSelfScopedEmployeeListIncludesExtraDepartmentsPostgres(t *testing.T) {
 // 修改用户名撞到已有账号时提示具体原因，不能写库失败返回系统内部错误。
 func TestRenamingAUserToAnExistingUsernameIsReportedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		roles, err := RoleIdsForUserTx(ctx, tx, consts.DefaultTenantId, f.User)
+		roles, err := systemaccess.RoleIdsForUserTx(ctx, tx, consts.DefaultTenantId, f.User)
 		if err != nil {
 			return err
 		}

@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -44,7 +45,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				beforeRoles, err := RoleIdsForUserTx(ctx, tx, tenant, f.User)
+				beforeRoles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenant, f.User)
 				if err != nil {
 					return err
 				}
@@ -99,7 +100,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				afterRoles, err := RoleIdsForUserTx(ctx, tx, tenant, f.User)
+				afterRoles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenant, f.User)
 				if err != nil {
 					return err
 				}

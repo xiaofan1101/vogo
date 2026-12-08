@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func TestRepositorySeparatesRestrictedAppRoleFromDatabaseAdmin(t *testing.T) {
@@ -168,9 +168,9 @@ func TestVisualTableDDLIsExposedOnlyThroughThePlatformControlPlane(t *testing.T)
 	if !strings.Contains(frontendAPI, "/admin/platform/gen/create-table") {
 		t.Fatal("frontend visual table DDL must use the platform-only endpoint")
 	}
-	if !systemservice.IsProtectedPlatformMenuRow("dev:gen:execute", "") ||
-		!systemservice.IsProtectedPlatformMenuRow("", "/dev") ||
-		!systemservice.IsProtectedPlatformMenuRow("", "/dev/gen") {
+	if !systemaccess.IsProtectedPlatformMenuRow("dev:gen:execute", "") ||
+		!systemaccess.IsProtectedPlatformMenuRow("", "/dev") ||
+		!systemaccess.IsProtectedPlatformMenuRow("", "/dev/gen") {
 		t.Fatal("tenant packages and menus must keep developer tools platform-only")
 	}
 }

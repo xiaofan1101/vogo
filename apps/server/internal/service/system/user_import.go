@@ -18,6 +18,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/tenantslots"
@@ -144,12 +145,12 @@ func (l *userImportLookup) addDepts(depts []userImportDept, lang i18n.Lang) {
 func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
 	lookup := newUserImportLookup()
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		scope, err := CurrentDataScopeTx(ctx, tx)
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
 		query := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id,pid,name").Where(do.AdminDept{TenantId: tenantId})
-		if scope.Scope != DataScopeAll {
+		if scope.Scope != systemaccess.DataScopeAll {
 			visible := scopedVisibleDeptIds(scope)
 			if len(visible) == 0 {
 				query = query.Where("1 = 0")
@@ -344,7 +345,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		validUntil, validUntilErr := systemcsvio.ParseCSVOptionalTime(record["valid_until"])
 		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
 		sort, sortErr := systemcsvio.ParseCSVInt(record["sort"], 0)
-		validityErr := validateAccountValidityWindow(validFrom, validUntil)
+		validityErr := systemaccess.ValidateAccountValidityWindow(validFrom, validUntil)
 		contactErr := validateUserImportProfile(ctx, username, record["real_name"], record["email"], record["phone"])
 		if failure := systemcsvio.FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
 			systemcsvio.AppendCSVImportFailure(ctx, &result, line, failure)

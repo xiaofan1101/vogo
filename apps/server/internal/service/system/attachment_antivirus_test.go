@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/antivirus"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/uploadtest"
 	"vogo/utility"
@@ -46,7 +47,7 @@ func (f *fakeUploadScanner) Scan(_ context.Context, reader io.Reader, _ int64) (
 
 func attachmentServiceWithScanner(scanner antivirus.Scanner, factoryErr error) *sAttachment {
 	return &sAttachment{
-		checkCreatorAccess: CheckCreatorDataScopeAccessTx,
+		checkCreatorAccess: systemaccess.CheckCreatorDataScopeAccessTx,
 		uploadScanner: func(context.Context) (antivirus.Scanner, error) {
 			return scanner, factoryErr
 		},

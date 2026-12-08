@@ -20,6 +20,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -47,7 +48,7 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 			table string
 			data  any
 		}{
-			{dao.AdminRole.Table(), do.AdminRole{Id: f.role, TenantId: f.tenant, Name: "API test role", Code: "api-test", Status: 1, DataScope: DataScopeAll, ApiPermissions: gjson.New([]string{OpenAPIConfigRead})}},
+			{dao.AdminRole.Table(), do.AdminRole{Id: f.role, TenantId: f.tenant, Name: "API test role", Code: "api-test", Status: 1, DataScope: systemaccess.DataScopeAll, ApiPermissions: gjson.New([]string{OpenAPIConfigRead})}},
 			{dao.AdminUser.Table(), do.AdminUser{Id: f.actor, TenantId: f.tenant, Username: "api-test", Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: f.tenant, UserId: f.actor, RoleId: f.role}},
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: f.app, TenantId: f.tenant, AppId: "api-test", Name: "API test", Status: 1}},

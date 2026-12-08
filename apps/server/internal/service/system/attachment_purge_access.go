@@ -7,12 +7,13 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // 附件按上传人判断数据范围：附件列表与业务队列里永久删除申请的撤回、重试共用这一规则，保证两边范围一致。
 const attachmentCreatorJoin = "creator.id = a.created_by AND creator.tenant_id = a.tenant_id AND creator.deleted_at IS NULL"
 
-var attachmentCreatorScope = DataScopeColumns{Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"}
+var attachmentCreatorScope = systemaccess.DataScopeColumns{Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"}
 
 // AttachmentPurgeAccess 说明当前操作人对某个附件的永久删除申请能做什么。
 type AttachmentPurgeAccess struct {
@@ -35,17 +36,17 @@ func AttachmentPurgeAccessTx(ctx context.Context, tx gdb.TX, tenantId string, id
 	if err != nil {
 		return nil, err
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	// 全部数据范围覆盖一切，包括附件记录已不存在、无法按上传人判断的失败项，否则它们永远无法重试。
-	if scope.Scope == DataScopeAll {
+	if scope.Scope == systemaccess.DataScopeAll {
 		for _, id := range ids {
 			result[id] = AttachmentPurgeAccess{WithinDataScope: true}
 		}
 	}
-	visible, err := ApplyDataScopeModelCondition(dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().As("a").
+	visible, err := systemaccess.ApplyDataScopeModelCondition(dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().As("a").
 		LeftJoin("admin_user creator", attachmentCreatorJoin).
 		Where("a.tenant_id", tenantId).WhereIn("a.id", ids), attachmentCreatorScope, scope).Array("a.id")
 	if err != nil {

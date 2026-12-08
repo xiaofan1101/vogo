@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // 菜单是所有持有它的角色共享的授权单元。删除、启停、移动、改类型会改变每个持有者的权限：失去权限的账号可能因此落进
@@ -62,7 +63,7 @@ type menuEffectSnapshot struct {
 
 // snapshotMenuEffectsTx 必须在写入前调用；平台超级管理员和内置管理员不受限，返回 nil。
 func snapshotMenuEffectsTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (*menuEffectSnapshot, error) {
-	owned, unrestricted, err := actorEffectiveMenusTx(ctx, tx, tenantId, menuIds)
+	owned, unrestricted, err := systemaccess.ActorEffectiveMenusTx(ctx, tx, tenantId, menuIds)
 	if err != nil || unrestricted {
 		return nil, err
 	}
@@ -70,7 +71,7 @@ func snapshotMenuEffectsTx(ctx context.Context, tx gdb.TX, tenantId string, menu
 	if err != nil || builtinAdmin {
 		return nil, err
 	}
-	effective, err := effectiveMenuIdsTx(ctx, tx, tenantId, menuIds)
+	effective, err := systemaccess.EffectiveMenuIdsTx(ctx, tx, tenantId, menuIds)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +87,7 @@ func (s *menuEffectSnapshot) ensureChangesOwnedTx(ctx context.Context, tx gdb.TX
 	if s == nil {
 		return nil
 	}
-	after, err := effectiveMenuIdsTx(ctx, tx, s.tenantId, s.menuIds)
+	after, err := systemaccess.EffectiveMenuIdsTx(ctx, tx, s.tenantId, s.menuIds)
 	if err != nil {
 		return err
 	}
@@ -104,5 +105,5 @@ func menuEditGrantsAuthCode(current menuMutationState, menuType int, authCode st
 	if authCode == "" {
 		return false
 	}
-	return authCode != current.AuthCode || menuType == menuTypeButton && current.Type != menuTypeButton
+	return authCode != current.AuthCode || menuType == systemaccess.MenuTypeButton && current.Type != systemaccess.MenuTypeButton
 }

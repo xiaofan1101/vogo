@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -45,7 +46,7 @@ func isDeptCapacityError(err error) bool {
 // 上限按未删除的部门计，正好到上限可以，超出时新建和同步都被拒绝。
 func TestTenantDeptCountIsCappedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:dept:add"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:add"}); err != nil {
 			return err
 		}
 		if err := fillTenantDeptsTx(ctx, tx, MaxTenantDepts-1); err != nil {

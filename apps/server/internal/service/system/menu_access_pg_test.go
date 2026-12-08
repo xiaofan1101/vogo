@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -22,7 +23,7 @@ import (
 func TestMenuAuthCodeIsSavedTrimmedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		code := fmt.Sprintf("test:trim:%d", utility.GenID())
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("Trim%d", utility.GenID()), Title: "按钮", Type: menuTypeButton, AuthCode: "  " + code + "  ", Status: 1}); err != nil {
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("Trim%d", utility.GenID()), Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: "  " + code + "  ", Status: 1}); err != nil {
 			return err
 		}
 		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, AuthCode: code}).Count()
@@ -46,14 +47,14 @@ func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page.Int64(), Name: pageName + "Btn", Title: "按钮", Type: menuTypeButton, AuthCode: code, Status: 1}); err != nil {
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page.Int64(), Name: pageName + "Btn", Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: code, Status: 1}); err != nil {
 			return err
 		}
 		button, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Name: pageName + "Btn"}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list"}); err != nil {
 			return err
 		}
 		role, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: tenant, UserId: f.Actor}).Fields("role_id").Value()
@@ -65,16 +66,16 @@ func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if allowed, err := HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || !allowed {
+		if allowed, err := systemaccess.HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || !allowed {
 			return fmt.Errorf("an enabled page must grant its button, got %v %v", allowed, err)
 		}
 		if err := Menu().SetStatus(ctx, []int64{page.Int64()}, consts.StatusDisabled); err != nil {
 			return err
 		}
-		if allowed, err := HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || allowed {
+		if allowed, err := systemaccess.HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || allowed {
 			return fmt.Errorf("a disabled page must no longer grant its button, got %v %v", allowed, err)
 		}
-		codes, err := GetAccessCodes(ctx, f.Actor)
+		codes, err := systemaccess.GetAccessCodes(ctx, f.Actor)
 		if err != nil || slices.Contains(codes, code) {
 			return fmt.Errorf("the button under a disabled page must not be listed, got %v %v", codes, err)
 		}
@@ -87,14 +88,14 @@ func TestMenuAuthCodeChangesCannotExceedTheOperatorsPermissionsPostgres(t *testi
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		own := fmt.Sprintf("test:own:%d", utility.GenID())
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:menu:edit", own}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:menu:edit", own}); err != nil {
 			return err
 		}
-		button, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Type: menuTypeButton, AuthCode: own}).Fields("id,name").One()
+		button, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Type: systemaccess.MenuTypeButton, AuthCode: own}).Fields("id,name").One()
 		if err != nil {
 			return err
 		}
-		input := model.MenuEditInput{Id: button["id"].Int64(), Name: button["name"].String(), Title: "改名按钮", Type: menuTypeButton, AuthCode: own, Status: 1}
+		input := model.MenuEditInput{Id: button["id"].Int64(), Name: button["name"].String(), Title: "改名按钮", Type: systemaccess.MenuTypeButton, AuthCode: own, Status: 1}
 		if err := Menu().Edit(ctx, &input); err != nil {
 			return fmt.Errorf("editing a button without changing its code must be allowed, got %v", err)
 		}
@@ -103,11 +104,11 @@ func TestMenuAuthCodeChangesCannotExceedTheOperatorsPermissionsPostgres(t *testi
 		if err := Menu().Edit(ctx, &input); err == nil || !strings.Contains(err.Error(), "自己没有的权限") {
 			return fmt.Errorf("changing a button to a code the operator lacks must be rejected, got %v", err)
 		}
-		other, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Type: menuTypeButton, AuthCode: "system:role:delete"}).Fields("id,name,pid").One()
+		other, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Type: systemaccess.MenuTypeButton, AuthCode: "system:role:delete"}).Fields("id,name,pid").One()
 		if err != nil {
 			return err
 		}
-		err = Menu().Edit(ctx, &model.MenuEditInput{Id: other["id"].Int64(), Pid: other["pid"].Int64(), Name: other["name"].String(), Title: "改走按钮", Type: menuTypeButton,
+		err = Menu().Edit(ctx, &model.MenuEditInput{Id: other["id"].Int64(), Pid: other["pid"].Int64(), Name: other["name"].String(), Title: "改走按钮", Type: systemaccess.MenuTypeButton,
 			AuthCode: fmt.Sprintf("test:moved:%d", utility.GenID()), Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "自己没有的权限") {
 			return fmt.Errorf("renaming another button's code must be rejected, got %v", err)

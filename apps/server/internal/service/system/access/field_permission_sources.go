@@ -1,7 +1,7 @@
 // Field source registry uses generated DAO models for bounded permission reads and
 // registers the services' data-scope checks that run before those reads.
 // No writes or business side effects are performed by this registry.
-package system
+package access
 
 import (
 	"context"

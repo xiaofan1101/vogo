@@ -15,6 +15,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
@@ -72,8 +73,8 @@ func ensureWholeRoleFieldsGrantableTx(ctx context.Context, tx gdb.TX, tenantId s
 		return err
 	}
 	for _, role := range roles {
-		if field := ceiling.widerField(newFieldPermissionSet(role.FieldPermissions)); field != "" {
-			return fieldPermissionInputError(key, i18n.Params{"field": field})
+		if field := ceiling.widerField(systemaccess.NewFieldPermissionSet(role.FieldPermissions)); field != "" {
+			return systemaccess.FieldPermissionInputError(key, i18n.Params{"field": field})
 		}
 	}
 	return nil
@@ -109,7 +110,7 @@ func ensureRoleAccessGrantableTx(ctx context.Context, tx gdb.TX, tenantId string
 		if err != nil {
 			return err
 		}
-		if err := EnsureRoleDataScopeAssignable(ctx, role.DataScope, gconv.Int64s(depts)); err != nil {
+		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, role.DataScope, gconv.Int64s(depts)); err != nil {
 			return err
 		}
 	}
@@ -139,23 +140,23 @@ func ensureUserDeptScopeChangeAssignableTx(ctx context.Context, tx gdb.TX, tenan
 		}
 		current = gconv.Int64s(values)
 	}
-	return EnsureDeptScopeGrantAssignable(ctx, addedInt64s(next, current))
+	return systemaccess.EnsureDeptScopeGrantAssignable(ctx, addedInt64s(next, current))
 }
 
 // ensureRoleDataScopeChangeAssignable 只校验角色这次新增的数据权限：数据范围改宽，或新增的自定义部门。
 func ensureRoleDataScopeChangeAssignable(ctx context.Context, before *model.RolePermissionSnapshot, dataScope int, deptIds []int64) error {
-	currentScope := DataScopeSelf
+	currentScope := systemaccess.DataScopeSelf
 	var currentDepts []int64
 	if before != nil {
 		currentScope = before.Role.DataScope
 		currentDepts = gconv.Int64s(before.Role.DeptIds)
 	}
-	if dataScopeRank(dataScope) > dataScopeRank(currentScope) {
-		if err := EnsureRoleDataScopeAssignable(ctx, dataScope, nil); err != nil {
+	if systemaccess.DataScopeRank(dataScope) > systemaccess.DataScopeRank(currentScope) {
+		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, dataScope, nil); err != nil {
 			return err
 		}
 	}
-	return EnsureDeptScopeGrantAssignable(ctx, addedInt64s(deptIds, currentDepts))
+	return systemaccess.EnsureDeptScopeGrantAssignable(ctx, addedInt64s(deptIds, currentDepts))
 }
 
 func addedInt64s(next, current []int64) []int64 {
@@ -265,14 +266,14 @@ func ensureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 	if err := ensureOpenAPICodesGrantable(ctx, grants.APIPermissions); err != nil {
 		return err
 	}
-	return EnsureRoleDataScopeAssignable(ctx, grants.DataScope, grants.DeptIds)
+	return systemaccess.EnsureRoleDataScopeAssignable(ctx, grants.DataScope, grants.DeptIds)
 }
 
-var fieldModeRank = map[string]int{fieldPermissionHidden: 0, fieldPermissionReadonly: 1, fieldPermissionEditable: 2}
+var fieldModeRank = map[string]int{systemaccess.FieldPermissionHidden: 0, systemaccess.FieldPermissionReadonly: 1, systemaccess.FieldPermissionEditable: 2}
 
 // fieldCeiling 操作人能授出的字段上限。持有内置管理员角色的人是租户字段配置的最终权限人，只受租户可授权目录约束。
 type fieldCeiling struct {
-	modes        fieldPermissionSet
+	modes        systemaccess.FieldPermissionSet
 	unrestricted bool
 }
 
@@ -282,12 +283,12 @@ func actorFieldCeilingTx(ctx context.Context, tx gdb.TX, tenantId string) (field
 	if err != nil || unrestricted {
 		return fieldCeiling{unrestricted: unrestricted}, err
 	}
-	modes, err := currentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
+	modes, err := systemaccess.CurrentFieldPermissionsTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	return fieldCeiling{modes: modes}, err
 }
 
 // widerField 返回 modes 里宽于上限的第一个字段，没有时返回空串。
-func (c fieldCeiling) widerField(modes fieldPermissionSet) string {
+func (c fieldCeiling) widerField(modes systemaccess.FieldPermissionSet) string {
 	if c.unrestricted {
 		return ""
 	}
@@ -297,7 +298,7 @@ func (c fieldCeiling) widerField(modes fieldPermissionSet) string {
 }
 
 // loosenedField 返回 next 比 previous 放宽、且宽于上限的第一个字段；本来就比上限宽、保持原样的字段不算放宽。
-func (c fieldCeiling) loosenedField(previous, next fieldPermissionSet) string {
+func (c fieldCeiling) loosenedField(previous, next systemaccess.FieldPermissionSet) string {
 	if c.unrestricted {
 		return ""
 	}
@@ -308,19 +309,19 @@ func (c fieldCeiling) loosenedField(previous, next fieldPermissionSet) string {
 
 // ensureRoleFields 整个角色授出时，角色每个字段的有效模式（没写规则的取字段默认模式）都不能宽于上限。
 func (c fieldCeiling) ensureRoleFields(fields []string) error {
-	if field := c.widerField(newFieldPermissionSet(fields)); field != "" {
-		return fieldPermissionInputError("role.field_beyond_own", i18n.Params{"field": field})
+	if field := c.widerField(systemaccess.NewFieldPermissionSet(fields)); field != "" {
+		return systemaccess.FieldPermissionInputError("role.field_beyond_own", i18n.Params{"field": field})
 	}
 	return nil
 }
 
-func fieldModeWider(left, right fieldPermissionSet, resource, field string) bool {
+func fieldModeWider(left, right systemaccess.FieldPermissionSet, resource, field string) bool {
 	return fieldModeRank[left.Mode(resource, field)] > fieldModeRank[right.Mode(resource, field)]
 }
 
 // firstField 按字段目录顺序返回第一个满足条件的字段。
 func firstField(match func(resource, field string) bool) string {
-	for _, resource := range FieldPermissionResources {
+	for _, resource := range systemaccess.FieldPermissionResources {
 		for _, field := range resource.Fields {
 			if match(resource.Code, field.Code) {
 				return resource.Code + "." + field.Code
@@ -346,8 +347,8 @@ func ensureRoleFieldEditWithinActorTx(ctx context.Context, tx gdb.TX, tenantId s
 	if err != nil {
 		return err
 	}
-	if field := ceiling.loosenedField(newFieldPermissionSet(before), newFieldPermissionSet(after)); field != "" {
-		return fieldPermissionInputError("role.field_beyond_own", i18n.Params{"field": field})
+	if field := ceiling.loosenedField(systemaccess.NewFieldPermissionSet(before), systemaccess.NewFieldPermissionSet(after)); field != "" {
+		return systemaccess.FieldPermissionInputError("role.field_beyond_own", i18n.Params{"field": field})
 	}
 	return nil
 }

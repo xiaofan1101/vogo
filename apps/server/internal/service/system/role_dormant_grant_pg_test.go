@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -24,7 +25,7 @@ type dormantGrantFixture struct {
 
 func setupDormantGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, dormant func(context.Context, gdb.TX, int64) error) (dormantGrantFixture, error) {
 	var df dormantGrantFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 		return df, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -35,7 +36,7 @@ func setupDormantGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 		return df, err
 	}
 	for _, id := range []*int64{&df.wide, &df.restriction} {
-		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 			return df, err
 		}
 		if err := dormant(ctx, tx, *id); err != nil {

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -27,7 +28,7 @@ func editRoleFields(ctx context.Context, tx gdb.TX, roleId int64, codes []string
 // 字段权限和菜单、数据范围一样有授予上限：非内置管理员放宽角色的字段、授予字段更宽的角色时都不能超出自己的字段权限。
 func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit", "system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit", "system:user:edit"}); err != nil {
 			return err
 		}
 		actorRole, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
@@ -37,7 +38,7 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole.Int64(), "system:user.realName:hidden"); err != nil {
 			return err
 		}
-		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -54,7 +55,7 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 			return fmt.Errorf("keeping or tightening field modes must be allowed, got %v", err)
 		}
 
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -88,7 +89,7 @@ type fieldCeilingFixture struct {
 
 func setupFieldCeilingFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (fieldCeilingFixture, error) {
 	var fc fieldCeilingFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit", "system:user:edit", "system:user:resetPwd"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit", "system:user:edit", "system:user:resetPwd"}); err != nil {
 		return fc, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -98,10 +99,10 @@ func setupFieldCeilingFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return fc, err
 	}
-	if fc.ordinary, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if fc.ordinary, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return fc, err
 	}
-	if fc.restricted, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if fc.restricted, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return fc, err
 	}
 	return fc, bizfixture.SetRoleFieldPermissions(ctx, tx, fc.restricted, "system:user.realName:hidden", "system:user.phone:hidden")
@@ -118,7 +119,7 @@ func TestDefaultFieldModesCannotExceedTheOperatorPostgres(t *testing.T) {
 	}{
 		{"create a role without field rules", func(ctx context.Context, _ gdb.TX, _ fieldCeilingFixture) error {
 			code := fmt.Sprintf("ceiling_role_%d", utility.GenID())
-			return Role().Edit(ctx, &model.RoleEditInput{Name: "默认字段角色", Code: code, DataScope: DataScopeSelf, Status: 1})
+			return Role().Edit(ctx, &model.RoleEditInput{Name: "默认字段角色", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
 		}, "超出自己的字段权限"},
 		{"create an account with an ordinary role", func(ctx context.Context, _ gdb.TX, fc fieldCeilingFixture) error {
 			return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", utility.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.ordinary}})
@@ -157,7 +158,7 @@ func TestAccountFieldCeilingComparesTheMergedModesPostgres(t *testing.T) {
 		if err := User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", utility.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.restricted}}); err != nil {
 			return fmt.Errorf("creating an account whose fields stay within the operator must be allowed, got %v", err)
 		}
-		phoneReadonly, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		phoneReadonly, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}

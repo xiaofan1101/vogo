@@ -11,7 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -26,7 +26,7 @@ func TestDocumentSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"cms:doc:add", "cms:doc:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:add", "cms:doc:edit"}); err != nil {
 			return err
 		}
 		save := func(id int64, status int) error {
@@ -48,7 +48,7 @@ func TestDocumentSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.
 		if err != nil || status.Int() != 0 {
 			return fmt.Errorf("the draft status is %d after denied saves (err=%v)", status.Int(), err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
 			return err
 		}
 		if err := save(documentID, consts.StatusEnabled); err != nil {
@@ -72,13 +72,13 @@ func TestPublishedDocumentEditsRequirePublishPermissionPostgres(t *testing.T) {
 		save := func(title string, status int) error {
 			return Cms().DocumentSave(ctx, &model.CmsArticleEditInput{Id: documentID, CategoryId: categoryID.Int64(), Title: title, Content: title, Status: status})
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:edit", "cms:doc:publish"}); err != nil {
 			return err
 		}
 		if err := save("已发布", consts.StatusEnabled); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"cms:doc:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"cms:doc:edit"}); err != nil {
 			return err
 		}
 		if err := save("编辑员改写", consts.StatusEnabled); err == nil {

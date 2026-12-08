@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"testing"
@@ -80,15 +80,15 @@ func TestBuildCreatorDataScope(t *testing.T) {
 // 补充部门生效时包含全部下级：权限页把部门标为可选的条件要和保存时一样，部门连同全部下级都在操作人范围内。
 func TestExtraDepartmentIsAssignableOnlyWithItsWholeSubtree(t *testing.T) {
 	parents := map[int64]int64{1: 0, 2: 1, 3: 2}
-	own := deptTreesInScope(DataScopeContext{Scope: DataScopeDept, DeptId: 1, DeptTreeIds: []int64{1}}, parents)
+	own := DeptTreesInScope(DataScopeContext{Scope: DataScopeDept, DeptId: 1, DeptTreeIds: []int64{1}}, parents)
 	if own[1] || own[2] || own[3] {
 		t.Fatalf("a department-only operator cannot grant departments with children outside the scope, got %v", own)
 	}
-	leaf := deptTreesInScope(DataScopeContext{Scope: DataScopeDept, DeptId: 3, DeptTreeIds: []int64{3}}, parents)
+	leaf := DeptTreesInScope(DataScopeContext{Scope: DataScopeDept, DeptId: 3, DeptTreeIds: []int64{3}}, parents)
 	if !leaf[3] || leaf[2] {
 		t.Fatalf("a leaf inside the scope is assignable and its parent is not, got %v", leaf)
 	}
-	tree := deptTreesInScope(DataScopeContext{Scope: DataScopeDeptAndChildren, DeptId: 1, DeptTreeIds: []int64{1, 2, 3}}, parents)
+	tree := DeptTreesInScope(DataScopeContext{Scope: DataScopeDeptAndChildren, DeptId: 1, DeptTreeIds: []int64{1, 2, 3}}, parents)
 	if !tree[1] || !tree[2] || !tree[3] {
 		t.Fatalf("departments whose subtree is in scope must be assignable, got %v", tree)
 	}

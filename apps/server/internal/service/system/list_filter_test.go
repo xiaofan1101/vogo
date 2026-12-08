@@ -5,6 +5,7 @@ import (
 
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func TestListCreatedRangeValidation(t *testing.T) {
@@ -37,10 +38,10 @@ func TestUserSearchHonorsFieldPermissions(t *testing.T) {
 		case "realName":
 			input.RealName = "Admin"
 		}
-		if err := validateUserSearchFields(newFieldPermissionSet([]string{"system:user." + field + ":hidden"}), input); err == nil {
+		if err := validateUserSearchFields(systemaccess.NewFieldPermissionSet([]string{"system:user." + field + ":hidden"}), input); err == nil {
 			t.Errorf("hidden %s must not be searchable through row counts", field)
 		}
-		if err := validateUserSearchFields(newFieldPermissionSet([]string{"system:user." + field + ":readonly"}), input); err != nil {
+		if err := validateUserSearchFields(systemaccess.NewFieldPermissionSet([]string{"system:user." + field + ":readonly"}), input); err != nil {
 			t.Errorf("visible %s must be searchable: %v", field, err)
 		}
 	}

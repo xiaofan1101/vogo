@@ -54,7 +54,7 @@ func TestAttachmentSignURLClosesTenantTransactionBeforeCredentialIO(t *testing.T
 		t.Fatal("attachment locator snapshots must be read in the explicit transaction")
 	}
 
-	dataScopeSource := sourcecheck.Read(t, "data_scope.go")
+	dataScopeSource := sourcecheck.Read(t, "access/data_scope.go")
 	txChecker := sourcecheck.FunctionBody(t, dataScopeSource, "CheckCreatorDataScopeAccessTx")
 	for _, expected := range []string{"CurrentDataScopeTx(ctx, tx)", "tx.Raw("} {
 		if !strings.Contains(txChecker, expected) {

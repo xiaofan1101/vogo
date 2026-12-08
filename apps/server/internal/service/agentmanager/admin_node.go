@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/service/audituser"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
@@ -98,7 +98,7 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 	tenantID := tenantIDFromContext(ctx)
 	identities := make([]agentmodel.Identity, 0, len(ids))
 	err = s.withNewTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		policy, err := systemservice.CurrentFieldPolicy(txCtx)
+		policy, err := systemaccess.CurrentFieldPolicy(txCtx)
 		if err != nil {
 			return err
 		}
@@ -307,7 +307,7 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 
 // requireNodeApprovalPermission 要求当前账号有“批准节点”权限：签发接入票据等同于预先批准节点。
 func requireNodeApprovalPermission(ctx context.Context) error {
-	allowed, err := systemservice.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"agent-manager:node:approve"})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"agent-manager:node:approve"})
 	if err != nil {
 		return err
 	}
@@ -321,7 +321,7 @@ func validateTrustedCredentialPermission(ctx context.Context, trusted bool) erro
 	if !trusted {
 		return nil
 	}
-	allowed, err := systemservice.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"job-center:job:script"})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"job-center:job:script"})
 	if err != nil {
 		return err
 	}

@@ -22,7 +22,7 @@ import (
 	"vogo/internal/security/identityaccess"
 	notificationservice "vogo/internal/service/notification"
 	notificationinbox "vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -56,7 +56,7 @@ func require(ctx context.Context, codes ...string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return forbidden()
 	}
-	ok, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
+	ok, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
 	if err != nil {
 		return err
 	}

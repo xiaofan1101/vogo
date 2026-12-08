@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -69,7 +70,7 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 		return fixture, err
 	}
 	fixture.registration = existing.Int64()
-	return fixture, bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, codes)
+	return fixture, bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, codes)
 }
 
 func publishJobTrigger(ctx context.Context, fixture *openAPIJobFixture, jobID int64) error {

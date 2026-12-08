@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -110,11 +111,11 @@ func (s *sDictType) Import(ctx context.Context, data *model.DictTransfer) (model
 
 func loadDictImportEditAccess(ctx context.Context) (dictImportEditAccess, error) {
 	userID := bizctx.UserID(ctx)
-	canEditTypes, err := HasAnyAccessCode(ctx, userID, []string{dictTypeEditPermission})
+	canEditTypes, err := systemaccess.HasAnyAccessCode(ctx, userID, []string{dictTypeEditPermission})
 	if err != nil {
 		return dictImportEditAccess{}, err
 	}
-	canEditItems, err := HasAnyAccessCode(ctx, userID, []string{dictDataEditPermission})
+	canEditItems, err := systemaccess.HasAnyAccessCode(ctx, userID, []string{dictDataEditPermission})
 	if err != nil {
 		return dictImportEditAccess{}, err
 	}

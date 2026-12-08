@@ -7,23 +7,24 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 
 	"vogo/internal/model"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func TestHasPlatformSuperRoleCode(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(hasPlatformSuperRoleCode("default", []string{"superadmin"}), true)
-		t.Assert(hasPlatformSuperRoleCode("default", []string{"admin", "superadmin"}), true)
-		t.Assert(hasPlatformSuperRoleCode("tenant_a", []string{"superadmin"}), false)
-		t.Assert(hasPlatformSuperRoleCode("default", []string{"admin", "tenant_admin"}), false)
-		t.Assert(hasPlatformSuperRoleCode("default", []string{}), false)
+		t.Assert(systemaccess.HasPlatformSuperRoleCode("default", []string{"superadmin"}), true)
+		t.Assert(systemaccess.HasPlatformSuperRoleCode("default", []string{"admin", "superadmin"}), true)
+		t.Assert(systemaccess.HasPlatformSuperRoleCode("tenant_a", []string{"superadmin"}), false)
+		t.Assert(systemaccess.HasPlatformSuperRoleCode("default", []string{"admin", "tenant_admin"}), false)
+		t.Assert(systemaccess.HasPlatformSuperRoleCode("default", []string{}), false)
 	})
 }
 
 func TestMenuButtonRequiresPermissionCode(t *testing.T) {
-	if err := validateMenuEditInput(&model.MenuEditInput{Type: menuTypeButton, AuthCode: "  "}); err == nil {
+	if err := validateMenuEditInput(&model.MenuEditInput{Type: systemaccess.MenuTypeButton, AuthCode: "  "}); err == nil {
 		t.Fatal("a permission button without a permission code grants nothing and must be rejected")
 	}
-	if err := validateMenuEditInput(&model.MenuEditInput{Type: menuTypeButton, AuthCode: "system:user:add"}); err != nil {
+	if err := validateMenuEditInput(&model.MenuEditInput{Type: systemaccess.MenuTypeButton, AuthCode: "system:user:add"}); err != nil {
 		t.Fatalf("button with a permission code must be accepted: %v", err)
 	}
 	if err := validateMenuEditInput(&model.MenuEditInput{Type: menuTypeMenu}); err != nil {
@@ -36,7 +37,7 @@ func TestMenuExternalAddressesAcceptOnlyWebPages(t *testing.T) {
 		{Type: menuTypeMenu, Link: "javascript:alert(1)"},
 		{Type: menuTypeMenu, IframeSrc: "ftp://example.com/report"},
 		{Type: menuTypeMenu, Link: "https://example.com", IframeSrc: "https://example.com/embed"},
-		{Type: menuTypeButton, AuthCode: "system:user:add", Link: "https://example.com"},
+		{Type: systemaccess.MenuTypeButton, AuthCode: "system:user:add", Link: "https://example.com"},
 		{Type: menuTypeDirectory, IframeSrc: "https://example.com/embed"},
 	}
 	for _, input := range invalid {

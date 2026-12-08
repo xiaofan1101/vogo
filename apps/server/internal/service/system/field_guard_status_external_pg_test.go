@@ -24,7 +24,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/middleware"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -34,7 +34,7 @@ import (
 // 比对最后一个诱饵记录，都必须在进入服务前被拒绝，目标记录的状态保持不变。
 func TestReadOnlyStatusCannotBeChangedThroughParameterSpellingsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, nil); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, nil); err != nil {
 			return err
 		}
 		actorRole, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
@@ -136,7 +136,7 @@ func insertStatusUsers(ctx context.Context, tx gdb.TX, roleID int64) (target, de
 func insertStatusRoles(ctx context.Context, tx gdb.TX) (target, decoy int64, err error) {
 	target, decoy = utility.GenID(), utility.GenID()
 	for id, status := range map[int64]int{target: 2, decoy: 1} {
-		if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "状态守卫", Code: fmt.Sprintf("status_guard_%d", id), DataScope: systemservice.DataScopeSelf, Status: status, FieldPermissions: gjson.New(statusGuardFieldPermissions)}).Insert(); err != nil {
+		if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "状态守卫", Code: fmt.Sprintf("status_guard_%d", id), DataScope: systemaccess.DataScopeSelf, Status: status, FieldPermissions: gjson.New(statusGuardFieldPermissions)}).Insert(); err != nil {
 			return 0, 0, err
 		}
 	}

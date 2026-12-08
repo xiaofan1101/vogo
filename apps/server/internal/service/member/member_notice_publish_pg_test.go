@@ -10,14 +10,14 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
 // 发布会员通知单独要求 member:notice:publish；只有新增或编辑权限的账号保存时不能直接发布或撤回。
 func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:add", "member:notice:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:add", "member:notice:edit"}); err != nil {
 			return err
 		}
 		save := func(id int64, status int) (int64, error) {
@@ -40,7 +40,7 @@ func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *test
 		if err != nil || status.Int() != 2 {
 			return fmt.Errorf("the notice status is %d after denied saves (err=%v)", status.Int(), err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:edit", "member:notice:publish"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:edit", "member:notice:publish"}); err != nil {
 			return err
 		}
 		if _, err := save(draftID, 1); err != nil {
@@ -53,14 +53,14 @@ func TestMemberNoticeSaveRequiresPublishPermissionToChangeStatusPostgres(t *test
 // 已发布的会员通知再保存会按新的接收对象同步收件人并刷新发布时间，只有编辑权限的账号不能改。
 func TestPublishedMemberNoticeEditsRequirePublishPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:add", "member:notice:publish"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:add", "member:notice:publish"}); err != nil {
 			return err
 		}
 		id, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Title: "已发布", Content: "内容", TargetType: "all", Status: 1})
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"member:notice:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"member:notice:edit"}); err != nil {
 			return err
 		}
 		if _, err := Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: "编辑员改写", Content: "改写", TargetType: "all", Status: 1}); err == nil {

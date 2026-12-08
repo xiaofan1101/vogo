@@ -11,12 +11,13 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // identityAccountsInScope 企业登录账号列表按操作人的数据范围过滤。人事源的每一行就是一名员工，按员工模块的规则看员工主部门；
 // 登录源的行已绑定账号时按账号判断，绑定到范围外账号的行不返回；未绑定的行保留，绑定时要从中选择。
-func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, scope DataScopeContext, hr bool) *gdb.Model {
-	if scope.Scope == DataScopeAll {
+func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, scope systemaccess.DataScopeContext, hr bool) *gdb.Model {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return query
 	}
 	tenant := bizctx.TenantID(ctx)
@@ -24,7 +25,7 @@ func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, s
 		employees := applyEmployeeDataScope(dao.AdminEmployee.Ctx(ctx).TX(tx).As("e").Fields("e.id").Where("e.tenant_id", tenant).Where("e.merged_into_id", 0), scope)
 		return query.Where("employee_id IN (?)", employees)
 	}
-	users := ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).As("u").Fields("u.id").Where("u.tenant_id", tenant), DataScopeColumns{
+	users := systemaccess.ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).As("u").Fields("u.id").Where("u.tenant_id", tenant), systemaccess.DataScopeColumns{
 		Alias:        "u",
 		UserIdColumn: "id",
 		DeptIdColumn: "dept_id",
@@ -35,8 +36,8 @@ func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, s
 // identitySyncItemsInScope 同步明细（含目录人员姓名、外部 ID、离职等变更）按操作人的数据范围过滤，规则与账号列表一致：
 // 人员明细按外部 ID 找到同一身份源的身份记录，再按 identityAccountsInScope 判断；部门明细按组织单元映射到的本地部门判断。
 // 找不到身份记录的人员（新出现、尚未落库）和没有映射的部门归属不到部门，只有全部数据范围能看到。
-func identitySyncItemsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, scope DataScopeContext, source entity.AdminIdentitySource) *gdb.Model {
-	if scope.Scope == DataScopeAll {
+func identitySyncItemsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, scope systemaccess.DataScopeContext, source entity.AdminIdentitySource) *gdb.Model {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return query
 	}
 	tenant := bizctx.TenantID(ctx)
@@ -49,8 +50,8 @@ func identitySyncItemsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, 
 }
 
 // identityOrgUnitsInScope 组织单元只保留映射到操作人可见部门的，可见部门与部门列表一致：范围内的部门加上自己所在的部门。
-func identityOrgUnitsInScope(query *gdb.Model, scope DataScopeContext) *gdb.Model {
-	if scope.Scope == DataScopeAll {
+func identityOrgUnitsInScope(query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return query
 	}
 	depts := scopedVisibleDeptIds(scope)
@@ -66,7 +67,7 @@ type identityAccountNames struct {
 	username, displayName bool
 }
 
-func identityAccountNamesFor(fields fieldPermissionSet) identityAccountNames {
+func identityAccountNamesFor(fields systemaccess.FieldPermissionSet) identityAccountNames {
 	return identityAccountNames{username: fields.CanView("system:user", "username"), displayName: fields.CanView("system:user", "realName")}
 }
 
@@ -101,7 +102,7 @@ func (n identityAccountNames) present(item model.IdentityAccount) model.Identity
 
 // presentEmployeeAccountsTx 人事源的行带出员工的联系方式和任职部门：联系方式按账号字段权限脱敏，
 // 任职部门只保留映射到操作人数据范围内部门的，与员工列表一致。
-func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope DataScopeContext, fields fieldPermissionSet) ([]model.IdentityAccount, error) {
+func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope systemaccess.DataScopeContext, fields systemaccess.FieldPermissionSet) ([]model.IdentityAccount, error) {
 	visible, limited, err := visibleEmployeeDepartmentsTx(ctx, tx, items, scope)
 	if err != nil {
 		return nil, err
@@ -124,7 +125,7 @@ func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.Ide
 }
 
 // visibleEmployeeDepartmentsTx 返回每条人事身份映射到操作人数据范围内部门的外部部门；limited 为 false 时不限制。
-func visibleEmployeeDepartmentsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope DataScopeContext) (map[int64]map[string]bool, bool, error) {
+func visibleEmployeeDepartmentsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope systemaccess.DataScopeContext) (map[int64]map[string]bool, bool, error) {
 	depts, limited := employeeVisibleDepts(scope)
 	if !limited || len(items) == 0 {
 		return nil, limited, nil

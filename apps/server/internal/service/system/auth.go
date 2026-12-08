@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -36,10 +37,10 @@ func Auth() *sAuth {
 
 func accountLoginUnavailableError(status string) error {
 	code := consts.CodeNoPermission
-	if status == AccountEffectiveStatusDisabled {
+	if status == systemaccess.AccountEffectiveStatusDisabled {
 		code = consts.CodeUserNotFound
 	}
-	return inputerror.New(code, AccountEffectiveStatusKey(status))
+	return inputerror.New(code, systemaccess.AccountEffectiveStatusKey(status))
 }
 
 // adminLoginAccount 是登录时读取并加锁的后台账号；登录日志归属到查到的账号，用户名不存在时 Id 保持 0（UnresolvedLoginUserId）。
@@ -179,8 +180,8 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 
 // checkAdminLoginAccountTx 在凭据通过后检查账号能否登录：有效期和状态、管理员锁定、登录方式与身份源状态。
 func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, user adminLoginAccount, externalIdentityID int64) error {
-	accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
-	if accountStatus != AccountEffectiveStatusActive {
+	accountStatus := systemaccess.AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
+	if accountStatus != systemaccess.AccountEffectiveStatusActive {
 		return accountLoginUnavailableError(accountStatus)
 	}
 	if adminUserLockedAt(time.Now(), user.LockedUntil) {
@@ -192,7 +193,7 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 			return err
 		}
 		if count != 1 || user.IdentitySourceId == 0 {
-			return AuthSessionExpiredError()
+			return systemaccess.AuthSessionExpiredError()
 		}
 	} else if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
 		return inputerror.New(consts.CodePasswordWrong, "auth.use_identity_source")
@@ -210,7 +211,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 	if err != nil {
 		return nil, gerror.Wrap(err, "读取账号会话版本失败")
 	}
-	roleIds, err := RoleIdsForUserTx(ctx, tx, user.TenantId, user.Id)
+	roleIds, err := systemaccess.RoleIdsForUserTx(ctx, tx, user.TenantId, user.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +223,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 	}
 	singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
 	passwordExpired := systemcredential.AdminPasswordExpiredTx(ctx, tx, user.TenantId, user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId)
-	roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
+	roleCodes, err := systemaccess.RoleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +283,7 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 	}
 	expireSeconds := capAccountLifetimeSeconds(minutes*60, validUntil)
 	if expireSeconds <= 0 {
-		return "", 0, accountSessionUnavailableError(AccountEffectiveStatusExpired)
+		return "", 0, systemaccess.AccountSessionUnavailableError(systemaccess.AccountEffectiveStatusExpired)
 	}
 	token, err := utility.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
 	return token, expireSeconds, err
@@ -301,5 +302,5 @@ func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) in
 
 // GetAccessCodes 获取权限码（从数据库查询真实权限）
 func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
-	return GetAccessCodes(ctx, bizctx.UserID(ctx))
+	return systemaccess.GetAccessCodes(ctx, bizctx.UserID(ctx))
 }

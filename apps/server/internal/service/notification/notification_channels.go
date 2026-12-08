@@ -18,7 +18,7 @@ import (
 	"vogo/internal/security/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -30,7 +30,7 @@ var notificationCenterService = &sNotificationCenter{}
 func NotificationCenter() *sNotificationCenter { return notificationCenterService }
 
 func requireNotificationPermission(ctx context.Context, code string) error {
-	ok, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	ok, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}

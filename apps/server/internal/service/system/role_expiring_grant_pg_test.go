@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -26,7 +27,7 @@ type expiringGrantFixture struct {
 
 func setupExpiringGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (expiringGrantFixture, error) {
 	var ef expiringGrantFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 		return ef, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -37,7 +38,7 @@ func setupExpiringGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 		return ef, err
 	}
 	for _, id := range []*int64{&ef.wide, &ef.lasting, &ef.expiring} {
-		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 			return ef, err
 		}
 	}
@@ -119,7 +120,7 @@ func TestGrantingRolesBehindAnExpiringRestrictionIsRejectedPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		another, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		another, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -154,7 +155,7 @@ func TestManagingAnAccountHeldBackOnlyByAnExpiringRestrictionIsRejectedPostgres(
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd"}); err != nil {
 			return err
 		}
 		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -190,7 +191,7 @@ type staggeredExpiryFixture struct {
 
 func setupStaggeredExpiryFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, restrictionLife, wideLife time.Duration) (staggeredExpiryFixture, error) {
 	var sf staggeredExpiryFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
 		return sf, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -200,7 +201,7 @@ func setupStaggeredExpiryFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fi
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 		return sf, err
 	}
-	if sf.restriction, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if sf.restriction, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return sf, err
 	}
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, sf.restriction, "system:user.realName:hidden"); err != nil {
@@ -209,7 +210,7 @@ func setupStaggeredExpiryFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fi
 	if err := setRoleValidity(ctx, tx, sf.restriction, nil, gtime.New(time.Now().Add(restrictionLife))); err != nil {
 		return sf, err
 	}
-	if sf.wide, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if sf.wide, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return sf, err
 	}
 	return sf, setRoleValidity(ctx, tx, sf.wide, nil, gtime.New(time.Now().Add(wideLife)))
@@ -278,11 +279,11 @@ type pendingGrantFixture struct {
 
 func setupPendingGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (pendingGrantFixture, error) {
 	var pf pendingGrantFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:user:resetPwd", "system:role:edit"}); err != nil {
 		return pf, err
 	}
 	var err error
-	if pf.pending, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if pf.pending, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return pf, err
 	}
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, pf.pending, "system:user.phone:editable"); err != nil {
@@ -291,7 +292,7 @@ func setupPendingGrantFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 	if err := setRoleValidity(ctx, tx, pf.pending, hoursFromNow(1), nil); err != nil {
 		return pf, err
 	}
-	if pf.restriction, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if pf.restriction, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return pf, err
 	}
 	return pf, bizfixture.SetRoleFieldPermissions(ctx, tx, pf.restriction, "system:user.phone:hidden")

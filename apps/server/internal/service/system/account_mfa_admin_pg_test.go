@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -151,7 +152,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err := seedAccountMfaTx(ctx, tx, tenant, f.User); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:user:resetMfa"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:resetMfa"}); err != nil {
 			return err
 		}
 		if err := User().ResetMfa(ctx, f.User); err == nil {

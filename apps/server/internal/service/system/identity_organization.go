@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
@@ -24,11 +25,11 @@ func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
 	if err := identityPermission(ctx, "mapping"); err != nil {
 		return err
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if scope.Scope != DataScopeAll {
+	if scope.Scope != systemaccess.DataScopeAll {
 		return inputerror.Invalid("identity.org_mapping_requires_full_scope")
 	}
 	return nil

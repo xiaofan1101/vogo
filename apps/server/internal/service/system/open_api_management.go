@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -29,7 +30,7 @@ var openAPIManagement = &sOpenAPIManagement{}
 func OpenAPIManagement() *sOpenAPIManagement { return openAPIManagement }
 
 func requireManagedAPIPermission(ctx context.Context, code string) error {
-	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}
@@ -311,7 +312,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).Fields("id,status,valid_from,valid_until,api_permissions").Where(do.AdminRole{TenantId: tenant, Id: in.RoleId}).LockUpdate().Scan(&role); err != nil && !dbmodel.IsNoRows(err) {
 			return err
 		}
-		if !unchangedRevocation && (role.Id == 0 || RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != AccountEffectiveStatusActive) {
+		if !unchangedRevocation && (role.Id == 0 || systemaccess.RoleEffectiveStatusAt(time.Now(), role.Status, role.ValidFrom, role.ValidUntil) != systemaccess.AccountEffectiveStatusActive) {
 			return managedAPIInvalid("openapi.role_required")
 		}
 		// 需要按操作人的业务权限检查的情形：保存后仍启用（等同于交出 Token 的能力）；新建（明文会交给操作人，

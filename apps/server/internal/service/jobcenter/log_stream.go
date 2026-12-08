@@ -7,7 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 const (
@@ -130,7 +130,7 @@ func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64)
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	err := s.withTenant(ctx, tenantId, func(txCtx context.Context, _ gdb.TX) error {
-		allowed, permissionErr := systemservice.HasAnyAccessCode(
+		allowed, permissionErr := systemaccess.HasAnyAccessCode(
 			txCtx,
 			userId,
 			[]string{"job-center:execution:list"},

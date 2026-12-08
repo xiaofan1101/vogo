@@ -24,6 +24,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/safelog"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
@@ -358,11 +359,11 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		if err != nil {
 			return err
 		}
-		scope, err := CurrentDataScopeTx(ctx, tx)
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
-		fields, err := CurrentFieldPermissions(ctx)
+		fields, err := systemaccess.CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}
@@ -445,7 +446,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if user.Id == 0 || user.IdentitySourceId != 0 && user.IdentitySourceId != row.SourceId {
 			return inputerror.Invalid("identity.account_unavailable")
 		}
-		if err := checkUserDataScopeAccess(ctx, userID); err != nil {
+		if err := systemaccess.CheckUserDataScopeAccess(ctx, userID); err != nil {
 			return err
 		}
 		// 绑定后用自己的企业身份就能登录这个账号，与重置密码一样要求目标权限不超出操作人。
@@ -498,7 +499,7 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 		// 和绑定一样，只能撤销自己可以管理的账号的绑定：账号在数据范围内，且权限不超出操作人。
 		// 加锁顺序与绑定一致：身份记录、身份源、平台超级管理员角色。
 		if row.UserId > 0 {
-			if err := checkUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
+			if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
 				return err
 			}
 			superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
@@ -558,7 +559,7 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 		if err != nil {
 			return err
 		}
-		scope, err := CurrentDataScopeTx(ctx, tx)
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -575,7 +576,7 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 		}
 		items = presentIdentitySyncItems(ctx, rows)
 		// 人员明细的名称是目录账号的显示名，与账号姓名同一个值，按操作人对账号姓名的字段权限隐藏。
-		fields, err := currentFieldPermissionsTx(ctx, tx, tenant, bizctx.UserID(ctx))
+		fields, err := systemaccess.CurrentFieldPermissionsTx(ctx, tx, tenant, bizctx.UserID(ctx))
 		if err != nil {
 			return err
 		}

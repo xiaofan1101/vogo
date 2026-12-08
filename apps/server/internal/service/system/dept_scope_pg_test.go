@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -26,7 +27,7 @@ func TestDeptRejectsNegativeParentIdPostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
 			return err
 		}
 		attempts := []struct {
@@ -56,7 +57,7 @@ func TestDeptLeaderMustBeVisibleToTheOperatorPostgres(t *testing.T) {
 		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
 			return err
 		}
 		// f.User 不属于任何部门，在操作人的数据范围之外。

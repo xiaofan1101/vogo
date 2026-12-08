@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"vogo/internal/bizctx"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // ValidateAdminStreamSession 后台长连接（收件箱推送、任务执行日志推送等 SSE）只在建立时经过鉴权中间件；心跳时用它按同样的规则
@@ -12,7 +13,7 @@ import (
 func ValidateAdminStreamSession(ctx context.Context, sessionId string, sessionVersion int64) error {
 	tenantId, userId := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
 	if !Online().MatchSession(ctx, tenantId, userId, sessionId) {
-		return AuthSessionExpiredError()
+		return systemaccess.AuthSessionExpiredError()
 	}
 	return ValidateAdminCSVExportActor(ctx, tenantId, userId, sessionVersion)
 }

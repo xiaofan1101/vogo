@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 
 	"vogo/internal/consts"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func TestValidateRoleIdentityProtection(t *testing.T) {
@@ -23,16 +24,16 @@ func TestValidateRoleIdentityProtection(t *testing.T) {
 		t.AssertNE(validateRoleCreate(consts.RoleCodePlatformAdmin), nil)
 		t.AssertNE(validateRoleCreate(consts.RoleCodeTenantAdmin), nil)
 		t.AssertNil(validateRoleCreate("auditor"))
-		t.AssertNE(validateRoleUpdate(superRole, "other", DataScopeAll, consts.StatusEnabled, nil, nil), nil)
-		t.AssertNE(validateRoleUpdate(superRole, superRole.Code, DataScopeSelf, consts.StatusEnabled, nil, nil), nil)
-		t.AssertNE(validateRoleUpdate(superRole, superRole.Code, DataScopeAll, consts.StatusDisabled, nil, nil), nil)
+		t.AssertNE(validateRoleUpdate(superRole, "other", systemaccess.DataScopeAll, consts.StatusEnabled, nil, nil), nil)
+		t.AssertNE(validateRoleUpdate(superRole, superRole.Code, systemaccess.DataScopeSelf, consts.StatusEnabled, nil, nil), nil)
+		t.AssertNE(validateRoleUpdate(superRole, superRole.Code, systemaccess.DataScopeAll, consts.StatusDisabled, nil, nil), nil)
 
 		future := gtime.New(time.Now().Add(time.Hour))
-		t.AssertNE(validateRoleUpdate(superRole, superRole.Code, DataScopeAll, consts.StatusEnabled, future, nil), nil)
+		t.AssertNE(validateRoleUpdate(superRole, superRole.Code, systemaccess.DataScopeAll, consts.StatusEnabled, future, nil), nil)
 		t.AssertNE(validateRoleDelete(superRole), nil)
 
 		customRole := roleProtectionState{TenantId: "tenant_a", Code: "auditor"}
-		t.AssertNil(validateRoleUpdate(customRole, "auditor_v2", DataScopeSelf, consts.StatusDisabled, nil, nil))
+		t.AssertNil(validateRoleUpdate(customRole, "auditor_v2", systemaccess.DataScopeSelf, consts.StatusDisabled, nil, nil))
 		t.AssertNil(validateRoleDelete(customRole))
 	})
 }
@@ -60,7 +61,7 @@ func TestBuiltInRoleProtectionIsAppliedAcrossManagementLifecycle(t *testing.T) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
 	}
-	accessCodeSource := readAccountValiditySource(t, "access_code.go")
+	accessCodeSource := readAccountValiditySource(t, "access/access_code.go")
 	if strings.Contains(menuSource, `code == "super"`) || strings.Contains(accessCodeSource, `code == "super"`) {
 		t.Fatal("legacy super role code must not remain in authorization")
 	}
@@ -99,18 +100,18 @@ func TestPlatformSuperAdminPermanentAccountDefinition(t *testing.T) {
 // 内置角色（平台超级管理员、租户管理员）停用或设有效期会让管理员失去登录管理的能力。
 func TestBuiltinRolesStayEnabledAndPermanent(t *testing.T) {
 	admin := roleProtectionState{TenantId: "tenant_a", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true}
-	if err := validateRoleUpdate(admin, admin.Code, DataScopeAll, consts.StatusDisabled, nil, nil); err == nil {
+	if err := validateRoleUpdate(admin, admin.Code, systemaccess.DataScopeAll, consts.StatusDisabled, nil, nil); err == nil {
 		t.Fatal("a built-in role must not be disabled")
 	}
 	until := gtime.Now().AddDate(0, 0, 7)
-	if err := validateRoleUpdate(admin, admin.Code, DataScopeAll, consts.StatusEnabled, nil, until); err == nil {
+	if err := validateRoleUpdate(admin, admin.Code, systemaccess.DataScopeAll, consts.StatusEnabled, nil, until); err == nil {
 		t.Fatal("a built-in role must not expire")
 	}
-	if err := validateRoleUpdate(admin, admin.Code, DataScopeAll, consts.StatusEnabled, nil, nil); err != nil {
+	if err := validateRoleUpdate(admin, admin.Code, systemaccess.DataScopeAll, consts.StatusEnabled, nil, nil); err != nil {
 		t.Fatalf("an enabled permanent built-in role is valid: %v", err)
 	}
 	custom := roleProtectionState{TenantId: "tenant_a", Code: "auditor"}
-	if err := validateRoleUpdate(custom, custom.Code, DataScopeAll, consts.StatusDisabled, nil, nil); err != nil {
+	if err := validateRoleUpdate(custom, custom.Code, systemaccess.DataScopeAll, consts.StatusDisabled, nil, nil); err != nil {
 		t.Fatalf("custom roles can be disabled: %v", err)
 	}
 }

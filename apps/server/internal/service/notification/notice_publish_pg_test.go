@@ -10,14 +10,14 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
 // 启用（发布并投递）通知公告单独要求 system:notice:status；只有新增或编辑权限的账号保存时不能直接启用或停用。
 func TestNoticeEditRequiresStatusPermissionToChangeStatusPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:notice:add", "system:notice:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:add", "system:notice:edit"}); err != nil {
 			return err
 		}
 		edit := func(id int64, status int) error {
@@ -39,7 +39,7 @@ func TestNoticeEditRequiresStatusPermissionToChangeStatusPostgres(t *testing.T) 
 		if err := edit(id.Int64(), 2); err != nil {
 			return fmt.Errorf("editing a disabled notice must stay allowed: %w", err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:notice:edit", "system:notice:status"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:edit", "system:notice:status"}); err != nil {
 			return err
 		}
 		if err := edit(id.Int64(), 1); err != nil {
@@ -52,7 +52,7 @@ func TestNoticeEditRequiresStatusPermissionToChangeStatusPostgres(t *testing.T) 
 // 已启用的公告再保存会同步收件人并实时推送，只有编辑权限的账号不能改。
 func TestActiveNoticeEditsRequireStatusPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:notice:add", "system:notice:status"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:add", "system:notice:status"}); err != nil {
 			return err
 		}
 		if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: "已启用", Content: "内容", Type: 1, TargetType: "all", Status: 1}); err != nil {
@@ -62,7 +62,7 @@ func TestActiveNoticeEditsRequireStatusPermissionPostgres(t *testing.T) {
 		if err != nil || id.Int64() == 0 {
 			return fmt.Errorf("the active notice was not saved (err=%v)", err)
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeAll, []string{"system:notice:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:notice:edit"}); err != nil {
 			return err
 		}
 		if err := Notice().Edit(ctx, &model.NoticeEditInput{Id: id.Int64(), Title: "编辑员改写", Content: "改写", Type: 1, TargetType: "all", Status: 1}); err == nil {

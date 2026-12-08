@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -213,7 +214,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = Employee().Associate(ctx, thirdIdentity.EmployeeId, employee.Id, from[0].Version, to[0].Version); err == nil {
 			return fmt.Errorf("different backend accounts merged")
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
 		_, total, canManage, err = Employee().List(ctx, model.EmployeeQuery{DeptId: org["a"]})

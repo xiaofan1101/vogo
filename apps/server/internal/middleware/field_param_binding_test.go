@@ -24,7 +24,7 @@ import (
 	systemAPI "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // 字段守卫按 GetRequestMap 判断请求提交了哪些受限字段；GoFrame 绑定 DTO 时还会合并重复的查询参数，
@@ -107,7 +107,7 @@ func serveGuardBinding(t *testing.T) string {
 		}
 		route := fieldpolicy.Catalog.Routes[r.Method+" "+normalizePermissionPath(r.URL.Path)]
 		params := r.GetRequestMap()
-		if _, err := systemservice.PrepareFieldParams(r.GetCtx(), route, params); err != nil {
+		if _, err := systemaccess.PrepareFieldParams(r.GetCtx(), route, params); err != nil {
 			r.SetError(err)
 			return
 		}

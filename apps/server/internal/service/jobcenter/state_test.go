@@ -15,7 +15,7 @@ import (
 
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func TestExecutionStateTransitions(t *testing.T) {
@@ -377,12 +377,12 @@ func TestTenantBatchContinuesAndReturnsSanitizedSummary(t *testing.T) {
 }
 
 func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
-	condition, args := buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, nil, "j", false)
+	condition, args := buildJobDataScopeCondition(systemaccess.DataScopeSelf, 42, 7, nil, "j", false)
 	if condition != "(j.dept_id <> 0 AND j.created_by = ?)" || len(args) != 1 || args[0] != int64(42) {
 		t.Fatalf("self job condition = %q %#v", condition, args)
 	}
 
-	condition, args = buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, []int64{9, 10}, "j", false)
+	condition, args = buildJobDataScopeCondition(systemaccess.DataScopeSelf, 42, 7, []int64{9, 10}, "j", false)
 	if condition != "(j.dept_id <> 0 AND (j.created_by = ? OR j.dept_id IN(?)))" || len(args) != 2 || args[0] != int64(42) {
 		t.Fatalf("self job condition with extras = %q %#v", condition, args)
 	}
@@ -391,7 +391,7 @@ func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
 		t.Fatalf("self scope must use only explicitly expanded departments, got %#v", args[1])
 	}
 
-	condition, args = buildJobDataScopeCondition(systemservice.DataScopeSelf, 42, 7, nil, "e", true)
+	condition, args = buildJobDataScopeCondition(systemaccess.DataScopeSelf, 42, 7, nil, "e", true)
 	want := "(COALESCE(NULLIF(e.definition_snapshot->>'deptId','')::bigint,0) <> 0 AND COALESCE(NULLIF(e.definition_snapshot->>'createdBy','')::bigint,e.requested_by,0) = ?)"
 	if condition != want || len(args) != 1 || args[0] != int64(42) {
 		t.Fatalf("self execution condition = %q %#v", condition, args)
@@ -401,7 +401,7 @@ func TestSelfDataScopeUsesCreatorAndOnlyExplicitExtraDepartments(t *testing.T) {
 // 部门 ID 为 0 的任务只对全部数据范围可见：修复前部门范围条件是 (dept_id = 0 OR dept_id IN(...))，
 // 没有部门时退化为 dept_id = 0，任何部门范围用户都能看到并修改未归属部门的任务。
 func TestNonAllDataScopesNeverMatchUnassignedDepartment(t *testing.T) {
-	for _, scope := range []int{systemservice.DataScopeDept, systemservice.DataScopeDeptAndChildren} {
+	for _, scope := range []int{systemaccess.DataScopeDept, systemaccess.DataScopeDeptAndChildren} {
 		condition, args := buildJobDataScopeCondition(scope, 42, 7, []int64{9}, "j", false)
 		if condition != "j.dept_id IN(?)" || strings.Contains(condition, "= 0") {
 			t.Fatalf("scope %d condition = %q %#v, must not include unassigned jobs", scope, condition, args)
@@ -411,7 +411,7 @@ func TestNonAllDataScopesNeverMatchUnassignedDepartment(t *testing.T) {
 			t.Fatalf("scope %d without departments must match nothing, got %q", scope, condition)
 		}
 	}
-	if condition, _ := buildJobDataScopeCondition(systemservice.DataScopeAll, 42, 7, nil, "j", false); condition != "" {
+	if condition, _ := buildJobDataScopeCondition(systemaccess.DataScopeAll, 42, 7, nil, "j", false); condition != "" {
 		t.Fatalf("all data scope must not filter, got %q", condition)
 	}
 }

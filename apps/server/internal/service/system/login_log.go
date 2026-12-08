@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/iplocation"
 	"vogo/internal/service/notification/inbox"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -34,7 +35,7 @@ func LoginLog() *sLoginLog {
 
 // loginLogDataScopeColumns 登录日志没有部门列，「仅本人」按登录账号 ID 关联：用户名可以修改，改成别人用过的名字
 // 不能因此看到或删除那个名字留下的日志。
-var loginLogDataScopeColumns = DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}
+var loginLogDataScopeColumns = systemaccess.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}
 
 func loginLogStatus(success bool) int {
 	if success {
@@ -151,7 +152,7 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 
 // List 获取登录日志分页列表
 func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
-	ctx, policyErr := PrepareExportReadContext(ctx, "monitor:login-log", req)
+	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "monitor:login-log", req)
 	if policyErr != nil {
 		return nil, policyErr
 	}
@@ -167,7 +168,7 @@ func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*mo
 }
 
 func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
-	dataScope, err := CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +190,7 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 		if req.EndTime != "" {
 			model = model.Where("l.login_time <= ?", req.EndTime)
 		}
-		return ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
+		return systemaccess.ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
 	}
 
 	total, err := buildModel().Count()
@@ -241,7 +242,7 @@ func (s *sLoginLog) deleteInScope(ctx context.Context, ids []int64) (*model.Logi
 	tenantId := bizctx.TenantID(ctx)
 	output := &model.LoginLogDeleteOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -250,7 +251,7 @@ func (s *sLoginLog) deleteInScope(ctx context.Context, ids []int64) (*model.Logi
 			if ids != nil {
 				model = model.WhereIn("l.id", ids)
 			}
-			return ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
+			return systemaccess.ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
 		}
 		windowStart := loginFailureWindowStartTx(ctx, tx, tenantId)
 		if output.Retained, err = whereLockCountingLoginFailures(visible(), "l.", windowStart).Count(); err != nil {

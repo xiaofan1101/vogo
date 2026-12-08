@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	phonevalidation "vogo/internal/validation/phone"
 )
@@ -39,15 +40,15 @@ func TestValidatePasswordPolicy(t *testing.T) {
 func TestRoleValidityWindow(t *testing.T) {
 	now := time.Date(2026, 8, 11, 12, 0, 0, 0, time.UTC)
 
-	if !roleValidAt(now, nil, nil) {
+	if !systemaccess.RoleValidAt(now, nil, nil) {
 		t.Fatal("role without validity boundaries should be active")
 	}
 	future := now.Add(time.Hour)
-	if roleValidAt(now, &future, nil) {
+	if systemaccess.RoleValidAt(now, &future, nil) {
 		t.Fatal("role must not be active before valid_from")
 	}
 	past := now.Add(-time.Hour)
-	if roleValidAt(now, nil, &past) {
+	if systemaccess.RoleValidAt(now, nil, &past) {
 		t.Fatal("role must not be active after valid_until")
 	}
 }
@@ -55,11 +56,11 @@ func TestRoleValidityWindow(t *testing.T) {
 func TestValidateRoleValidityWindow(t *testing.T) {
 	from := time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC)
 	until := from.Add(-time.Minute)
-	if err := ValidateRoleValidityWindow(&from, &until); err == nil {
+	if err := systemaccess.ValidateRoleValidityWindow(&from, &until); err == nil {
 		t.Fatal("valid_until before valid_from must be rejected")
 	}
 	until = from.Add(time.Minute)
-	if err := ValidateRoleValidityWindow(&from, &until); err != nil {
+	if err := systemaccess.ValidateRoleValidityWindow(&from, &until); err != nil {
 		t.Fatalf("ordered validity window must pass: %v", err)
 	}
 }
@@ -76,17 +77,17 @@ func TestAccountEffectiveStatusAt(t *testing.T) {
 		validUntil *gtime.Time
 		want       string
 	}{
-		{name: "permanent", status: consts.StatusEnabled, want: AccountEffectiveStatusActive},
-		{name: "not started", status: consts.StatusEnabled, validFrom: future, want: AccountEffectiveStatusNotStarted},
-		{name: "expired", status: consts.StatusEnabled, validUntil: past, want: AccountEffectiveStatusExpired},
-		{name: "disabled", status: 2, want: AccountEffectiveStatusDisabled},
-		{name: "valid from boundary", status: consts.StatusEnabled, validFrom: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
-		{name: "valid until boundary", status: consts.StatusEnabled, validUntil: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
+		{name: "permanent", status: consts.StatusEnabled, want: systemaccess.AccountEffectiveStatusActive},
+		{name: "not started", status: consts.StatusEnabled, validFrom: future, want: systemaccess.AccountEffectiveStatusNotStarted},
+		{name: "expired", status: consts.StatusEnabled, validUntil: past, want: systemaccess.AccountEffectiveStatusExpired},
+		{name: "disabled", status: 2, want: systemaccess.AccountEffectiveStatusDisabled},
+		{name: "valid from boundary", status: consts.StatusEnabled, validFrom: gtime.NewFromTime(now), want: systemaccess.AccountEffectiveStatusActive},
+		{name: "valid until boundary", status: consts.StatusEnabled, validUntil: gtime.NewFromTime(now), want: systemaccess.AccountEffectiveStatusActive},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := AccountEffectiveStatusAt(now, test.status, test.validFrom, test.validUntil); got != test.want {
+			if got := systemaccess.AccountEffectiveStatusAt(now, test.status, test.validFrom, test.validUntil); got != test.want {
 				t.Fatalf("got status %q, want %q", got, test.want)
 			}
 		})
@@ -139,17 +140,17 @@ func TestRoleEffectiveStatusAt(t *testing.T) {
 		validUntil *gtime.Time
 		want       string
 	}{
-		{name: "permanent", status: consts.StatusEnabled, want: AccountEffectiveStatusActive},
-		{name: "not started", status: consts.StatusEnabled, validFrom: future, want: AccountEffectiveStatusNotStarted},
-		{name: "expired", status: consts.StatusEnabled, validUntil: past, want: AccountEffectiveStatusExpired},
-		{name: "disabled", status: 2, want: AccountEffectiveStatusDisabled},
-		{name: "valid from boundary", status: consts.StatusEnabled, validFrom: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
-		{name: "valid until boundary", status: consts.StatusEnabled, validUntil: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
+		{name: "permanent", status: consts.StatusEnabled, want: systemaccess.AccountEffectiveStatusActive},
+		{name: "not started", status: consts.StatusEnabled, validFrom: future, want: systemaccess.AccountEffectiveStatusNotStarted},
+		{name: "expired", status: consts.StatusEnabled, validUntil: past, want: systemaccess.AccountEffectiveStatusExpired},
+		{name: "disabled", status: 2, want: systemaccess.AccountEffectiveStatusDisabled},
+		{name: "valid from boundary", status: consts.StatusEnabled, validFrom: gtime.NewFromTime(now), want: systemaccess.AccountEffectiveStatusActive},
+		{name: "valid until boundary", status: consts.StatusEnabled, validUntil: gtime.NewFromTime(now), want: systemaccess.AccountEffectiveStatusActive},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := RoleEffectiveStatusAt(now, test.status, test.validFrom, test.validUntil); got != test.want {
+			if got := systemaccess.RoleEffectiveStatusAt(now, test.status, test.validFrom, test.validUntil); got != test.want {
 				t.Fatalf("got status %q, want %q", got, test.want)
 			}
 		})
@@ -159,11 +160,11 @@ func TestRoleEffectiveStatusAt(t *testing.T) {
 func TestValidateAccountValidityWindow(t *testing.T) {
 	from := gtime.NewFromTime(time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
 	until := from.Add(-time.Minute)
-	if err := validateAccountValidityWindow(from, until); err == nil {
+	if err := systemaccess.ValidateAccountValidityWindow(from, until); err == nil {
 		t.Fatal("valid_until before valid_from must be rejected")
 	}
 	until = from.Add(time.Minute)
-	if err := validateAccountValidityWindow(from, until); err != nil {
+	if err := systemaccess.ValidateAccountValidityWindow(from, until); err != nil {
 		t.Fatalf("ordered account validity window must pass: %v", err)
 	}
 }
@@ -185,27 +186,27 @@ func TestCapAccountLifetimeSeconds(t *testing.T) {
 }
 
 func TestFieldPermissionProtectsSensitiveUserFields(t *testing.T) {
-	permissions := newFieldPermissionSet([]string{"system:user:email"})
-	if got := permissions.Mode("system:user", "email"); got != fieldPermissionHidden {
+	permissions := systemaccess.NewFieldPermissionSet([]string{"system:user:email"})
+	if got := permissions.Mode("system:user", "email"); got != systemaccess.FieldPermissionHidden {
 		t.Fatalf("unversioned field permission codes must be ignored, got %q", got)
 	}
-	if got := permissions.Mode("system:user", "phone"); got != fieldPermissionHidden {
+	if got := permissions.Mode("system:user", "phone"); got != systemaccess.FieldPermissionHidden {
 		t.Fatalf("unconfigured sensitive field must keep its hidden default, got %q", got)
 	}
 
-	permissions = newFieldPermissionSet([]string{"system:user.email:editable"})
-	if got := permissions.Mode("system:user", "email"); got != fieldPermissionEditable {
+	permissions = systemaccess.NewFieldPermissionSet([]string{"system:user.email:editable"})
+	if got := permissions.Mode("system:user", "email"); got != systemaccess.FieldPermissionEditable {
 		t.Fatalf("explicit editable mode must be honored, got %q", got)
 	}
 }
 
 func TestFieldPermissionUsesStrictestConfiguredMode(t *testing.T) {
-	permissions := newFieldPermissionSet([]string{
+	permissions := systemaccess.NewFieldPermissionSet([]string{
 		"member:tenant-member.points:editable",
 		"member:tenant-member.points:readonly",
 		"member:tenant-member.points:hidden",
 	})
-	if got := permissions.Mode("member:tenant-member", "points"); got != fieldPermissionHidden {
+	if got := permissions.Mode("member:tenant-member", "points"); got != systemaccess.FieldPermissionHidden {
 		t.Fatalf("hidden must win across roles, got %q", got)
 	}
 	if permissions.CanView("member:tenant-member", "points") {
@@ -215,32 +216,32 @@ func TestFieldPermissionUsesStrictestConfiguredMode(t *testing.T) {
 		t.Fatal("hidden field must not be editable")
 	}
 
-	permissions = newFieldPermissionSet([]string{"member:tenant-member.points:readonly"})
+	permissions = systemaccess.NewFieldPermissionSet([]string{"member:tenant-member.points:readonly"})
 	if !permissions.CanView("member:tenant-member", "points") || permissions.CanEdit("member:tenant-member", "points") {
 		t.Fatal("readonly field must be visible but not editable")
 	}
 
-	permissions = newFieldPermissionSet([]string{"*"})
+	permissions = systemaccess.NewFieldPermissionSet([]string{"*"})
 	if !permissions.CanEdit("system:user", "phone") {
 		t.Fatal("platform super wildcard must keep all registered fields editable")
 	}
 }
 
 func TestMergeFieldPermissionsAppliesEachRoleDefaultBeforeChoosingStrictest(t *testing.T) {
-	permissions := mergeFieldPermissionSets([][]string{
+	permissions := systemaccess.MergeFieldPermissionSets([][]string{
 		{"system:user.email:editable", "member:tenant-member.points:editable"},
 		{"member:tenant-member.points:readonly"},
 	})
-	if got := permissions.Mode("system:user", "email"); got != fieldPermissionHidden {
+	if got := permissions.Mode("system:user", "email"); got != systemaccess.FieldPermissionHidden {
 		t.Fatalf("a role without sensitive user email access must keep the merged mode hidden, got %q", got)
 	}
-	if got := permissions.Mode("member:tenant-member", "points"); got != fieldPermissionReadonly {
+	if got := permissions.Mode("member:tenant-member", "points"); got != systemaccess.FieldPermissionReadonly {
 		t.Fatalf("readonly must win over editable across roles, got %q", got)
 	}
 }
 
 func TestMergeFieldPermissionsPreservesCurrentRestrictions(t *testing.T) {
-	permissions := mergeFieldPermissionSets([][]string{
+	permissions := systemaccess.MergeFieldPermissionSets([][]string{
 		{"system:dept.leaderUserId:editable"},
 		{"system:dept.leaderUserId:hidden"},
 	})
@@ -250,32 +251,32 @@ func TestMergeFieldPermissionsPreservesCurrentRestrictions(t *testing.T) {
 }
 
 func TestFieldPermissionWildcardDetection(t *testing.T) {
-	if !HasFieldPermissionWildcard([]string{" system:user.email:readonly ", " * "}) {
+	if !systemaccess.HasFieldPermissionWildcard([]string{" system:user.email:readonly ", " * "}) {
 		t.Fatal("trimmed wildcard must be detected")
 	}
-	if HasFieldPermissionWildcard([]string{"system:user.email:editable"}) {
+	if systemaccess.HasFieldPermissionWildcard([]string{"system:user.email:editable"}) {
 		t.Fatal("ordinary field permissions must not be treated as wildcard")
 	}
 }
 
 func TestValidateFieldPermissionCodesRejectsUnknownValues(t *testing.T) {
 	valid := []string{"system:user.email:editable", "system:user.phone:readonly", "member:tenant-member.balance:hidden"}
-	if err := ValidateFieldPermissionCodes(valid); err != nil {
+	if err := systemaccess.ValidateFieldPermissionCodes(valid); err != nil {
 		t.Fatalf("registered field permission codes must pass: %v", err)
 	}
-	if err := ValidateFieldPermissionCodes([]string{"system:user.password:editable"}); err == nil {
+	if err := systemaccess.ValidateFieldPermissionCodes([]string{"system:user.password:editable"}); err == nil {
 		t.Fatal("unregistered field permission must be rejected")
 	}
-	if err := ValidateFieldPermissionCodes([]string{"system:user:email"}); err == nil {
+	if err := systemaccess.ValidateFieldPermissionCodes([]string{"system:user:email"}); err == nil {
 		t.Fatal("unversioned field permission code must be rejected")
 	}
 }
 
 func TestRequestedIDsBelongToAllowedSet(t *testing.T) {
-	if !requestedIDsAllowed([]int64{10, 10, 20}, []int64{10, 20}) {
+	if !systemaccess.RequestedIDsAllowed([]int64{10, 10, 20}, []int64{10, 20}) {
 		t.Fatal("duplicate requested IDs should be accepted when every unique ID is allowed")
 	}
-	if requestedIDsAllowed([]int64{10, 30}, []int64{10, 20}) {
+	if systemaccess.RequestedIDsAllowed([]int64{10, 30}, []int64{10, 20}) {
 		t.Fatal("an ID outside the allowed set must be rejected")
 	}
 }

@@ -19,7 +19,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/fieldpolicy"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -92,7 +92,7 @@ func serveNoticeEditGuard(t *testing.T, policy fieldpolicy.Policy) string {
 		}
 		ctx := bizctx.WithValues(r.GetCtx(), bizctx.Values{TenantID: consts.DefaultTenantId})
 		r.SetCtx(fieldpolicy.With(ctx, policy, route.Resource))
-		restored, err := systemservice.PrepareFieldParams(r.GetCtx(), route, r.GetRequestMap())
+		restored, err := systemaccess.PrepareFieldParams(r.GetCtx(), route, r.GetRequestMap())
 		if err != nil {
 			r.SetError(err)
 			return

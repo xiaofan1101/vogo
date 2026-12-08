@@ -9,7 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -38,7 +38,7 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, []string{
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{
 			"job-center:job:list", "job-center:job:edit", "job-center:job:status", "job-center:job:trigger",
 			"job-center:job:delete", "job-center:execution:list",
 		}); err != nil {

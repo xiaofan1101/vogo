@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -172,7 +172,7 @@ func TestExecutionShardAttemptsFollowExecutionDataScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemservice.DataScopeDept, []string{"job-center:execution:list"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"job-center:execution:list"}); err != nil {
 			return err
 		}
 		if _, err = shardAttemptsPage(ctx, fixture.ExecutionId, fixture.ShardIds[0], 1, 20); err == nil {

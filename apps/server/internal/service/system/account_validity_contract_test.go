@@ -16,7 +16,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	if !strings.Contains(authSource, "AccountEffectiveStatusAt(") {
 		t.Fatal("login must enforce account validity")
 	}
-	for _, snippet := range []string{"validateAccountValidityWindow", "ValidFrom", "ValidUntil", "BumpAdminSessionVersionTx", "CleanupAdminSessionCache"} {
+	for _, snippet := range []string{"ValidateAccountValidityWindow", "ValidFrom", "ValidUntil", "BumpAdminSessionVersionTx", "CleanupAdminSessionCache"} {
 		if !strings.Contains(userSource, snippet) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
@@ -47,7 +47,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 
 func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
 	roleSource := readAccountValiditySource(t, "role.go")
-	accessCodeSource := readAccountValiditySource(t, "access_code.go")
+	accessCodeSource := readAccountValiditySource(t, "access/access_code.go")
 
 	for _, snippet := range []string{"ValidateRoleValidityWindow", "ValidFrom", "ValidUntil"} {
 		if !strings.Contains(roleSource, snippet) {

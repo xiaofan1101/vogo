@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -28,7 +29,7 @@ func TestIdentityBindCannotTakeOverAccountsAboveTheOperatorPostgres(t *testing.T
 		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "attacker", Username: "attacker", Status: "active"}).Insert()); err != nil {
 			return err
 		}
-		strong, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
+		strong, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:delete")
 		if err != nil {
 			return err
 		}
@@ -36,7 +37,7 @@ func TestIdentityBindCannotTakeOverAccountsAboveTheOperatorPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
 			return err
 		}
 		if err := IdentitySource().Bind(ctx, identityID, target); err == nil || !strings.Contains(err.Error(), "超出") {
@@ -58,14 +59,14 @@ func TestIdentitySourceReenableChecksExistingMappingsPostgres(t *testing.T) {
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "重新启用回归", Status: consts.StatusDisabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)
 		if err != nil {
 			return err
 		}
 		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, ExternalGroup: "ops", RoleId: wide}).Insert(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:identity-source:manage"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:identity-source:manage"}); err != nil {
 			return err
 		}
 		if err := IdentitySource().SetStatus(ctx, sourceID, 1, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "全部数据") {

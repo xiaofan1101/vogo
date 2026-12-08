@@ -9,7 +9,7 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 func TestNormalizeExportTaskQueryUsesPerTypeWhitelist(t *testing.T) {
@@ -120,7 +120,7 @@ func TestExportTaskEnvelopeKeepsTheDataScopeSnapshot(t *testing.T) {
 			t.Fatalf("export type %q has no data scope columns", exportType)
 		}
 	}
-	scope := systemservice.DataScopeCoverage{Self: true, DeptIds: []int64{2123562312659898369, 2123562312659898371}}
+	scope := systemaccess.DataScopeCoverage{Self: true, DeptIds: []int64{2123562312659898369, 2123562312659898371}}
 	stored := gjson.New(exportTaskEnvelope{ActorUserId: 2123562312659898373, ActorSessionVersion: 1, Filters: map[string]any{}, DataScope: &scope}).MustToJson()
 	loaded := new(gjson.Json)
 	if err := loaded.UnmarshalValue(stored); err != nil {

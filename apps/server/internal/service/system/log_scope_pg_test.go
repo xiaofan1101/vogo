@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -20,7 +21,7 @@ import (
 // 只能查看本人数据的管理员，删除、清空操作日志和登录日志时也只能作用于自己数据范围内的记录。
 func TestLogDeleteAndCleanFollowDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"monitor:oper-log:delete", "monitor:login-log:delete"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"monitor:oper-log:delete", "monitor:login-log:delete"}); err != nil {
 			return err
 		}
 		actorName, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Fields("username").Value()
@@ -80,7 +81,7 @@ func TestLogDeleteAndCleanFollowDataScopePostgres(t *testing.T) {
 // 以及没对应到账号的失败尝试）；自己改名前的登录日志照常可见。后台导出任务的上下文没有用户名，也按账号 ID 过滤。
 func TestSelfScopedLoginLogsFollowTheAccountNotTheUsernamePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"monitor:login-log:list", "monitor:login-log:delete"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"monitor:login-log:list", "monitor:login-log:delete"}); err != nil {
 			return err
 		}
 		actorName, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Fields("username").Value()

@@ -24,6 +24,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -47,7 +48,7 @@ func identityPermission(ctx context.Context, code string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return inputerror.Invalid("identity.manage_forbidden")
 	}
-	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
 	if err != nil {
 		return err
 	}
@@ -148,11 +149,11 @@ func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenan
 	if err != nil || len(roles) == 0 {
 		return err
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if scope.Scope != DataScopeAll {
+	if scope.Scope != systemaccess.DataScopeAll {
 		return inputerror.Invalid("identity.mapping_requires_full_scope")
 	}
 	return ensureRolesGrantableTx(ctx, tx, tenant, roles)
@@ -165,11 +166,11 @@ func ensureMappedSourceSaveScopeTx(ctx context.Context, tx gdb.TX, mappings []mo
 	if len(mappings) == 0 || status != consts.StatusEnabled {
 		return nil
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if scope.Scope != DataScopeAll {
+	if scope.Scope != systemaccess.DataScopeAll {
 		return inputerror.Invalid("identity.enabled_mapping_requires_full_scope")
 	}
 	return nil

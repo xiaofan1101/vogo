@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -23,7 +24,7 @@ type dormantLoosenFixture struct {
 
 func setupDormantLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (dormantLoosenFixture, error) {
 	var df dormantLoosenFixture
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit", "system:role:delete"}); err != nil {
 		return df, err
 	}
 	actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -34,7 +35,7 @@ func setupDormantLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 		return df, err
 	}
 	for _, id := range []*int64{&df.wide, &df.restriction} {
-		if *id, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+		if *id, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 			return df, err
 		}
 	}
@@ -54,7 +55,7 @@ func setupDormantLoosenFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 
 // addRestriction 再建一个隐藏姓名的角色直接授给账号，untilHours 为 0 表示长期有效，否则若干小时后到期。
 func addRestriction(ctx context.Context, tx gdb.TX, userId int64, untilHours int) (int64, error) {
-	roleId, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+	roleId, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 	if err != nil {
 		return 0, err
 	}

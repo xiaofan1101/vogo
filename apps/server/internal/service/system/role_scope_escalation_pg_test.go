@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -19,11 +20,11 @@ import (
 // 只能管理本部门数据的管理员，不能通过分配角色给任何人（包括自己）超出自己范围的数据权限。
 func TestRoleAssignmentCannotExceedTheOperatorsDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 			return err
 		}
 		actorRole, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
@@ -57,15 +58,15 @@ func TestExistingGrantsOutsideTheOperatorsScopeDoNotBlockEditsPostgres(t *testin
 		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: target, DeptId: 2}).Insert(); err != nil {
 			return err
 		}
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)
 		if err != nil {
 			return err
 		}
-		narrow, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		narrow, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:user:edit", "system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:edit", "system:role:edit"}); err != nil {
 			return err
 		}
 
@@ -80,14 +81,14 @@ func TestExistingGrantsOutsideTheOperatorsScopeDoNotBlockEditsPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, DataScopeAll, nil); err != nil {
+		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeAll, nil); err != nil {
 			return fmt.Errorf("keeping a role's existing all-data scope must be allowed, got %v", err)
 		}
 		snapshot, err = loadRolePermissionSnapshotTx(ctx, tx, consts.DefaultTenantId, narrow, false)
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, DataScopeAll, nil); err == nil {
+		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeAll, nil); err == nil {
 			return fmt.Errorf("widening a role to all data must still be rejected")
 		}
 		return nil

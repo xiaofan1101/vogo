@@ -108,7 +108,7 @@ func TestMonitorClosesTenantTransactionBeforeSystemAndRedisIO(t *testing.T) {
 }
 
 func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
-	wrapper := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "field_permission_export.go"), "PrepareFieldCSVDownload")
+	wrapper := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "access/field_permission_export.go"), "PrepareFieldCSVDownload")
 	if !strings.Contains(wrapper, "PrepareCSVDownload") || !strings.Contains(wrapper, "CheckExportFieldRefs") {
 		t.Fatal("field export must preserve private staging and current authorization")
 	}
@@ -208,7 +208,7 @@ func TestCSVExportsRevalidateActorSessionForEveryBoundedPage(t *testing.T) {
 	}
 	stateCheck := sourcecheck.FunctionBody(t, authoritySource, "validateAdminCSVExportActorState")
 	if !strings.Contains(stateCheck, "SessionVersionsMatch") ||
-		!strings.Contains(stateCheck, "accountSessionUnavailableError") {
+		!strings.Contains(stateCheck, "AccountSessionUnavailableError") {
 		t.Fatal("CSV export actor validation must reject stale sessions and unavailable accounts")
 	}
 }

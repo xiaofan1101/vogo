@@ -18,7 +18,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/infra/diagnostics"
 	"vogo/internal/inputerror"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy/validation"
 	"vogo/utility"
 )
@@ -56,11 +56,11 @@ func requireAccess(ctx context.Context, targetType diagnostics.TargetType) (stri
 	if targetType != diagnostics.TargetServer && targetType != diagnostics.TargetAgent {
 		return "", inputerror.Invalid("diagnostics.target_type_invalid")
 	}
-	scope, err := systemservice.CurrentDataScope(ctx)
+	scope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return "", err
 	}
-	if scope.Scope != systemservice.DataScopeAll {
+	if scope.Scope != systemaccess.DataScopeAll {
 		return "", inputerror.New(consts.CodeNoPermission, "diagnostics.all_data_scope_required")
 	}
 	return tenantID, nil

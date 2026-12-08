@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"vogo/internal/i18n"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // 账号的字段权限按某一时刻生效的所有角色中最严格的取值合并。有期限的角色到期后退出合并，待生效的角色到点后加入，
@@ -86,7 +87,7 @@ func fieldTimelineInstants(timelines ...accountFieldTimeline) []fieldInstant {
 }
 
 // fieldsAt 返回这一时刻生效的角色合并后的字段权限；这一时刻没有任何角色时 ok 为 false。
-func (t accountFieldTimeline) fieldsAt(instant fieldInstant) (fields fieldPermissionSet, ok bool) {
+func (t accountFieldTimeline) fieldsAt(instant fieldInstant) (fields systemaccess.FieldPermissionSet, ok bool) {
 	held := make([]memberRoleFields, 0, len(t.roles))
 	for _, role := range t.roles {
 		if instant.holds(role) {
@@ -116,11 +117,11 @@ func (e fieldExcess) asError(messages fieldExcessMessages) error {
 	case e.field == "":
 		return nil
 	case e.at.now:
-		return fieldPermissionInputError(messages.now, i18n.Params{"field": e.field})
+		return systemaccess.FieldPermissionInputError(messages.now, i18n.Params{"field": e.field})
 	case e.at.justAfter:
-		return fieldPermissionInputError(messages.afterExpiry, i18n.Params{"field": e.field})
+		return systemaccess.FieldPermissionInputError(messages.afterExpiry, i18n.Params{"field": e.field})
 	default:
-		return fieldPermissionInputError(messages.afterStart, i18n.Params{"field": e.field})
+		return systemaccess.FieldPermissionInputError(messages.afterStart, i18n.Params{"field": e.field})
 	}
 }
 

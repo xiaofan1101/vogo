@@ -13,6 +13,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
@@ -22,9 +23,9 @@ import (
 
 // ensureMappedRolesExpandableTx 角色被任何身份源映射引用时，扩大它授出的内容或让它重新生效要求操作人的数据范围是全部。
 // scope 必须是改动前读到的操作人数据范围。
-func ensureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64, scope DataScopeContext) error {
+func ensureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64, scope systemaccess.DataScopeContext) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
-	if scope.Scope == DataScopeAll || len(roleIds) == 0 {
+	if scope.Scope == systemaccess.DataScopeAll || len(roleIds) == 0 {
 		return nil
 	}
 	mapped, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Where(do.AdminIdentityMapping{TenantId: tenantId}).
@@ -40,7 +41,7 @@ func ensureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, tenantId stri
 
 // EnsureMappedRolesExpandableTx 回收站恢复角色或角色的菜单、部门关联同样会扩大角色，按当前操作人的数据范围检查。
 func EnsureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, roleIds []int64) error {
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -59,7 +60,7 @@ func roleEditExpandsGrants(before *model.RolePermissionSnapshot, req *model.Role
 		return true
 	case req.MenuIds != nil && len(addedInt64s(req.MenuIds, gconv.Int64s(before.MenuIds))) > 0:
 		return true
-	case dataScopeRank(req.DataScope) > dataScopeRank(role.DataScope):
+	case systemaccess.DataScopeRank(req.DataScope) > systemaccess.DataScopeRank(role.DataScope):
 		return true
 	case req.DeptIds != nil && len(addedInt64s(req.DeptIds, gconv.Int64s(role.DeptIds))) > 0:
 		return true

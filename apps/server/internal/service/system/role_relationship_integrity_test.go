@@ -13,8 +13,8 @@ func TestRoleEditValidatesAndReplacesStrongRelationsInOneTransaction(t *testing.
 	for _, expected := range []string{
 		"tenancy.Service().WithTenantContext",
 		"EnsureTenantMenuIdsAssignableTx",
-		"ensureTenantDeptIdsAssignableTx",
-		"replaceRoleDeptIdsTx",
+		"EnsureTenantDeptIdsAssignableTx",
+		"ReplaceRoleDeptIdsTx",
 		"dao.AdminRoleMenu.Ctx(ctx).TX(tx)",
 	} {
 		if !strings.Contains(body, expected) {

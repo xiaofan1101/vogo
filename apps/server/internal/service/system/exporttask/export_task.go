@@ -29,6 +29,7 @@ import (
 	"vogo/internal/service/configcenter"
 	memberservice "vogo/internal/service/member"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
@@ -59,11 +60,11 @@ var exportTypePermission = map[string]string{
 // exportTaskEnvelope 保存在任务的 query 里。FieldRefs 与 DataScope 在文件生成后写入，
 // 分别记下文件包含的字段和生成时操作人的数据范围，下载时据此复核。
 type exportTaskEnvelope struct {
-	FieldRefs           []string                         `json:"fieldRefs,omitempty"`
-	DataScope           *systemservice.DataScopeCoverage `json:"dataScope,omitempty"`
-	ActorUserId         int64                            `json:"actorUserId"`
-	ActorSessionVersion int64                            `json:"actorSessionVersion"`
-	Filters             map[string]any                   `json:"filters"`
+	FieldRefs           []string                        `json:"fieldRefs,omitempty"`
+	DataScope           *systemaccess.DataScopeCoverage `json:"dataScope,omitempty"`
+	ActorUserId         int64                           `json:"actorUserId"`
+	ActorSessionVersion int64                           `json:"actorSessionVersion"`
+	Filters             map[string]any                  `json:"filters"`
 }
 
 type sExportTask struct{}
@@ -145,7 +146,7 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 	if input.ActorUserId <= 0 || input.ActorUserId != bizctx.UserID(ctx) || input.ActorSessionVersion <= 0 {
 		return 0, inputerror.New(consts.CodeNotLoggedIn, "export.login_expired")
 	}
-	allowed, err := systemservice.HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
 	if err != nil {
 		return 0, err
 	}
@@ -228,7 +229,7 @@ func exportTaskItem(ctx context.Context, row exportTaskRow) (model.ExportTaskIte
 
 // canAuditExports 判断当前用户能否查看全部用户的导出任务（只看记录，下载、取消、重试仍限提交人）。
 func canAuditExports(ctx context.Context) (bool, error) {
-	return systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{exportAuditPermission})
+	return systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{exportAuditPermission})
 }
 
 func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput) (*model.ExportTaskListOutput, error) {
@@ -342,7 +343,7 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 		if !ok {
 			return exportTaskInputError("export.task_type_invalid")
 		}
-		allowed, err := systemservice.HasAnyAccessCode(ctx, userID, []string{permission})
+		allowed, err := systemaccess.HasAnyAccessCode(ctx, userID, []string{permission})
 		if err != nil {
 			return err
 		}
@@ -403,8 +404,8 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 		}
 		artifactFields = envelope.FieldRefs
 		if len(artifactFields) == 0 {
-			for _, column := range systemservice.ExportFieldColumns[exportType] {
-				artifactFields = append(artifactFields, systemservice.FieldColumnRef(systemservice.ExportFieldResources[exportType], column))
+			for _, column := range systemaccess.ExportFieldColumns[exportType] {
+				artifactFields = append(artifactFields, systemaccess.FieldColumnRef(systemaccess.ExportFieldResources[exportType], column))
 			}
 		}
 		// 操作人被降权后，保留期内的旧文件可能超出现在能看的数据。
@@ -417,14 +418,14 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	if !ok {
 		return nil, exportTaskInputError("export.task_type_invalid")
 	}
-	allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
 	if err != nil {
 		return nil, err
 	}
 	if !allowed {
 		return nil, inputerror.New(consts.CodeNoPermission, "export.data_permission_revoked")
 	}
-	if err := systemservice.CheckExportFieldRefs(ctx, artifactFields); err != nil {
+	if err := systemaccess.CheckExportFieldRefs(ctx, artifactFields); err != nil {
 		return nil, err
 	}
 	stream, err := systemservice.Attachment().OpenForTenant(ctx, tenantID, attachmentID)
@@ -511,7 +512,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err = systemservice.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 		return err
 	}
-	allowed, err := systemservice.HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
+	allowed, err := systemaccess.HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
 	if err != nil {
 		return err
 	}
@@ -548,7 +549,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
-		if err := systemservice.CheckExportFieldRefs(ctx, envelope.FieldRefs); err != nil {
+		if err := systemaccess.CheckExportFieldRefs(ctx, envelope.FieldRefs); err != nil {
 			return err
 		}
 		if err := ensureExportDataScopeNotWidened(ctx, task.ExportType, dataScope); err != nil {
@@ -703,7 +704,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 	filters := envelope.Filters
 	snapshotEnd := exportSnapshotEnd(time.Now())
 	var total, written int
-	download, size, err := systemservice.PrepareFieldCSVDownload(ctx, systemservice.ExportFieldResources[exportType], func(writer *systemcsvio.CsvDownloadWriter) error {
+	download, size, err := systemaccess.PrepareFieldCSVDownload(ctx, systemaccess.ExportFieldResources[exportType], func(writer *systemcsvio.CsvDownloadWriter) error {
 		if exportType == "oper_log" {
 			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
 				return err
@@ -771,7 +772,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 
 // exportOperLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
 func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapshotEnd string, input *model.OperLogListInput) (*model.OperLogListOutput, error) {
-	ctx, err := systemservice.PrepareExportReadContext(ctx, "monitor:oper-log", input)
+	ctx, err := systemaccess.PrepareExportReadContext(ctx, "monitor:oper-log", input)
 	if err != nil {
 		return nil, err
 	}
@@ -798,7 +799,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 
 // exportLoginLogPage 与列表接口一样，先按字段权限检查筛选条件，隐藏字段不能用来筛选。
 func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapshotEnd string, input *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
-	ctx, err := systemservice.PrepareExportReadContext(ctx, "monitor:login-log", input)
+	ctx, err := systemaccess.PrepareExportReadContext(ctx, "monitor:login-log", input)
 	if err != nil {
 		return nil, err
 	}

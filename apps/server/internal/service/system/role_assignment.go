@@ -10,6 +10,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
@@ -42,7 +43,7 @@ func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds
 	for _, value := range values {
 		allowed = append(allowed, value.Int64())
 	}
-	if !requestedIDsAllowed(roleIds, allowed) {
+	if !systemaccess.RequestedIDsAllowed(roleIds, allowed) {
 		return inputerror.New(consts.CodeNoPermission, "user.roles_not_assignable")
 	}
 	return nil

@@ -25,6 +25,7 @@ import (
 	membermenu "vogo/internal/service/member/menuaccess"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -42,16 +43,16 @@ func authorizeDeletedData(ctx context.Context, key, action string) (recyclecatal
 		return recyclecatalog.DeletedDataResource{}, inputerror.Invalid("recycle.action_unsupported")
 	}
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
-		return recyclecatalog.DeletedDataResource{}, systemservice.AuthSessionExpiredError()
+		return recyclecatalog.DeletedDataResource{}, systemaccess.AuthSessionExpiredError()
 	}
 	if resource.Platform && bizctx.TenantID(ctx) != consts.DefaultTenantId {
-		return recyclecatalog.DeletedDataResource{}, systemservice.NewProtectedPlatformPermissionError()
+		return recyclecatalog.DeletedDataResource{}, systemaccess.NewProtectedPlatformPermissionError()
 	}
 	if deletedTargetGrant(ctx, key, action) {
 		return resource, nil
 	}
 	for _, required := range deletedDataRequiredCodes(key, action) {
-		allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{required})
+		allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{required})
 		if err != nil {
 			return recyclecatalog.DeletedDataResource{}, err
 		}
@@ -70,7 +71,7 @@ func deletedDataRequiredCodes(key, action string) []string {
 	return codes
 }
 
-func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemservice.DataScopeContext) *gdb.Model {
+func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, scope systemaccess.DataScopeContext) *gdb.Model {
 	query := resource.Query(ctx).TX(tx).Unscoped().As("d").WhereNotNull("d.deleted_at")
 	if !resource.NoTenant {
 		query = query.Where("d.tenant_id", bizctx.TenantID(ctx))
@@ -81,29 +82,29 @@ func deletedDataQuery(ctx context.Context, tx gdb.TX, resource recyclecatalog.De
 	if scoped, handled := applyDeletedScopeHook(ctx, tx, query, resource.Table, scope); handled {
 		return scoped
 	}
-	if scope.Scope == systemservice.DataScopeAll {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return query
 	}
 	if resource.AllScope {
 		return query.Where("1 = 0")
 	}
 	if resource.Table == "admin_dept" {
-		ids := systemservice.MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
+		ids := systemaccess.MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
 		if len(ids) == 0 {
 			return query.Where("1 = 0")
 		}
 		return query.WhereIn("d.id", ids)
 	}
 	if resource.UserColumn != "" || resource.DeptColumn != "" {
-		return systemservice.ApplyDataScopeModelCondition(query, systemservice.DataScopeColumns{
+		return systemaccess.ApplyDataScopeModelCondition(query, systemaccess.DataScopeColumns{
 			Alias: "d", UserIdColumn: resource.UserColumn, DeptIdColumn: resource.DeptColumn,
 		}, scope)
 	}
 	// Creator-based resources use a tenant-scoped subquery. Unscoped applies
 	// only to deleted records, never to the users defining the current scope.
-	creators := systemservice.ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).
+	creators := systemaccess.ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).
 		Where(do.AdminUser{TenantId: bizctx.TenantID(ctx)}),
-		systemservice.DataScopeColumns{UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Fields("id")
+		systemaccess.DataScopeColumns{UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).Fields("id")
 	return query.WhereIn("d.created_by", creators)
 }
 
@@ -121,13 +122,13 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if err != nil {
 			return err
 		}
-		policy, err := systemservice.CurrentFieldPolicy(ctx)
+		policy, err := systemaccess.CurrentFieldPolicy(ctx)
 		if err != nil {
 			return err
 		}
 		visible := []string{}
 		for _, column := range resource.Fields {
-			if policy.Visible(systemservice.FieldColumnRef(input.Resource, column)) {
+			if policy.Visible(systemaccess.FieldColumnRef(input.Resource, column)) {
 				visible = append(visible, column)
 			}
 		}
@@ -494,10 +495,10 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 				return inputerror.Invalid("recycle.role_field_permissions_invalid")
 			}
 		}
-		if err := systemservice.ValidateFieldPermissionCodes(permissions); err != nil {
+		if err := systemaccess.ValidateFieldPermissionCodes(permissions); err != nil {
 			return err
 		}
-		if systemservice.HasFieldPermissionWildcard(permissions) {
+		if systemaccess.HasFieldPermissionWildcard(permissions) {
 			return inputerror.Invalid("recycle.wildcard_field_permission_forbidden")
 		}
 		var apiPermissions []string
@@ -522,7 +523,7 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 			value := row["valid_until"].Time()
 			until = &value
 		}
-		return systemservice.ValidateRoleValidityWindow(from, until)
+		return systemaccess.ValidateRoleValidityWindow(from, until)
 	}
 	if resource.Table != "admin_dept" && resource.Table != "admin_menu" {
 		return nil
@@ -661,7 +662,7 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 		if row["is_builtin"].Bool() || systemservice.IsReservedRoleCode(row["code"].String()) {
 			return inputerror.Invalid("recycle.builtin_role")
 		}
-		if err := systemservice.EnsureRoleDataScopeAssignable(ctx, row["data_scope"].Int(), nil); err != nil {
+		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, row["data_scope"].Int(), nil); err != nil {
 			return err
 		}
 		menuIDs, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Unscoped().
@@ -674,8 +675,8 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 			return err
 		}
 	}
-	if resource.Table == "admin_menu" && bizctx.TenantID(ctx) != consts.DefaultTenantId && systemservice.IsProtectedPlatformMenuRow(row["auth_code"].String(), row["path"].String()) {
-		return systemservice.NewProtectedPlatformPermissionError()
+	if resource.Table == "admin_menu" && bizctx.TenantID(ctx) != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(row["auth_code"].String(), row["path"].String()) {
+		return systemaccess.NewProtectedPlatformPermissionError()
 	}
 	return nil
 }
@@ -726,12 +727,12 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 				}
 			}
 			if deptID := row["dept_id"].Int64(); deptID > 0 {
-				if err := systemservice.EnsureDeptScopeGrantAssignable(ctx, []int64{deptID}); err != nil {
+				if err := systemaccess.EnsureDeptScopeGrantAssignable(ctx, []int64{deptID}); err != nil {
 					return 0, err
 				}
 			}
 			if menuID := row["menu_id"].Int64(); relation.Table == "admin_role_menu" && menuID > 0 {
-				if err := systemservice.EnsureTenantMenuIdsAssignableTx(ctx, tx, bizctx.TenantID(ctx), []int64{menuID}); err != nil {
+				if err := systemaccess.EnsureTenantMenuIdsAssignableTx(ctx, tx, bizctx.TenantID(ctx), []int64{menuID}); err != nil {
 					return 0, err
 				}
 			}

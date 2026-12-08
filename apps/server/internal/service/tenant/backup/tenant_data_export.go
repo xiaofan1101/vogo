@@ -23,7 +23,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
@@ -102,13 +102,13 @@ func authorizeDataExport(ctx context.Context, code string, needAllFields bool) (
 	if err != nil {
 		return "", err
 	}
-	if err := systemservice.RequireAccessCode(ctx, code, "backup.data_export_forbidden"); err != nil {
+	if err := systemaccess.RequireAccessCode(ctx, code, "backup.data_export_forbidden"); err != nil {
 		return "", err
 	}
 	if !needAllFields {
 		return tenantId, nil
 	}
-	policy, err := systemservice.CurrentFieldPolicy(ctx)
+	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return "", err
 	}

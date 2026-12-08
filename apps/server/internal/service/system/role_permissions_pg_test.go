@@ -25,6 +25,7 @@ import (
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -34,7 +35,7 @@ func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, FieldPermissions: []string{"system:dept..leader:hidden"}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, FieldPermissions: []string{"system:dept..leader:hidden"}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
 		if Role().Edit(ctx, input) == nil {
 			return errors.New("retired grant accepted")
 		}
@@ -62,7 +63,7 @@ func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		input := &model.RoleEditInput{Id: f.Role, Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		input := &model.RoleEditInput{Id: f.Role, Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
 		if err := Role().Edit(ctx, input); err != nil {
 			return err
 		}
@@ -102,7 +103,7 @@ func TestRolePermissionSaveHandsTheChangeToTheRequestLogPostgres(t *testing.T) {
 			return err
 		}
 		granted := []string{"system:user.realName:readonly"}
-		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: granted, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		input := &model.RoleEditInput{Id: f.Role, Name: workspace.Snapshot.Role.Name, Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: granted, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
 		outsideRequest := bizctx.WithValues(context.Background(), bizctx.Current(ctx))
 		if err := Role().Edit(outsideRequest, input); gerror.Code(err).Message() != "access.audit_unavailable" {
 			return fmt.Errorf("saving outside an audited request = %v, want access.audit_unavailable", err)
@@ -131,7 +132,7 @@ func TestFieldWritePreservesOmittedAndRejectsTamperedPostgres(t *testing.T) {
 		policy := fieldpolicy.New([]string{"system:user.realName:readonly"})
 		restricted := fieldpolicy.With(ctx, policy, "system:user")
 		route := fieldpolicy.Catalog.Routes["POST /admin/user/edit"]
-		restored, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "username": f.Username})
+		restored, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "username": f.Username})
 		if err != nil {
 			return err
 		}
@@ -183,10 +184,10 @@ func TestFieldWritePreservesOmittedAndRejectsTamperedPostgres(t *testing.T) {
 			return errors.New("HTTP DTO binding did not preserve omitted field")
 		}
 
-		if _, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "realName": "forged"}); err == nil {
+		if _, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "realName": "forged"}); err == nil {
 			return errors.New("read-only change accepted")
 		}
-		if _, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "realName": "删除回归用户"}); err != nil {
+		if _, err := systemaccess.PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(f.User), "realName": "删除回归用户"}); err != nil {
 			return err
 		}
 		return nil
@@ -196,19 +197,19 @@ func TestFieldWritePreservesOmittedAndRejectsTamperedPostgres(t *testing.T) {
 func TestFieldExportRevocationAndAliasSourcesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
-		if err := CheckExportFieldRefs(ctx, []string{"system:user.email"}); err == nil {
+		if err := systemaccess.CheckExportFieldRefs(ctx, []string{"system:user.email"}); err == nil {
 			return errors.New("hidden email export allowed")
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId}).WhereIn("id", []int64{f.Role, f.OldRole}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.email:readonly"})}).Update(); err != nil {
 			return err
 		}
-		if err := CheckExportFieldRefs(ctx, []string{"system:user.email"}); err != nil {
+		if err := systemaccess.CheckExportFieldRefs(ctx, []string{"system:user.email"}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: f.Role, TenantId: consts.DefaultTenantId}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.email:hidden"})}).Update(); err != nil {
 			return err
 		}
-		if err := CheckExportFieldRefs(ctx, []string{"system:user.email"}); err == nil {
+		if err := systemaccess.CheckExportFieldRefs(ctx, []string{"system:user.email"}); err == nil {
 			return errors.New("old export still downloadable after revoke")
 		}
 		return nil

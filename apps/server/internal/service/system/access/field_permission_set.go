@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"strings"
@@ -6,9 +6,9 @@ import (
 	"vogo/internal/fieldpolicy"
 )
 
-type fieldPermissionSet map[string]struct{}
+type FieldPermissionSet map[string]struct{}
 
-func (s fieldPermissionSet) Allows(code string) bool {
+func (s FieldPermissionSet) Allows(code string) bool {
 	if _, ok := s["*"]; ok {
 		return true
 	}
@@ -16,32 +16,32 @@ func (s fieldPermissionSet) Allows(code string) bool {
 	return ok
 }
 
-func (s fieldPermissionSet) CanEdit(resource, field string) bool {
+func (s FieldPermissionSet) CanEdit(resource, field string) bool {
 	return s.policyFor(resource, field).CanEdit(resource, field)
 }
 
-func (s fieldPermissionSet) CanView(resource, field string) bool {
+func (s FieldPermissionSet) CanView(resource, field string) bool {
 	return s.policyFor(resource, field).CanView(resource, field)
 }
 
-func (s fieldPermissionSet) Mode(resource, field string) string {
+func (s FieldPermissionSet) Mode(resource, field string) string {
 	if _, ok := s["*"]; ok {
-		return fieldPermissionEditable
+		return FieldPermissionEditable
 	}
 	base := resource + "." + field
-	if _, ok := s[base+":"+fieldPermissionHidden]; ok {
-		return fieldPermissionHidden
+	if _, ok := s[base+":"+FieldPermissionHidden]; ok {
+		return FieldPermissionHidden
 	}
-	if _, ok := s[base+":"+fieldPermissionReadonly]; ok {
-		return fieldPermissionReadonly
+	if _, ok := s[base+":"+FieldPermissionReadonly]; ok {
+		return FieldPermissionReadonly
 	}
-	if _, ok := s[base+":"+fieldPermissionEditable]; ok {
-		return fieldPermissionEditable
+	if _, ok := s[base+":"+FieldPermissionEditable]; ok {
+		return FieldPermissionEditable
 	}
-	return defaultFieldPermissionMode(resource, field)
+	return DefaultFieldPermissionMode(resource, field)
 }
 
-func (s fieldPermissionSet) policy() fieldpolicy.Policy {
+func (s FieldPermissionSet) policy() fieldpolicy.Policy {
 	p := fieldpolicy.Policy{}
 	for code := range s {
 		if code == "*" {
@@ -62,7 +62,7 @@ func (s fieldPermissionSet) policy() fieldpolicy.Policy {
 }
 
 // Row serialization must not rebuild the entire catalog for every cell.
-func (s fieldPermissionSet) policyFor(resource, field string) fieldpolicy.Policy {
+func (s FieldPermissionSet) policyFor(resource, field string) fieldpolicy.Policy {
 	if s.Allows("*") {
 		return fieldpolicy.Policy{"*": "editable"}
 	}
@@ -87,7 +87,7 @@ func (s fieldPermissionSet) policyFor(resource, field string) fieldpolicy.Policy
 	return p
 }
 
-func newFieldPermissionSet(values []string) fieldPermissionSet {
+func NewFieldPermissionSet(values []string) FieldPermissionSet {
 	trimmed := make([]string, 0, len(values))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
@@ -95,14 +95,14 @@ func newFieldPermissionSet(values []string) fieldPermissionSet {
 			trimmed = append(trimmed, value)
 		}
 	}
-	set := make(fieldPermissionSet, len(trimmed))
+	set := make(FieldPermissionSet, len(trimmed))
 	for _, value := range trimmed {
 		set[value] = struct{}{}
 	}
 	return set
 }
 
-func requestedIDsAllowed(requested, allowed []int64) bool {
+func RequestedIDsAllowed(requested, allowed []int64) bool {
 	allowedSet := make(map[int64]struct{}, len(allowed))
 	for _, id := range allowed {
 		allowedSet[id] = struct{}{}

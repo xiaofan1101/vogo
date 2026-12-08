@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -51,7 +52,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: target, RoleId: adminRole}).Insert(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{
 			"system:user:list", "system:user:edit", "system:user:resetPwd", "system:user:status", "system:user:delete",
 			"system:role:edit", "monitor:online:kick",
 		}); err != nil {
@@ -98,14 +99,14 @@ func TestRoleGrantCannotExceedTheOperatorsMenuPermissionsPostgres(t *testing.T) 
 			return err
 		}
 		target := ids[0]
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list", "system:user:edit", "system:role:edit"}); err != nil {
 			return err
 		}
-		within, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list")
+		within, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:list")
 		if err != nil {
 			return err
 		}
-		beyond, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:list", "system:role:delete")
+		beyond, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:list", "system:role:delete")
 		if err != nil {
 			return err
 		}
@@ -130,7 +131,7 @@ func TestRoleGrantCannotExceedTheOperatorsMenuPermissionsPostgres(t *testing.T) 
 // 在线用户踢出与账号管理一样受数据范围约束，且目标账号必须存在。
 func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"monitor:online:kick"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"monitor:online:kick"}); err != nil {
 			return err
 		}
 		if err := Online().Kick(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无数据权限") {
@@ -146,11 +147,11 @@ func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.
 // 身份源映射的角色会在登录时授予账号：新增映射按授予角色的规则检查，已有映射不重复校验。
 func TestIdentityMappingRolesFollowTheGrantCeilingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		wide, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeAll)
+		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeSelf, []string{"system:identity-source:mapping"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:identity-source:mapping"}); err != nil {
 			return err
 		}
 		sourceID := utility.GenID()
@@ -192,7 +193,7 @@ func TestAccountExtraDepartmentsMustStayWithinTheOperatorsScopePostgres(t *testi
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: child}).Update(); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDeptAndChildren, []string{"system:user:resetPwd", "system:user:lock"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:user:resetPwd", "system:user:lock"}); err != nil {
 			return err
 		}
 		if err := User().ResetPassword(ctx, []int64{f.User}, "Within-Scope-8261!"); err != nil {

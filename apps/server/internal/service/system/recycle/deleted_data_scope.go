@@ -7,27 +7,27 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/bizctx"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/utility/batchids"
 )
 
-func currentDeletedDataScopeTx(ctx context.Context, tx gdb.TX) (systemservice.DataScopeContext, error) {
+func currentDeletedDataScopeTx(ctx context.Context, tx gdb.TX) (systemaccess.DataScopeContext, error) {
 	if grant, ok := ctx.Value(deletedTargetKey{}).(deletedTargetAuthorization); ok && deletedTargetGrant(ctx, grant.resource, grant.action) {
-		return systemservice.DataScopeContext{Scope: systemservice.DataScopeAll, UserId: grant.actor}, nil
+		return systemaccess.DataScopeContext{Scope: systemaccess.DataScopeAll, UserId: grant.actor}, nil
 	}
-	scope, err := systemservice.CurrentDataScopeTx(ctx, tx)
-	if err != nil || scope.Scope == systemservice.DataScopeAll {
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+	if err != nil || scope.Scope == systemaccess.DataScopeAll {
 		return scope, err
 	}
-	roles, err := systemservice.RoleIdsForUserTx(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx))
+	roles, err := systemaccess.RoleIdsForUserTx(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx))
 	if err != nil {
 		return scope, err
 	}
-	roots, err := systemservice.ExtraDeptScopeIds(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx), roles)
+	roots, err := systemaccess.ExtraDeptScopeIds(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx), roles)
 	if err != nil {
 		return scope, err
 	}
-	if scope.Scope == systemservice.DataScopeDeptAndChildren && scope.DeptId > 0 {
+	if scope.Scope == systemaccess.DataScopeDeptAndChildren && scope.DeptId > 0 {
 		roots = append(roots, scope.DeptId)
 	}
 	roots = batchids.UniqueInt64s(roots)
@@ -41,7 +41,7 @@ func currentDeletedDataScopeTx(ctx context.Context, tx gdb.TX) (systemservice.Da
 		SELECT id FROM admin_dept WHERE tenant_id=? AND deleted_at IS NULL AND id IN (%s)
 		UNION
 		SELECT child.id FROM admin_dept child JOIN visible parent ON child.pid=parent.id WHERE child.tenant_id=?
-	) SELECT id FROM visible`, systemservice.BuildQuestionPlaceholders(len(roots)))
+	) SELECT id FROM visible`, systemaccess.BuildQuestionPlaceholders(len(roots)))
 	args := []any{bizctx.TenantID(ctx)}
 	for _, id := range roots {
 		args = append(args, id)

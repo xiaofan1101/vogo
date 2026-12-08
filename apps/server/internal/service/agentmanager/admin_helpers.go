@@ -20,7 +20,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -119,7 +119,7 @@ func requireAllDataScope(ctx context.Context) error {
 			Where("ur.tenant_id", tenantID).
 			Where("r.tenant_id", tenantID).
 			Where("r.status", 1).
-			Where("r.data_scope", systemservice.DataScopeAll).
+			Where("r.data_scope", systemaccess.DataScopeAll).
 			Where("r.deleted_at IS NULL").
 			Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
 			Where("(r.valid_until IS NULL OR r.valid_until >= NOW())").

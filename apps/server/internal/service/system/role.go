@@ -24,6 +24,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -79,14 +80,14 @@ func validateRoleUpdate(current roleProtectionState, code string, dataScope, sta
 		return inputerror.New(consts.CodeNoPermission, "role.builtin_must_stay_enabled")
 	}
 	// 租户里没有平台超级管理员兜底，租户管理员角色缩小数据范围后就没人能再放宽。
-	if current.IsBuiltin && current.Code == consts.RoleCodeTenantAdmin && dataScope != DataScopeAll {
+	if current.IsBuiltin && current.Code == consts.RoleCodeTenantAdmin && dataScope != systemaccess.DataScopeAll {
 		return inputerror.New(consts.CodeNoPermission, "role.tenant_admin_all_data")
 	}
 	if current.Code == consts.RoleCodePlatformSuperAdmin {
 		if current.TenantId != consts.DefaultTenantId {
 			return inputerror.New(consts.CodeNoPermission, "role.super_admin_default_tenant")
 		}
-		if dataScope != DataScopeAll || status != consts.StatusEnabled || validFrom != nil || validUntil != nil {
+		if dataScope != systemaccess.DataScopeAll || status != consts.StatusEnabled || validFrom != nil || validUntil != nil {
 			return inputerror.New(consts.CodeNoPermission, "role.super_admin_all_data")
 		}
 	}
@@ -167,7 +168,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 		result = []model.RoleItem{}
 	}
 	for i := range result {
-		deptIds, err := loadRoleDeptIds(ctx, tenantId, result[i].Id)
+		deptIds, err := systemaccess.LoadRoleDeptIds(ctx, tenantId, result[i].Id)
 		if err != nil {
 			return nil, err
 		}
@@ -201,16 +202,16 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		value := req.ValidUntil.Time
 		validUntil = &value
 	}
-	if err := ValidateRoleValidityWindow(validFrom, validUntil); err != nil {
+	if err := systemaccess.ValidateRoleValidityWindow(validFrom, validUntil); err != nil {
 		return err
 	}
 	if err := validateOpenAPIPermissions(req.APIPermissions); err != nil {
 		return err
 	}
-	if err := ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
+	if err := systemaccess.ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
 		return err
 	}
-	if err := ensureRoleDeptIdsWithinLimit(req.DeptIds); err != nil {
+	if err := systemaccess.EnsureRoleDeptIdsWithinLimit(req.DeptIds); err != nil {
 		return err
 	}
 
@@ -218,8 +219,8 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		if err := validateRoleCreate(req.Code); err != nil {
 			return err
 		}
-		if HasFieldPermissionWildcard(req.FieldPermissions) {
-			return fieldPermissionInputError("role.wildcard_field_super_admin_only")
+		if systemaccess.HasFieldPermissionWildcard(req.FieldPermissions) {
+			return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
 		}
 	}
 
@@ -244,7 +245,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 		// 先用一条查询确认部门都属于本租户，再按操作人范围展开下级检查。
 		if req.DeptIds != nil {
-			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
+			if err := systemaccess.EnsureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
 				return err
 			}
 		}
@@ -304,13 +305,13 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 		}
 		if req.MenuIds != nil {
-			if err := EnsureTenantMenuIdsAssignableTx(ctx, tx, tenantId, req.MenuIds); err != nil {
+			if err := systemaccess.EnsureTenantMenuIdsAssignableTx(ctx, tx, tenantId, req.MenuIds); err != nil {
 				return err
 			}
 		}
 
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这个角色的成员。
-		actorScope, err := CurrentDataScopeTx(ctx, tx)
+		actorScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -348,24 +349,24 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 			if current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin {
-				ids, err := RoleIdsForUserTx(ctx, tx, tenantId, userId)
+				ids, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, userId)
 				if err != nil {
 					return err
 				}
-				codes, err := roleCodesForIdsTx(ctx, tx, tenantId, ids)
+				codes, err := systemaccess.RoleCodesForIdsTx(ctx, tx, tenantId, ids)
 				if err != nil {
 					return err
 				}
-				if !hasPlatformSuperRoleCode(tenantId, codes) {
-					return fieldPermissionInputError("role.super_admin_configure_only")
+				if !systemaccess.HasPlatformSuperRoleCode(tenantId, codes) {
+					return systemaccess.FieldPermissionInputError("role.super_admin_configure_only")
 				}
 			}
 			if err = validateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
 				return err
 			}
-			if HasFieldPermissionWildcard(req.FieldPermissions) &&
+			if systemaccess.HasFieldPermissionWildcard(req.FieldPermissions) &&
 				!(current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin) {
-				return fieldPermissionInputError("role.wildcard_field_super_admin_only")
+				return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
 			}
 			// 任何改动都可能是先剥权再接管的第一步：改动前的角色和成员都要在操作人范围内。
 			if err = ensureRoleManageableTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
@@ -439,7 +440,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 		}
 		if req.DeptIds != nil {
-			if err := replaceRoleDeptIdsTx(ctx, tx, tenantId, roleId, req.DeptIds, userId); err != nil {
+			if err := systemaccess.ReplaceRoleDeptIdsTx(ctx, tx, tenantId, roleId, req.DeptIds, userId); err != nil {
 				return err
 			}
 		}
@@ -480,7 +481,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再删除：删掉前一个角色可能改变操作人自己的权限。
-		actorScope, err := CurrentDataScopeTx(ctx, tx)
+		actorScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -546,7 +547,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再修改：改掉前一个角色可能改变操作人自己的权限。
-		actorScope, err := CurrentDataScopeTx(ctx, tx)
+		actorScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -557,16 +558,16 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return err
 			}
 			if current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin {
-				ids, err := RoleIdsForUserTx(ctx, tx, tenantId, userId)
+				ids, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, userId)
 				if err != nil {
 					return err
 				}
-				codes, err := roleCodesForIdsTx(ctx, tx, tenantId, ids)
+				codes, err := systemaccess.RoleCodesForIdsTx(ctx, tx, tenantId, ids)
 				if err != nil {
 					return err
 				}
-				if !hasPlatformSuperRoleCode(tenantId, codes) {
-					return fieldPermissionInputError("role.super_admin_configure_only")
+				if !systemaccess.HasPlatformSuperRoleCode(tenantId, codes) {
+					return systemaccess.FieldPermissionInputError("role.super_admin_configure_only")
 				}
 			}
 			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{id}); err != nil {

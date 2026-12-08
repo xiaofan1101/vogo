@@ -18,7 +18,7 @@ import (
 	"vogo/internal/env/buildinfo"
 	"vogo/internal/i18n"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 )
@@ -215,15 +215,15 @@ func buildRedisInfo(ctx context.Context) model.RedisInfo {
 // 只能看本人或本部门数据的角色，看不到范围外用户的用户名和访问路径。
 func buildSlowRequestInfoTx(ctx context.Context, tx gdb.TX, tenantId string, threshold int) (model.SlowRequestInfo, bool) {
 	info := model.SlowRequestInfo{ThresholdMs: threshold, Items: []model.SlowRequestItem{}}
-	dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		info.Message = i18n.T(ctx, "monitor.slow_request_stats_unavailable", nil)
 		return info, false
 	}
 	query := func() *gdb.Model {
-		return systemservice.ApplyDataScopeModelCondition(
+		return systemaccess.ApplyDataScopeModelCondition(
 			dao.SysLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId).Where("l.duration >= ?", threshold),
-			systemservice.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
+			systemaccess.DataScopeColumns{Alias: "l", UserIdColumn: "user_id"}, dataScope)
 	}
 	count, err := query().Count()
 	if err != nil {

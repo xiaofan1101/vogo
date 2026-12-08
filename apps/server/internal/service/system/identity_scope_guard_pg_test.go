@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -69,11 +70,11 @@ func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		narrow, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		narrow, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:identity-source:manage", "system:identity-source:mapping"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:identity-source:manage", "system:identity-source:mapping"}); err != nil {
 			return err
 		}
 		if err := ensureRolesGrantableTx(ctx, tx, tenant, []int64{narrow}); err != nil {
@@ -114,7 +115,7 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 func TestIdentityRevokeRequiresAManageableAccountPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		strong, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
+		strong, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:delete")
 		if err != nil {
 			return err
 		}
@@ -129,7 +130,7 @@ func TestIdentityRevokeRequiresAManageableAccountPostgres(t *testing.T) {
 		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identityID, TenantId: tenant, SourceId: sourceID, ExternalId: "victim", Username: "victim", UserId: target, Status: "active"}).Insert()); err != nil {
 			return err
 		}
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:bind"}); err != nil {
 			return err
 		}
 		if err := IdentitySource().Revoke(ctx, identityID); err == nil || !strings.Contains(err.Error(), "超出") {
@@ -181,7 +182,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
 		inside, outside := utility.GenID(), utility.GenID()
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:identity-source:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
 		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)
@@ -293,7 +294,7 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:identity-source:list"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
 		actorRole, err := bizfixture.ActorRoleID(ctx, tx, f)

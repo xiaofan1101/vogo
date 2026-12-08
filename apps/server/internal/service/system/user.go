@@ -25,6 +25,7 @@ import (
 	"vogo/internal/security/identityaccess"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
@@ -45,7 +46,7 @@ func User() *sUser {
 
 // 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
 func init() {
-	fieldpolicy.RegisterRecordAccess("system:user", fieldpolicy.Int64RecordAccess(checkUserDataScopeAccessTx))
+	fieldpolicy.RegisterRecordAccess("system:user", fieldpolicy.Int64RecordAccess(systemaccess.CheckUserDataScopeAccessTx))
 }
 
 // GetCurrentProfile 返回个人中心显示的当前账号资料，含所属部门、岗位、角色和登录时间。
@@ -165,10 +166,10 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		return nil, err
 	}
 	if user.Id == 0 {
-		return nil, AuthSessionExpiredError()
+		return nil, systemaccess.AuthSessionExpiredError()
 	}
 
-	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
+	roleIds, err := systemaccess.RoleIdsForUser(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -225,16 +226,16 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	if err != nil {
 		return nil, err
 	}
-	dataScope, err := CurrentDataScope(ctx)
+	dataScope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	ctx, policyErr := PrepareExportReadContext(ctx, "system:user", req)
+	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "system:user", req)
 	if policyErr != nil {
 		return nil, policyErr
 	}
-	fieldPermissions, err := CurrentFieldPermissions(ctx)
+	fieldPermissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +283,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		if req.LockedState == "unlocked" {
 			model = model.Where("(u.locked_until IS NULL OR u.locked_until <= ?)", searchNow)
 		}
-		return ApplyDataScopeModelCondition(model, DataScopeColumns{
+		return systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{
 			Alias:        "u",
 			UserIdColumn: "id",
 			DeptIdColumn: "dept_id",
@@ -326,7 +327,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	superRoleId, err := platformSuperAdminRoleId(ctx, tenantId, false)
+	superRoleId, err := systemaccess.PlatformSuperAdminRoleId(ctx, tenantId, false)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +361,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		isPlatformSuperAdmin := batchids.Contains(roleIds, superRoleId)
 		isPermanentPlatformSuperAdmin := isPlatformSuperAdmin &&
 			isPermanentPlatformSuperAdminAccount(item.Status, item.ValidFrom, item.ValidUntil)
-		deptScopeIds, err := loadUserDeptScopeIds(ctx, tenantId, item.Id)
+		deptScopeIds, err := systemaccess.LoadUserDeptScopeIds(ctx, tenantId, item.Id)
 		if err != nil {
 			return nil, err
 		}
@@ -480,8 +481,8 @@ func formatOptionalGTime(value *gtime.Time) string {
 }
 
 func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
-	return PrepareFieldCSVDownload(ctx, "system:user", func(writer *systemcsvio.CsvDownloadWriter) error {
-		if err := writer.Write(ExportFieldColumns["user"]); err != nil {
+	return systemaccess.PrepareFieldCSVDownload(ctx, "system:user", func(writer *systemcsvio.CsvDownloadWriter) error {
+		if err := writer.Write(systemaccess.ExportFieldColumns["user"]); err != nil {
 			return err
 		}
 		names, err := loadUserExportNames(ctx, bizctx.TenantIDOrDefault(ctx))
@@ -553,7 +554,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if err := ValidateAccountRemark(req.Remark); err != nil {
 		return err
 	}
-	fieldPermissions, err := CurrentFieldPermissions(ctx)
+	fieldPermissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
@@ -568,7 +569,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			{field: "validFrom", changed: req.ValidFrom != nil},
 			{field: "validUntil", changed: req.ValidUntil != nil},
 		} {
-			if err := EnsureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
+			if err := systemaccess.EnsureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
 				return err
 			}
 		}
@@ -576,7 +577,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if err := phonevalidation.ValidateOptionalPhone(req.Phone); err != nil {
 		return err
 	}
-	if err := validateAccountValidityWindow(req.ValidFrom, req.ValidUntil); err != nil {
+	if err := systemaccess.ValidateAccountValidityWindow(req.ValidFrom, req.ValidUntil); err != nil {
 		return err
 	}
 	if req.Id == 0 && req.Password == "" {
@@ -618,7 +619,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 		}
-		if err := ValidateFieldServiceInput(ctx, "system:user", req); err != nil {
+		if err := systemaccess.ValidateFieldServiceInput(ctx, "system:user", req); err != nil {
 			return err
 		}
 
@@ -628,7 +629,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 		} else if req.DeptId > 0 {
-			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
+			if err := systemaccess.EnsureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
 				return err
 			}
 		}
@@ -657,7 +658,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 		}
 		if req.DeptScopeIds != nil {
-			if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
+			if err := systemaccess.EnsureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
 				return err
 			}
 			if err := ensureUserDeptScopeChangeAssignableTx(ctx, tx, tenantId, req.Id, req.DeptScopeIds); err != nil {
@@ -682,10 +683,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 
 		if req.Id > 0 {
 			// 有效期没到或已过也会让账号失效，与停用同样处理。
-			if req.Id == userId && !activeAt(time.Now(), req.Status, req.ValidFrom, req.ValidUntil) {
+			if req.Id == userId && !systemaccess.ActiveAt(time.Now(), req.Status, req.ValidFrom, req.ValidUntil) {
 				return inputerror.Invalid("user.disable_self")
 			}
-			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
+			if err := systemaccess.CheckUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
 			if err := ensureAccountWithinActorScopeTx(ctx, tx, tenantId, req.Id); err != nil {
@@ -736,7 +737,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				{field: "validFrom", changed: !sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom)},
 				{field: "validUntil", changed: !sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)},
 			} {
-				if err := EnsureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
+				if err := systemaccess.EnsureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
 					return err
 				}
 			}
@@ -988,7 +989,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if id == userId {
 				return inputerror.Invalid("user.delete_self")
 			}
-			if err := checkUserDataScopeAccess(ctx, id); err != nil {
+			if err := systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
 			// 先锁用户行再检查是否担任负责人，与同时设置负责人的事务互斥。
@@ -1075,7 +1076,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if id == userId && status != consts.StatusEnabled {
 				return inputerror.Invalid("user.disable_self")
 			}
-			if err = checkUserDataScopeAccess(ctx, id); err != nil {
+			if err = systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
 			state, loadErr := loadUserProtectionState(ctx, tenantId, id, true)
@@ -1200,7 +1201,7 @@ func ensurePasswordResettableTx(ctx context.Context, tx gdb.TX, tenantId string,
 	if err := ensureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
 		return err
 	}
-	if err := checkUserDataScopeAccess(ctx, id); err != nil {
+	if err := systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
 	_, err := ensureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id)
@@ -1221,16 +1222,16 @@ func ensureAccountDeptAssignableTx(ctx context.Context, tx gdb.TX, tenantId stri
 		return inputerror.Invalid("user.account_dept_invalid")
 	}
 	if deptId == unassignedDeptId {
-		scope, err := CurrentDataScopeTx(ctx, tx)
-		if err != nil || scope.Scope == DataScopeAll {
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
+		if err != nil || scope.Scope == systemaccess.DataScopeAll {
 			return err
 		}
 		return inputerror.New(consts.CodeNoPermission, "user.dept_outside_scope")
 	}
-	if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{deptId}); err != nil {
+	if err := systemaccess.EnsureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{deptId}); err != nil {
 		return err
 	}
-	return EnsureDeptScopeGrantAssignable(ctx, []int64{deptId})
+	return systemaccess.EnsureDeptScopeGrantAssignable(ctx, []int64{deptId})
 }
 
 // SetDept 批量调整账号部门，校验与逐个编辑部门一致，并同步本地人员的主部门。
@@ -1265,7 +1266,7 @@ func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
 }
 
 func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId int64) error {
-	if err := checkUserDataScopeAccess(ctx, id); err != nil {
+	if err := systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
 	current, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: id, TenantId: tenantId}).Fields("dept_id").LockUpdate().One()
@@ -1319,7 +1320,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 	if !adminUserLockedAt(time.Now(), current.LockedUntil) || !lockedUntil.Time.Before(current.LockedUntil.Time) {
 		return nil
 	}
-	allowed, err := HasAnyAccessCode(ctx, actorId, []string{"system:user:unlock"})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, actorId, []string{"system:user:unlock"})
 	if err != nil {
 		return err
 	}
@@ -1344,7 +1345,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 		if err != nil {
 			return err
 		}
-		if err := checkUserDataScopeAccessTx(ctx, tx, id); err != nil {
+		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
 		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
@@ -1390,7 +1391,7 @@ func (s *sUser) Unlock(ctx context.Context, id int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkUserDataScopeAccessTx(ctx, tx, id); err != nil {
+		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
 		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)

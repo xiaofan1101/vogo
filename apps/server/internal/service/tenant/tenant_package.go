@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
@@ -139,7 +139,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 	}
 	userId := bizctx.UserID(ctx)
 
-	if err := systemservice.EnsurePackageMenuIdsAssignable(ctx, req.MenuIds); err != nil {
+	if err := systemaccess.EnsurePackageMenuIdsAssignable(ctx, req.MenuIds); err != nil {
 		return err
 	}
 

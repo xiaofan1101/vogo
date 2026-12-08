@@ -17,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -192,7 +193,7 @@ func TestGeneratedFilesArePurgedNotLeftInTheRecycleBinPostgres(t *testing.T) {
 // 重命名已删除或不存在的文件时提示文件不存在，不能假装成功。
 func TestRenamingAMissingFileIsReportedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:attachment:rename"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:attachment:rename"}); err != nil {
 			return err
 		}
 		if err := Attachment().Rename(ctx, utility.GenID(), "report"); err == nil || !strings.Contains(err.Error(), "不存在") {

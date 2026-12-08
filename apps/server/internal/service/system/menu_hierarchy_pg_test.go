@@ -13,6 +13,7 @@ import (
 	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -40,7 +41,7 @@ func TestButtonsCannotHaveChildMenusPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page, Name: buttonName, Title: "按钮", Type: menuTypeButton, AuthCode: fmt.Sprintf("hier:test:%d", suffix), Status: 1}); err != nil {
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page, Name: buttonName, Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("hier:test:%d", suffix), Status: 1}); err != nil {
 			return err
 		}
 		button, err := menuId(buttonName)
@@ -52,7 +53,7 @@ func TestButtonsCannotHaveChildMenusPostgres(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "按钮下") {
 			return fmt.Errorf("a menu under a button must be rejected, got %v", err)
 		}
-		err = Menu().Edit(ctx, &model.MenuEditInput{Id: dir, Name: dirName, Title: "目录改按钮", Type: menuTypeButton, AuthCode: fmt.Sprintf("hier:dir:%d", suffix), Status: 1})
+		err = Menu().Edit(ctx, &model.MenuEditInput{Id: dir, Name: dirName, Title: "目录改按钮", Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("hier:dir:%d", suffix), Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "下级") {
 			return fmt.Errorf("a menu with children must not become a button, got %v", err)
 		}
@@ -122,7 +123,7 @@ func TestMovedMenusKeepTheirRolesParentsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		role, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		role, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}

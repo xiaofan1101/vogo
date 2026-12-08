@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -195,7 +196,7 @@ var roleReadActions = map[string]bool{
 }
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {
-	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: localizeFieldResources(ctx, FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
+	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: systemaccess.LocalizeFieldResources(ctx, systemaccess.FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
 	apis, apiErr := managedRoleAPIsTx(ctx, tx, tenantID)
 	if apiErr != nil {
 		return nil, apiErr
@@ -215,7 +216,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		if !unrestricted && !owned[row.Id] {
 			allowed, reason = false, "notOwned"
 		}
-		if tenantID != consts.DefaultTenantId && IsProtectedPlatformMenuRow(row.AuthCode, row.Path) {
+		if tenantID != consts.DefaultTenantId && systemaccess.IsProtectedPlatformMenuRow(row.AuthCode, row.Path) {
 			allowed, reason = false, "platformOnly"
 		}
 		if row.Status != 1 {
@@ -253,11 +254,11 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		}
 		output.APIs = apis
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	output.CanGrantAllData = scope.Scope == DataScopeAll
+	output.CanGrantAllData = scope.Scope == systemaccess.DataScopeAll
 	var depts []struct {
 		Id, Pid int64
 		Name    string
@@ -270,13 +271,13 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		parents[dept.Id] = dept.Pid
 	}
 	// 能否授出要看整棵下级树，所以用全部部门计算；返回时与部门列表一样只给受限操作人范围内的部门。
-	assignable := deptTreesInScope(scope, parents)
+	assignable := systemaccess.DeptTreesInScope(scope, parents)
 	visible := map[int64]bool{}
 	for _, id := range scopedVisibleDeptIds(scope) {
 		visible[id] = true
 	}
 	for _, dept := range depts {
-		if scope.Scope != DataScopeAll && !visible[dept.Id] {
+		if scope.Scope != systemaccess.DataScopeAll && !visible[dept.Id] {
 			continue
 		}
 		output.Departments = append(output.Departments, model.RolePermissionDept{Id: strconv.FormatInt(dept.Id, 10), Pid: strconv.FormatInt(dept.Pid, 10), Name: dept.Name, Assignable: assignable[dept.Id]})
@@ -296,7 +297,7 @@ func (s *sRole) PermissionWorkspace(ctx context.Context, id int64) (*model.RoleP
 			return err
 		}
 		if id == 0 {
-			output.Snapshot = model.RolePermissionSnapshot{Role: model.RoleItem{Status: 1, DataScope: DataScopeSelf, DeptIds: []string{}, FieldPermissions: []string{}, APIPermissions: []string{}}, MenuIds: []string{}}
+			output.Snapshot = model.RolePermissionSnapshot{Role: model.RoleItem{Status: 1, DataScope: systemaccess.DataScopeSelf, DeptIds: []string{}, FieldPermissions: []string{}, APIPermissions: []string{}}, MenuIds: []string{}}
 			return nil
 		}
 		snapshot, err := loadRolePermissionSnapshotTx(ctx, tx, bizctx.TenantID(ctx), id, true)
@@ -328,7 +329,7 @@ func normalizeRoleMenuIds(ids []int64, parents map[int64]int64) ([]int64, error)
 		for id != 0 {
 			parent, ok := parents[id]
 			if !ok || visited[id] {
-				return nil, fieldPermissionInputError("role_permission.menu_invalid")
+				return nil, systemaccess.FieldPermissionInputError("role_permission.menu_invalid")
 			}
 			visited[id], all[id] = true, true
 			id = parent
@@ -354,7 +355,7 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 	for _, code := range input.FieldPermissions {
 		// 已有的规则可能由更大权限的管理员配置、不在操作人目录里，原样保留；只校验新增的规则。
 		if code != "*" && !allowedFields[code] && (before == nil || !slices.Contains(before.Role.FieldPermissions, code)) {
-			return fieldPermissionInputError("role_permission.field_not_grantable")
+			return systemaccess.FieldPermissionInputError("role_permission.field_not_grantable")
 		}
 	}
 	allowedAPIs := map[string]bool{}
@@ -363,7 +364,7 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 	}
 	for _, code := range input.APIPermissions {
 		if !allowedAPIs[code] && (before == nil || !slices.Contains(before.Role.APIPermissions, code)) {
-			return fieldPermissionInputError("role_permission.api_not_grantable")
+			return systemaccess.FieldPermissionInputError("role_permission.api_not_grantable")
 		}
 	}
 	previous := map[string]bool{}
@@ -375,7 +376,7 @@ func validateWorkspaceGrants(catalog *model.RolePermissionWorkspace, before *mod
 	for _, id := range input.MenuIds {
 		for _, menu := range catalog.Menus {
 			if menu.Id == strconv.FormatInt(id, 10) && !menu.Assignable && !previous[menu.Id] {
-				return fieldPermissionInputError("role_permission.menu_not_grantable")
+				return systemaccess.FieldPermissionInputError("role_permission.menu_not_grantable")
 			}
 		}
 	}

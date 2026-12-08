@@ -16,6 +16,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -70,7 +71,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		}},
 
 		{"data scope actor", "会话已过期", func(ctx context.Context, tx gdb.TX) error {
-			_, err := CurrentDataScopeTx(ctx, tx)
+			_, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 			return err
 		}},
 	} {

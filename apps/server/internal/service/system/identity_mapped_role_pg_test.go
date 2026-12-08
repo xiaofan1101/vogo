@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -25,7 +26,7 @@ type mappedRoleFixture struct {
 func setupMappedRoleFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mapped bool) (mappedRoleFixture, error) {
 	var mf mappedRoleFixture
 	menuCode := fmt.Sprintf("test:mapped-role:%d", utility.GenID())
-	if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeDept, []string{"system:role:edit", menuCode}); err != nil {
+	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:role:edit", menuCode}); err != nil {
 		return mf, err
 	}
 	menu, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Type: 3, AuthCode: menuCode}).Fields("id").Value()
@@ -33,7 +34,7 @@ func setupMappedRoleFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture
 		return mf, err
 	}
 	mf.menu = menu.Int64()
-	if mf.role, err = bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf); err != nil {
+	if mf.role, err = bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf); err != nil {
 		return mf, err
 	}
 	if err := bizfixture.SetRoleFieldPermissions(ctx, tx, mf.role, "system:user.realName:hidden"); err != nil {
@@ -69,7 +70,7 @@ func TestExpandingAMappedRoleRequiresAllDataScopePostgres(t *testing.T) {
 			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.MenuIds = []int64{mf.menu} })
 		}},
 		{"widen the data scope", func(ctx context.Context, _ gdb.TX, mf mappedRoleFixture) error {
-			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.DataScope = DataScopeDept })
+			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.DataScope = systemaccess.DataScopeDept })
 		}},
 		{"loosen a field", func(ctx context.Context, _ gdb.TX, mf mappedRoleFixture) error {
 			return editMappedRole(ctx, mf, func(req *model.RoleEditInput) { req.FieldPermissions = []string{} })

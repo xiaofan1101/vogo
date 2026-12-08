@@ -13,6 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -81,7 +82,7 @@ func TestShorteningARoleCannotLoosenMembersBeyondTheOperatorPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		another, err := bizfixture.InsertScopedRole(ctx, tx, DataScopeSelf)
+		another, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)
 		if err != nil {
 			return err
 		}
@@ -118,10 +119,10 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-				if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:role:edit"}); err != nil {
+				if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:role:edit"}); err != nil {
 					return err
 				}
-				role, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:user:delete")
+				role, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:user:delete")
 				if err != nil {
 					return err
 				}
@@ -132,7 +133,7 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 					return fmt.Errorf("%s re-grants menus beyond the operator and must be rejected, got %v", tc.name, err)
 				}
 				// 角色授出的内容都在操作人上限内时，延长有效期照常允许。
-				inside, err := bizfixture.InsertRoleWithMenus(ctx, tx, DataScopeSelf, "system:role:edit")
+				inside, err := bizfixture.InsertRoleWithMenus(ctx, tx, systemaccess.DataScopeSelf, "system:role:edit")
 				if err != nil {
 					return err
 				}
@@ -151,7 +152,7 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 // 操作人不能改自己账号的有效期：缩短会把自己锁在外面，延长等于给自己续期。
 func TestOperatorsCannotChangeTheirOwnAccountValidityPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, DataScopeAll, []string{"system:user:edit"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:edit"}); err != nil {
 			return err
 		}
 		self, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Fields("username,real_name,status").One()

@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -63,7 +64,7 @@ func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: seed.role, TenantId: seed.tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: DataScopeAll, Status: 1}).Insert(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: seed.role, TenantId: seed.tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: systemaccess.DataScopeAll, Status: 1}).Insert(); err != nil {
 			return err
 		}
 		for _, userId := range []int64{seed.first, seed.second} {

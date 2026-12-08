@@ -1,4 +1,4 @@
-package system
+package access
 
 import (
 	"context"
@@ -31,7 +31,7 @@ const (
 
 // maxRoleDeptIds 角色自定义部门和范围预览一次最多提交的部门数（与接口校验 max-length 一致）。补充部门包含全部下级，
 // 前端只提交选中子树的根部门；上千个互不包含的子树已不是正常配置，应改选上级部门。
-const maxRoleDeptIds = 1000
+const MaxRoleDeptIds = 1000
 
 type DataScopeContext struct {
 	Scope       int
@@ -73,7 +73,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 	var user struct {
 		DeptId int64 `json:"dept_id"`
 	}
-	if err := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
+	if err := BindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
 		Fields("dept_id").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user); err != nil {
@@ -88,7 +88,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 		RoleId    int64 `json:"role_id"`
 		DataScope int   `json:"data_scope"`
 	}
-	if err := bindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
+	if err := BindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
 		As("r").
 		Unscoped().InnerJoin(identityaccess.Roles+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
 		Fields("r.id AS role_id, r.data_scope").
@@ -117,7 +117,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 		return scope, nil
 	case DataScopeDeptAndChildren:
 		if scope.DeptId > 0 {
-			deptIds, err = deptAndChildrenIds(ctx, tx, tenantId, scope.DeptId)
+			deptIds, err = DeptAndChildrenIds(ctx, tx, tenantId, scope.DeptId)
 			if err != nil {
 				return scope, err
 			}
@@ -133,7 +133,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 		return scope, err
 	}
 	if len(extraDeptIds) > 0 {
-		expandedExtraDeptIds, err := expandDeptIdsWithChildren(ctx, tx, tenantId, extraDeptIds)
+		expandedExtraDeptIds, err := ExpandDeptIdsWithChildren(ctx, tx, tenantId, extraDeptIds)
 		if err != nil {
 			return scope, err
 		}
@@ -143,7 +143,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 	return scope, nil
 }
 
-func bindDataScopeTransaction(model *gdb.Model, tx gdb.TX) *gdb.Model {
+func BindDataScopeTransaction(model *gdb.Model, tx gdb.TX) *gdb.Model {
 	if tx != nil {
 		return model.TX(tx)
 	}
@@ -167,8 +167,8 @@ func reduceDataScope(scopes []int) int {
 	return result
 }
 
-func deptAndChildrenIds(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) ([]int64, error) {
-	deptVals, err := bindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
+func DeptAndChildrenIds(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) ([]int64, error) {
+	deptVals, err := BindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
 		Fields("id").
 		Where(do.AdminDept{TenantId: tenantId}).
 		Where("(id = ? OR tree_path LIKE ?)", deptId, fmt.Sprintf("%%/%d/%%", deptId)).
@@ -191,7 +191,7 @@ func ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId i
 	deptIds := []int64{}
 	if len(roleIds) > 0 {
 		roleIds = batchids.UniqueInt64s(roleIds)
-		roleVals, err := bindDataScopeTransaction(dao.AdminRoleDept.Ctx(ctx), tx).
+		roleVals, err := BindDataScopeTransaction(dao.AdminRoleDept.Ctx(ctx), tx).
 			Fields("DISTINCT dept_id").
 			Where(do.AdminRoleDept{TenantId: tenantId}).
 			WhereIn("role_id", roleIds).
@@ -203,7 +203,7 @@ func ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId i
 			deptIds = append(deptIds, value.Int64())
 		}
 	}
-	userVals, err := bindDataScopeTransaction(dao.AdminUserDataScope.Ctx(ctx), tx).
+	userVals, err := BindDataScopeTransaction(dao.AdminUserDataScope.Ctx(ctx), tx).
 		Fields("DISTINCT dept_id").
 		Where(do.AdminUserDataScope{TenantId: tenantId, UserId: userId}).
 		Array()
@@ -218,7 +218,7 @@ func ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId i
 
 // expandDeptIdsWithChildren 返回部门连同全部下级：提交的部门本身（不存在的也保留）加上 tree_path 经过它们的部门。
 // 一条查询完成、按集合合并，查询次数与部门数无关。
-func expandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
+func ExpandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
 	roots := MergeDataScopeDeptIds(deptIds)
 	if len(roots) == 0 {
 		return roots, nil
@@ -228,7 +228,7 @@ func expandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, 
 		ancestors[i] = strconv.FormatInt(id, 10)
 	}
 	// tree_path 形如 0/12/34/，按 / 切开就是全部上级；整组部门作为一个数组参数传入，参数个数也与部门数无关。
-	values, err := bindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
+	values, err := BindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
 		Fields("id").
 		Where(do.AdminDept{TenantId: tenantId}).
 		Where("string_to_array(tree_path, '/') && ?::text[]", "{"+strings.Join(ancestors, ",")+"}").
@@ -262,11 +262,11 @@ func ApplyDataScopeModelCondition(model *gdb.Model, columns DataScopeColumns, sc
 		if scope.Scope == DataScopeSelf {
 			userCondition, userArgs := buildSelfDataScopeModelCondition(columns, scope)
 			if userCondition != "" {
-				args := append(userArgs, int64Args(deptIds)...)
+				args := append(userArgs, Int64Args(deptIds)...)
 				return model.Where(fmt.Sprintf("(%s OR %s IN (%s))", userCondition, deptColumn, BuildQuestionPlaceholders(len(deptIds))), args...)
 			}
 		}
-		return model.Where(fmt.Sprintf("%s IN (%s)", deptColumn, BuildQuestionPlaceholders(len(deptIds))), int64Args(deptIds)...)
+		return model.Where(fmt.Sprintf("%s IN (%s)", deptColumn, BuildQuestionPlaceholders(len(deptIds))), Int64Args(deptIds)...)
 	}
 
 	userCondition, args := buildSelfDataScopeModelCondition(columns, scope)
@@ -372,7 +372,7 @@ func creatorDataScopeAccessQuery(scope DataScopeContext, tenantId, tableName, re
 	return query, args
 }
 
-func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {
+func CheckDeptDataScopeAccess(ctx context.Context, deptId int64) error {
 	scope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return err
@@ -380,18 +380,18 @@ func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {
 	if scope.Scope == DataScopeAll {
 		return nil
 	}
-	if dataScopeAllowsDept(scope, deptId) {
+	if DataScopeAllowsDept(scope, deptId) {
 		return nil
 	}
 	return inputerror.New(consts.CodeNoPermission, "data_scope.denied")
 }
 
-func checkUserDataScopeAccess(ctx context.Context, targetUserId int64) error {
+func CheckUserDataScopeAccess(ctx context.Context, targetUserId int64) error {
 	scope, err := CurrentDataScope(ctx)
 	return checkUserDataScopeAccessWithScope(ctx, nil, scope, err, targetUserId)
 }
 
-func checkUserDataScopeAccessTx(ctx context.Context, tx gdb.TX, targetUserId int64) error {
+func CheckUserDataScopeAccessTx(ctx context.Context, tx gdb.TX, targetUserId int64) error {
 	scope, err := CurrentDataScopeTx(ctx, tx)
 	return checkUserDataScopeAccessWithScope(ctx, tx, scope, err, targetUserId)
 }
@@ -410,7 +410,7 @@ func checkUserDataScopeAccessWithScope(
 		return nil
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	model := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
+	model := BindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
 		As("u").
 		Where("u.id", targetUserId).
 		Where("u.tenant_id", tenantId)
@@ -443,10 +443,10 @@ func buildDataScopeConditionWithColumns(columns DataScopeColumns, scope DataScop
 		if scope.Scope == DataScopeSelf {
 			userCondition, userArgs, userNextIdx := buildSelfDataScopeCondition(columns, scope, startIdx)
 			if userCondition != "" {
-				return fmt.Sprintf(" AND (%s OR %s IN (%s))", userCondition, deptColumn, buildCompactPlaceholders(len(deptIds), userNextIdx)), append(userArgs, int64Args(deptIds)...), userNextIdx + len(deptIds)
+				return fmt.Sprintf(" AND (%s OR %s IN (%s))", userCondition, deptColumn, buildCompactPlaceholders(len(deptIds), userNextIdx)), append(userArgs, Int64Args(deptIds)...), userNextIdx + len(deptIds)
 			}
 		}
-		return fmt.Sprintf(" AND %s IN (%s)", deptColumn, buildCompactPlaceholders(len(deptIds), startIdx)), int64Args(deptIds), startIdx + len(deptIds)
+		return fmt.Sprintf(" AND %s IN (%s)", deptColumn, buildCompactPlaceholders(len(deptIds), startIdx)), Int64Args(deptIds), startIdx + len(deptIds)
 	}
 
 	userCondition, args, nextIdx := buildSelfDataScopeCondition(columns, scope, startIdx)
@@ -487,7 +487,7 @@ func BuildQuestionPlaceholders(count int) string {
 	return strings.Join(parts, ",")
 }
 
-func int64Args(values []int64) []interface{} {
+func Int64Args(values []int64) []interface{} {
 	args := make([]interface{}, 0, len(values))
 	for _, value := range values {
 		args = append(args, value)
@@ -510,7 +510,7 @@ func MergeDataScopeDeptIds(values ...[]int64) []int64 {
 	return result
 }
 
-func loadRoleDeptIds(ctx context.Context, tenantId string, roleId int64) ([]int64, error) {
+func LoadRoleDeptIds(ctx context.Context, tenantId string, roleId int64) ([]int64, error) {
 	vals, err := dao.AdminRoleDept.Ctx(ctx).
 		Fields("dept_id").
 		Where(do.AdminRoleDept{TenantId: tenantId, RoleId: roleId}).
@@ -526,7 +526,7 @@ func loadRoleDeptIds(ctx context.Context, tenantId string, roleId int64) ([]int6
 	return deptIds, nil
 }
 
-func loadUserDeptScopeIds(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
+func LoadUserDeptScopeIds(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
 	vals, err := dao.AdminUserDataScope.Ctx(ctx).
 		Fields("dept_id").
 		Where(do.AdminUserDataScope{TenantId: tenantId, UserId: userId}).
@@ -546,7 +546,7 @@ func replaceRoleDeptIds(ctx context.Context, tenantId string, roleId int64, dept
 	return replaceRoleDeptIdsModel(dao.AdminRoleDept.Ctx(ctx), tenantId, roleId, deptIds, createdBy)
 }
 
-func replaceRoleDeptIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
+func ReplaceRoleDeptIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
 	return replaceRoleDeptIdsModel(dao.AdminRoleDept.Ctx(ctx).TX(tx), tenantId, roleId, deptIds, createdBy)
 }
 
@@ -592,11 +592,11 @@ func replaceUserDeptScopeIds(ctx context.Context, tenantId string, userId int64,
 	return nil
 }
 
-func ensureTenantDeptIdsAssignable(ctx context.Context, tenantId string, deptIds []int64) error {
+func EnsureTenantDeptIdsAssignable(ctx context.Context, tenantId string, deptIds []int64) error {
 	return ensureTenantDeptIdsAssignableModel(dao.AdminDept.Ctx(ctx), tenantId, deptIds, false)
 }
 
-func ensureTenantDeptIdsAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) error {
+func EnsureTenantDeptIdsAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) error {
 	return ensureTenantDeptIdsAssignableModel(dao.AdminDept.Ctx(ctx).TX(tx), tenantId, deptIds, true)
 }
 
@@ -637,7 +637,7 @@ func EnsureDeptScopeGrantAssignable(ctx context.Context, deptIds []int64) error 
 	if scope.Scope == DataScopeAll {
 		return nil
 	}
-	return ensureDeptTreesInScope(ctx, scope, deptIds)
+	return EnsureDeptTreesInScope(ctx, scope, deptIds)
 }
 
 // EnsureRoleDataScopeAssignable 授出的数据范围不能比操作人自己的宽：“本部门”“本部门及以下”是相对范围，
@@ -653,14 +653,14 @@ func EnsureRoleDataScopeAssignable(ctx context.Context, dataScope int, deptIds [
 	if dataScope == DataScopeAll {
 		return inputerror.New(consts.CodeNoPermission, "data_scope.grant_all_denied")
 	}
-	if dataScopeRank(dataScope) > dataScopeRank(currentScope.Scope) {
+	if DataScopeRank(dataScope) > DataScopeRank(currentScope.Scope) {
 		return inputerror.New(consts.CodeNoPermission, "data_scope.grant_beyond_own")
 	}
-	return ensureDeptTreesInScope(ctx, currentScope, batchids.UniqueInt64s(deptIds))
+	return EnsureDeptTreesInScope(ctx, currentScope, batchids.UniqueInt64s(deptIds))
 }
 
 // dataScopeRank 数据范围的宽窄：全部数据 > 本部门及以下 > 本部门 > 仅本人。
-func dataScopeRank(scope int) int {
+func DataScopeRank(scope int) int {
 	switch scope {
 	case DataScopeAll:
 		return 4
@@ -673,12 +673,12 @@ func dataScopeRank(scope int) int {
 	}
 }
 
-func ensureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds []int64) error {
+func EnsureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds []int64) error {
 	if len(deptIds) == 0 {
 		return nil
 	}
 	// 展开结果已包含提交的部门本身。
-	expanded, err := expandDeptIdsWithChildren(ctx, nil, bizctx.TenantIDOrDefault(ctx), deptIds)
+	expanded, err := ExpandDeptIdsWithChildren(ctx, nil, bizctx.TenantIDOrDefault(ctx), deptIds)
 	if err != nil {
 		return err
 	}
@@ -705,8 +705,8 @@ func dataScopeDeptSet(scope DataScopeContext) map[int64]bool {
 }
 
 // ensureRoleDeptIdsWithinLimit 角色自定义部门和范围预览的部门数不能超过上限，在查库前拒绝。
-func ensureRoleDeptIdsWithinLimit(deptIds []int64) error {
-	if len(deptIds) > maxRoleDeptIds {
+func EnsureRoleDeptIdsWithinLimit(deptIds []int64) error {
+	if len(deptIds) > MaxRoleDeptIds {
 		return inputerror.Invalid("role.custom_depts_too_many")
 	}
 	return nil
@@ -714,7 +714,7 @@ func ensureRoleDeptIdsWithinLimit(deptIds []int64) error {
 
 // deptTreesInScope 补充部门生效时包含全部下级，部门连同全部下级都在操作人范围内才能授出，与保存时的校验一致。
 // parents 是部门到上级的映射。
-func deptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64]bool {
+func DeptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64]bool {
 	children := make(map[int64][]int64, len(parents))
 	for id, pid := range parents {
 		children[pid] = append(children[pid], id)
@@ -725,7 +725,7 @@ func deptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64
 		if inScope, ok := result[id]; ok {
 			return inScope
 		}
-		inScope := scope.Scope == DataScopeAll || dataScopeAllowsDept(scope, id)
+		inScope := scope.Scope == DataScopeAll || DataScopeAllowsDept(scope, id)
 		for _, child := range children[id] {
 			if !visit(child) {
 				inScope = false
@@ -740,7 +740,7 @@ func deptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64
 	return result
 }
 
-func dataScopeAllowsDept(scope DataScopeContext, deptId int64) bool {
+func DataScopeAllowsDept(scope DataScopeContext, deptId int64) bool {
 	deptIds := scope.DeptTreeIds
 	if len(deptIds) == 0 && scope.Scope != DataScopeSelf && scope.DeptId > 0 {
 		deptIds = []int64{scope.DeptId}

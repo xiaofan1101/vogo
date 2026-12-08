@@ -4,7 +4,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/fieldpolicy"
-	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 )
 
 // FieldPermission executes after identity, tenant, action and account guards.
@@ -19,7 +19,7 @@ func FieldPermission(r *ghttp.Request) {
 		return
 	}
 	ctx := r.GetCtx()
-	policy, err := systemservice.CurrentFieldPolicy(ctx)
+	policy, err := systemaccess.CurrentFieldPolicy(ctx)
 	if err != nil {
 		r.SetError(err)
 		return
@@ -28,7 +28,7 @@ func FieldPermission(r *ghttp.Request) {
 	route, registered := fieldpolicy.Catalog.Routes[key]
 	r.SetCtx(fieldpolicy.With(ctx, policy, route.Resource))
 	if registered {
-		restored, err := systemservice.PrepareFieldParams(r.GetCtx(), route, r.GetRequestMap())
+		restored, err := systemaccess.PrepareFieldParams(r.GetCtx(), route, r.GetRequestMap())
 		if err != nil {
 			r.SetError(err)
 			return

@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 )
 
@@ -26,7 +27,7 @@ func employeePermission(ctx context.Context, action string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return inputerror.Invalid("employee.context_missing")
 	}
-	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:dept:" + action})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:dept:" + action})
 	if err != nil {
 		return err
 	}
@@ -39,11 +40,11 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 	if err := employeePermission(ctx, "member-edit"); err != nil {
 		return err
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if scope.Scope != DataScopeAll {
+	if scope.Scope != systemaccess.DataScopeAll {
 		return inputerror.Invalid("employee.reassign_requires_all")
 	}
 	return nil
@@ -51,11 +52,11 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 
 // applyEmployeeDataScope 员工记录（别名 e）按主部门判断是否在操作人的数据范围内；
 // “仅本人”范围看本人关联的员工，补充部门同样可见，与用户列表一致。
-func applyEmployeeDataScope(query *gdb.Model, scope DataScopeContext) *gdb.Model {
+func applyEmployeeDataScope(query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
 	switch scope.Scope {
-	case DataScopeAll:
+	case systemaccess.DataScopeAll:
 		return query
-	case DataScopeSelf:
+	case systemaccess.DataScopeSelf:
 		if len(scope.DeptTreeIds) > 0 {
 			return query.Where("(e.user_id = ? OR e.primary_dept_id IN (?))", scope.UserId, scope.DeptTreeIds)
 		}
@@ -67,8 +68,8 @@ func applyEmployeeDataScope(query *gdb.Model, scope DataScopeContext) *gdb.Model
 
 // employeeVisibleDepts 返回员工任职部门的可见范围，与部门列表一致（scopedVisibleDeptIds：本人所在部门加数据范围内的部门，
 // “仅本人”范围即本人部门和补充部门）；limited 为 false 时不限制（全部数据范围）。
-func employeeVisibleDepts(scope DataScopeContext) ([]int64, bool) {
-	if scope.Scope == DataScopeAll {
+func employeeVisibleDepts(scope systemaccess.DataScopeContext) ([]int64, bool) {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return nil, false
 	}
 	return scopedVisibleDeptIds(scope), true
@@ -86,15 +87,15 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 	canManage := false
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
-		scope, err := CurrentDataScopeTx(ctx, tx)
+		scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
-		fields, err := CurrentFieldPermissions(ctx)
+		fields, err := systemaccess.CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}
-		canManage = scope.Scope == DataScopeAll && employeePermission(ctx, "member-edit") == nil
+		canManage = scope.Scope == systemaccess.DataScopeAll && employeePermission(ctx, "member-edit") == nil
 		query := dao.AdminEmployee.Ctx(ctx).TX(tx).As("e").
 			LeftJoin("admin_external_identity i", "i.tenant_id=e.tenant_id AND i.id=e.primary_identity_id AND i.employee_id=e.id").
 			LeftJoin("admin_identity_source s", "s.tenant_id=i.tenant_id AND s.id=i.source_id").
@@ -103,7 +104,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			Where("(e.primary_identity_id IS NULL AND u.id IS NOT NULL) OR (i.id IS NOT NULL AND s.id IS NOT NULL)")
 		query = applyEmployeeDataScope(query, scope)
 		if q.DeptId > 0 {
-			if scope.Scope != DataScopeAll && scope.Scope != DataScopeSelf && !dataScopeAllowsDept(scope, q.DeptId) {
+			if scope.Scope != systemaccess.DataScopeAll && scope.Scope != systemaccess.DataScopeSelf && !systemaccess.DataScopeAllowsDept(scope, q.DeptId) {
 				return nil
 			}
 			query = query.Where("(e.primary_identity_id IS NULL AND e.primary_dept_id=?) OR EXISTS (SELECT 1 FROM admin_employee_department m WHERE m.tenant_id=e.tenant_id AND m.employee_id=e.id AND m.dept_id=? AND m.status='active')", q.DeptId, q.DeptId)

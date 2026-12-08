@@ -31,6 +31,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
+	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -455,11 +456,11 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 	if len(input.BizNo) > 128 {
 		return membermenu.MemberOperationInputError("member.biz_no_too_long")
 	}
-	permissions, err := systemservice.CurrentFieldPermissions(ctx)
+	permissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
-	if err := systemservice.EnsureFieldWritable(permissions, "member:tenant-member", "balance", true); err != nil {
+	if err := systemaccess.EnsureFieldWritable(permissions, "member:tenant-member", "balance", true); err != nil {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -504,7 +505,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberBalanceLogListOutput{Items: []model.MemberBalanceLogItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -550,7 +551,7 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberCheckinListOutput{Items: []model.MemberCheckinItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -667,7 +668,7 @@ func ensureMemberNoticeStatusChangeAllowedTx(ctx context.Context, tx gdb.TX, ten
 	if status == current && current != memberNoticePublished {
 		return nil
 	}
-	return systemservice.RequireAccessCode(ctx, "member:notice:publish", "member.notice_publish_forbidden")
+	return systemaccess.RequireAccessCode(ctx, "member:notice:publish", "member.notice_publish_forbidden")
 }
 
 func normalizeMemberNoticeTarget(targetType string, targetIds []int64) (string, []int64, error) {
@@ -747,11 +748,11 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 // validateMemberNoticeTargetsTx 检查公告目标存在、启用，并且在操作人的会员数据范围内：“全部会员”“按分组”会发给范围外的会员，
 // 只允许全部数据范围的账号；“指定会员”要求每个会员都在范围内。保存和发布都调用。
 func validateMemberNoticeTargetsTx(ctx context.Context, tx gdb.TX, tenantId, targetType string, targetIds []int64) error {
-	dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if targetType != "members" && dataScope.Scope != systemservice.DataScopeAll {
+	if targetType != "members" && dataScope.Scope != systemaccess.DataScopeAll {
 		return membermenu.MemberOperationInputError("member.notice_all_scope_required")
 	}
 	if targetType == "all" {
@@ -891,7 +892,7 @@ func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNo
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/internal/utility/tree"
@@ -35,7 +36,7 @@ func Dept() *sDept {
 // 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
 func init() {
 	fieldpolicy.RegisterRecordAccess("system:dept", fieldpolicy.Int64RecordAccess(func(ctx context.Context, _ gdb.TX, id int64) error {
-		return checkDeptDataScopeAccess(ctx, id)
+		return systemaccess.CheckDeptDataScopeAccess(ctx, id)
 	}))
 }
 
@@ -43,14 +44,14 @@ func init() {
 func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	query := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
-	dataScope, err := CurrentDataScope(ctx)
+	dataScope, err := systemaccess.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if dataScope.Scope != DataScopeAll {
+	if dataScope.Scope != systemaccess.DataScopeAll {
 		deptIds := scopedVisibleDeptIds(dataScope)
 		if len(deptIds) > 0 {
-			query = query.Where(fmt.Sprintf("d.id IN (%s)", BuildQuestionPlaceholders(len(deptIds))), int64Args(deptIds)...)
+			query = query.Where(fmt.Sprintf("d.id IN (%s)", systemaccess.BuildQuestionPlaceholders(len(deptIds))), systemaccess.Int64Args(deptIds)...)
 		} else {
 			query = query.Where("1 = 0")
 		}
@@ -118,10 +119,10 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 }
 
 // visibleDeptLeaders 返回负责人中位于操作人数据范围内的账号；全部数据范围不过滤。
-func visibleDeptLeaders(ctx context.Context, tenantId string, scope DataScopeContext, leaderIds []int64) (map[int64]bool, error) {
+func visibleDeptLeaders(ctx context.Context, tenantId string, scope systemaccess.DataScopeContext, leaderIds []int64) (map[int64]bool, error) {
 	leaderIds = batchids.UniqueInt64s(leaderIds)
 	visible := make(map[int64]bool, len(leaderIds))
-	if scope.Scope == DataScopeAll {
+	if scope.Scope == systemaccess.DataScopeAll {
 		for _, id := range leaderIds {
 			visible[id] = true
 		}
@@ -131,7 +132,7 @@ func visibleDeptLeaders(ctx context.Context, tenantId string, scope DataScopeCon
 		return visible, nil
 	}
 	model := dao.AdminUser.Ctx(ctx).As("u").Where("u.tenant_id", tenantId).WhereIn("u.id", leaderIds)
-	values, err := ApplyDataScopeModelCondition(model, DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).
+	values, err := systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{Alias: "u", UserIdColumn: "id", DeptIdColumn: "dept_id"}, scope).
 		Fields("u.id").Array()
 	if err != nil {
 		return nil, err
@@ -144,9 +145,9 @@ func visibleDeptLeaders(ctx context.Context, tenantId string, scope DataScopeCon
 
 // scopedVisibleDeptIds 数据范围受限时能看到的部门：范围内的部门加上自己所在的部门；不补范围外的上级，
 // 上级不可见的部门作为树的根返回。全部数据范围不经过这里。
-func scopedVisibleDeptIds(scope DataScopeContext) []int64 {
+func scopedVisibleDeptIds(scope systemaccess.DataScopeContext) []int64 {
 	if scope.DeptId > 0 {
-		return MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
+		return systemaccess.MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
 	}
 	return scope.DeptTreeIds
 }
@@ -163,11 +164,11 @@ func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId str
 			return nil
 		}
 	}
-	scope, err := CurrentDataScopeTx(ctx, tx)
+	scope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if scope.Scope == DataScopeAll {
+	if scope.Scope == systemaccess.DataScopeAll {
 		return nil
 	}
 	return inputerror.New(consts.CodeNoPermission, "dept.top_level_requires_all")
@@ -176,11 +177,11 @@ func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId str
 // ensureDeptSubtreeManageable 移动部门会带上全部下级，下级都要在操作人范围内；
 // 否则把部门移到补充部门下，就会把范围外的下级带进自己的数据范围。
 func ensureDeptSubtreeManageable(ctx context.Context, deptId int64) error {
-	scope, err := CurrentDataScope(ctx)
-	if err != nil || scope.Scope == DataScopeAll {
+	scope, err := systemaccess.CurrentDataScope(ctx)
+	if err != nil || scope.Scope == systemaccess.DataScopeAll {
 		return err
 	}
-	return ensureDeptTreesInScope(ctx, scope, []int64{deptId})
+	return systemaccess.EnsureDeptTreesInScope(ctx, scope, []int64{deptId})
 }
 
 // Edit 创建或更新部门
@@ -229,7 +230,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		treePath := "0/"
 		if req.Pid > 0 {
 			if moved {
-				if err := checkDeptDataScopeAccess(ctx, req.Pid); err != nil {
+				if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Pid); err != nil {
 					return err
 				}
 			}
@@ -254,7 +255,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		}
 
 		if req.Id > 0 {
-			if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
+			if err := systemaccess.CheckDeptDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
 			if moved {
@@ -339,7 +340,7 @@ func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, deptId,
 			return nil
 		}
 	}
-	return checkUserDataScopeAccessTx(ctx, tx, leaderUserId)
+	return systemaccess.CheckUserDataScopeAccessTx(ctx, tx, leaderUserId)
 }
 
 // ensureNotDeptLeaderTx 阻止删除仍担任部门负责人的用户，避免部门指向已删除的账号。
@@ -367,7 +368,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 			if err := ensureManualDeptTx(ctx, tx, tenantID, id); err != nil {
 				return err
 			}
-			if err := checkDeptDataScopeAccess(ctx, id); err != nil {
+			if err := systemaccess.CheckDeptDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
 			row, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
@@ -428,7 +429,7 @@ func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			if err := checkDeptDataScopeAccess(ctx, id); err != nil {
+			if err := systemaccess.CheckDeptDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
 			if err := ensureManualDeptTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {

@@ -1,4 +1,4 @@
-package cmd
+package router
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 
 func TestApiRoutePrefixesUseVersionedNamespace(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
+		source, err := readRouterSource()
 		t.AssertNil(err)
 		text := string(source)
 
@@ -25,7 +25,7 @@ func TestApiRoutePrefixesUseVersionedNamespace(t *testing.T) {
 
 func TestPlatformControlRoutesAreMountedOnlyOnce(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
+		source, err := readRouterSource()
 		t.AssertNil(err)
 		text := string(source)
 
@@ -53,7 +53,7 @@ func TestFrontendStaticResourceDirectoriesExist(t *testing.T) {
 
 func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
+		source, err := readRouterSource()
 		t.AssertNil(err)
 		text := string(source)
 
@@ -64,7 +64,7 @@ func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 
 func TestCronLogsUseCronRoutesAndRemovedStatusPagesStayRemoved(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
+		source, err := readRouterSource()
 		t.AssertNil(err)
 		text := string(source)
 
@@ -86,7 +86,7 @@ func TestCronLogsUseCronRoutesAndRemovedStatusPagesStayRemoved(t *testing.T) {
 
 func TestAccountLockingIsPartOfUserManagement(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
+		source, err := readRouterSource()
 		t.AssertNil(err)
 		text := string(source)
 
@@ -99,7 +99,7 @@ func TestAccountLockingIsPartOfUserManagement(t *testing.T) {
 
 func TestLogoutRouteIsMountedBeforeAdminAuth(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
+		source, err := readRouterSource()
 		t.AssertNil(err)
 		text := string(source)
 

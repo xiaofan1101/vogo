@@ -81,7 +81,7 @@ type rateLimitRes struct {
 	Marked bool `json:"marked"`
 }
 
-// startRateLimitServer 按 cmd.go 的顺序挂上全局限流和后台限流；后台组用固定的租户和账号代替真实认证。
+// startRateLimitServer 按 internal/router 的顺序挂上全局限流和后台限流；后台组用固定的租户和账号代替真实认证。
 func startRateLimitServer(t *testing.T) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -99,7 +99,7 @@ func startRateLimitServer(t *testing.T) string {
 	handler := func(ctx context.Context) (*rateLimitRes, error) {
 		return &rateLimitRes{Marked: statementTimeoutMarked(ctx)}, nil
 	}
-	// 站点根路径下的站点文件和门户入口页按 cmd.go 的方式直接绑定处理器。
+	// 站点根路径下的站点文件和门户入口页按 internal/router 的方式直接绑定处理器。
 	for _, path := range []string{"/robots.txt", "/sitemap.xml", "/"} {
 		server.BindHandler("GET:"+path, func(r *ghttp.Request) { r.Response.Write("site file") })
 	}

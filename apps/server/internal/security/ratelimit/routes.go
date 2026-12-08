@@ -276,7 +276,7 @@ var routeClasses = map[string]Class{
 }
 
 // siteFileRoutes 是站点根路径下动态生成的站点文件。它们不在 /api 下，全局限流同样按类别表计数；
-// internal/cmd 的契约测试核对这里与实际绑定的站点文件一致。
+// internal/router 的契约测试核对这里与实际绑定的站点文件一致。
 var siteFileRoutes = map[string]bool{"/robots.txt": true, "/sitemap.xml": true}
 
 // IsSiteFileRoute 判断路由是否是站点根路径下动态生成的站点文件（robots.txt、sitemap.xml）。

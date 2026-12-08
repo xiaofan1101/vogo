@@ -1,14 +1,13 @@
-package cmd
+package router
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
 // 角色资料与权限只通过权限工作区原子保存，不再保留并行的旧保存与读取入口。
 func TestRolePermissionsHaveOneSavePath(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}

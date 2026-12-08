@@ -116,5 +116,5 @@ API 在这里专指供外部应用集成调用的接口，不以 URL 是否包�
 
 - [后台功能权限中间件](../../../apps/server/internal/middleware/permission.go)、[平台边界](../../../apps/server/internal/service/system/access/platform_permission.go)、[菜单种子](../../../apps/server/manifest/sql/shared.sql)。
 - [数据范围计算](../../../apps/server/internal/service/system/access/data_scope.go)、[现有角色编辑](../../../apps/web-antd-vogo/src/views/system/role/edit.vue)。
-- [路由分组](../../../apps/server/internal/cmd/cmd.go)、[配置客户端契约](../../../apps/server/api/api/config/v1/config.go)、[配置客户端认证](../../../apps/server/internal/service/configcenter/client.go)。
+- [路由分组](../../../apps/server/internal/router/routes.go)、[配置客户端契约](../../../apps/server/api/api/config/v1/config.go)、[配置客户端认证](../../../apps/server/internal/service/configcenter/client.go)。
 - [任务触发契约](../../../apps/server/api/api/job/v1/trigger.go)、[外部任务触发控制器](../../../apps/server/internal/controller/api/job/job.go)。

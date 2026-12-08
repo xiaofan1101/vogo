@@ -22,7 +22,7 @@ describe('generic cms page and block management removal', () => {
       'apps/web-antd-vogo/src/components/deleted-data-resources.ts',
       'apps/server/manifest/sql/shared.sql',
       'apps/server/internal/middleware/permission.go',
-      'apps/server/internal/cmd/cmd.go',
+      'apps/server/internal/router/routes.go',
     ].map((path) => readRepo(path));
 
     for (const source of sources) {

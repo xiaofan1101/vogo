@@ -82,9 +82,9 @@ flowchart TD
 - `packages/`、`internal/`：前端共享组件及构建、检查工具；根 `internal` 与 Server 的 `internal` 属于不同工程上下文。
 - `apps/docker/`：中间件环境；仓库同时保留若干 Vben 演示应用与上游工作流。
 
-HTTP API 外层前缀是 `/api/v1`，后台接口实际位于 `/api/v1/admin/...`。权限代码中的 `/admin/...` 是归一化路径，不能据此认为服务有两个相同入口。参见 [cmd.go](../apps/server/internal/cmd/cmd.go#L60)。
+HTTP API 外层前缀是 `/api/v1`，后台接口实际位于 `/api/v1/admin/...`。权限代码中的 `/admin/...` 是归一化路径，不能据此认为服务有两个相同入口。参见 [routes.go](../apps/server/internal/router/routes.go)。
 
-Worker 与 HTTP 同进程本身不构成错误；[cmd.go](../apps/server/internal/cmd/cmd.go#L656) 明确集中启动这些组件。需要先补齐任务的持久状态、领取与停机恢复，再根据负载决定是否支持独立 Worker 进程。
+Worker 与 HTTP 同进程本身不构成错误；[boot.go](../apps/server/internal/boot/boot.go) 明确集中启动这些组件。需要先补齐任务的持久状态、领取与停机恢复，再根据负载决定是否支持独立 Worker 进程。
 
 ### 2.2 已有的良好设计
 
@@ -242,14 +242,14 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 **依据：**[ci.yml](../.github/workflows/ci.yml#L36) 前端只检查主应用类型与四个指定测试文件；后端先执行普通 `go test ./...`，数据库步骤只列出部分包，[数据库命令](../.github/workflows/ci.yml#L75) 未包含 `flowcenter`。
 
 - [flowcenter/postgres_test.go](../apps/server/internal/service/flowcenter/postgres_test.go#L41) 在未开启数据库开关时跳过，现有 CI 中没有重新执行这些用例，涉及投票、权限变化、并发与 RLS。
-- [database_security_pg_test.go](../apps/server/internal/cmd/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
+- [database_security_pg_test.go](../apps/server/internal/boot/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
 - 门户类型检查、构建及其他前端关键测试未纳入当前 CI；`.github/workflows/build.yml`（已删除，产品构建改由[产品 CI](product-ci.md)执行）的构建任务只对上游 `vbenjs/vue-vben-admin` 执行，不能当作 Vogo 的构建保障。
 
 **建议：**以实际产品清单定义 CI：后台、门户、共享包受影响行为、Server、Agent，以及专用空测试库中的全部关键 PostgreSQL 测试。权限与字段矩阵检查应保留。源码结构测试适合约束 import/目录，不应代替事务、并发、恢复的行为测试。
 
 ### F13 · P2（交付缺口）· 统一发布流程没有包含门户构建
 
-**依据：**[vogo.sh](../scripts/vogo/vogo.sh#L22) 选择后台前端包，构建和复制静态资源时处理后台 dist，未构建门户；门户虽然有单独构建命令，却没有接入该统一发布路径。[cmd.go](../apps/server/internal/cmd/cmd.go#L685) 在没有门户资源时将根入口重定向到后台。
+**依据：**[vogo.sh](../scripts/vogo/vogo.sh#L22) 选择后台前端包，构建和复制静态资源时处理后台 dist，未构建门户；门户虽然有单独构建命令，却没有接入该统一发布路径。[frontend.go](../apps/server/internal/router/frontend.go) 在没有门户资源时将根入口重定向到后台。
 
 **后果：**从干净代码执行现有统一发布流程，不能保证会员门户被产出并交付。人工提前放入门户资源或独立部署可以解决运行，但这不是当前脚本自身提供的保障。
 

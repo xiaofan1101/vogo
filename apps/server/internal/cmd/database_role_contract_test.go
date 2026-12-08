@@ -151,7 +151,7 @@ func TestTenantDataUsesOnlySharedSchema(t *testing.T) {
 }
 
 func TestVisualTableDDLIsExposedOnlyThroughThePlatformControlPlane(t *testing.T) {
-	cmdSource := readRepositoryFile(t, "cmd.go")
+	cmdSource := readRepositoryFile(t, "../router/routes.go")
 	if count := strings.Count(cmdSource, "group.Bind(admin.Gen.CreateTable)"); count != 1 {
 		t.Fatalf("visual table DDL must be bound only once under /admin/platform/gen, got %d bindings", count)
 	}

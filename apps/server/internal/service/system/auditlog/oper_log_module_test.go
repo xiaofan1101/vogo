@@ -90,7 +90,7 @@ func TestEveryOperationLogTargetTypeHasAName(t *testing.T) {
 
 // 操作日志标题里的动作取接口路径的最后一段：每个后台接口的动作都要有中英文名称，不能显示成路由原文。
 func TestEveryAdminRouteActionHasAName(t *testing.T) {
-	raw, err := os.ReadFile("../../../cmd/admin-openapi.json")
+	raw, err := os.ReadFile("../../../router/admin-openapi.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import * as api from '#/api/flow-center';
 describe('Flow API contract', () => {
   it('uses authenticated backend routes for every frontend operation', async () => {
     const contract = JSON.parse(
-      readFileSync('apps/server/internal/cmd/admin-openapi.json', 'utf8'),
+      readFileSync('apps/server/internal/router/admin-openapi.json', 'utf8'),
     );
     await Promise.all([
       api.getFlowDefinitionsApi({}),

@@ -13,7 +13,7 @@ import (
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 
-// boundEndpoints 枚举 cmd.go 实际绑定的全部路由（方法 + 完整路由模板），来源与接口契约生成相同。
+// boundEndpoints 枚举 internal/router 实际绑定的全部路由（方法 + 完整路由模板），来源与接口契约生成相同。
 func boundEndpoints(t *testing.T) []contract.Endpoint {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -48,7 +48,7 @@ func TestEveryBoundRouteHasARateLimitClass(t *testing.T) {
 		}
 	}
 	for _, key := range ratelimit.ListedRoutes() {
-		// 站点文件不是接口契约里的路由，由 internal/cmd 的站点文件契约测试核对它们实际绑定。
+		// 站点文件不是接口契约里的路由，由 internal/router 的站点文件契约测试核对它们实际绑定。
 		if _, route, _ := strings.Cut(key, " "); ratelimit.IsSiteFileRoute(route) {
 			continue
 		}
@@ -150,10 +150,10 @@ func TestCostlyReadClassOnlyContainsReadOnlyRoutes(t *testing.T) {
 	}
 }
 
-// multipartRoutes 从运行时接口文档（与 cmd.go 绑定的路由同源生成，go test ./hack/contract 保证一致）取出接受文件上传的路由。
+// multipartRoutes 从运行时接口文档（与 internal/router 绑定的路由同源生成，go test ./hack/contract 保证一致）取出接受文件上传的路由。
 func multipartRoutes(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "cmd", "admin-openapi.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "router", "admin-openapi.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

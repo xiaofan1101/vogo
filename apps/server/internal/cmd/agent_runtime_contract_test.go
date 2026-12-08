@@ -70,7 +70,7 @@ func TestAgentManagerMenusCoverRuntimeNodesConfigurationAndDiagnostics(t *testin
 }
 
 func TestAgentEnrollmentReplacesManualNodeProvisioning(t *testing.T) {
-	cmd := mustReadContractFile(t, "cmd.go")
+	cmd := mustReadContractFile(t, "../router/routes.go")
 	for _, required := range []string{
 		`group.Bind(admin.AgentManager.ConfigurationPackage)`,
 		`group.Bind(admin.AgentManager.NodeApprove)`,
@@ -94,7 +94,7 @@ func TestAgentEnrollmentUsesOneTimeTicketsAndExplicitApproval(t *testing.T) {
 	api := mustReadContractFile(t, "../../api/admin/agentmanager/configuration.go")
 	nodeAPI := mustReadContractFile(t, "../../api/admin/agentmanager/node.go")
 	controller := mustReadContractFile(t, "../controller/admin/agentmanager/configuration.go")
-	cmd := mustReadContractFile(t, "cmd.go")
+	cmd := mustReadContractFile(t, "../router/routes.go")
 	permissions := mustReadContractFile(t, "../middleware/permission.go")
 	packageService := mustReadContractFile(t, "../service/agentmanager/package.go")
 	shared := mustReadContractFile(t, "../../manifest/sql/shared.sql")
@@ -168,7 +168,7 @@ func TestCommonAgentConfigurationExcludesTaskExecutionPolicy(t *testing.T) {
 }
 
 func TestPlatformAgentRuntimeEnvironmentRoutesAreMountedSeparately(t *testing.T) {
-	cmd := mustReadContractFile(t, "cmd.go")
+	cmd := mustReadContractFile(t, "../router/routes.go")
 	for _, required := range []string{
 		`group.Group("/platform"`,
 		`group.Group("/agent-manager"`,

@@ -37,7 +37,7 @@ grep -q '^/.dev/$' "$REPO_ROOT/.gitignore" || fail "development build and runtim
 
 frontend_production_env="$REPO_ROOT/apps/web-antd-vogo/.env.production"
 grep -q '^VITE_BASE=/admin/$' "$frontend_production_env" || fail "embedded frontend must be built for the Server /admin/ path"
-grep -q 'resource/public/admin' "$REPO_ROOT/apps/server/internal/cmd/cmd.go" || fail "Server must serve the standard packed admin resource path"
+grep -q 'resource/public/admin' "$REPO_ROOT/apps/server/internal/router/server.go" || fail "Server must serve the standard packed admin resource path"
 
 task_dockerfile="$REPO_ROOT/apps/agent/task/Dockerfile"
 grep -q 'ENTRYPOINT .*vogo-agent-task' "$task_dockerfile" || fail "Task Agent binary must follow the vogo-agent-<type> naming convention"

@@ -1,13 +1,12 @@
-package cmd
+package router
 
 import (
-	"os"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-// routeGroupBodies 返回 cmd.go 中所有指定前缀路由组的源码；同一前缀可以拆成多个组以使用不同中间件。
+// routeGroupBodies 返回 路由源码中所有指定前缀路由组的源码；同一前缀可以拆成多个组以使用不同中间件。
 func routeGroupBodies(t *testing.T, source, prefix string) []string {
 	t.Helper()
 	var bodies []string
@@ -45,7 +44,7 @@ func routeGroupBinding(t *testing.T, source, prefix, handler string) string {
 }
 
 func TestPlatformOnlySystemRoutes(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}

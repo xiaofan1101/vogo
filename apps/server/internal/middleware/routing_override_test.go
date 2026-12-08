@@ -54,7 +54,7 @@ func TestRoutingOverrideHeaderIsRejected(t *testing.T) {
 
 // 拦截必须作为全局中间件注册在请求体上限和所有路由分组之前。
 func TestRoutingOverrideIsRejectedForEveryRoute(t *testing.T) {
-	source, err := os.ReadFile("../cmd/cmd.go")
+	source, err := os.ReadFile("../router/routes.go")
 	if err != nil {
 		t.Fatal(err)
 	}

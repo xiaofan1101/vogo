@@ -1,13 +1,12 @@
-package cmd
+package boot
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
 func TestJobCenterRoutesAndEngineAreMounted(t *testing.T) {
-	source, err := os.ReadFile("cmd.go")
+	source, err := readServerSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +43,7 @@ func TestJobCenterRoutesAndEngineAreMounted(t *testing.T) {
 }
 
 func TestSystemCronEngineRemainsMountedAlongsideJobCenter(t *testing.T) {
-	source, err := os.ReadFile("cmd.go")
+	source, err := readServerSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +54,7 @@ func TestSystemCronEngineRemainsMountedAlongsideJobCenter(t *testing.T) {
 }
 
 func TestJobCenterStartFailureStopsServerStartup(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readServerSource()
 	if err != nil {
 		t.Fatal(err)
 	}

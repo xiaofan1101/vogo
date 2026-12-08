@@ -1,13 +1,12 @@
-package cmd
+package router
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
 func TestLocalAttachmentsAreNotMountedAsPublicStaticFiles(t *testing.T) {
-	source, err := os.ReadFile("cmd.go")
+	source, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}

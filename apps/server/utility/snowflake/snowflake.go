@@ -1,5 +1,5 @@
 // Package snowflake 生成全局唯一的 Snowflake ID。这里只管按节点号生成：节点号由启动流程分配
-// （Server 启动时经数据库租约取得，见 internal/cmd），没有初始化时按节点号 1 生成。
+// （Server 启动时经数据库租约取得，见 internal/boot），没有初始化时按节点号 1 生成。
 package snowflake
 
 import (

@@ -33,7 +33,7 @@ func TestSyncBusinessContextPreservesRequestMetadata(t *testing.T) {
 }
 
 func TestBusinessContextMiddlewareIsRegisteredAndIdentityIsSynchronized(t *testing.T) {
-	cmdSource, err := os.ReadFile("../cmd/cmd.go")
+	cmdSource, err := os.ReadFile("../router/routes.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestBusinessContextMiddlewareIsRegisteredAndIdentityIsSynchronized(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(cmdSource), "s.Use(middleware.TraceID)\n\t\t\ts.Use(middleware.BusinessContext)") {
+	if !strings.Contains(string(cmdSource), "s.Use(middleware.TraceID)\n\ts.Use(middleware.BusinessContext)") {
 		t.Fatal("BusinessContext middleware must be registered immediately after TraceID")
 	}
 	if !strings.Contains(string(authSource), "syncBusinessContext(r, bizctx.Values{") {

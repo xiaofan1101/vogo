@@ -11,7 +11,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	userSource := readAccountValiditySource(t, "user/user.go")
 	onlineSource := readAccountValiditySource(t, "session/online.go")
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
-	cmdSource := readAccountValiditySource(t, "../../cmd/cmd.go")
+	cmdSource := readAccountValiditySource(t, "../../router/routes.go")
 
 	if !strings.Contains(authSource, "AccountEffectiveStatusAt(") {
 		t.Fatal("login must enforce account validity")
@@ -86,7 +86,7 @@ func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
 	for name, path := range map[string]string{
 		"public schema":   "../../../manifest/sql/public.sql",
 		"shared schema":   "../../../manifest/sql/shared.sql",
-		"runtime OpenAPI": "../../cmd/admin-openapi.json",
+		"runtime OpenAPI": "../../router/admin-openapi.json",
 		"generated docs":  "../../../../../docs/generated/admin-openapi.json",
 	} {
 		source := readAccountValiditySource(t, path)

@@ -63,9 +63,9 @@ apps/server/
 │   ├── admin/<模块>/        后台接口 Req/Res
 │   └── api/<模块>/v1/       前台与开放接口 Req/Res
 ├── internal/
-│   ├── cmd/                只放命令定义：main（调用 boot）、version、openapi
+│   ├── cmd/                只放命令定义：main（调用 boot）、version
 │   ├── boot/        【新】  启动编排：启动检查、节点号租约、按顺序启动后台任务、优雅退出
-│   ├── router/      【新】  路由注册：admin.go、api.go、frontend.go（前端静态文件和页面回退）
+│   ├── router/      【新】  routes.go（全局中间件和全部接口路由）、server.go、frontend.go、site_files.go、openapi.go
 │   ├── controller/{admin,api}/<模块>/
 │   ├── service/<模块>/
 │   ├── middleware/
@@ -92,14 +92,14 @@ apps/server/
 
 | 现在在 `cmd` | 去向 | 说明 |
 | --- | --- | --- |
-| `Main` 命令定义、`version.go`、`openapi.go` | 留在 `cmd` | `Main` 只剩几行：调 `boot.Run(ctx)` |
-| 启动检查 `database_security.go`、`startup_services.go`、`startup_config.go` | `boot/check*.go` | 启动前的生产检查 |
-| 节点号租约 `snowflake_lease.go` | `boot/node_lease.go` | 启动时领取、运行中续期 |
-| 启动 14 个后台任务（定时任务、任务中心、通知、备份……） | `boot/workers.go` | 一处列出启动顺序和失败处理 |
-| 后台路由注册 | `router/admin.go` | 按模块分组，可再拆 `admin_system.go` 等 |
-| 前台与开放接口路由 | `router/api.go` | |
-| 前端静态文件、页面回退、安全响应头绑定 `site_files.go` 与 `bindFrontendRoutes` 等 | `router/frontend.go` | |
-| 25 个测试文件 | 跟着被测代码走 | 读源码的契约测试要改相对路径 |
+| `Main` 命令定义、`version.go` | 留在 `cmd` | `Main` 只剩一行：`return boot.Run(ctx)` |
+| 启动检查 `database_security.go`、`startup_services.go`、`startup_config.go` | `boot/` 原文件名 | 启动前的生产检查 |
+| 节点号租约 `snowflake_lease.go` | `boot/snowflake_lease.go` | 启动时领取、运行中续期 |
+| 启动顺序（检查 → 指标 → 节点号 → 中间件配置 → 建服务 → 数据目录与主密钥 → 注册路由 → 14 个后台任务 → 监听） | `boot/boot.go` 的 `Run` | 一处列出启动顺序和失败处理 |
+| 全局中间件、接口文档、`/api/v1` 下全部路由（含后台） | `router/routes.go` 的 `Bind` | 原样搬成一个函数：路由树的嵌套和挂载顺序一眼能核对，生成接口契约的工具按它解析；以后要拆成按模块的文件，再单独做 |
+| 建 HTTP 服务、安全头钩子、前端页面和静态文件 | `router/server.go`、`router/frontend.go` | |
+| 站点文件 `site_files.go`、接口文档页 `openapi.go` 与 `admin-openapi.json` | `router/` | `openapi.go` 是路由，不是命令 |
+| 25 个测试文件 | 跟着被测代码走：10 个到 `router`、7 个到 `boot`，其余 8 个与启动无关，留在 `cmd` | 读源码的契约测试改读 `routes.go`、`boot.go` |
 
 依赖方向：`cmd → boot → router → controller → service`；`boot` 不被业务代码引用。结构测试加一条：`service`、`controller` 不能引用 `cmd`、`boot`、`router`。
 

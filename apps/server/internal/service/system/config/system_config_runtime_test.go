@@ -70,7 +70,7 @@ func TestProcessRuntimeConfigIsReappliedOnEveryNode(t *testing.T) {
 			t.Fatalf("process-wide config must be reapplied periodically on every node, missing %q", expected)
 		}
 	}
-	cmd, err := os.ReadFile("../../../cmd/cmd.go")
+	cmd, err := os.ReadFile("../../../boot/boot.go")
 	if err != nil {
 		t.Fatal(err)
 	}

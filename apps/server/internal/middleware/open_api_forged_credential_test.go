@@ -19,7 +19,7 @@ import (
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 
-// startOpenAPIGateServer 按 cmd.go 的顺序挂上全局限流和开放接口门禁，门禁的凭据校验见 authorizeManagedOpenAPI。
+// startOpenAPIGateServer 按 internal/router 的顺序挂上全局限流和开放接口门禁，门禁的凭据校验见 authorizeManagedOpenAPI。
 func startOpenAPIGateServer(t *testing.T) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

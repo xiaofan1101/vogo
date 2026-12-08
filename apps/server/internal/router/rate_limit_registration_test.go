@@ -1,7 +1,6 @@
-package cmd
+package router
 
 import (
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,10 +11,10 @@ import (
 	"vogo/internal/security/ratelimit"
 )
 
-// 统一兜底在 cmd.go 注册：语句超时标记和全局限流位于统一响应之后、开放接口门禁之前（限流在凭据查库之前）；
+// 统一兜底在 router 注册：语句超时标记和全局限流位于统一响应之后、开放接口门禁之前（限流在凭据查库之前）；
 // 后台限流紧跟后台认证，先于操作日志、租户解析和权限查询。
 func TestRateLimitAndStatementTimeoutMiddlewareOrder(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +25,7 @@ func TestRateLimitAndStatementTimeoutMiddlewareOrder(t *testing.T) {
 		for _, fragment := range fragments {
 			index := strings.Index(source, fragment)
 			if index < 0 {
-				t.Fatalf("cmd.go must register %s", fragment)
+				t.Fatalf("router must register %s", fragment)
 			}
 			if index <= previous || strings.Count(source, fragment) != 1 {
 				t.Fatalf("%s must be registered exactly once, after %s", fragment, fragments[0])
@@ -61,7 +60,7 @@ func TestRateLimitAndStatementTimeoutMiddlewareOrder(t *testing.T) {
 // 后台未登录的路由不经过 AdminRateLimit，只能由全局限流按 admin.auth 类别计数：新增这类路由时必须同步登记到类别表，
 // 否则它会被当作需要登录的后台路由，两个限流中间件都不计数。
 func TestUnauthenticatedAdminRoutesAreCountedByTheGlobalLimiter(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +68,7 @@ func TestUnauthenticatedAdminRoutesAreCountedByTheGlobalLimiter(t *testing.T) {
 	start := strings.Index(source, `group.Group("/admin"`)
 	end := strings.Index(source, "group.Middleware(middleware.AdminAuth)")
 	if start < 0 || end < start {
-		t.Fatal("admin route groups not found in cmd.go")
+		t.Fatal("admin route groups not found in router source")
 	}
 	unauthenticated := regexp.MustCompile(`group\.Bind\([\w.]+\)`).FindAllString(source[start:end], -1)
 	listed := 0
@@ -80,7 +79,7 @@ func TestUnauthenticatedAdminRoutesAreCountedByTheGlobalLimiter(t *testing.T) {
 		}
 	}
 	if len(unauthenticated) == 0 || len(unauthenticated) != listed {
-		t.Fatalf("cmd.go binds %d unauthenticated admin routes but the rate limit table lists %d admin.auth routes: %v", len(unauthenticated), listed, unauthenticated)
+		t.Fatalf("router binds %d unauthenticated admin routes but the rate limit table lists %d admin.auth routes: %v", len(unauthenticated), listed, unauthenticated)
 	}
 }
 

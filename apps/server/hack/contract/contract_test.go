@@ -147,7 +147,7 @@ func TestGenerateAssignsUniqueOperationIDs(t *testing.T) {
 func TestGenerateExportsEveryStaticControllerBinding(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		root := projectRoot(t)
-		bindings, err := parseRouteBindings(filepath.Join(root, "internal", "cmd", "cmd.go"))
+		bindings, err := parseRouteBindings(filepath.Join(root, "internal", "router", "routes.go"))
 		t.AssertNil(err)
 		spec, err := Generate(root)
 		t.AssertNil(err)
@@ -483,7 +483,7 @@ func TestGeneratedFilesAreCurrent(t *testing.T) {
 		t.AssertNil(err)
 		actualOpenAPI, err := os.ReadFile(filepath.Join(generatedDir, "admin-openapi.json"))
 		t.AssertNil(err)
-		runtimeOpenAPI, err := os.ReadFile(filepath.Join(root, "internal", "cmd", "admin-openapi.json"))
+		runtimeOpenAPI, err := os.ReadFile(filepath.Join(root, "internal", "router", "admin-openapi.json"))
 		t.AssertNil(err)
 
 		t.Assert(string(actualContract), string(RenderMarkdown(spec)))

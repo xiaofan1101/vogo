@@ -1,13 +1,12 @@
-package cmd
+package boot
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
 func TestAgentTrafficUsesDedicatedMTLSWebSocketGateway(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readServerSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +37,7 @@ func TestAgentTrafficUsesDedicatedMTLSWebSocketGateway(t *testing.T) {
 }
 
 func TestAgentManagerAdminConnectionListIsBound(t *testing.T) {
-	raw, err := os.ReadFile("cmd.go")
+	raw, err := readServerSource()
 	if err != nil {
 		t.Fatal(err)
 	}

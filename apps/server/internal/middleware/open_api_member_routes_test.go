@@ -10,7 +10,7 @@ import (
 // 会员接口都由官网前端直接调用，不走开放接口门禁：接口契约里每个 /api/v1/member/ 路由都必须登记为一方路由
 // （第三方登录回调按正则匹配）。新增会员接口漏登记时，官网调用会被门禁拒绝（403「API 未开放」）。
 func TestEveryMemberRouteIsFirstParty(t *testing.T) {
-	raw, err := os.ReadFile("../cmd/admin-openapi.json")
+	raw, err := os.ReadFile("../router/admin-openapi.json")
 	if err != nil {
 		t.Fatal(err)
 	}

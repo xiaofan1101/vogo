@@ -169,7 +169,7 @@ type CronFunc func(ctx context.Context) error
 
 | 事件           | 动作                                                                  |
 | -------------- | --------------------------------------------------------------------- |
-| 服务启动       | `cmd.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
+| 服务启动       | `internal/boot/boot.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
 | SetStatus 启用 | 调用 `AddTask()` 添加调度                                             |
 | SetStatus 禁用 | 调用 `RemoveTask()` 移除调度                                          |
 | Edit 保存      | 如果任务启用中，先 RemoveTask 再 AddTask                              |
@@ -255,4 +255,4 @@ VALUES
 
 ### 路由
 
-在 `cmd.go` 中添加 `/admin/dashboard` 路由组，在已认证的路由组内。
+在 `internal/router/routes.go` 中添加 `/admin/dashboard` 路由组，在已认证的路由组内。

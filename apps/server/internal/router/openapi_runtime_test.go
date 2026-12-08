@@ -1,4 +1,4 @@
-package cmd
+package router
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ func TestRuntimeOpenAPIUsesTheGeneratedContractAsItsSingleSource(t *testing.T) {
 	if !json.Valid(runtimeSpec) || !bytes.Equal(runtimeSpec, generatedSpec) {
 		t.Fatal("runtime /api.json artifact must exactly match docs/generated/admin-openapi.json")
 	}
-	cmdSource, err := os.ReadFile("cmd.go")
+	cmdSource, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}

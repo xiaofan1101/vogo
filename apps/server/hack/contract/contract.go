@@ -99,7 +99,7 @@ func Generate(serverRoot string) (Spec, error) {
 			controllerMethods[name] = method
 		}
 	}
-	bindings, err := parseRouteBindings(filepath.Join(serverRoot, "internal", "cmd", "cmd.go"))
+	bindings, err := parseRouteBindings(filepath.Join(serverRoot, "internal", "router", "routes.go"))
 	if err != nil {
 		return Spec{}, err
 	}
@@ -698,7 +698,7 @@ func WriteGenerated(serverRoot string) error {
 	if err := os.WriteFile(filepath.Join(outputDir, "admin-openapi.json"), openAPI, 0o644); err != nil {
 		return err
 	}
-	runtimeOutput := filepath.Join(serverRoot, "internal", "cmd", "admin-openapi.json")
+	runtimeOutput := filepath.Join(serverRoot, "internal", "router", "admin-openapi.json")
 	return os.WriteFile(runtimeOutput, openAPI, 0o644)
 }
 

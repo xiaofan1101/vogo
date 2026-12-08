@@ -1,9 +1,8 @@
-package cmd
+package router
 
 import (
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
@@ -91,13 +90,13 @@ func TestBoundSiteFilesMatchTheRateLimitTable(t *testing.T) {
 	}
 }
 
-// cmd.go 用门户控制器的处理器注册站点文件。
+// router 用门户控制器的处理器注册站点文件。
 func TestCmdBindsThePortalSiteFileHandlers(t *testing.T) {
-	source, err := os.ReadFile("cmd.go")
+	source, err := readRouterSource()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Count(string(source), "bindSiteFileRoutes(s, clientApi.Portal.Robots, clientApi.Portal.Sitemap)") != 1 {
-		t.Fatal("cmd.go must bind the portal robots.txt and sitemap.xml handlers exactly once")
+		t.Fatal("router must bind the portal robots.txt and sitemap.xml handlers exactly once")
 	}
 }

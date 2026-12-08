@@ -80,6 +80,9 @@ func currentTestDir(t *testing.T) string {
 	return filepath.Dir(filepath.Dir(file))
 }
 
+// startupLayers 是启动链路的三个包及其先后：cmd 调 boot，boot 调 router。
+var startupLayers = map[string]int{"vogo/internal/cmd": 0, "vogo/internal/boot": 1, "vogo/internal/router": 2}
+
 func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 	serviceDir := currentTestDir(t)
 	entries, err := os.ReadDir(serviceDir)
@@ -119,6 +122,12 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 			}
 			if foundation && strings.HasPrefix(dependency, "vogo/internal/service/") {
 				t.Errorf("基础能力 %s 不能反向依赖业务 Service %s", relative, dependency)
+			}
+			// 启动链路单向依赖 cmd → boot → router；业务、控制器、中间件等都不能引用这三个包。
+			if layer, ok := startupLayers[dependency]; ok {
+				if own, isStartup := startupLayers["vogo/internal/"+component]; !isStartup || own >= layer {
+					t.Errorf("%s 不能引用启动链路包 %s（只允许 cmd → boot → router）", relative, dependency)
+				}
 			}
 		}
 		return nil

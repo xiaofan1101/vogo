@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -29,11 +29,11 @@ func TestRestoringAnAttachmentDoesNotCountItTwiceAgainstTheQuotaPostgres(t *test
 		if _, err := tx.Exec("INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, driver, path, deleted_at) VALUES ($1, $2, 'quota.bin', '/quota.bin', $3, 'local', $4, NOW())", id, tenant, 5<<20, path); err != nil {
 			return err
 		}
-		snapshot, err := json.Marshal(systemservice.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: "./storage/uploads"})
+		snapshot, err := json.Marshal(systemattachment.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: "./storage/uploads"})
 		if err != nil {
 			return err
 		}
-		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: utility.GenID(), TenantId: tenant, AttachmentId: id, Driver: "local", Path: path, Url: string(snapshot), Status: systemservice.AttachmentQueueStatusDone}).Insert(); err != nil {
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: utility.GenID(), TenantId: tenant, AttachmentId: id, Driver: "local", Path: path, Url: string(snapshot), Status: systemattachment.AttachmentQueueStatusDone}).Insert(); err != nil {
 			return err
 		}
 		row, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenant, Id: id}).Fields("id,path,driver,size").One()

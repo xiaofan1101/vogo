@@ -37,6 +37,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
@@ -275,7 +276,7 @@ func memberAvatarURL(ctx context.Context, tenantId string, attachmentId int64) s
 	if attachmentId <= 0 {
 		return ""
 	}
-	result, err := systemservice.Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
+	result, err := systemattachment.Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
 		return ""
@@ -291,11 +292,11 @@ func (s *sMember) UploadAvatar(ctx context.Context, input *model.MemberAvatarUpl
 	if err := validateMemberAvatarUpload(file); err != nil {
 		return nil, err
 	}
-	attachmentId, err := systemservice.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
+	attachmentId, err := systemattachment.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
 	if err != nil {
 		return nil, err
 	}
-	signed, err := systemservice.Attachment().SignUrlForTenant(ctx, bizctx.TenantIDOrDefault(ctx), attachmentId)
+	signed, err := systemattachment.Attachment().SignUrlForTenant(ctx, bizctx.TenantIDOrDefault(ctx), attachmentId)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
 		return &model.MemberAvatarUploadOutput{AttachmentId: attachmentId}, nil
@@ -316,7 +317,7 @@ func (s *sMember) List(ctx context.Context, req *model.MemberListInput) (*model.
 			attachmentIDs = append(attachmentIDs, item.AvatarAttachmentId)
 		}
 	}
-	signedURLs, signErr := systemservice.Attachment().SignURLsForTenant(ctx, tenantId, attachmentIDs)
+	signedURLs, signErr := systemattachment.Attachment().SignURLsForTenant(ctx, tenantId, attachmentIDs)
 	if signErr != nil {
 		g.Log().Warningf(ctx, "批量生成会员头像访问地址失败 error=%s", safelog.DiagnosticError(signErr))
 	}

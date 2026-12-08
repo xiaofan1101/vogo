@@ -7,12 +7,13 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
+	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 )
 
 func TestUserPreferencesFollowTheAccountPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
-	actor := insertGalleryActor(t, tenant)
+	actor := bizfixture.InsertGalleryActor(t, tenant)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: actor})
 	updatedAt := func() string {
 		t.Helper()

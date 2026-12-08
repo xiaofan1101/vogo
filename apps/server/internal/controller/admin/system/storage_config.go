@@ -5,7 +5,7 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemstorage "vogo/internal/service/system/storage"
 )
 
 var StorageConfig = cStorageConfig{}
@@ -14,7 +14,7 @@ type cStorageConfig struct{}
 
 // List 获取存储配置列表
 func (c *cStorageConfig) List(ctx context.Context, req *v1.StorageConfigListReq) (res *v1.StorageConfigListRes, err error) {
-	items, err := systemservice.StorageConfig().List(ctx)
+	items, err := systemstorage.StorageConfig().List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +32,7 @@ func (c *cStorageConfig) List(ctx context.Context, req *v1.StorageConfigListReq)
 
 // Edit 新建或修改存储配置
 func (c *cStorageConfig) Edit(ctx context.Context, req *v1.StorageConfigEditReq) (res *v1.StorageConfigEditRes, err error) {
-	id, err := systemservice.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
+	id, err := systemstorage.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
 		Id: req.Id, Name: req.Name, Driver: req.Driver, LocalPath: req.LocalPath, Endpoint: req.Endpoint,
 		Bucket: req.Bucket, Region: req.Region, PublicBaseUrl: req.PublicBaseUrl, AccessKey: req.AccessKey,
 		SecretKey: req.SecretKey, Status: req.Status, Remark: req.Remark,
@@ -42,22 +42,22 @@ func (c *cStorageConfig) Edit(ctx context.Context, req *v1.StorageConfigEditReq)
 
 // SetDefault 设为默认存储配置
 func (c *cStorageConfig) SetDefault(ctx context.Context, req *v1.StorageConfigDefaultReq) (res *v1.StorageConfigDefaultRes, err error) {
-	return &v1.StorageConfigDefaultRes{}, systemservice.StorageConfig().SetDefault(ctx, req.Id)
+	return &v1.StorageConfigDefaultRes{}, systemstorage.StorageConfig().SetDefault(ctx, req.Id)
 }
 
 // Delete 删除存储配置
 func (c *cStorageConfig) Delete(ctx context.Context, req *v1.StorageConfigDeleteReq) (res *v1.StorageConfigDeleteRes, err error) {
-	return &v1.StorageConfigDeleteRes{}, systemservice.StorageConfig().Delete(ctx, req.Id)
+	return &v1.StorageConfigDeleteRes{}, systemstorage.StorageConfig().Delete(ctx, req.Id)
 }
 
 // Test 测试存储连通性
 func (c *cStorageConfig) Test(ctx context.Context, req *v1.StorageConfigTestReq) (res *v1.StorageConfigTestRes, err error) {
-	return &v1.StorageConfigTestRes{}, systemservice.StorageConfig().Test(ctx, req.Id)
+	return &v1.StorageConfigTestRes{}, systemstorage.StorageConfig().Test(ctx, req.Id)
 }
 
 // Usage 按存储配置统计文件
 func (c *cStorageConfig) Usage(ctx context.Context, req *v1.StorageConfigUsageReq) (res *v1.StorageConfigUsageRes, err error) {
-	items, err := systemservice.StorageConfig().Usage(ctx)
+	items, err := systemstorage.StorageConfig().Usage(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (c *cStorageConfig) Usage(ctx context.Context, req *v1.StorageConfigUsageRe
 
 // Migrate 开始存储迁移
 func (c *cStorageConfig) Migrate(ctx context.Context, req *v1.StorageConfigMigrateReq) (res *v1.StorageConfigMigrateRes, err error) {
-	id, err := systemservice.StorageConfig().StartMigration(ctx, req.SourceId, req.TargetId)
+	id, err := systemstorage.StorageConfig().StartMigration(ctx, req.SourceId, req.TargetId)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (c *cStorageConfig) Migrate(ctx context.Context, req *v1.StorageConfigMigra
 
 // Migrations 获取存储迁移进度
 func (c *cStorageConfig) Migrations(ctx context.Context, req *v1.StorageMigrationListReq) (res *v1.StorageMigrationListRes, err error) {
-	items, err := systemservice.StorageConfig().Migrations(ctx)
+	items, err := systemstorage.StorageConfig().Migrations(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -92,5 +92,5 @@ func (c *cStorageConfig) Migrations(ctx context.Context, req *v1.StorageMigratio
 
 // StopMigration 停止存储迁移
 func (c *cStorageConfig) StopMigration(ctx context.Context, req *v1.StorageMigrationStopReq) (res *v1.StorageMigrationStopRes, err error) {
-	return &v1.StorageMigrationStopRes{}, systemservice.StorageConfig().StopMigration(ctx, req.Id)
+	return &v1.StorageMigrationStopRes{}, systemstorage.StorageConfig().StopMigration(ctx, req.Id)
 }

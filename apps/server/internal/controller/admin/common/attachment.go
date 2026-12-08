@@ -12,7 +12,7 @@ import (
 
 	v1 "vogo/api/admin/common"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 )
 
 var Attachment = cAttachment{}
@@ -21,7 +21,7 @@ type cAttachment struct{}
 
 // Usage 获取附件用量、存储配额与上传限制
 func (c *cAttachment) Usage(ctx context.Context, req *v1.AttachmentUsageReq) (res *v1.AttachmentUsageRes, err error) {
-	output, err := systemservice.Attachment().Usage(ctx)
+	output, err := systemattachment.Attachment().Usage(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (c *cAttachment) Usage(ctx context.Context, req *v1.AttachmentUsageReq) (re
 
 // List 获取附件列表
 func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res *v1.AttachmentListRes, err error) {
-	output, err := systemservice.Attachment().List(ctx, &model.AttachmentListInput{
+	output, err := systemattachment.Attachment().List(ctx, &model.AttachmentListInput{
 		Page:     req.Page,
 		PageSize: req.PageSize,
 		Name:     req.Name,
@@ -74,7 +74,7 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 
 // SignUrl 获取附件临时访问地址
 func (c *cAttachment) SignUrl(ctx context.Context, req *v1.AttachmentSignUrlReq) (res *v1.AttachmentSignUrlRes, err error) {
-	output, err := systemservice.Attachment().SignUrl(ctx, req.Id, req.Disposition)
+	output, err := systemattachment.Attachment().SignUrl(ctx, req.Id, req.Disposition)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (c *cAttachment) SignUrl(ctx context.Context, req *v1.AttachmentSignUrlReq)
 
 // References 查看附件被哪些业务记录引用
 func (c *cAttachment) References(ctx context.Context, req *v1.AttachmentReferencesReq) (res *v1.AttachmentReferencesRes, err error) {
-	references, err := systemservice.Attachment().References(ctx, req.Id)
+	references, err := systemattachment.Attachment().References(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -100,20 +100,20 @@ func (c *cAttachment) References(ctx context.Context, req *v1.AttachmentReferenc
 
 // Delete 删除附件
 func (c *cAttachment) Delete(ctx context.Context, req *v1.AttachmentDeleteReq) (res *v1.AttachmentDeleteRes, err error) {
-	err = systemservice.Attachment().Delete(ctx, req.Ids)
+	err = systemattachment.Attachment().Delete(ctx, req.Ids)
 	return &v1.AttachmentDeleteRes{}, err
 }
 
 // Rename 重命名附件
 func (c *cAttachment) Rename(ctx context.Context, req *v1.AttachmentRenameReq) (res *v1.AttachmentRenameRes, err error) {
-	err = systemservice.Attachment().Rename(ctx, req.Id, req.Name)
+	err = systemattachment.Attachment().Rename(ctx, req.Id, req.Name)
 	return &v1.AttachmentRenameRes{}, err
 }
 
 // DownloadArchive 把选中的附件打包成 zip 下载
 func (c *cAttachment) DownloadArchive(ctx context.Context, req *v1.AttachmentDownloadReq) (res *v1.AttachmentDownloadRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
-	return nil, systemservice.Attachment().DownloadArchive(ctx, req.Ids, func(size int64, deadline time.Time) (io.Writer, error) {
+	return nil, systemattachment.Attachment().DownloadArchive(ctx, req.Ids, func(size int64, deadline time.Time) (io.Writer, error) {
 		// 慢速读取的客户端到截止时间后写入失败，服务端随即结束下载、释放打包名额。
 		if err := setResponseWriteDeadline(r, deadline); err != nil {
 			return nil, err
@@ -140,7 +140,7 @@ func (c *cAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	if req.File != nil {
 		input.File = req.File.FileHeader
 	}
-	id, err := systemservice.Attachment().Upload(ctx, input)
+	id, err := systemattachment.Attachment().Upload(ctx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func (c *cAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 
 // ChunkBegin 开始或继续分片上传
 func (c *cAttachment) ChunkBegin(ctx context.Context, req *v1.AttachmentChunkBeginReq) (res *v1.AttachmentChunkBeginRes, err error) {
-	state, err := systemservice.Attachment().StartChunkUpload(ctx, model.AttachmentChunkStartInput{
+	state, err := systemattachment.Attachment().StartChunkUpload(ctx, model.AttachmentChunkStartInput{
 		Name: req.Name, Size: req.Size, LastModified: req.LastModified, HeadSHA256: req.HeadSha256,
 	})
 	if err != nil {
@@ -164,7 +164,7 @@ func (c *cAttachment) ChunkUpload(ctx context.Context, req *v1.AttachmentChunkUp
 	if req.File != nil {
 		input.File = req.File.FileHeader
 	}
-	if err := systemservice.Attachment().UploadChunk(ctx, input); err != nil {
+	if err := systemattachment.Attachment().UploadChunk(ctx, input); err != nil {
 		return nil, err
 	}
 	return &v1.AttachmentChunkUploadRes{}, nil
@@ -172,7 +172,7 @@ func (c *cAttachment) ChunkUpload(ctx context.Context, req *v1.AttachmentChunkUp
 
 // ChunkMerge 合并分片
 func (c *cAttachment) ChunkMerge(ctx context.Context, req *v1.AttachmentChunkMergeReq) (res *v1.AttachmentChunkMergeRes, err error) {
-	state, err := systemservice.Attachment().CompleteChunkUpload(ctx, req.UploadId)
+	state, err := systemattachment.Attachment().CompleteChunkUpload(ctx, req.UploadId)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +181,7 @@ func (c *cAttachment) ChunkMerge(ctx context.Context, req *v1.AttachmentChunkMer
 
 // ChunkProgress 查询分片上传状态
 func (c *cAttachment) ChunkProgress(ctx context.Context, req *v1.AttachmentChunkProgressReq) (res *v1.AttachmentChunkProgressRes, err error) {
-	state, err := systemservice.Attachment().ChunkUploadStatus(ctx, req.UploadId)
+	state, err := systemattachment.Attachment().ChunkUploadStatus(ctx, req.UploadId)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (c *cAttachment) ChunkProgress(ctx context.Context, req *v1.AttachmentChunk
 
 // ChunkCancel 取消分片上传
 func (c *cAttachment) ChunkCancel(ctx context.Context, req *v1.AttachmentChunkCancelReq) (res *v1.AttachmentChunkCancelRes, err error) {
-	if err := systemservice.Attachment().CancelChunkUpload(ctx, req.UploadId); err != nil {
+	if err := systemattachment.Attachment().CancelChunkUpload(ctx, req.UploadId); err != nil {
 		return nil, err
 	}
 	return &v1.AttachmentChunkCancelRes{}, nil

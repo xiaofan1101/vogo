@@ -30,9 +30,11 @@ import (
 	memberservice "vogo/internal/service/member"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
+	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 	"vogo/utility"
@@ -429,7 +431,7 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	if err := systemaccess.CheckExportFieldRefs(ctx, artifactFields); err != nil {
 		return nil, err
 	}
-	stream, err := systemservice.Attachment().OpenForTenant(ctx, tenantID, attachmentID)
+	stream, err := systemattachment.Attachment().OpenForTenant(ctx, tenantID, attachmentID)
 	if err != nil {
 		return nil, err
 	}
@@ -529,7 +531,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err != nil {
 		return err
 	}
-	attachmentID, storeErr := systemservice.Attachment().StoreGeneratedCSV(workerCtx, artifact.Download, artifact.Size, artifact.FileName)
+	attachmentID, storeErr := systemattachment.Attachment().StoreGeneratedCSV(workerCtx, artifact.Download, artifact.Size, artifact.FileName)
 	closeErr := artifact.Download.Close()
 	if err = errors.Join(storeErr, closeErr); err != nil {
 		if attachmentID > 0 {
@@ -584,7 +586,7 @@ const unlinkedExportFileCleanupTimeout = 10 * time.Second
 func deleteUnlinkedExportFile(ctx context.Context, tenantID string, attachmentID int64) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlinkedExportFileCleanupTimeout)
 	defer cancel()
-	return systemservice.Attachment().DeleteGeneratedForTenant(cleanupCtx, tenantID, []int64{attachmentID})
+	return systemattachment.Attachment().DeleteGeneratedForTenant(cleanupCtx, tenantID, []int64{attachmentID})
 }
 
 func (s *sExportTask) failClaimed(ctx context.Context, task entity.SysExportTask, cause error) error {
@@ -844,11 +846,11 @@ func (s *sExportTask) cleanupExpiredForTenant(ctx context.Context, tenantID stri
 
 func (s *sExportTask) cleanupExpiredArtifactsForTenant(ctx context.Context, tenantID string) error {
 	var errs []error
-	for range systemservice.DatabaseMaintenanceMaxBatches {
-		var artifacts []systemservice.ExpiredExportTaskArtifact
+	for range systemmaintenance.DatabaseMaintenanceMaxBatches {
+		var artifacts []systemmaintenance.ExpiredExportTaskArtifact
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			var err error
-			artifacts, err = systemservice.ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, systemservice.DatabaseMaintenanceBatchSize)
+			artifacts, err = systemmaintenance.ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, systemmaintenance.DatabaseMaintenanceBatchSize)
 			return err
 		}); err != nil {
 			return errors.Join(append(errs, err)...)
@@ -861,7 +863,7 @@ func (s *sExportTask) cleanupExpiredArtifactsForTenant(ctx context.Context, tena
 				errs = append(errs, inputerror.Wrap(err, "export.cleanup_expired_failed", i18n.Params{"tenant": tenantID, "task": artifact.Id}))
 			}
 		}
-		if len(artifacts) < systemservice.DatabaseMaintenanceBatchSize {
+		if len(artifacts) < systemmaintenance.DatabaseMaintenanceBatchSize {
 			return errors.Join(errs...)
 		}
 	}
@@ -872,11 +874,11 @@ func (s *sExportTask) cleanupExpiredArtifactsForTenant(ctx context.Context, tena
 // 导出任务回写 attachment_id 之前进程退出、回写失败后删除也失败、租约过期重跑覆盖了 attachment_id 都会留下这种文件。
 // 每个文件单独一个事务：某个文件清理失败时跳过它继续处理其他的，最后汇总报错。
 func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) error {
-	createdBefore := time.Now().Add(-systemservice.OrphanGeneratedAttachmentMinAge)
+	createdBefore := time.Now().Add(-systemmaintenance.OrphanGeneratedAttachmentMinAge)
 	var ids []int64
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		ids, err = systemservice.ListOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, systemservice.DatabaseMaintenanceBatchSize)
+		ids, err = systemmaintenance.ListOrphanGeneratedAttachmentsTx(ctx, tx, tenantID, createdBefore, systemmaintenance.DatabaseMaintenanceBatchSize)
 		return err
 	}); err != nil {
 		return inputerror.Wrap(err, "export.cleanup_orphan_list_failed", i18n.Params{"tenant": tenantID})
@@ -884,7 +886,7 @@ func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) 
 	var errs []error
 	for _, id := range ids {
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-			return systemservice.PurgeOrphanGeneratedAttachmentTx(ctx, tx, tenantID, createdBefore, id)
+			return systemmaintenance.PurgeOrphanGeneratedAttachmentTx(ctx, tx, tenantID, createdBefore, id)
 		}); err != nil {
 			errs = append(errs, inputerror.Wrap(err, "export.cleanup_orphan_failed", i18n.Params{"tenant": tenantID, "attachment": id}))
 		}
@@ -892,14 +894,14 @@ func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) 
 	return errors.Join(errs...)
 }
 
-func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact systemservice.ExpiredExportTaskArtifact) error {
+func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact systemmaintenance.ExpiredExportTaskArtifact) error {
 	if artifact.AttachmentId > 0 {
-		if err := systemservice.Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{artifact.AttachmentId}); err != nil {
+		if err := systemattachment.Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{artifact.AttachmentId}); err != nil {
 			return err
 		}
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		return systemservice.ClearExpiredExportAttachmentTx(ctx, tx, tenantID, artifact)
+		return systemmaintenance.ClearExpiredExportAttachmentTx(ctx, tx, tenantID, artifact)
 	})
 }
 
@@ -940,24 +942,24 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 			queueCutoff := now.Add(-time.Duration(queueRetentionDays) * 24 * time.Hour)
 			instanceCutoff := now.Add(-time.Duration(instanceRetentionDays) * 24 * time.Hour)
 			cronLogCutoff := now.Add(-time.Duration(cronLogRetentionDays) * 24 * time.Hour)
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
 				return err
 			}
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_attachment_delete_queue", "processed_at", scope.Id, queueCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_attachment_delete_queue", "processed_at", scope.Id, queueCutoff); err != nil {
 				return err
 			}
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_alert_delivery", "updated_at", scope.Id, queueCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "monitor_alert_delivery", "updated_at", scope.Id, queueCutoff); err != nil {
 				return err
 			}
 			// 系统任务每天写入上万条日志，每天清一次跟不上写入速度，随每小时的运维清理一起删除。
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", scope.Id, cronLogCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", scope.Id, cronLogCutoff); err != nil {
 				return err
 			}
 			// 已结束且文件已清理的导出任务记录与终态队列同一保留期。
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_export_task", "updated_at", scope.Id, queueCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_export_task", "updated_at", scope.Id, queueCutoff); err != nil {
 				return err
 			}
-			return systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
+			return systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
 		}); err != nil {
 			errs = append(errs, inputerror.Wrap(err, "export.cleanup_operations_failed", i18n.Params{"tenant": scope.Id}))
 		}
@@ -970,7 +972,7 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 	}
 	globalCutoff := time.Now().Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
 	errs = append(errs, g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		return systemservice.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff)
+		return systemmaintenance.DeleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff)
 	}))
 	return errors.Join(errs...)
 }

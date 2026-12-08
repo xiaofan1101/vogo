@@ -32,9 +32,9 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/security/agentsecret"
 	commerceservice "vogo/internal/service/commerce"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	systemdict "vogo/internal/service/system/dict"
+	systemstorage "vogo/internal/service/system/storage"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -179,12 +179,12 @@ func validateTenantBackupDownloadPath(root, path string) (string, error) {
 const tenantBackupDownloadURLSeconds = 300
 
 // currentBackupStorage 返回新备份和数据导出的存放位置：系统配置没有选存储配置时只存本地备份目录（返回 nil）。
-func currentBackupStorage(ctx context.Context) (*systemservice.BackupStorageTarget, error) {
+func currentBackupStorage(ctx context.Context) (*systemstorage.BackupStorageTarget, error) {
 	id, err := systemconfig.Config().TenantBackupStorageConfigId(ctx)
 	if err != nil || id == 0 {
 		return nil, err
 	}
-	target, err := systemservice.LoadBackupStorageTarget(ctx, id)
+	target, err := systemstorage.LoadBackupStorageTarget(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +203,7 @@ func newExportJob(ctx context.Context, id, tenantId, path, kind string, insert f
 	}
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if target != nil {
-			if err := systemservice.MarkBackupStorageInUseTx(ctx, tx, *target); err != nil {
+			if err := systemstorage.MarkBackupStorageInUseTx(ctx, tx, *target); err != nil {
 				return err
 			}
 		}
@@ -408,7 +408,7 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 // 300 秒的临时地址，本地文件先确认仍在备份目录内再交给受控的文件下载。
 func resolveTenantBackupTransfer(ctx context.Context, record tenantBackupTransferRecord, fileName string) (model.TenantBackupDownloadOutput, error) {
 	if record.StorageConfigId > 0 && strings.TrimSpace(record.ObjectKey) != "" {
-		target, err := systemservice.LoadBackupStorageTarget(ctx, record.StorageConfigId)
+		target, err := systemstorage.LoadBackupStorageTarget(ctx, record.StorageConfigId)
 		if err != nil {
 			return model.TenantBackupDownloadOutput{}, err
 		}
@@ -535,7 +535,7 @@ func syncTenantBackupObject(ctx context.Context, tenantId, localPath string, sto
 	if storageConfigId == 0 {
 		return tenantBackupStorageResult{Driver: "local", ObjectKey: localPath}, nil
 	}
-	target, err := systemservice.LoadBackupStorageTarget(ctx, storageConfigId)
+	target, err := systemstorage.LoadBackupStorageTarget(ctx, storageConfigId)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
@@ -573,7 +573,7 @@ func openTenantBackupUpload(localPath string) (*os.File, int64, string, error) {
 }
 
 // putTenantBackupObject 把备份或导出文件一次上传到备份存放位置（经对象存储 SDK），对象键按租户隔离。
-func putTenantBackupObject(ctx context.Context, target systemservice.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
+func putTenantBackupObject(ctx context.Context, target systemstorage.BackupStorageTarget, tenantId, localPath string) (tenantBackupStorageResult, error) {
 	body, size, contentType, err := openTenantBackupUpload(localPath)
 	if err != nil {
 		return tenantBackupStorageResult{}, err

@@ -17,7 +17,9 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemguard "vogo/internal/service/system/guard"
+	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -25,7 +27,7 @@ import (
 
 func TestEmptyAttachmentDeleteQueuePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	item, found, claimed, err := Attachment().claimAttachmentDeleteQueueItem(context.Background(), tenantID)
+	item, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(context.Background(), tenantID)
 	if err != nil || found || claimed || item.Id != 0 {
 		t.Fatalf("empty queue: id=%d found=%v claimed=%v err=%v", item.Id, found, claimed, err)
 	}
@@ -34,7 +36,7 @@ func TestEmptyAttachmentDeleteQueuePostgres(t *testing.T) {
 func TestDeleteMissingAttachmentIsIdempotentPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
-		return deleteAttachmentsTx(ctx, tx, tenantID, 0, []int64{utility.GenID()})
+		return systemattachment.DeleteAttachmentsTx(ctx, tx, tenantID, 0, []int64{utility.GenID()})
 	})
 	if err != nil {
 		t.Fatalf("deleting an absent attachment must be a no-op: %v", err)
@@ -90,7 +92,7 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 	queueID, attachmentID := utility.GenID(), utility.GenID()
 	root := t.TempDir()
 	path := filepath.Join(root, taskTenantID, "test.txt")
-	locator, err := encodeAttachmentObjectLocator(AttachmentObjectLocator{Driver: "local", Path: path, LocalRoot: root})
+	locator, err := systemattachment.EncodeAttachmentObjectLocator(systemattachment.AttachmentObjectLocator{Driver: "local", Path: path, LocalRoot: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,14 +102,14 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 		queueID, taskTenantID, attachmentID, path, locator); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, claimed, err := Attachment().claimAttachmentDeleteQueueItem(ctx, emptyTenantID); err != nil || found || claimed {
+	if _, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(ctx, emptyTenantID); err != nil || found || claimed {
 		t.Fatalf("another tenant's task must not be claimed: found=%v claimed=%v err=%v", found, claimed, err)
 	}
 	err = tenancy.Service().WithTenantContext(ctx, taskTenantID, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.QueryContext(ctx, "SELECT id FROM sys_attachment_delete_queue WHERE tenant_id=$1 AND id=$2 FOR UPDATE", taskTenantID, queueID); err != nil {
 			return err
 		}
-		if _, found, claimed, err := Attachment().claimAttachmentDeleteQueueItem(context.Background(), taskTenantID); err != nil || found || claimed {
+		if _, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(context.Background(), taskTenantID); err != nil || found || claimed {
 			t.Errorf("a locked task must be skipped: found=%v claimed=%v err=%v", found, claimed, err)
 		}
 		return nil
@@ -115,11 +117,11 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, found, claimed, err := Attachment().claimAttachmentDeleteQueueItem(ctx, taskTenantID)
+	item, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(ctx, taskTenantID)
 	if err != nil || !found || !claimed || item.Id != queueID || item.LeaseAt == nil {
 		t.Fatalf("claim after empty tenant: item=%+v found=%v claimed=%v err=%v", item, found, claimed, err)
 	}
-	if _, found, claimed, err := Attachment().claimAttachmentDeleteQueueItem(ctx, taskTenantID); err != nil || found || claimed {
+	if _, found, claimed, err := systemattachment.Attachment().ClaimAttachmentDeleteQueueItem(ctx, taskTenantID); err != nil || found || claimed {
 		t.Fatalf("an active lease must not be claimed twice: found=%v claimed=%v err=%v", found, claimed, err)
 	}
 }
@@ -156,10 +158,10 @@ func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 func TestEmptyBackgroundClaimsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
-	if claimed, err := claimTenantPurge(ctx, tenantID); err != nil || claimed {
+	if claimed, err := systemmaintenance.ClaimTenantPurge(ctx, tenantID); err != nil || claimed {
 		t.Errorf("active tenant is not purgeable: claimed=%v err=%v", claimed, err)
 	}
-	if completed, err := purgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID}); err != nil || completed {
+	if completed, err := systemmaintenance.PurgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID}); err != nil || completed {
 		t.Errorf("active tenant is not purged: completed=%v err=%v", completed, err)
 	}
 }

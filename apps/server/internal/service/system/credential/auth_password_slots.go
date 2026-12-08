@@ -25,10 +25,10 @@ var (
 
 // 三类 bcrypt 各用一个名额池，互不争抢：管理员为他人设密码、会员门户自助设密码再多，也不会占满后台登录的名额。
 var (
-	// loginPasswordSlots 限制本进程同时进行的后台密码校验（本地登录、修改密码）。bcrypt 在持有账号行锁的事务里执行，
+	// LoginPasswordSlots 限制本进程同时进行的后台密码校验（本地登录、修改密码）。bcrypt 在持有账号行锁的事务里执行，
 	// 并发不受限时大量请求会占满数据库连接池和 CPU；名额在开事务之前领取。
 	LoginPasswordSlots = NewPasswordVerifySlots(runtime.NumCPU()*2, passwordVerifyWait)
-	// managedPasswordSlots 限制管理员为他人设置密码（新建后台账号、重置密码、新建和重置会员），按租户和全站两级计数。
+	// ManagedPasswordSlots 限制管理员为他人设置密码（新建后台账号、重置密码、新建和重置会员），按租户和全站两级计数。
 	// 名额只包住 bcrypt 本身：权限和目标检查、等待租户授权锁都不占名额，哈希也不在事务里进行。
 	ManagedPasswordSlots = NewTenantPasswordSlots(ManagedPasswordTotal, ManagedPasswordPerTenant, passwordVerifyWait)
 	// memberPortalPasswordSlots 限制会员门户自助设置密码（注册、修改密码、补设密码），注册不需要登录，单独一个池。
@@ -41,7 +41,7 @@ func AcquireManagedPasswordSlot(ctx context.Context, tenantId string) (func(), e
 	return ManagedPasswordSlots.Acquire(ctx, tenantId)
 }
 
-// hashManagedPassword 在本租户的管理名额内执行 bcrypt。
+// HashManagedPassword 在本租户的管理名额内执行 bcrypt。
 func HashManagedPassword(ctx context.Context, tenantId, password string) (string, error) {
 	release, err := ManagedPasswordSlots.Acquire(ctx, tenantId)
 	if err != nil {

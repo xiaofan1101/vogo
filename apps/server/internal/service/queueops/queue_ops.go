@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -179,7 +179,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 					purgeIDs = append(purgeIDs, row.AttachmentId)
 				}
 			}
-			accesses, err := systemservice.AttachmentPurgeAccessTx(ctx, tx, tenantID, purgeIDs)
+			accesses, err := systemattachment.AttachmentPurgeAccessTx(ctx, tx, tenantID, purgeIDs)
 			if err != nil {
 				return err
 			}
@@ -339,7 +339,7 @@ func (s *Service) cancelAttachmentQueueItem(ctx context.Context, id int64) error
 			return cancelErr
 		}
 		_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: id, TenantId: tenantID}).
-			Data(do.SysAttachmentDeleteQueue{Status: systemservice.AttachmentQueueStatusDone, PurgeRequested: false,
+			Data(do.SysAttachmentDeleteQueue{Status: systemattachment.AttachmentQueueStatusDone, PurgeRequested: false,
 				Error: queueAttachmentWithdrawnKey, TextParams: i18n.ParamsJSON(nil), ProcessedAt: gtime.Now()}).Update()
 		return err
 	})
@@ -371,9 +371,9 @@ func lockAttachmentQueueItemTx(ctx context.Context, tx gdb.TX, tenantID string, 
 		return false, nil, inputError("queue_ops.item_changed")
 	}
 	attachmentID, purgeRequested := row["attachment_id"].Int64(), row["purge_requested"].Bool()
-	var access systemservice.AttachmentPurgeAccess
+	var access systemattachment.AttachmentPurgeAccess
 	if purgeRequested {
-		accesses, err := systemservice.AttachmentPurgeAccessTx(ctx, tx, tenantID, []int64{attachmentID})
+		accesses, err := systemattachment.AttachmentPurgeAccessTx(ctx, tx, tenantID, []int64{attachmentID})
 		if err != nil {
 			return false, nil, err
 		}
@@ -389,7 +389,7 @@ func lockAttachmentQueueItemTx(ctx context.Context, tx gdb.TX, tenantID string, 
 //   - 用户申请的永久删除针对上传人的文件，撤回、重试都要求附件在操作人的附件数据范围内（与附件列表同一规则）。
 //
 // 前两类不属于任何人的数据范围，可以重试。返回的 cancelErr 为空表示可以撤回。
-func attachmentQueueActions(purgeRequested bool, access systemservice.AttachmentPurgeAccess) (canRetry bool, cancelErr error) {
+func attachmentQueueActions(purgeRequested bool, access systemattachment.AttachmentPurgeAccess) (canRetry bool, cancelErr error) {
 	switch {
 	case !purgeRequested:
 		return true, inputError("queue_ops.orphan_cleanup_not_cancellable")

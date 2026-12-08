@@ -45,7 +45,7 @@ func ValidateRoleValidityWindow(validFrom, validUntil *time.Time) error {
 	return nil
 }
 
-// activeAt 判断账号或角色在 now 是否生效：已启用且在有效期内。
+// ActiveAt 判断账号或角色在 now 是否生效：已启用且在有效期内。
 func ActiveAt(now time.Time, status int, validFrom, validUntil *gtime.Time) bool {
 	return effectiveStatusAt(now, status, validFrom, validUntil) == AccountEffectiveStatusActive
 }

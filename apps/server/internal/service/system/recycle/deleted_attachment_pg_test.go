@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"vogo/internal/consts"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 )
 
 func TestDeletedAttachmentRejectsMissingOrChangedLocalFile(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, consts.DefaultTenantId, "file.txt")
-	proof := deletedAttachmentProof{size: 4, locator: systemservice.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: root, CredentialRef: "none"}}
+	proof := deletedAttachmentProof{size: 4, locator: systemattachment.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: root, CredentialRef: "none"}}
 	if err := verifyDeletedAttachmentObject(context.Background(), consts.DefaultTenantId, proof); err == nil {
 		t.Fatal("missing file passed verification")
 	}

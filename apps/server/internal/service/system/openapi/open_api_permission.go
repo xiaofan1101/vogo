@@ -68,7 +68,7 @@ const (
 	ConfigSecretReadPermission  = "config-center:secret:read"
 )
 
-// openAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。签发、轮换、启用 Token，给角色加开放 API 权限，
+// OpenAPIBusinessPermissions 是每个开放 API 对应的后台业务权限。签发、轮换、启用 Token，给角色加开放 API 权限，
 // 都等同于把这项业务能力交出去，操作人自己必须有。Token 读配置会拿到加密配置的明文，对应“下发加密配置”；
 // 订阅只返回发布版本号，对应查看发布的权限。
 var OpenAPIBusinessPermissions = map[string]string{
@@ -129,7 +129,7 @@ func authorizeOpenAPIJobScopeTx(ctx context.Context, tx gdb.TX, tenant string, s
 	return openAPIJobAuthorizer.AuthorizeJobBindingTx(ctx, tx, tenant, scope.JobId, public)
 }
 
-// ensureOpenAPICodesGrantable 操作人必须有每个开放 API 对应的后台业务权限，不能交出自己没有的能力。
+// EnsureOpenAPICodesGrantable 操作人必须有每个开放 API 对应的后台业务权限，不能交出自己没有的能力。
 func EnsureOpenAPICodesGrantable(ctx context.Context, codes []string) error {
 	return ensureOpenAPIBusinessPermissionsHeld(ctx, codes, OpenAPIBusinessPermissions)
 }

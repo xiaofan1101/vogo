@@ -12,14 +12,14 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
 )
 
 type deletedAttachmentProof struct {
 	path, driver string
 	size         int64
-	locator      systemservice.AttachmentObjectLocator
+	locator      systemattachment.AttachmentObjectLocator
 }
 
 type deletedAttachmentProofKey struct{}
@@ -65,7 +65,7 @@ func verifyDeletedAttachments(ctx context.Context, ids []int64) (context.Context
 }
 
 func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (deletedAttachmentProof, error) {
-	generated, err := systemservice.IsSystemDeletedAttachmentTx(ctx, tx, bizctx.TenantID(ctx), row["id"].Int64())
+	generated, err := systemattachment.IsSystemDeletedAttachmentTx(ctx, tx, bizctx.TenantID(ctx), row["id"].Int64())
 	if err != nil {
 		return deletedAttachmentProof{}, err
 	}
@@ -73,7 +73,7 @@ func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (d
 		return deletedAttachmentProof{}, inputerror.Invalid("recycle.attachment_generated")
 	}
 	root := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: row["id"].Int64()})
-	blocked, err := root.Where("status <> ? OR purge_requested = TRUE", systemservice.AttachmentQueueStatusDone).Fields("id").Limit(1).LockUpdate().One()
+	blocked, err := root.Where("status <> ? OR purge_requested = TRUE", systemattachment.AttachmentQueueStatusDone).Fields("id").Limit(1).LockUpdate().One()
 	if err != nil {
 		return deletedAttachmentProof{}, err
 	}
@@ -84,7 +84,7 @@ func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (d
 	if err != nil {
 		return deletedAttachmentProof{}, err
 	}
-	locator, err := systemservice.AttachmentLocatorFromSnapshot(queue["url"].String(), row["driver"].String(), row["path"].String())
+	locator, err := systemattachment.AttachmentLocatorFromSnapshot(queue["url"].String(), row["driver"].String(), row["path"].String())
 	if err != nil {
 		return deletedAttachmentProof{}, inputerror.Invalid("recycle.attachment_locator_incomplete")
 	}
@@ -94,7 +94,7 @@ func deletedAttachmentProofTx(ctx context.Context, tx gdb.TX, row gdb.Record) (d
 func verifyDeletedAttachmentObject(ctx context.Context, tenantID string, proof deletedAttachmentProof) error {
 	locator := proof.locator
 	if locator.Driver == "local" {
-		path, err := systemservice.ResolveLocalAttachmentDownloadPath(locator.Path, locator.LocalRoot, tenantID)
+		path, err := systemattachment.ResolveLocalAttachmentDownloadPath(locator.Path, locator.LocalRoot, tenantID)
 		if err != nil {
 			return err
 		}
@@ -109,7 +109,7 @@ func verifyDeletedAttachmentObject(ctx context.Context, tenantID string, proof d
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	size, err := systemservice.AttachmentObjectSize(ctx, locator)
+	size, err := systemattachment.AttachmentObjectSize(ctx, locator)
 	if err != nil {
 		return err
 	}

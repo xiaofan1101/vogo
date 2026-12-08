@@ -13,7 +13,7 @@ import (
 	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/bizctx"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -114,7 +114,7 @@ func (f *dataExportFixture) attachment(t *testing.T, name string, content []byte
 			t.Fatal(err)
 		}
 	}
-	locator, err := json.Marshal(systemservice.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: f.uploadRoot})
+	locator, err := json.Marshal(systemattachment.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: f.uploadRoot})
 	if err != nil {
 		t.Fatal(err)
 	}

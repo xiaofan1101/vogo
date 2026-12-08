@@ -14,7 +14,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
+	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -25,7 +26,7 @@ import (
 func insertStoredFile(ctx context.Context, tx gdb.TX, tenantID, root string, createdAt time.Time, generated bool) (int64, error) {
 	id := utility.GenID()
 	path := filepath.Join(root, tenantID, fmt.Sprintf("%d.csv", id))
-	locator, err := json.Marshal(systemservice.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: root})
+	locator, err := json.Marshal(systemattachment.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: root})
 	if err != nil {
 		return 0, err
 	}
@@ -55,7 +56,7 @@ func TestOrphanGeneratedExportFilesAreCleanedPostgres(t *testing.T) {
 		}
 	})
 	root := t.TempDir()
-	old := time.Now().Add(-2 * systemservice.OrphanGeneratedAttachmentMinAge)
+	old := time.Now().Add(-2 * systemmaintenance.OrphanGeneratedAttachmentMinAge)
 	var orphan, broken, referenced, fresh, uploaded int64
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error

@@ -24,8 +24,9 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
+	systemstorage "vogo/internal/service/system/storage"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -60,19 +61,19 @@ func useBackupStorageTestConfig(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	previousAdapter, previousClient := g.Cfg().GetAdapter(), systemservice.ObjectStorageHTTPClient
+	previousAdapter, previousClient := g.Cfg().GetAdapter(), systemattachment.ObjectStorageHTTPClient
 	g.Cfg().SetAdapter(adapter)
-	systemservice.ObjectStorageHTTPClient = func(context.Context) (*http.Client, error) { return &http.Client{}, nil }
+	systemattachment.ObjectStorageHTTPClient = func(context.Context) (*http.Client, error) { return &http.Client{}, nil }
 	t.Cleanup(func() {
 		g.Cfg().SetAdapter(previousAdapter)
-		systemservice.ObjectStorageHTTPClient = previousClient
+		systemattachment.ObjectStorageHTTPClient = previousClient
 	})
 	return root
 }
 
 func createBackupS3Config(t *testing.T, ctx context.Context, name, endpoint string) int64 {
 	t.Helper()
-	id, err := systemservice.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
+	id, err := systemstorage.StorageConfig().Edit(ctx, model.StorageConfigEditInput{
 		Name: name, Driver: "s3", Endpoint: endpoint, Bucket: "backups", Region: "us-east-1", AccessKey: "AK", SecretKey: "SK", Status: consts.StatusEnabled,
 	})
 	if err != nil {
@@ -145,7 +146,7 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	if record.StorageConfigId != firstId || record.Driver != "s3" {
 		t.Fatalf("备份要记下创建时的存放位置, got storage=%d driver=%s", record.StorageConfigId, record.Driver)
 	}
-	if err := systemservice.StorageConfig().Delete(ctx, firstId); err == nil {
+	if err := systemstorage.StorageConfig().Delete(ctx, firstId); err == nil {
 		t.Fatal("已被备份引用的存储配置不能删除")
 	}
 

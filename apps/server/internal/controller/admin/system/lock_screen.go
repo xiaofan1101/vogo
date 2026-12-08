@@ -5,7 +5,7 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemgallery "vogo/internal/service/system/gallery"
 )
 
 var LockScreen = cLockScreen{}
@@ -29,7 +29,7 @@ func mapLockScreenImages(images []model.LockScreenImage) []v1.LockScreenImage {
 
 // Background 获取锁屏背景
 func (c *cLockScreen) Background(ctx context.Context, req *v1.LockScreenBackgroundReq) (res *v1.LockScreenBackgroundRes, err error) {
-	output, err := systemservice.LockScreen().Background(ctx)
+	output, err := systemgallery.LockScreen().Background(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (c *cLockScreen) Background(ctx context.Context, req *v1.LockScreenBackgrou
 
 // Images 获取可选的锁屏图片
 func (c *cLockScreen) Images(ctx context.Context, req *v1.LockScreenImagesReq) (res *v1.LockScreenImagesRes, err error) {
-	images, err := systemservice.LockScreen().Images(ctx)
+	images, err := systemgallery.LockScreen().Images(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (c *cLockScreen) Images(ctx context.Context, req *v1.LockScreenImagesReq) (
 
 // Preferences 获取个人锁屏设置
 func (c *cLockScreen) Preferences(ctx context.Context, req *v1.LockScreenPreferencesReq) (res *v1.LockScreenPreferencesRes, err error) {
-	output, err := systemservice.LockScreen().Preferences(ctx)
+	output, err := systemgallery.LockScreen().Preferences(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +78,6 @@ func (c *cLockScreen) SavePreferences(ctx context.Context, req *v1.LockScreenPre
 			ImageId: req.Settings.ImageId, IntervalSeconds: req.Settings.IntervalSeconds,
 		}
 	}
-	err = systemservice.LockScreen().SavePreferences(ctx, input)
+	err = systemgallery.LockScreen().SavePreferences(ctx, input)
 	return &v1.LockScreenPreferencesSaveRes{}, err
 }

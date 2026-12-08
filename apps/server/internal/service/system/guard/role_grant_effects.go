@@ -24,7 +24,7 @@ import (
 
 // 角色是多人共享的授权单元：改角色等于同时改所有成员的权限。这里补上从角色侧绕过账号侧检查的几类情况。
 
-// actorIsBuiltinAdminTx 操作人是否持有内置管理员角色。内置管理员不受字段授予上限约束。
+// ActorIsBuiltinAdminTx 操作人是否持有内置管理员角色。内置管理员不受字段授予上限约束。
 func ActorIsBuiltinAdminTx(ctx context.Context, tx gdb.TX, tenantId string) (bool, error) {
 	actorRoles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	if err != nil {
@@ -54,7 +54,7 @@ func roleMemberIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []
 // roleMemberBatchSize 批量查询成员时每批的账号数，避免一次绑定过多参数。
 const roleMemberBatchSize = 500
 
-// ensureRoleManageableTx 编辑、停用、删除角色前，角色现在授出的内容必须在操作人上限内（与授予这个角色的检查相同），
+// EnsureRoleManageableTx 编辑、停用、删除角色前，角色现在授出的内容必须在操作人上限内（与授予这个角色的检查相同），
 // 成员也都要在操作人的数据范围内。否则先剥掉角色超出操作人的部分，原来超出操作人的成员就变成「可管理」，
 // 再重置密码就能接管。scope 必须是改动前读到的操作人数据范围。
 func EnsureRoleManageableTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, scope systemaccess.DataScopeContext) error {
@@ -92,7 +92,7 @@ func ensureRoleMembersWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantI
 	return nil
 }
 
-// memberFieldSnapshot 记录账号变化前的字段时间线和操作人当时的字段上限。字段权限按最严格的角色生效，
+// MemberFieldSnapshot 记录账号变化前的字段时间线和操作人当时的字段上限。字段权限按最严格的角色生效，
 // 撤销、停用、删除角色或让角色失效都会放宽成员的字段权限。操作人的上限必须在改动前读取：
 // 操作人自己也可能受这次改动影响，改动后读到的是已被放宽的上限。
 type MemberFieldSnapshot struct {
@@ -100,7 +100,7 @@ type MemberFieldSnapshot struct {
 	members map[int64]accountFieldTimeline
 }
 
-// snapshotRoleMemberFieldsTx 在改动角色前记录成员；操作人不受字段上限约束或角色没有成员时返回 nil。
+// SnapshotRoleMemberFieldsTx 在改动角色前记录成员；操作人不受字段上限约束或角色没有成员时返回 nil。
 func SnapshotRoleMemberFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) (*MemberFieldSnapshot, error) {
 	unrestricted, err := ActorIsBuiltinAdminTx(ctx, tx, tenantId)
 	if err != nil || unrestricted {
@@ -113,7 +113,7 @@ func SnapshotRoleMemberFieldsTx(ctx context.Context, tx gdb.TX, tenantId string,
 	return SnapshotAccountFieldsTx(ctx, tx, tenantId, memberIds)
 }
 
-// snapshotAccountFieldsTx 在改动账号的角色前记录这些账号；操作人不受字段上限约束时返回 nil。
+// SnapshotAccountFieldsTx 在改动账号的角色前记录这些账号；操作人不受字段上限约束时返回 nil。
 // 新建账号传空列表，只记录操作人的上限。
 func SnapshotAccountFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, userIds []int64) (*MemberFieldSnapshot, error) {
 	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
@@ -152,7 +152,7 @@ var (
 	}
 )
 
-// ensureFieldLoosenWithinActorTx 改动后成员被放宽的字段不能超出操作人改动前的字段上限；本来就比操作人宽的字段
+// EnsureFieldLoosenWithinActorTx 改动后成员被放宽的字段不能超出操作人改动前的字段上限；本来就比操作人宽的字段
 // 保持原样不算放宽。改动前后的字段时间线逐个时刻比较：否则保留一个即将到期的限制角色、同时去掉更持久的限制角色，
 // 此刻看不出放宽，到期后就超出了操作人。成员剩下的已停用、已过期角色按整个角色计入：否则去掉压住一个休眠宽角色的
 // 限制角色，此刻看不出放宽，别人重新启用或延长它后成员就超出了操作人。
@@ -189,7 +189,7 @@ func (c fieldCeiling) ensureLoosenWithin(previous, next accountFieldTimeline, do
 	return c.loosenedFieldOnRevival(previous, next, dormant).asError(revivedFieldMessages)
 }
 
-// ensureGrantedAccountFieldsTx 给账号新增角色后，账号的字段时间线在每个时刻都不能宽于操作人改动前的字段上限：
+// EnsureGrantedAccountFieldsTx 给账号新增角色后，账号的字段时间线在每个时刻都不能宽于操作人改动前的字段上限：
 // 否则先授一个很快到期的限制角色、再授字段更宽但更晚到期的角色，或者授一个待生效的宽角色，到时账号就超出了操作人。
 func EnsureGrantedAccountFieldsTx(ctx context.Context, tx gdb.TX, tenantId string, before *MemberFieldSnapshot, userIds []int64) error {
 	if before == nil {
@@ -238,10 +238,10 @@ func ensureManagedAccountFieldsWithinCeilingTx(ctx context.Context, tx gdb.TX, t
 	return nil
 }
 
-// ensureRolesRetirementWithinActorTx 停用、删除角色，或让角色将来某时刻失效（新设或提前失效时间、推迟生效）时，
+// EnsureRolesRetirementWithinActorTx 停用、删除角色，或让角色将来某时刻失效（新设或提前失效时间、推迟生效）时，
 // 成员不含这些角色时的字段时间线，比含这些角色时放宽的部分在每个时刻都不能宽于操作人。还没到生效时间的角色按它的
 // 生效时间计入，否则停用或推迟一个待生效的限制角色就能绕过。成员其他已停用、已过期的角色按整个角色计入，与
-// ensureFieldLoosenWithinActorTx 相同。必须在写入前调用：操作人自己也可能是成员，而且改了有效期的角色此刻可能仍然生效，
+// EnsureFieldLoosenWithinActorTx 相同。必须在写入前调用：操作人自己也可能是成员，而且改了有效期的角色此刻可能仍然生效，
 // 写入后读不出将来的放宽。
 func EnsureRolesRetirementWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
@@ -412,7 +412,7 @@ func mergeMemberRoleFields(tenantId string, roles []memberRoleFields) systemacce
 	return systemaccess.MergeFieldPermissionSets(permissions)
 }
 
-// roleEditMayLoosenMembers 这次编辑是否可能放宽成员的字段权限：角色字段放宽，或角色从生效变为不生效。
+// RoleEditMayLoosenMembers 这次编辑是否可能放宽成员的字段权限：角色字段放宽，或角色从生效变为不生效。
 func RoleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.RoleEditInput) bool {
 	if before == nil {
 		return false
@@ -425,7 +425,7 @@ func RoleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.R
 	return req.FieldPermissions != nil && FieldModesLoosened(before.Role.FieldPermissions, req.FieldPermissions)
 }
 
-// fieldModesLoosened 判断字段权限是否有任何一项变宽。
+// FieldModesLoosened 判断字段权限是否有任何一项变宽。
 func FieldModesLoosened(before, after []string) bool {
 	previous, next := systemaccess.NewFieldPermissionSet(before), systemaccess.NewFieldPermissionSet(after)
 	for _, resource := range systemaccess.FieldPermissionResources {
@@ -438,7 +438,7 @@ func FieldModesLoosened(before, after []string) bool {
 	return false
 }
 
-// roleGrantsAfterEdit 编辑保存后角色授出的内容：请求里没有提交的部分保持原样。MenuIds 需要是补齐上级目录后的结果。
+// RoleGrantsAfterEdit 编辑保存后角色授出的内容：请求里没有提交的部分保持原样。MenuIds 需要是补齐上级目录后的结果。
 func RoleGrantsAfterEdit(before *model.RolePermissionSnapshot, req *model.RoleEditInput) roleGrants {
 	grants := roleGrants{
 		MenuIds:          gconv.Int64s(before.MenuIds),

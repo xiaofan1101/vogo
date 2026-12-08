@@ -16,7 +16,7 @@ import (
 	"unicode"
 
 	"vogo/internal/i18n"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
 )
 
@@ -205,7 +205,7 @@ func writeDataExportAttachments(ctx context.Context, archive *zip.Writer, tenant
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		stream, err := systemservice.Attachment().OpenForTenant(ctx, tenantId, item.Id)
+		stream, err := systemattachment.Attachment().OpenForTenant(ctx, tenantId, item.Id)
 		if err != nil {
 			if ctx.Err() != nil {
 				return result, ctx.Err()

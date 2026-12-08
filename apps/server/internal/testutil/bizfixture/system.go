@@ -3,6 +3,7 @@ package bizfixture
 import (
 	"context"
 	"fmt"
+	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -117,4 +118,28 @@ func DeleteLoginAlertNotices(ctx context.Context, tenantID string, userID int64)
 	_, err := g.DB().Exec(ctx, `DELETE FROM shared.admin_notice_recipient r WHERE r.tenant_id=$1 AND r.user_id=$2
 		AND NOT EXISTS (SELECT 1 FROM shared.admin_notice n WHERE n.tenant_id=r.tenant_id AND n.id=r.notice_id)`, tenantID, userID)
 	return err
+}
+
+// InsertGalleryActor 直接提交一个默认测试账号到 tenant，测试结束时删除；用于需要已提交数据的测试。
+func InsertGalleryActor(t *testing.T, tenant string) int64 {
+	t.Helper()
+	id := utility.GenID()
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)
+		VALUES ($1, $2, $3, 'unusable-test-hash', '图库管理员', 1)`, id, tenant, fmt.Sprintf("gallery_actor_%d", id)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.admin_user WHERE id=$1", id)
+	})
+	return id
+}
+
+// InsertTestAttachment 在默认租户插入一条指向不存在文件的附件记录。
+func InsertTestAttachment(ctx context.Context, tx gdb.TX, createdBy int64, name, ext string) (int64, error) {
+	id := utility.GenID()
+	_, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{
+		Id: id, TenantId: consts.DefaultTenantId, Name: name, Url: "", Size: 10, Ext: ext,
+		MimeType: "image/png", Driver: "local", Path: "/nonexistent/" + name, CreatedBy: createdBy,
+	}).Insert()
+	return id, err
 }

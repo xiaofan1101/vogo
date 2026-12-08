@@ -27,7 +27,7 @@ import (
 // 授予上限按整个角色、整个菜单计算，不看它们此刻的状态和有效期：停用、过期的角色和停用的菜单以后可能被别人
 // 重新启用，授出去的东西不能超过操作人。操作人自己的上限来自此刻生效的角色（RoleIdsForUserTx）。
 
-// ensureRolesGrantableTx 把整个角色授给还不确定的账号（身份源映射、回收站恢复授权关系）：角色的菜单和数据范围
+// EnsureRolesGrantableTx 把整个角色授给还不确定的账号（身份源映射、回收站恢复授权关系）：角色的菜单和数据范围
 // 不能超出操作人，每个字段的有效模式（没写规则的取字段默认模式）也不能宽于操作人。
 func EnsureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
 	roleIds = batchids.UniqueInt64s(roleIds)
@@ -37,7 +37,7 @@ func EnsureRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, rol
 	return ensureWholeRoleFieldsGrantableTx(ctx, tx, tenantId, roleIds, "role.field_beyond_own")
 }
 
-// ensureAddedRolesGrantableTx 给已知账号新增角色（新建、编辑账号，加入角色成员）：菜单和数据范围按整个角色检查；
+// EnsureAddedRolesGrantableTx 给已知账号新增角色（新建、编辑账号，加入角色成员）：菜单和数据范围按整个角色检查；
 // 此刻生效和待生效的角色，字段在写入后按账号的字段时间线检查（其他角色收紧的字段照常合并）。此刻和以后都不会生效的
 // 角色（已停用、已过期、有效期为空）不在时间线里，但别人以后重新启用或延长它时，账号就拿到它的全部字段，所以按整个角色检查。
 func EnsureAddedRolesGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) error {
@@ -118,7 +118,7 @@ func ensureRoleAccessGrantableTx(ctx context.Context, tx gdb.TX, tenantId string
 	return nil
 }
 
-// ensureUserRoleChangeGrantableTx 只校验账号这次新增的角色（见 ensureAddedRolesGrantableTx）。
+// EnsureUserRoleChangeGrantableTx 只校验账号这次新增的角色（见 EnsureAddedRolesGrantableTx）。
 func EnsureUserRoleChangeGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, next []int64) error {
 	var current []int64
 	if userId > 0 {
@@ -131,7 +131,7 @@ func EnsureUserRoleChangeGrantableTx(ctx context.Context, tx gdb.TX, tenantId st
 	return EnsureAddedRolesGrantableTx(ctx, tx, tenantId, AddedInt64s(next, current))
 }
 
-// ensureUserDeptScopeChangeAssignableTx 只校验账号这次新增的补充部门。
+// EnsureUserDeptScopeChangeAssignableTx 只校验账号这次新增的补充部门。
 func EnsureUserDeptScopeChangeAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, next []int64) error {
 	var current []int64
 	if userId > 0 {
@@ -144,7 +144,7 @@ func EnsureUserDeptScopeChangeAssignableTx(ctx context.Context, tx gdb.TX, tenan
 	return systemaccess.EnsureDeptScopeGrantAssignable(ctx, AddedInt64s(next, current))
 }
 
-// ensureRoleDataScopeChangeAssignable 只校验角色这次新增的数据权限：数据范围改宽，或新增的自定义部门。
+// EnsureRoleDataScopeChangeAssignable 只校验角色这次新增的数据权限：数据范围改宽，或新增的自定义部门。
 func EnsureRoleDataScopeChangeAssignable(ctx context.Context, before *model.RolePermissionSnapshot, dataScope int, deptIds []int64) error {
 	currentScope := systemaccess.DataScopeSelf
 	var currentDepts []int64
@@ -209,14 +209,14 @@ func (w roleWindow) covers(other roleWindow) bool {
 	}
 }
 
-// roleGainsEffectiveTime 改动后角色在以后某段时间会生效而改动前不会：重新启用、延长或清空失效时间、提前生效，
+// RoleGainsEffectiveTime 改动后角色在以后某段时间会生效而改动前不会：重新启用、延长或清空失效时间、提前生效，
 // 都等于重新授出它的权限。改成稍后才生效的也算：到点后同样会重新授出。
 func RoleGainsEffectiveTime(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
 	now := time.Now()
 	return !roleWindowFrom(now, beforeStatus, beforeFrom, beforeUntil).covers(roleWindowFrom(now, status, validFrom, validUntil))
 }
 
-// roleLosesEffectiveTime 改动后角色在以后某段时间不再生效而改动前会：停用、新设或提前失效时间、推迟生效。
+// RoleLosesEffectiveTime 改动后角色在以后某段时间不再生效而改动前会：停用、新设或提前失效时间、推迟生效。
 // 到时成员的字段权限会放宽，按停用处理。
 func RoleLosesEffectiveTime(beforeStatus int, beforeFrom, beforeUntil *gtime.Time, status int, validFrom, validUntil *gtime.Time) bool {
 	now := time.Now()
@@ -254,7 +254,7 @@ func ensureRoleCurrentGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenant
 	return EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, roleGrants{MenuIds: menuIds, DataScope: role.DataScope, DeptIds: gconv.Int64s(depts), FieldPermissions: role.FieldPermissions, APIPermissions: role.APIPermissions})
 }
 
-// ensureRoleGrantsWithinActorTx 角色授出的菜单、字段、开放 API 和数据范围都不能超出操作人。
+// EnsureRoleGrantsWithinActorTx 角色授出的菜单、字段、开放 API 和数据范围都不能超出操作人。
 // 必须在写入前调用：操作人自己也可能是这个角色的成员，写入后读到的是已包含这个角色的权限。
 func EnsureRoleGrantsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, grants roleGrants) error {
 	if err := EnsureMenusGrantableTx(ctx, tx, tenantId, grants.MenuIds); err != nil {
@@ -332,7 +332,7 @@ func firstField(match func(resource, field string) bool) string {
 	return ""
 }
 
-// ensureRoleFieldsWithinActorTx 整个角色授出时（新建、重新启用、延长有效期、从回收站恢复），角色每个字段的有效模式
+// EnsureRoleFieldsWithinActorTx 整个角色授出时（新建、重新启用、延长有效期、从回收站恢复），角色每个字段的有效模式
 // 都不能宽于操作人：没写规则的字段按字段默认模式授出，操作人看不到的默认可见字段同样不能授出。
 func EnsureRoleFieldsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, fields []string) error {
 	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
@@ -342,7 +342,7 @@ func EnsureRoleFieldsWithinActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 	return ceiling.ensureRoleFields(fields)
 }
 
-// ensureRoleFieldEditWithinActorTx 编辑角色时比原来放宽的字段不能宽于操作人。
+// EnsureRoleFieldEditWithinActorTx 编辑角色时比原来放宽的字段不能宽于操作人。
 func EnsureRoleFieldEditWithinActorTx(ctx context.Context, tx gdb.TX, tenantId string, before, after []string) error {
 	ceiling, err := actorFieldCeilingTx(ctx, tx, tenantId)
 	if err != nil {

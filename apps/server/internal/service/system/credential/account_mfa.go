@@ -16,7 +16,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 )
 
-// accountMfaState 是后台账号的二次验证列。MfaSecret 为空表示没有密钥；有密钥但 MfaEnabledAt 为空是尚未确认的绑定。
+// AccountMfaState 是后台账号的二次验证列。MfaSecret 为空表示没有密钥；有密钥但 MfaEnabledAt 为空是尚未确认的绑定。
 type AccountMfaState struct {
 	Id                int64       `json:"id"`
 	TenantId          string      `json:"tenant_id"`
@@ -32,7 +32,7 @@ type AccountMfaState struct {
 
 const accountMfaStateFields = "id, tenant_id, username, password, local_login_enabled, identity_source_id, mfa_secret, mfa_enabled_at, mfa_last_used_step, mfa_recovery_codes"
 
-// localAccount 表示账号使用本地密码登录；企业身份源账号的登录安全由身份源负责，不使用本系统的二次验证。
+// LocalAccount 表示账号使用本地密码登录；企业身份源账号的登录安全由身份源负责，不使用本系统的二次验证。
 func (s AccountMfaState) LocalAccount() bool {
 	return s.IdentitySourceId == 0 && s.LocalLoginEnabled
 }
@@ -48,7 +48,7 @@ func (s AccountMfaState) RecoveryHashes() []string {
 	return s.MfaRecoveryCodes.Var().Strings()
 }
 
-// loadAccountMfaStateTx 读取并锁定账号的二次验证状态；账号不存在时返回 CodeUserNotFound。
+// LoadAccountMfaStateTx 读取并锁定账号的二次验证状态；账号不存在时返回 CodeUserNotFound。
 func LoadAccountMfaStateTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (AccountMfaState, error) {
 	var state AccountMfaState
 	err := dao.AdminUser.Ctx(ctx).TX(tx).Fields(accountMfaStateFields).
@@ -71,12 +71,12 @@ func (s AccountMfaState) subject() MfaSubject {
 	return MfaSubject{AADTenant: s.TenantId, Id: s.Id, MfaSecret: s.MfaSecret, MfaEnabledAt: s.MfaEnabledAt, MfaLastUsedStep: s.MfaLastUsedStep, MfaRecoveryCodes: s.MfaRecoveryCodes}
 }
 
-// matchAccountTotp 核对后台账号的动态码，规则见 MatchMfaTotp。
+// MatchAccountTotp 核对后台账号的动态码，规则见 MatchMfaTotp。
 func MatchAccountTotp(ctx context.Context, state AccountMfaState, code string) (data g.Map, ok bool, err error) {
 	return MatchMfaTotp(ctx, state.subject(), code)
 }
 
-// verifyAccountMfaCodeTx 校验已开启账号提交的动态码，allowRecovery 时也接受恢复码；通过后在同一事务里记下用过的时间步，
+// VerifyAccountMfaCodeTx 校验已开启账号提交的动态码，allowRecovery 时也接受恢复码；通过后在同一事务里记下用过的时间步，
 // 或删除用掉的恢复码，保证同一个码只能用一次。usedRecovery 表示用的是恢复码。
 func VerifyAccountMfaCodeTx(ctx context.Context, tx gdb.TX, state AccountMfaState, code string, allowRecovery bool) (usedRecovery, ok bool, err error) {
 	data, usedRecovery, ok, err := MatchMfaCode(ctx, state.subject(), code, allowRecovery)
@@ -86,12 +86,12 @@ func VerifyAccountMfaCodeTx(ctx context.Context, tx gdb.TX, state AccountMfaStat
 	return usedRecovery, true, UpdateAccountMfaTx(ctx, tx, state, data)
 }
 
-// hashRecoveryCodes 生成一组新的恢复码，返回明文（只给用户看一次）和要保存的哈希。
+// HashRecoveryCodes 生成一组新的恢复码，返回明文（只给用户看一次）和要保存的哈希。
 func HashRecoveryCodes(ctx context.Context, state AccountMfaState) ([]string, []string, error) {
 	return newMfaRecoveryCodes(ctx, state.TenantId, state.Id)
 }
 
-// recoveryCodesJSON 把恢复码哈希写成 JSON 数组；没有恢复码时写空数组而不是 null。
+// RecoveryCodesJSON 把恢复码哈希写成 JSON 数组；没有恢复码时写空数组而不是 null。
 func RecoveryCodesJSON(hashes []string) string {
 	if len(hashes) == 0 {
 		return "[]"
@@ -106,7 +106,7 @@ func UpdateAccountMfaTx(ctx context.Context, tx gdb.TX, state AccountMfaState, d
 	return err
 }
 
-// clearedAccountMfaColumns 是关闭或重置二次验证时写入的值：清空密钥、开启时间、恢复码和防重放记录。
+// ClearedAccountMfaColumns 是关闭或重置二次验证时写入的值：清空密钥、开启时间、恢复码和防重放记录。
 func ClearedAccountMfaColumns() g.Map {
 	columns := dao.AdminUser.Columns()
 	return g.Map{
@@ -135,7 +135,7 @@ func AccountMfaSetupRequired(identitySourceId int64, mfaEnabledAt *gtime.Time, t
 	return tenantRequires()
 }
 
-// accountMfaRate 限制绑定和重新生成恢复码时的动态码尝试，按账号计数，持有会话的人也不能借此爆破动态码。
+// AccountMfaRate 限制绑定和重新生成恢复码时的动态码尝试，按账号计数，持有会话的人也不能借此爆破动态码。
 // 和核对当前密码一样，只有动态码错了才占次数（见 verifyAttempt）。
 func AccountMfaRate(ctx context.Context, tenantId string, userId int64) (*verifyAttempt, error) {
 	return startVerifyAttempt(ctx, tenantId, "account-mfa", userId)

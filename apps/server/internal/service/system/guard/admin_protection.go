@@ -49,10 +49,10 @@ func intersectsInt64s(values, targets []int64) bool {
 	return false
 }
 
-// builtinAdminManageOnlyKey 是只有内置管理员能管理管理员账号或角色的提示编码，ensureAccountWithinActorScopeTx 据此原样返回。
+// builtinAdminManageOnlyKey 是只有内置管理员能管理管理员账号或角色的提示编码，EnsureAccountWithinActorScopeTx 据此原样返回。
 const builtinAdminManageOnlyKey = "role.builtin_admin_manage_only"
 
-// ensureBuiltinAdminRolesManageableTx 涉及平台管理员或租户管理员角色时，操作人必须持有生效的内置管理员角色。
+// EnsureBuiltinAdminRolesManageableTx 涉及平台管理员或租户管理员角色时，操作人必须持有生效的内置管理员角色。
 func EnsureBuiltinAdminRolesManageableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId int64, roleIds []int64) error {
 	if len(roleIds) == 0 {
 		return nil
@@ -78,7 +78,7 @@ func EnsureBuiltinAdminRolesManageableTx(ctx context.Context, tx gdb.TX, tenantI
 	return inputerror.New(consts.CodeNoPermission, builtinAdminManageOnlyKey)
 }
 
-// ensureOwnAdminRoleKeptTx 不能移除自己最后一个内置管理员角色：租户里没有平台超级管理员兜底，
+// EnsureOwnAdminRoleKeptTx 不能移除自己最后一个内置管理员角色：租户里没有平台超级管理员兜底，
 // 移除后可能再也没人能管理这个租户。
 func EnsureOwnAdminRoleKeptTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64, current, next []int64) error {
 	if targetId != bizctx.UserID(ctx) {
@@ -94,7 +94,7 @@ func EnsureOwnAdminRoleKeptTx(ctx context.Context, tx gdb.TX, tenantId string, t
 	return nil
 }
 
-// tenantAdminGuard 保证租户里始终留有有效的管理员。会让管理员减少的操作（编辑账号、移出角色成员、停用、锁定、删除账号）
+// TenantAdminGuard 保证租户里始终留有有效的管理员。会让管理员减少的操作（编辑账号、移出角色成员、停用、锁定、删除账号）
 // 在事务开头取租户级授权锁并记下当时的管理员人数，写入后再数一次：原来有、写入后一个不剩就拒绝并回滚。
 // 两个管理员同时移除对方时，后取到锁的一方读到前一方已提交的结果，不会都通过检查。
 // 此刻有效的和长期有效（没有到期时间）的分别计数：只看此刻会放过把最后一个长期管理员设成稍后到期。
@@ -108,7 +108,7 @@ type tenantAdminCounts struct {
 	lasting   int
 }
 
-// lockTenantGrantTx 取租户级授权锁，事务结束时释放。会减少管理员的路径，以及会改变账号有效角色集合的路径
+// LockTenantGrantTx 取租户级授权锁，事务结束时释放。会减少管理员的路径，以及会改变账号有效角色集合的路径
 // （编辑账号角色，加入、移出角色成员，编辑、停用、删除角色）都先取它，再读写任何账号和角色：这些路径都要读成员
 // 改动前后的字段权限做放宽检查，不串行时两个各自通过检查的改动合起来会放宽同一个成员。
 // 必须在事务开头、任何行锁（含 LockPlatformSuperAdminRoleTx）之前调用，避免与只取行锁的路径形成等待环。
@@ -132,7 +132,7 @@ func GuardTenantAdminsTx(ctx context.Context, tx gdb.TX, tenantId string) (Tenan
 	return TenantAdminGuard{tenantId: tenantId, before: before}, nil
 }
 
-// ensureRemainTx 在写入之后调用；没取锁的零值不做检查。
+// EnsureRemainTx 在写入之后调用；没取锁的零值不做检查。
 func (g TenantAdminGuard) EnsureRemainTx(ctx context.Context, tx gdb.TX) error {
 	if g.before.effective == 0 && g.before.lasting == 0 {
 		return nil
@@ -171,7 +171,7 @@ func countTenantAdminsTx(ctx context.Context, tx gdb.TX, tenantId string) (tenan
 	return counts, nil
 }
 
-// ensureOwnDeptChangeAllowedTx 数据范围按自己的部门计算，范围受限时改自己的部门可能把自己移出范围、再也改不回来。
+// EnsureOwnDeptChangeAllowedTx 数据范围按自己的部门计算，范围受限时改自己的部门可能把自己移出范围、再也改不回来。
 func EnsureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64) error {
 	if targetId != bizctx.UserID(ctx) {
 		return nil
@@ -183,7 +183,7 @@ func EnsureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64
 	return inputerror.Invalid("user.own_dept_change_denied")
 }
 
-// ensureAccountManageableTx 管理已有账号前检查目标不是操作人无权管理的内置管理员；数据范围由调用方检查。
+// EnsureAccountManageableTx 管理已有账号前检查目标不是操作人无权管理的内置管理员；数据范围由调用方检查。
 // 返回目标是否持有平台超级管理员角色，供调用方继续做最后一个超级管理员的保护。
 func EnsureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, targetId int64) (bool, error) {
 	hasSuperRole, err := systemaccess.UserHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, targetId, superRoleId)
@@ -196,7 +196,7 @@ func EnsureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 	return hasSuperRole, EnsureAccountWithinActorScopeTx(ctx, tx, tenantId, targetId)
 }
 
-// ensureAccountWithinActorScopeTx 目标账号的角色必须是操作人能授予的：内置管理员角色只能由内置管理员管理，
+// EnsureAccountWithinActorScopeTx 目标账号的角色必须是操作人能授予的：内置管理员角色只能由内置管理员管理，
 // 菜单和数据范围不能超出操作人；所有生效角色合并后的字段权限不能宽于操作人，已停用、已过期的角色按整个角色计入；
 // 账号自己的补充部门连同下级也要在操作人范围内。
 // 否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
@@ -231,7 +231,7 @@ func EnsureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId st
 	return inputerror.New(consts.CodeNoPermission, "user.beyond_actor_scope")
 }
 
-// ensureUserExistsTx 只确认账号在当前租户存在，不暴露其他信息。
+// EnsureUserExistsTx 只确认账号在当前租户存在，不暴露其他信息。
 func EnsureUserExistsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) error {
 	value, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Id: userId}).Fields("id").Value()
 	if err != nil && !dbmodel.IsNoRows(err) {
@@ -243,8 +243,8 @@ func EnsureUserExistsTx(ctx context.Context, tx gdb.TX, tenantId string, userId 
 	return nil
 }
 
-// actorGrantableMenusTx 操作人的菜单授予上限：此刻生效的角色持有的菜单，按整个菜单计算、不看菜单状态（停用的菜单
-// 以后可能被启用，授出它不超过操作人）。unrestricted 表示平台超级管理员，不受限。「真正拥有」见 actorEffectiveMenusTx。
+// ActorGrantableMenusTx 操作人的菜单授予上限：此刻生效的角色持有的菜单，按整个菜单计算、不看菜单状态（停用的菜单
+// 以后可能被启用，授出它不超过操作人）。unrestricted 表示平台超级管理员，不受限。「真正拥有」见 ActorEffectiveMenusTx。
 func ActorGrantableMenusTx(ctx context.Context, tx gdb.TX, tenantId string) (owned map[int64]bool, unrestricted bool, err error) {
 	actorRoles, unrestricted, err := systemaccess.UserEffectiveRolesTx(ctx, tx, tenantId, bizctx.UserID(ctx))
 	if err != nil || unrestricted {
@@ -261,7 +261,7 @@ func ActorGrantableMenusTx(ctx context.Context, tx gdb.TX, tenantId string) (own
 	return owned, false, nil
 }
 
-// ensureMenusGrantableTx 新授出的菜单和按钮必须在操作人的授予上限之内；平台超级管理员不受限。
+// EnsureMenusGrantableTx 新授出的菜单和按钮必须在操作人的授予上限之内；平台超级管理员不受限。
 func EnsureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
 	missing, err := menusOutsideGrantCeilingTx(ctx, tx, tenantId, menuIds)
 	if err != nil || len(missing) == 0 {
@@ -270,7 +270,7 @@ func EnsureMenusGrantableTx(ctx context.Context, tx gdb.TX, tenantId string, men
 	return inputerror.New(consts.CodeNoPermission, "menu.grant_beyond_own")
 }
 
-// ensureMenusManageableTx 删除、启停、移动、改类型或改标识会改变所有持有这些菜单的角色：持有者失去菜单后可能落进操作人的
+// EnsureMenusManageableTx 删除、启停、移动、改类型或改标识会改变所有持有这些菜单的角色：持有者失去菜单后可能落进操作人的
 // 授予上限而变成「可管理」，所以菜单要在操作人的授予上限内（与授予同一口径）。没有任何角色持有、由操作人自己新建的菜单除外：
 // 改动它不会让任何角色得到或失去权限。启停和移动另外要求生效状态变化的菜单是操作人真正拥有的（见 menuEffectSnapshot）。
 // 平台超级管理员不受限。
@@ -310,7 +310,7 @@ func menusOutsideGrantCeilingTx(ctx context.Context, tx gdb.TX, tenantId string,
 	return missing, nil
 }
 
-// actorUnheldMenusTx 返回 menuIds 里没有任何角色持有、且由操作人自己新建的菜单。平台超级管理员不靠角色关系就能看到
+// ActorUnheldMenusTx 返回 menuIds 里没有任何角色持有、且由操作人自己新建的菜单。平台超级管理员不靠角色关系就能看到
 // 所有按钮，所以没人持有的内置按钮（如回收站按钮）仍只有平台超级管理员能用，不能让其他人随意停用或删除。
 func ActorUnheldMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) (map[int64]bool, error) {
 	unheld := map[int64]bool{}
@@ -330,7 +330,7 @@ func ActorUnheldMenusTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds
 	return unheld, nil
 }
 
-// ensureAuthCodeGrantableTx 修改已有菜单的权限标识、把菜单改成按钮，等同于把这个标识的权限授给持有这个菜单的角色，
+// EnsureAuthCodeGrantableTx 修改已有菜单的权限标识、把菜单改成按钮，等同于把这个标识的权限授给持有这个菜单的角色，
 // 所以操作人必须真正拥有这个标识：它在操作人生效角色的按钮上，按钮本身和所有上级都启用，与鉴权同一个定义。
 // 页面、目录上的标识和已停用（或上级已停用）的按钮上的标识都不算。平台超级管理员不受限。
 func EnsureAuthCodeGrantableTx(ctx context.Context, tx gdb.TX, tenantId, authCode string) error {

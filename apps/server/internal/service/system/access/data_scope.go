@@ -29,7 +29,7 @@ const (
 	DataScopeSelf            = 4
 )
 
-// maxRoleDeptIds 角色自定义部门和范围预览一次最多提交的部门数（与接口校验 max-length 一致）。补充部门包含全部下级，
+// MaxRoleDeptIds 角色自定义部门和范围预览一次最多提交的部门数（与接口校验 max-length 一致）。补充部门包含全部下级，
 // 前端只提交选中子树的根部门；上千个互不包含的子树已不是正常配置，应改选上级部门。
 const MaxRoleDeptIds = 1000
 
@@ -216,7 +216,7 @@ func ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId i
 	return batchids.UniqueInt64s(deptIds), nil
 }
 
-// expandDeptIdsWithChildren 返回部门连同全部下级：提交的部门本身（不存在的也保留）加上 tree_path 经过它们的部门。
+// ExpandDeptIdsWithChildren 返回部门连同全部下级：提交的部门本身（不存在的也保留）加上 tree_path 经过它们的部门。
 // 一条查询完成、按集合合并，查询次数与部门数无关。
 func ExpandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
 	roots := MergeDataScopeDeptIds(deptIds)
@@ -659,7 +659,7 @@ func EnsureRoleDataScopeAssignable(ctx context.Context, dataScope int, deptIds [
 	return EnsureDeptTreesInScope(ctx, currentScope, batchids.UniqueInt64s(deptIds))
 }
 
-// dataScopeRank 数据范围的宽窄：全部数据 > 本部门及以下 > 本部门 > 仅本人。
+// DataScopeRank 数据范围的宽窄：全部数据 > 本部门及以下 > 本部门 > 仅本人。
 func DataScopeRank(scope int) int {
 	switch scope {
 	case DataScopeAll:
@@ -691,7 +691,7 @@ func EnsureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds
 	return nil
 }
 
-// dataScopeDeptSet 返回数据范围内的部门集合，规则与 dataScopeAllowsDept 相同；批量判断时避免逐个线性查找。
+// dataScopeDeptSet 返回数据范围内的部门集合，规则与 DataScopeAllowsDept 相同；批量判断时避免逐个线性查找。
 func dataScopeDeptSet(scope DataScopeContext) map[int64]bool {
 	deptIds := scope.DeptTreeIds
 	if len(deptIds) == 0 && scope.Scope != DataScopeSelf && scope.DeptId > 0 {
@@ -704,7 +704,7 @@ func dataScopeDeptSet(scope DataScopeContext) map[int64]bool {
 	return allowed
 }
 
-// ensureRoleDeptIdsWithinLimit 角色自定义部门和范围预览的部门数不能超过上限，在查库前拒绝。
+// EnsureRoleDeptIdsWithinLimit 角色自定义部门和范围预览的部门数不能超过上限，在查库前拒绝。
 func EnsureRoleDeptIdsWithinLimit(deptIds []int64) error {
 	if len(deptIds) > MaxRoleDeptIds {
 		return inputerror.Invalid("role.custom_depts_too_many")
@@ -712,7 +712,7 @@ func EnsureRoleDeptIdsWithinLimit(deptIds []int64) error {
 	return nil
 }
 
-// deptTreesInScope 补充部门生效时包含全部下级，部门连同全部下级都在操作人范围内才能授出，与保存时的校验一致。
+// DeptTreesInScope 补充部门生效时包含全部下级，部门连同全部下级都在操作人范围内才能授出，与保存时的校验一致。
 // parents 是部门到上级的映射。
 func DeptTreesInScope(scope DataScopeContext, parents map[int64]int64) map[int64]bool {
 	children := make(map[int64][]int64, len(parents))

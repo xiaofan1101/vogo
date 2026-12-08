@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility"
 )
@@ -31,7 +31,7 @@ const memberDeletedCleanupBatch = 20
 
 // memberSoftDeleteAvatar 清除个人数据提交后把没有其他引用的头像附件软删除进回收站；测试替换。
 var memberSoftDeleteAvatar = func(ctx context.Context, tenantId string, attachmentID int64) error {
-	return systemservice.Attachment().SoftDeleteUnreferencedForTenant(ctx, tenantId, attachmentID)
+	return systemattachment.Attachment().SoftDeleteUnreferencedForTenant(ctx, tenantId, attachmentID)
 }
 
 // memberDeletedRetentionYears 读平台配置的删除会员保留年数。读不到或不在取值范围内时返回错误、本轮不清理：

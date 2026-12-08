@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
 )
 
@@ -74,7 +75,7 @@ func (s *sUser) UploadAvatar(ctx context.Context, file *multipart.FileHeader) (*
 	if err := validateUserAvatarUpload(file); err != nil {
 		return nil, err
 	}
-	attachmentId, err := Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
+	attachmentId, err := systemattachment.Attachment().Upload(ctx, &model.AttachmentUploadInput{File: file})
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +174,7 @@ func signUserAvatars(ctx context.Context, tenantId string, items []model.UserIte
 	if len(ids) == 0 {
 		return
 	}
-	signed, err := Attachment().SignURLsForTenant(ctx, tenantId, ids)
+	signed, err := systemattachment.Attachment().SignURLsForTenant(ctx, tenantId, ids)
 	if err != nil {
 		g.Log().Warningf(ctx, "批量生成后台账号头像访问地址失败 error=%s", safelog.DiagnosticError(err))
 	}
@@ -189,7 +190,7 @@ func signUserAvatar(ctx context.Context, tenantId string, attachmentId int64) (s
 	if attachmentId <= 0 {
 		return "", 0
 	}
-	signed, err := Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
+	signed, err := systemattachment.Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
 	if err != nil {
 		g.Log().Warningf(ctx, "生成后台账号头像访问地址失败: attachment_id=%d error=%s", attachmentId, safelog.DiagnosticError(err))
 		return "", 0

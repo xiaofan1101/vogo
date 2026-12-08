@@ -12,7 +12,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -317,7 +317,7 @@ func TestCronRetentionRemovesCancelledQueueButKeepsActiveWorkPostgres(t *testing
 			VALUES($1,$2,$3,1,'cancelled',$4,4,'manual','cancelled-retention',NOW()-INTERVAL '200 days',NOW()-INTERVAL '200 days')`, utility.GenID(), tenant, id, handler); err != nil {
 			return err
 		}
-		if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", tenant, time.Now().AddDate(0, 0, -180)); err != nil {
+		if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", tenant, time.Now().AddDate(0, 0, -180)); err != nil {
 			return err
 		}
 		rows, err := tx.Ctx(ctx).GetAll(`SELECT status FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, id)

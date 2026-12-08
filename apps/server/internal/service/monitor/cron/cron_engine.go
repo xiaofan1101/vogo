@@ -14,9 +14,11 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	monitorservice "vogo/internal/service/monitor"
-	systemservice "vogo/internal/service/system"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/exporttask"
+	systemmaintenance "vogo/internal/service/system/maintenance"
+	systemstorage "vogo/internal/service/system/storage"
 	tenantservice "vogo/internal/service/tenant"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/tenancy"
@@ -68,15 +70,15 @@ func builtInCronFuncs() map[string]CronFunc {
 		"cleanExpiredLogs":          cleanExpiredLogs,
 		"tenant_expire_check":       tenantservice.TenantCron().CheckExpire,
 		"tenant_expire_notify":      tenantservice.TenantCron().NotifyExpiring,
-		"attachment_delete_queue":   systemservice.Attachment().ProcessDeleteQueue,
+		"attachment_delete_queue":   systemattachment.Attachment().ProcessDeleteQueue,
 		"monitor_collect":           monitorservice.CollectHostSamplesCron,
 		"monitor_alert_evaluate":    monitorservice.EvaluateMonitorAlertsCron,
 		"export_task_process":       exporttask.ProcessExportTasksCron,
 		"ops_retention_cleanup":     cleanupOperationsRetention,
-		"sms_send_recovery":         systemservice.RecoverStaleSmsSendsCron,
-		"tenant_archive_purge":      systemservice.PurgeArchivedTenantsCron,
-		"orphan_integrity_scan":     systemservice.ScanOrphanDataCron,
-		"storage_migration_process": systemservice.ProcessStorageMigrationsCron,
+		"sms_send_recovery":         systemmaintenance.RecoverStaleSmsSendsCron,
+		"tenant_archive_purge":      systemmaintenance.PurgeArchivedTenantsCron,
+		"orphan_integrity_scan":     systemmaintenance.ScanOrphanDataCron,
+		"storage_migration_process": systemstorage.ProcessStorageMigrationsCron,
 	}
 }
 
@@ -86,7 +88,7 @@ func cleanupOperationsRetention(ctx context.Context) error {
 	return errors.Join(
 		exporttask.CleanupOperationsRetentionCron(ctx),
 		tenantbackup.TenantDataExport().CleanupExpired(ctx),
-		systemservice.CleanupExpiredChunkUploadsCron(ctx),
+		systemattachment.CleanupExpiredChunkUploadsCron(ctx),
 	)
 }
 
@@ -135,16 +137,16 @@ func cleanExpiredLogs(ctx context.Context) error {
 				memberLoginCutoff = retentionCutoffTx(ctx, tx, scope.Id, "audit.memberLoginLog.retentionDays", 180)
 				smsSendCutoff     = retentionCutoffTx(ctx, tx, scope.Id, "audit.smsSendLog.retentionDays", 180)
 			)
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_log", "created_at", scope.Id, operCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_log", "created_at", scope.Id, operCutoff); err != nil {
 				return inputerror.Wrap(err, "cron.clean_oper_log_failed")
 			}
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_login_log", "login_time", scope.Id, loginCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_login_log", "login_time", scope.Id, loginCutoff); err != nil {
 				return inputerror.Wrap(err, "cron.clean_login_log_failed")
 			}
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "tenant_member_login_log", "created_at", scope.Id, memberLoginCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "tenant_member_login_log", "created_at", scope.Id, memberLoginCutoff); err != nil {
 				return inputerror.Wrap(err, "cron.clean_member_login_log_failed")
 			}
-			if err := systemservice.DeleteTenantRetentionBatchesTx(ctx, tx, "sms_send_log", "created_at", scope.Id, smsSendCutoff); err != nil {
+			if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sms_send_log", "created_at", scope.Id, smsSendCutoff); err != nil {
 				return inputerror.Wrap(err, "cron.clean_sms_log_failed")
 			}
 			return nil

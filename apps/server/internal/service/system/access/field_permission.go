@@ -96,7 +96,7 @@ func EnsureFieldWritable(permissions FieldPermissionSet, resource, field string,
 	return FieldPermissionInputError("field_permission.field_not_writable", i18n.Params{"field": resource + "." + field})
 }
 
-// fieldPermissionInputError 创建权限、字段授权类的报错（CodeNoPermission）；key 是翻译表里的编码。
+// FieldPermissionInputError 创建权限、字段授权类的报错（CodeNoPermission）；key 是翻译表里的编码。
 func FieldPermissionInputError(key string, params ...i18n.Params) error {
 	return inputerror.New(consts.CodeNoPermission, key, params...)
 }
@@ -107,7 +107,7 @@ func CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
 	return currentFieldPolicyInTenant(ctx)
 }
 
-// localizeFieldResources 按请求语言选字段权限目录里资源和字段的名称（目录里存了中英文两份），返回新的列表。
+// LocalizeFieldResources 按请求语言选字段权限目录里资源和字段的名称（目录里存了中英文两份），返回新的列表。
 func LocalizeFieldResources(ctx context.Context, resources []model.FieldPermissionResource) []model.FieldPermissionResource {
 	localized := make([]model.FieldPermissionResource, 0, len(resources))
 	for _, resource := range resources {

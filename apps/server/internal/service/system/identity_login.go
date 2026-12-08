@@ -595,7 +595,7 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 }
 
 // 登录限流阈值：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。本地密码登录的 IP 阈值放宽，
-// 照顾同一出口 IP 下集中登录的办公网络。匿名登录的账号计数按“账号 + IP”分开，见 accountAtClientIP。
+// 照顾同一出口 IP 下集中登录的办公网络。匿名登录的账号计数按“账号 + IP”分开，见 AccountAtClientIP。
 const (
 	identityLoginIPLimit      = 30
 	identityLoginAccountLimit = 10

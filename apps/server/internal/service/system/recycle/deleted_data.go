@@ -26,6 +26,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemattachment "vogo/internal/service/system/attachment"
 	systemdict "vogo/internal/service/system/dict"
 	systemguard "vogo/internal/service/system/guard"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
@@ -218,7 +219,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 			}
 			item.PurgeBlockedReason = resource.PurgeReason
 			if resource.Table == "sys_attachment" {
-				pending, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: row["id"].Int64()}).Where("purge_requested = TRUE OR status <> ?", systemservice.AttachmentQueueStatusDone).Fields("id").Limit(1).One()
+				pending, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: bizctx.TenantID(ctx), AttachmentId: row["id"].Int64()}).Where("purge_requested = TRUE OR status <> ?", systemattachment.AttachmentQueueStatusDone).Fields("id").Limit(1).One()
 				if err != nil {
 					return err
 				}
@@ -380,7 +381,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 						return err
 					}
 					if resource.Table == "sys_attachment" {
-						if err := systemservice.RequestAttachmentPurgeTx(ctx, tx, id); err != nil {
+						if err := systemattachment.RequestAttachmentPurgeTx(ctx, tx, id); err != nil {
 							return err
 						}
 						output.Records++

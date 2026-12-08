@@ -70,7 +70,7 @@ func LoginFailureWindowStartTx(ctx context.Context, tx gdb.TX, tenantId string) 
 	return systemauditlog.LoginFailureWindowStartTx(ctx, tx, tenantId)
 }
 
-// WhereSameLoginSource 只保留与 ip 同一来源的登录记录（IPv4 按完整地址，IPv6 按 /64），规则见 sameLoginSource。
+// WhereSameLoginSource 只保留与 ip 同一来源的登录记录（IPv4 按完整地址，IPv6 按 /64），规则见 SameLoginSource。
 func WhereSameLoginSource(query *gdb.Model, ip string) *gdb.Model {
 	return systemauditlog.SameLoginSource(query, ip)
 }

@@ -14,7 +14,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemstorage "vogo/internal/service/system/storage"
 )
 
 const (
@@ -88,7 +88,7 @@ func removeTenantDataExportFiles(ctx context.Context, row tenantDataExportRecord
 	if row.StorageConfigId == 0 || strings.TrimSpace(row.ObjectKey) == "" {
 		return nil
 	}
-	target, err := systemservice.LoadBackupStorageTarget(ctx, row.StorageConfigId)
+	target, err := systemstorage.LoadBackupStorageTarget(ctx, row.StorageConfigId)
 	if err != nil {
 		return err
 	}

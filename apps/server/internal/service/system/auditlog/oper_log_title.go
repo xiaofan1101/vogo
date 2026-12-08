@@ -39,7 +39,7 @@ func operationLogLabel(prefix, code string) any {
 	return code
 }
 
-// operationLogTitleParams 把标题参数转成写进 text_params 列的值。
+// OperationLogTitleParams 把标题参数转成写进 text_params 列的值。
 func OperationLogTitleParams(params i18n.Params) *gjson.Json {
 	return gjson.New(i18n.EncodeParams(params))
 }

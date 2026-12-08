@@ -3,7 +3,7 @@ package admin
 import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/controller/admin"
+	"vogo/internal/controller/admin/monitor"
 	"vogo/internal/middleware"
 )
 
@@ -11,83 +11,83 @@ import (
 func monitorRoutes(group *ghttp.RouterGroup) {
 	// 日志外发
 	group.Group("/log-forward", func(group *ghttp.RouterGroup) {
-		group.Bind(admin.LogForward.List)
-		group.Bind(admin.LogForward.Save)
-		group.Bind(admin.LogForward.Status)
-		group.Bind(admin.LogForward.Delete)
-		group.Bind(admin.LogForward.Test)
-		group.Bind(admin.LogForward.Resend)
-		group.Bind(admin.LogForward.Backlog)
-		group.Bind(admin.LogForward.Notices)
+		group.Bind(monitor.LogForward.List)
+		group.Bind(monitor.LogForward.Save)
+		group.Bind(monitor.LogForward.Status)
+		group.Bind(monitor.LogForward.Delete)
+		group.Bind(monitor.LogForward.Test)
+		group.Bind(monitor.LogForward.Resend)
+		group.Bind(monitor.LogForward.Backlog)
+		group.Bind(monitor.LogForward.Notices)
 	})
 
 	// 系统监控 → 性能诊断：按需采集 Server 实例的性能剖析，只有平台能用
 	group.Group("/profiling", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)
-		group.Bind(admin.ServerProfiling.Targets)
-		group.Bind(admin.ServerProfiling.List)
-		group.Bind(admin.ServerProfiling.Collect)
-		group.Bind(admin.ServerProfiling.Analysis)
-		group.Bind(admin.ServerProfiling.Download)
-		group.Bind(admin.ServerProfiling.Delete)
+		group.Bind(monitor.ServerProfiling.Targets)
+		group.Bind(monitor.ServerProfiling.List)
+		group.Bind(monitor.ServerProfiling.Collect)
+		group.Bind(monitor.ServerProfiling.Analysis)
+		group.Bind(monitor.ServerProfiling.Download)
+		group.Bind(monitor.ServerProfiling.Delete)
 	})
 
 	// 操作日志
 	group.Group("/oper-log", func(group *ghttp.RouterGroup) {
-		group.Bind(admin.OperLog.List)
-		group.Bind(admin.OperLog.Modules)
-		group.Bind(admin.OperLog.TenantActivities)
-		group.Bind(admin.OperLog.Delete)
-		group.Bind(admin.OperLog.Clean)
+		group.Bind(monitor.OperLog.List)
+		group.Bind(monitor.OperLog.Modules)
+		group.Bind(monitor.OperLog.TenantActivities)
+		group.Bind(monitor.OperLog.Delete)
+		group.Bind(monitor.OperLog.Clean)
 	})
 
 	// 登录日志
 	group.Group("/login-log", func(group *ghttp.RouterGroup) {
-		group.Bind(admin.LoginLog.List)
-		group.Bind(admin.LoginLog.Delete)
-		group.Bind(admin.LoginLog.Clean)
+		group.Bind(monitor.LoginLog.List)
+		group.Bind(monitor.LoginLog.Delete)
+		group.Bind(monitor.LoginLog.Clean)
 	})
 
 	// 定时任务只属于平台。
 	group.Group("/cron", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)
-		group.Bind(admin.Cron.List)
-		group.Bind(admin.Cron.Edit)
-		group.Bind(admin.Cron.Delete)
-		group.Bind(admin.Cron.SetStatus)
-		group.Bind(admin.Cron.RunNow)
-		group.Bind(admin.Cron.LogList)
-		group.Bind(admin.Cron.LogDetail)
-		group.Bind(admin.Cron.LogRetry)
-		group.Bind(admin.Cron.LogConfirm)
-		group.Bind(admin.Cron.Handlers)
-		group.Bind(admin.Cron.Preview)
-		group.Bind(admin.Cron.LogClear)
+		group.Bind(monitor.Cron.List)
+		group.Bind(monitor.Cron.Edit)
+		group.Bind(monitor.Cron.Delete)
+		group.Bind(monitor.Cron.SetStatus)
+		group.Bind(monitor.Cron.RunNow)
+		group.Bind(monitor.Cron.LogList)
+		group.Bind(monitor.Cron.LogDetail)
+		group.Bind(monitor.Cron.LogRetry)
+		group.Bind(monitor.Cron.LogConfirm)
+		group.Bind(monitor.Cron.Handlers)
+		group.Bind(monitor.Cron.Preview)
+		group.Bind(monitor.Cron.LogClear)
 	})
 
 	// 系统监控
 	group.Group("/monitor", func(group *ghttp.RouterGroup) {
-		group.Bind(admin.Monitor.GetServerInfo)
-		group.Bind(admin.Monitor.Overview)
-		group.Bind(admin.Monitor.RequestTrend)
-		group.Bind(admin.Monitor.RequestModules)
-		group.Bind(admin.Monitor.SlowRoutes)
-		group.Bind(admin.Monitor.HostTrend)
-		group.Bind(admin.Monitor.AlertRuleList)
-		group.Bind(admin.Monitor.AlertRuleSave)
-		group.Bind(admin.Monitor.AlertRuleDelete)
-		group.Bind(admin.Monitor.AlertRuleStatus)
-		group.Bind(admin.Monitor.AlertRuleSilence)
-		group.Bind(admin.Monitor.AlertChannelTest)
-		group.Bind(admin.Monitor.AlertIncidentList)
-		group.Bind(admin.Monitor.AlertIncidentDetail)
-		group.Bind(admin.Monitor.AlertIncidentAcknowledge)
-		group.Bind(admin.Monitor.AlertIncidentResolve)
+		group.Bind(monitor.Monitor.GetServerInfo)
+		group.Bind(monitor.Monitor.Overview)
+		group.Bind(monitor.Monitor.RequestTrend)
+		group.Bind(monitor.Monitor.RequestModules)
+		group.Bind(monitor.Monitor.SlowRoutes)
+		group.Bind(monitor.Monitor.HostTrend)
+		group.Bind(monitor.Monitor.AlertRuleList)
+		group.Bind(monitor.Monitor.AlertRuleSave)
+		group.Bind(monitor.Monitor.AlertRuleDelete)
+		group.Bind(monitor.Monitor.AlertRuleStatus)
+		group.Bind(monitor.Monitor.AlertRuleSilence)
+		group.Bind(monitor.Monitor.AlertChannelTest)
+		group.Bind(monitor.Monitor.AlertIncidentList)
+		group.Bind(monitor.Monitor.AlertIncidentDetail)
+		group.Bind(monitor.Monitor.AlertIncidentAcknowledge)
+		group.Bind(monitor.Monitor.AlertIncidentResolve)
 	})
 
 	// 在线用户
 	group.Group("/online", func(group *ghttp.RouterGroup) {
-		group.Bind(admin.Online.List)
-		group.Bind(admin.Online.Kick)
+		group.Bind(monitor.Online.List)
+		group.Bind(monitor.Online.Kick)
 	})
 }

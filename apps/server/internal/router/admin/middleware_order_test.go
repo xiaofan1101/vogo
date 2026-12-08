@@ -64,7 +64,7 @@ func TestLogoutRouteIsMountedBeforeAdminAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := string(raw)
-	logout := strings.Index(source, "group.Bind(admin.Auth.Logout)")
+	logout := strings.Index(source, "group.Bind(common.Auth.Logout)")
 	adminAuth := strings.Index(source, "group.Middleware(middleware.AdminAuth)")
 	if logout < 0 || adminAuth < 0 || logout > adminAuth {
 		t.Fatalf("logout must be bound before AdminAuth: logout=%d adminAuth=%d", logout, adminAuth)

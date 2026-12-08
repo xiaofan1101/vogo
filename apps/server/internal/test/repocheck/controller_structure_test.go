@@ -1,9 +1,8 @@
-package admin
+package repocheck
 
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -22,7 +21,7 @@ func TestMigratedControllersUseModuleDirectories(t *testing.T) {
 		case "admin.go":
 			continue
 		default:
-			t.Fatalf("admin controller 根目录只保留聚合导出和测试文件，业务 controller 必须放模块目录: %s", entry.Name())
+			t.Fatalf("admin controller 根目录只保留代码生成的路由登记，业务 controller 必须放模块目录: %s", entry.Name())
 		}
 	}
 }
@@ -116,11 +115,12 @@ func TestExtractedServiceDomainsHaveMatchingApiControllerServiceDirectories(t *t
 	}
 }
 
+// currentControllerTestDir 返回后台控制器目录 internal/controller/admin 的绝对路径。
 func currentControllerTestDir(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("无法定位测试文件路径")
+	dir, err := filepath.Abs(filepath.Join("..", "..", "controller", "admin"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return filepath.Dir(file)
+	return dir
 }

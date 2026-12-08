@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/controller/admin"
+	"vogo/internal/controller/admin/common"
 	"vogo/internal/middleware"
 )
 
@@ -16,17 +17,17 @@ func Bind(group *ghttp.RouterGroup) {
 		group.Group("/auth", func(group *ghttp.RouterGroup) {
 			// 未登录的认证接口不经过字段权限守卫，同样拒绝重复参数和别名写法，参数解析与绑定结果一致。
 			group.Middleware(middleware.RejectAmbiguousParams)
-			group.Bind(admin.Auth.Login)
-			group.Bind(admin.Auth.VerifyMfa)
-			group.Bind(admin.Auth.IdentityProviders)
-			group.Bind(admin.Auth.IdentityAuthorize)
-			group.Bind(admin.Auth.IdentityCallback)
-			group.Bind(admin.Auth.IdentitySAMLACS)
-			group.Bind(admin.Auth.IdentityPassword)
-			group.Bind(admin.Auth.Logout)
-			group.Bind(admin.Auth.PasswordResetOptions)
-			group.Bind(admin.Auth.PasswordResetSendCode)
-			group.Bind(admin.Auth.PasswordReset)
+			group.Bind(common.Auth.Login)
+			group.Bind(common.Auth.VerifyMfa)
+			group.Bind(common.Auth.IdentityProviders)
+			group.Bind(common.Auth.IdentityAuthorize)
+			group.Bind(common.Auth.IdentityCallback)
+			group.Bind(common.Auth.IdentitySAMLACS)
+			group.Bind(common.Auth.IdentityPassword)
+			group.Bind(common.Auth.Logout)
+			group.Bind(common.Auth.PasswordResetOptions)
+			group.Bind(common.Auth.PasswordResetSendCode)
+			group.Bind(common.Auth.PasswordReset)
 		})
 
 		// 需要登录的路由

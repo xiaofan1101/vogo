@@ -47,7 +47,7 @@ func Bind(group *ghttp.RouterGroup) {
 
 func userRoutes(group *ghttp.RouterGroup) {
 	group.Group("/user", func(group *ghttp.RouterGroup) {
-		group.Bind(admin.User.List)
+		group.Bind(system.User.List)
 	})
 }
 `,
@@ -71,7 +71,7 @@ func Bind(group *ghttp.RouterGroup) {
 }
 
 func orphanRoutes(group *ghttp.RouterGroup) {
-	group.Bind(admin.User.List)
+	group.Bind(system.User.List)
 }
 `,
 	})

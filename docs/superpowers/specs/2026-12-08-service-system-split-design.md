@@ -606,7 +606,7 @@ graph BT
 
 另外 8 个（`config.go`、`deleted_data.go`、`encryption.go`、`export_task.go`、`mapping.go`、`notice.go`、`notification_center.go`、`queue.go`）不导入根包，不动；该目录的 8 个测试文件也不导入根包。
 
-`internal/controller/admin/controller_structure_test.go` 用 `internal/service/system/post.go` 证明 system 模块三层都在，要改成 `internal/service/system/org/post.go`。
+`internal/test/repocheck/controller_structure_test.go` 用 `internal/service/system/post.go` 证明 system 模块三层都在，要改成 `internal/service/system/org/post.go`。
 
 ### 4.2 其他 controller
 
@@ -628,7 +628,7 @@ graph BT
 
 ### 4.4 路由注册
 
-`internal/controller/admin/admin.go` 只聚合 controller，路由路径、中间件挂载都不变。`internal/cmd/boot.go` 里启动身份源同步工作器的一处 `systemservice.IdentitySource().Start(ctx)` 改为导入 `identity`。
+`internal/controller/admin/admin.go` 当时只聚合 controller（2026-12-09 已去掉这层聚合，路由直接引用各模块的控制器包），路由路径、中间件挂载都不变。`internal/cmd/boot.go` 里启动身份源同步工作器的一处 `systemservice.IdentitySource().Start(ctx)` 改为导入 `identity`。
 
 ### 4.5 中间件和其他服务
 

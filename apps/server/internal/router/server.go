@@ -4,7 +4,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	clientApi "vogo/internal/controller/api"
+	content "vogo/internal/controller/api/content/v1"
 )
 
 // NewServer 创建 HTTP 服务，并挂上不经过中间件的部分：所有响应的安全头钩子、前端页面与静态文件、robots.txt 和 sitemap.xml。
@@ -16,6 +16,6 @@ func NewServer() *ghttp.Server {
 	s.SetClientMaxBodySize(0)
 	bindSecurityHeaders(s)
 	bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")
-	bindSiteFileRoutes(s, clientApi.Portal.Robots, clientApi.Portal.Sitemap)
+	bindSiteFileRoutes(s, content.Portal.Robots, content.Portal.Sitemap)
 	return s
 }

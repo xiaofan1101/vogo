@@ -51,8 +51,8 @@ func TestPlatformOnlySystemRoutes(t *testing.T) {
 	source := string(raw)
 	const platformOnly = "group.Middleware(middleware.PlatformOnly)"
 	for prefix, handlers := range map[string][]string{
-		"/cron": {"admin.Cron.List", "admin.Cron.Edit", "admin.Cron.RunNow", "admin.Cron.LogClear"},
-		"/menu": {"admin.Menu.List", "admin.Menu.Edit", "admin.Menu.Delete", "admin.Menu.SetStatus"},
+		"/cron": {"monitor.Cron.List", "monitor.Cron.Edit", "monitor.Cron.RunNow", "monitor.Cron.LogClear"},
+		"/menu": {"system.Menu.List", "system.Menu.Edit", "system.Menu.Delete", "system.Menu.SetStatus"},
 	} {
 		for _, handler := range handlers {
 			if !strings.Contains(routeGroupBinding(t, source, prefix, handler), platformOnly) {
@@ -60,7 +60,7 @@ func TestPlatformOnlySystemRoutes(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(routeGroupBinding(t, source, "/menu", "admin.Menu.GetAllMenus"), platformOnly) {
+	if strings.Contains(routeGroupBinding(t, source, "/menu", "system.Menu.GetAllMenus"), platformOnly) {
 		t.Fatal("every tenant must still load its own menu tree")
 	}
 }

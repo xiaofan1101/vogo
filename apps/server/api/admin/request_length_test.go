@@ -1,4 +1,4 @@
-package system
+package admin_test
 
 import (
 	"context"

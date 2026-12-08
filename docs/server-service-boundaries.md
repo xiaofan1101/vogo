@@ -26,7 +26,7 @@
 | `service/dashboard`、`service/devtool` | 业务概览、开发工具与代码生成 |
 | `service/agentmanager`、`configcenter`、`jobcenter`、`flowcenter` | 保持已有业务边界，调用新的明确模块入口 |
 
-成员会话缓存及菜单路径校验是会员域的独立能力；内容类型（`library/contentschema`）和回收站资源目录（`library/recyclecatalog`）是多个模块共用的元数据，放在 `internal/library/`，数据引用检查（`relations`）依赖它们而不依赖业务 Service。拆分这些子包用于解除具体循环依赖，不增加 DAO 转发层。
+成员会话缓存及菜单路径校验是会员域的独立能力；内容类型常量（`consts.CmsArticleType`、`consts.CmsDocumentType`）和回收站资源目录（`library/recyclecatalog`）是多个模块共用的元数据，分别放在 `internal/consts` 和 `internal/library/`，数据引用检查（`relations`）依赖它们而不依赖业务 Service。拆分这些子包用于解除具体循环依赖，不增加 DAO 转发层。
 
 ## 通用能力
 

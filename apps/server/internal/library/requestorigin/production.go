@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"vogo/internal/library/runmode"
+	"vogo/utility/runmode"
 )
 
 // ValidateConfiguredOrigins 在启动时检查跨域白名单（含 VOGO_CORS_ALLOWED_ORIGINS 覆盖后的值）。

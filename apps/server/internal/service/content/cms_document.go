@@ -10,7 +10,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
@@ -99,7 +98,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 		}
 		if input.Id > 0 {
 			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{Id: input.Id, TenantId: tenantID, Type: contentschema.DocumentType}).
+				Where(do.CmsCategory{Id: input.Id, TenantId: tenantID, Type: consts.CmsDocumentType}).
 				Data(do.CmsCategory{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
 					Status: input.Status, Sort: input.Sort, Remark: input.Remark, UpdatedBy: userID}).
 				Update()
@@ -114,7 +113,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 		}
 		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 			Id: snowflake.GenID(), TenantId: tenantID, Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
-			Type: contentschema.DocumentType, Status: input.Status, Sort: input.Sort, Remark: input.Remark, CreatedBy: userID,
+			Type: consts.CmsDocumentType, Status: input.Status, Sort: input.Sort, Remark: input.Remark, CreatedBy: userID,
 		}).Insert()
 		return err
 	})
@@ -140,12 +139,12 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			children, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{TenantId: tenantID, Pid: id, Type: contentschema.DocumentType}).Count()
+				Where(do.CmsCategory{TenantId: tenantID, Pid: id, Type: consts.CmsDocumentType}).Count()
 			if err != nil {
 				return err
 			}
 			documents, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{TenantId: tenantID, CategoryId: id, Type: contentschema.DocumentType}).Count()
+				Where(do.CmsArticle{TenantId: tenantID, CategoryId: id, Type: consts.CmsDocumentType}).Count()
 			if err != nil {
 				return err
 			}
@@ -153,12 +152,12 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 				return cmsDocumentParamError("content.category_not_empty")
 			}
 			if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).
+				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).
 				Data(do.CmsCategory{DeletedBy: userID}).Update(); err != nil {
 				return err
 			}
 			if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Delete(); err != nil {
+				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Delete(); err != nil {
 				return err
 			}
 		}
@@ -182,7 +181,7 @@ func (s *sCms) DocumentCategoryStatus(ctx context.Context, ids []int64, status i
 				return err
 			}
 			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).
+				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).
 				Data(do.CmsCategory{Status: status, UpdatedBy: userID}).Update()
 			if err != nil {
 				return err
@@ -201,7 +200,7 @@ func (s *sCms) DocumentList(ctx context.Context, input *model.CmsArticleListInpu
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = s.articleListForTenant(ctx, tx, tenantID, input.Page, input.PageSize,
-			input.Keyword, contentschema.DocumentType, input.CategoryId, input.Status, false, listfilter.ListCreatedRange{})
+			input.Keyword, consts.CmsDocumentType, input.CategoryId, input.Status, false, listfilter.ListCreatedRange{})
 		return err
 	})
 	if err != nil {
@@ -239,7 +238,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 		}
 		data := do.CmsArticle{
 			CategoryId: input.CategoryId, Title: strings.TrimSpace(input.Title), Slug: slug,
-			Summary: input.Summary, Content: input.Content, Type: contentschema.DocumentType, Status: input.Status, Sort: input.Sort,
+			Summary: input.Summary, Content: input.Content, Type: consts.CmsDocumentType, Status: input.Status, Sort: input.Sort,
 			SeoTitle: input.SeoTitle, SeoKeywords: input.SeoKeywords, SeoDescription: input.SeoDescription,
 		}
 		if input.Id > 0 {
@@ -248,7 +247,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 				data.PublishedAt = gtime.Now()
 			}
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: contentschema.DocumentType}).Data(data).Update()
+				Where(do.CmsArticle{Id: input.Id, TenantId: tenantID, Type: consts.CmsDocumentType}).Data(data).Update()
 			if err != nil {
 				return slugConflictError(err, "content.document_slug_taken")
 			}
@@ -282,12 +281,12 @@ func (s *sCms) DocumentDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if _, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).
+				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).
 				Data(do.CmsArticle{DeletedBy: userID}).Update(); err != nil {
 				return err
 			}
 			if _, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Delete(); err != nil {
+				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Delete(); err != nil {
 				return err
 			}
 		}
@@ -307,7 +306,7 @@ func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
 				PublishedAt *gtime.Time `json:"published_at"`
 			}
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
-				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&current); err != nil {
+				Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Scan(&current); err != nil {
 				if pgmodel.IsNoRows(err) {
 					return cmsDocumentParamError("content.document_not_found")
 				}
@@ -318,7 +317,7 @@ func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
 			}
 		}
 		result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-			Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Data(data).Update()
+			Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Data(data).Update()
 		if err != nil {
 			return err
 		}
@@ -378,9 +377,9 @@ func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumen
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		buildModel := func() *gdb.Model {
 			query := buildCmsArticleModel(ctx, tx, site.TenantId, false).
-				Where("a.type", contentschema.DocumentType).
+				Where("a.type", consts.CmsDocumentType).
 				Where("a.status", consts.StatusEnabled).
-				Where("c.type", contentschema.DocumentType).
+				Where("c.type", consts.CmsDocumentType).
 				Where("c.status", consts.StatusEnabled)
 			if keyword != "" {
 				like := "%" + keyword + "%"
@@ -420,10 +419,10 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 	var item model.CmsArticleItem
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := buildCmsArticleModel(ctx, tx, site.TenantId, false).
-			Where("a.type", contentschema.DocumentType).
+			Where("a.type", consts.CmsDocumentType).
 			Where("a.status", consts.StatusEnabled).
 			Where("a.slug", slug).
-			Where("c.type", contentschema.DocumentType).
+			Where("c.type", consts.CmsDocumentType).
 			Where("c.status", consts.StatusEnabled).
 			Fields(cmsDocumentFields(true)).Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
 			return err
@@ -440,7 +439,7 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 }
 
 func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemaccess.DataScopeContext, publicOnly bool) *gdb.Model {
-	query := dao.CmsCategory.Ctx(ctx).TX(tx).As("cat").Where("cat.tenant_id", tenantID).Where("cat.type", contentschema.DocumentType)
+	query := dao.CmsCategory.Ctx(ctx).TX(tx).As("cat").Where("cat.tenant_id", tenantID).Where("cat.type", consts.CmsDocumentType)
 	if publicOnly {
 		query = query.Where("cat.status", consts.StatusEnabled)
 	} else {
@@ -470,8 +469,8 @@ func (s *sCms) publicDocumentCategoriesTx(ctx context.Context, tx gdb.TX, tenant
 func publicDocumentArticlesTx(ctx context.Context, tx gdb.TX, tenantID string) ([]model.CmsArticleItem, error) {
 	items := []model.CmsArticleItem{}
 	err := buildCmsArticleModel(ctx, tx, tenantID, false).
-		Where("a.type", contentschema.DocumentType).Where("a.status", consts.StatusEnabled).
-		Where("c.type", contentschema.DocumentType).Where("c.status", consts.StatusEnabled).
+		Where("a.type", consts.CmsDocumentType).Where("a.status", consts.StatusEnabled).
+		Where("c.type", consts.CmsDocumentType).Where("c.status", consts.StatusEnabled).
 		Fields(cmsDocumentFields(false)).
 		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").Scan(&items)
 	return items, err
@@ -509,7 +508,7 @@ func ValidateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string,
 // 后再统计子项：两者互斥，删除不会在挂入的校验和提交之间完成，留下指向已删除分类的文档或子分类。
 func lockDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, exclusive bool) (bool, error) {
 	query := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("id").
-		Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: contentschema.DocumentType})
+		Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType})
 	if exclusive {
 		query = query.LockUpdate()
 	} else {
@@ -537,7 +536,7 @@ func currentDocumentStateTx(ctx context.Context, tx gdb.TX, tenantID string, id 
 		return state, nil
 	}
 	if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("status,published_at").
-		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).LockUpdate().Scan(&state); err != nil {
+		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).LockUpdate().Scan(&state); err != nil {
 		if pgmodel.IsNoRows(err) {
 			return state, cmsDocumentParamError("content.document_not_found")
 		}
@@ -548,7 +547,7 @@ func currentDocumentStateTx(ctx context.Context, tx gdb.TX, tenantID string, id 
 
 func validateDocumentArticleTx(ctx context.Context, tx gdb.TX, tenantID string, id int64) error {
 	count, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.DocumentType}).Count()
+		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).Count()
 	if err != nil {
 		return err
 	}
@@ -572,7 +571,7 @@ func documentCategoryCreatesCycleTx(ctx context.Context, tx gdb.TX, tenantID str
 			Pid int64 `json:"pid"`
 		}
 		if err := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("pid").
-			Where(do.CmsCategory{Id: parentID, TenantId: tenantID, Type: contentschema.DocumentType}).Scan(&row); err != nil {
+			Where(do.CmsCategory{Id: parentID, TenantId: tenantID, Type: consts.CmsDocumentType}).Scan(&row); err != nil {
 			if pgmodel.IsNoRows(err) {
 				return false, cmsDocumentParamError("content.category_not_found")
 			}

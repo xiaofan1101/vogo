@@ -22,7 +22,7 @@ func TestPublicDocumentQueriesArePublishedTenantScopedAndParameterized(t *testin
 	}
 	source := string(content)
 	for _, expected := range []string{
-		"tenantruntime.Service().PublicConfig", "tenancy.Service().WithTenantContext", "Where(\"a.type\", contentschema.DocumentType)",
+		"tenantruntime.Service().PublicConfig", "tenancy.Service().WithTenantContext", "Where(\"a.type\", consts.CmsDocumentType)",
 		`Where("a.status", consts.StatusEnabled)`, `a.content ILIKE ?`, `Where("a.slug", slug)`,
 	} {
 		if !strings.Contains(source, expected) {

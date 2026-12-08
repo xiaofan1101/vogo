@@ -15,7 +15,6 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -62,7 +61,7 @@ func insertSitemapCategory(t *testing.T, tenantID string, status int) int64 {
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 			Id: id, TenantId: tenantID, Name: "文档分类", Slug: fmt.Sprintf("sitemap-category-%d", id),
-			Type: contentschema.DocumentType, Status: status,
+			Type: consts.CmsDocumentType, Status: status,
 		}).Insert()
 		return err
 	})
@@ -122,8 +121,8 @@ func TestPortalSitemapListsOnlyPublishedContentOfTheHostTenantPostgres(t *testin
 	base := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
 	enabled := insertSitemapCategory(t, tenantA, consts.StatusEnabled)
 	disabled := insertSitemapCategory(t, tenantA, consts.StatusDisabled)
-	article := contentschema.ArticleType
-	document := contentschema.DocumentType
+	article := consts.CmsArticleType
+	document := consts.CmsDocumentType
 	insertSitemapContents(t, tenantA,
 		sitemapContent{Type: article, Slug: "a-news-old", Status: consts.StatusEnabled, UpdatedAt: base},
 		sitemapContent{Type: article, Slug: "a-news-new", Status: consts.StatusEnabled, UpdatedAt: base.Add(2 * time.Hour)},
@@ -176,7 +175,7 @@ func TestPortalSitemapKeepsTheNewestContentWithinTheLimitPostgres(t *testing.T) 
 	base := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
 	var items []sitemapContent
 	for i, slug := range []string{"oldest", "older", "newer", "newest"} {
-		items = append(items, sitemapContent{Type: contentschema.ArticleType, Slug: slug, Status: consts.StatusEnabled, UpdatedAt: base.Add(time.Duration(i) * time.Hour)})
+		items = append(items, sitemapContent{Type: consts.CmsArticleType, Slug: slug, Status: consts.StatusEnabled, UpdatedAt: base.Add(time.Duration(i) * time.Hour)})
 	}
 	insertSitemapContents(t, tenantID, items...)
 
@@ -193,7 +192,7 @@ func TestPortalSitemapKeepsTheNewestContentWithinTheLimitPostgres(t *testing.T) 
 // 租户停用时门户公开接口拒绝访问，robots.txt 和 sitemap.xml 同样按“站点不存在”返回 404。
 func TestPortalSiteFilesRejectDisabledTenantsPostgres(t *testing.T) {
 	tenantID, host := newSitemapTenant(t)
-	insertSitemapContents(t, tenantID, sitemapContent{Type: contentschema.ArticleType, Slug: "hidden", Status: consts.StatusEnabled, UpdatedAt: time.Now()})
+	insertSitemapContents(t, tenantID, sitemapContent{Type: consts.CmsArticleType, Slug: "hidden", Status: consts.StatusEnabled, UpdatedAt: time.Now()})
 	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET status=$1 WHERE id=$2", consts.TenantStatusDisabled, tenantID); err != nil {
 		t.Fatal(err)
 	}

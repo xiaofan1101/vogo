@@ -16,7 +16,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
@@ -276,7 +275,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.email ILIKE ?"), "%"+strings.TrimSpace(req.Email)+"%")
 		}
 		if req.RoleId > 0 {
-			roles := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().Fields("ur.user_id").
+			roles := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().Fields("ur.user_id").
 				InnerJoin("admin_role role_filter", "role_filter.id = ur.role_id AND role_filter.tenant_id = ur.tenant_id AND role_filter.deleted_at IS NULL").
 				Where("ur.tenant_id", tenantId).Where("ur.role_id", req.RoleId)
 			model = model.WhereIn("u.id", roles)
@@ -428,7 +427,7 @@ func fillUserRoleAndPostNamesTx(ctx context.Context, tx gdb.TX, tenantId string,
 		UserId int64  `json:"user_id"`
 		Name   string `json:"name"`
 	}
-	if err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+	if err := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().
 		InnerJoin("admin_role r", "r.id = ur.role_id AND r.tenant_id = ur.tenant_id AND r.deleted_at IS NULL").
 		Where("ur.tenant_id", tenantId).WhereIn("ur.user_id", userIds).
 		Fields("ur.user_id, r.name").Order("r.sort ASC, r.id ASC").Scan(&roles); err != nil {

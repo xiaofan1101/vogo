@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/pgmodel"
 )
@@ -61,9 +61,9 @@ func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Mode
 	case "member:checkin":
 		query = dao.TenantMemberCheckin.Ctx(ctx).TX(tx)
 	case "cms:article":
-		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", contentschema.ArticleType)
+		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", consts.CmsArticleType)
 	case "cms:doc":
-		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", contentschema.DocumentType)
+		query = dao.CmsArticle.Ctx(ctx).TX(tx).Where("type", consts.CmsDocumentType)
 	case "cms:doc-category":
 		query = dao.CmsCategory.Ctx(ctx).TX(tx)
 	case "config-center:app":

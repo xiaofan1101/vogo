@@ -27,7 +27,6 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
-	"vogo/internal/library/passwordcheck"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
@@ -45,6 +44,7 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/batchids"
+	"vogo/utility/passwordcheck"
 	phonevalidation "vogo/utility/phone"
 	"vogo/utility/snowflake"
 )

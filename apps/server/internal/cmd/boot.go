@@ -11,7 +11,6 @@ import (
 	"vogo/internal/library/datadir"
 	"vogo/internal/library/diagnostics"
 	"vogo/internal/library/observability"
-	"vogo/internal/library/runmode"
 	"vogo/internal/library/safelog"
 	"vogo/internal/middleware"
 	"vogo/internal/router"
@@ -28,6 +27,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemidentity "vogo/internal/service/system/identity"
 	tenantbackup "vogo/internal/service/tenant/backup"
+	"vogo/utility/runmode"
 )
 
 // run 按顺序启动 Server：启动检查、指标与链路追踪、Snowflake 节点号租约、客户端 IP 与安全响应头配置、创建 HTTP 服务、

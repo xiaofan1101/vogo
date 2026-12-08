@@ -12,8 +12,8 @@ import (
 	commonApi "vogo/api/admin/common"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/tablefile"
 	systemconfig "vogo/internal/service/system/config"
+	"vogo/utility/tablefile"
 )
 
 var TableExport = cTableExport{}

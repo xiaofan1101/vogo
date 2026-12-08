@@ -29,7 +29,7 @@ func TestPublicArticleQueriesOnlyReturnArticles(t *testing.T) {
 		t.Fatal("articleListForTenant must always filter by the requested content type")
 	}
 	for _, name := range []string{"PortalHome", "PortalArticleList", "PortalArticleDetail"} {
-		if !strings.Contains(sourcecheck.MethodBody(t, source, name), "contentschema.ArticleType") {
+		if !strings.Contains(sourcecheck.MethodBody(t, source, name), "consts.CmsArticleType") {
 			t.Fatalf("%s must only read articles", name)
 		}
 	}

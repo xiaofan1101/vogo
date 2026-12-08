@@ -9,7 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/library/runmode"
+	"vogo/utility/runmode"
 )
 
 const redisPasswordConfigKey = "redis.default.pass"

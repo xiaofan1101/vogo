@@ -9,7 +9,6 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
@@ -21,13 +20,13 @@ func insertDraftDocumentTx(ctx context.Context, tx gdb.TX, actor int64) (int64, 
 	categoryID, documentID := snowflake.GenID(), snowflake.GenID()
 	if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 		Id: categoryID, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("范围分类%d", categoryID), Slug: fmt.Sprintf("scope-%d", categoryID),
-		Type: contentschema.DocumentType, Status: consts.StatusEnabled, CreatedBy: actor,
+		Type: consts.CmsDocumentType, Status: consts.StatusEnabled, CreatedBy: actor,
 	}).Insert(); err != nil {
 		return 0, err
 	}
 	_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(do.CmsArticle{
 		Id: documentID, TenantId: consts.DefaultTenantId, CategoryId: categoryID, Title: fmt.Sprintf("草稿文档%d", documentID),
-		Slug: fmt.Sprintf("draft-doc-%d", documentID), Content: "草稿正文", Type: contentschema.DocumentType, Status: 0, CreatedBy: actor,
+		Slug: fmt.Sprintf("draft-doc-%d", documentID), Content: "草稿正文", Type: consts.CmsDocumentType, Status: 0, CreatedBy: actor,
 	}).Insert()
 	return documentID, err
 }
@@ -59,7 +58,7 @@ func TestArticleEndpointsCannotTouchDocumentsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if stored["type"].String() != contentschema.DocumentType || stored["status"].Int() != 0 || !stored["deleted_at"].IsNil() || stored["title"].String() == "改写" {
+		if stored["type"].String() != consts.CmsDocumentType || stored["status"].Int() != 0 || !stored["deleted_at"].IsNil() || stored["title"].String() == "改写" {
 			return fmt.Errorf("the document changed through article endpoints: %v", stored.Map())
 		}
 		return nil

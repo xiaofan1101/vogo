@@ -5,9 +5,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/inputerror"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/relations"
@@ -147,7 +147,7 @@ func validateDeletedNaturalParentsTx(ctx context.Context, tx gdb.TX, table strin
 func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
 	switch resource.Table {
 	case "cms_article", "cms_category":
-		if row["type"].String() == contentschema.DocumentType {
+		if row["type"].String() == consts.CmsDocumentType {
 			parentID := row["category_id"].Int64()
 			if resource.Table == "cms_category" {
 				parentID = row["pid"].Int64()

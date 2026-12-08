@@ -12,7 +12,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
@@ -63,7 +62,7 @@ func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) 
 		return nil, err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
-	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, contentschema.ArticleType, 0, req.Status, false, createdRange, req.Filters)
+	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, consts.CmsArticleType, 0, req.Status, false, createdRange, req.Filters)
 }
 
 func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
@@ -80,7 +79,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			Summary:        req.Summary,
 			Content:        req.Content,
 			Cover:          req.Cover,
-			Type:           contentschema.ArticleType,
+			Type:           consts.CmsArticleType,
 			Status:         req.Status,
 			Sort:           req.Sort,
 			SeoTitle:       req.SeoTitle,
@@ -98,7 +97,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			}
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).
 				Fields("id,published_at").
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).
+				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: consts.CmsArticleType}).
 				LockUpdate().
 				Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 				return err
@@ -110,7 +109,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 				data.PublishedAt = gtime.Now()
 			}
 			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: contentschema.ArticleType}).Data(data).Update()
+				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId, Type: consts.CmsArticleType}).Data(data).Update()
 			if err != nil {
 				return slugConflictError(err, "content.article_slug_taken")
 			}
@@ -167,7 +166,7 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 				PublishedAt *gtime.Time `json:"published_at"`
 			}
 			if err := dao.CmsArticle.Ctx(ctx).TX(tx).Fields("published_at").
-				Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: contentschema.ArticleType}).LockUpdate().
+				Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: consts.CmsArticleType}).LockUpdate().
 				Scan(&current); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
@@ -176,7 +175,7 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 			}
 		}
 		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-			Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: contentschema.ArticleType}).
+			Where(do.CmsArticle{Id: id, TenantId: tenantId, Type: consts.CmsArticleType}).
 			Data(data).Update()
 		return err
 	})
@@ -202,7 +201,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 		if blocks, err = loadSiteSectionsTx(ctx, tx, site.TenantId); err != nil {
 			return err
 		}
-		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", contentschema.ArticleType, 0, 1, true, listfilter.ListCreatedRange{})
+		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", consts.CmsArticleType, 0, 1, true, listfilter.ListCreatedRange{})
 		if err != nil {
 			return err
 		}
@@ -223,7 +222,7 @@ func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArti
 	var output *model.CmsArticleListOutput
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, contentschema.ArticleType, 0, 1, true, listfilter.ListCreatedRange{})
+		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, consts.CmsArticleType, 0, 1, true, listfilter.ListCreatedRange{})
 		return err
 	})
 	if err != nil {
@@ -240,7 +239,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 	var item model.CmsArticleItem
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		model := buildCmsArticleModel(ctx, tx, site.TenantId, true).
-			Where("a.type", contentschema.ArticleType).Where("a.status", 1)
+			Where("a.type", consts.CmsArticleType).Where("a.status", 1)
 		if input.Id > 0 {
 			model = model.Where("a.id", input.Id)
 		} else if input.Slug != "" {

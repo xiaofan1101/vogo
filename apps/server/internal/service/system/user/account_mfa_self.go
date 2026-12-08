@@ -13,11 +13,11 @@ import (
 	"vogo/internal/library/accountmfa"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/passwordcheck"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	"vogo/utility/passwordcheck"
 )
 
 // defaultMfaIssuer 是租户没有系统名称时验证器里显示的发行方。

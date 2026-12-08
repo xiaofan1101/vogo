@@ -14,7 +14,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -43,7 +42,7 @@ func roleMemberIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []
 	if len(roleIds) == 0 {
 		return nil, nil
 	}
-	values, err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+	values, err := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().
 		Where("ur.tenant_id", tenantId).WhereIn("ur.role_id", roleIds).Fields("DISTINCT ur.user_id").Array()
 	if err != nil {
 		return nil, err
@@ -257,7 +256,7 @@ func EnsureRolesRetirementWithinActorTx(ctx context.Context, tx gdb.TX, tenantId
 		UserId int64 `json:"user_id"`
 		RoleId int64 `json:"role_id"`
 	}
-	if err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().Where("ur.tenant_id", tenantId).
+	if err := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().Where("ur.tenant_id", tenantId).
 		WhereIn("ur.role_id", roleIds).Fields("DISTINCT ur.user_id, ur.role_id").Scan(&grants); err != nil {
 		return err
 	}
@@ -367,7 +366,7 @@ func memberRolesWhereTx(ctx context.Context, tx gdb.TX, tenantId string, userIds
 	for batch := range slices.Chunk(userIds, roleMemberBatchSize) {
 		var rows []memberRole
 		if err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").Unscoped().
-			InnerJoin(identityaccess.Roles+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
+			InnerJoin(consts.EffectiveUserRolesSQL+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
 			Where("r.deleted_at IS NULL").Where("r.tenant_id", tenantId).Where("ur.tenant_id", tenantId).
 			WhereIn("ur.user_id", batch).Where("(" + condition + ")").
 			Fields("ur.user_id, r.id AS role_id, r.code, COALESCE(r.field_permissions::text, '[]') AS field_permissions, " +

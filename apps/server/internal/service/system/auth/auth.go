@@ -15,7 +15,6 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/passwordcheck"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
@@ -27,6 +26,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
+	"vogo/utility/passwordcheck"
 	"vogo/utility/snowflake"
 )
 

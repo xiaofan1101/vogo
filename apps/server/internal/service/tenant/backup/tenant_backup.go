@@ -19,7 +19,6 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/library/agentsecret"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/datadir"
 	"vogo/internal/library/i18n"
@@ -1148,7 +1147,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 		}
 		if table == "agent_configuration" {
 			settings := restoreJSONObject(row["settings"])
-			delete(settings, agentsecret.ConfigurationSecretSettingsKey)
+			delete(settings, consts.AgentSecretSettingsKey)
 			row["settings"] = settings
 			row["status"] = "disabled"
 		}

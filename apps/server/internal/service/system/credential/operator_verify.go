@@ -9,8 +9,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/passwordcheck"
 	"vogo/internal/library/tenancy"
+	"vogo/utility/passwordcheck"
 )
 
 // VerifyCurrentAdmin 是敏感操作前的再次核验：核对当前后台账号的密码；账号开了两步验证时还要核对动态码（不接受恢复码）。

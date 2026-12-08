@@ -10,7 +10,6 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -93,10 +92,10 @@ func (s *sCms) portalSitemap(ctx context.Context, host string, maxEntries int) (
 // lastmod 取该类内容最近的更新时间；协议的 lastmod 取协议版本（正文的最后修改时间）。
 func portalFixedSitemapEntries(latest map[string]time.Time, legal systemconfig.LegalDocuments) []model.PortalSitemapEntry {
 	entries := []model.PortalSitemapEntry{{Path: portalHomePath}}
-	if updatedAt, ok := latest[contentschema.ArticleType]; ok {
+	if updatedAt, ok := latest[consts.CmsArticleType]; ok {
 		entries = append(entries, model.PortalSitemapEntry{Path: portalNewsPath, LastMod: updatedAt})
 	}
-	if updatedAt, ok := latest[contentschema.DocumentType]; ok {
+	if updatedAt, ok := latest[consts.CmsDocumentType]; ok {
 		entries = append(entries, model.PortalSitemapEntry{Path: portalDocsPath, LastMod: updatedAt})
 	}
 	return append(entries,
@@ -110,7 +109,7 @@ func publicPortalContentModel(ctx context.Context, tx gdb.TX, tenantId string) *
 	return buildCmsArticleModel(ctx, tx, tenantId, false).
 		Where("a.status", consts.StatusEnabled).
 		Where("(a.type = ? OR (a.type = ? AND c.type = ? AND c.status = ?))",
-			contentschema.ArticleType, contentschema.DocumentType, contentschema.DocumentType, consts.StatusEnabled).
+			consts.CmsArticleType, consts.CmsDocumentType, consts.CmsDocumentType, consts.StatusEnabled).
 		WhereNot("a.slug", "")
 }
 
@@ -147,7 +146,7 @@ func portalSitemapRowsTx(ctx context.Context, tx gdb.TX, tenantId string, limit 
 // portalContentPath 返回内容在门户的地址：文章是 /news/<别名>，文档是 /docs/<别名>；别名按单个路径段转义。
 func portalContentPath(contentType, slug string) string {
 	prefix := portalNewsPath
-	if contentType == contentschema.DocumentType {
+	if contentType == consts.CmsDocumentType {
 		prefix = portalDocsPath
 	}
 	return prefix + "/" + url.PathEscape(slug)

@@ -18,12 +18,12 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/kms"
 	"vogo/internal/library/operlog"
-	"vogo/internal/library/runmode"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/service/notification/inbox"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	"vogo/utility/runmode"
 )
 
 // 各数值的取值范围（拟）：复用和缓存最长 30 天；加密次数上限低于 AES-GCM 随机 nonce 的 2³² 次安全上限。

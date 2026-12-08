@@ -10,8 +10,8 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/library/agentsecret"
 	"vogo/internal/library/listfilter"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
@@ -445,7 +445,7 @@ func taskSettingsObject(value *gjson.Json) (map[string]any, error) {
 }
 
 func validateTaskSecretCollisions(public, stored map[string]any) error {
-	value, exists := stored[agentsecret.ConfigurationSecretSettingsKey]
+	value, exists := stored[consts.AgentSecretSettingsKey]
 	if !exists {
 		return nil
 	}

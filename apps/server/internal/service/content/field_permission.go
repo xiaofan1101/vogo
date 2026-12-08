@@ -8,7 +8,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model/do"
@@ -30,7 +29,7 @@ func init() {
 // validateArticleRecordTx 确认 id 是本租户的文章（不是同表的文档），再按创建人数据范围判断操作人能否操作它。
 func validateArticleRecordTx(ctx context.Context, tx gdb.TX, tenantID string, id int64) error {
 	count, err := dao.CmsArticle.Ctx(ctx).TX(tx).
-		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: contentschema.ArticleType}).Count()
+		Where(do.CmsArticle{Id: id, TenantId: tenantID, Type: consts.CmsArticleType}).Count()
 	if err != nil {
 		return err
 	}

@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/library/agentsecret"
+	"vogo/internal/consts"
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
@@ -30,7 +30,7 @@ func TestTaskAgentConfigurationValidationAndManagedSettingIsolation(t *testing.T
 	stored := map[string]any{
 		"diagnosticIntervalSeconds":    60,
 		"__vogoCertificateAuthorityId": "9",
-		agentsecret.ConfigurationSecretSettingsKey: map[string]any{
+		consts.AgentSecretSettingsKey: map[string]any{
 			"version": 1,
 			"items":   []any{map[string]any{"key": "API_TOKEN"}},
 		},
@@ -43,7 +43,7 @@ func TestTaskAgentConfigurationValidationAndManagedSettingIsolation(t *testing.T
 		t.Fatalf("public Task settings were not isolated: %#v", public)
 	}
 	merged := mergeTaskAgentSettings(map[string]any{"diagnosticIntervalSeconds": 45}, stored)
-	if merged["__vogoCertificateAuthorityId"] != "9" || merged[agentsecret.ConfigurationSecretSettingsKey] == nil {
+	if merged["__vogoCertificateAuthorityId"] != "9" || merged[consts.AgentSecretSettingsKey] == nil {
 		t.Fatalf("common Agent security settings were not preserved: %#v", merged)
 	}
 	if err = validateTaskSecretCollisions(map[string]any{"API_TOKEN": "public"}, stored); err == nil {

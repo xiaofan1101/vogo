@@ -4,17 +4,17 @@ import (
 	"testing"
 	"time"
 
-	contentschema "vogo/internal/library/contentschema"
+	"vogo/internal/consts"
 	systemconfig "vogo/internal/service/system/config"
 )
 
 // 内容地址与门户路由一致：文章在 /news/<别名>，文档在 /docs/<别名>；别名按单个路径段转义，不会多出路径层级。
 func TestPortalContentPathMatchesPortalRoutes(t *testing.T) {
 	for _, tc := range []struct{ contentType, slug, want string }{
-		{contentschema.ArticleType, "release-5-7", "/news/release-5-7"},
-		{contentschema.DocumentType, "getting-started", "/docs/getting-started"},
-		{contentschema.ArticleType, "中文-标题", "/news/%E4%B8%AD%E6%96%87-%E6%A0%87%E9%A2%98"},
-		{contentschema.ArticleType, "a/b?c#d", "/news/a%2Fb%3Fc%23d"},
+		{consts.CmsArticleType, "release-5-7", "/news/release-5-7"},
+		{consts.CmsDocumentType, "getting-started", "/docs/getting-started"},
+		{consts.CmsArticleType, "中文-标题", "/news/%E4%B8%AD%E6%96%87-%E6%A0%87%E9%A2%98"},
+		{consts.CmsArticleType, "a/b?c#d", "/news/a%2Fb%3Fc%23d"},
 	} {
 		if got := portalContentPath(tc.contentType, tc.slug); got != tc.want {
 			t.Errorf("portalContentPath(%q, %q) = %q, want %q", tc.contentType, tc.slug, got, tc.want)
@@ -29,7 +29,7 @@ func TestPortalFixedSitemapEntries(t *testing.T) {
 		UserAgreement: systemconfig.LegalDocument{Version: "2026-12-03T08:04:05Z"},
 		PrivacyPolicy: systemconfig.LegalDocument{Version: "not-a-time"},
 	}
-	entries := portalFixedSitemapEntries(map[string]time.Time{contentschema.ArticleType: updated}, legal)
+	entries := portalFixedSitemapEntries(map[string]time.Time{consts.CmsArticleType: updated}, legal)
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		paths = append(paths, entry.Path)

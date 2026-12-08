@@ -6,7 +6,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/runmode"
+	"vogo/utility/runmode"
 )
 
 // DevToolsOutsideProduction 只在非生产模式放行代码生成接口。代码生成会在服务器上改写源码、执行 gf gen dao 并建表，

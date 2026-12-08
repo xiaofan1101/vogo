@@ -23,7 +23,7 @@ import (
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/library/datadir"
-	"vogo/internal/library/runmode"
+	"vogo/utility/runmode"
 )
 
 const (

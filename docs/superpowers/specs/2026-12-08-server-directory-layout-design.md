@@ -113,7 +113,7 @@ apps/server/
 
 - 翻译表留在 `internal/library/i18n/locales/<语言>/`，由同一个包用 `go:embed` 读取；
 - 删掉空的 `manifest/i18n/.gitkeep`；
-- 后端规则写明不要建这三个目录，`internal/library/i18n` 加测试检查它们不存在。
+- 后端规则写明不要建这三个目录，`internal/test/repocheck` 的测试检查它们不存在。
 
 ### 4.3 清理本机遗留（不进 git）
 

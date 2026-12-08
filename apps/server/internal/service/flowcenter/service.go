@@ -13,10 +13,10 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -129,7 +129,7 @@ const instanceFields = "i.id,i.definition_id,i.version,i.flow_name,i.number,i.ti
 func launchFilter(q *gdb.Model, ctx context.Context) *gdb.Model {
 	// flow_definition has no deleted_at column. Each role relation below explicitly
 	// filters its own soft-deleted rows, without ORM predicates on the outer table.
-	return q.Unscoped().Where(`EXISTS(SELECT 1 FROM flow_definition_role fr JOIN `+identityaccess.Roles+` ur ON ur.tenant_id=fr.tenant_id AND ur.role_id=fr.role_id JOIN admin_role r ON r.tenant_id=fr.tenant_id AND r.id=fr.role_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW()) WHERE fr.tenant_id=d.tenant_id AND fr.definition_id=d.id AND ur.user_id=?)`, bizctx.UserID(ctx))
+	return q.Unscoped().Where(`EXISTS(SELECT 1 FROM flow_definition_role fr JOIN `+consts.EffectiveUserRolesSQL+` ur ON ur.tenant_id=fr.tenant_id AND ur.role_id=fr.role_id JOIN admin_role r ON r.tenant_id=fr.tenant_id AND r.id=fr.role_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW()) WHERE fr.tenant_id=d.tenant_id AND fr.definition_id=d.id AND ur.user_id=?)`, bizctx.UserID(ctx))
 }
 func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Definition, total int, err error) {
 	items = []fm.Definition{}

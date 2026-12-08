@@ -10,7 +10,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
@@ -202,7 +201,7 @@ func EnsureAccountManageableTx(ctx context.Context, tx gdb.TX, tenantId string, 
 // 否则重置密码、编辑或锁定后登录这个账号，就能拿到超出自己的权限。
 func EnsureAccountWithinActorScopeTx(ctx context.Context, tx gdb.TX, tenantId string, targetId int64) error {
 	// 身份源映射授予的角色同样生效，一并计入。
-	roleIds, err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+	roleIds, err := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().
 		Where("ur.tenant_id", tenantId).Where("ur.user_id", targetId).Fields("ur.role_id").Array()
 	if err != nil {
 		return err

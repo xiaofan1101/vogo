@@ -18,7 +18,6 @@ import (
 	"vogo/internal/library/captcha"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/logforward"
-	"vogo/internal/library/passwordcheck"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -29,6 +28,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
+	"vogo/utility/passwordcheck"
 	"vogo/utility/snowflake"
 )
 

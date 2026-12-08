@@ -12,10 +12,10 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -138,7 +138,7 @@ func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64)
 		if e != nil {
 			return nil, e
 		}
-		rows, e := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().InnerJoin("admin_role r", "r.id=ur.role_id AND r.tenant_id=ur.tenant_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW())").Where("ur.tenant_id", tenant).WhereIn("ur.role_id", roles).Fields("DISTINCT ur.user_id").Order("ur.user_id").Limit(101).Array()
+		rows, e := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().InnerJoin("admin_role r", "r.id=ur.role_id AND r.tenant_id=ur.tenant_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW())").Where("ur.tenant_id", tenant).WhereIn("ur.role_id", roles).Fields("DISTINCT ur.user_id").Order("ur.user_id").Limit(101).Array()
 		if e != nil {
 			return nil, e
 		}

@@ -6,9 +6,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
@@ -164,7 +164,7 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 
 // ensureRoleNoLongerEffectiveTx 去掉手工授予后角色仍然生效，说明它由身份源映射授予，只能在身份源里调整。
 func ensureRoleNoLongerEffectiveTx(ctx context.Context, tx gdb.TX, tenantId string, userId, roleId int64) error {
-	count, err := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().
+	count, err := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().
 		Where("ur.tenant_id", tenantId).Where("ur.user_id", userId).Where("ur.role_id", roleId).Count()
 	if err != nil {
 		return err

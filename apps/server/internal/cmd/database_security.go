@@ -8,7 +8,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/library/runmode"
+	"vogo/utility/runmode"
 )
 
 type databaseRoleSecurity struct {

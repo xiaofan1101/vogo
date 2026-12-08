@@ -15,7 +15,6 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/captcha"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/library/passwordcheck"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -25,6 +24,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
+	"vogo/utility/passwordcheck"
 )
 
 // 会员找回密码按来源 IP 段的限额：账号级的 60 秒 / 24 小时限额之外，再挡住同一来源轮换号码批量发送或猜测。

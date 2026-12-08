@@ -13,7 +13,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	"vogo/internal/library/identityaccess"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
@@ -90,7 +89,7 @@ func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) 
 	}
 	if err := BindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
 		As("r").
-		Unscoped().InnerJoin(identityaccess.Roles+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
+		Unscoped().InnerJoin(consts.EffectiveUserRolesSQL+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
 		Fields("r.id AS role_id, r.data_scope").
 		Where("ur.user_id", userId).
 		Where("ur.tenant_id", tenantId).

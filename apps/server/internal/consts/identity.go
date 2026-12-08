@@ -1,9 +1,8 @@
-// Package identityaccess provides the single effective-role relation for authorization consumers.
-package identityaccess
+package consts
 
-// Roles is a fixed SQL relation, never interpolated from request values. Consumers
-// must still bind tenant_id and user_id. Manual and directory grants retain separate ownership.
-const Roles = `(SELECT tenant_id,user_id,role_id FROM admin_user_role WHERE deleted_at IS NULL
+// EffectiveUserRolesSQL 是账号「实际生效角色」的固定 SQL 关系：手动分配的角色，加上企业目录按映射授予、且身份源和外部身份
+// 仍然有效的角色。授权相关的查询都用这一份；它不拼接任何请求参数，调用方仍要自己绑定 tenant_id 和 user_id。
+const EffectiveUserRolesSQL = `(SELECT tenant_id,user_id,role_id FROM admin_user_role WHERE deleted_at IS NULL
  UNION SELECT gr.tenant_id,gr.user_id,gr.role_id FROM admin_identity_role_grant gr
  JOIN admin_external_identity ei ON ei.tenant_id=gr.tenant_id AND ei.id=gr.identity_id AND ei.user_id=gr.user_id AND ei.source_id=gr.source_id
  JOIN admin_identity_source es ON es.tenant_id=ei.tenant_id AND es.id=ei.source_id

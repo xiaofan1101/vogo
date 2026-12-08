@@ -6,9 +6,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 )
@@ -295,10 +295,10 @@ func DeletedPermissionRelations(parent string) []deletedOwnedRelation {
 }
 
 func deletedDocumentFilter(m *gdb.Model) *gdb.Model {
-	return m.Where("d.type", contentschema.DocumentType)
+	return m.Where("d.type", consts.CmsDocumentType)
 }
 func deletedNonDocumentFilter(m *gdb.Model) *gdb.Model {
-	return m.Where("d.type <> ?", contentschema.DocumentType)
+	return m.Where("d.type <> ?", consts.CmsDocumentType)
 }
 
 func DeletedDataSeedCode(key string) string {

@@ -10,14 +10,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"vogo/internal/library/agentsecret"
+	"vogo/internal/consts"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/kms"
 	agentmodel "vogo/internal/model/agentmanager"
 )
 
 const (
-	secretSettingsStorageKey = agentsecret.ConfigurationSecretSettingsKey
+	secretSettingsStorageKey = consts.AgentSecretSettingsKey
 	runtimeSecretsKey        = "__vogoRuntimeSecrets"
 	maxSecretSettings        = 64
 	maxResolvedSecretBytes   = 64 * 1024

@@ -11,7 +11,7 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/library/agentsecret"
+	"vogo/internal/consts"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/service/agentmanager"
@@ -456,8 +456,8 @@ func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *
 		"agent_configuration": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 12, "tenant_id": "tenant_a", "status": "enabled",
 			"settings": map[string]any{
-				"diagnosticIntervalSeconds":                30,
-				agentsecret.ConfigurationSecretSettingsKey: map[string]any{"version": 1, "items": []any{map[string]any{"key": "secret"}}},
+				"diagnosticIntervalSeconds":   30,
+				consts.AgentSecretSettingsKey: map[string]any{"version": 1, "items": []any{map[string]any{"key": "secret"}}},
 			},
 		}}),
 	}, tenancy.TenantScopedTableNames())
@@ -466,7 +466,7 @@ func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *
 	}
 	row := decodeTestRestoreRows(t, rewritten["agent_configuration"])[0]
 	settings := restoreJSONObject(row["settings"])
-	if row["status"] != "disabled" || settings[agentsecret.ConfigurationSecretSettingsKey] != nil || restoreInt64(settings["diagnosticIntervalSeconds"]) != 30 {
+	if row["status"] != "disabled" || settings[consts.AgentSecretSettingsKey] != nil || restoreInt64(settings["diagnosticIntervalSeconds"]) != 30 {
 		t.Fatalf("cross-tenant restore must disable Agent config and remove cloud credentials: %#v", row)
 	}
 }

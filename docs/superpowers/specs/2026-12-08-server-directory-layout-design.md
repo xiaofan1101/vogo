@@ -47,7 +47,7 @@ apps/server/
 | # | 问题 | 依据 |
 | --- | --- | --- |
 | 1 | **`cmd` 职责过多**：一个 800 行的函数同时做启动检查、注册约 590 处路由和中间件、启动 14 个后台任务；还混着启动安全检查、节点号租约、前端静态文件服务 | HotGo 把路由拆到 `router`、启动初始化拆到 `global`；Gitea、Grafana、Kratos 也都把路由和启动编排分开 |
-| 2 | **翻译文案放在代码包里**：124 个 JSON 在 `internal/base/i18n/locales`，`manifest/i18n` 却是空的 | GoFrame 约定 `manifest` 放交付用的数据（配置、SQL、i18n），HotGo 也把 i18n 放在 `manifest/i18n` |
+| 2 | **翻译文案放在代码包里**：124 个 JSON 在 `internal/base/i18n/locales`，`manifest/i18n` 却是空的（实施时发现不能移，见 4.2） | GoFrame 约定 `manifest` 放交付用的数据（配置、SQL、i18n），HotGo 也把 i18n 放在 `manifest/i18n` |
 | 3 | **本机遗留**：14 个空目录（`hack` 下 10 个一次性迁移和临时工具目录，`manifest`、`resource` 下 4 个迁移和上传目录）、根目录的二进制、`manifest/config` 里的本机证书和注册表文件、两个没用到的模板占位 | 这些不在 git 里，但在 IDE 里显示，让人误以为还有迁移工具 |
 | 4 | **`hack` 根目录混放**：两个 `//go:build ignore` 的 go 程序和 python 脚本、json 和子目录工具放在一起 | 小问题；每个工具一个子目录更好找 |
 | 5 | **`model` 平铺 465 个类型**：靠文件名前缀区分模块，只有 3 个模块有子包 | GoFrame 模板本身就是平铺；HotGo 按区域拆成约 7 个包（不是每个模块一个）。属于可选优化，见第五节 |
@@ -76,7 +76,6 @@ apps/server/
 │   ├── integration/  testutil/          测试支持（不变）
 ├── manifest/
 │   ├── config/             只放仓库里的开发配置
-│   ├── i18n/<语言>/*.json   【移入】翻译文案
 │   └── sql/                初始化 SQL
 ├── resource/public/        打包进二进制的前端
 ├── utility/<名称>/          通用工具（不变）
@@ -103,11 +102,16 @@ apps/server/
 
 依赖方向：`cmd → boot → router → controller → service`；`boot` 不被业务代码引用。结构测试加一条：`service`、`controller` 不能引用 `cmd`、`boot`、`router`。
 
-### 4.2 翻译文案移到 `manifest/i18n`
+### 4.2 翻译文案留在 `internal/base/i18n/locales`（原计划移到 `manifest/i18n`，已取消）
 
-- 124 个 JSON 从 `internal/base/i18n/locales/<语言>/` 移到 `manifest/i18n/<语言>/`。
-- `manifest/i18n/embed.go`（新，包名 `i18nfiles`）用 `go:embed` 把它们编进程序；`internal/base/i18n` 改为读这个包。
-- 跟着改的：后端规则里的路径、前端两个直接读翻译表的测试、字段权限目录脚本、文档。
+实施时做实验发现：GoFrame 的参数校验器会把每条自定义报错交给框架自带的 i18n 翻译，而框架自带的 i18n 会自动加载
+`manifest/i18n`、`manifest/config/i18n`、`i18n` 三个目录。翻译文件放进 `manifest/i18n` 后，校验报错的编码
+`common.batch_limit` 直接变成了固定的中文「单次批量操作最多支持 100 项」，不再按请求语言翻译，后端「编码加按语言翻译」
+的设计会被破坏。用户 2026-12-08 选择不移动：
+
+- 翻译表留在 `internal/base/i18n/locales/<语言>/`，由同一个包用 `go:embed` 读取；
+- 删掉空的 `manifest/i18n/.gitkeep`；
+- 后端规则写明不要建这三个目录，`internal/base/i18n` 加测试检查它们不存在。
 
 ### 4.3 清理本机遗留（不进 git）
 
@@ -133,7 +137,7 @@ apps/server/
 | --- | --- | --- | --- |
 | 0 | 清理本机遗留（4.3） | 不进 git | 无 |
 | 1 | 拆 `cmd` 为 `cmd`、`boot`、`router`（4.1） | 约 12 个文件、930 行搬移，路由代码原样搬 | 全量测试；结构测试新增依赖方向检查；本地启动一次核对路由数量不变（`gf` 启动日志里的路由表） |
-| 2 | 翻译文案移到 `manifest/i18n`（4.2） | 124 个 JSON 移动，约 8 个文件改路径 | 全量测试，`i18n` 覆盖测试，前端两个测试 |
+| 2 | 已取消，改为删掉 `manifest/i18n` 占位并加检查（4.2） | 2 个文件 | `i18n` 包测试 |
 | 3 | `hack` 工具分目录（4.4） | 5 个文件 | 运行一次各工具的 `--check` 或干跑 |
 | 4 | （仅当选方案 B）`model` 按模块拆 | 约 450 个文件 | 全量测试 |
 
@@ -143,12 +147,11 @@ apps/server/
 
 - 第 1 步搬的是启动和路由这条主链路。路由注册的顺序、中间件挂载顺序必须原样保留，否则权限、限流、租户上下文可能挂错位置。只能原样搬，不在搬的同时改逻辑；启动后要核对路由表。
 - `router` 拆出后，`cmd` 里依赖启动顺序的隐含前提（例如先初始化节点号，再注册会生成 ID 的路由）要在 `boot` 里写明，不然以后容易被打乱。
-- 第 2 步之后，翻译文案的位置和代码分开了；新增编码时要同时改 `manifest/i18n` 和代码，后端规则要写清楚。
 - 本文没有调研 Gitea、Grafana 的全部细节，只引用了它们路由、基础能力、领域分包的共同做法。
 
 ## 八、用户的决定（2026-12-08）
 
-1. 第 0～3 步照做，每步单独编译、测试、提交。
+1. 第 0～3 步照做，每步单独编译、测试、提交；第 2 步实施时发现会破坏报错翻译，用户改选不移动（4.2）。
 2. `model` 选方案 A，保持平铺。
 3. 新目录名用 `boot`、`router`。
 4. `manifest/config` 里的 `agent_ca.crt`、`agent_ca.key`、`agent_registry.json` 删除；`.gitignore` 里对应的三条一并删除。

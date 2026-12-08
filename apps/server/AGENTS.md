@@ -19,7 +19,7 @@
 
 后端产生、给人看的文字一律用编码加参数，按请求语言（Accept-Language，zh-CN / en-US）翻译；设计与已知局限见 [后端文字按编码翻译](../../docs/superpowers/specs/2026-12-05-server-text-i18n-design.md)。数据（用户填写的内容、初始化数据、第三方原文）不翻译。
 
-- 文案登记在 `internal/base/i18n/locales/<语言>/<领域>.json`，中英文都写；编码形如 `<领域>.<名称>`。
+- 文案登记在 `internal/base/i18n/locales/<语言>/<领域>.json`，中英文都写；编码形如 `<领域>.<名称>`。不要建 `manifest/i18n`、`manifest/config/i18n` 或 `i18n` 目录：GoFrame 自带的 i18n 会自动加载它们，参数校验器会把报错编码换成固定语言的文字（`internal/base/i18n` 有测试检查）。
 - 报错用 `inputerror.New/Invalid`；校验标签每条规则都写编码（`v:"required#user.username_required"`）。不要把 `err.Error()` 当编码，底层包直接返回按编码创建的报错。
 - 写进表、之后再显示的系统文字存编码，参数存同一行的 `text_params`，读出用 `i18n.Stored`；报错写库用 `safelog.PublicMessage`，会写进表的内部报错用 `inputerror.Internal/Wrap`；系统站内信用 `inbox.SystemText`。存编码的列按页面文字搜索用 `i18n.SearchCondition`。
 - 初始化 SQL 写入的内置菜单标题，内置角色、部门、岗位、定时任务、字典的名称和备注写内置数据编码 `<领域>.seed.<名称>`（菜单为 `menu.seed.<菜单名>`），统一响应、报错参数和 CSV 导出按语言换成译文，按名称搜索用 `fieldpolicy.TranslatedKeywordSQL`；编辑时提交的文字没改就用 `i18n.KeepSeedKey` 保留编码。新增内置数据要同步登记中英文。

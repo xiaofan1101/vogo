@@ -16,3 +16,9 @@ indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
+
+# Go 代码由 gofmt 统一用制表符缩进；按 Go 社区习惯每个制表符显示 4 列，不沿用上面前端的 2 个空格。
+[{*.go,go.mod,go.work}]
+indent_style = tab
+indent_size = 4
+tab_width = 4

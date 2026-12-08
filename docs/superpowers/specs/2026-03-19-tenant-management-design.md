@@ -246,19 +246,17 @@ apps/web-antd-vogo/src/
 
 ```
 apps/server/
-├── api/admin/v1/
+├── api/admin/tenant/
 │   ├── tenant.go            # 租户 API 定义
 │   └── tenant_package.go    # 套餐 API 定义
 ├── internal/
-│   ├── controller/admin/
+│   ├── controller/admin/tenant/
 │   │   ├── tenant.go        # 租户控制器
 │   │   └── tenant_package.go # 套餐控制器
-│   └── service/
+│   └── service/tenant/
 │       ├── tenant.go        # 租户业务逻辑
 │       └── tenant_package.go # 套餐业务逻辑
-└── manifest/migrations/
-    ├── 000008_tenant_management.up.sql    # 数据库迁移（升级）
-    └── 000008_tenant_management.down.sql  # 数据库迁移（回滚）
+└── manifest/sql/            # 初始化 SQL（原 000008_tenant_management 迁移文件已删除，表结构并入这里）
 ```
 
 ---

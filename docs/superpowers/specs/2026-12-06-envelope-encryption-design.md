@@ -42,7 +42,7 @@
 | `VOGO_CONFIG_CENTER_AES_KEY`    | 配置中心密文配置项                                                                                                                                                    |
 | `VOGO_MEMBER_IDENTITY_HASH_KEY` | 会员手机号哈希（按手机号查人）                                                                                                                                        |
 
-前五把都是主密钥直接加密业务数据，格式各不相同。Agent 模块已有对接 AWS、阿里云、腾讯云、华为云、Azure、Google 六家 KMS 的解密代码（`internal/security/agentsecret/kms.go`），用于替租户解开他们自己提供的密文。
+前五把都是主密钥直接加密业务数据，格式各不相同。Agent 模块已有对接 AWS、阿里云、腾讯云、华为云、Azure、Google 六家 KMS 的解密代码（`internal/security/kms/kms.go`），用于替租户解开他们自己提供的密文。
 
 ## 主密钥配置
 

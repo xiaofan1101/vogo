@@ -38,12 +38,8 @@ func main() {
 			g.Log().Fatalf(ctx, "设置日志目录失败: %v", err)
 		}
 	}
-	migrate, err := cmd.NewMigrateCommand()
-	if err == nil {
-		err = cmd.Main.AddCommand(migrate, cmd.NewVersionCommand())
-	}
-	if err != nil {
-		g.Log().Fatalf(ctx, "注册 migrate、version 命令失败: %v", err)
+	if err := cmd.Main.AddCommand(cmd.NewVersionCommand()); err != nil {
+		g.Log().Fatalf(ctx, "注册 version 命令失败: %v", err)
 	}
 	cmd.Main.Run(ctx)
 }

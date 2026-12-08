@@ -55,10 +55,6 @@ var (
 			// 指标端点和链路追踪按后台「系统配置 → 监控」开启：数据库可用后由 ApplyRuntime 应用，之后随定时刷新和保存生效。
 			// Server 退出（含后续启动步骤失败）时关闭指标端点、发完剩余 span。
 			defer observability.Start(ctx)()
-			if err := verifyDatabaseVersion(ctx, gmode.Mode()); err != nil {
-				g.Log().Errorf(ctx, "数据库版本核对失败 error=%s", safelog.DiagnosticError(err))
-				return err
-			}
 			if nodeID, err := initSnowflakeWithDBLease(ctx); err != nil {
 				g.Log().Errorf(ctx, "初始化 Snowflake 节点租约失败 error=%s", safelog.DiagnosticError(err))
 				return err

@@ -369,7 +369,7 @@ JSAPI 返回授权码给页面，不一定重定向到服务端回调。中央�
 
 ## 9. 凭据、会话和上游撤销
 
-应用密钥、Apple/支付宝私钥和必要的供应商长期凭据用信封加密，采用会员专用用途标识和 tenant/app/record 关联数据，防止密文在不同租户或用途之间搬用。密钥只写入，查询返回 `configured`、版本和必要的到期提示；空输入表示保留，清空另设明确操作。手机号用信封加密；检索 HMAC 与验证码 HMAC 用签名密钥按用途派生的子密钥，并记录子密钥标识。加密主密钥由平台在后台「系统管理 → 系统配置 → 加密主密钥」配置，签名密钥在第一次配置主密钥时生成（见 `deploy/README.md`「加密主密钥」）。
+应用密钥、Apple/支付宝私钥和必要的供应商长期凭据用信封加密，采用会员专用用途标识和 tenant/app/record 关联数据，防止密文在不同租户或用途之间搬用。密钥只写入，查询返回 `configured`、版本和必要的到期提示；空输入表示保留，清空另设明确操作。手机号用信封加密；检索 HMAC 与验证码 HMAC 用签名密钥按用途派生的子密钥，并记录子密钥标识。加密主密钥由平台在后台「系统管理 → 系统配置 → 加密主密钥」配置，签名密钥在第一次配置主密钥时生成（见 [信封加密设计](../superpowers/specs/2026-12-06-envelope-encryption-design.md)「主密钥配置」）。
 
 普通第三方 Access Token 仅用于完成身份查询，不作为 Vogo Token，不在前端保存，不用于调用仓库、邮件或其他无关资源。Apple 需要保留足以执行授权撤销的有效凭据，必须加密保存并限定用途，不能一概“换码后全部丢弃”。Apple 的官方撤销接口要求有效 Access Token 或 Refresh Token，并提供服务端授权撤销通知。[Apple Token 撤销](https://developer.apple.com/documentation/signinwithapplerestapi/revoke-tokens)、[Apple 授权撤销与删除技术说明](https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple)
 

@@ -28,7 +28,6 @@ var secretBindings = []SecretBinding{
 	{Key: "openApi.credentialSecret", Env: "VOGO_OPENAPI_CREDENTIAL_SECRET"},
 	{Key: "database.default.pass", Env: "VOGO_DB_PASSWORD"},
 	{Key: "database.ddl.pass", Env: "VOGO_DB_DDL_PASSWORD"},
-	{Key: "database.admin.pass", Env: "VOGO_DB_ADMIN_PASSWORD"},
 	{Key: "redis.default.pass", Env: "VOGO_REDIS_PASSWORD"},
 	{Key: "jobCenter.alert.smtp.password", Env: "VOGO_SMTP_PASSWORD"},
 	{Key: "sms.http.token", Env: "VOGO_SMS_HTTP_TOKEN"},

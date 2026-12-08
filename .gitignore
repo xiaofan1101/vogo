@@ -35,12 +35,8 @@ logs
 *.log
 /.vogo/
 /.dev/
-# Production deployment files generated on the server (secrets and data)
-/deploy/.env
 # 开发环境的数据目录（日志、附件、租户备份、本地主密钥等，见 apps/server/internal/env/datadir）
 /apps/server/vogo/
-/deploy/config.yaml
-/deploy/data/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

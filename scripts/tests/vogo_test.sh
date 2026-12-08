@@ -67,27 +67,9 @@ assert_contains "$build_output" "build Server with embedded frontend"
 assert_contains "$build_output" "vogo/internal/env/buildinfo.Version="
 assert_contains "$build_output" "vogo/internal/env/buildinfo.Commit="
 assert_contains "$build_output" "vogo/internal/env/buildinfo.BuildTime="
-assert_contains "$build_output" "copy deployment file: systemd/vogo-server.service"
 assert_contains "$build_output" "pack immutable Agent resources: task"
 assert_contains "$build_output" "vogo-agent-task-linux-amd64"
 assert_contains "$build_output" "activate release"
-assert_contains "$build_output" "copy deployment file: docker-compose.yml"
-assert_contains "$build_output" "copy deployment file: backup/vogo-backup.sh"
-assert_contains "$build_output" "copy deployment file: .env.example"
-# Every whitelisted deployment file must exist; operator files and the source-only Dockerfile stay out.
-while IFS= read -r deploy_file; do
-  [[ -f "$REPO_ROOT/deploy/$deploy_file" ]] || fail "release whitelists a missing deployment file: deploy/$deploy_file"
-done < <(printf '%s\n' "$build_output" | sed -n 's/^\[dry-run\] copy deployment file: \([^:]*\):.*/\1/p')
-# .github/workflows/vogo-release.yml packages every deploy/ file except Dockerfile*; keep both releases identical.
-if git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  repository_deploy_files="$(git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- deploy | sed 's#^deploy/##' | grep -v '^Dockerfile' | LC_ALL=C sort)"
-  whitelisted_deploy_files="$(printf '%s\n' "$build_output" | sed -n 's/^\[dry-run\] copy deployment file: \([^:]*\):.*/\1/p' | LC_ALL=C sort)"
-  [[ "$repository_deploy_files" == "$whitelisted_deploy_files" ]] ||
-    fail "vogo.sh DEPLOY_FILES must list every deploy/ file except Dockerfile* (the release workflow ships them all)"
-fi
-assert_not_contains "$build_output" "deploy/.env "
-assert_not_contains "$build_output" "deploy/config.yaml"
-assert_not_contains "$build_output" "deploy/data"
 assert_not_contains "$build_output" "Dockerfile"
 assert_not_contains "$build_output" "copy frontend artifact"
 assert_not_contains "$build_output" "agent_ca.key"
@@ -96,7 +78,7 @@ assert_not_contains "$build_output" "apps/server/manifest/config"
 package_output="$($VOGO_SCRIPT --dry-run package)"
 assert_contains "$package_output" "create package"
 assert_contains "$package_output" ".tar.gz"
-assert_contains "$package_output" "server/vogo-server agents VERSION RUNNING.md deploy"
+assert_contains "$package_output" "server/vogo-server agents VERSION RUNNING.md"
 assert_not_contains "$package_output" "server/vogo-server web"
 assert_not_contains "$package_output" "agent_ca.key"
 

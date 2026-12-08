@@ -9,11 +9,11 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 )
 
-func TestRepositorySeparatesRestrictedAppRoleFromDatabaseAdmin(t *testing.T) {
+func TestRepositoryUsesRestrictedDatabaseRoles(t *testing.T) {
 	config := readRepositoryFile(t, "../../manifest/config/config.yaml")
-	roleConfig := regexp.MustCompile(`(?s)database:\s+default:.*?user:\s*"vogo_app".*?ddl:.*?user:\s*"vogo_ddl".*?admin:.*?user:\s*"postgres"`)
+	roleConfig := regexp.MustCompile(`(?s)database:\s+default:.*?user:\s*"vogo_app".*?ddl:.*?user:\s*"vogo_ddl"`)
 	if !roleConfig.MatchString(config) {
-		t.Fatal("database.default must use vogo_app, database.ddl must use vogo_ddl, and database.admin must keep the PostgreSQL admin role")
+		t.Fatal("database.default must use vogo_app and database.ddl must use vogo_ddl")
 	}
 
 	dockerInit := readRepositoryFile(t, "../../../docker/postgres/init/init.sql")

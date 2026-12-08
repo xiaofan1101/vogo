@@ -53,13 +53,10 @@ func mergeLogPath(logger map[string]any, logPath string) map[string]any {
 	return merged
 }
 
-// 开发配置和两套部署模板里，每个写文件的 logger 都必须开启轮转：按大小或按时间切分、
+// 开发配置里，每个写文件的 logger 都必须开启轮转：按大小或按时间切分、
 // 限制备份数量和保留时长、压缩备份。按 glog 实际解析配置后的结果判断，写错单位（例如 30x）也会失败。
 func TestLoggersWritingFilesRotate(t *testing.T) {
 	sources := map[string][]byte{"manifest/config/config.yaml": nil}
-	for _, name := range deployConfigTemplates {
-		sources["deploy/"+name] = readDeployFile(t, name)
-	}
 	names := make([]string, 0, len(sources))
 	for name := range sources {
 		names = append(names, name)

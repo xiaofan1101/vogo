@@ -49,7 +49,7 @@
 - 单租户配额覆盖存在 `public.tenant` 的三列上：`quota_max_users`、`quota_max_storage`（0 表示不限，为空用套餐的值），以及后台限流倍率 `quota_rate_limit_scale`。全站请求限流（`internal/security/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
 - `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
-- `database.admin` 保留独立的 PostgreSQL 管理账号，只用于离线初始化和迁移，不能作为请求默认连接或在线 DDL 连接。
+- Server 配置里没有数据库超级用户连接；初始化数据库由运维用超级用户手工执行，不经过 Server。
 - `public.sql`、`shared.sql` 必须由管理账号执行；`vogo_app` 只有 public/shared 数据权限，不再具有数据库或 schema `CREATE`。生产启动会同时校验 `vogo_app`、`vogo_ddl` 的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
 - 生产启动还会拒绝空的或仓库默认的 `database.default.pass`、`database.ddl.pass`；GoFrame `link` 配置先由框架解析为连接节点后检查 `Pass`，错误信息只标识配置键，不回显密码或原始连接串。
 - `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）只拥有可视化建表的 `SECURITY DEFINER` 函数和它新建的表：没有数据库 `CREATE`，也没有既有业务表的读写权限。函数固定安全 `search_path` 并撤销 `PUBLIC EXECUTE`。
@@ -220,7 +220,7 @@ flowchart LR
 - 商业化：新增 `tenant_order`、`tenant_payment`、`tenant_invoice`、`tenant_contract`，订单支付支持签名回调和幂等回调键，支付成功后自动续期租户并写入续费记录；租户当前套餐和到期时间只记在 `tenant` 表。
 - 商业化支付：新增支付渠道 adapter 配置，支持 `offline/alipay/wechat_pay/generic_hmac` 渠道启用、回调签名密钥和后台手工确认策略（`offline` 为线下收款确认，后台登记收款凭证后开通，不接受回调）；支付宝/微信已接入官方 RSA2/API v3 请求签名、响应验签、异步通知验签、主动查单和原路退款，前端支付确认改为读取启用渠道。
 - 租户自助续费：普通租户在「系统管理 / 我的套餐」（`/system/subscription`，权限码 `system:subscription:view/renew/cancel`，所有套餐固定包含、平台租户不显示）查看套餐、到期、配额和本租户订单，按套餐单月价格选择 1/3/6/12 个月申请续费；服务端计算金额，生成线下收款的待支付订单（`tenant_order.order_type = 'renewal'`，同一租户最多一笔，唯一索引 `uk_tenant_order_pending_renewal` 兜底），并给平台管理员发站内信。租户可取消自己待支付的续费申请；平台在商业化页登记收款凭证后按现有付款流程延长到期。已过期、宽限期的只读租户仍可申请和取消续费。线下收款说明是平台级系统配置 `commerce.offlinePaymentInstruction`。
-- 支付配置：平台控制面新增支付配置页，配置写入平台租户 `sys_config`，所有支付配置值用信封加密存储（加密主密钥在后台「系统管理 → 系统配置 → 加密主密钥」配置，见 `deploy/README.md`「加密主密钥」），密文绑定所属配置项；敏感字段只显示是否已配置，不向前端回显明文。
+- 支付配置：平台控制面新增支付配置页，配置写入平台租户 `sys_config`，所有支付配置值用信封加密存储（加密主密钥在后台「系统管理 → 系统配置 → 加密主密钥」配置，见 [信封加密设计](superpowers/specs/2026-12-06-envelope-encryption-design.md)「主密钥配置」），密文绑定所属配置项；敏感字段只显示是否已配置，不向前端回显明文。
 - 商业化工作流：发票新增开具/驳回/作废状态流转，合同新增提交审核、通过、驳回、签署和归档状态流转，后端状态机拒绝非法跨状态操作。
 - 电子发票：发票开具支持关联电子文件 URL 和附件 ID，平台前端可查看已开具发票的电子文件入口。
 - 商业化风控：新增退款记录和可退金额校验。支付对账暂不提供，以后单独开发。

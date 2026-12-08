@@ -2,11 +2,11 @@
 //
 // 发布构建用 -ldflags 注入（模块路径是 vogo，三项一起注入）：
 //
-//	go build -ldflags "-X vogo/internal/buildinfo.Version=v1.2.3 \
-//	  -X vogo/internal/buildinfo.Commit=<提交哈希> \
-//	  -X vogo/internal/buildinfo.BuildTime=<UTC 时间，RFC 3339>" .
+//	go build -ldflags "-X vogo/internal/env/buildinfo.Version=v1.2.3 \
+//	  -X vogo/internal/env/buildinfo.Commit=<提交哈希> \
+//	  -X vogo/internal/env/buildinfo.BuildTime=<UTC 时间，RFC 3339>" .
 //
-// 注入点：deploy/Dockerfile、scripts/vogo/vogo.sh 的 Server 构建函数、.github/workflows/vogo-release.yml。
+// 注入点：scripts/vogo/vogo.sh 的 Server 构建函数。
 // 未注入（go run、普通开发构建）时三项都是 dev。
 package buildinfo
 

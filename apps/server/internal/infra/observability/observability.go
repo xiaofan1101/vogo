@@ -18,7 +18,7 @@ import (
 	"vogo/internal/security/safelog"
 )
 
-// shutdownTimeout 是退出或换掉旧设置时关闭指标端点、发完剩余 span 的时限，小于 vogo-server.service 的 TimeoutStopSec。
+// shutdownTimeout 是退出或换掉旧设置时关闭指标端点、发完剩余 span 的时限，要短于进程管理器停止服务时的等待时间。
 const shutdownTimeout = 5 * time.Second
 
 var processRuntime = newRuntime()

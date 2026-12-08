@@ -12,6 +12,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 )
 
 // 菜单是所有持有它的角色共享的授权单元。删除、启停、移动、改类型会改变每个持有者的权限：失去权限的账号可能因此落进
@@ -37,13 +38,13 @@ func ensureMenuMutationOwnedTx(ctx context.Context, tx gdb.TX, tenantId string, 
 		return nil, nil
 	}
 	if status == current.Status && pid == current.Pid {
-		return nil, ensureMenusManageableTx(ctx, tx, tenantId, []int64{current.Id})
+		return nil, systemguard.EnsureMenusManageableTx(ctx, tx, tenantId, []int64{current.Id})
 	}
 	subtree, err := menuSubtreeIdsTx(ctx, tx, tenantId, current)
 	if err != nil {
 		return nil, err
 	}
-	if err := ensureMenusManageableTx(ctx, tx, tenantId, subtree); err != nil {
+	if err := systemguard.EnsureMenusManageableTx(ctx, tx, tenantId, subtree); err != nil {
 		return nil, err
 	}
 	return snapshotMenuEffectsTx(ctx, tx, tenantId, subtree)
@@ -67,7 +68,7 @@ func snapshotMenuEffectsTx(ctx context.Context, tx gdb.TX, tenantId string, menu
 	if err != nil || unrestricted {
 		return nil, err
 	}
-	builtinAdmin, err := actorIsBuiltinAdminTx(ctx, tx, tenantId)
+	builtinAdmin, err := systemguard.ActorIsBuiltinAdminTx(ctx, tx, tenantId)
 	if err != nil || builtinAdmin {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func snapshotMenuEffectsTx(ctx context.Context, tx gdb.TX, tenantId string, menu
 	if err != nil {
 		return nil, err
 	}
-	unheld, err := actorUnheldMenusTx(ctx, tx, tenantId, menuIds)
+	unheld, err := systemguard.ActorUnheldMenusTx(ctx, tx, tenantId, menuIds)
 	if err != nil {
 		return nil, err
 	}

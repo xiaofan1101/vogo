@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
@@ -59,7 +60,7 @@ func loginMfaTicketInvalidError() error {
 }
 
 func loginMfaCodeError() error {
-	return inputerror.New(consts.CodePasswordWrong, loginMfaFailureKey)
+	return inputerror.New(consts.CodePasswordWrong, systemauditlog.LoginMfaFailureKey)
 }
 
 func loginMfaTicketKey(ticket string) string {
@@ -127,7 +128,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		} else if usedRecovery {
 			msg = loginMfaRecoveryKey
 		}
-		if logErr := LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, err == nil, msg); logErr != nil {
+		if logErr := systemauditlog.LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, err == nil, msg); logErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
 		}
 	}()
@@ -137,7 +138,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		if err != nil {
 			return err
 		}
-		failureLocked, err := loginFailureLockedTx(ctx, tx, claim.tenantId, user.Username, bizctx.ClientIP(ctx), user.FailureResetAt)
+		failureLocked, err := systemauditlog.LoginFailureLockedTx(ctx, tx, claim.tenantId, user.Username, bizctx.ClientIP(ctx), user.FailureResetAt)
 		if err != nil {
 			return err
 		}
@@ -189,7 +190,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 // 这张票据的次数用完时立即作废，前端回到输入密码。
 func recordLoginMfaFailure(ctx context.Context, claim loginMfaClaim) error {
 	g.Log().Warningf(ctx, "后台登录二次验证失败 tenant=%s user=%d ip=%s attempt=%d", claim.tenantId, claim.userId, bizctx.ClientIP(ctx), claim.attempts)
-	if err := LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, false, loginMfaFailureKey); err != nil {
+	if err := systemauditlog.LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, false, systemauditlog.LoginMfaFailureKey); err != nil {
 		return gerror.Wrap(err, "记录登录失败失败")
 	}
 	if claim.attempts < LoginMfaMaxAttempts {

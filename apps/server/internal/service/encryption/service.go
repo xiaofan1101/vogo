@@ -21,8 +21,8 @@ import (
 	"vogo/internal/security/kms"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
 	systemcredential "vogo/internal/service/system/credential"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 )
 
@@ -296,7 +296,7 @@ func notifyPlatformAdmins(ctx context.Context, master envelope.MasterKeyConfig, 
 	operator := bizctx.Username(ctx)
 	stamp := master.AddedAt
 	err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		admins, err := systemservice.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
+		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
 		if err != nil {
 			return err
 		}

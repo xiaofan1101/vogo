@@ -25,6 +25,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	"vogo/internal/service/passwordreset"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -248,9 +249,9 @@ func recordAdminPasswordResetAuditTx(ctx context.Context, tx gdb.TX, tenant stri
 	if err != nil {
 		return err
 	}
-	title, titleParams := OperationLogTitle("auth", "forgot-password")
+	title, titleParams := systemauditlog.OperationLogTitle("auth", "forgot-password")
 	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: tenant, UserId: account.Id, Username: account.Username,
-		Title: title, TextParams: operationLogTitleParams(titleParams), Method: "POST", Url: "/admin/auth/forgot-password/reset", Ip: bizctx.ClientIP(ctx),
+		Title: title, TextParams: systemauditlog.OperationLogTitleParams(titleParams), Method: "POST", Url: "/admin/auth/forgot-password/reset", Ip: bizctx.ClientIP(ctx),
 		UserAgent: bizctx.Current(ctx).UserAgent, RequestBody: string(detail), Status: 1, FinishedAt: gtime.Now()}).Insert()
 	if err != nil {
 		g.Log().Errorf(ctx, "写入找回密码操作日志失败 tenant=%s userId=%d", tenant, account.Id)

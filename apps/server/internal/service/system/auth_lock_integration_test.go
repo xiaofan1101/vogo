@@ -19,6 +19,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -65,7 +66,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
 		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
-		if err := deleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
+		if err := bizfixture.DeleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
 			t.Errorf("cleanup login alerts: %v", err)
 		}
 		if _, err := g.DB().Exec(cleanupCtx, "DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2", tenantID, username); err != nil {
@@ -98,7 +99,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	if err := login(attacker, password); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("the IP that reached the failure limit must be paused even with the right password, got %v", err)
 	}
-	if lockedUntil := loadAdminUserLockedUntil(t, ctx, tenantID, userID); adminUserLockedAt(time.Now(), lockedUntil) {
+	if lockedUntil := loadAdminUserLockedUntil(t, ctx, tenantID, userID); systemauditlog.AdminUserLockedAt(time.Now(), lockedUntil) {
 		t.Fatalf("failed logins from one IP must not lock the whole account, locked_until=%v", lockedUntil)
 	}
 	if err := login(owner, password); err != nil {

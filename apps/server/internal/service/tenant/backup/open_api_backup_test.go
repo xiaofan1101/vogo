@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"testing"
 
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 func TestManagedAPIRestoreDoesNotResurrectAccess(t *testing.T) {
-	_, key, hash, err := systemservice.NewManagedAPIToken(context.Background())
+	_, key, hash, err := systemopenapi.NewManagedAPIToken(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

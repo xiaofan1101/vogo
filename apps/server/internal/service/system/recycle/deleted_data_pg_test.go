@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model/do"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -534,7 +535,7 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		roleID := utility.GenID()
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err
 		}
 		if err := systemservice.Role().Delete(ctx, []int64{roleID}); err != nil {

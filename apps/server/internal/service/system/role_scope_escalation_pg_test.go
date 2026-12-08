@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -70,10 +71,10 @@ func TestExistingGrantsOutsideTheOperatorsScopeDoNotBlockEditsPostgres(t *testin
 			return err
 		}
 
-		if err := ensureUserDeptScopeChangeAssignableTx(ctx, tx, consts.DefaultTenantId, target, []int64{2}); err != nil {
+		if err := systemguard.EnsureUserDeptScopeChangeAssignableTx(ctx, tx, consts.DefaultTenantId, target, []int64{2}); err != nil {
 			return fmt.Errorf("keeping an existing out-of-scope department must be allowed, got %v", err)
 		}
-		if err := ensureUserDeptScopeChangeAssignableTx(ctx, tx, consts.DefaultTenantId, target, []int64{2, 3}); err == nil {
+		if err := systemguard.EnsureUserDeptScopeChangeAssignableTx(ctx, tx, consts.DefaultTenantId, target, []int64{2, 3}); err == nil {
 			return fmt.Errorf("adding a department outside the operator's scope must still be rejected")
 		}
 
@@ -81,14 +82,14 @@ func TestExistingGrantsOutsideTheOperatorsScopeDoNotBlockEditsPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeAll, nil); err != nil {
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeAll, nil); err != nil {
 			return fmt.Errorf("keeping a role's existing all-data scope must be allowed, got %v", err)
 		}
 		snapshot, err = loadRolePermissionSnapshotTx(ctx, tx, consts.DefaultTenantId, narrow, false)
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeAll, nil); err == nil {
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeAll, nil); err == nil {
 			return fmt.Errorf("widening a role to all data must still be rejected")
 		}
 		return nil

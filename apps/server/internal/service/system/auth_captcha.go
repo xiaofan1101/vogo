@@ -10,6 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -31,7 +32,7 @@ func loginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, username, 
 	case systemconfig.LoginCaptchaAlways:
 		return true, nil
 	}
-	accountFailures, err := accountLoginFailuresTx(ctx, tx, tenantId, username, ip, resetAt)
+	accountFailures, err := systemauditlog.AccountLoginFailuresTx(ctx, tx, tenantId, username, ip, resetAt)
 	if err != nil {
 		return false, err
 	}
@@ -41,8 +42,8 @@ func loginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, username, 
 	if strings.TrimSpace(ip) == "" {
 		return false, nil
 	}
-	ipFailures, err := sameLoginSource(whereLockCountingLoginFailures(dao.SysLoginLog.Ctx(ctx).TX(tx).
-		Where(do.SysLoginLog{TenantId: tenantId}), "", loginFailureWindowStartTx(ctx, tx, tenantId)), ip).
+	ipFailures, err := systemauditlog.SameLoginSource(systemauditlog.WhereLockCountingLoginFailures(dao.SysLoginLog.Ctx(ctx).TX(tx).
+		Where(do.SysLoginLog{TenantId: tenantId}), "", systemauditlog.LoginFailureWindowStartTx(ctx, tx, tenantId)), ip).
 		Count()
 	if err != nil {
 		return false, err
@@ -66,10 +67,10 @@ func checkLoginCaptchaTx(ctx context.Context, tx gdb.TX, tenantId, username, ip 
 
 // LoginFailureWindowStartTx 返回登录失败统计窗口（security.login.lockMinutes）的起点，会员登录的图形验证码也按这个窗口统计。
 func LoginFailureWindowStartTx(ctx context.Context, tx gdb.TX, tenantId string) *gtime.Time {
-	return loginFailureWindowStartTx(ctx, tx, tenantId)
+	return systemauditlog.LoginFailureWindowStartTx(ctx, tx, tenantId)
 }
 
 // WhereSameLoginSource 只保留与 ip 同一来源的登录记录（IPv4 按完整地址，IPv6 按 /64），规则见 sameLoginSource。
 func WhereSameLoginSource(query *gdb.Model, ip string) *gdb.Model {
-	return sameLoginSource(query, ip)
+	return systemauditlog.SameLoginSource(query, ip)
 }

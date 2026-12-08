@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -143,7 +144,7 @@ func TestConcurrentAdminRemovalsQueueOnTheTenantAdminLockPostgres(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := hold.Exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", tenantGrantLockKey(seed.tenant)); err != nil {
+	if _, err := hold.Exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", systemguard.TenantGrantLockKey(seed.tenant)); err != nil {
 		_ = hold.Rollback()
 		t.Fatal(err)
 	}

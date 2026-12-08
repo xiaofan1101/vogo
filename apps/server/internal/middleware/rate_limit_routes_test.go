@@ -10,7 +10,7 @@ import (
 
 	"vogo/hack/contract"
 	"vogo/internal/security/ratelimit"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // boundEndpoints 枚举 cmd.go 实际绑定的全部路由（方法 + 完整路由模板），来源与接口契约生成相同。
@@ -239,12 +239,12 @@ func TestLongLivedAndOpenAPIRoutesUseTheirOwnClasses(t *testing.T) {
 		if strings.HasSuffix(endpoint.Path, "/stream") && class != ratelimit.ClassAdminStream {
 			t.Errorf("%s %s streams events and must be %s, got %s", endpoint.Method, endpoint.Path, ratelimit.ClassAdminStream, class)
 		}
-		code := systemservice.OpenAPICodeForRoute(endpoint.Method, endpoint.Path)
+		code := systemopenapi.OpenAPICodeForRoute(endpoint.Method, endpoint.Path)
 		isOpen := class == ratelimit.ClassOpenAPI || class == ratelimit.ClassOpenStream
 		if (code != "") != isOpen {
 			t.Errorf("%s %s: open API code %q does not match rate limit class %s", endpoint.Method, endpoint.Path, code, class)
 		}
-		if code == systemservice.OpenAPIConfigSubscribe && class != ratelimit.ClassOpenStream {
+		if code == systemopenapi.OpenAPIConfigSubscribe && class != ratelimit.ClassOpenStream {
 			t.Errorf("%s %s is the configuration long poll and must be %s", endpoint.Method, endpoint.Path, ratelimit.ClassOpenStream)
 		}
 	}

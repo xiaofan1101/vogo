@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -40,10 +41,10 @@ func TestRelativeRoleScopesCannotExceedTheOperatorsScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeDeptAndChildren, nil); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeDeptAndChildren, nil); err == nil || !strings.Contains(err.Error(), "超出自己范围") {
 			return fmt.Errorf("widening a self role to department and children must be rejected, got %v", err)
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeSelf, nil); err != nil {
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeSelf, nil); err != nil {
 			return fmt.Errorf("keeping the role's scope must be allowed, got %v", err)
 		}
 
@@ -61,7 +62,7 @@ func TestRelativeRoleScopesCannotExceedTheOperatorsScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeDeptAndChildren, nil); err == nil {
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, snapshot, systemaccess.DataScopeDeptAndChildren, nil); err == nil {
 			return fmt.Errorf("a department-scoped operator must not widen a role to department and children")
 		}
 		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, systemaccess.DataScopeDept, nil); err != nil {

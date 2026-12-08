@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -98,11 +99,11 @@ func TestFailureLockResetPointCannotMoveIntoTheFuturePostgres(t *testing.T) {
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		failedAt := gtime.Now().Add(-10 * time.Minute)
 		for i := 0; i < 10; i++ {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: loginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
 				return err
 			}
 		}
-		locked, err := loginFailureLockedTx(txCtx, tx, tenantID, username, ip, gtime.Now().Add(7*24*time.Hour))
+		locked, err := systemauditlog.LoginFailureLockedTx(txCtx, tx, tenantID, username, ip, gtime.Now().Add(7*24*time.Hour))
 		if err != nil {
 			return err
 		}
@@ -110,7 +111,7 @@ func TestFailureLockResetPointCannotMoveIntoTheFuturePostgres(t *testing.T) {
 			return fmt.Errorf("a reset point in the future must not hide credential failures")
 		}
 		// 已经解除的锁：解除之前的失败不再计入。
-		if locked, err = loginFailureLockedTx(txCtx, tx, tenantID, username, ip, gtime.Now().Add(-time.Minute)); err != nil || locked {
+		if locked, err = systemauditlog.LoginFailureLockedTx(txCtx, tx, tenantID, username, ip, gtime.Now().Add(-time.Minute)); err != nil || locked {
 			return fmt.Errorf("failures before the unlock time must not count, locked=%v err=%v", locked, err)
 		}
 		return rollback
@@ -189,12 +190,12 @@ func TestFailureLockAggregatesIPv6By64Postgres(t *testing.T) {
 		ips := []string{"", "unknown", "2001:db8:5:6::1", "2001:db8:5:6::2", "2001:db8:5:6::3", "2001:db8:5:6:ffff::4", "2001:db8:5:6::5",
 			"203.0.113.9", "203.0.113.9", "203.0.113.9", "203.0.113.9", "203.0.113.9"}
 		for _, ip := range ips {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: loginCredentialFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}
 		for ip, want := range map[string]bool{"2001:db8:5:6::99": true, "2001:db8:5:7::1": false, "203.0.113.9": true, "203.0.113.10": false} {
-			locked, err := loginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil)
+			locked, err := systemauditlog.LoginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil)
 			if err != nil {
 				return err
 			}

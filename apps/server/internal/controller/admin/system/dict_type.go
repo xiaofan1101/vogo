@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
-	systemservice "vogo/internal/service/system"
+	systemdict "vogo/internal/service/system/dict"
 )
 
 var DictType = cDictType{}
@@ -13,7 +13,7 @@ type cDictType struct{}
 
 // List 获取字典类型列表
 func (c *cDictType) List(ctx context.Context, req *v1.DictTypeListReq) (res *v1.DictTypeListRes, err error) {
-	output, err := systemservice.DictType().List(ctx, mapDictTypeListInput(req))
+	output, err := systemdict.DictType().List(ctx, mapDictTypeListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -22,25 +22,25 @@ func (c *cDictType) List(ctx context.Context, req *v1.DictTypeListReq) (res *v1.
 
 // Edit 创建或更新字典类型
 func (c *cDictType) Edit(ctx context.Context, req *v1.DictTypeEditReq) (res *v1.DictTypeEditRes, err error) {
-	err = systemservice.DictType().Edit(ctx, mapDictTypeEditInput(req))
+	err = systemdict.DictType().Edit(ctx, mapDictTypeEditInput(req))
 	return &v1.DictTypeEditRes{}, err
 }
 
 // Delete 删除字典类型
 func (c *cDictType) Delete(ctx context.Context, req *v1.DictTypeDeleteReq) (res *v1.DictTypeDeleteRes, err error) {
-	err = systemservice.DictType().Delete(ctx, req.Ids)
+	err = systemdict.DictType().Delete(ctx, req.Ids)
 	return &v1.DictTypeDeleteRes{}, err
 }
 
 // SetStatus 修改字典类型状态
 func (c *cDictType) SetStatus(ctx context.Context, req *v1.DictTypeStatusReq) (res *v1.DictTypeStatusRes, err error) {
-	err = systemservice.DictType().SetStatus(ctx, req.Ids, req.Status)
+	err = systemdict.DictType().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.DictTypeStatusRes{}, err
 }
 
 // Export 导出字典及字典项
 func (c *cDictType) Export(ctx context.Context, req *v1.DictTypeExportReq) (res *v1.DictTypeExportRes, err error) {
-	data, err := systemservice.DictType().Export(ctx, req.Ids)
+	data, err := systemdict.DictType().Export(ctx, req.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (c *cDictType) Export(ctx context.Context, req *v1.DictTypeExportReq) (res 
 
 // Import 导入字典及字典项
 func (c *cDictType) Import(ctx context.Context, req *v1.DictTypeImportReq) (res *v1.DictTypeImportRes, err error) {
-	result, err := systemservice.DictType().Import(ctx, mapDictTransferInput(req.Dictionaries))
+	result, err := systemdict.DictType().Import(ctx, mapDictTransferInput(req.Dictionaries))
 	if err != nil {
 		return nil, err
 	}

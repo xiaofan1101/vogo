@@ -25,6 +25,8 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -205,7 +207,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	if err := systemaccess.ValidateRoleValidityWindow(validFrom, validUntil); err != nil {
 		return err
 	}
-	if err := validateOpenAPIPermissions(req.APIPermissions); err != nil {
+	if err := systemopenapi.ValidateOpenAPIPermissions(req.APIPermissions); err != nil {
 		return err
 	}
 	if err := systemaccess.ValidateFieldPermissionCodes(req.FieldPermissions); err != nil {
@@ -228,7 +230,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		var before *model.RolePermissionSnapshot
 		if req.Id > 0 {
 			// 编辑角色会改变全部成员的有效权限，先取租户级授权锁，再读角色和成员。
-			if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+			if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
 				return err
 			}
 			var err error
@@ -239,7 +241,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if req.Version != "" && req.Version != before.Version {
 				return permissionConflict()
 			}
-			if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{req.Id}); err != nil {
+			if err := systemguard.EnsureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{req.Id}); err != nil {
 				return err
 			}
 		}
@@ -249,7 +251,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 		}
-		if err := ensureRoleDataScopeChangeAssignable(ctx, before, req.DataScope, req.DeptIds); err != nil {
+		if err := systemguard.EnsureRoleDataScopeChangeAssignable(ctx, before, req.DataScope, req.DeptIds); err != nil {
 			return err
 		}
 		duplicate, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenantId, Code: req.Code}).WhereNot("id", req.Id).Count()
@@ -260,7 +262,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			return inputerror.Invalid("role.code_exists")
 		}
 		if req.APIPermissions != nil {
-			if err := validateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
+			if err := systemopenapi.ValidateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
 				return err
 			}
 		}
@@ -274,11 +276,11 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if before != nil {
 				currentMenuIds = gconv.Int64s(before.MenuIds)
 			}
-			if err = ensureMenusGrantableTx(ctx, tx, tenantId, addedInt64s(req.MenuIds, currentMenuIds)); err != nil {
+			if err = systemguard.EnsureMenusGrantableTx(ctx, tx, tenantId, systemguard.AddedInt64s(req.MenuIds, currentMenuIds)); err != nil {
 				return err
 			}
 			// 租户管理员角色的菜单随套餐同步；移除后租户里没人能再加回来。
-			if before != nil && before.Role.IsBuiltin && before.Role.Code == consts.RoleCodeTenantAdmin && len(addedInt64s(currentMenuIds, req.MenuIds)) > 0 {
+			if before != nil && before.Role.IsBuiltin && before.Role.Code == consts.RoleCodeTenantAdmin && len(systemguard.AddedInt64s(currentMenuIds, req.MenuIds)) > 0 {
 				return inputerror.New(consts.CodeNoPermission, "role.tenant_admin_menus_fixed")
 			}
 		}
@@ -296,11 +298,11 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 		if before == nil {
 			// 新建角色没写规则的字段按字段默认模式授出，每个字段都不能宽于操作人。
-			if err := ensureRoleFieldsWithinActorTx(ctx, tx, tenantId, req.FieldPermissions); err != nil {
+			if err := systemguard.EnsureRoleFieldsWithinActorTx(ctx, tx, tenantId, req.FieldPermissions); err != nil {
 				return err
 			}
 		} else if req.FieldPermissions != nil {
-			if err := ensureRoleFieldEditWithinActorTx(ctx, tx, tenantId, before.Role.FieldPermissions, req.FieldPermissions); err != nil {
+			if err := systemguard.EnsureRoleFieldEditWithinActorTx(ctx, tx, tenantId, before.Role.FieldPermissions, req.FieldPermissions); err != nil {
 				return err
 			}
 		}
@@ -323,21 +325,21 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 		if before != nil {
 			// 重新启用、延长有效期或提前生效等于重新授出这个角色，按授予角色的规则检查保存后的内容。
-			if roleGainsEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
-				if err := ensureRoleGrantsWithinActorTx(ctx, tx, tenantId, roleGrantsAfterEdit(before, req)); err != nil {
+			if systemguard.RoleGainsEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
+				if err := systemguard.EnsureRoleGrantsWithinActorTx(ctx, tx, tenantId, systemguard.RoleGrantsAfterEdit(before, req)); err != nil {
 					return err
 				}
 			}
 			// 停用、缩短有效期或推迟生效会让角色在将来某时刻失效，按停用检查成员放宽的字段。
-			if roleLosesEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
-				if err := ensureRolesRetirementWithinActorTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
+			if systemguard.RoleLosesEffectiveTime(before.Role.Status, before.Role.ValidFrom, before.Role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil) {
+				if err := systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
 					return err
 				}
 			}
 		}
-		var memberFields *memberFieldSnapshot
-		if roleEditMayLoosenMembers(before, req) {
-			if memberFields, err = snapshotRoleMemberFieldsTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
+		var memberFields *systemguard.MemberFieldSnapshot
+		if systemguard.RoleEditMayLoosenMembers(before, req) {
+			if memberFields, err = systemguard.SnapshotRoleMemberFieldsTx(ctx, tx, tenantId, []int64{req.Id}); err != nil {
 				return err
 			}
 		}
@@ -369,7 +371,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return systemaccess.FieldPermissionInputError("role.wildcard_field_super_admin_only")
 			}
 			// 任何改动都可能是先剥权再接管的第一步：改动前的角色和成员都要在操作人范围内。
-			if err = ensureRoleManageableTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
+			if err = systemguard.EnsureRoleManageableTx(ctx, tx, tenantId, req.Id, actorScope); err != nil {
 				return err
 			}
 			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
@@ -444,7 +446,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 		}
-		if err := ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, memberFields); err != nil {
+		if err := systemguard.EnsureFieldLoosenWithinActorTx(ctx, tx, tenantId, memberFields); err != nil {
 			return err
 		}
 		if req.CatalogVersion != "" {
@@ -476,7 +478,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 删除角色会改变成员的有效角色集合，先取租户级授权锁，再读角色和成员字段。
-		if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+		if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
@@ -494,12 +496,12 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 			if err = validateRoleDelete(current); err != nil {
 				return err
 			}
-			if err = ensureRoleManageableTx(ctx, tx, tenantId, id, actorScope); err != nil {
+			if err = systemguard.EnsureRoleManageableTx(ctx, tx, tenantId, id, actorScope); err != nil {
 				return err
 			}
 		}
 		// 删除角色会放宽成员的字段权限，放宽后的字段不能超出操作人自己的。
-		if err := ensureRolesRetirementWithinActorTx(ctx, tx, tenantId, ids); err != nil {
+		if err := systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenantId, ids); err != nil {
 			return err
 		}
 		for _, id := range ids {
@@ -542,7 +544,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 启用、停用角色会改变成员的有效角色集合，先取租户级授权锁，再读角色和成员字段。
-		if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+		if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
@@ -570,7 +572,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 					return systemaccess.FieldPermissionInputError("role.super_admin_configure_only")
 				}
 			}
-			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{id}); err != nil {
+			if err = systemguard.EnsureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, []int64{id}); err != nil {
 				return err
 			}
 			if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
@@ -578,11 +580,11 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 			}
 			// 重新启用等于重新授出这个角色；停用则可能是先剥权再接管的第一步：两种都要角色和成员在操作人范围内。
 			if current.Status != status {
-				if err = ensureRoleManageableTx(ctx, tx, tenantId, id, actorScope); err != nil {
+				if err = systemguard.EnsureRoleManageableTx(ctx, tx, tenantId, id, actorScope); err != nil {
 					return err
 				}
 				// 被身份源映射的角色重新启用会授给映射命中的所有账号，需要全部数据范围。
-				if roleGainsEffectiveTime(current.Status, current.ValidFrom, current.ValidUntil, status, current.ValidFrom, current.ValidUntil) {
+				if systemguard.RoleGainsEffectiveTime(current.Status, current.ValidFrom, current.ValidUntil, status, current.ValidFrom, current.ValidUntil) {
 					if err = ensureMappedRolesExpandableTx(ctx, tx, tenantId, []int64{id}, actorScope); err != nil {
 						return err
 					}
@@ -592,7 +594,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 		}
 		// 停用角色会放宽成员的字段权限，放宽后的字段不能超出操作人自己的。
 		if status == consts.StatusDisabled {
-			if err := ensureRolesRetirementWithinActorTx(ctx, tx, tenantId, changed); err != nil {
+			if err := systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenantId, changed); err != nil {
 				return err
 			}
 		}

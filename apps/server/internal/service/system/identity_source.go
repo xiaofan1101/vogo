@@ -25,6 +25,7 @@ import (
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -156,7 +157,7 @@ func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenan
 	if scope.Scope != systemaccess.DataScopeAll {
 		return inputerror.Invalid("identity.mapping_requires_full_scope")
 	}
-	return ensureRolesGrantableTx(ctx, tx, tenant, roles)
+	return systemguard.EnsureRolesGrantableTx(ctx, tx, tenant, roles)
 }
 
 // ensureMappedSourceSaveScopeTx 启用中的身份源配置了角色映射时，连接、准入和组织配置决定哪些账号命中映射，
@@ -194,7 +195,7 @@ func ensureIdentityMappingRemovalWithinActorTx(ctx context.Context, tx gdb.TX, t
 			removed = append(removed, mapping.RoleId)
 		}
 	}
-	return ensureRolesRetirementWithinActorTx(ctx, tx, tenant, removed)
+	return systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenant, removed)
 }
 
 // identityMappingRolesToGrantTx 返回这次保存会授出的角色：重新启用身份源或打开首次登录建号会让全部映射重新授出角色，
@@ -331,7 +332,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 	id := in.Id
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		// 增删映射会改变成员经映射得到的角色，与移出成员、停用角色一样先取租户级授权锁，再读成员字段做放宽检查。
-		if err := lockTenantGrantTx(ctx, tx, tenant); err != nil {
+		if err := systemguard.LockTenantGrantTx(ctx, tx, tenant); err != nil {
 			return err
 		}
 		var previous entity.AdminIdentitySource
@@ -375,7 +376,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				// IdP 证书是 SAML 断言的信任根：换成自己的证书就能伪造任意已绑定账号的登录。
 				// 证书到期轮换是正常运维，已有绑定时只允许内置管理员更换。
 				if n > 0 {
-					admin, err := actorIsBuiltinAdminTx(ctx, tx, tenant)
+					admin, err := systemguard.ActorIsBuiltinAdminTx(ctx, tx, tenant)
 					if err != nil {
 						return err
 					}
@@ -434,7 +435,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			if err != nil {
 				return err
 			}
-			if err := ensureTenantRoleIdsAssignable(ctx, tenant, added); err != nil {
+			if err := systemguard.EnsureTenantRoleIdsAssignable(ctx, tenant, added); err != nil {
 				return err
 			}
 			protected, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant}).WhereIn("id", roles).Where("is_builtin", true).Count()

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
 	smsservice "vogo/internal/service/sms"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 )
 
@@ -651,15 +652,15 @@ func ScanOrphanDataCron(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				value, err := tx.Ctx(ctx).Raw(query, scope.Id, orphanScanRowLimit).Value()
+				value, err := tx.Ctx(ctx).Raw(query, scope.Id, systemopenapi.OrphanScanRowLimit).Value()
 				if err != nil {
 					return err
 				}
 				if count := value.Int64(); count > 0 {
-					found = append(found, scope.Id+":"+relation.ChildTable+"."+relation.ChildColumn+"->"+relation.ParentTable+"="+formatOrphanCount(count))
+					found = append(found, scope.Id+":"+relation.ChildTable+"."+relation.ChildColumn+"->"+relation.ParentTable+"="+systemopenapi.FormatOrphanCount(count))
 				}
 			}
-			locators, err := scanManagedAPILocatorsTx(ctx, tx, scope.Id)
+			locators, err := systemopenapi.ScanManagedAPILocatorsTx(ctx, tx, scope.Id)
 			if err != nil {
 				return err
 			}
@@ -702,12 +703,12 @@ func scanPublicOrphanRelations(ctx context.Context) ([]string, error) {
 	sort.Strings(names)
 	found := make([]string, 0)
 	for _, name := range names {
-		value, err := g.DB().Ctx(ctx).Raw(queries[name], orphanScanRowLimit).Value()
+		value, err := g.DB().Ctx(ctx).Raw(queries[name], systemopenapi.OrphanScanRowLimit).Value()
 		if err != nil {
 			return nil, err
 		}
 		if count := value.Int64(); count > 0 {
-			found = append(found, "public:"+name+"="+formatOrphanCount(count))
+			found = append(found, "public:"+name+"="+systemopenapi.FormatOrphanCount(count))
 		}
 	}
 	return found, nil

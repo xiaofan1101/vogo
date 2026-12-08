@@ -16,8 +16,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -62,10 +62,10 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 		}
 	}
 	fixture.role = utility.GenID()
-	if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: fixture.role, TenantId: consts.DefaultTenantId, Name: "r7e token role", Code: fmt.Sprintf("r7e-token-%d", fixture.role), Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
+	if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: fixture.role, TenantId: consts.DefaultTenantId, Name: "r7e token role", Code: fmt.Sprintf("r7e-token-%d", fixture.role), Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 		return fixture, err
 	}
-	existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger}).Fields("id").Value()
+	existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIJobTrigger}).Fields("id").Value()
 	if err != nil {
 		return fixture, err
 	}
@@ -74,8 +74,8 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 }
 
 func publishJobTrigger(ctx context.Context, fixture *openAPIJobFixture, jobID int64) error {
-	id, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{
-		Id: fixture.registration, Code: systemservice.OpenAPIJobTrigger, Name: "r7e public trigger",
+	id, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{
+		Id: fixture.registration, Code: systemopenapi.OpenAPIJobTrigger, Name: "r7e public trigger",
 		AuthMode: "public", Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: jobID, NamespaceScopes: []string{}},
 	})
 	if err == nil {
@@ -109,13 +109,13 @@ func TestOpenAPIJobBindingUsesJobTriggerAuthorizationPostgres(t *testing.T) {
 		if err = publishJobTrigger(ctx, &fixture, fixture.httpOwn); err != nil {
 			return fmt.Errorf("an own HTTP job must be publishable: %w", err)
 		}
-		if _, _, err = systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "r7e other", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.httpOther, NamespaceScopes: []string{}}}); err == nil {
+		if _, _, err = systemopenapi.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "r7e other", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.httpOther, NamespaceScopes: []string{}}}); err == nil {
 			return errors.New("a token was issued for another department's job")
 		}
-		if _, _, err = systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "r7e script", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.scriptOwn, NamespaceScopes: []string{}}}); err != nil {
+		if _, _, err = systemopenapi.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "r7e script", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.scriptOwn, NamespaceScopes: []string{}}}); err != nil {
 			return fmt.Errorf("a script-permitted operator must be able to bind an own script job to a token: %w", err)
 		}
-		options, err := systemservice.OpenAPIManagement().Options(ctx, "job", "", 0)
+		options, err := systemopenapi.OpenAPIManagement().Options(ctx, "job", "", 0)
 		if err != nil {
 			return err
 		}
@@ -144,10 +144,10 @@ func TestOpenAPIJobBindingRequiresScriptPermissionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, _, err = systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "r7e script", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.scriptOwn, NamespaceScopes: []string{}}}); err == nil {
+		if _, _, err = systemopenapi.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "r7e script", RoleId: fixture.role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: fixture.scriptOwn, NamespaceScopes: []string{}}}); err == nil {
 			return errors.New("an operator without script permission bound a script job to a token")
 		}
-		options, err := systemservice.OpenAPIManagement().Options(ctx, "job", "", 0)
+		options, err := systemopenapi.OpenAPIManagement().Options(ctx, "job", "", 0)
 		if err != nil {
 			return err
 		}
@@ -174,7 +174,7 @@ func TestPublicTriggerRejectsJobThatBecameScriptPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		access := model.OpenAPIAccess{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger, Key: publicKey.String(), RegistrationId: fixture.registration, Public: true}
+		access := model.OpenAPIAccess{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIJobTrigger, Key: publicKey.String(), RegistrationId: fixture.registration, Public: true}
 		identity := jobmodel.TriggerIdentity{TenantId: consts.DefaultTenantId, JobId: fixture.httpOwn, Status: jobmodel.StatusEnabled, ManagedAccess: &access}
 		if _, err = JobCenter().TriggerAPI(ctx, identity, "r7e-public-http", nil); err != nil {
 			return fmt.Errorf("the published HTTP job must be triggerable: %w", err)

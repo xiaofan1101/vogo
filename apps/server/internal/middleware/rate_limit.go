@@ -11,7 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	"vogo/internal/security/ratelimit"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )
 
@@ -104,7 +104,7 @@ func openAPICredential(r *ghttp.Request) (ratelimit.CredentialKind, string) {
 	if !ok {
 		return ratelimit.CredentialNone, ""
 	}
-	public, locator, ok := systemservice.ManagedAPICredentialLocator(r.GetCtx(), token, r.GetQuery("publicKey").String())
+	public, locator, ok := systemopenapi.ManagedAPICredentialLocator(r.GetCtx(), token, r.GetQuery("publicKey").String())
 	switch {
 	case !ok:
 		return ratelimit.CredentialNone, ""

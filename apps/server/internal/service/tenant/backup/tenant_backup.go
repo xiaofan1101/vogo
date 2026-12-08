@@ -34,6 +34,7 @@ import (
 	commerceservice "vogo/internal/service/commerce"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemdict "vogo/internal/service/system/dict"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -374,7 +375,7 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 	operlog.Record(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
 	// 恢复会覆盖租户的系统参数、字典和所属套餐，相关缓存要重新读取。
 	systemconfig.Config().InvalidatePublicProfile(ctx, targetTenantId)
-	systemservice.InvalidateDictOptions(ctx, targetTenantId)
+	systemdict.InvalidateDictOptions(ctx, targetTenantId)
 	return &model.TenantBackupRestoreOutput{TenantId: targetTenantId}, nil
 }
 

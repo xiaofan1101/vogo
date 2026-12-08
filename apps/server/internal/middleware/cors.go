@@ -11,7 +11,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/requestorigin"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // CORS 跨域资源共享中间件
@@ -37,7 +37,7 @@ func CORS(r *ghttp.Request) {
 	if preflight {
 		method = r.GetHeader("Access-Control-Request-Method")
 	}
-	if origin != "" && systemservice.OpenAPICodeForURL(method, r.URL.Path) != "" {
+	if origin != "" && systemopenapi.OpenAPICodeForURL(method, r.URL.Path) != "" {
 		// Managed APIs never authenticate with ambient cookies. Explicit Bearer tokens
 		// and public publications can be consumed by browser-based external clients.
 		r.Response.Header().Set("Access-Control-Allow-Origin", "*")

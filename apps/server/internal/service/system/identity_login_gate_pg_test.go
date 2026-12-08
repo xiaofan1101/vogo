@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -105,7 +106,7 @@ func TestIdentityEntryGateCountsByDirectoryEntryPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
 		canonical := fmt.Sprintf("entry_%d", id)
 		for range 5 {
-			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: canonical, Ip: ip, Status: 2, Msg: identityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: canonical, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}

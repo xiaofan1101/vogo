@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -262,7 +263,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 				return err
 			}
 			// 按钮标识在按钮之间唯一，改标识的接口没法直接复现；这里直接检查改标识时用的授出判断。
-			return ensureAuthCodeGrantableTx(ctx, tx, consts.DefaultTenantId, code)
+			return systemguard.EnsureAuthCodeGrantableTx(ctx, tx, consts.DefaultTenantId, code)
 		}},
 	}
 	for _, tc := range cases {
@@ -375,7 +376,7 @@ func TestBuiltinAdminsReEnableHeldMenusPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		adminRoles, err := builtinRoleIdsByCodeTx(ctx, tx, consts.DefaultTenantId, []string{consts.RoleCodePlatformAdmin})
+		adminRoles, err := systemguard.BuiltinRoleIdsByCodeTx(ctx, tx, consts.DefaultTenantId, []string{consts.RoleCodePlatformAdmin})
 		if err != nil || len(adminRoles) != 1 {
 			return fmt.Errorf("builtin platform admin role must exist, got %v %v", adminRoles, err)
 		}

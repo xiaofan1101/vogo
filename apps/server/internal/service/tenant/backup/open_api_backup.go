@@ -7,7 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // Restored publications and credentials never resurrect external access. New
@@ -25,13 +25,13 @@ func prepareManagedAPIRestore(ctx context.Context, tables map[string]json.RawMes
 		for _, row := range rows {
 			row["status"] = 2
 			if table == "open_api_registration" {
-				key, err := systemservice.NewManagedAPIPublicKey(ctx)
+				key, err := systemopenapi.NewManagedAPIPublicKey(ctx)
 				if err != nil {
 					return err
 				}
 				row["public_key"] = key
 			} else {
-				_, key, hash, err := systemservice.NewManagedAPIToken(ctx)
+				_, key, hash, err := systemopenapi.NewManagedAPIToken(ctx)
 				if err != nil {
 					return err
 				}
@@ -54,7 +54,7 @@ func restoreManagedAPILocatorsTx(ctx context.Context, tx gdb.TX, tenant string, 
 		if !ok {
 			continue
 		}
-		if _, err := systemservice.ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind}).Delete(); err != nil {
+		if _, err := systemopenapi.ManagedAPILocatorTX(ctx, tx).Where(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind}).Delete(); err != nil {
 			return err
 		}
 		rows, err := decodeRestoreRows(raw)
@@ -62,7 +62,7 @@ func restoreManagedAPILocatorsTx(ctx context.Context, tx gdb.TX, tenant string, 
 			return err
 		}
 		for _, row := range rows {
-			if _, err := systemservice.ManagedAPILocatorTX(ctx, tx).Data(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind, KeyId: stringFromJSON(row[item.key]), RecordId: restoreInt64(row["id"])}).Insert(); err != nil {
+			if _, err := systemopenapi.ManagedAPILocatorTX(ctx, tx).Data(do.OpenApiAccessLocator{TenantId: tenant, Kind: item.kind, KeyId: stringFromJSON(row[item.key]), RecordId: restoreInt64(row["id"])}).Insert(); err != nil {
 				return err
 			}
 		}

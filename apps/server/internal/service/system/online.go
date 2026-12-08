@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -486,7 +487,7 @@ func (s *sOnline) Kick(ctx context.Context, userId int64) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := ensureUserExistsTx(ctx, tx, tenantId, userId); err != nil {
+		if err := systemguard.EnsureUserExistsTx(ctx, tx, tenantId, userId); err != nil {
 			return err
 		}
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, userId); err != nil {
@@ -496,7 +497,7 @@ func (s *sOnline) Kick(ctx context.Context, userId int64) error {
 		if err != nil {
 			return err
 		}
-		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, requestContext.UserID, superRoleId, userId); err != nil {
+		if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, requestContext.UserID, superRoleId, userId); err != nil {
 			return err
 		}
 		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)

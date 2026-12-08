@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/utility/batchids"
 
 	"github.com/gogf/gf/v2/os/gtime"
@@ -29,7 +30,7 @@ func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 		if err := Role().AddMembers(ctx, f.Role, []int64{f.User}); err != nil {
 			return err
 		}
-		roles, err := loadUserRoleIds(ctx, consts.DefaultTenantId, f.User)
+		roles, err := systemguard.LoadUserRoleIds(ctx, consts.DefaultTenantId, f.User)
 		if err != nil {
 			return err
 		}
@@ -40,7 +41,7 @@ func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 		if err := Role().RemoveMembers(ctx, f.Role, []int64{f.User}); err != nil {
 			return err
 		}
-		if roles, err = loadUserRoleIds(ctx, consts.DefaultTenantId, f.User); err != nil {
+		if roles, err = systemguard.LoadUserRoleIds(ctx, consts.DefaultTenantId, f.User); err != nil {
 			return err
 		}
 		if batchids.Contains(roles, f.Role) {

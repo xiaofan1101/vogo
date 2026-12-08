@@ -9,12 +9,12 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 func init() {
-	systemservice.RegisterOpenAPIJobAuthorizer(openAPIJobAuthorizer{})
+	systemopenapi.RegisterOpenAPIJobAuthorizer(openAPIJobAuthorizer{})
 }
 
 // openAPIJobAuthorizer 让开放 API 管理复用任务中心的触发授权，见 authorizeJobTrigger。

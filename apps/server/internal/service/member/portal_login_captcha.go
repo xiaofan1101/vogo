@@ -11,6 +11,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
 	systemservice "vogo/internal/service/system"
+	systemauditlog "vogo/internal/service/system/auditlog"
 )
 
 // portalLoginFailureKey 是会员密码登录失败的提示，也是会员登录日志里计入验证码统计的失败原因。
@@ -52,14 +53,14 @@ const portalLoginLockedKey = "member.too_many_failures"
 // 锁定时长内同一 IP 对同一账号的账号或密码错误达到次数后，暂停这个 IP 登录这个账号；其他 IP 不受影响，匿名请求锁不住别人的账号。
 // resetAt 是会员的失败计数重置点（找回密码、管理员重置密码时写入），之前的失败不再计入。不存在的账号同样计数，提示不能用来判断账号是否存在。
 func portalLoginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string, resetAt *gtime.Time) (bool, error) {
-	maxAttempts := systemservice.LoginFailureLockThresholdTx(ctx, tx, tenantId)
+	maxAttempts := systemauditlog.LoginFailureLockThresholdTx(ctx, tx, tenantId)
 	if maxAttempts <= 0 {
 		return false, nil
 	}
 	query := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).
 		Where(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false}).
 		WhereIn(dao.TenantMemberLoginLog.Columns().Message, []string{portalLoginFailureKey, memberMfaFailureKey}).
-		WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, systemservice.LoginFailureCountingStartTx(ctx, tx, tenantId, resetAt))
+		WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, systemauditlog.LoginFailureCountingStartTx(ctx, tx, tenantId, resetAt))
 	failures, err := systemservice.WhereSameLoginSource(query, ip).Count()
 	if err != nil {
 		return false, err

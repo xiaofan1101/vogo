@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
-	systemservice "vogo/internal/service/system"
+	systemdict "vogo/internal/service/system/dict"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -146,7 +146,7 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		typeID, dataID := utility.GenID(), utility.GenID()
 		key := fmt.Sprintf("deleted_dict_%d", typeID)
-		if err := systemservice.DictType().Edit(ctx, &model.DictTypeEditInput{Name: key, Type: key, Status: 1}); err != nil {
+		if err := systemdict.DictType().Edit(ctx, &model.DictTypeEditInput{Name: key, Type: key, Status: 1}); err != nil {
 			return err
 		}
 		row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: key}).Fields("id").One()
@@ -157,16 +157,16 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 		if _, err = dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{Id: dataID, TenantId: consts.DefaultTenantId, DictType: key, Label: "test", Value: "test", CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if err := systemservice.DictType().Delete(ctx, []int64{typeID}); err == nil {
+		if err := systemdict.DictType().Delete(ctx, []int64{typeID}); err == nil {
 			t.Fatal("active items must prevent type deletion")
 		}
-		if err := systemservice.DictData().Delete(ctx, []int64{dataID}); err != nil {
+		if err := systemdict.DictData().Delete(ctx, []int64{dataID}); err != nil {
 			return err
 		}
-		if err := systemservice.DictType().Delete(ctx, []int64{typeID}); err != nil {
+		if err := systemdict.DictType().Delete(ctx, []int64{typeID}); err != nil {
 			return err
 		}
-		if err := systemservice.DictType().Edit(ctx, &model.DictTypeEditInput{Name: "replacement", Type: key, Status: 1}); err != nil {
+		if err := systemdict.DictType().Edit(ctx, &model.DictTypeEditInput{Name: "replacement", Type: key, Status: 1}); err != nil {
 			return err
 		}
 		replacement, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: consts.DefaultTenantId, Type: key}).Fields("id").One()
@@ -176,7 +176,7 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}}); err == nil {
 			t.Fatal("item attached to a replacement type with the same natural key")
 		}
-		if err := systemservice.DictType().Delete(ctx, []int64{replacement["id"].Int64()}); err != nil {
+		if err := systemdict.DictType().Delete(ctx, []int64{replacement["id"].Int64()}); err != nil {
 			return err
 		}
 		if err := DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-type", Ids: []int64{replacement["id"].Int64()}}); err != nil {

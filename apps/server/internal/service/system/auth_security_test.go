@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/consts"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	phonevalidation "vogo/internal/validation/phone"
 )
@@ -96,16 +97,16 @@ func TestAccountEffectiveStatusAt(t *testing.T) {
 
 func TestAdminUserLockedAt(t *testing.T) {
 	now := time.Date(2026, 9, 4, 12, 0, 0, 0, time.UTC)
-	if adminUserLockedAt(now, nil) {
+	if systemauditlog.AdminUserLockedAt(now, nil) {
 		t.Fatal("user without locked_until must be unlocked")
 	}
-	if adminUserLockedAt(now, gtime.NewFromTime(now)) {
+	if systemauditlog.AdminUserLockedAt(now, gtime.NewFromTime(now)) {
 		t.Fatal("lock must expire at the locked_until boundary")
 	}
-	if adminUserLockedAt(now, gtime.NewFromTime(now.Add(-time.Second))) {
+	if systemauditlog.AdminUserLockedAt(now, gtime.NewFromTime(now.Add(-time.Second))) {
 		t.Fatal("past locked_until must be unlocked")
 	}
-	if !adminUserLockedAt(now, gtime.NewFromTime(now.Add(time.Second))) {
+	if !systemauditlog.AdminUserLockedAt(now, gtime.NewFromTime(now.Add(time.Second))) {
 		t.Fatal("future locked_until must be locked")
 	}
 }

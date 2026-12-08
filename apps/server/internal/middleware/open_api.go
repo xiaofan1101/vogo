@@ -8,7 +8,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // These are first-party protocols, not externally registered integration APIs.
@@ -90,7 +90,7 @@ func openAPIBearerToken(r *ghttp.Request) (string, bool) {
 }
 
 // authorizeManagedOpenAPI 是门禁的凭据校验（查库），测试可替换。
-var authorizeManagedOpenAPI = systemservice.AuthorizeManagedOpenAPI
+var authorizeManagedOpenAPI = systemopenapi.AuthorizeManagedOpenAPI
 
 func OpenAPIGuard(r *ghttp.Request) {
 	route := r.URL.Path
@@ -102,7 +102,7 @@ func OpenAPIGuard(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	code := systemservice.OpenAPICodeForURL(r.Method, route)
+	code := systemopenapi.OpenAPICodeForURL(r.Method, route)
 	denied := func() {
 		r.SetError(inputerror.New(consts.CodeNoPermission, "access.open_api_forbidden"))
 	}
@@ -120,7 +120,7 @@ func OpenAPIGuard(r *ghttp.Request) {
 		r.SetError(err)
 		return
 	}
-	r.SetCtx(systemservice.WithOpenAPIAccess(r.GetCtx(), identity))
+	r.SetCtx(systemopenapi.WithOpenAPIAccess(r.GetCtx(), identity))
 	// Prevent caches from retaining data after an API, role or token is revoked.
 	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Middleware.Next()

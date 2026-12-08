@@ -7,8 +7,8 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // 加密配置的明文只交给 Token，签发读配置 Token 要求“下发加密配置”（见 system/open_api_permission.go）。
@@ -26,7 +26,7 @@ const (
 )
 
 func requireConfigSecretRead(ctx context.Context, key string) error {
-	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{systemservice.ConfigSecretReadPermission})
+	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{systemopenapi.ConfigSecretReadPermission})
 	if err != nil {
 		return err
 	}

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/utility"
 )
 
@@ -77,11 +78,11 @@ func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant str
 	if err := systemaccess.EnsureFieldWritable(permissions, "system:user", "deptId", true); err != nil {
 		return err
 	}
-	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenant)
+	superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenant)
 	if err != nil {
 		return err
 	}
-	_, err = ensureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, userID)
+	_, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, userID)
 	return err
 }
 

@@ -22,6 +22,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 )
 
@@ -197,7 +199,7 @@ var roleReadActions = map[string]bool{
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {
 	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: systemaccess.LocalizeFieldResources(ctx, systemaccess.FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
-	apis, apiErr := managedRoleAPIsTx(ctx, tx, tenantID)
+	apis, apiErr := systemopenapi.ManagedRoleAPIsTx(ctx, tx, tenantID)
 	if apiErr != nil {
 		return nil, apiErr
 	}
@@ -207,7 +209,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		Fields("id,pid,title,name,path,auth_code,type,status,sort").Order("sort,id").Limit(10000).Scan(&rows); err != nil {
 		return nil, err
 	}
-	owned, unrestricted, err := actorGrantableMenusTx(ctx, tx, tenantID)
+	owned, unrestricted, err := systemguard.ActorGrantableMenusTx(ctx, tx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +248,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		apis := []model.OpenAPIPermission{}
 		for _, api := range output.APIs {
 			for _, menu := range output.Menus {
-				if menu.Assignable && menu.AuthCode == openAPIBusinessPermissions[api.Code] {
+				if menu.Assignable && menu.AuthCode == systemopenapi.OpenAPIBusinessPermissions[api.Code] {
 					apis = append(apis, api)
 					break
 				}

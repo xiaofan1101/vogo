@@ -26,9 +26,11 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
+	systemguard "vogo/internal/service/system/guard"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -88,7 +90,7 @@ func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurr
 		return err
 	}
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
-		if err := ensureDirectoryProfileTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx), strings.TrimSpace(input.RealName), strings.TrimSpace(input.Email), strings.TrimSpace(input.Phone), nil); err != nil {
+		if err := systemguard.EnsureDirectoryProfileTx(ctx, tx, bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx), strings.TrimSpace(input.RealName), strings.TrimSpace(input.Email), strings.TrimSpace(input.Phone), nil); err != nil {
 			return err
 		}
 		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
@@ -331,7 +333,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	if err != nil {
 		return nil, err
 	}
-	permanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, 0)
+	permanentSuperCount, err := systemguard.CountPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -354,13 +356,13 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		if !fieldPermissions.CanView("system:user", "validUntil") {
 			item.ValidUntil = nil
 		}
-		roleIds, err := loadUserRoleIds(ctx, tenantId, item.Id)
+		roleIds, err := systemguard.LoadUserRoleIds(ctx, tenantId, item.Id)
 		if err != nil {
 			return nil, err
 		}
 		isPlatformSuperAdmin := batchids.Contains(roleIds, superRoleId)
 		isPermanentPlatformSuperAdmin := isPlatformSuperAdmin &&
-			isPermanentPlatformSuperAdminAccount(item.Status, item.ValidFrom, item.ValidUntil)
+			systemguard.IsPermanentPlatformSuperAdminAccount(item.Status, item.ValidFrom, item.ValidUntil)
 		deptScopeIds, err := systemaccess.LoadUserDeptScopeIds(ctx, tenantId, item.Id)
 		if err != nil {
 			return nil, err
@@ -386,7 +388,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			ValidFrom:                item.ValidFrom,
 			ValidUntil:               item.ValidUntil,
 			LockedUntil:              item.LockedUntil,
-			IsLocked:                 adminUserLockedAt(now, item.LockedUntil),
+			IsLocked:                 systemauditlog.AdminUserLockedAt(now, item.LockedUntil),
 			MfaEnabled:               item.MfaEnabled,
 			LastLoginAt:              item.LastLoginAt,
 			Status:                   item.Status,
@@ -608,14 +610,14 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 编辑已有账号可能移除管理员角色、停用或改有效期，先取租户级授权锁，写入后确认还有管理员。
 		// 新建账号带角色时也取同一把锁，与停用、删除其中某个角色互斥，避免各自看不到对方而放宽字段。
-		var admins tenantAdminGuard
+		var admins systemguard.TenantAdminGuard
 		if req.Id > 0 {
 			var guardErr error
-			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
+			if admins, guardErr = systemguard.GuardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
 				return guardErr
 			}
 		} else if len(req.RoleIds) > 0 {
-			if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+			if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
 				return err
 			}
 		}
@@ -650,10 +652,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 		}
 		if req.RoleIds != nil {
-			if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
+			if err := systemguard.EnsureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
 				return err
 			}
-			if err := ensureUserRoleChangeGrantableTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
+			if err := systemguard.EnsureUserRoleChangeGrantableTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
 				return err
 			}
 		}
@@ -661,22 +663,22 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := systemaccess.EnsureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
 				return err
 			}
-			if err := ensureUserDeptScopeChangeAssignableTx(ctx, tx, tenantId, req.Id, req.DeptScopeIds); err != nil {
+			if err := systemguard.EnsureUserDeptScopeChangeAssignableTx(ctx, tx, tenantId, req.Id, req.DeptScopeIds); err != nil {
 				return err
 			}
 		}
-		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
 		// 换角色会改变账号的字段权限：账号原来的字段权限和操作人的字段上限在写入前读取，写入后比较。
-		var roleFields *memberFieldSnapshot
+		var roleFields *systemguard.MemberFieldSnapshot
 		if req.RoleIds != nil {
 			existing := []int64{}
 			if req.Id > 0 {
 				existing = []int64{req.Id}
 			}
-			if roleFields, err = snapshotAccountFieldsTx(ctx, tx, tenantId, existing); err != nil {
+			if roleFields, err = systemguard.SnapshotAccountFieldsTx(ctx, tx, tenantId, existing); err != nil {
 				return err
 			}
 		}
@@ -689,13 +691,13 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := systemaccess.CheckUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
-			if err := ensureAccountWithinActorScopeTx(ctx, tx, tenantId, req.Id); err != nil {
+			if err := systemguard.EnsureAccountWithinActorScopeTx(ctx, tx, tenantId, req.Id); err != nil {
 				return err
 			}
-			if err := ensureDirectoryProfileTx(ctx, tx, tenantId, req.Id, req.RealName, req.Email, req.Phone, nil); err != nil {
+			if err := systemguard.EnsureDirectoryProfileTx(ctx, tx, tenantId, req.Id, req.RealName, req.Email, req.Phone, nil); err != nil {
 				return err
 			}
-			if err := ensureDirectoryRolesTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
+			if err := systemguard.EnsureDirectoryRolesTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
 				return err
 			}
 			var currentAccess struct {
@@ -742,7 +744,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				}
 			}
 			if currentAccess.DeptId != req.DeptId {
-				if err := ensureOwnDeptChangeAllowedTx(ctx, tx, req.Id); err != nil {
+				if err := systemguard.EnsureOwnDeptChangeAllowedTx(ctx, tx, req.Id); err != nil {
 					return err
 				}
 				if err := ensureAccountDeptAssignableTx(ctx, tx, tenantId, req.DeptId); err != nil {
@@ -752,7 +754,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 					return err
 				}
 			}
-			currentRoleIds, err := loadUserRoleIds(ctx, tenantId, req.Id)
+			currentRoleIds, err := systemguard.LoadUserRoleIds(ctx, tenantId, req.Id)
 			if err != nil {
 				return err
 			}
@@ -763,26 +765,26 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 			currentHasSuperRole := batchids.Contains(currentRoleIds, superRoleId)
 			nextHasSuperRole := batchids.Contains(nextRoleIds, superRoleId)
-			if err = ValidatePlatformSuperAdminMutationActor(
+			if err = systemguard.ValidatePlatformSuperAdminMutationActor(
 				ctx, tenantId, userId, superRoleId, currentHasSuperRole || nextHasSuperRole,
 			); err != nil {
 				return err
 			}
-			if err = ensureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, append(slices.Clone(currentRoleIds), nextRoleIds...)); err != nil {
+			if err = systemguard.EnsureBuiltinAdminRolesManageableTx(ctx, tx, tenantId, userId, append(slices.Clone(currentRoleIds), nextRoleIds...)); err != nil {
 				return err
 			}
-			if err = ensureOwnAdminRoleKeptTx(ctx, tx, tenantId, req.Id, currentRoleIds, nextRoleIds); err != nil {
+			if err = systemguard.EnsureOwnAdminRoleKeptTx(ctx, tx, tenantId, req.Id, currentRoleIds, nextRoleIds); err != nil {
 				return err
 			}
 			currentPermanentSuper := currentHasSuperRole &&
-				isPermanentPlatformSuperAdminAccount(currentAccess.Status, currentAccess.ValidFrom, currentAccess.ValidUntil)
+				systemguard.IsPermanentPlatformSuperAdminAccount(currentAccess.Status, currentAccess.ValidFrom, currentAccess.ValidUntil)
 			nextPermanentSuper := nextHasSuperRole &&
-				isPermanentPlatformSuperAdminAccount(req.Status, req.ValidFrom, req.ValidUntil)
-			otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, req.Id)
+				systemguard.IsPermanentPlatformSuperAdminAccount(req.Status, req.ValidFrom, req.ValidUntil)
+			otherPermanentSuperCount, err := systemguard.CountPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, req.Id)
 			if err != nil {
 				return err
 			}
-			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
+			if err = systemguard.ValidateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
 				return err
 			}
 			if currentAccess.Username != req.Username {
@@ -839,12 +841,12 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if count > 0 {
 				return inputerror.New(consts.CodeUserExists, "user.username_exists")
 			}
-			if err = ValidatePlatformSuperAdminMutationActor(
+			if err = systemguard.ValidatePlatformSuperAdminMutationActor(
 				ctx, tenantId, userId, superRoleId, batchids.Contains(req.RoleIds, superRoleId),
 			); err != nil {
 				return err
 			}
-			if err := EnsureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
+			if err := systemguard.EnsureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
 				return err
 			}
 			if err := validateUserAvatarAttachmentTx(ctx, tx, tenantId, req.AvatarAttachmentId, userId, 0); err != nil {
@@ -898,11 +900,11 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			// 新账号带角色时，合并后的字段权限不能宽于操作人。已有账号写入前已确认不超出操作人，
 			// 增减角色后放宽的字段同样不能宽于操作人。
 			if createdUser && len(req.RoleIds) > 0 {
-				if err := ensureGrantedAccountFieldsTx(ctx, tx, tenantId, roleFields, []int64{targetUserId}); err != nil {
+				if err := systemguard.EnsureGrantedAccountFieldsTx(ctx, tx, tenantId, roleFields, []int64{targetUserId}); err != nil {
 					return err
 				}
 			}
-			if err := ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, roleFields); err != nil {
+			if err := systemguard.EnsureFieldLoosenWithinActorTx(ctx, tx, tenantId, roleFields); err != nil {
 				return err
 			}
 		}
@@ -911,7 +913,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 		}
-		if err := admins.ensureRemainTx(ctx, tx); err != nil {
+		if err := admins.EnsureRemainTx(ctx, tx); err != nil {
 			return err
 		}
 		invalidateSessions = invalidateSessions || accountAccessChanged
@@ -976,11 +978,11 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		admins, err := guardTenantAdminsTx(ctx, tx, tenantId)
+		admins, err := systemguard.GuardTenantAdminsTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
 		}
-		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
@@ -993,24 +995,24 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			// 先锁用户行再检查是否担任负责人，与同时设置负责人的事务互斥。
-			state, err := loadUserProtectionState(ctx, tenantId, id, true)
+			state, err := systemguard.LoadUserProtectionState(ctx, tenantId, id, true)
 			if err != nil {
 				return err
 			}
 			if err := ensureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
-			hasSuperRole, err := ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
+			hasSuperRole, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
 			if err != nil {
 				return err
 			}
 			currentPermanentSuper := hasSuperRole &&
-				isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
-			otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
+				systemguard.IsPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+			otherPermanentSuperCount, err := systemguard.CountPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
 			if err != nil {
 				return err
 			}
-			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, false, otherPermanentSuperCount); err != nil {
+			if err = systemguard.ValidateLastPlatformSuperAdmin(currentPermanentSuper, false, otherPermanentSuperCount); err != nil {
 				return err
 			}
 			if err = BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
@@ -1028,14 +1030,14 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 				Delete(); err != nil {
 				return err
 			}
-			if err := RevokeUserIdentitiesTx(ctx, tx, tenantId, id, false); err != nil {
+			if err := systemguard.RevokeUserIdentitiesTx(ctx, tx, tenantId, id, false); err != nil {
 				return err
 			}
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_user", id, userId, batchID); err != nil {
 				return err
 			}
 		}
-		return admins.ensureRemainTx(ctx, tx)
+		return admins.EnsureRemainTx(ctx, tx)
 	})
 	if err != nil {
 		return err
@@ -1061,14 +1063,14 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	userId := requestContext.UserID
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 启用不会减少管理员，只有停用需要租户级授权锁。
-		var admins tenantAdminGuard
+		var admins systemguard.TenantAdminGuard
 		if status != consts.StatusEnabled {
 			var guardErr error
-			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
+			if admins, guardErr = systemguard.GuardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
 				return guardErr
 			}
 		}
-		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
@@ -1079,23 +1081,23 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if err = systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
-			state, loadErr := loadUserProtectionState(ctx, tenantId, id, true)
+			state, loadErr := systemguard.LoadUserProtectionState(ctx, tenantId, id, true)
 			if loadErr != nil {
 				return loadErr
 			}
-			hasSuperRole, roleErr := ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
+			hasSuperRole, roleErr := systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
 			if roleErr != nil {
 				return roleErr
 			}
 			currentPermanentSuper := hasSuperRole &&
-				isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+				systemguard.IsPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
 			nextPermanentSuper := hasSuperRole &&
-				isPermanentPlatformSuperAdminAccount(status, state.ValidFrom, state.ValidUntil)
-			otherPermanentSuperCount, countErr := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
+				systemguard.IsPermanentPlatformSuperAdminAccount(status, state.ValidFrom, state.ValidUntil)
+			otherPermanentSuperCount, countErr := systemguard.CountPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
 			if countErr != nil {
 				return countErr
 			}
-			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
+			if err = systemguard.ValidateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
 				return err
 			}
 
@@ -1115,7 +1117,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 				}
 			}
 		}
-		return admins.ensureRemainTx(ctx, tx)
+		return admins.EnsureRemainTx(ctx, tx)
 	})
 	if err != nil {
 		return err
@@ -1153,7 +1155,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 		return err
 	}
 	checkTargets := func(ctx context.Context, tx gdb.TX) error {
-		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
@@ -1198,13 +1200,13 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 
 // ensurePasswordResettableTx 重置密码的目标检查：账号有本地密码、在操作人数据范围内、权限不超出操作人。
 func ensurePasswordResettableTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, superRoleId, id int64) error {
-	if err := ensureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
+	if err := systemguard.EnsureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
 		return err
 	}
 	if err := systemaccess.CheckUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
-	_, err := ensureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id)
+	_, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id)
 	return err
 }
 
@@ -1243,7 +1245,7 @@ func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
 	tenantId := bizctx.TenantID(ctx)
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 与删除、停用、重置密码相同，先锁平台超级管理员角色再改账号，保持锁顺序一致。
-		if _, err := lockPlatformSuperAdminRole(ctx, tenantId); err != nil {
+		if _, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId); err != nil {
 			return err
 		}
 		if err := ensureAccountDeptAssignableTx(ctx, tx, tenantId, deptId); err != nil {
@@ -1279,7 +1281,7 @@ func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId i
 	if current["dept_id"].Int64() == deptId {
 		return nil
 	}
-	if err := ensureOwnDeptChangeAllowedTx(ctx, tx, id); err != nil {
+	if err := systemguard.EnsureOwnDeptChangeAllowedTx(ctx, tx, id); err != nil {
 		return err
 	}
 	if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenantId, id); err != nil {
@@ -1317,7 +1319,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 	if current.Id == 0 {
 		return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
-	if !adminUserLockedAt(time.Now(), current.LockedUntil) || !lockedUntil.Time.Before(current.LockedUntil.Time) {
+	if !systemauditlog.AdminUserLockedAt(time.Now(), current.LockedUntil) || !lockedUntil.Time.Before(current.LockedUntil.Time) {
 		return nil
 	}
 	allowed, err := systemaccess.HasAnyAccessCode(ctx, actorId, []string{"system:user:unlock"})
@@ -1341,18 +1343,18 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 锁定期间账号不能登录，与停用一样可能让租户没有可用的管理员。
-		admins, err := guardTenantAdminsTx(ctx, tx, tenantId)
+		admins, err := systemguard.GuardTenantAdminsTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
 		}
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
-		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
 		}
-		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
+		if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
 			return err
 		}
 		if err := ensureLockNotShortenedTx(ctx, tx, tenantId, userId, id, lockedUntil); err != nil {
@@ -1373,7 +1375,7 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 		if affected != 1 {
 			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
-		if err := admins.ensureRemainTx(ctx, tx); err != nil {
+		if err := admins.EnsureRemainTx(ctx, tx); err != nil {
 			return err
 		}
 		return BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
@@ -1394,11 +1396,11 @@ func (s *sUser) Unlock(ctx context.Context, id int64) error {
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
-		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
 		}
-		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
+		if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id); err != nil {
 			return err
 		}
 
@@ -1447,7 +1449,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		return err
 	}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := ensureLocalCredentialTx(ctx, tx, tenantId, userId); err != nil {
+		if err := systemguard.EnsureLocalCredentialTx(ctx, tx, tenantId, userId); err != nil {
 			return err
 		}
 		var user struct {

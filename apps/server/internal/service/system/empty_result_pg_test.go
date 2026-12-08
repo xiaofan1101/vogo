@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -59,7 +60,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return err
 		}},
 		{"user", "用户不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := loadUserProtectionState(ctx, tenantID, missingID, true)
+			_, err := systemguard.LoadUserProtectionState(ctx, tenantID, missingID, true)
 			return err
 		}},
 		{"current profile", "用户不存在", func(ctx context.Context, tx gdb.TX) error {

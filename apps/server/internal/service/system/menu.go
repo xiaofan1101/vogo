@@ -22,6 +22,7 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -413,7 +414,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			// 改标识、改成按钮都会把标识授给持有这个菜单的角色；改类型、改标识、启停、移动要求菜单在操作人的授予上限内，
 			// 启停和移动写入后还要检查生效状态变化的菜单（见 menu_ownership.go）。
 			if menuEditGrantsAuthCode(current, req.Type, req.AuthCode) {
-				if err := ensureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
+				if err := systemguard.EnsureAuthCodeGrantableTx(ctx, tx, tenantId, req.AuthCode); err != nil {
 					return err
 				}
 			}
@@ -559,7 +560,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			}
 		}
 		// 删除会收回所有角色的这些菜单，菜单要在操作人的授予上限内（自己新建、没有角色持有的除外）。
-		if err := ensureMenusManageableTx(ctx, tx, tenantId, menuIds); err != nil {
+		if err := systemguard.EnsureMenusManageableTx(ctx, tx, tenantId, menuIds); err != nil {
 			return err
 		}
 

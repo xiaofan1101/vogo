@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -121,7 +122,7 @@ func TestRoleGrantCannotExceedTheOperatorsMenuPermissionsPostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		if err := ensureMenusGrantableTx(ctx, tx, consts.DefaultTenantId, []int64{deleteMenu.Int64()}); err == nil {
+		if err := systemguard.EnsureMenusGrantableTx(ctx, tx, consts.DefaultTenantId, []int64{deleteMenu.Int64()}); err == nil {
 			return fmt.Errorf("adding a menu the operator lacks to a role must be rejected")
 		}
 		return nil

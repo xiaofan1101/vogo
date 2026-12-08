@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/model"
+	systemdict "vogo/internal/service/system/dict"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -24,7 +25,7 @@ func TestActorNameFiltersWorkWithoutCallerTransactionPostgres(t *testing.T) {
 		if _, err := Role().List(ctx, &model.RoleListInput{Filters: `{"deptScopeId":"1","menuId":"1"}`, Page: 1, PageSize: 10}); err != nil {
 			return fmt.Errorf("role relation filters: %w", err)
 		}
-		if _, err := DictType().List(ctx, &model.DictTypeListInput{Filters: filters, Page: 1, PageSize: 10}); err != nil {
+		if _, err := systemdict.DictType().List(ctx, &model.DictTypeListInput{Filters: filters, Page: 1, PageSize: 10}); err != nil {
 			return fmt.Errorf("dict type list: %w", err)
 		}
 		return nil

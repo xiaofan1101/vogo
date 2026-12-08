@@ -19,6 +19,7 @@ import (
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -79,19 +80,19 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if builtin.Int64() == 0 {
 			return fmt.Errorf("fixture needs a built-in role")
 		}
-		if err = ensureDirectoryRolesTx(ctx, tx, tenant, f.User, []int64{builtin.Int64()}); err == nil {
+		if err = systemguard.EnsureDirectoryRolesTx(ctx, tx, tenant, f.User, []int64{builtin.Int64()}); err == nil {
 			return fmt.Errorf("post-binding role assignment can turn directory user into built-in administrator")
 		}
-		if err = ensureDirectoryRolesTx(ctx, tx, tenant, f.User, []int64{f.Role}); err != nil {
+		if err = systemguard.EnsureDirectoryRolesTx(ctx, tx, tenant, f.User, []int64{f.Role}); err != nil {
 			return err
 		}
-		if err = ensureDirectoryRolesTx(ctx, tx, tenant, f.Actor, []int64{builtin.Int64()}); err != nil {
+		if err = systemguard.EnsureDirectoryRolesTx(ctx, tx, tenant, f.Actor, []int64{builtin.Int64()}); err != nil {
 			return err
 		}
-		if err = ensureDirectoryProfileTx(ctx, tx, tenant, f.User, "changed locally", snap.Users[0].Email, snap.Users[0].Phone, nil); err == nil {
+		if err = systemguard.EnsureDirectoryProfileTx(ctx, tx, tenant, f.User, "changed locally", snap.Users[0].Email, snap.Users[0].Phone, nil); err == nil {
 			return fmt.Errorf("ordinary profile endpoint can overwrite directory attributes")
 		}
-		if err = ensureDirectoryProfileTx(ctx, tx, tenant, f.User, snap.Users[0].Name, snap.Users[0].Email, snap.Users[0].Phone, nil); err != nil {
+		if err = systemguard.EnsureDirectoryProfileTx(ctx, tx, tenant, f.User, snap.Users[0].Name, snap.Users[0].Email, snap.Users[0].Phone, nil); err != nil {
 			return err
 		}
 		if err = ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {
@@ -108,7 +109,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if ValidateAdminIdentityTx(ctx, tx, "other-tenant", f.User, source.Id) == nil {
 			return fmt.Errorf("cross-tenant identity accepted")
 		}
-		if err = ensureLocalCredentialTx(ctx, tx, tenant, f.User); err == nil {
+		if err = systemguard.EnsureLocalCredentialTx(ctx, tx, tenant, f.User); err == nil {
 			return fmt.Errorf("directory account gained a local password path")
 		}
 		if err = IdentitySource().Revoke(ctx, identity.Id); err != nil {

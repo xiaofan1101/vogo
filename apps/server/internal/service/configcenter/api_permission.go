@@ -9,13 +9,13 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 )
 
 // ManagedClient is used only after the unified HTTP gate establishes identity.
 func (s *Service) ManagedClient(ctx context.Context) (model.ConfigCenterClientIdentity, error) {
-	access, err := systemservice.CurrentOpenAPIAccess(ctx)
+	access, err := systemopenapi.CurrentOpenAPIAccess(ctx)
 	if err != nil {
 		return model.ConfigCenterClientIdentity{}, err
 	}
@@ -35,7 +35,7 @@ func (s *Service) refreshClientPermissionTx(ctx context.Context, tx gdb.TX, iden
 	if identity.ManagedAccess == nil {
 		return identity, configCenterPermissionError("config_center.managed_access_missing")
 	}
-	access, err := systemservice.RefreshManagedOpenAPIAccessTx(ctx, tx, *identity.ManagedAccess, code)
+	access, err := systemopenapi.RefreshManagedOpenAPIAccessTx(ctx, tx, *identity.ManagedAccess, code)
 	if err != nil {
 		return identity, err
 	}

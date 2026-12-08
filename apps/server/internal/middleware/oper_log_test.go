@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	systemservice "vogo/internal/service/system"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 )
 
@@ -329,8 +329,8 @@ func TestChunkUploadStepsAreCoveredByTheUploadLog(t *testing.T) {
 // 业务交来实际做的动作时只改标题（开始上传其实是继续上传）；没有翻译的动作不改标题。
 func TestReportedActionOnlyRenamesTheTitle(t *testing.T) {
 	entry := operationLogEntry{Module: "attachment", RouteAction: "begin"}
-	entry.Title, entry.TextParams = systemservice.OperationLogTitle("attachment", "begin")
-	_, resumeParams := systemservice.OperationLogTitle("attachment", "resume")
+	entry.Title, entry.TextParams = systemauditlog.OperationLogTitle("attachment", "begin")
+	_, resumeParams := systemauditlog.OperationLogTitle("attachment", "resume")
 	if resumed := entry.withAction("resume"); !reflect.DeepEqual(resumed.TextParams, resumeParams) || len(resumed.Changes) != 0 {
 		t.Fatalf("title params = %v, want %v without changes", resumed.TextParams, resumeParams)
 	}

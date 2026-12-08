@@ -25,7 +25,9 @@ import (
 	"vogo/internal/security/directory"
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
+	systemguard "vogo/internal/service/system/guard"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -194,7 +196,7 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	if errors.As(err, &unavailable) {
 		// 目录不可用、超时只留记录，不计入失败锁定，不能让输对密码的人被锁。
 		g.Log().Warningf(ctx, "企业目录密码登录时目录不可用 source=%d error=%s", id, safelog.DiagnosticError(unavailable.cause))
-		if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, name, false, identityUnavailableKey); recordErr != nil {
+		if recordErr := systemauditlog.LoginLog().Record(ctx, source.TenantId, systemauditlog.UnresolvedLoginUserId, name, false, identityUnavailableKey); recordErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 source=%d error=%s", id, safelog.DiagnosticError(recordErr))
 		}
 		return nil, directory.ErrUnavailable
@@ -244,7 +246,7 @@ func identityPasswordAuthenticate(ctx context.Context, source entity.AdminIdenti
 	if !errors.Is(err, directory.ErrCredentials) {
 		return directory.User{}, recordName, &identityDirectoryUnavailableError{cause: err}
 	}
-	if recordErr := LoginLog().Record(ctx, source.TenantId, UnresolvedLoginUserId, recordName, false, identityLoginFailureKey); recordErr != nil {
+	if recordErr := systemauditlog.LoginLog().Record(ctx, source.TenantId, systemauditlog.UnresolvedLoginUserId, recordName, false, systemauditlog.IdentityLoginFailureKey); recordErr != nil {
 		return directory.User{}, recordName, gerror.Wrap(recordErr, "记录登录失败失败")
 	}
 	return directory.User{}, recordName, directory.ErrCredentials
@@ -281,7 +283,7 @@ func identityEntryLoginGate(ctx context.Context, sourceId int64, typed string, e
 func identityFailureLockCheck(ctx context.Context, name string) error {
 	tenantId := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		locked, err := loginFailureLockedTx(ctx, tx, tenantId, name, bizctx.ClientIP(ctx), nil)
+		locked, err := systemauditlog.LoginFailureLockedTx(ctx, tx, tenantId, name, bizctx.ClientIP(ctx), nil)
 		if err != nil {
 			return err
 		}
@@ -450,11 +452,11 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		// 绑定后用自己的企业身份就能登录这个账号，与重置密码一样要求目标权限不超出操作人。
-		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}
-		if _, err := ensureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, userID); err != nil {
+		if _, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, userID); err != nil {
 			return err
 		}
 		protected, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").InnerJoin("admin_user_role ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id AND ur.deleted_at IS NULL").Where("r.tenant_id", tenant).Where("ur.user_id", userID).Where("r.is_builtin", true).Count()
@@ -502,11 +504,11 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 			if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, row.UserId); err != nil {
 				return err
 			}
-			superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
+			superRoleId, err := systemguard.LockPlatformSuperAdminRoleTx(ctx, tx, tenant)
 			if err != nil {
 				return err
 			}
-			if _, err := ensureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, row.UserId); err != nil {
+			if _, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenant, bizctx.UserID(ctx), superRoleId, row.UserId); err != nil {
 				return err
 			}
 		}

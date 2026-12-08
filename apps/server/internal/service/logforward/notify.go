@@ -22,7 +22,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 )
@@ -50,7 +50,7 @@ func noticeText(target entity.LogForwardTarget, event string) inbox.SystemText {
 // notifyTenant 给租户的全部管理员各发一条通知；同一事件只发一次。
 func notifyTenant(ctx context.Context, target entity.LogForwardTarget, tenantID, event string) error {
 	return tenancy.Service().WithNewTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		admins, err := systemservice.TenantAdminUserIdsTx(ctx, tx, tenantID)
+		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, tenantID)
 		if err != nil {
 			return err
 		}

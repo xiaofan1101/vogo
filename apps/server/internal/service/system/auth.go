@@ -21,6 +21,7 @@ import (
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -93,12 +94,12 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if !success {
 			msg = adminLoginAuditKey(err)
 		} else if res != nil && res.MfaRequired {
-			msg = loginMfaPendingKey
+			msg = systemauditlog.LoginMfaPendingKey
 		}
 		if res != nil && res.TenantID != "" {
 			tenantId = res.TenantID
 		}
-		if logErr := LoginLog().Record(ctx, tenantId, user.Id, in.Username, success, msg); logErr != nil {
+		if logErr := systemauditlog.LoginLog().Record(ctx, tenantId, user.Id, in.Username, success, msg); logErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
 		}
 	}()
@@ -120,7 +121,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return err
 		}
 		// 不存在的账号同样检查，失败过多的提示不能用来判断账号是否存在。
-		failureLocked, err := loginFailureLockedTx(ctx, tx, tenantId, in.Username, bizctx.ClientIP(ctx), user.FailureResetAt)
+		failureLocked, err := systemauditlog.LoginFailureLockedTx(ctx, tx, tenantId, in.Username, bizctx.ClientIP(ctx), user.FailureResetAt)
 		if err != nil {
 			return err
 		}
@@ -137,12 +138,12 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			if in.ExternalIdentityID == 0 {
 				passwordcheck.Matches("", in.Password)
 			}
-			return inputerror.New(consts.CodePasswordWrong, loginCredentialFailureKey)
+			return inputerror.New(consts.CodePasswordWrong, systemauditlog.LoginCredentialFailureKey)
 		}
 		// 本地登录先核对密码：停用、锁定、只能企业登录等状态只在密码正确后提示，不能用来判断账号是否存在。
 		if in.ExternalIdentityID == 0 && !passwordcheck.Matches(user.Password, in.Password) {
 			passwordFailed = true
-			return inputerror.New(consts.CodePasswordWrong, loginCredentialFailureKey)
+			return inputerror.New(consts.CodePasswordWrong, systemauditlog.LoginCredentialFailureKey)
 		}
 		if err := checkAdminLoginAccountTx(ctx, tx, tenantId, user, in.ExternalIdentityID); err != nil {
 			return err
@@ -158,7 +159,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	})
 	if passwordFailed {
 		// 失败记录是登录失败锁定的计数依据，写入失败时不能当作普通的密码错误返回。
-		if recordErr := LoginLog().Record(ctx, tenantId, user.Id, in.Username, false, loginCredentialFailureKey); recordErr != nil {
+		if recordErr := systemauditlog.LoginLog().Record(ctx, tenantId, user.Id, in.Username, false, systemauditlog.LoginCredentialFailureKey); recordErr != nil {
 			return nil, gerror.Wrap(recordErr, "记录登录失败失败")
 		}
 		loginAuditRecorded = true
@@ -184,7 +185,7 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 	if accountStatus != systemaccess.AccountEffectiveStatusActive {
 		return accountLoginUnavailableError(accountStatus)
 	}
-	if adminUserLockedAt(time.Now(), user.LockedUntil) {
+	if systemauditlog.AdminUserLockedAt(time.Now(), user.LockedUntil) {
 		return inputerror.New(consts.CodeNoPermission, "auth.account_locked")
 	}
 	if externalIdentityID > 0 {

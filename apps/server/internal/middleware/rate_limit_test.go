@@ -17,7 +17,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/security/ratelimit"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 )
 
@@ -183,11 +183,11 @@ func TestRateLimitCountsTheExpectedSubjects(t *testing.T) {
 	useRateStore(t, store)
 	base := startRateLimitServer(t)
 
-	token, _, _, err := systemservice.NewManagedAPIToken(context.Background())
+	token, _, _, err := systemopenapi.NewManagedAPIToken(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	publicKey, err := systemservice.NewManagedAPIPublicKey(context.Background())
+	publicKey, err := systemopenapi.NewManagedAPIPublicKey(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

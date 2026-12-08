@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -86,14 +86,14 @@ func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFix
 // configSecretReadMenuTx 返回租户的“下发加密配置”按钮；测试库没有初始化这个按钮时在测试事务里临时建一个。
 func configSecretReadMenuTx(ctx context.Context, tx gdb.TX, tenantID string) (int64, error) {
 	const buttonType = 3
-	existing, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID, Type: buttonType, AuthCode: systemservice.ConfigSecretReadPermission}).Value("id")
+	existing, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantID, Type: buttonType, AuthCode: systemopenapi.ConfigSecretReadPermission}).Value("id")
 	if err != nil || existing.Int64() > 0 {
 		return existing.Int64(), err
 	}
 	id := utility.GenID()
 	_, err = dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
 		Id: id, TenantId: tenantID, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("ConfigSecretReadTest%d", id), Title: "下发加密配置",
-		Type: buttonType, AuthCode: systemservice.ConfigSecretReadPermission, Status: 1,
+		Type: buttonType, AuthCode: systemopenapi.ConfigSecretReadPermission, Status: 1,
 	}).Insert()
 	return id, err
 }

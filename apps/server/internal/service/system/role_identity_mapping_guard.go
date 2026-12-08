@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/utility/batchids"
 )
 
@@ -56,17 +57,17 @@ func roleEditExpandsGrants(before *model.RolePermissionSnapshot, req *model.Role
 	}
 	role := before.Role
 	switch {
-	case roleGainsEffectiveTime(role.Status, role.ValidFrom, role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil):
+	case systemguard.RoleGainsEffectiveTime(role.Status, role.ValidFrom, role.ValidUntil, req.Status, req.ValidFrom, req.ValidUntil):
 		return true
-	case req.MenuIds != nil && len(addedInt64s(req.MenuIds, gconv.Int64s(before.MenuIds))) > 0:
+	case req.MenuIds != nil && len(systemguard.AddedInt64s(req.MenuIds, gconv.Int64s(before.MenuIds))) > 0:
 		return true
 	case systemaccess.DataScopeRank(req.DataScope) > systemaccess.DataScopeRank(role.DataScope):
 		return true
-	case req.DeptIds != nil && len(addedInt64s(req.DeptIds, gconv.Int64s(role.DeptIds))) > 0:
+	case req.DeptIds != nil && len(systemguard.AddedInt64s(req.DeptIds, gconv.Int64s(role.DeptIds))) > 0:
 		return true
 	case req.APIPermissions != nil && slices.ContainsFunc(req.APIPermissions, func(code string) bool { return !slices.Contains(role.APIPermissions, code) }):
 		return true
 	default:
-		return req.FieldPermissions != nil && fieldModesLoosened(role.FieldPermissions, req.FieldPermissions)
+		return req.FieldPermissions != nil && systemguard.FieldModesLoosened(role.FieldPermissions, req.FieldPermissions)
 	}
 }

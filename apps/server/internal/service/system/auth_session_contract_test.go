@@ -89,7 +89,7 @@ func TestLoginLockUsesAdminUserAndLoginLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(authSource)
-	for _, fragment := range []string{"locked_until", "login_failure_reset_at", "loginFailureLockedTx"} {
+	for _, fragment := range []string{"locked_until", "login_failure_reset_at", "LoginFailureLockedTx"} {
 		if !strings.Contains(text, fragment) {
 			t.Fatalf("admin user lock flow missing %q", fragment)
 		}

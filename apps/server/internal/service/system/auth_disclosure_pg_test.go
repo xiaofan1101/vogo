@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
@@ -48,7 +49,7 @@ func createLoginTestUser(t *testing.T, password string, row do.AdminUser) string
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
 		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
-		if err := deleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
+		if err := bizfixture.DeleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
 			t.Errorf("cleanup login alerts: %v", err)
 		}
 		for _, statement := range []string{
@@ -116,17 +117,17 @@ func TestFailureLockCountsOnlyCredentialFailuresPostgres(t *testing.T) {
 		if err := insert(txCtx, tx, "auth.login_failed", 10); err != nil {
 			return err
 		}
-		locked, err := loginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil)
+		locked, err := systemauditlog.LoginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil)
 		if err != nil {
 			return err
 		}
 		if locked {
 			return fmt.Errorf("non-credential failures must not lock the account")
 		}
-		if err := insert(txCtx, tx, loginCredentialFailureKey, 10); err != nil {
+		if err := insert(txCtx, tx, systemauditlog.LoginCredentialFailureKey, 10); err != nil {
 			return err
 		}
-		if locked, err = loginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil); err != nil || !locked {
+		if locked, err = systemauditlog.LoginFailureLockedTx(txCtx, tx, tenantID, username, ip, nil); err != nil || !locked {
 			return fmt.Errorf("credential failures must lock, locked=%v err=%v", locked, err)
 		}
 		return rollback
@@ -152,7 +153,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 	})
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		for i := 0; i < 5; i++ {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: identityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}

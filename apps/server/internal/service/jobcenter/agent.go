@@ -23,7 +23,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/utility"
 )
 
@@ -536,7 +536,7 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 			return err
 		}
 
-		access, err := systemservice.RefreshManagedOpenAPIAccessTx(txCtx, tx, *identity.ManagedAccess, systemservice.OpenAPIJobTrigger)
+		access, err := systemopenapi.RefreshManagedOpenAPIAccessTx(txCtx, tx, *identity.ManagedAccess, systemopenapi.OpenAPIJobTrigger)
 		if err != nil {
 			return err
 		}
@@ -1262,7 +1262,7 @@ func jsonStringArray(value *gjson.Json) []string {
 }
 
 func (s *Service) ManagedTrigger(ctx context.Context) (jobmodel.TriggerIdentity, error) {
-	access, err := systemservice.CurrentOpenAPIAccess(ctx)
+	access, err := systemopenapi.CurrentOpenAPIAccess(ctx)
 	if err != nil {
 		return jobmodel.TriggerIdentity{}, err
 	}

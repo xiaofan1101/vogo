@@ -28,7 +28,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -97,7 +97,7 @@ func OperLog(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	title, titleParams := systemservice.OperationLogTitle(parts[0], action)
+	title, titleParams := systemauditlog.OperationLogTitle(parts[0], action)
 	// 修改和下载在执行前写下日志，业务能拿到这条日志的编号（结果延后写入时要用）；查看在结束时才写，没有编号。
 	id, reservedID := utility.GenID(), int64(0)
 	if critical {
@@ -123,10 +123,10 @@ func OperLog(r *ghttp.Request) {
 
 // withAction 在业务交来的动作有翻译时把标题改成它（例如开始上传其实是继续上传）；只改标题，不算变更。
 func (entry operationLogEntry) withAction(action string) operationLogEntry {
-	if action == "" || systemservice.OperationLogReportedAction(entry.RouteAction, action) == entry.RouteAction {
+	if action == "" || systemauditlog.OperationLogReportedAction(entry.RouteAction, action) == entry.RouteAction {
 		return entry
 	}
-	entry.Title, entry.TextParams = systemservice.OperationLogTitle(entry.Module, action)
+	entry.Title, entry.TextParams = systemauditlog.OperationLogTitle(entry.Module, action)
 	return entry
 }
 
@@ -137,8 +137,8 @@ func (entry operationLogEntry) withChanges(changes []operlog.Change) operationLo
 		return entry
 	}
 	entry.Changes = changes
-	if action := systemservice.OperationLogReportedAction(entry.RouteAction, changes[0].Action); action != entry.RouteAction {
-		entry.Title, entry.TextParams = systemservice.OperationLogTitle(entry.Module, action)
+	if action := systemauditlog.OperationLogReportedAction(entry.RouteAction, changes[0].Action); action != entry.RouteAction {
+		entry.Title, entry.TextParams = systemauditlog.OperationLogTitle(entry.Module, action)
 	}
 	return entry
 }

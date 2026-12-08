@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/accountmfa"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
@@ -236,7 +237,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	if ttl, err := g.Redis().Do(client, "TTL", key); err != nil || ttl.Int() <= 0 || ttl.Int() > int(LoginMfaTicketTTL/time.Second) {
 		t.Fatalf("the ticket must expire within %s, ttl=%v err=%v", LoginMfaTicketTTL, ttl, err)
 	}
-	if loginLogCount(t, account.tenantID, account.username, loginMfaPendingKey) != 1 {
+	if loginLogCount(t, account.tenantID, account.username, systemauditlog.LoginMfaPendingKey) != 1 {
 		t.Fatal("the password step must be recorded as pending MFA")
 	}
 
@@ -318,7 +319,7 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 	}
 	_, err = Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: good})
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "ticket after the attempt limit")
-	if count := loginLogCount(t, account.tenantID, account.username, loginMfaFailureKey); count < maxFailures {
+	if count := loginLogCount(t, account.tenantID, account.username, systemauditlog.LoginMfaFailureKey); count < maxFailures {
 		t.Fatalf("every wrong code must be logged as a failure, got %d", count)
 	}
 	if _, err := Auth().Login(attacker, model.LoginInput{TenantID: account.tenantID, Username: account.username, Password: account.password}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {

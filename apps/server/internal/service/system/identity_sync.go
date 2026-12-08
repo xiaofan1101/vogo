@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -514,7 +515,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		if count > 0 {
 			return 0, revokeIdentityTx(ctx, tx, tenant, old, "conflict", "identity.reason_username_conflict")
 		}
-		if err := EnsureUserQuotaAvailableTx(ctx, tx, tenant, 1); err != nil {
+		if err := systemguard.EnsureUserQuotaAvailableTx(ctx, tx, tenant, 1); err != nil {
 			return 0, err
 		}
 		account.Id = utility.GenID()

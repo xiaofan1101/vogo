@@ -26,6 +26,8 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemdict "vogo/internal/service/system/dict"
+	systemguard "vogo/internal/service/system/guard"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -250,7 +252,7 @@ func (s *sDeletedData) Restore(ctx context.Context, input *model.DeletedDataMuta
 	_, err := s.mutate(ctx, input, "restore", false)
 	// 恢复的字典重新生效，清除字典选项缓存。
 	if err == nil && (input.Resource == "system:dict-type" || input.Resource == "system:dict-data") {
-		systemservice.InvalidateDictOptions(ctx, bizctx.TenantID(ctx))
+		systemdict.InvalidateDictOptions(ctx, bizctx.TenantID(ctx))
 	}
 	return err
 }
@@ -326,7 +328,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 				return inputerror.Invalid("recycle.records_unavailable_refresh")
 			}
 			if action == "restore" && resource.Table == "admin_user" {
-				if err := systemservice.EnsureUserQuotaAvailableTx(ctx, tx, bizctx.TenantID(ctx), int64(len(rows))); err != nil {
+				if err := systemguard.EnsureUserQuotaAvailableTx(ctx, tx, bizctx.TenantID(ctx), int64(len(rows))); err != nil {
 					return err
 				}
 			}
@@ -403,7 +405,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 						if err := systemservice.PurgeEmployeeAccountTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
 							return err
 						}
-						if err := systemservice.RevokeUserIdentitiesTx(ctx, tx, bizctx.TenantID(ctx), id, true); err != nil {
+						if err := systemguard.RevokeUserIdentitiesTx(ctx, tx, bizctx.TenantID(ctx), id, true); err != nil {
 							return err
 						}
 					}
@@ -507,7 +509,7 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 				return inputerror.Invalid("recycle.role_open_api_permissions_invalid")
 			}
 		}
-		if err := systemservice.ValidateRoleRestoreGrantsTx(ctx, tx, permissions, apiPermissions); err != nil {
+		if err := systemguard.ValidateRoleRestoreGrantsTx(ctx, tx, permissions, apiPermissions); err != nil {
 			return err
 		}
 		// 身份源映射在角色删除后仍保留，恢复角色会让映射重新把它授给命中的所有账号。
@@ -642,7 +644,7 @@ func validateDeletedRelationPurgeTx(ctx context.Context, tx gdb.TX, resource rec
 
 func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
 	if resource.Table == "admin_user" {
-		superRoleID, err := systemservice.LockPlatformSuperAdminRoleTx(ctx, tx, bizctx.TenantID(ctx))
+		superRoleID, err := systemguard.LockPlatformSuperAdminRoleTx(ctx, tx, bizctx.TenantID(ctx))
 		if err != nil {
 			return err
 		}
@@ -653,7 +655,7 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 			if err != nil {
 				return err
 			}
-			if err := systemservice.ValidatePlatformSuperAdminMutationActor(ctx, bizctx.TenantID(ctx), bizctx.UserID(ctx), superRoleID, count > 0); err != nil {
+			if err := systemguard.ValidatePlatformSuperAdminMutationActor(ctx, bizctx.TenantID(ctx), bizctx.UserID(ctx), superRoleID, count > 0); err != nil {
 				return err
 			}
 		}
@@ -671,7 +673,7 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 		if err != nil {
 			return err
 		}
-		if err := systemservice.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(menuIDs)); err != nil {
+		if err := systemguard.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(menuIDs)); err != nil {
 			return err
 		}
 	}
@@ -699,7 +701,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 		if relation.Table == "admin_role_menu" {
 			// 恢复角色与菜单的关联等同于重新给角色添加菜单，与恢复角色一样要求操作人现在就拥有这些菜单；
 			// 在恢复任何一条关联之前整体检查，结果不受恢复顺序影响。
-			if err := systemservice.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(rows.Array("menu_id"))); err != nil {
+			if err := systemguard.ValidateMenuGrantRestoreTx(ctx, tx, gconv.Int64s(rows.Array("menu_id"))); err != nil {
 				return 0, err
 			}
 		}
@@ -722,7 +724,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 			}
 
 			if roleID := row["role_id"].Int64(); relation.Table == "admin_user_role" && roleID > 0 {
-				if err := systemservice.ValidateRoleGrantRestoreTx(ctx, tx, row["user_id"].Int64(), roleID); err != nil {
+				if err := systemguard.ValidateRoleGrantRestoreTx(ctx, tx, row["user_id"].Int64(), roleID); err != nil {
 					return 0, err
 				}
 			}

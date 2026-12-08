@@ -6,6 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -105,4 +106,15 @@ func LoginContextFromIP(tenantID string) context.Context {
 		TenantID: tenantID,
 		ClientIP: fmt.Sprintf("203.0.%d.%d", id%250, id/250%250),
 	})
+}
+
+// DeleteLoginAlertNotices 删除测试账号收到的异常登录提醒；测试结束时硬删账号的用例要一并删掉，否则留下孤儿收件记录。
+func DeleteLoginAlertNotices(ctx context.Context, tenantID string, userID int64) error {
+	if _, err := g.DB().Exec(ctx, `DELETE FROM shared.admin_notice n USING shared.admin_notice_recipient r
+		WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.tenant_id=$1 AND r.user_id=$2 AND n.source_key LIKE 'login-alert:%'`, tenantID, userID); err != nil {
+		return err
+	}
+	_, err := g.DB().Exec(ctx, `DELETE FROM shared.admin_notice_recipient r WHERE r.tenant_id=$1 AND r.user_id=$2
+		AND NOT EXISTS (SELECT 1 FROM shared.admin_notice n WHERE n.tenant_id=r.tenant_id AND n.id=r.notice_id)`, tenantID, userID)
+	return err
 }

@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 )
 
@@ -35,9 +35,9 @@ func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterC
 		var err error
 		code := in.PermissionCode
 		if code == "" {
-			code = systemservice.OpenAPIConfigRead
+			code = systemopenapi.OpenAPIConfigRead
 		}
-		if code != systemservice.OpenAPIConfigRead && code != systemservice.OpenAPIConfigRaw {
+		if code != systemopenapi.OpenAPIConfigRead && code != systemopenapi.OpenAPIConfigRaw {
 			return configCenterPermissionError("config_center.open_api_capability_invalid")
 		}
 		identity, err = s.refreshClientPermissionTx(ctx, tx, identity, code)
@@ -69,7 +69,7 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 	)
 	err = tenancy.Service().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var queryErr error
-		identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, systemservice.OpenAPIConfigSubscribe)
+		identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, systemopenapi.OpenAPIConfigSubscribe)
 		if queryErr != nil {
 			return queryErr
 		}
@@ -127,7 +127,7 @@ func recheckClientSubscription(ctx context.Context, lease *clientLongPollLease, 
 	if identity.ManagedAccess == nil {
 		return identity, configCenterPermissionError("config_center.managed_access_missing")
 	}
-	access, err := lease.recheckPermission(ctx, *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe)
+	access, err := lease.recheckPermission(ctx, *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe)
 	if err != nil {
 		return identity, err
 	}

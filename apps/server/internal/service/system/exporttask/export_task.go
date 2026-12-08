@@ -30,6 +30,7 @@ import (
 	memberservice "vogo/internal/service/member"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
@@ -115,7 +116,7 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 			result[key] = parsed
 		case "module":
 			module := strings.TrimSpace(gconv.String(value))
-			if module != "" && !systemservice.IsOperationLogModule(module) {
+			if module != "" && !systemauditlog.IsOperationLogModule(module) {
 				return nil, exportTaskInputError("monitor.oper_module_invalid")
 			}
 			result[key] = module
@@ -788,7 +789,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 			return err
 		}
 		var err error
-		output, err = systemservice.OperLog().ListTx(ctx, tx, tenantID, &bounded)
+		output, err = systemauditlog.OperLog().ListTx(ctx, tx, tenantID, &bounded)
 		if err != nil {
 			return err
 		}
@@ -815,7 +816,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 			return err
 		}
 		var err error
-		output, err = systemservice.LoginLog().ListTx(ctx, tx, tenantID, &bounded)
+		output, err = systemauditlog.LoginLog().ListTx(ctx, tx, tenantID, &bounded)
 		if err != nil {
 			return err
 		}

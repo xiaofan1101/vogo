@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/monitor"
-	systemservice "vogo/internal/service/system"
+	systemauditlog "vogo/internal/service/system/auditlog"
 )
 
 var OperLog = cOperLog{}
@@ -13,7 +13,7 @@ type cOperLog struct{}
 
 // List 获取操作日志列表
 func (c *cOperLog) List(ctx context.Context, req *v1.OperLogListReq) (res *v1.OperLogListRes, err error) {
-	output, err := systemservice.OperLog().List(ctx, mapOperLogListInput(req))
+	output, err := systemauditlog.OperLog().List(ctx, mapOperLogListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +22,7 @@ func (c *cOperLog) List(ctx context.Context, req *v1.OperLogListReq) (res *v1.Op
 
 // Modules 获取操作日志模块列表
 func (c *cOperLog) Modules(ctx context.Context, req *v1.OperLogModulesReq) (res *v1.OperLogModulesRes, err error) {
-	options := systemservice.OperationLogModuleOptions(ctx)
+	options := systemauditlog.OperationLogModuleOptions(ctx)
 	items := make([]v1.OperLogModuleItem, 0, len(options))
 	for _, option := range options {
 		items = append(items, v1.OperLogModuleItem{Value: option.Value, Label: option.Label})
@@ -32,7 +32,7 @@ func (c *cOperLog) Modules(ctx context.Context, req *v1.OperLogModulesReq) (res 
 
 // TenantActivities 获取租户最近操作
 func (c *cOperLog) TenantActivities(ctx context.Context, req *v1.OperLogTenantActivitiesReq) (res *v1.OperLogTenantActivitiesRes, err error) {
-	activities, err := systemservice.OperLog().TenantActivities(ctx, req.TenantId)
+	activities, err := systemauditlog.OperLog().TenantActivities(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -45,12 +45,12 @@ func (c *cOperLog) TenantActivities(ctx context.Context, req *v1.OperLogTenantAc
 
 // Delete 删除操作日志
 func (c *cOperLog) Delete(ctx context.Context, req *v1.OperLogDeleteReq) (res *v1.OperLogDeleteRes, err error) {
-	err = systemservice.OperLog().Delete(ctx, req.Ids)
+	err = systemauditlog.OperLog().Delete(ctx, req.Ids)
 	return &v1.OperLogDeleteRes{}, err
 }
 
 // Clean 清空操作日志
 func (c *cOperLog) Clean(ctx context.Context, req *v1.OperLogCleanReq) (res *v1.OperLogCleanRes, err error) {
-	err = systemservice.OperLog().Clean(ctx)
+	err = systemauditlog.OperLog().Clean(ctx)
 	return &v1.OperLogCleanRes{}, err
 }

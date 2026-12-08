@@ -15,7 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -55,7 +55,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		}{
 			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
-			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Managed config", Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIConfigRead})}},
+			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Managed config", Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIConfigRead})}},
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: consts.DefaultTenantId, AppId: code, Name: code, Status: 1}},
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environment, TenantId: consts.DefaultTenantId, AppId: app, Code: "TEST", Name: "test", Status: 1}},
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
@@ -66,24 +66,24 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 				return err
 			}
 		}
-		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIConfigRead}).Fields("id").Value()
+		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIConfigRead}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		registration, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemservice.OpenAPIConfigRead, Name: "Read test", Status: 1, AuthMode: "token"})
+		registration, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemopenapi.OpenAPIConfigRead, Name: "Read test", Status: 1, AuthMode: "token"})
 		if err != nil {
 			return err
 		}
 		scope := model.OpenAPIScope{ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: []string{"application"}}
-		_, token, err := systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
+		_, token, err := systemopenapi.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
 		if err != nil {
 			return err
 		}
-		access, err := systemservice.AuthorizeManagedOpenAPI(ctx, systemservice.OpenAPIConfigRead, token, "")
+		access, err := systemopenapi.AuthorizeManagedOpenAPI(ctx, systemopenapi.OpenAPIConfigRead, token, "")
 		if err != nil {
 			return err
 		}
-		identity, err := ConfigCenter().ManagedClient(systemservice.WithOpenAPIAccess(ctx, access))
+		identity, err := ConfigCenter().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, access))
 		if err != nil {
 			return err
 		}
@@ -98,7 +98,7 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if result.Configurations["db.password"] != "s3cret-value" {
 			return errors.New("a managed token must receive the decrypted value of an encrypted item")
 		}
-		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemservice.OpenAPIConfigRead, Name: "Public test", Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
+		if _, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: systemopenapi.OpenAPIConfigRead, Name: "Public test", Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
 			return err
 		}
 		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
@@ -108,11 +108,11 @@ func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing
 		if err != nil {
 			return err
 		}
-		publicAccess, err := systemservice.AuthorizeManagedOpenAPI(ctx, systemservice.OpenAPIConfigRead, "", key.String())
+		publicAccess, err := systemopenapi.AuthorizeManagedOpenAPI(ctx, systemopenapi.OpenAPIConfigRead, "", key.String())
 		if err != nil {
 			return err
 		}
-		publicClient, err := ConfigCenter().ManagedClient(systemservice.WithOpenAPIAccess(ctx, publicAccess))
+		publicClient, err := ConfigCenter().ManagedClient(systemopenapi.WithOpenAPIAccess(ctx, publicAccess))
 		if err != nil {
 			return err
 		}

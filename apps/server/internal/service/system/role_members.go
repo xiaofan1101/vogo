@@ -12,6 +12,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -40,31 +41,31 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		// 加入、移出成员都会改变成员的有效角色集合，先取租户级授权锁，再读成员字段；
 		// 移出还可能移除管理员角色，写入后确认还有管理员。
-		var admins tenantAdminGuard
+		var admins systemguard.TenantAdminGuard
 		if add {
-			if err := lockTenantGrantTx(ctx, tx, tenantId); err != nil {
+			if err := systemguard.LockTenantGrantTx(ctx, tx, tenantId); err != nil {
 				return err
 			}
 		} else {
 			var guardErr error
-			if admins, guardErr = guardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
+			if admins, guardErr = systemguard.GuardTenantAdminsTx(ctx, tx, tenantId); guardErr != nil {
 				return guardErr
 			}
 		}
-		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, []int64{roleId}); err != nil {
+		if err := systemguard.EnsureTenantRoleIdsAssignable(ctx, tenantId, []int64{roleId}); err != nil {
 			return err
 		}
 		if add {
-			if err := ensureAddedRolesGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
+			if err := systemguard.EnsureAddedRolesGrantableTx(ctx, tx, tenantId, []int64{roleId}); err != nil {
 				return err
 			}
 		}
-		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
 		// 加入或移出角色都会改变成员的字段权限：成员原来的字段权限和操作人的字段上限在写入前读取，写入后比较。
-		fields, err := snapshotAccountFieldsTx(ctx, tx, tenantId, userIds)
+		fields, err := systemguard.SnapshotAccountFieldsTx(ctx, tx, tenantId, userIds)
 		if err != nil {
 			return err
 		}
@@ -79,14 +80,14 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 			}
 		}
 		if add {
-			if err := ensureGrantedAccountFieldsTx(ctx, tx, tenantId, fields, changed); err != nil {
+			if err := systemguard.EnsureGrantedAccountFieldsTx(ctx, tx, tenantId, fields, changed); err != nil {
 				return err
 			}
 		}
-		if err := admins.ensureRemainTx(ctx, tx); err != nil {
+		if err := admins.EnsureRemainTx(ctx, tx); err != nil {
 			return err
 		}
-		return ensureFieldLoosenWithinActorTx(ctx, tx, tenantId, fields)
+		return systemguard.EnsureFieldLoosenWithinActorTx(ctx, tx, tenantId, fields)
 	})
 	if err != nil {
 		return err
@@ -110,11 +111,11 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 	if err := systemaccess.CheckUserDataScopeAccess(ctx, userId); err != nil {
 		return false, err
 	}
-	state, err := loadUserProtectionState(ctx, c.tenantId, userId, true)
+	state, err := systemguard.LoadUserProtectionState(ctx, c.tenantId, userId, true)
 	if err != nil {
 		return false, err
 	}
-	current, err := loadUserRoleIds(ctx, c.tenantId, userId)
+	current, err := systemguard.LoadUserRoleIds(ctx, c.tenantId, userId)
 	if err != nil {
 		return false, err
 	}
@@ -125,23 +126,23 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 		return false, ensureRoleNoLongerEffectiveTx(ctx, tx, c.tenantId, userId, c.roleId)
 	}
 	// 与编辑账号一致：账号现有的权限不能超出操作人，否则先移出它的高权限角色再重置密码就能接管这个账号。
-	if err := ensureAccountWithinActorScopeTx(ctx, tx, c.tenantId, userId); err != nil {
+	if err := systemguard.EnsureAccountWithinActorScopeTx(ctx, tx, c.tenantId, userId); err != nil {
 		return false, err
 	}
 	next := slices.DeleteFunc(slices.Clone(current), func(id int64) bool { return id == c.roleId })
 	if c.add {
 		next = append(next, c.roleId)
-		if err := ensureDirectoryRolesTx(ctx, tx, c.tenantId, userId, []int64{c.roleId}); err != nil {
+		if err := systemguard.EnsureDirectoryRolesTx(ctx, tx, c.tenantId, userId, []int64{c.roleId}); err != nil {
 			return false, err
 		}
 	}
 	if err := c.validateSuperAdmin(ctx, userId, state, current, next); err != nil {
 		return false, err
 	}
-	if err := ensureBuiltinAdminRolesManageableTx(ctx, tx, c.tenantId, c.actor, append(slices.Clone(current), c.roleId)); err != nil {
+	if err := systemguard.EnsureBuiltinAdminRolesManageableTx(ctx, tx, c.tenantId, c.actor, append(slices.Clone(current), c.roleId)); err != nil {
 		return false, err
 	}
-	if err := ensureOwnAdminRoleKeptTx(ctx, tx, c.tenantId, userId, current, next); err != nil {
+	if err := systemguard.EnsureOwnAdminRoleKeptTx(ctx, tx, c.tenantId, userId, current, next); err != nil {
 		return false, err
 	}
 	if c.add {
@@ -174,16 +175,16 @@ func ensureRoleNoLongerEffectiveTx(ctx context.Context, tx gdb.TX, tenantId stri
 }
 
 // validateSuperAdmin 只有平台超级管理员能改动超级管理员的角色，且必须保留一个永久有效的超级管理员。
-func (c roleMemberChange) validateSuperAdmin(ctx context.Context, userId int64, state userProtectionState, current, next []int64) error {
+func (c roleMemberChange) validateSuperAdmin(ctx context.Context, userId int64, state systemguard.UserProtectionState, current, next []int64) error {
 	currentHasSuper := batchids.Contains(current, c.superRoleId)
 	nextHasSuper := batchids.Contains(next, c.superRoleId)
-	if err := ValidatePlatformSuperAdminMutationActor(ctx, c.tenantId, c.actor, c.superRoleId, currentHasSuper || nextHasSuper); err != nil {
+	if err := systemguard.ValidatePlatformSuperAdminMutationActor(ctx, c.tenantId, c.actor, c.superRoleId, currentHasSuper || nextHasSuper); err != nil {
 		return err
 	}
-	permanent := isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
-	others, err := countPermanentPlatformSuperAdmins(ctx, c.tenantId, c.superRoleId, userId)
+	permanent := systemguard.IsPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+	others, err := systemguard.CountPermanentPlatformSuperAdmins(ctx, c.tenantId, c.superRoleId, userId)
 	if err != nil {
 		return err
 	}
-	return validateLastPlatformSuperAdmin(currentHasSuper && permanent, nextHasSuper && permanent, others)
+	return systemguard.ValidateLastPlatformSuperAdmin(currentHasSuper && permanent, nextHasSuper && permanent, others)
 }

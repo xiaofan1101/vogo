@@ -16,7 +16,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/security/ratelimit"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // startOpenAPIGateServer 按 cmd.go 的顺序挂上全局限流和开放接口门禁，门禁的凭据校验见 authorizeManagedOpenAPI。
@@ -54,7 +54,7 @@ func TestForgedOpenAPICredentialsDoNotBlockValidCallersOnTheSameSource(t *testin
 	// Redis 不可用时限流退回本进程计数，语义与 Redis 计数相同；测试不依赖也不污染共享 Redis。
 	rateLimiter = ratelimit.NewLimiter(func() (ratelimit.Store, error) { return nil, errors.New("redis is not used in this test") })
 	newToken := func() string {
-		token, _, _, err := systemservice.NewManagedAPIToken(context.Background())
+		token, _, _, err := systemopenapi.NewManagedAPIToken(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}

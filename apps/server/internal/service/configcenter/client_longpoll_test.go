@@ -15,12 +15,12 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 func testClientIdentity(tenantID, key string, public bool) model.ConfigCenterClientIdentity {
 	return model.ConfigCenterClientIdentity{TenantId: tenantID, ManagedAccess: &model.OpenAPIAccess{
-		TenantId: tenantID, Key: key, Public: public, Code: systemservice.OpenAPIConfigSubscribe,
+		TenantId: tenantID, Key: key, Public: public, Code: systemopenapi.OpenAPIConfigSubscribe,
 	}}
 }
 
@@ -267,7 +267,7 @@ func TestClientPermissionRecheckIsSharedPerCredential(t *testing.T) {
 			group.Add(1)
 			go func() {
 				defer group.Done()
-				_, errs[index] = lease.recheckPermission(context.Background(), *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe)
+				_, errs[index] = lease.recheckPermission(context.Background(), *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe)
 			}()
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -285,7 +285,7 @@ func TestClientPermissionRecheckIsSharedPerCredential(t *testing.T) {
 	if got := refreshes.Load(); got != 1 {
 		t.Fatalf("%d concurrent rechecks of one credential ran %d refreshes, want 1", waiters, got)
 	}
-	if _, err := leases[0].recheckPermission(context.Background(), *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe); err != nil || refreshes.Load() != 1 {
+	if _, err := leases[0].recheckPermission(context.Background(), *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe); err != nil || refreshes.Load() != 1 {
 		t.Fatalf("a fresh result must be reused within the recheck interval, refreshes=%d err=%v", refreshes.Load(), err)
 	}
 
@@ -300,7 +300,7 @@ func TestClientPermissionRecheckIsSharedPerCredential(t *testing.T) {
 		t.Fatalf("expired result must be refreshed once, refreshes=%d", got)
 	}
 	failNext.Store(false)
-	if _, err := leases[0].recheckPermission(context.Background(), *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe); err != nil || refreshes.Load() != 3 {
+	if _, err := leases[0].recheckPermission(context.Background(), *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe); err != nil || refreshes.Load() != 3 {
 		t.Fatalf("a failed result must not be reused, refreshes=%d err=%v", refreshes.Load(), err)
 	}
 }
@@ -325,13 +325,13 @@ func TestClientPermissionRecheckWaiterHonoursOwnCancellation(t *testing.T) {
 	defer waiter.release()
 	ownerDone := make(chan error, 1)
 	go func() {
-		_, err := owner.recheckPermission(context.Background(), *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe)
+		_, err := owner.recheckPermission(context.Background(), *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe)
 		ownerDone <- err
 	}()
 	time.Sleep(20 * time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := waiter.recheckPermission(ctx, *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe); !errors.Is(err, context.Canceled) {
+	if _, err := waiter.recheckPermission(ctx, *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a disconnected waiter must stop waiting for the shared recheck, got %v", err)
 	}
 	close(gate)
@@ -643,11 +643,11 @@ func TestClientPermissionRecheckRecoversFromAPanickingRefresh(t *testing.T) {
 	defer lease.release()
 	func() {
 		defer func() { _ = recover() }()
-		_, _ = lease.recheckPermission(context.Background(), *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe)
+		_, _ = lease.recheckPermission(context.Background(), *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe)
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if _, err := lease.recheckPermission(ctx, *identity.ManagedAccess, systemservice.OpenAPIConfigSubscribe); err != nil {
+	if _, err := lease.recheckPermission(ctx, *identity.ManagedAccess, systemopenapi.OpenAPIConfigSubscribe); err != nil {
 		t.Fatalf("a recheck after a panicking refresh must query again, got %v", err)
 	}
 	if got := calls.Load(); got != 2 {

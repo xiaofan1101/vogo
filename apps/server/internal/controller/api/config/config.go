@@ -15,7 +15,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 )
 
 // 公开客户端接口的输入上限：长轮询订阅数决定每轮查询的参数规模，labels 会持久化到实例登记。
@@ -65,7 +65,7 @@ func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv
 		return nil, err
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
-		PermissionCode: systemservice.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
+		PermissionCode: systemopenapi.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
 		DataCenter: req.DataCenter, ClientIp: bizctx.ClientIP(ctx), Labels: labels,
 		ReleaseKey: req.ReleaseKey, IfNoneMatch: parseIfNoneMatch(r.GetHeader("If-None-Match")),
 	})

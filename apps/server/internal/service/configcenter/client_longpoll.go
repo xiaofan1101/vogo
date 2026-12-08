@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/security/clientip"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 )
 
@@ -435,7 +435,7 @@ func refreshClientSubscriptionAccess(ctx context.Context, access model.OpenAPIAc
 	var refreshed model.OpenAPIAccess
 	err := tenancy.Service().WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		refreshed, err = systemservice.RefreshManagedOpenAPIAccessTx(ctx, tx, access, code)
+		refreshed, err = systemopenapi.RefreshManagedOpenAPIAccessTx(ctx, tx, access, code)
 		return err
 	})
 	return refreshed, err

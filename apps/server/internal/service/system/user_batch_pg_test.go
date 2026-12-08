@@ -121,7 +121,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 // 批量改部门与删除、停用、重置密码一样先锁平台超级管理员角色再改账号，锁顺序一致才不会互相死锁。
 func TestBatchDeptChangeLocksTheSuperAdminRoleFirst(t *testing.T) {
 	body := sourcecheck.MethodBody(t, sourcecheck.Read(t, "user.go"), "SetDept")
-	lock, change := strings.Index(body, "lockPlatformSuperAdminRole("), strings.Index(body, "setUserDeptTx(")
+	lock, change := strings.Index(body, "LockPlatformSuperAdminRole("), strings.Index(body, "setUserDeptTx(")
 	if lock < 0 || change < 0 || lock > change {
 		t.Fatal("SetDept must lock the platform super administrator role before touching accounts")
 	}

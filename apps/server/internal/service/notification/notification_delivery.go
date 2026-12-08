@@ -26,7 +26,7 @@ import (
 	notificationchannel "vogo/internal/service/notification/channel"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	phonevalidation "vogo/internal/validation/phone"
 	"vogo/utility"
@@ -330,7 +330,7 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 	})
 }
 func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row entity.NotificationDelivery) error {
-	if err := systemservice.ActiveManagedAPITenantTx(ctx, tx, row.TenantId); err != nil {
+	if err := systemopenapi.ActiveManagedAPITenantTx(ctx, tx, row.TenantId); err != nil {
 		if gerror.Code(err).Code() == consts.CodeNoPermission {
 			return inputerror.Invalid("notification.tenant_unavailable")
 		}

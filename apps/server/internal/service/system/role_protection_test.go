@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/consts"
 	systemaccess "vogo/internal/service/system/access"
+	systemguard "vogo/internal/service/system/guard"
 )
 
 func TestValidateRoleIdentityProtection(t *testing.T) {
@@ -54,8 +55,8 @@ func TestBuiltInRoleProtectionIsAppliedAcrossManagementLifecycle(t *testing.T) {
 		}
 	}
 	for _, snippet := range []string{
-		"lockPlatformSuperAdminRole(",
-		"validateLastPlatformSuperAdmin(",
+		"LockPlatformSuperAdminRole(",
+		"ValidateLastPlatformSuperAdmin(",
 	} {
 		if !strings.Contains(userSource, snippet) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
@@ -69,10 +70,10 @@ func TestBuiltInRoleProtectionIsAppliedAcrossManagementLifecycle(t *testing.T) {
 
 func TestValidateLastPlatformSuperAdminSurvival(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.AssertNE(validateLastPlatformSuperAdmin(true, false, 0), nil)
-		t.AssertNil(validateLastPlatformSuperAdmin(true, false, 1))
-		t.AssertNil(validateLastPlatformSuperAdmin(true, true, 0))
-		t.AssertNil(validateLastPlatformSuperAdmin(false, false, 0))
+		t.AssertNE(systemguard.ValidateLastPlatformSuperAdmin(true, false, 0), nil)
+		t.AssertNil(systemguard.ValidateLastPlatformSuperAdmin(true, false, 1))
+		t.AssertNil(systemguard.ValidateLastPlatformSuperAdmin(true, true, 0))
+		t.AssertNil(systemguard.ValidateLastPlatformSuperAdmin(false, false, 0))
 	})
 }
 
@@ -82,14 +83,14 @@ func TestPlatformSuperAdminPermanentAccountDefinition(t *testing.T) {
 		past := gtime.New(now.Add(-time.Hour))
 		future := gtime.New(now.Add(time.Hour))
 
-		t.Assert(isPermanentPlatformSuperAdminAccount(consts.StatusEnabled, nil, nil), true)
-		t.Assert(isPermanentPlatformSuperAdminAccount(consts.StatusDisabled, nil, nil), false)
-		t.Assert(isPermanentPlatformSuperAdminAccount(consts.StatusEnabled, past, nil), false)
-		t.Assert(isPermanentPlatformSuperAdminAccount(consts.StatusEnabled, nil, future), false)
+		t.Assert(systemguard.IsPermanentPlatformSuperAdminAccount(consts.StatusEnabled, nil, nil), true)
+		t.Assert(systemguard.IsPermanentPlatformSuperAdminAccount(consts.StatusDisabled, nil, nil), false)
+		t.Assert(systemguard.IsPermanentPlatformSuperAdminAccount(consts.StatusEnabled, past, nil), false)
+		t.Assert(systemguard.IsPermanentPlatformSuperAdminAccount(consts.StatusEnabled, nil, future), false)
 		t.AssertNE(
-			validateLastPlatformSuperAdmin(
+			systemguard.ValidateLastPlatformSuperAdmin(
 				true,
-				isPermanentPlatformSuperAdminAccount(consts.StatusEnabled, nil, future),
+				systemguard.IsPermanentPlatformSuperAdminAccount(consts.StatusEnabled, nil, future),
 				0,
 			),
 			nil,
@@ -123,20 +124,20 @@ func TestRoleValidityGainsAreTreatedAsGrants(t *testing.T) {
 		future := gtime.New(time.Now().Add(time.Minute))
 		later := gtime.New(time.Now().Add(time.Hour))
 
-		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, nil), true)
-		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, future, nil), true)
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, past, consts.StatusEnabled, future, nil), true)
-		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, future, nil, consts.StatusEnabled, future, nil), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, nil), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, future, nil), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, nil, past, consts.StatusEnabled, future, nil), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusDisabled, future, nil, consts.StatusEnabled, future, nil), true)
 		// 提前生效、推后或清空失效时间都会多出生效的时间。
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, future, nil, consts.StatusEnabled, nil, nil), true)
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, later), true)
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, nil), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, future, nil, consts.StatusEnabled, nil, nil), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, later), true)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, nil), true)
 		// 只缩短或保持不变不是重新授出。
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), false)
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, nil, later, consts.StatusEnabled, nil, future), false)
-		t.Assert(roleGainsEffectiveTime(consts.StatusEnabled, past, nil, consts.StatusEnabled, nil, nil), false)
-		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, nil), false)
-		t.Assert(roleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, past), false)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), false)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, nil, later, consts.StatusEnabled, nil, future), false)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusEnabled, past, nil, consts.StatusEnabled, nil, nil), false)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, nil), false)
+		t.Assert(systemguard.RoleGainsEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusEnabled, nil, past), false)
 	})
 }
 
@@ -147,17 +148,17 @@ func TestRoleValidityLossesAreTreatedAsDisabling(t *testing.T) {
 		future := gtime.New(time.Now().Add(time.Minute))
 		later := gtime.New(time.Now().Add(time.Hour))
 
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusDisabled, nil, nil), true)
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, nil, later), true)
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, later, consts.StatusEnabled, nil, future), true)
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, future, nil, consts.StatusEnabled, later, nil), true)
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), true)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusDisabled, nil, nil), true)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, nil, later), true)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, later, consts.StatusEnabled, nil, future), true)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, future, nil, consts.StatusEnabled, later, nil), true)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, future, nil), true)
 		// 延长、提前生效或本来就不会再生效的角色不算失效。
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, later), false)
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, later, nil, consts.StatusEnabled, future, nil), false)
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, past, consts.StatusEnabled, nil, past), false)
-		t.Assert(roleLosesEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, later), false)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, future, consts.StatusEnabled, nil, later), false)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, later, nil, consts.StatusEnabled, future, nil), false)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, past, consts.StatusEnabled, nil, past), false)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusDisabled, nil, nil, consts.StatusDisabled, nil, later), false)
 		// 生效时间改到过去不影响以后的生效时间。
-		t.Assert(roleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, past, nil), false)
+		t.Assert(systemguard.RoleLosesEffectiveTime(consts.StatusEnabled, nil, nil, consts.StatusEnabled, past, nil), false)
 	})
 }

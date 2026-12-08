@@ -26,6 +26,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -52,18 +53,18 @@ func TestRoleWorkspaceRejectsRetiredFieldGrantsPostgres(t *testing.T) {
 
 func TestRoleWorkspaceAtomicSaveAndStaleVersionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: OpenAPIConfigRead}).Fields("id").Value()
+		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIConfigRead}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if _, err := OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: OpenAPIConfigRead, Name: "Workspace test", AuthMode: "token", Status: 1}); err != nil {
+		if _, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemopenapi.OpenAPIConfigRead, Name: "Workspace test", AuthMode: "token", Status: 1}); err != nil {
 			return err
 		}
 		workspace, err := Role().PermissionWorkspace(ctx, f.Role)
 		if err != nil {
 			return err
 		}
-		input := &model.RoleEditInput{Id: f.Role, Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
+		input := &model.RoleEditInput{Id: f.Role, Name: "权限回归", Code: workspace.Snapshot.Role.Code, Status: 1, DataScope: systemaccess.DataScopeSelf, MenuIds: []int64{}, DeptIds: []int64{}, FieldPermissions: []string{"system:user.realName:readonly"}, APIPermissions: []string{systemopenapi.OpenAPIConfigRead}, Version: workspace.Snapshot.Version, CatalogVersion: workspace.CatalogVersion}
 		if err := Role().Edit(ctx, input); err != nil {
 			return err
 		}

@@ -16,6 +16,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -49,11 +50,11 @@ func (s *sUser) ResetMfa(ctx context.Context, id int64) error {
 		if err := systemaccess.CheckUserDataScopeAccessTx(ctx, tx, id); err != nil {
 			return err
 		}
-		superRoleId, err := LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
+		superRoleId, err := systemguard.LockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
 		if err != nil {
 			return err
 		}
-		if _, err = ensureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id); err != nil {
+		if _, err = systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, actorId, superRoleId, id); err != nil {
 			return err
 		}
 		reset, err = ResetUserMfaTx(ctx, tx, tenantId, id)

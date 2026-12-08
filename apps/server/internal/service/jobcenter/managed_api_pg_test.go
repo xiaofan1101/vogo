@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -45,7 +45,7 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 		}{
 			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
 			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
-			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: code, Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}},
+			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: code, Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}},
 			{dao.AgentRuntimeEnvironment.Table(), do.AgentRuntimeEnvironment{Id: environment, TenantId: consts.DefaultTenantId, Code: code, Name: code, Status: "enabled"}},
 			{dao.AgentConfiguration.Table(), do.AgentConfiguration{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 1, Status: "enabled"}},
 			{dao.JobDefinition.Table(), do.JobDefinition{Id: job, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, Code: code, Name: code, HandlerType: "http", HandlerParams: gjson.New(params), ScheduleType: "none", RouteStrategy: "inherit", BlockStrategy: "inherit", ShardCount: 1, MaxConcurrency: 1, Status: "enabled", ApiTriggerEnabled: true}},
@@ -54,22 +54,22 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 				return err
 			}
 		}
-		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger}).Fields("id").Value()
+		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIJobTrigger}).Fields("id").Value()
 		if err != nil {
 			return err
 		}
-		if _, err := systemservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemservice.OpenAPIJobTrigger, Name: "Job trigger", AuthMode: "token", Status: 1}); err != nil {
+		if _, err := systemopenapi.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: systemopenapi.OpenAPIJobTrigger, Name: "Job trigger", AuthMode: "token", Status: 1}); err != nil {
 			return err
 		}
-		tokenID, token, err := systemservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: code, RoleId: role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: job}})
+		tokenID, token, err := systemopenapi.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: code, RoleId: role, Status: 1, OpenAPIScope: model.OpenAPIScope{JobId: job}})
 		if err != nil {
 			return err
 		}
-		access, err := systemservice.AuthorizeManagedOpenAPI(ctx, systemservice.OpenAPIJobTrigger, token, "")
+		access, err := systemopenapi.AuthorizeManagedOpenAPI(ctx, systemopenapi.OpenAPIJobTrigger, token, "")
 		if err != nil {
 			return err
 		}
-		identity, err := JobCenter().ManagedTrigger(systemservice.WithOpenAPIAccess(ctx, access))
+		identity, err := JobCenter().ManagedTrigger(systemopenapi.WithOpenAPIAccess(ctx, access))
 		if err != nil {
 			return err
 		}
@@ -86,7 +86,7 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 		if first.ExecutionId == 0 || first.ExecutionId != second.ExecutionId {
 			return errors.New("managed trigger lost business idempotency")
 		}
-		if _, err := systemservice.OpenAPIManagement().RotateToken(ctx, tokenID); err != nil {
+		if _, err := systemopenapi.OpenAPIManagement().RotateToken(ctx, tokenID); err != nil {
 			return err
 		}
 		if _, err := JobCenter().TriggerAPI(ctx, identity, "after-rotation", nil); err == nil {

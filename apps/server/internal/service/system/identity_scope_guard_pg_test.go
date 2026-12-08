@@ -19,6 +19,8 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
+	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -52,7 +54,7 @@ func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 				return fmt.Errorf("attempt %d must fail as a credential error, got %v", attempt, err)
 			}
 		}
-		failures, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: consts.DefaultTenantId, Username: username, Ip: ip, Status: 2, Msg: identityLoginFailureKey}).Count()
+		failures, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where(do.SysLoginLog{TenantId: consts.DefaultTenantId, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey}).Count()
 		if err != nil {
 			return err
 		}
@@ -77,7 +79,7 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:identity-source:manage", "system:identity-source:mapping"}); err != nil {
 			return err
 		}
-		if err := ensureRolesGrantableTx(ctx, tx, tenant, []int64{narrow}); err != nil {
+		if err := systemguard.EnsureRolesGrantableTx(ctx, tx, tenant, []int64{narrow}); err != nil {
 			return fmt.Errorf("the role itself must be within the operator's grant ceiling: %v", err)
 		}
 		sourceID := utility.GenID()
@@ -271,7 +273,7 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, username, ""); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 			return fmt.Errorf("the sixth attempt must be rejected by the failure lock, got %v", err)
 		}
-		if failures, err := countLogs(username, identityLoginFailureKey); err != nil || failures != 5 {
+		if failures, err := countLogs(username, systemauditlog.IdentityLoginFailureKey); err != nil || failures != 5 {
 			return fmt.Errorf("attempts rejected by the lock must not extend it, want 5 counted failures, got %d (%v)", failures, err)
 		}
 
@@ -279,7 +281,7 @@ func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T)
 		if _, err := IdentitySource().PasswordLogin(ctx, sourceID, unreachable, "Correct-9274!"); err == nil || !strings.Contains(err.Error(), "暂时不可用") {
 			return fmt.Errorf("an unreachable directory must be reported as unavailable, got %v", err)
 		}
-		if failures, err := countLogs(unreachable, identityLoginFailureKey); err != nil || failures != 0 {
+		if failures, err := countLogs(unreachable, systemauditlog.IdentityLoginFailureKey); err != nil || failures != 0 {
 			return fmt.Errorf("directory outages must not count toward the failure lock, got %d (%v)", failures, err)
 		}
 		if outages, err := countLogs(unreachable, identityUnavailableKey); err != nil || outages != 1 {

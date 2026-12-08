@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	systemservice "vogo/internal/service/system"
+	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/utility"
 )
 
@@ -28,7 +28,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 	err := s.withTenant(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		role, job, env, registration, token := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
 		key := fmt.Sprintf("api-test-%d", token)
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Trigger regression", Code: fmt.Sprintf("trigger-%d", role), Status: 1, ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Insert(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Trigger regression", Code: fmt.Sprintf("trigger-%d", role), Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.JobDefinition.Ctx(ctx).TX(tx).Data(do.JobDefinition{Id: job, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, Code: fmt.Sprintf("trigger-%d", job), Name: "Trigger regression", HandlerType: "http", Status: "enabled", ApiTriggerEnabled: true}).Insert(); err != nil {
@@ -39,15 +39,15 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 			data  any
 		}{
 			{dao.AgentRuntimeEnvironment.Table(), do.AgentRuntimeEnvironment{Id: env, TenantId: consts.DefaultTenantId, Code: key, Name: "API test", Status: "enabled"}},
-			{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: consts.DefaultTenantId, Code: systemservice.OpenAPIJobTrigger, Name: "Trigger", Status: 1, AuthMode: "token", PublicKey: key}},
+			{dao.OpenApiRegistration.Table(), do.OpenApiRegistration{Id: registration, TenantId: consts.DefaultTenantId, Code: systemopenapi.OpenAPIJobTrigger, Name: "Trigger", Status: 1, AuthMode: "token", PublicKey: key}},
 			{dao.OpenApiToken.Table(), do.OpenApiToken{Id: token, TenantId: consts.DefaultTenantId, TokenKey: key, Name: "test", SecretHash: "unusable-test-hash", RoleId: role, Status: 1, JobId: job}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
 				return err
 			}
 		}
-		access := model.OpenAPIAccess{TenantId: consts.DefaultTenantId, TokenId: token, Key: key, Code: systemservice.OpenAPIJobTrigger}
-		if _, err := systemservice.RefreshManagedOpenAPIAccessTx(ctx, tx, access, systemservice.OpenAPIJobTrigger); err != nil {
+		access := model.OpenAPIAccess{TenantId: consts.DefaultTenantId, TokenId: token, Key: key, Code: systemopenapi.OpenAPIJobTrigger}
+		if _, err := systemopenapi.RefreshManagedOpenAPIAccessTx(ctx, tx, access, systemopenapi.OpenAPIJobTrigger); err != nil {
 			return err
 		}
 		identity := jobmodel.TriggerIdentity{TenantId: consts.DefaultTenantId, JobId: job, Status: "enabled", ManagedAccess: &access}
@@ -57,7 +57,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 		if _, err := s.TriggerAPI(ctx, identity, "permission-regression", nil); err == nil {
 			return errors.New("cached identity can trigger after revoke")
 		}
-		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id", role).Data(do.AdminRole{ApiPermissions: gjson.New([]string{systemservice.OpenAPIJobTrigger})}).Update(); err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where("id", role).Data(do.AdminRole{ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Update(); err != nil {
 			return err
 		}
 		if _, err := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: consts.DefaultTenantId, Id: token}).Data(do.OpenApiToken{TokenKey: "rotated-test-token"}).Update(); err != nil {

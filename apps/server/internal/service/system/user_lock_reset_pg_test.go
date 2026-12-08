@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
@@ -62,7 +63,7 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 		}
 		failedAt := gtime.Now().Add(-10 * time.Minute)
 		for range attempts {
-			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: loginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -77,7 +78,7 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 		if err := User().Unlock(ctx, f.User); err != nil {
 			return err
 		}
-		if _, err := Auth().Login(login, model.LoginInput{TenantID: tenant, Username: f.Username, Password: "Wrong-Guess-9274!"}); !hasLoginFailureKey(err, loginCredentialFailureKey) {
+		if _, err := Auth().Login(login, model.LoginInput{TenantID: tenant, Username: f.Username, Password: "Wrong-Guess-9274!"}); !hasLoginFailureKey(err, systemauditlog.LoginCredentialFailureKey) {
 			return fmt.Errorf("unlocking must restart the failure count, got %v", err)
 		}
 		return nil

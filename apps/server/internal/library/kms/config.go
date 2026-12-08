@@ -3,6 +3,8 @@ package kms
 
 import (
 	"fmt"
+	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -65,11 +67,135 @@ func ValidatePlatformConfig(config Config) error {
 	}
 }
 
-// AWSRegionFromARN 从 AWS KMS 密钥 ARN（arn:aws:kms:<region>:<account>:key/<id>）取出区域；不是 ARN 返回空。
-func AWSRegionFromARN(keyID string) string {
-	parts := strings.Split(keyID, ":")
-	if len(parts) < 6 || parts[0] != "arn" || parts[2] != "kms" {
-		return ""
+func ValidateTenantConfig(config Config) error {
+	provider := strings.ToLower(strings.TrimSpace(config.Provider))
+	method := strings.ToLower(strings.TrimSpace(config.AuthMethod))
+	if method == "" {
+		method = "default"
 	}
-	return parts[3]
+	config.Provider = provider
+	config.AuthMethod = method
+	if config.Auth == nil {
+		config.Auth = map[string]string{}
+	}
+	if strings.TrimSpace(config.Endpoint) != "" {
+		return fmt.Errorf("tenant KMS custom endpoint is not allowed")
+	}
+	switch provider {
+	case "aws":
+		if err := validateKMSRegion("AWS KMS", config.Region); err != nil {
+			return err
+		}
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"static": {Required: []string{"accessKeyId", "secretAccessKey"}, Optional: []string{"sessionToken"}},
+		})
+	case "gcp":
+		if strings.TrimSpace(config.KeyID) == "" {
+			return fmt.Errorf("Google Cloud KMS keyId is required")
+		}
+		if err := validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"credentials_json": {Required: []string{"credentialsJson"}},
+		}); err != nil {
+			return err
+		}
+		return validateGCPServiceAccountCredentials(config.Auth["credentialsJson"])
+	case "azure":
+		if err := validateAzureVaultURL(config.VaultURL); err != nil {
+			return err
+		}
+		if strings.TrimSpace(config.KeyID) == "" {
+			return fmt.Errorf("Azure Key Vault keyId is required")
+		}
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"client_secret": {
+				Required: []string{"tenantId", "clientId", "clientSecret"},
+			},
+			"client_certificate": {
+				Required: []string{"tenantId", "clientId", "certificatePem"}, Optional: []string{"certificatePassword"},
+			},
+		})
+	case "alibaba":
+		if err := validateKMSRegion("Alibaba Cloud KMS", config.Region); err != nil {
+			return err
+		}
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"access_key": {Required: []string{"accessKeyId", "accessKeySecret"}},
+			"sts":        {Required: []string{"accessKeyId", "accessKeySecret", "securityToken"}},
+			"ram_role_arn": {
+				Required: []string{"accessKeyId", "accessKeySecret", "roleArn"},
+				Optional: []string{"roleSessionName", "externalId", "durationSeconds"},
+			},
+		})
+	case "tencent":
+		if err := validateKMSRegion("Tencent Cloud KMS", config.Region); err != nil {
+			return err
+		}
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"static": {Required: []string{"secretId", "secretKey"}, Optional: []string{"token"}},
+			"role_arn": {
+				Required: []string{"secretId", "secretKey", "roleArn"},
+				Optional: []string{"roleSessionName", "durationSeconds"},
+			},
+		})
+	case "huawei":
+		if err := validateKMSRegion("Huawei Cloud KMS", config.Region); err != nil {
+			return err
+		}
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"static": {
+				Required: []string{"accessKey", "secretKey"}, Optional: []string{"securityToken", "projectId"},
+			},
+		})
+	default:
+		return fmt.Errorf("unsupported KMS provider %q", config.Provider)
+	}
+}
+
+// kmsRegionPattern 是云厂商 region 标识的格式：小写字母开头的 2 到 5 段、以连字符分隔，例如 cn-north-4、
+// us-gov-west-1、cn-north-2-gov-1。部分 SDK 把 region 拼进请求域名，不能让它带上点号、斜杠或其他字符改写请求地址。
+var kmsRegionPattern = regexp.MustCompile(`^[a-z]{2,}(-[a-z0-9]+){1,4}$`)
+
+func validateKMSRegion(label, region string) error {
+	if region == "" {
+		return fmt.Errorf("%s region is required", label)
+	}
+	if !kmsRegionPattern.MatchString(region) {
+		return fmt.Errorf("%s region must be a region identifier such as cn-north-4", label)
+	}
+	return nil
+}
+
+type kmsAuthFieldPolicy struct {
+	Required []string
+	Optional []string
+}
+
+func validateExplicitAuthFields(provider, method string, auth map[string]string, methods map[string]kmsAuthFieldPolicy) error {
+	policy, ok := methods[method]
+	if !ok {
+		return fmt.Errorf("tenant %s KMS authentication method %q is not allowed", provider, method)
+	}
+	allowed := make(map[string]struct{}, len(policy.Required)+len(policy.Optional))
+	for _, field := range append(append([]string(nil), policy.Required...), policy.Optional...) {
+		allowed[field] = struct{}{}
+	}
+	for field := range auth {
+		if _, exists := allowed[field]; !exists {
+			return fmt.Errorf("tenant %s KMS authentication field %q is not allowed", provider, field)
+		}
+	}
+	for _, field := range policy.Required {
+		if strings.TrimSpace(auth[field]) == "" {
+			return fmt.Errorf("%s KMS authentication field %s is required", provider, field)
+		}
+	}
+	return nil
+}
+
+func validateHTTPSURL(value, name string) error {
+	parsed, err := url.Parse(strings.TrimSpace(value))
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+		return fmt.Errorf("%s must be an absolute HTTPS URL", name)
+	}
+	return nil
 }

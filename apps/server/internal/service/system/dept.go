@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
@@ -29,6 +30,13 @@ var deptService = &sDept{}
 
 func Dept() *sDept {
 	return deptService
+}
+
+// 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
+func init() {
+	fieldpolicy.RegisterRecordAccess("system:dept", fieldpolicy.Int64RecordAccess(func(ctx context.Context, _ gdb.TX, id int64) error {
+		return checkDeptDataScopeAccess(ctx, id)
+	}))
 }
 
 // List 获取部门树

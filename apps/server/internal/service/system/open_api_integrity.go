@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/gogf/gf/v2/database/gdb"
 )
@@ -24,4 +25,15 @@ func scanManagedAPILocatorsTx(ctx context.Context, tx gdb.TX, tenant string) ([]
 		}
 	}
 	return found, nil
+}
+
+const (
+	orphanScanRowLimit = 1001
+)
+
+func formatOrphanCount(count int64) string {
+	if count >= orphanScanRowLimit {
+		return strconv.Itoa(orphanScanRowLimit-1) + "+"
+	}
+	return strconv.FormatInt(count, 10)
 }

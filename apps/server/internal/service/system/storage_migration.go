@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -244,14 +243,6 @@ func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrati
 		})
 	}
 	return items, nil
-}
-
-// storageMigrationTextParams 返回进度说明参数列的 JSON 文本，没有参数时为空。
-func storageMigrationTextParams(params *gjson.Json) string {
-	if params == nil {
-		return ""
-	}
-	return params.MustToJsonString()
 }
 
 // StopMigration 停止进行中的迁移；已迁移的文件保持在目标存储，未迁移的仍在源存储。

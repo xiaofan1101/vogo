@@ -270,19 +270,6 @@ func (s *sIdentitySource) List(ctx context.Context, q model.IdentityQuery) ([]mo
 	})
 	return items, total, err
 }
-func identityPage(q model.IdentityQuery) (int, int) {
-	page, size := q.Page, q.PageSize
-	if page < 1 {
-		page = 1
-	}
-	if size < 1 {
-		size = 20
-	}
-	if size > 100 {
-		size = 100
-	}
-	return page, size
-}
 
 // identitySourceItem 组装身份源列表、详情的一项。最近错误（last_error）存的是编码，按查看人的语言渲染。
 func identitySourceItem(ctx context.Context, r entity.AdminIdentitySource) model.IdentitySourceItem {
@@ -613,80 +600,5 @@ func identityTestAuthenticate(ctx context.Context, source entity.AdminIdentitySo
 	if errors.As(err, &unavailable) {
 		return unavailable.cause
 	}
-	return err
-}
-
-// ValidateAdminIdentityTx is also called by refresh, AccountGuard and long-running exports.
-// A local account remains independent from enterprise directory availability.
-func ValidateAdminIdentityTx(ctx context.Context, tx gdb.TX, tenant string, userID, sourceID int64) error {
-	if sourceID == 0 {
-		return nil
-	}
-	count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).As("ei").InnerJoin("admin_identity_source es", "es.id=ei.source_id AND es.tenant_id=ei.tenant_id").
-		Where("ei.tenant_id", tenant).Where("ei.user_id", userID).Where("ei.source_id", sourceID).Where("ei.status", "active").Where("es.status", 1).Where("ei.source_version=es.version AND ei.valid_until>NOW()").Count()
-	if err != nil {
-		return err
-	}
-	if count != 1 {
-		return AuthSessionExpiredError()
-	}
-	return nil
-}
-
-// Directory credentials are managed at their source; ordinary password endpoints cannot create a fallback.
-func ensureLocalCredentialTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
-	var row entity.AdminUser
-	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: id}).Fields("id,identity_source_id,local_login_enabled").LockUpdate().Scan(&row); err != nil {
-		return err
-	}
-	if row.Id == 0 || row.IdentitySourceId != 0 || !row.LocalLoginEnabled {
-		return inputerror.Invalid("identity.password_managed_by_source")
-	}
-	return nil
-}
-
-// Directory-owned profile fields cannot be overwritten through ordinary user/profile endpoints.
-func ensureDirectoryProfileTx(ctx context.Context, tx gdb.TX, tenant string, userID int64, name, email, phone string, dept *int64) error {
-	var row entity.AdminUser
-	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,identity_source_id,real_name,email,phone,dept_id").LockUpdate().Scan(&row); err != nil {
-		return err
-	}
-	if row.IdentitySourceId != 0 && (row.RealName != name || row.Email != email || row.Phone != phone || dept != nil && row.DeptId != *dept) {
-		return inputerror.Invalid("identity.profile_managed_by_source")
-	}
-	return nil
-}
-
-// Built-in administrators must remain local even when roles are assigned after binding.
-func ensureDirectoryRolesTx(ctx context.Context, tx gdb.TX, tenant string, userID int64, roleIDs []int64) error {
-	if len(roleIDs) == 0 {
-		return nil
-	}
-	var row entity.AdminUser
-	if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("identity_source_id").LockUpdate().Scan(&row); err != nil {
-		return err
-	}
-	if row.IdentitySourceId == 0 {
-		return nil
-	}
-	count, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: tenant}).WhereIn("id", roleIDs).Where("is_builtin", true).Count()
-	if err != nil {
-		return err
-	}
-	if count > 0 {
-		return inputerror.Invalid("identity.enterprise_admin_role_forbidden")
-	}
-	return nil
-}
-
-func RevokeUserIdentitiesTx(ctx context.Context, tx gdb.TX, tenant string, id int64, purge bool) error {
-	if _, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Where(do.AdminIdentityRoleGrant{TenantId: tenant, UserId: id}).Delete(); err != nil {
-		return err
-	}
-	values := do.AdminExternalIdentity{Status: "revoked", Reason: "identity.reason_local_account_deleted", ValidUntil: gtime.Now()}
-	if purge {
-		values.UserId = gdb.Raw("NULL")
-	}
-	_, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, UserId: id}).Data(values).Update()
 	return err
 }

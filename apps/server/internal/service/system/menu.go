@@ -20,7 +20,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/relations"
-	"vogo/internal/security/identityaccess"
 	"vogo/internal/service/audituser"
 	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
@@ -322,7 +321,6 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 const (
 	menuTypeDirectory = 1
 	menuTypeMenu      = 2
-	menuTypeButton    = 3
 )
 
 // validateMenuEditInput 校验接口层无法表达的组合规则。
@@ -700,38 +698,6 @@ func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
 	})
 }
 
-// GetAccessCodes 获取用户权限码（按钮权限）
-func GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
-	tenantId := bizctx.TenantID(ctx)
-
-	// 获取用户角色ID
-	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
-	if err != nil {
-		return nil, err
-	}
-	if len(roleIds) == 0 {
-		return []string{}, nil
-	}
-
-	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
-	if err != nil {
-		return nil, err
-	}
-	menus := effectiveRoleMenuModel(dao.AdminMenu.Ctx(ctx), tenantId, roleIds)
-	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
-		menus = effectiveMenuModel(dao.AdminMenu.Ctx(ctx), tenantId)
-	}
-	codeVals, err := effectiveButtonCodesModel(menus).Array()
-	if err != nil {
-		return nil, err
-	}
-	codes := make([]string, 0, len(codeVals))
-	for _, v := range codeVals {
-		codes = append(codes, v.String())
-	}
-	return codes, nil
-}
-
 // normalizeMenuEditInput 去掉标识类字段两端的空格；路由名称、地址和权限标识带空格会对不上。
 func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
 	normalized := *input
@@ -743,104 +709,6 @@ func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
 	normalized.AuthCode = strings.TrimSpace(input.AuthCode)
 	normalized.Redirect = strings.TrimSpace(input.Redirect)
 	return &normalized
-}
-
-// HasAnyAccessCode 判断用户是否真正拥有任一权限码（见 menu_effective.go）。
-func HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string) (bool, error) {
-	if len(requiredCodes) == 0 {
-		return true, nil
-	}
-
-	tenantId := bizctx.TenantID(ctx)
-	allowed := false
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		var err error
-		allowed, err = userHasAnyAccessCodeTx(ctx, tx, tenantId, userId, requiredCodes)
-		return err
-	})
-	return allowed, err
-}
-
-// RequireAccessCode 要求当前操作人持有 code，否则返回提示编码为 key 的无权限错误。保存接口能顺带改变发布、启停状态时，
-// 用它补上状态接口单独要求的权限码，不能让只有新增或编辑权限的账号借保存绕过。
-func RequireAccessCode(ctx context.Context, code, key string) error {
-	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return inputerror.New(consts.CodeNoPermission, key)
-	}
-	return nil
-}
-
-func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
-	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx), tenantId, userId)
-}
-
-func RoleIdsForUserTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) ([]int64, error) {
-	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, userId)
-}
-
-func roleIdsForUserModel(roleModel *gdb.Model, tenantId string, userId int64) ([]int64, error) {
-	roleVals, err := roleModel.
-		As("r").
-		Unscoped().InnerJoin(identityaccess.Roles+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
-		Fields("r.id").
-		Where("ur.user_id", userId).
-		Where("ur.tenant_id", tenantId).
-		Where("r.tenant_id", tenantId).
-		Where("r.status", 1).
-		Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
-		Where("(r.valid_until IS NULL OR r.valid_until >= NOW())").
-		Array()
-	if err != nil {
-		return nil, err
-	}
-	roleIds := make([]int64, 0, len(roleVals))
-	for _, v := range roleVals {
-		roleIds = append(roleIds, v.Int64())
-	}
-	return roleIds, nil
-}
-
-func roleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]string, error) {
-	return roleCodesForIdsModel(dao.AdminRole.Ctx(ctx), tenantId, roleIds)
-}
-
-func roleCodesForIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) ([]string, error) {
-	return roleCodesForIdsModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, roleIds)
-}
-
-func roleCodesForIdsModel(roleModel *gdb.Model, tenantId string, roleIds []int64) ([]string, error) {
-	if len(roleIds) == 0 {
-		return []string{}, nil
-	}
-	vals, err := roleModel.
-		Fields("code").
-		Where(do.AdminRole{TenantId: tenantId, Status: 1}).
-		WhereIn("id", roleIds).
-		Array()
-	if err != nil {
-		return nil, err
-	}
-	codes := make([]string, 0, len(vals))
-	for _, v := range vals {
-		codes = append(codes, v.String())
-	}
-	return codes, nil
-}
-
-func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
-	if tenantId != consts.DefaultTenantId {
-		return false
-	}
-	for _, code := range roleCodes {
-		if code == consts.RoleCodePlatformSuperAdmin {
-			return true
-		}
-	}
-	return false
 }
 
 // buildMenuTree 构建前端路由菜单树，顶级菜单作为根。

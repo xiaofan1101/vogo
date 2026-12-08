@@ -129,6 +129,13 @@ func Attachment() *sAttachment {
 	return attachmentService
 }
 
+// 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
+func init() {
+	fieldpolicy.RegisterRecordAccess("system:attachment", fieldpolicy.Int64RecordAccess(func(ctx context.Context, tx gdb.TX, id int64) error {
+		return Attachment().authorizeAttachmentTx(ctx, tx, bizctx.TenantID(ctx), id)
+	}))
+}
+
 type attachmentDeleteQueueItem struct {
 	Id           int64  `json:"id"`
 	AttachmentId int64  `json:"attachment_id"`

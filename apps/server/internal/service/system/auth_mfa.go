@@ -35,9 +35,6 @@ const (
 	loginMfaTicketBytes     = 32
 	loginMfaTicketKeyPrefix = "vogo:admin:mfa:ticket:"
 
-	// 登录日志里的说明。二次验证码错误计入登录失败锁定（见 credentialFailureKeys）。
-	loginMfaPendingKey  = "auth.login_mfa_pending"
-	loginMfaFailureKey  = "auth.login_mfa_code_wrong"
 	loginMfaRecoveryKey = "auth.login_succeeded_recovery_code"
 )
 

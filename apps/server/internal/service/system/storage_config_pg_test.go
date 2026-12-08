@@ -297,9 +297,8 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 
 // 编辑、删除、设默认先锁住配置行，与上传记录「已使用」互相等待，不会各自读到旧状态。
 func TestStorageConfigChangesLockTheConfigRow(t *testing.T) {
-	source := sourcecheck.Read(t, "storage_config.go")
-	for _, name := range []string{"loadStorageConfigTx", "markStorageConfigInUseTx"} {
-		if body := sourcecheck.FunctionBody(t, source, name); !strings.Contains(body, "LockUpdate()") {
+	for file, name := range map[string]string{"storage_config.go": "loadStorageConfigTx", "storage_store.go": "markStorageConfigInUseTx"} {
+		if body := sourcecheck.FunctionBody(t, sourcecheck.Read(t, file), name); !strings.Contains(body, "LockUpdate()") {
 			t.Fatalf("%s must lock the config row", name)
 		}
 	}

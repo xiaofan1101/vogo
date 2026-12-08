@@ -69,9 +69,6 @@ func storageConnectivityError(ctx context.Context, err error) error {
 	return inputerror.Invalid("storage.connectivity_failed", i18n.Params{"reason": safelog.PublicMessage(err, storageProbeReasonMaxRunes)})
 }
 
-// storageProbeReasonMaxRunes 是探测失败原因里原文（系统、网络或存储服务返回的、没有登记编码的文字）的最大长度。
-const storageProbeReasonMaxRunes = 180
-
 // storageProbeError 在失败的步骤（stepKey 是步骤的编码）后面附上原因：按编码创建的报错用它的编码和参数，按请求语言翻译；
 // 系统、网络返回的原文不翻译，去掉凭据、合并成一行并截断，避免把长篇响应原样返回。
 func storageProbeError(stepKey string, err error) error {

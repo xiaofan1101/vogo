@@ -1,0 +1,64 @@
+package system
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/inputerror"
+	"vogo/internal/model/do"
+	tenantruntime "vogo/internal/service/tenant/runtime"
+)
+
+func EnsureUserQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, count int64) error {
+	row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if row.IsEmpty() {
+		return inputerror.Invalid("user.tenant_unavailable")
+	}
+	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_users", count)
+}
+
+func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds []int64) error {
+	if len(roleIds) == 0 {
+		return nil
+	}
+	values, err := dao.AdminRole.Ctx(ctx).
+		Fields("id").
+		Where(do.AdminRole{TenantId: tenantId}).
+		WhereIn("id", roleIds).
+		Order("id ASC").
+		LockUpdate().
+		Array()
+	if err != nil {
+		return err
+	}
+	allowed := make([]int64, 0, len(values))
+	for _, value := range values {
+		allowed = append(allowed, value.Int64())
+	}
+	if !requestedIDsAllowed(roleIds, allowed) {
+		return inputerror.New(consts.CodeNoPermission, "user.roles_not_assignable")
+	}
+	return nil
+}
+
+func loadUserRoleIds(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
+	values, err := dao.AdminUserRole.Ctx(ctx).
+		Fields("role_id").
+		Where(do.AdminUserRole{TenantId: tenantId, UserId: userId}).
+		Array()
+	if err != nil {
+		return nil, err
+	}
+	roleIds := make([]int64, 0, len(values))
+	for _, value := range values {
+		roleIds = append(roleIds, value.Int64())
+	}
+	return roleIds, nil
+}

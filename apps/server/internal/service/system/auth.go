@@ -10,7 +10,6 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
-	"golang.org/x/crypto/bcrypt"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -34,20 +33,12 @@ func Auth() *sAuth {
 	return authService
 }
 
-func AuthSessionExpiredError() error {
-	return inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired")
-}
-
 func accountLoginUnavailableError(status string) error {
 	code := consts.CodeNoPermission
 	if status == AccountEffectiveStatusDisabled {
 		code = consts.CodeUserNotFound
 	}
 	return inputerror.New(code, AccountEffectiveStatusKey(status))
-}
-
-func accountSessionUnavailableError(status string) error {
-	return inputerror.New(consts.CodeNotLoggedIn, AccountEffectiveStatusKey(status))
 }
 
 // adminLoginAccount 是登录时读取并加锁的后台账号；登录日志归属到查到的账号，用户名不存在时 Id 保持 0（UnresolvedLoginUserId）。
@@ -310,18 +301,4 @@ func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) in
 // GetAccessCodes 获取权限码（从数据库查询真实权限）
 func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
 	return GetAccessCodes(ctx, bizctx.UserID(ctx))
-}
-
-// HashPassword 对密码进行 bcrypt 哈希
-func HashPassword(password string) (string, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	return string(hash), err
-}
-
-// VerifyPassword 校验明文密码与 bcrypt 哈希是否匹配。
-func VerifyPassword(hash, password string) error {
-	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
-		return inputerror.New(consts.CodePasswordWrong, "auth.old_password_incorrect")
-	}
-	return nil
 }

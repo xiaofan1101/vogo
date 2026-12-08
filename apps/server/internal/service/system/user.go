@@ -41,6 +41,11 @@ func User() *sUser {
 	return userService
 }
 
+// 字段守卫比对字段前调用的服务层数据范围检查（见 fieldpolicy.RecordAccess），由拥有资源的包登记。
+func init() {
+	fieldpolicy.RegisterRecordAccess("system:user", fieldpolicy.Int64RecordAccess(checkUserDataScopeAccessTx))
+}
+
 // GetCurrentProfile 返回个人中心显示的当前账号资料，含所属部门、岗位、角色和登录时间。
 func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfile, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -958,204 +963,6 @@ func sameOptionalGTime(left, right *gtime.Time) bool {
 	return left.Time.Equal(right.Time)
 }
 
-func loadUserRoleIds(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
-	values, err := dao.AdminUserRole.Ctx(ctx).
-		Fields("role_id").
-		Where(do.AdminUserRole{TenantId: tenantId, UserId: userId}).
-		Array()
-	if err != nil {
-		return nil, err
-	}
-	roleIds := make([]int64, 0, len(values))
-	for _, value := range values {
-		roleIds = append(roleIds, value.Int64())
-	}
-	return roleIds, nil
-}
-
-func platformSuperAdminRoleId(ctx context.Context, tenantId string, lock bool) (int64, error) {
-	return platformSuperAdminRoleIdTx(ctx, nil, tenantId, lock)
-}
-
-func platformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string, lock bool) (int64, error) {
-	if tenantId != consts.DefaultTenantId {
-		return 0, nil
-	}
-	var row struct {
-		Id int64 `json:"id"`
-	}
-	model := bindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
-		Fields("id").
-		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
-		Where("is_builtin", true)
-	if lock {
-		model = model.LockUpdate()
-	}
-	if err := model.Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
-		return 0, err
-	}
-	if row.Id == 0 {
-		return 0, inputerror.New(consts.CodeError, "role.super_admin_missing")
-	}
-	return row.Id, nil
-}
-
-func lockPlatformSuperAdminRole(ctx context.Context, tenantId string) (int64, error) {
-	return platformSuperAdminRoleId(ctx, tenantId, true)
-}
-
-func LockPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string) (int64, error) {
-	return platformSuperAdminRoleIdTx(ctx, tx, tenantId, true)
-}
-
-func userHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
-	if superRoleId == 0 {
-		return false, nil
-	}
-	count, err := bindDataScopeTransaction(dao.AdminUserRole.Ctx(ctx), tx).
-		Where(do.AdminUserRole{TenantId: tenantId, UserId: userId, RoleId: superRoleId}).
-		Count()
-	return count > 0, err
-}
-
-func platformSuperAdminUserModel(ctx context.Context, tenantId string, superRoleId int64) *gdb.Model {
-	return dao.AdminUser.Ctx(ctx).
-		As("u").
-		InnerJoin("admin_user_role ur", "ur.user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL").
-		Where("u.tenant_id", tenantId).
-		Where("ur.role_id", superRoleId)
-}
-
-func effectivePlatformSuperAdminModel(ctx context.Context, tenantId string, superRoleId int64) *gdb.Model {
-	return platformSuperAdminUserModel(ctx, tenantId, superRoleId).
-		Where("u.status", consts.StatusEnabled).
-		Where("(u.valid_from IS NULL OR u.valid_from <= NOW())").
-		Where("(u.valid_until IS NULL OR u.valid_until >= NOW())")
-}
-
-func countEffectivePlatformSuperAdmins(ctx context.Context, tenantId string, superRoleId, excludeUserId int64) (int, error) {
-	if superRoleId == 0 {
-		return 0, nil
-	}
-	model := effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId)
-	if excludeUserId > 0 {
-		model = model.Where("u.id <> ?", excludeUserId)
-	}
-	return model.Count()
-}
-
-func isPermanentPlatformSuperAdminAccount(status int, validFrom, validUntil *gtime.Time) bool {
-	return status == consts.StatusEnabled && validFrom == nil && validUntil == nil
-}
-
-func countPermanentPlatformSuperAdmins(ctx context.Context, tenantId string, superRoleId, excludeUserId int64) (int, error) {
-	if superRoleId == 0 {
-		return 0, nil
-	}
-	model := platformSuperAdminUserModel(ctx, tenantId, superRoleId).
-		Where("u.status", consts.StatusEnabled).
-		WhereNull("u.valid_from").
-		WhereNull("u.valid_until")
-	if excludeUserId > 0 {
-		model = model.Where("u.id <> ?", excludeUserId)
-	}
-	return model.Count()
-}
-
-func userIsEffectivePlatformSuperAdmin(ctx context.Context, tenantId string, userId, superRoleId int64) (bool, error) {
-	return userIsEffectivePlatformSuperAdminTx(ctx, nil, tenantId, userId, superRoleId)
-}
-
-func userIsEffectivePlatformSuperAdminTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
-	if superRoleId == 0 {
-		return false, nil
-	}
-	count, err := bindDataScopeTransaction(effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId), tx).
-		Where("u.id", userId).
-		Count()
-	return count > 0, err
-}
-
-func ValidatePlatformSuperAdminMutationActor(ctx context.Context, tenantId string, actorUserId, superRoleId int64, protected bool) error {
-	return validatePlatformSuperAdminMutationActorTx(ctx, nil, tenantId, actorUserId, superRoleId, protected)
-}
-
-func validatePlatformSuperAdminMutationActorTx(
-	ctx context.Context,
-	tx gdb.TX,
-	tenantId string,
-	actorUserId int64,
-	superRoleId int64,
-	protected bool,
-) error {
-	if !protected {
-		return nil
-	}
-	allowed, err := userIsEffectivePlatformSuperAdminTx(ctx, tx, tenantId, actorUserId, superRoleId)
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return inputerror.New(consts.CodeNoPermission, "user.super_admin_manage_only")
-	}
-	return nil
-}
-
-func validateLastPlatformSuperAdmin(currentPermanent, nextPermanent bool, otherPermanentCount int) error {
-	if currentPermanent && !nextPermanent && otherPermanentCount == 0 {
-		return inputerror.New(consts.CodeNoPermission, "user.super_admin_keep_one")
-	}
-	return nil
-}
-
-type userProtectionState struct {
-	Id         int64       `json:"id"`
-	Status     int         `json:"status"`
-	ValidFrom  *gtime.Time `json:"valid_from"`
-	ValidUntil *gtime.Time `json:"valid_until"`
-}
-
-func loadUserProtectionState(ctx context.Context, tenantId string, userId int64, lock bool) (userProtectionState, error) {
-	var state userProtectionState
-	model := dao.AdminUser.Ctx(ctx).
-		Fields("id, status, valid_from, valid_until").
-		Where(do.AdminUser{Id: userId, TenantId: tenantId})
-	if lock {
-		model = model.LockUpdate()
-	}
-	if err := model.Scan(&state); err != nil && !dbmodel.IsNoRows(err) {
-		return userProtectionState{}, err
-	}
-	if state.Id == 0 {
-		return userProtectionState{}, inputerror.New(consts.CodeUserNotFound, "user.not_found")
-	}
-	return state, nil
-}
-
-func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds []int64) error {
-	if len(roleIds) == 0 {
-		return nil
-	}
-	values, err := dao.AdminRole.Ctx(ctx).
-		Fields("id").
-		Where(do.AdminRole{TenantId: tenantId}).
-		WhereIn("id", roleIds).
-		Order("id ASC").
-		LockUpdate().
-		Array()
-	if err != nil {
-		return err
-	}
-	allowed := make([]int64, 0, len(values))
-	for _, value := range values {
-		allowed = append(allowed, value.Int64())
-	}
-	if !requestedIDsAllowed(roleIds, allowed) {
-		return inputerror.New(consts.CodeNoPermission, "user.roles_not_assignable")
-	}
-	return nil
-}
-
 // Delete 删除用户
 func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	ids, err := batchids.NormalizeInt64(ids)
@@ -1671,15 +1478,4 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	}
 	CleanupAdminSessionCache(ctx, tenantId, userId)
 	return nil
-}
-
-func EnsureUserQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, count int64) error {
-	row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
-	if err != nil {
-		return err
-	}
-	if row.IsEmpty() {
-		return inputerror.Invalid("user.tenant_unavailable")
-	}
-	return tenantruntime.Service().EnsureQuotaAvailable(ctx, tenantID, "max_users", count)
 }

@@ -17,13 +17,6 @@ import (
 	"vogo/utility"
 )
 
-// Serialize employee association and snapshot membership writes within one tenant.
-// This avoids cross-source races without coupling employee association to auth grants.
-func LockEmployeeDirectoryTx(ctx context.Context, tx gdb.TX) error {
-	_, err := tx.GetValue("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "directory-employee:"+bizctx.TenantID(ctx))
-	return err
-}
-
 func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, row *entity.AdminExternalIdentity, u directory.User, orgMap map[string]int64) error {
 	tenant := source.TenantId
 	if row.Id > 0 && row.EmployeeId <= 0 {

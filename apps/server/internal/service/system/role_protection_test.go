@@ -60,7 +60,8 @@ func TestBuiltInRoleProtectionIsAppliedAcrossManagementLifecycle(t *testing.T) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
 	}
-	if strings.Contains(menuSource, `code == "super"`) {
+	accessCodeSource := readAccountValiditySource(t, "access_code.go")
+	if strings.Contains(menuSource, `code == "super"`) || strings.Contains(accessCodeSource, `code == "super"`) {
 		t.Fatal("legacy super role code must not remain in authorization")
 	}
 }

@@ -47,7 +47,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 
 func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
 	roleSource := readAccountValiditySource(t, "role.go")
-	menuSource := readAccountValiditySource(t, "menu.go")
+	accessCodeSource := readAccountValiditySource(t, "access_code.go")
 
 	for _, snippet := range []string{"ValidateRoleValidityWindow", "ValidFrom", "ValidUntil"} {
 		if !strings.Contains(roleSource, snippet) {
@@ -58,7 +58,7 @@ func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
 		"(r.valid_from IS NULL OR r.valid_from <= NOW())",
 		"(r.valid_until IS NULL OR r.valid_until >= NOW())",
 	} {
-		if !strings.Contains(menuSource, snippet) {
+		if !strings.Contains(accessCodeSource, snippet) {
 			t.Fatalf("role permission lifecycle is missing %q", snippet)
 		}
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/url"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -24,50 +23,11 @@ import (
 )
 
 const (
-	// storageCredentialRefPrefix 写在附件定位快照里，下载和删除据此找到上传时使用的存储配置。
-	storageCredentialRefPrefix = "storage:"
-	storageSecretPurpose       = "sys_storage_config.secret"
-	storageSecretTenant        = "platform"
-	defaultStorageRegion       = "us-east-1"
+	defaultStorageRegion = "us-east-1"
 )
 
 func init() {
 	envelope.RegisterField(envelope.Field{Table: "public.sys_storage_config", Column: "secret_cipher", Platform: true})
-}
-
-// storageConfig 是一套存储配置；SecretKey 为解密后的值，只在服务端使用。
-type storageConfig struct {
-	Id            int64
-	Name          string
-	Driver        string
-	LocalPath     string
-	Endpoint      string
-	Bucket        string
-	Region        string
-	PublicBaseUrl string
-	AccessKey     string
-	SecretKey     string
-	IsDefault     bool
-	Status        int
-	InUse         bool
-}
-
-type storageConfigRow struct {
-	Id            int64  `json:"id"`
-	Name          string `json:"name"`
-	Driver        string `json:"driver"`
-	LocalPath     string `json:"local_path"`
-	Endpoint      string `json:"endpoint"`
-	Bucket        string `json:"bucket"`
-	Region        string `json:"region"`
-	PublicBaseUrl string `json:"public_base_url"`
-	AccessKey     string `json:"access_key"`
-	SecretCipher  string `json:"secret_cipher"`
-	IsDefault     bool   `json:"is_default"`
-	Status        int    `json:"status"`
-	InUse         bool   `json:"in_use"`
-	Remark        string `json:"remark"`
-	UpdatedAt     string `json:"updated_at"`
 }
 
 type sStorageConfig struct{}
@@ -79,38 +39,11 @@ func StorageConfig() *sStorageConfig {
 	return storageConfigService
 }
 
-func storageCredentialRef(id int64) string {
-	return storageCredentialRefPrefix + strconv.FormatInt(id, 10)
-}
-
-func storageConfigIdFromRef(ref string) (int64, bool) {
-	value, found := strings.CutPrefix(strings.TrimSpace(ref), storageCredentialRefPrefix)
-	id, err := strconv.ParseInt(value, 10, 64)
-	return id, found && err == nil && id > 0
-}
-
 func ensurePlatformStorageAccess(ctx context.Context) error {
 	if bizctx.TenantID(ctx) != consts.DefaultTenantId {
 		return NewProtectedPlatformPermissionError()
 	}
 	return nil
-}
-
-func decodeStorageConfig(ctx context.Context, row storageConfigRow) (storageConfig, error) {
-	config := storageConfig{
-		Id: row.Id, Name: row.Name, Driver: row.Driver, LocalPath: row.LocalPath, Endpoint: row.Endpoint,
-		Bucket: row.Bucket, Region: row.Region, PublicBaseUrl: row.PublicBaseUrl, AccessKey: row.AccessKey,
-		IsDefault: row.IsDefault, Status: row.Status, InUse: row.InUse,
-	}
-	if row.SecretCipher == "" {
-		return config, nil
-	}
-	secret, err := envelope.DecryptText(ctx, storageSecretTenant, row.Id, storageSecretPurpose, row.SecretCipher)
-	if err != nil {
-		return storageConfig{}, err
-	}
-	config.SecretKey = secret
-	return config, nil
 }
 
 // loadStorageConfigTx 锁住配置行后读取，供编辑、删除、设默认使用，与上传记录「已使用」互斥。
@@ -125,47 +58,6 @@ func loadStorageConfigTx(ctx context.Context, tx gdb.TX, id int64) (storageConfi
 	return decodeStorageConfig(ctx, row)
 }
 
-// loadStorageConfig 在调用方事务之外读取存储配置；停用的配置仍可读取，已有附件需要继续下载和删除。
-func loadStorageConfig(ctx context.Context, id int64) (storageConfig, error) {
-	var row storageConfigRow
-	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: id}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
-		return storageConfig{}, err
-	}
-	if row.Id == 0 {
-		return storageConfig{}, inputerror.Invalid("storage.attachment_config_not_found")
-	}
-	return decodeStorageConfig(ctx, row)
-}
-
-// defaultStorageConfig 返回新上传使用的默认配置。
-func defaultStorageConfig(ctx context.Context) (storageConfig, error) {
-	var row storageConfigRow
-	if err := dbmodel.Public(ctx, dao.SysStorageConfig).Where(do.SysStorageConfig{IsDefault: true, Status: consts.StatusEnabled}).Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
-		return storageConfig{}, err
-	}
-	if row.Id == 0 {
-		return storageConfig{}, inputerror.Invalid("storage.default_missing")
-	}
-	return decodeStorageConfig(ctx, row)
-}
-
-// markStorageConfigInUseTx 记录配置已有附件或备份使用；之后不能删除，也不能改存储位置。
-// 上传在事务外写文件，记录前锁住配置行并确认它仍存在、存储位置没变，否则这次上传失败。
-func markStorageConfigInUseTx(ctx context.Context, tx gdb.TX, used storageConfig) error {
-	var row storageConfigRow
-	if err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).LockUpdate().Scan(&row); err != nil && !dbmodel.IsNoRows(err) {
-		return err
-	}
-	if row.Id == 0 || !sameStorageLocation(row.Driver, row.LocalPath, row.Endpoint, row.Bucket, row.Region, used) {
-		return inputerror.Invalid("storage.changed_during_upload")
-	}
-	if row.InUse {
-		return nil
-	}
-	_, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageConfig).Where(do.SysStorageConfig{Id: used.Id}).Data(do.SysStorageConfig{InUse: true}).Update()
-	return err
-}
-
 // storageConfigCandidate 是按提交内容修改后的配置；未填写密钥时沿用已保存的密钥。
 func storageConfigCandidate(current storageConfig, in model.StorageConfigEditInput) storageConfig {
 	candidate := current
@@ -175,11 +67,6 @@ func storageConfigCandidate(current storageConfig, in model.StorageConfigEditInp
 		candidate.SecretKey = in.SecretKey
 	}
 	return candidate
-}
-
-func sameStorageLocation(driver, localPath, endpoint, bucket, region string, config storageConfig) bool {
-	return driver == config.Driver && localPath == config.LocalPath && endpoint == config.Endpoint &&
-		bucket == config.Bucket && region == config.Region
 }
 
 // List 返回全部存储配置，不包含 SecretKey。

@@ -92,3 +92,12 @@ func sameLoginSource(query *gdb.Model, ip string) *gdb.Model {
 	}
 	return query.Where("ip", ip)
 }
+
+const (
+	loginMfaFailureKey = "auth.login_mfa_code_wrong"
+	// 登录日志里的说明。二次验证码错误计入登录失败锁定（见 credentialFailureKeys）。
+	loginMfaPendingKey = "auth.login_mfa_pending"
+)
+
+// identityLoginFailureKey 企业身份验证失败时写入登录日志的说明。
+const identityLoginFailureKey = "auth.identity_login_failed"

@@ -3,7 +3,6 @@ package system
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"strconv"
@@ -23,7 +22,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/clientip"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/safelog"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -31,10 +29,6 @@ import (
 	"vogo/utility"
 )
 
-func identityHash(value string) string {
-	sum := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(sum[:])
-}
 func identityNonce() (string, error) {
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {
@@ -209,9 +203,6 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	// 后续的本地登录（Auth().Login）自己记录成功或失败，这里不再重复记录。
 	return completeIdentityLogin(ctx, source, cfg, user)
 }
-
-// identityLoginFailureKey 企业身份验证失败时写入登录日志的说明。
-const identityLoginFailureKey = "auth.identity_login_failed"
 
 // identityUnavailableKey 企业目录不可用导致登录失败时写入登录日志的说明，不计入失败锁定。
 const identityUnavailableKey = "auth.identity_unavailable"
@@ -602,73 +593,16 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 // 登录限流阈值：同一 IP 每分钟、同一账号每 5 分钟允许的尝试次数。本地密码登录的 IP 阈值放宽，
 // 照顾同一出口 IP 下集中登录的办公网络。匿名登录的账号计数按“账号 + IP”分开，见 accountAtClientIP。
 const (
-	identityLoginIPLimit        = 30
-	identityLoginAccountLimit   = 10
-	localLoginIPLimit           = 60
-	localLoginAccountLimit      = 10
-	currentPasswordIPLimit      = 30
-	currentPasswordAccountLimit = 5
+	identityLoginIPLimit      = 30
+	identityLoginAccountLimit = 10
 )
-
-func localLoginRate(ctx context.Context, tenant, username string) error {
-	return loginRate(ctx, tenant, "local", accountAtClientIP(ctx, username), localLoginIPLimit, localLoginAccountLimit)
-}
 
 func identityLoginRate(ctx context.Context, source int64, username string) error {
 	return loginRate(ctx, bizctx.TenantID(ctx), "identity", accountAtClientIP(ctx, strconv.FormatInt(source, 10)+":"+username), identityLoginIPLimit, identityLoginAccountLimit)
-}
-
-// accountAtClientIP 匿名登录的账号计数按“账号 + IP”分开：同一 IP 对同一账号的尝试受限，其他 IP 上的账号主人不受影响，
-// 匿名请求锁不住别人的账号。分散到多个 IP 的猜测由每个 IP 的阈值、失败锁定和密码强度策略限制。IPv6 按 /64 计为一个 IP。
-func accountAtClientIP(ctx context.Context, account string) string {
-	return account + "@" + clientip.Bucket(bizctx.ClientIP(ctx))
 }
 
 // identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流，同一 IP 在各身份源共用一份额度，
 // 换身份源拿不到新的额度。不另设按身份源的计数：按身份源共用一个计数会让任何人用少量请求封住整个租户的企业登录。
 func identityRedirectRate(ctx context.Context) error {
 	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
-}
-
-// loginRate 限制同一 IP 和同一账号的尝试；account 为空时只按 IP 限制，ipLimit 不大于 0 时只按账号限制。
-// Redis 计数在多个服务实例间共享，键里只保存哈希。IP 额度不分租户，换一个租户域名拿不到新的额度；IPv6 按 /64 计为一个 IP。
-// 账号属于租户，账号计数仍按租户区分。
-func loginRate(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) error {
-	return countAttempt(ctx, rateEntries(ctx, tenant, kind, account, ipLimit, accountLimit), "auth.login_too_frequent")
-}
-
-// rateEntry 是一个限流计数：Redis 键（哈希前的原文）、上限和计数窗口（秒）。
-type rateEntry struct {
-	key        string
-	limit, ttl int
-}
-
-func (e rateEntry) redisKey() string {
-	return "vogo:identity:rate:" + identityHash(e.key)
-}
-
-// rateEntries 列出一次尝试要计的数：同一 IP（每分钟）和同一账号（每 5 分钟）。
-func rateEntries(ctx context.Context, tenant, kind, account string, ipLimit, accountLimit int) []rateEntry {
-	entries := []rateEntry{}
-	if ipLimit > 0 {
-		entries = append(entries, rateEntry{"ip:" + kind + ":" + clientip.Bucket(bizctx.ClientIP(ctx)), ipLimit, 60})
-	}
-	if account != "" {
-		entries = append(entries, rateEntry{tenant + ":account:" + kind + ":" + account, accountLimit, 300})
-	}
-	return entries
-}
-
-// countAttempt 给每个计数加一，任一超过上限时返回 tooFrequentKey 对应的提示。
-func countAttempt(ctx context.Context, entries []rateEntry, tooFrequentKey string) error {
-	for _, entry := range entries {
-		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, entry.redisKey(), entry.ttl)
-		if err != nil {
-			return inputerror.Invalid("auth.login_unavailable")
-		}
-		if value.Int() > entry.limit {
-			return inputerror.Invalid(tooFrequentKey)
-		}
-	}
-	return nil
 }

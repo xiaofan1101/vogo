@@ -303,3 +303,24 @@ func (s *sEmployee) Associate(ctx context.Context, from, to, fromVersion, toVers
 		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: to, Version: toVersion}).Data(update).Update())
 	})
 }
+
+// Serialize employee association and snapshot membership writes within one tenant.
+// This avoids cross-source races without coupling employee association to auth grants.
+func LockEmployeeDirectoryTx(ctx context.Context, tx gdb.TX) error {
+	_, err := tx.GetValue("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "directory-employee:"+bizctx.TenantID(ctx))
+	return err
+}
+
+func identityPage(q model.IdentityQuery) (int, int) {
+	page, size := q.Page, q.PageSize
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 {
+		size = 20
+	}
+	if size > 100 {
+		size = 100
+	}
+	return page, size
+}

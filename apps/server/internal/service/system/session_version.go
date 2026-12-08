@@ -211,3 +211,20 @@ func validateSessionVersionIdentity(tenantId, principalType string, principalId 
 	}
 	return nil
 }
+
+// ValidateAdminIdentityTx is also called by refresh, AccountGuard and long-running exports.
+// A local account remains independent from enterprise directory availability.
+func ValidateAdminIdentityTx(ctx context.Context, tx gdb.TX, tenant string, userID, sourceID int64) error {
+	if sourceID == 0 {
+		return nil
+	}
+	count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).As("ei").InnerJoin("admin_identity_source es", "es.id=ei.source_id AND es.tenant_id=ei.tenant_id").
+		Where("ei.tenant_id", tenant).Where("ei.user_id", userID).Where("ei.source_id", sourceID).Where("ei.status", "active").Where("es.status", 1).Where("ei.source_version=es.version AND ei.valid_until>NOW()").Count()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return AuthSessionExpiredError()
+	}
+	return nil
+}

@@ -172,17 +172,17 @@ func TestValidateAccountValidityWindow(t *testing.T) {
 }
 
 func TestCapAccountLifetimeSeconds(t *testing.T) {
-	if got := CapAccountLifetimeSeconds(120, nil); got != 120 {
+	if got := capAccountLifetimeSeconds(120, nil); got != 120 {
 		t.Fatalf("permanent account lifetime should keep configured ttl, got %d", got)
 	}
 
 	future := gtime.NewFromTime(time.Now().Add(5 * time.Second))
-	if got := CapAccountLifetimeSeconds(120, future); got < 3 || got > 5 {
+	if got := capAccountLifetimeSeconds(120, future); got < 3 || got > 5 {
 		t.Fatalf("account expiry should cap configured ttl, got %d", got)
 	}
 
 	past := gtime.NewFromTime(time.Now().Add(-time.Second))
-	if got := CapAccountLifetimeSeconds(120, past); got > 0 {
+	if got := capAccountLifetimeSeconds(120, past); got > 0 {
 		t.Fatalf("expired account must not receive a positive ttl, got %d", got)
 	}
 }

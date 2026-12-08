@@ -127,3 +127,31 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// service/system 按子域分成子包（见 docs/server-service-boundaries.md），根目录只放跨子包的契约测试和集成测试；
+// 手写的业务代码放回根目录会重新长成一个大包。代码生成器按模块名写出的 generated_*.go 带 vogo:generated 标记，不在此限。
+func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("无法定位测试文件路径")
+	}
+	systemDir := filepath.Dir(file)
+	entries, err := os.ReadDir(systemDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || filepath.Ext(name) != ".go" || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		source, err := os.ReadFile(filepath.Join(systemDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(name, "generated_") && strings.Contains(string(source), "vogo:generated") {
+			continue
+		}
+		t.Errorf("service/system 根目录不放业务代码，%s 应放进对应子包（找不到合适的子包时先提出新建子包）", name)
+	}
+}

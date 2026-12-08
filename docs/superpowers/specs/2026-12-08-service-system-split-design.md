@@ -868,6 +868,70 @@ git diff --check
 - 登录日志、操作日志、在线用户的 service 是否搬到 `service/monitor` 下，让模块对齐（7.4）。
 - `guard`、`session` 是否再拆（7.1、7.2）。
 
+## 9. 实际执行结果（2026-12-08）
+
+用户 2026-12-08 让我「先按你的建议拆出来」：第 8 节各项都按建议执行（18 个子包和名字照用；部门岗位员工合成 `org`、两种日志合成 `auditlog`、附件和存储分开；权限读取写成包级函数；根目录只留测试；每小步一个提交）。文件名前缀没有去掉。基线变基到 `feat/goframe` 的 `1e1eb792f` 之后执行。
+
+### 9.1 结果
+
+18 个子包都按第 3 节建好，子包间没有导入循环；`service/system` 根目录已经没有正式代码，新加的结构测试 `TestSystemRootKeepsOnlyCrossPackageTests` 会拦住以后放回根目录的业务文件（代码生成器带 `vogo:generated` 标记的 `generated_*.go` 不拦）。
+
+| 子包 | 正式文件 | 测试文件 | 行数 |
+| --- | ---: | ---: | ---: |
+| csvio | 1 | 1 | 447 |
+| credential | 10 | 3 | 887 |
+| access | 11 | 6 | 2,130 |
+| openapi | 5 | 7 | 1,117 |
+| guard | 7 | 2 | 1,699 |
+| auditlog | 7 | 11 | 874 |
+| dict | 6 | 6 | 1,068 |
+| attachment | 13 | 23 | 4,285 |
+| storage | 5 | 5 | 1,155 |
+| gallery | 2 | 3 | 499 |
+| maintenance | 1 | 3 | 716 |
+| session | 3 | 3 | 781 |
+| menu | 3 | 10 | 960 |
+| org | 5 | 7 | 1,187 |
+| auth | 6 | 5 | 960 |
+| role | 5 | 17 | 1,376 |
+| user | 8 | 29 | 2,557 |
+| identity | 15 | 25 | 3,307 |
+| 根目录 | 0 | 32 | — |
+
+行数比 25,873 多出约 140 行，来自新增的导入别名行和 `init` 拆分。
+
+### 9.2 和方案不一样的地方
+
+1. **根测试包比预计的大**：方案估 14 个测试文件，实际 31 个（另有 `main_test.go`）。多出来的 17 个是跨 3 个以上子包、并且互相借用辅助函数的集成测试：登录与二次验证、图形验证码、找回密码（`auth_*`、`account_mfa_admin`、`user_lock_reset`、`verify_rate`）、授权影响与角色有效期（`role_grant_effects`、`role_validity_grant`）、租户管理员锁（`tenant_admin_guard`、`tenant_grant_lock`）、角色保护、自锁、空结果、字段守卫按资源检查数据范围（`field_permission_guard_scope`）。最后一个必须放根目录：它依赖用户、部门、会员各自包里登记的数据范围检查，放进 `access` 时这些包不会被链接，检查被直接放行（第 6 节第 2 条说的风险，实际出现了）。
+2. **导出的名字**：工具一共把 237 个未导出名改成导出名（含字段和方法），比方案估的 181 个多，因为测试也要跨包访问。其中顶层名字 216 个：171 个被别的子包的正式代码使用；22 个只被其他子包的测试使用；22 个只被根测试包使用；1 个（`capAccountLifetimeSeconds`）收尾时改回了未导出。
+3. **只为测试导出的可替换变量**：`systemauth.VerifyLoginCaptcha`、`systemauth.VerifyPasswordResetCaptcha`、`systemauth.AdminPasswordResetDeliver`、`systemuser.RegisteredAccountSecurityNotifier` 原来是包内变量，测试替换它们来模拟验证码和通知。根测试包里的集成测试要替换，只能导出。正式代码不该改它们，但编译器拦不住。
+4. **`containsInt64`**：方案写换成 `slices.Contains`，实际它对 0 返回 false，不等价，改为 `batchids.Contains` 并保留语义。
+5. **测试辅助函数**：方案只列了 8 个共用夹具，实际挪进 `bizfixture` 的有 15 个（另加 `DeleteLoginAlertNotices`、`InsertGalleryActor`、`InsertTestAttachment`、`BuiltinPlatformAdminRoleID`、`FindDeptByName`、`HoursFromNow`、`SetRoleValidity`）。`open_api_grant_pg_test` 改为直接构造角色权限快照，不再调角色包的加载函数，因此和开放 API 夹具一起放进 `openapi`。
+6. **导出的字段**：`AttachmentUploadSource` 的 `Name`、`Size`、`MimeType`、`GeneratedByServer`、`Relocating`、`Open`，`CSVDownload.Path`，`CsvDownloadWriter` 的 `SelectRow`、`ValidateFields`。都是内存里的结构体（含函数字段），不做 `Scan`、不做 JSON 序列化，导出不改变行为。
+
+### 9.3 顺带查出的问题
+
+- **CI 身份源容量演练**：`.github/workflows/ci.yml` 写的是 `go test ./internal/service/system -run '^TestIdentityDispatcherCapacityPostgres$'`，测试搬进 `identity` 后这一步会显示通过但一个用例都不跑，已改为 `./internal/service/system/identity`。
+- **扫描范围**：`oper_log_module_test` 的 `WalkDir("../..")` 改成 `../../..`，仍扫整个 `internal/`；`object_storage_test` 改为扫描整个 `service/system`，覆盖 `storage` 等子包。
+- **原有的偶发失败**：`TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres` 断言密文里不含明文 `SK`，随机密文碰巧含 `SK` 时会失败（约 3～4% 的概率），与拆包无关，没有改。
+- **`hack/permission-regression`**：它按 `manifest/config` 里的库连数据库，本地会连到开发库，这次没有运行，改用一次性库跑了同一组 `-run` 测试。
+
+### 9.4 验证
+
+每一步都单独跑过编译、`go vet ./...`、不连库的 `go test ./internal/...`，以及受影响包的连库测试（一次性库 `vogo_deleted_test_split`，用 `public.sql`、`shared.sql` 现建，每次从模板重建）。最后一次全量结果（在 `apps/server`）：
+
+| 检查 | 结果 |
+| --- | --- |
+| `go build ./...`、`go vet ./...` | 通过 |
+| `VOGO_RUN_DB_TESTS=0 go test ./...` | 通过 |
+| 连库 `go test -p=1`，除 `internal/integration` 外的全部 127 个包 | 通过 |
+| 权限回归那组测试（`TestManagedAPI*`、`TestRoleWorkspace*`、`TestConfigClientEnforcesFresh*`、`TestTriggerRechecksRole*`、`TestOpenAPIRoleRevocation*`、`TestFieldWritePreserves*`、`TestFieldExportRevocation*`） | 19 个全部执行并通过 |
+| 身份源容量演练 `TestIdentityDispatcherCapacityPostgres`（`VOGO_RUN_CAPACITY_TESTS=1`） | 通过，113 秒 |
+| `go run ./hack/gen_api_contract.go` 后 `docs/generated`、`internal/cmd/admin-openapi.json` | 无变化 |
+| `git diff --check` | 通过 |
+
+没跑的：`internal/integration`（它会重置数据库的 schema 和角色，本地 PostgreSQL 是多个会话共用的，留给 CI）；前端（这次没改前端）；浏览器验证（接口、路由、权限码都没变）。
+
 ## 附录 A：要改成导出名的符号
 
 按目标子包列出现在的名字（`类型.方法` 表示方法）。改名时首字母大写；和已有导出名撞名的只有 3.4 提到的 `fieldPermissionCatalog` 一处。共 181 个。

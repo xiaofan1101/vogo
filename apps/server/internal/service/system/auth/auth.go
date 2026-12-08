@@ -283,7 +283,7 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 	if minutes <= 0 {
 		minutes = 120
 	}
-	expireSeconds := CapAccountLifetimeSeconds(minutes*60, validUntil)
+	expireSeconds := capAccountLifetimeSeconds(minutes*60, validUntil)
 	if expireSeconds <= 0 {
 		return "", 0, systemaccess.AccountSessionUnavailableError(systemaccess.AccountEffectiveStatusExpired)
 	}
@@ -291,7 +291,7 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 	return token, expireSeconds, err
 }
 
-func CapAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) int {
+func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) int {
 	if validUntil == nil {
 		return configuredSeconds
 	}

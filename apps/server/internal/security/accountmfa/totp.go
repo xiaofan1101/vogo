@@ -1,5 +1,5 @@
 // Package accountmfa 是二次验证用到的算法：TOTP（RFC 6238 / RFC 4226）和恢复码。TOTP 密钥用信封加密存储
-// （用途 SecretPurpose），恢复码存签名密钥派生的 HMAC。不依赖数据库，业务流程在 service/system。
+// （用途 SecretPurpose），恢复码存签名密钥派生的 HMAC。不依赖数据库，业务流程在 service/system/credential 和 user。
 package accountmfa
 
 import (

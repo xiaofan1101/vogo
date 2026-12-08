@@ -109,13 +109,13 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 			"Definition.Validate 按类型限制值：字符串 255、多行文本 2000、Markdown 30000、图片地址 512 个字符，布尔、数字、选项、颜色只接受固定格式",
 		"api/admin/system.ExportTaskCreateReq.Query": "标签 max-length:20 限制条数；服务层 Create（service/system/exporttask/export_task.go）调用 normalizeExportTaskQuery，" +
 			"只接受导出类型白名单内的键，filters 不超过 8192 字节，ID 和状态转成数字，其余文本不超过 200 个字符，入库的是规范化结果",
-		"api/admin/system.IdentityConnectionConfig.DepartmentValues": "标签 max-length:2000 限制条数；服务层 Save（service/system/identity_source.go）调用 directory.Config.Validate" +
+		"api/admin/system.IdentityConnectionConfig.DepartmentValues": "标签 max-length:2000 限制条数；服务层 Save（service/system/identity/identity_source.go）调用 directory.Config.Validate" +
 			"（security/directory/directory.go），要求最多 2000 条、键非空且不超过 450 字节、部门 ID 非空且不超过 512 字节",
 		"api/admin/system.NoticeDeliverySettingsInput.SMSVariables": "标签 max-length:20 限制条数；服务层 Edit（service/notification/notice.go）调用 normalizeNoticeSMSSettings，" +
 			"未选短信渠道时丢弃，选了短信时最多 20 个变量、变量名不超过 64 个字符、变量值不超过 512 个字符",
 		"api/admin/system.NotificationTemplatePreviewReq.Variables": "标签 max-length:30 限制条数；服务层 PreviewTemplate（service/notification/notification_message_templates.go）调用 " +
 			"renderNotificationTemplate，要求键与模板里的 ${变量名} 一一对应（变量名不超过 64 个字符、最多 30 个），值不超过 2000 个字符",
-		"api/admin/system.UserPreferencesSaveReq.Preferences": "服务层 SavePreferences（service/system/user_preferences.go）把整份偏好设置序列化成 JSON 后" +
+		"api/admin/system.UserPreferencesSaveReq.Preferences": "服务层 SavePreferences（service/system/user/user_preferences.go）把整份偏好设置序列化成 JSON 后" +
 			"要求不超过 UserPreferencesMaxBytes（16 KiB），条数、键和值的长度都受这个字节上限约束",
 	},
 	// ---- api/admin/tenant ----

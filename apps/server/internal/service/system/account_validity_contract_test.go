@@ -21,7 +21,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
 	}
-	for _, snippet := range []string{"generateAccessToken", "CapAccountLifetimeSeconds", "validUntil", "SessionMaxAge"} {
+	for _, snippet := range []string{"generateAccessToken", "capAccountLifetimeSeconds", "validUntil", "SessionMaxAge"} {
 		if !strings.Contains(authSource, snippet) {
 			t.Fatalf("authentication must cap the token and online-session lifetime by account validity: missing %q", snippet)
 		}

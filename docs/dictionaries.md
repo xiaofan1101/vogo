@@ -37,5 +37,5 @@
 - 前端 `DictTag`、`DictSelect`、`useDictOptions`，以及代码生成器的默认值引用的字典编码，必须是存在的平台内置字典。例如代码生成器的状态字段绑定 `sys_common_status`。
 - 引用非 `sys_` 字典，就要接受租户把它改掉、清空或停用，代码不能依赖其中的固定值。
 - 前缀在两处定义，修改时同步两端及测试：
-  - 后端：`apps/server/internal/service/system/dict_builtin.go` 的 `platformDictTypePrefix`；
+  - 后端：`apps/server/internal/service/system/dict/dict_builtin.go` 的 `platformDictTypePrefix`；
   - 前端：`apps/web-antd-vogo/src/views/system/dict/dict-type-code.ts` 的 `PLATFORM_DICT_TYPE_PREFIX`。

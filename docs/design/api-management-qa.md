@@ -22,7 +22,7 @@ pnpm -F @vben/web-antd-vogo run build
 python3 apps/server/hack/field_catalog.py --check
 cd apps/server
 go test ./...
-go run ./hack/permission-regression test ./internal/service/system ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v
+go run ./hack/permission-regression test ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v
 ```
 
 ## 环境检查

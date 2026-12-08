@@ -65,12 +65,12 @@ Go 堆、goroutine 和连接数每 50 毫秒采样，可能错过瞬时峰值；
 ```sh
 VOGO_RUN_DB_TESTS=1 VOGO_RUN_CAPACITY_TESTS=1 \
 VOGO_CAPACITY_REPORT_DIR=/tmp/vogo-identity-capacity \
-go test ./internal/service/system \
+go test ./internal/service/system/identity \
   -run '^TestIdentityDispatcherCapacityPostgres$' -count=1 -v -timeout=8m
 
 # 并发正确性复验；其耗时不能混入普通性能结果
 VOGO_RUN_DB_TESTS=1 VOGO_RUN_CAPACITY_TESTS=1 \
-go test -race ./internal/service/system \
+go test -race ./internal/service/system/identity \
   -run '^TestIdentityDispatcherCapacityPostgres/baseline$' -count=1 -v -timeout=5m
 ```
 

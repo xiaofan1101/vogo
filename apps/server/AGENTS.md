@@ -7,6 +7,7 @@
 - 分层为 `api -> controller -> service -> dao`，禁止新增或恢复 `internal/logic`。
 - `api` 只定义对外 `Req/Res`、`g.Meta`、参数校验和接口说明。后台管理接口放 `api/admin/<module>`，不用 `v1/v2`；开放接口放 `api/api/<module>/v1`、`v2` 等版本目录。
 - `controller/admin/<module>`、`service/<module>` 与 `api/admin/<module>` 一一对应；开放 API 也按其模块及版本对应拆分。
+- `service/system` 按子域分成子包（清单见 [服务包边界](../../docs/server-service-boundaries.md)），子包间只能按层单向依赖；根目录只放跨子包的契约测试和集成测试。新功能放进对应子包，找不到合适的子包时先提出新建子包，不放根目录。
 - `controller` 接收 `Req`、入口校验、调用 `service` 或 `dao`、组装 `Res`。简单且不可复用的逻辑可直接用 `dao + do`。
 - 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用放在 `service`。`service` 不直接以 `api/admin` 或 `api/api` 的 `Req/Res` 为入参或返回值；`model` 只放内部公共 `Input/Output`、业务模型和复用结构。
 - 分层以外的包不在 `internal` 下平铺新的顶层目录，按用途放：只有一个使用方的代码放进使用方的包；对接外部系统、只管“怎么连、怎么发、怎么写”的放 `internal/infra/<名称>`；进程启动时就确定的运行环境（版本、运行模式、数据目录、环境变量里的配置）放 `internal/env/<名称>`；安全能力放 `internal/security/<名称>`。业务编排一律在 `service`，`infra`、`env` 不依赖 `service`。确需新增顶层目录（例如 middleware、controller 和多个 service 共用的请求链路约定）时，在交付说明里写明理由。

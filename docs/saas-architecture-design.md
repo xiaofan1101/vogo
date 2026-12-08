@@ -37,7 +37,7 @@
 - 权限拦截位于 `apps/server/internal/middleware/permission.go`：
   - 所有后台接口按路由权限矩阵校验；
   - 平台控制接口统一使用 `/admin/platform/*` 并由 `PlatformOnly` 要求 `default` 租户。
-- 平台权限保护位于 `apps/server/internal/service/system/platform_permission.go`：
+- 平台权限保护位于 `apps/server/internal/service/system/access/platform_permission.go`：
   - 非 `default` 租户不能绑定 `tenant:`、`dev:` 前缀权限；
   - 租户套餐不能包含平台控制菜单。
 

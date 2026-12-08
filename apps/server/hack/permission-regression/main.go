@@ -23,7 +23,7 @@ func main() {
 		extra = "sslmode=disable"
 	}
 	dsn.RawQuery = extra
-	args := []string{"test", "./internal/service/system", "-run", "TestRoleWorkspace|TestOpenAPIRoleRevocation|TestFieldWritePreserves|TestFieldExportRevocation", "-count=1", "-v"}
+	args := []string{"test", "./internal/service/system/...", "-run", "TestRoleWorkspace|TestOpenAPIRoleRevocation|TestFieldWritePreserves|TestFieldExportRevocation", "-count=1", "-v"}
 	if len(os.Args) > 1 {
 		args = os.Args[1:]
 	}

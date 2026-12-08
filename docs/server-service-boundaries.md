@@ -6,7 +6,14 @@
 
 | 包 | 职责 |
 | --- | --- |
-| `service/system` | 后台账号、员工、部门、角色、身份源、权限、后台会话、附件和系统维护 |
+| `service/system` | 根目录不放正式代码，只放跨子包的契约测试和集成测试；业务按下面的子包拆分（2026-12-08，见 [拆包方案](superpowers/specs/2026-12-08-service-system-split-design.md)） |
+| `service/system/csvio`、`credential` | CSV 导入导出；密码策略、哈希、历史、过期，临时密码，校验并发槽与限流，二次验证密钥与恢复码 |
+| `service/system/access` | 当前操作人的权限读取：数据范围、字段权限、权限码、平台权限保护，账号与角色是否生效；其他业务服务只为权限读取依赖它 |
+| `service/system/guard` | 账号与授权变更前的检查：授权上限、内置管理员与平台超管保护、目录托管账号保护、角色可分配性、账号配额 |
+| `service/system/session` | 后台会话版本号、在线会话、踢下线 |
+| `service/system/auditlog` | 登录日志（含失败计数、异地登录提醒）、操作日志 |
+| `service/system/openapi`、`dict`、`menu`、`org`、`role`、`user`、`auth`、`identity` | 开放 API、字典、菜单、部门岗位员工、角色、用户、后台登录、企业身份源 |
+| `service/system/attachment`、`storage`、`gallery`、`maintenance` | 附件与对象存储；存储配置与迁移；图库与锁屏；定时维护 |
 | `service/system/config`、`exporttask`、`recycle` | 运行配置、异步导出、删除数据恢复与清除；各自管理状态流转 |
 | `service/member` | 会员资料、等级分组、积分余额、会员认证与登录配置 |
 | `service/content` | 内容与文档、分类、页面及内容块 |

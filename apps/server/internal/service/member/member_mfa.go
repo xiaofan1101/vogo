@@ -19,9 +19,9 @@ import (
 	"vogo/internal/security/accountmfa"
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 )
 
@@ -157,7 +157,7 @@ func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAut
 		if err := updateMemberMfaTx(ctx, tx, member.TenantId, member.Id, systemcredential.ClearedMfaColumns()); err != nil {
 			return err
 		}
-		if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, member.TenantId, member.Id); err != nil {
+		if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, member.TenantId, member.Id); err != nil {
 			return err
 		}
 		return memberAuthAuditTx(ctx, tx, member.TenantId, member.Id, 0, "", "mfa_disabled", "self_service")
@@ -226,7 +226,7 @@ func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
 		if err := updateMemberMfaTx(ctx, tx, tenantId, id, systemcredential.ClearedMfaColumns()); err != nil {
 			return err
 		}
-		if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+		if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 			return err
 		}
 		if err := memberAuthAuditTx(ctx, tx, tenantId, id, 0, "", "mfa_reset", "admin"); err != nil {

@@ -10,7 +10,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -20,17 +20,17 @@ func TestInboxStreamSessionIsRevalidatedPostgres(t *testing.T) {
 		const sessionID = "inbox-stream-session"
 		tenant := consts.DefaultTenantId
 		t.Cleanup(func() {
-			_ = systemservice.Online().RemoveStaleSession(context.Background(), tenant, f.Actor, sessionID)
+			_ = systemsession.Online().RemoveStaleSession(context.Background(), tenant, f.Actor, sessionID)
 		})
-		if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, tenant, f.Actor); err != nil {
+		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, f.Actor); err != nil {
 			return err
 		}
-		version, err := systemservice.CurrentSessionVersionTx(ctx, tx, tenant, "admin", f.Actor)
+		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, "admin", f.Actor)
 		if err != nil {
 			return err
 		}
 		login := func() error {
-			return systemservice.Online().SaveSession(ctx, tenant, f.Actor, sessionID, f.Username, "", "127.0.0.1", "test", 600, false)
+			return systemsession.Online().SaveSession(ctx, tenant, f.Actor, sessionID, f.Username, "", "127.0.0.1", "test", 600, false)
 		}
 		if err := login(); err != nil {
 			return err
@@ -41,7 +41,7 @@ func TestInboxStreamSessionIsRevalidatedPostgres(t *testing.T) {
 		if err := Notice().ValidateInboxStream(ctx, sessionID, version-1); err == nil {
 			return fmt.Errorf("a stream opened with an outdated session version must be closed")
 		}
-		if err := systemservice.Online().RemoveStaleSession(ctx, tenant, f.Actor, sessionID); err != nil {
+		if err := systemsession.Online().RemoveStaleSession(ctx, tenant, f.Actor, sessionID); err != nil {
 			return err
 		}
 		if err := Notice().ValidateInboxStream(ctx, sessionID, version); err == nil {

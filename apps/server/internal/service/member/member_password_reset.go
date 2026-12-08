@@ -21,8 +21,8 @@ import (
 	"vogo/internal/security/passwordcheck"
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/service/passwordreset"
-	systemservice "vogo/internal/service/system"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 )
@@ -297,7 +297,7 @@ func applyMemberPasswordResetTx(ctx context.Context, tx gdb.TX, target memberPas
 		do.TenantMember{LoginFailureResetAt: gtime.Now()}); err != nil {
 		return err
 	}
-	if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, target.tenant, account.Id); err != nil {
+	if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, target.tenant, account.Id); err != nil {
 		return err
 	}
 	return memberAuthAuditTx(ctx, tx, target.tenant, account.Id, account.IdentityId, target.channel, "password_reset", "success")

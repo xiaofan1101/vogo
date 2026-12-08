@@ -13,6 +13,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemmenu "vogo/internal/service/system/menu"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -93,7 +94,7 @@ func TestEditingBuiltInDataKeepsTheSeedKeyUnlessTheTextChangedPostgres(t *testin
 				Icon: menu.Icon, Type: menu.Type, AuthCode: menu.AuthCode, Redirect: menu.Redirect, HideInMenu: menu.HideInMenu,
 				AffixTab: menu.AffixTab, KeepAlive: menu.KeepAlive, Link: menu.Link, IframeSrc: menu.IframeSrc, Status: menu.Status,
 				Sort: menu.Sort + 1, Remark: menu.Remark}
-			if err := Menu().Edit(ctx, input); err != nil {
+			if err := systemmenu.Menu().Edit(ctx, input); err != nil {
 				t.Fatalf("edit built-in menu: %v", err)
 			}
 			stored, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Id: menu.Id}).Value("title")

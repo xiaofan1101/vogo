@@ -26,6 +26,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -67,7 +68,7 @@ func newMfaTestAccount(t *testing.T, password string) mfaTestAccount {
 		t.Fatalf("load test user id: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.auth_session_version WHERE tenant_id=$1 AND principal_type=$2 AND principal_id=$3", tenantID, sessionPrincipalAdmin, userID); err != nil {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.auth_session_version WHERE tenant_id=$1 AND principal_type=$2 AND principal_id=$3", tenantID, systemsession.SessionPrincipalAdmin, userID); err != nil {
 			t.Errorf("cleanup session version: %v", err)
 		}
 	})

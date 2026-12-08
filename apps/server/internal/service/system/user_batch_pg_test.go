@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/utility"
@@ -43,7 +44,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		before, err := ensureSessionVersionTx(ctx, tx, consts.DefaultTenantId, sessionPrincipalAdmin, ids[0])
+		before, err := systemsession.EnsureSessionVersionTx(ctx, tx, consts.DefaultTenantId, systemsession.SessionPrincipalAdmin, ids[0])
 		if err != nil {
 			return err
 		}
@@ -62,7 +63,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 				return fmt.Errorf("user %d must move to the department in both places, got %+v", id, row)
 			}
 		}
-		after, err := ensureSessionVersionTx(ctx, tx, consts.DefaultTenantId, sessionPrincipalAdmin, ids[0])
+		after, err := systemsession.EnsureSessionVersionTx(ctx, tx, consts.DefaultTenantId, systemsession.SessionPrincipalAdmin, ids[0])
 		if err != nil || after == before {
 			return fmt.Errorf("moving accounts must expire their sessions: %v", err)
 		}

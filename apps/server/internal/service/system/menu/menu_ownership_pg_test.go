@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"context"
@@ -146,7 +146,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		}},
 		// 菜单只在所有上级都启用时生效：把别人的菜单挪到一个停用的目录下，等于停用它。
 		{"move a menu the operator lacks under a disabled directory", "自己没有的菜单", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole)
+			directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole)
 			if err != nil {
 				return err
 			}
@@ -221,7 +221,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			return Menu().SetStatus(ctx, []int64{button}, consts.StatusEnabled)
 		}},
 		{"enable a disabled directory together with its disabled button", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
-			directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole, f.Role)
+			directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole, f.Role)
 			if err != nil {
 				return err
 			}
@@ -237,7 +237,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			return Menu().SetStatus(ctx, []int64{directory, button}, consts.StatusEnabled)
 		}},
 		{"move an owned button out of a disabled directory", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
-			directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole, f.Role)
+			directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole, f.Role)
 			if err != nil {
 				return err
 			}
@@ -294,7 +294,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole)
+		directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole)
 		if err != nil {
 			return err
 		}
@@ -383,7 +383,7 @@ func TestBuiltinAdminsReEnableHeldMenusPostgres(t *testing.T) {
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRoles[0]}).Insert(); err != nil {
 			return err
 		}
-		directory, err := insertOwnershipMenu(ctx, tx, 0, menuTypeDirectory, "", mf.actorRole, f.Role)
+		directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole, f.Role)
 		if err != nil {
 			return err
 		}

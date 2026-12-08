@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -169,7 +170,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.User}).Scan(&account); err != nil {
 			return err
 		}
-		versionBefore, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+		versionBefore, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 		if err != nil {
 			return err
 		}
@@ -177,7 +178,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = User().Edit(ctx, input); err != nil {
 			return err
 		}
-		versionAfter, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+		versionAfter, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 		if err != nil || versionAfter <= versionBefore {
 			return fmt.Errorf("authorization department change did not invalidate sessions")
 		}

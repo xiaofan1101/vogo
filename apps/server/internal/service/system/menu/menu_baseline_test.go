@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"testing"

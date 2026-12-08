@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"slices"
@@ -38,7 +38,7 @@ func TestMenuExternalAddressesAcceptOnlyWebPages(t *testing.T) {
 		{Type: menuTypeMenu, IframeSrc: "ftp://example.com/report"},
 		{Type: menuTypeMenu, Link: "https://example.com", IframeSrc: "https://example.com/embed"},
 		{Type: systemaccess.MenuTypeButton, AuthCode: "system:user:add", Link: "https://example.com"},
-		{Type: menuTypeDirectory, IframeSrc: "https://example.com/embed"},
+		{Type: MenuTypeDirectory, IframeSrc: "https://example.com/embed"},
 	}
 	for _, input := range invalid {
 		if err := validateMenuEditInput(&input); err == nil {

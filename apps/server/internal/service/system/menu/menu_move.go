@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"context"
@@ -67,7 +67,7 @@ func grantMovedMenuParentsTx(ctx context.Context, tx gdb.TX, tenantId string, me
 			if holds[[2]int64{roleId, parent.Id}] {
 				continue
 			}
-			if parent.Type != menuTypeDirectory || parent.AuthCode != "" {
+			if parent.Type != MenuTypeDirectory || parent.AuthCode != "" {
 				return inputerror.Invalid("menu.move_parent_not_held", i18n.Params{"parent": parent.Title})
 			}
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{

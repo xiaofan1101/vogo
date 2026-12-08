@@ -23,7 +23,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
 
@@ -389,7 +389,7 @@ func (s *sMemberAuth) SMSVerify(ctx context.Context, in model.MemberSMSVerifyInp
 			if err != nil {
 				failure = memberAuthError("member_auth.member_unavailable")
 			} else {
-				version, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
+				version, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
 				if err != nil {
 					return err
 				}

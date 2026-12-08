@@ -19,8 +19,8 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	notificationinbox "vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -403,7 +403,7 @@ func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func(), 
 // ValidateInboxStream 收件箱推送是长连接，鉴权中间件只在建立时检查一次；心跳时按后台长连接的统一规则复核会话，
 // 见 systemservice.ValidateAdminStreamSession。
 func (s *sNotice) ValidateInboxStream(ctx context.Context, sessionId string, sessionVersion int64) error {
-	return systemservice.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
+	return systemsession.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
 }
 
 func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {

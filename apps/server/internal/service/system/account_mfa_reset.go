@@ -17,6 +17,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -111,12 +112,12 @@ func ResetUserMfaTx(ctx context.Context, tx gdb.TX, tenantId string, userId int6
 		}
 		return false, inputerror.New(consts.CodeUserNotFound, "user.not_found")
 	}
-	return true, BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
+	return true, systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
 }
 
 // afterUserMfaReset 重置提交后清理会话缓存、写安全日志并通知本人；通知失败只记日志，重置已经生效。
 func afterUserMfaReset(ctx context.Context, tenantId string, userId int64) {
-	CleanupAdminSessionCache(ctx, tenantId, userId)
+	systemsession.CleanupAdminSessionCache(ctx, tenantId, userId)
 	g.Log().Infof(ctx, "后台账号二次验证已重置 tenant=%s user=%d operator=%d", tenantId, userId, bizctx.UserID(ctx))
 	if accountSecurityNotifier == nil {
 		g.Log().Warningf(ctx, "站内消息未就绪，未通知二次验证重置 tenant=%s user=%d", tenantId, userId)

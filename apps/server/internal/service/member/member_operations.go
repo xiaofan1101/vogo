@@ -30,10 +30,10 @@ import (
 	membermenu "vogo/internal/service/member/menuaccess"
 	membersessions "vogo/internal/service/member/sessioncache"
 	notificationinbox "vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/internal/viewtime"
@@ -935,11 +935,11 @@ func validatePortalMemberTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	if member.Id == 0 || member.Status != consts.StatusEnabled || member.Username != auth.Username {
 		return entity.TenantMember{}, memberSessionExpiredError()
 	}
-	version, err := systemservice.CurrentSessionVersionTx(ctx, tx, auth.TenantId, systemservice.SessionPrincipalMember, auth.MemberId)
+	version, err := systemsession.CurrentSessionVersionTx(ctx, tx, auth.TenantId, systemsession.SessionPrincipalMember, auth.MemberId)
 	if err != nil && !dbmodel.IsNoRows(err) {
 		return entity.TenantMember{}, err
 	}
-	if !systemservice.SessionVersionsMatch(version, auth.SessionVersion) {
+	if !systemsession.SessionVersionsMatch(version, auth.SessionVersion) {
 		return entity.TenantMember{}, memberSessionExpiredError()
 	}
 	return member, nil
@@ -1018,7 +1018,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		if err = setMemberPasswordTx(ctx, tx, input.TenantId, do.TenantMember{Id: member.Id, TenantId: input.TenantId}, input.NewPassword, hash, true, do.TenantMember{}); err != nil {
 			return err
 		}
-		return systemservice.BumpMemberSessionVersionTx(ctx, tx, input.TenantId, member.Id)
+		return systemsession.BumpMemberSessionVersionTx(ctx, tx, input.TenantId, member.Id)
 	})
 	if err == nil {
 		membersessions.Cleanup(ctx, input.TenantId, input.MemberId)

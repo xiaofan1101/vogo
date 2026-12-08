@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
 	"vogo/internal/service/passwordreset"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -81,7 +82,7 @@ func createPasswordResetTestUser(t *testing.T, tenantID, username string, row do
 	}
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
-		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
+		systemsession.CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
 		for _, statement := range []string{
 			"DELETE FROM shared.admin_notice WHERE tenant_id=$1 AND id IN (SELECT notice_id FROM shared.admin_notice_recipient WHERE tenant_id=$1 AND user_id=$2)",
 			"DELETE FROM shared.admin_notice_recipient WHERE tenant_id=$1 AND user_id=$2",
@@ -220,7 +221,7 @@ func TestAdminPasswordResetByCodePostgres(t *testing.T) {
 	userID := createPasswordResetTestUser(t, tenant, username, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true,
 		Email: "reset-flow@example.com", MustChangePassword: true, LockedUntil: gtime.New(time.Now().Add(time.Hour))})
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		_, err := ensureAdminSessionVersionTx(ctx, tx, tenant, userID)
+		_, err := systemsession.EnsureAdminSessionVersionTx(ctx, tx, tenant, userID)
 		return err
 	}); err != nil {
 		t.Fatal(err)

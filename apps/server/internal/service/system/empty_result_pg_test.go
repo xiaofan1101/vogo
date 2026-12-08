@@ -20,6 +20,8 @@ import (
 	systemattachment "vogo/internal/service/system/attachment"
 	systemguard "vogo/internal/service/system/guard"
 	systemmaintenance "vogo/internal/service/system/maintenance"
+	systemmenu "vogo/internal/service/system/menu"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -54,7 +56,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	}{
 
 		{"menu", "菜单不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := loadMenuMutationStateTx(ctx, tx, tenantID, missingID)
+			_, err := systemmenu.LoadMenuMutationStateTx(ctx, tx, tenantID, missingID)
 			return err
 		}},
 		{"role", "角色不存在", func(ctx context.Context, tx gdb.TX) error {
@@ -70,7 +72,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return err
 		}},
 		{"export actor", "会话已过期", func(ctx context.Context, tx gdb.TX) error {
-			return ValidateAdminCSVExportActorTx(ctx, tx, tenantID, missingID, 1)
+			return systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, missingID, 1)
 		}},
 
 		{"data scope actor", "会话已过期", func(ctx context.Context, tx gdb.TX) error {
@@ -177,7 +179,7 @@ func TestSessionVersionReturningPostgres(t *testing.T) {
 			return err
 		}
 		for _, want := range []int64{2, 3} {
-			got, err := bumpSessionVersionTx(ctx, tx, tenantID, sessionPrincipalAdmin, userID)
+			got, err := systemsession.BumpSessionVersionTx(ctx, tx, tenantID, systemsession.SessionPrincipalAdmin, userID)
 			if err != nil {
 				return err
 			}

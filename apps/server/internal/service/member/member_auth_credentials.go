@@ -16,8 +16,8 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemservice "vogo/internal/service/system"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
 
@@ -206,7 +206,7 @@ func (s *sMemberAuth) Bind(ctx context.Context, in model.MemberCredentialInput) 
 		if err = s.finishFlowTx(ctx, tx, f); err != nil {
 			return err
 		}
-		return systemservice.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
+		return systemsession.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
 	})
 	if err == nil {
 		membersessions.Cleanup(ctx, a.TenantId, a.MemberId)
@@ -246,7 +246,7 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 		if err = setMemberPasswordTx(ctx, tx, a.TenantId, do.TenantMember{TenantId: a.TenantId, Id: a.MemberId, LocalLoginEnabled: false}, in.NewPassword, hash, true, do.TenantMember{LocalLoginEnabled: true}); err != nil {
 			return err
 		}
-		return systemservice.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
+		return systemsession.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
 	})
 	if err == nil {
 		membersessions.Cleanup(ctx, a.TenantId, a.MemberId)
@@ -342,7 +342,7 @@ func (s *sMemberAuth) Unbind(ctx context.Context, in model.MemberCredentialInput
 		if err = memberRevokeIdentityTx(ctx, tx, a.TenantId, identity, p, "unlinked"); err != nil {
 			return err
 		}
-		return systemservice.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
+		return systemsession.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
 	})
 	if err == nil {
 		membersessions.Cleanup(ctx, a.TenantId, a.MemberId)

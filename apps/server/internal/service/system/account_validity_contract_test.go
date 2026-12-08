@@ -9,7 +9,7 @@ import (
 func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	authSource := readAccountValiditySource(t, "auth.go")
 	userSource := readAccountValiditySource(t, "user.go")
-	onlineSource := readAccountValiditySource(t, "online.go")
+	onlineSource := readAccountValiditySource(t, "session/online.go")
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
 	cmdSource := readAccountValiditySource(t, "../../cmd/cmd.go")
 

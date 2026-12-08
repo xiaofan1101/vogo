@@ -13,18 +13,6 @@ import (
 	"vogo/utility"
 )
 
-func findDeptByName(items []model.DeptItem, name string) *model.DeptItem {
-	for i := range items {
-		if items[i].Name == name {
-			return &items[i]
-		}
-		if found := findDeptByName(items[i].Children, name); found != nil {
-			return found
-		}
-	}
-	return nil
-}
-
 func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		name := fmt.Sprintf("负责人部门_%d", utility.GenID())
@@ -35,7 +23,7 @@ func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		dept := findDeptByName(tree, name)
+		dept := bizfixture.FindDeptByName(tree, name)
 		if dept == nil || dept.LeaderUserId != f.User || dept.LeaderUserName != "删除回归用户" {
 			t.Fatalf("department must show its leader user, got %#v", dept)
 		}

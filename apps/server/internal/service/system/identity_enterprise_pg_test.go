@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -41,7 +42,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				beforeSession, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+				beforeSession, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 				if err != nil {
 					return err
 				}
@@ -96,7 +97,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				afterSession, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+				afterSession, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 				if err != nil {
 					return err
 				}

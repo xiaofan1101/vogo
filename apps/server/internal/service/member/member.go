@@ -41,6 +41,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
+	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -486,7 +487,7 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 				return err
 			}
 			if page*100 >= result.Total {
-				return systemservice.ValidateAdminCSVExportActor(
+				return systemsession.ValidateAdminCSVExportActor(
 					ctx,
 					bizctx.TenantIDOrDefault(ctx),
 					input.ActorUserId,
@@ -501,7 +502,7 @@ func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExport
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}
 		var err error
@@ -512,7 +513,7 @@ func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExport
 		if err != nil {
 			return err
 		}
-		return systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
+		return systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
 	})
 	return result, err
 }
@@ -736,7 +737,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			}
 			invalidateSessions = req.Status != current.Status || username != current.Username
 			if invalidateSessions {
-				return systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
+				return systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
 			}
 			return nil
 		}
@@ -864,7 +865,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 			if err := softDeleteMemberTx(ctx, tx, tenantId, id, userId); err != nil {
 				return err
 			}
-			if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+			if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 		}
@@ -903,7 +904,7 @@ func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error 
 			if affected, _ := result.RowsAffected(); affected != 1 {
 				return inputerror.New(consts.CodeParamInvalid, "member.not_found")
 			}
-			if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+			if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 		}
@@ -963,7 +964,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 			do.TenantMember{LocalLoginEnabled: true, LoginFailureResetAt: gtime.Now(), UpdatedBy: bizctx.UserID(ctx)}); err != nil {
 			return err
 		}
-		return systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id)
+		return systemsession.BumpMemberSessionVersionTx(ctx, tx, tenantId, id)
 	})
 	if err != nil {
 		return err
@@ -1368,7 +1369,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			}
 			restored = true
 		}
-		sessionVersion, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
+		sessionVersion, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
 		if err != nil {
 			return err
 		}
@@ -1418,7 +1419,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 		return nil, err
 	}
 	if profile.Id == 0 || profile.Status != consts.StatusEnabled || profile.Username != input.Username ||
-		!systemservice.SessionVersionsMatch(profile.SessionVersion, input.SessionVersion) {
+		!systemsession.SessionVersionsMatch(profile.SessionVersion, input.SessionVersion) {
 		return nil, inputerror.New(consts.CodeNotLoggedIn, "member.session_expired")
 	}
 	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)

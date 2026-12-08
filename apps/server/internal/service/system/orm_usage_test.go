@@ -12,7 +12,7 @@ func TestSystemCrudServicesUseGoFrameOrm(t *testing.T) {
 		"access/access_code.go",
 		"dept.go",
 		"auditlog/login_log.go",
-		"menu.go",
+		"menu/menu.go",
 		"auditlog/oper_log.go",
 		"auditlog/oper_log_tenant_activity.go",
 		"role.go",

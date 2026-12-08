@@ -12,8 +12,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemmenu "vogo/internal/service/system/menu"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -30,7 +30,7 @@ func TestRestoringMenuRoleGrantsRequiresTheOperatorToOwnTheMenuPostgres(t *testi
 		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: f.Role, MenuId: menuID}).Insert(); err != nil {
 			return err
 		}
-		if err := systemservice.Menu().Delete(ctx, []int64{menuID}); err != nil {
+		if err := systemmenu.Menu().Delete(ctx, []int64{menuID}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:menu:deleted:list", "system:menu:deleted:restore"}); err != nil {

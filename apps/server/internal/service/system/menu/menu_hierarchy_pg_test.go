@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"context"
@@ -27,7 +27,7 @@ func TestButtonsCannotHaveChildMenusPostgres(t *testing.T) {
 			return value.Int64(), err
 		}
 		dirName, pageName, buttonName := fmt.Sprintf("HierDir%d", suffix), fmt.Sprintf("HierPage%d", suffix), fmt.Sprintf("HierBtn%d", suffix)
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: dirName, Title: "目录", Path: fmt.Sprintf("/hier-%d", suffix), Type: menuTypeDirectory, Status: 1}); err != nil {
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: dirName, Title: "目录", Path: fmt.Sprintf("/hier-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 			return err
 		}
 		dir, err := menuId(dirName)
@@ -66,7 +66,7 @@ func TestMenuSortRespectsTheSortFieldPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		suffix := utility.GenID()
 		dirName := fmt.Sprintf("SortDir%d", suffix)
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: dirName, Title: "排序目录", Path: fmt.Sprintf("/sort-%d", suffix), Type: menuTypeDirectory, Status: 1}); err != nil {
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: dirName, Title: "排序目录", Path: fmt.Sprintf("/sort-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 			return err
 		}
 		dir, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: bizctx.TenantID(ctx), Name: dirName}).Fields("id").Value()
@@ -106,11 +106,11 @@ func TestMovedMenusKeepTheirRolesParentsPostgres(t *testing.T) {
 			value, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: bizctx.TenantID(ctx), Name: input.Name}).Fields("id").Value()
 			return value.Int64(), err
 		}
-		from, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveFrom%d", suffix), Title: "原目录", Path: fmt.Sprintf("/move-from-%d", suffix), Type: menuTypeDirectory, Status: 1})
+		from, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveFrom%d", suffix), Title: "原目录", Path: fmt.Sprintf("/move-from-%d", suffix), Type: MenuTypeDirectory, Status: 1})
 		if err != nil {
 			return err
 		}
-		to, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveTo%d", suffix), Title: "新目录", Path: fmt.Sprintf("/move-to-%d", suffix), Type: menuTypeDirectory, Status: 1})
+		to, err := create(model.MenuEditInput{Name: fmt.Sprintf("MoveTo%d", suffix), Title: "新目录", Path: fmt.Sprintf("/move-to-%d", suffix), Type: MenuTypeDirectory, Status: 1})
 		if err != nil {
 			return err
 		}

@@ -36,10 +36,8 @@ func largeTreeIds() (ids, pids []int64) {
 func TestTreeBuildersScaleLinearlyWithNodeCount(t *testing.T) {
 	ids, pids := largeTreeIds()
 	depts := make([]model.DeptItem, len(ids))
-	menus := make([]model.MenuListItem, len(ids))
 	for i := range ids {
 		depts[i] = model.DeptItem{Id: ids[i], Pid: pids[i]}
-		menus[i] = model.MenuListItem{Id: ids[i], Pid: pids[i]}
 	}
 
 	started := time.Now()
@@ -49,15 +47,6 @@ func TestTreeBuildersScaleLinearlyWithNodeCount(t *testing.T) {
 	}
 	if len(deptTree) != largeTreeBranches || len(deptTree[0].Children) != largeTreeLeaves {
 		t.Fatalf("department tree shape = %d roots / %d children, want %d / %d", len(deptTree), len(deptTree[0].Children), largeTreeBranches, largeTreeLeaves)
-	}
-
-	started = time.Now()
-	menuTree := buildMenuListTree(menus)
-	if elapsed := time.Since(started); elapsed > largeTreeBuildBudget {
-		t.Fatalf("menu tree of %d nodes took %s, want under %s", largeTreeNodes, elapsed, largeTreeBuildBudget)
-	}
-	if len(menuTree) != largeTreeBranches || len(menuTree[0].Children) != largeTreeLeaves {
-		t.Fatalf("menu tree shape = %d roots / %d children, want %d / %d", len(menuTree), len(menuTree[0].Children), largeTreeBranches, largeTreeLeaves)
 	}
 }
 
@@ -95,13 +84,5 @@ func TestTreeBuildersKeepOrderAndVisibleRoots(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("tree = %q, want %q", got, want)
 		}
-	}
-
-	menus := buildMenuTree([]model.MenuItem{{Id: 2, Pid: 1}, {Id: 1, Pid: 0}, {Id: 3, Pid: 0}})
-	if len(menus) != 2 || menus[0].Id != 1 || len(menus[0].Children) != 1 || menus[0].Children[0].Id != 2 || menus[1].Children != nil {
-		t.Fatalf("menu tree = %+v", menus)
-	}
-	if buildMenuListTree(nil) != nil {
-		t.Fatal("an empty menu list must build a nil tree")
 	}
 }

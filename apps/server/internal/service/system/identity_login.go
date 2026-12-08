@@ -28,6 +28,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -475,7 +476,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "identity.reason_pending_verification", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {
 			return err
 		}
-		return BumpAdminSessionVersionTx(ctx, tx, tenant, userID)
+		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, userID)
 	})
 }
 func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemmenu "vogo/internal/service/system/menu"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -59,7 +60,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		adminRole, err := builtinPlatformAdminRoleID(ctx, tx)
+		adminRole, err := bizfixture.BuiltinPlatformAdminRoleID(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -110,7 +111,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: tenantAdmin, TenantId: tenant, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, IsBuiltin: true, DataScope: systemaccess.DataScopeAll, Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menu, TenantId: tenant, Name: fmt.Sprintf("Lockout%d", menu), Title: "目录", Path: fmt.Sprintf("/lockout-%d", menu), Type: menuTypeDirectory, Level: 1, TreePath: "0/", Status: 1}).Insert(); err != nil {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menu, TenantId: tenant, Name: fmt.Sprintf("Lockout%d", menu), Title: "目录", Path: fmt.Sprintf("/lockout-%d", menu), Type: systemmenu.MenuTypeDirectory, Level: 1, TreePath: "0/", Status: 1}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: tenant, UserId: tenantActor, RoleId: tenantAdmin}).Insert(); err != nil {

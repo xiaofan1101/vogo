@@ -42,7 +42,7 @@ func TestValidateRoleIdentityProtection(t *testing.T) {
 func TestBuiltInRoleProtectionIsAppliedAcrossManagementLifecycle(t *testing.T) {
 	roleSource := readAccountValiditySource(t, "role.go")
 	userSource := readAccountValiditySource(t, "user.go")
-	menuSource := readAccountValiditySource(t, "menu.go")
+	menuSource := readAccountValiditySource(t, "menu/menu.go")
 
 	for _, snippet := range []string{
 		"validateRoleCreate(",

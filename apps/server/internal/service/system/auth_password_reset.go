@@ -27,6 +27,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -208,7 +209,7 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 	if err != nil {
 		return adminPasswordResetError(err)
 	}
-	CleanupAdminSessionCache(ctx, tenant, account.Id)
+	systemsession.CleanupAdminSessionCache(ctx, tenant, account.Id)
 	return nil
 }
 
@@ -233,7 +234,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 		do.AdminUser{MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}); err != nil {
 		return err
 	}
-	if err := BumpAdminSessionVersionTx(ctx, tx, tenant, account.Id); err != nil {
+	if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, account.Id); err != nil {
 		return err
 	}
 	if err := recordAdminPasswordResetAuditTx(ctx, tx, tenant, account); err != nil {

@@ -22,6 +22,7 @@ import (
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -425,7 +426,7 @@ func revokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, row entity.
 		return err
 	}
 	if row.UserId > 0 {
-		return BumpAdminSessionVersionTx(ctx, tx, tenant, row.UserId)
+		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, row.UserId)
 	}
 	return nil
 }
@@ -557,7 +558,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			return 0, err
 		}
 		if dept != account.DeptId || !batchids.SameSet(previousRoles, nextRoles) {
-			if err = BumpAdminSessionVersionTx(ctx, tx, tenant, old.UserId); err != nil {
+			if err = systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, old.UserId); err != nil {
 				return 0, err
 			}
 		}

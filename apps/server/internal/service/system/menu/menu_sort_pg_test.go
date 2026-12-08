@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"context"
@@ -21,7 +21,7 @@ func TestMenuSortReordersSiblingsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		suffix := utility.GenID()
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("SortDir%d", suffix), Title: "目录", Path: fmt.Sprintf("/sort-%d", suffix), Type: menuTypeDirectory, Status: 1}); err != nil {
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("SortDir%d", suffix), Title: "目录", Path: fmt.Sprintf("/sort-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 			return err
 		}
 		parent, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenant, Name: fmt.Sprintf("SortDir%d", suffix)}).Fields("id").Value()

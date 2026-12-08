@@ -10,7 +10,7 @@ import (
 
 	"vogo/internal/consts"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 )
 
 func TestMemberSecurityMutationsRevokePortalSessions(t *testing.T) {
@@ -80,13 +80,13 @@ func TestMemberSessionAcceptsOnlyCurrentJSONContract(t *testing.T) {
 
 func TestPortalMemberSessionRejectsStaleDatabaseVersionEvenWhenRedisEntryRemains(t *testing.T) {
 	_, sessionMatches := decodeMemberSession(`{"v":1,"sid":"session-1","method":"password"}`, "session-1")
-	if !sessionMatches || !systemservice.SessionVersionsMatch(3, 3) {
+	if !sessionMatches || !systemsession.SessionVersionsMatch(3, 3) {
 		t.Fatal("current database session version should accept the matching Redis session")
 	}
-	if sessionMatches && systemservice.SessionVersionsMatch(4, 3) {
+	if sessionMatches && systemsession.SessionVersionsMatch(4, 3) {
 		t.Fatal("stale member token must be rejected even when its Redis session remains")
 	}
-	if sessionMatches && systemservice.SessionVersionsMatch(0, 0) {
+	if sessionMatches && systemsession.SessionVersionsMatch(0, 0) {
 		t.Fatal("missing session version authority must fail closed")
 	}
 }

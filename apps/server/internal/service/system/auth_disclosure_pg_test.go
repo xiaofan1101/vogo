@@ -22,6 +22,7 @@ import (
 	"vogo/internal/security/directory"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -48,7 +49,7 @@ func createLoginTestUser(t *testing.T, password string, row do.AdminUser) string
 	}
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
-		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
+		systemsession.CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
 		if err := bizfixture.DeleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
 			t.Errorf("cleanup login alerts: %v", err)
 		}

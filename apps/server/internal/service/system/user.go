@@ -31,6 +31,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -511,7 +512,7 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 				return err
 			}
 			if page*100 >= result.Total {
-				return ValidateAdminCSVExportActor(
+				return systemsession.ValidateAdminCSVExportActor(
 					ctx,
 					bizctx.TenantIDOrDefault(ctx),
 					input.ActorUserId,
@@ -526,7 +527,7 @@ func (s *sUser) ExportCSVPage(ctx context.Context, input model.UserCSVExportInpu
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.UserListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}
 		var err error
@@ -539,7 +540,7 @@ func (s *sUser) ExportCSVPage(ctx context.Context, input model.UserCSVExportInpu
 		if err != nil {
 			return err
 		}
-		return ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
+		return systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
 	})
 	return result, err
 }
@@ -918,7 +919,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		}
 		invalidateSessions = invalidateSessions || accountAccessChanged
 		if invalidateSessions {
-			return BumpAdminSessionVersionTx(ctx, tx, tenantId, targetUserId)
+			return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, targetUserId)
 		}
 		return nil
 	})
@@ -932,7 +933,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		}
 	}
 	if invalidateSessions {
-		CleanupAdminSessionCache(ctx, tenantId, targetUserId)
+		systemsession.CleanupAdminSessionCache(ctx, tenantId, targetUserId)
 	}
 
 	return nil
@@ -1015,7 +1016,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err = systemguard.ValidateLastPlatformSuperAdmin(currentPermanentSuper, false, otherPermanentSuperCount); err != nil {
 				return err
 			}
-			if err = BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+			if err = systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 			batchID := utility.GenID()
@@ -1044,7 +1045,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	}
 
 	for _, id := range ids {
-		CleanupAdminSessionCache(ctx, tenantId, id)
+		systemsession.CleanupAdminSessionCache(ctx, tenantId, id)
 	}
 	return nil
 }
@@ -1112,7 +1113,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return inputerror.New(consts.CodeParamInvalid, "user.not_found")
 			}
 			if status != consts.StatusEnabled {
-				if err = BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				if err = systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 					return err
 				}
 			}
@@ -1124,7 +1125,7 @@ func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
 	}
 	if status != consts.StatusEnabled {
 		for _, id := range ids {
-			CleanupAdminSessionCache(ctx, tenantId, id)
+			systemsession.CleanupAdminSessionCache(ctx, tenantId, id)
 		}
 	}
 	return nil
@@ -1183,7 +1184,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 			if err := resetUserPasswordTx(ctx, tx, tenantId, userId, id, hash, mustChange); err != nil {
 				return err
 			}
-			if err := BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+			if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 		}
@@ -1193,7 +1194,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 		return err
 	}
 	for _, id := range ids {
-		CleanupAdminSessionCache(ctx, tenantId, id)
+		systemsession.CleanupAdminSessionCache(ctx, tenantId, id)
 	}
 	return nil
 }
@@ -1262,7 +1263,7 @@ func (s *sUser) SetDept(ctx context.Context, ids []int64, deptId int64) error {
 		return err
 	}
 	for _, id := range ids {
-		CleanupAdminSessionCache(ctx, tenantId, id)
+		systemsession.CleanupAdminSessionCache(ctx, tenantId, id)
 	}
 	return nil
 }
@@ -1294,7 +1295,7 @@ func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId i
 		Data(do.AdminUser{DeptId: deptId, UpdatedBy: bizctx.UserID(ctx)}).Update(); err != nil {
 		return err
 	}
-	return BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
+	return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
 }
 
 func validateManualUserLock(now time.Time, actorUserId, targetUserId int64, lockedUntil *gtime.Time) error {
@@ -1378,12 +1379,12 @@ func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) err
 		if err := admins.EnsureRemainTx(ctx, tx); err != nil {
 			return err
 		}
-		return BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
+		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, id)
 	})
 	if err != nil {
 		return err
 	}
-	CleanupAdminSessionCache(ctx, tenantId, id)
+	systemsession.CleanupAdminSessionCache(ctx, tenantId, id)
 	return nil
 }
 
@@ -1476,11 +1477,11 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{MustChangePassword: false, UpdatedBy: userId}); err != nil {
 			return err
 		}
-		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
+		return systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
 	})
 	if err != nil {
 		return err
 	}
-	CleanupAdminSessionCache(ctx, tenantId, userId)
+	systemsession.CleanupAdminSessionCache(ctx, tenantId, userId)
 	return nil
 }

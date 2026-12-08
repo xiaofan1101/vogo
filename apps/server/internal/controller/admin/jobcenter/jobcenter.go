@@ -13,7 +13,7 @@ import (
 	commonController "vogo/internal/controller/admin/common"
 	jobmodel "vogo/internal/model/jobcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 )
 
 var JobCenter = cJobCenter{}
@@ -261,7 +261,7 @@ func (c *cJobCenter) ExecutionLogStream(ctx context.Context, req *v1.ExecutionLo
 	}
 	defer unsubscribe()
 	err = serveExecutionLogStream(ctx, r, events, executionLogStreamHeartbeat, func(ctx context.Context) error {
-		return systemservice.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
+		return systemsession.ValidateAdminStreamSession(ctx, sessionId, sessionVersion)
 	})
 	return &v1.ExecutionLogStreamRes{}, err
 }

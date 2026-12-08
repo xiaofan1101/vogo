@@ -22,6 +22,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -65,14 +66,14 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
-		CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
+		systemsession.CleanupAdminSessionCache(cleanupCtx, tenantID, userID)
 		if err := bizfixture.DeleteLoginAlertNotices(cleanupCtx, tenantID, userID); err != nil {
 			t.Errorf("cleanup login alerts: %v", err)
 		}
 		if _, err := g.DB().Exec(cleanupCtx, "DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2", tenantID, username); err != nil {
 			t.Errorf("cleanup login logs: %v", err)
 		}
-		if _, err := g.DB().Exec(cleanupCtx, "DELETE FROM shared.auth_session_version WHERE tenant_id=$1 AND principal_type=$2 AND principal_id=$3", tenantID, sessionPrincipalAdmin, userID); err != nil {
+		if _, err := g.DB().Exec(cleanupCtx, "DELETE FROM shared.auth_session_version WHERE tenant_id=$1 AND principal_type=$2 AND principal_id=$3", tenantID, systemsession.SessionPrincipalAdmin, userID); err != nil {
 			t.Errorf("cleanup session version: %v", err)
 		}
 		if _, err := g.DB().Exec(cleanupCtx, "DELETE FROM shared.admin_user WHERE tenant_id=$1 AND id=$2", tenantID, userID); err != nil {
@@ -154,7 +155,7 @@ func loadAdminSessionVersion(t *testing.T, ctx context.Context, tenantID string,
 	var version int64
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var err error
-		version, err = CurrentSessionVersionTx(txCtx, tx, tenantID, sessionPrincipalAdmin, userID)
+		version, err = systemsession.CurrentSessionVersionTx(txCtx, tx, tenantID, systemsession.SessionPrincipalAdmin, userID)
 		return err
 	}); err != nil {
 		t.Fatal(err)

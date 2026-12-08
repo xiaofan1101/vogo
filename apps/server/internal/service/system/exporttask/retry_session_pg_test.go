@@ -19,7 +19,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -31,10 +31,10 @@ func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"system:user:export"}); err != nil {
 			return err
 		}
-		if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
 			return err
 		}
-		version, err := systemservice.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
 		if err != nil {
 			return err
 		}

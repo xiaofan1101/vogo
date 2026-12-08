@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/pgtest"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -48,7 +49,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		userID := items[0].UserId
 
 		// 部门管理里调整主部门，账号的部门（数据权限依据）随之改变，旧会话失效。
-		version, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, userID)
+		version, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, userID)
 		if err != nil {
 			return err
 		}
@@ -59,7 +60,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		if err != nil || dept.Int64() != 1 {
 			return fmt.Errorf("setting the primary department must move the account too, got %v %v", dept, err)
 		}
-		after, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, userID)
+		after, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, userID)
 		if err != nil || after == version {
 			return fmt.Errorf("moving the account must invalidate its sessions: %v", err)
 		}

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -58,7 +59,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		if err := expectScopeError(User().Delete(ctx, []int64{target}), "deleting"); err != nil {
 			return err
 		}
-		if err := expectScopeError(Online().Kick(ctx, target), "kicking offline"); err != nil {
+		if err := expectScopeError(systemsession.Online().Kick(ctx, target), "kicking offline"); err != nil {
 			return err
 		}
 		row, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: target}).Fields("username,real_name,status").One()

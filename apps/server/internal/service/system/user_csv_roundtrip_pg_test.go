@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -39,7 +40,7 @@ func TestUserCSVExportCanBeImportedBackPostgres(t *testing.T) {
 			Data(do.AdminUser{DeptId: parent, PostIds: strconv.FormatInt(postId, 10), Phone: phone}).Update(); err != nil {
 			return err
 		}
-		version, err := ensureAdminSessionVersionTx(ctx, tx, tenant, f.Actor)
+		version, err := systemsession.EnsureAdminSessionVersionTx(ctx, tx, tenant, f.Actor)
 		if err != nil {
 			return err
 		}

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/security/requestorigin"
 	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
 
@@ -61,7 +62,7 @@ func mapLoginOutput(output *model.LoginOutput) *v1.LoginRes {
 
 // Logout 退出登录
 func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRes, err error) {
-	if err = logout(ctx, ghttp.RequestFromCtx(ctx), systemservice.Online().LogoutSession); err != nil {
+	if err = logout(ctx, ghttp.RequestFromCtx(ctx), systemsession.Online().LogoutSession); err != nil {
 		return nil, err
 	}
 	return &v1.LogoutRes{}, nil

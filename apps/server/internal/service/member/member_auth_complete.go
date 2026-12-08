@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
 
@@ -288,7 +288,7 @@ func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entit
 			return out, err
 		}
 	}
-	out.Version, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, f.TenantId, out.Member.Id)
+	out.Version, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, f.TenantId, out.Member.Id)
 	if err != nil {
 		return out, err
 	}

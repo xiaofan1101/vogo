@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -226,7 +226,7 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 		if err := MemberAuth().DeleteAccount(ctx, model.MemberAccountDeleteInput{Auth: fx.auth, Grant: grant, Username: "someone_else"}); err == nil || !strings.Contains(err.Error(), "账号") {
 			return fmt.Errorf("a wrong username confirmation must be refused, got %v", err)
 		}
-		before, err := systemservice.CurrentSessionVersionTx(ctx, tx, tenant, systemservice.SessionPrincipalMember, member.Id)
+		before, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalMember, member.Id)
 		if err != nil {
 			return err
 		}
@@ -270,7 +270,7 @@ func TestMemberSelfDeleteOnlyMarksTheAccountPostgres(t *testing.T) {
 		if unused, err := dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Where(do.TenantMemberOperationGrant{TenantId: tenant, MemberId: member.Id}).WhereNull("consumed_at").Count(); err != nil || unused != 0 {
 			return fmt.Errorf("every grant must be used up, %d left (%v)", unused, err)
 		}
-		if after, err := systemservice.CurrentSessionVersionTx(ctx, tx, tenant, systemservice.SessionPrincipalMember, member.Id); err != nil || after <= before {
+		if after, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalMember, member.Id); err != nil || after <= before {
 			return fmt.Errorf("deletion must revoke every session, version %d -> %d (%v)", before, after, err)
 		}
 		if Member().matchPortalMemberSession(ctx, tenant, member.Id, fx.auth.SessionId) {

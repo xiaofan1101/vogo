@@ -16,20 +16,10 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
-
-func builtinPlatformAdminRoleID(ctx context.Context, tx gdb.TX) (int64, error) {
-	value, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformAdmin}).Fields("id").Value()
-	if err != nil {
-		return 0, err
-	}
-	if value.Int64() == 0 {
-		return 0, fmt.Errorf("integration database needs the default admin role")
-	}
-	return value.Int64(), nil
-}
 
 func expectNoPermission(err error, action string) error {
 	if err == nil || !strings.Contains(err.Error(), "管理员") {
@@ -41,7 +31,7 @@ func expectNoPermission(err error, action string) error {
 // 没有内置管理员角色的操作人，即使拥有用户管理权限和全部数据范围，也不能管理平台管理员账号或给自己授予管理员角色。
 func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		adminRole, err := builtinPlatformAdminRoleID(ctx, tx)
+		adminRole, err := bizfixture.BuiltinPlatformAdminRoleID(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -69,7 +59,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 		if err := expectNoPermission(User().Delete(ctx, []int64{target}), "deleting an admin"); err != nil {
 			return err
 		}
-		if err := expectNoPermission(Online().Kick(ctx, target), "kicking an admin offline"); err != nil {
+		if err := expectNoPermission(systemsession.Online().Kick(ctx, target), "kicking an admin offline"); err != nil {
 			return err
 		}
 		if err := expectNoPermission(Role().AddMembers(ctx, adminRole, []int64{f.User}), "adding admin role members"); err != nil {
@@ -135,10 +125,10 @@ func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"monitor:online:kick"}); err != nil {
 			return err
 		}
-		if err := Online().Kick(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无数据权限") {
+		if err := systemsession.Online().Kick(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无数据权限") {
 			return fmt.Errorf("kicking a user outside the data scope must be rejected, got %v", err)
 		}
-		if err := Online().Kick(ctx, utility.GenID()); err == nil || !strings.Contains(err.Error(), "用户不存在") {
+		if err := systemsession.Online().Kick(ctx, utility.GenID()); err == nil || !strings.Contains(err.Error(), "用户不存在") {
 			return fmt.Errorf("kicking a missing user must be rejected, got %v", err)
 		}
 		return nil

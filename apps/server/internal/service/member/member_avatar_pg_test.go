@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -81,10 +81,10 @@ func TestMemberAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 			return err
 		}
 
-		if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, consts.DefaultTenantId, first); err != nil {
+		if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, consts.DefaultTenantId, first); err != nil {
 			return err
 		}
-		version, err := systemservice.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, systemservice.SessionPrincipalMember, first)
+		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, systemsession.SessionPrincipalMember, first)
 		if err != nil {
 			return err
 		}

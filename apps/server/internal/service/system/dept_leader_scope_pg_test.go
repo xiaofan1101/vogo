@@ -52,7 +52,7 @@ func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		ownDept, childDept := findDeptByName(tree, rows[0].Name.(string)), findDeptByName(tree, rows[1].Name.(string))
+		ownDept, childDept := bizfixture.FindDeptByName(tree, rows[0].Name.(string)), bizfixture.FindDeptByName(tree, rows[1].Name.(string))
 		if ownDept == nil || childDept == nil {
 			return fmt.Errorf("both departments in scope must be listed, got %+v", tree)
 		}

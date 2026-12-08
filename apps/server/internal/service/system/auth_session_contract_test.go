@@ -25,7 +25,7 @@ func TestAuthenticationBindsAdminAndMemberTokensToDatabaseSessionVersion(t *test
 	}
 	memberSource = append(memberSource, sessionSource...)
 	for _, fragment := range []string{
-		"ensureAdminSessionVersionTx", "GenerateAccessTokenWithSessionVersionAndExpireSeconds",
+		"EnsureAdminSessionVersionTx", "GenerateAccessTokenWithSessionVersionAndExpireSeconds",
 	} {
 		if !strings.Contains(string(authSource), fragment) {
 			t.Fatalf("admin authentication missing session version binding %q", fragment)

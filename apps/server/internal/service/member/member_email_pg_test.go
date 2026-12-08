@@ -19,7 +19,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/service/passwordreset"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -55,7 +55,7 @@ func createMemberAccountFixture(t *testing.T, ctx context.Context, tx gdb.TX, in
 	if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
 		return entity.TenantMember{}, model.MemberPortalAuthenticatedInput{}, err
 	}
-	version, err := systemservice.EnsureMemberSessionVersionTx(ctx, tx, consts.DefaultTenantId, id)
+	version, err := systemsession.EnsureMemberSessionVersionTx(ctx, tx, consts.DefaultTenantId, id)
 	if err != nil {
 		return entity.TenantMember{}, model.MemberPortalAuthenticatedInput{}, err
 	}

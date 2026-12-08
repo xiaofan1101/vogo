@@ -30,6 +30,7 @@ import (
 	systemdict "vogo/internal/service/system/dict"
 	systemguard "vogo/internal/service/system/guard"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 )
@@ -367,12 +368,12 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 					}
 					output.RelatedCount += count
 					if resource.Table == "admin_user" {
-						if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+						if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
 							return err
 						}
 					}
 					if resource.Table == "tenant_member" {
-						if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+						if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
 							return err
 						}
 					}
@@ -444,7 +445,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 	}
 	if err == nil && input.Resource == "system:user" {
 		for _, id := range ids {
-			systemservice.CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), id)
+			systemsession.CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), id)
 		}
 	}
 	if err == nil && input.Resource == "member:tenant-member" {

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -43,7 +44,7 @@ func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T
 				return err
 			}
 		}
-		before, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+		before, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 		if err != nil {
 			return err
 		}
@@ -54,7 +55,7 @@ func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T
 		if err != nil || source["status"].Int() != consts.StatusDisabled || source["version"].Int64() != 2 {
 			return fmt.Errorf("disabling must store the status and a new version, got %v %v", source, err)
 		}
-		after, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+		after, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 		if err != nil || after == before {
 			return fmt.Errorf("disabling must expire sessions of bound accounts: %v", err)
 		}

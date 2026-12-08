@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 )
 
@@ -207,7 +208,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 			if err := dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: employee.UserId}).Data(do.AdminUser{DeptId: deptID, UpdatedBy: bizctx.UserID(ctx)}).Update()); err != nil {
 				return err
 			}
-			if err := BumpAdminSessionVersionTx(ctx, tx, tenant, employee.UserId); err != nil {
+			if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, employee.UserId); err != nil {
 				return err
 			}
 			movedAccount = employee.UserId
@@ -223,7 +224,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 		return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, Version: version}).Data(do.AdminEmployee{PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), Version: version + 1, UpdatedBy: bizctx.UserID(ctx)}).Update())
 	})
 	if err == nil && movedAccount > 0 {
-		CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), movedAccount)
+		systemsession.CleanupAdminSessionCache(ctx, bizctx.TenantID(ctx), movedAccount)
 	}
 	return err
 }

@@ -1,4 +1,4 @@
-package system
+package session
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	sessionPrincipalAdmin  = "admin"
+	SessionPrincipalAdmin  = "admin"
 	SessionPrincipalMember = "member"
 )
 
@@ -33,25 +33,25 @@ type adminCSVExportActorRow struct {
 	ValidUntil       *gtime.Time `json:"valid_until"`
 }
 
-func ensureAdminSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (int64, error) {
-	return ensureSessionVersionTx(ctx, tx, tenantId, sessionPrincipalAdmin, userId)
+func EnsureAdminSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (int64, error) {
+	return EnsureSessionVersionTx(ctx, tx, tenantId, SessionPrincipalAdmin, userId)
 }
 
 func EnsureMemberSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId string, memberId int64) (int64, error) {
-	return ensureSessionVersionTx(ctx, tx, tenantId, SessionPrincipalMember, memberId)
+	return EnsureSessionVersionTx(ctx, tx, tenantId, SessionPrincipalMember, memberId)
 }
 
 func BumpAdminSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) error {
-	_, err := bumpSessionVersionTx(ctx, tx, tenantId, sessionPrincipalAdmin, userId)
+	_, err := BumpSessionVersionTx(ctx, tx, tenantId, SessionPrincipalAdmin, userId)
 	return err
 }
 
 func BumpMemberSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId string, memberId int64) error {
-	_, err := bumpSessionVersionTx(ctx, tx, tenantId, SessionPrincipalMember, memberId)
+	_, err := BumpSessionVersionTx(ctx, tx, tenantId, SessionPrincipalMember, memberId)
 	return err
 }
 
-func ensureSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalType string, principalId int64) (int64, error) {
+func EnsureSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalType string, principalId int64) (int64, error) {
 	if err := validateSessionVersionIdentity(tenantId, principalType, principalId); err != nil {
 		return 0, err
 	}
@@ -66,7 +66,7 @@ func ensureSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalT
 	return CurrentSessionVersionTx(ctx, tx, tenantId, principalType, principalId)
 }
 
-func bumpSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalType string, principalId int64) (int64, error) {
+func BumpSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalType string, principalId int64) (int64, error) {
 	if err := validateSessionVersionIdentity(tenantId, principalType, principalId); err != nil {
 		return 0, err
 	}
@@ -110,7 +110,7 @@ func CurrentSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principal
 
 // ValidateAdminCSVExportActorTx revalidates the authenticated admin while a bounded export page is read.
 func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId string, userId, expectedVersion int64) error {
-	if err := validateSessionVersionIdentity(tenantId, sessionPrincipalAdmin, userId); err != nil || expectedVersion <= 0 {
+	if err := validateSessionVersionIdentity(tenantId, SessionPrincipalAdmin, userId); err != nil || expectedVersion <= 0 {
 		return systemaccess.AuthSessionExpiredError()
 	}
 
@@ -132,7 +132,7 @@ func ValidateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 		 WHERE tenant_id = $1
 		   AND principal_type = $2
 		   AND principal_id = $3
-	`, tenantId, sessionPrincipalAdmin, userId).Scan(&session); err != nil && !dbmodel.IsNoRows(err) {
+	`, tenantId, SessionPrincipalAdmin, userId).Scan(&session); err != nil && !dbmodel.IsNoRows(err) {
 		return gerror.Wrap(err, "复核 CSV 导出会话版本失败")
 	}
 	if err := ValidateAdminIdentityTx(ctx, tx, tenantId, userId, actor.IdentitySourceId); err != nil {
@@ -169,7 +169,7 @@ func advanceAdminSessionVersionIfCurrent(ctx context.Context, tenantId string, u
 }
 
 func bumpAdminSessionVersionIfCurrentTx(ctx context.Context, tx gdb.TX, tenantId string, userId, expectedVersion int64) (bool, error) {
-	if err := validateSessionVersionIdentity(tenantId, sessionPrincipalAdmin, userId); err != nil {
+	if err := validateSessionVersionIdentity(tenantId, SessionPrincipalAdmin, userId); err != nil {
 		return false, err
 	}
 	if expectedVersion <= 0 {
@@ -184,7 +184,7 @@ func bumpAdminSessionVersionIfCurrentTx(ctx context.Context, tx gdb.TX, tenantId
 		   AND principal_type = $2
 		   AND principal_id = $3
 		   AND version = $4
-	`, tenantId, sessionPrincipalAdmin, userId, expectedVersion)
+	`, tenantId, SessionPrincipalAdmin, userId, expectedVersion)
 	if err != nil {
 		return false, gerror.Wrap(err, "条件递增后台账号会话版本失败")
 	}
@@ -207,7 +207,7 @@ func validateSessionVersionIdentity(tenantId, principalType string, principalId 
 	if tenantId == "" || principalId <= 0 {
 		return fmt.Errorf("会话版本主体无效")
 	}
-	if principalType != sessionPrincipalAdmin && principalType != SessionPrincipalMember {
+	if principalType != SessionPrincipalAdmin && principalType != SessionPrincipalMember {
 		return fmt.Errorf("会话版本主体类型无效")
 	}
 	return nil

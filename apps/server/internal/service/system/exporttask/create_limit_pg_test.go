@@ -16,7 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -34,10 +34,10 @@ func TestExportTaskCreateLimitsUnfinishedTasksPostgres(t *testing.T) {
 			WhereIn("status", []string{"queued", "running"}).Data(do.SysExportTask{Status: "cancelled"}).Update(); err != nil {
 			return err
 		}
-		if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
 			return err
 		}
-		version, err := systemservice.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+		version, err := systemsession.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
 		if err != nil {
 			return err
 		}

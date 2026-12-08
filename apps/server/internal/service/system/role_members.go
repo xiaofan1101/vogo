@@ -13,6 +13,7 @@ import (
 	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -93,7 +94,7 @@ func (s *sRole) updateMembers(ctx context.Context, roleId int64, userIds []int64
 		return err
 	}
 	for _, userId := range changed {
-		CleanupAdminSessionCache(ctx, tenantId, userId)
+		systemsession.CleanupAdminSessionCache(ctx, tenantId, userId)
 	}
 	return nil
 }
@@ -158,7 +159,7 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 	if err != nil {
 		return false, err
 	}
-	return true, BumpAdminSessionVersionTx(ctx, tx, c.tenantId, userId)
+	return true, systemsession.BumpAdminSessionVersionTx(ctx, tx, c.tenantId, userId)
 }
 
 // ensureRoleNoLongerEffectiveTx 去掉手工授予后角色仍然生效，说明它由身份源映射授予，只能在身份源里调整。

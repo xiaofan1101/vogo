@@ -199,7 +199,7 @@ func TestCSVExportsRevalidateActorSessionForEveryBoundedPage(t *testing.T) {
 		}
 	}
 
-	authoritySource := sourcecheck.Read(t, "session_version.go")
+	authoritySource := sourcecheck.Read(t, "session/session_version.go")
 	authority := sourcecheck.FunctionBody(t, authoritySource, "ValidateAdminCSVExportActorTx")
 	for _, expected := range []string{"dao.AdminUser.Ctx(ctx).TX(tx)", "auth_session_version", "AccountEffectiveStatusAt"} {
 		if !strings.Contains(authority, expected) {

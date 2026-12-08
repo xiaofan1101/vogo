@@ -23,6 +23,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -115,7 +116,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err := seedAccountMfaTx(ctx, tx, tenant, f.User); err != nil {
 			return err
 		}
-		before, err := ensureAdminSessionVersionTx(ctx, tx, tenant, f.User)
+		before, err := systemsession.EnsureAdminSessionVersionTx(ctx, tx, tenant, f.User)
 		if err != nil {
 			return err
 		}
@@ -132,7 +133,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if state.MfaSecret != "" || state.MfaEnabledAt != nil || state.MfaLastUsedStep != 0 || len(state.RecoveryHashes()) != 0 {
 			return fmt.Errorf("reset must clear every MFA column, got %+v", state)
 		}
-		after, err := CurrentSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
+		after, err := systemsession.CurrentSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)
 		if err != nil {
 			return err
 		}

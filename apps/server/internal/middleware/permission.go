@@ -25,6 +25,7 @@ import (
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 )
 
@@ -606,7 +607,7 @@ func AccountGuard(r *ghttp.Request) {
 		if row.Id != 0 && !row.MustChangePassword && !isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
 			passwordExpired = systemcredential.AdminPasswordExpiredTx(ctx, tx, tenantId, row.PasswordChangedAt, row.LocalLoginEnabled, row.IdentitySourceId)
 		}
-		return systemservice.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
+		return systemsession.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "access.account_inactive"))
 		return
@@ -620,9 +621,9 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemservice.AdminIPNotAllowedKey))
 		return
 	}
-	if !systemservice.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
+	if !systemsession.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
 		// 只清理这个过期会话自己的标记；版本更新后重新登录的会话仍然有效。
-		if cleanupErr := systemservice.Online().RemoveStaleSession(r.GetCtx(), tenantId, userId, r.GetCtxVar(consts.CtxKeySessionId).String()); cleanupErr != nil {
+		if cleanupErr := systemsession.Online().RemoveStaleSession(r.GetCtx(), tenantId, userId, r.GetCtxVar(consts.CtxKeySessionId).String()); cleanupErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理过期账号会话失败 error=%s", safelog.DiagnosticError(cleanupErr))
 		}
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, "auth.session_expired"))
@@ -630,7 +631,7 @@ func AccountGuard(r *ghttp.Request) {
 	}
 	accountStatus := systemaccess.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
 	if accountStatus != systemaccess.AccountEffectiveStatusActive {
-		if removeErr := systemservice.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
+		if removeErr := systemsession.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
 		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemaccess.AccountEffectiveStatusKey(accountStatus)))

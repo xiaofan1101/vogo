@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 )
 
 // DeleteAccount 会员自助注销，立即生效：核对并消费注销许可后只给会员打删除标记（删除人留空，表示本人注销），
@@ -46,7 +46,7 @@ func (s *sMemberAuth) DeleteAccount(ctx context.Context, in model.MemberAccountD
 		if err := softDeleteMemberTx(ctx, tx, a.TenantId, member.Id, 0); err != nil {
 			return err
 		}
-		if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, member.Id); err != nil {
+		if err := systemsession.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, member.Id); err != nil {
 			return err
 		}
 		return memberAuthAuditTx(ctx, tx, a.TenantId, member.Id, 0, "", "account_deleted", "self_service")

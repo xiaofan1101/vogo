@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 )
 
@@ -76,7 +76,7 @@ func (s *sDashboard) GetStats(ctx context.Context) (*model.DashboardStatsOutput,
 	}
 
 	// Redis 在线会话扫描必须在短数据库事务提交后执行。
-	onlineCount := systemservice.Online().OnlineCount(ctx, tenantId)
+	onlineCount := systemsession.Online().OnlineCount(ctx, tenantId)
 	overview := buildDashboardOverview(tenantId, tenantTotal, userTotal, onlineCount, todayLoginCount)
 
 	return &model.DashboardStatsOutput{

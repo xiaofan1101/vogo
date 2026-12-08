@@ -16,7 +16,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 )
@@ -144,7 +144,7 @@ func (s *sMonitor) Overview(ctx context.Context, input *model.MonitorRangeInput)
 	}); err != nil {
 		return nil, err
 	}
-	output.Summary.OnlineAdminCount = systemservice.Online().OnlineCount(ctx, tenantId)
+	output.Summary.OnlineAdminCount = systemsession.Online().OnlineCount(ctx, tenantId)
 	output.Summary.TelemetryDropped = MonitorTelemetry().Dropped()
 	return output, nil
 }

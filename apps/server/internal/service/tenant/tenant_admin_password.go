@@ -22,6 +22,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -163,7 +164,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 		if mfaCleared, err = systemservice.ResetUserMfaTx(ctx, tx, tenantID, target.Id); err != nil {
 			return err
 		}
-		if err := systemservice.BumpAdminSessionVersionTx(ctx, tx, tenantID, target.Id); err != nil {
+		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantID, target.Id); err != nil {
 			return err
 		}
 		if clearIPAllowlist {
@@ -180,7 +181,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	if err != nil {
 		return nil, err
 	}
-	systemservice.CleanupAdminSessionCache(ctx, tenantID, target.Id)
+	systemsession.CleanupAdminSessionCache(ctx, tenantID, target.Id)
 	if mfaCleared {
 		g.Log().Infof(ctx, "平台重置租户管理员密码时清除了二次验证 tenant=%s user=%d operator=%d", tenantID, target.Id, bizctx.UserID(ctx))
 	}

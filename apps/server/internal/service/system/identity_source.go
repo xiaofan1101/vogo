@@ -26,6 +26,7 @@ import (
 	"vogo/internal/security/envelope"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -502,7 +503,7 @@ func revokeSourceSessionsAndGrantsTx(ctx context.Context, tx gdb.TX, tenant stri
 		return directory.ErrIncomplete
 	}
 	for _, user := range bound {
-		if err := BumpAdminSessionVersionTx(ctx, tx, tenant, user.Int64()); err != nil {
+		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenant, user.Int64()); err != nil {
 			return err
 		}
 	}

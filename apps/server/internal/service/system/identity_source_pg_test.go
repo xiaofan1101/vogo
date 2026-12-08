@@ -20,6 +20,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -95,7 +96,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if err = systemguard.EnsureDirectoryProfileTx(ctx, tx, tenant, f.User, snap.Users[0].Name, snap.Users[0].Email, snap.Users[0].Phone, nil); err != nil {
 			return err
 		}
-		if err = ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {
+		if err = systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {
 			return err
 		}
 		roles, err := systemaccess.RoleIdsForUserTx(ctx, tx, tenant, f.User)
@@ -106,7 +107,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 			return fmt.Errorf("effective roles duplicated manual grant: %v", roles)
 		}
 		// Cross-tenant identities cannot satisfy an otherwise identical source/user lookup.
-		if ValidateAdminIdentityTx(ctx, tx, "other-tenant", f.User, source.Id) == nil {
+		if systemsession.ValidateAdminIdentityTx(ctx, tx, "other-tenant", f.User, source.Id) == nil {
 			return fmt.Errorf("cross-tenant identity accepted")
 		}
 		if err = systemguard.EnsureLocalCredentialTx(ctx, tx, tenant, f.User); err == nil {
@@ -115,7 +116,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if err = IdentitySource().Revoke(ctx, identity.Id); err != nil {
 			return err
 		}
-		if ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
+		if systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
 			return fmt.Errorf("revoked identity remained active")
 		}
 		roles, err = systemaccess.RoleIdsForUserTx(ctx, tx, tenant, f.User)
@@ -191,7 +192,7 @@ func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		before, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, user.Id)
+		before, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, user.Id)
 		if err != nil {
 			return err
 		}
@@ -211,7 +212,7 @@ func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 		if _, err = applyIdentityUserTx(ctx, tx, source, cfg, profile, mapping, nil, true); err != nil {
 			return err
 		}
-		after, err := ensureSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, user.Id)
+		after, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, user.Id)
 		if err != nil {
 			return err
 		}
@@ -294,19 +295,19 @@ func TestIdentityExpiryVersionAndDepartmentMovePostgres(t *testing.T) {
 		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identity, TenantId: tenant, SourceId: source.Id, UserId: f.User, ExternalId: "expiry", Username: f.Username, Status: "active", SourceVersion: 1, ValidUntil: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
-		if err = ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {
+		if err = systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id); err != nil {
 			return err
 		}
 		if _, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: source.Id}).Data(do.AdminIdentitySource{Version: 2}).Update(); err != nil {
 			return err
 		}
-		if ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
+		if systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
 			return fmt.Errorf("stale configuration identity accepted")
 		}
 		if _, err = dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identity}).Data(do.AdminExternalIdentity{SourceVersion: 2, ValidUntil: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
 			return err
 		}
-		if ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
+		if systemsession.ValidateAdminIdentityTx(ctx, tx, tenant, f.User, source.Id) == nil {
 			return fmt.Errorf("expired identity accepted")
 		}
 		return nil

@@ -3,8 +3,8 @@ package backup
 import (
 	"encoding/json"
 
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
 
@@ -45,7 +45,7 @@ func prepareMemberAuthRestore(tables map[string]json.RawMessage) error {
 			return err
 		}
 		for _, row := range rows {
-			if stringFromJSON(row["principal_type"]) == systemservice.SessionPrincipalMember {
+			if stringFromJSON(row["principal_type"]) == systemsession.SessionPrincipalMember {
 				row["version"] = utility.GenID()
 			}
 		}

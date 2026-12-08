@@ -1,4 +1,4 @@
-package system
+package menu
 
 import (
 	"context"
@@ -77,7 +77,7 @@ type menuMutationState struct {
 	Remark   string `json:"remark"`
 }
 
-func loadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
+func LoadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
 	var state menuMutationState
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 		Fields("id, pid, level, tree_path, auth_code, path, type, status, title, remark").
@@ -321,7 +321,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 
 // 菜单类型：目录、菜单页面、权限按钮；只有按钮的权限标识参与鉴权。
 const (
-	menuTypeDirectory = 1
+	MenuTypeDirectory = 1
 	menuTypeMenu      = 2
 )
 
@@ -404,7 +404,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 		var effects *menuEffectSnapshot
 		if req.Id > 0 {
 			var err error
-			current, err = loadMenuMutationStateTx(ctx, tx, tenantId, req.Id)
+			current, err = LoadMenuMutationStateTx(ctx, tx, tenantId, req.Id)
 			if err != nil {
 				return err
 			}
@@ -436,7 +436,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 		level := 1
 		treePath := "0/"
 		if req.Pid > 0 {
-			parent, err := loadMenuMutationStateTx(ctx, tx, tenantId, req.Pid)
+			parent, err := LoadMenuMutationStateTx(ctx, tx, tenantId, req.Pid)
 			if err != nil {
 				return err
 			}
@@ -625,7 +625,7 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 		// 同时启用上级和下级时，下级按两者都启用后的结果判断。
 		effects := make([]*menuEffectSnapshot, 0, len(ids))
 		for _, id := range ids {
-			current, err := loadMenuMutationStateTx(ctx, tx, tenantId, id)
+			current, err := LoadMenuMutationStateTx(ctx, tx, tenantId, id)
 			if err != nil {
 				return err
 			}

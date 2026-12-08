@@ -16,7 +16,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	membersessions "vogo/internal/service/member/sessioncache"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
 
@@ -142,7 +142,7 @@ func (s *sMemberAuth) SMSRegister(ctx context.Context, in model.MemberSMSConfirm
 				return err
 			}
 		}
-		version, err = systemservice.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
+		version, err = systemsession.EnsureMemberSessionVersionTx(ctx, tx, tenant, member.Id)
 		if err != nil {
 			return err
 		}
@@ -227,7 +227,7 @@ func (s *sMemberAuth) PhoneChange(ctx context.Context, in model.MemberCredential
 		if err := memberAuthAuditTx(ctx, tx, a.TenantId, a.MemberId, old.Id, "sms", in.Action, "success"); err != nil {
 			return err
 		}
-		return systemservice.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
+		return systemsession.BumpMemberSessionVersionTx(ctx, tx, a.TenantId, a.MemberId)
 	})
 	if err == nil {
 		membersessions.Cleanup(ctx, a.TenantId, a.MemberId)

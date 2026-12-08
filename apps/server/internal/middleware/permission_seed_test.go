@@ -55,7 +55,7 @@ func TestStaleSessionVersionRemovesOnlyItsOwnMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(source)
-	start := strings.Index(text, "if !systemservice.SessionVersionsMatch(")
+	start := strings.Index(text, "if !systemsession.SessionVersionsMatch(")
 	if start < 0 {
 		t.Fatal("AccountGuard session version check not found")
 	}

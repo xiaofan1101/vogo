@@ -12,6 +12,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -142,4 +143,29 @@ func InsertTestAttachment(ctx context.Context, tx gdb.TX, createdBy int64, name,
 		MimeType: "image/png", Driver: "local", Path: "/nonexistent/" + name, CreatedBy: createdBy,
 	}).Insert()
 	return id, err
+}
+
+// BuiltinPlatformAdminRoleID 返回默认租户内置平台管理员角色的 ID。
+func BuiltinPlatformAdminRoleID(ctx context.Context, tx gdb.TX) (int64, error) {
+	value, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformAdmin}).Fields("id").Value()
+	if err != nil {
+		return 0, err
+	}
+	if value.Int64() == 0 {
+		return 0, fmt.Errorf("integration database needs the default admin role")
+	}
+	return value.Int64(), nil
+}
+
+// FindDeptByName 在部门树里按名称找部门，找不到返回 nil。
+func FindDeptByName(items []model.DeptItem, name string) *model.DeptItem {
+	for i := range items {
+		if items[i].Name == name {
+			return &items[i]
+		}
+		if found := FindDeptByName(items[i].Children, name); found != nil {
+			return found
+		}
+	}
+	return nil
 }

@@ -68,7 +68,7 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 		}
 
 		// 内置管理员是租户字段配置的最终权限人，按租户可授权目录授予。
-		adminRole, err := builtinPlatformAdminRoleID(ctx, tx)
+		adminRole, err := bizfixture.BuiltinPlatformAdminRoleID(ctx, tx)
 		if err != nil {
 			return err
 		}

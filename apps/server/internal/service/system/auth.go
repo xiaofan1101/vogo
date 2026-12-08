@@ -24,6 +24,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -199,7 +200,7 @@ func checkAdminLoginAccountTx(ctx context.Context, tx gdb.TX, tenantId string, u
 	} else if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
 		return inputerror.New(consts.CodePasswordWrong, "auth.use_identity_source")
 	}
-	return ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId)
+	return systemsession.ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId)
 }
 
 // issueAdminLoginTx 为已通过全部认证的账号签发访问令牌，并记录最近登录时间。
@@ -208,7 +209,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 	if !AdminIPAllowedTx(ctx, tx, user.TenantId, bizctx.ClientIP(ctx)) {
 		return nil, adminIPNotAllowedLoginError()
 	}
-	sessionVersion, err := ensureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
+	sessionVersion, err := systemsession.EnsureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
 	if err != nil {
 		return nil, gerror.Wrap(err, "读取账号会话版本失败")
 	}
@@ -253,7 +254,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 // saveAdminLoginSession 保存服务端在线会话，与访问令牌同时到期。
 func saveAdminLoginSession(ctx context.Context, res *model.LoginOutput) error {
 	requestContext := bizctx.Current(ctx)
-	if saveErr := Online().SaveSession(
+	if saveErr := systemsession.Online().SaveSession(
 		ctx, res.TenantID, res.UserID, res.SessionID, res.Username, res.RealName,
 		requestContext.ClientIP, requestContext.UserAgent, res.SessionMaxAge, res.SingleSessionOnly,
 	); saveErr != nil {

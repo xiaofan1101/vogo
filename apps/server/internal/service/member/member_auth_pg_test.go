@@ -23,8 +23,8 @@ import (
 	"vogo/internal/security/memberoauth"
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
-	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -257,7 +257,7 @@ func TestMemberCredentialProofCannotBeReplayedAndDeletedIdentityCannotReturnPost
 		if err = dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: "default", Id: m.Id}).Data(do.TenantMember{LocalLoginEnabled: true, Password: "existing-test-hash"}).Update()); err != nil {
 			return err
 		}
-		version, err := systemservice.EnsureMemberSessionVersionTx(ctx, tx, "default", m.Id)
+		version, err := systemsession.EnsureMemberSessionVersionTx(ctx, tx, "default", m.Id)
 		if err != nil {
 			return err
 		}

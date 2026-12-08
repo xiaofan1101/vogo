@@ -35,6 +35,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemmaintenance "vogo/internal/service/system/maintenance"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 	"vogo/utility"
@@ -164,7 +165,7 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 	taskID := utility.GenID()
 	envelope := exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters}
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {
 			return err
 		}
 		if err := ensureExportTaskCapacityTx(ctx, tx, tenantID, input.ActorUserId); err != nil {
@@ -353,7 +354,7 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 		if !allowed {
 			return inputerror.New(consts.CodeNoPermission, "export.type_forbidden")
 		}
-		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, userID, sessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, userID, sessionVersion); err != nil {
 			return err
 		}
 		envelope, err := decodeExportTaskEnvelope(task.Query)
@@ -512,7 +513,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		return exportTaskInputError("export.type_unsupported")
 	}
 	workerCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: task.TenantId, UserID: envelope.ActorUserId})
-	if err = systemservice.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+	if err = systemsession.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 		return err
 	}
 	allowed, err := systemaccess.HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
@@ -549,7 +550,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		retentionDays = 90
 	}
 	err = tenancy.Service().WithTenantContext(workerCtx, task.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
 		if err := systemaccess.CheckExportFieldRefs(ctx, envelope.FieldRefs); err != nil {
@@ -713,7 +714,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				return err
 			}
 			for page := 1; ; page++ {
-				if err := systemservice.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+				if err := systemsession.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 					return err
 				}
 				result, err := exportOperLogPage(ctx, envelope, snapshotEnd, &model.OperLogListInput{Page: page, PageSize: exportTaskPageSize,
@@ -744,7 +745,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			return err
 		}
 		for page := 1; ; page++ {
-			if err := systemservice.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+			if err := systemsession.ValidateAdminCSVExportActor(ctx, bizctx.TenantIDOrDefault(ctx), envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 				return err
 			}
 			result, err := exportLoginLogPage(ctx, envelope, snapshotEnd, &model.LoginLogListInput{Page: page, PageSize: exportTaskPageSize,
@@ -787,7 +788,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.OperLogListOutput
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
 		var err error
@@ -795,7 +796,7 @@ func exportOperLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsho
 		if err != nil {
 			return err
 		}
-		return systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion)
+		return systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion)
 	})
 	return output, err
 }
@@ -814,7 +815,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output *model.LoginLogListOutput
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		if err := systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
+		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
 		var err error
@@ -822,7 +823,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 		if err != nil {
 			return err
 		}
-		return systemservice.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion)
+		return systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, envelope.ActorUserId, envelope.ActorSessionVersion)
 	})
 	return output, err
 }

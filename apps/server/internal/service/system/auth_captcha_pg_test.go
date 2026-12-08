@@ -11,6 +11,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
+	systemauth "vogo/internal/service/system/auth"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 )
@@ -43,9 +44,9 @@ func stubLoginCaptcha(t *testing.T) {
 
 func replaceLoginCaptcha(t *testing.T, verify func(context.Context, string, string) error) {
 	t.Helper()
-	previous := verifyLoginCaptcha
-	verifyLoginCaptcha = verify
-	t.Cleanup(func() { verifyLoginCaptcha = previous })
+	previous := systemauth.VerifyLoginCaptcha
+	systemauth.VerifyLoginCaptcha = verify
+	t.Cleanup(func() { systemauth.VerifyLoginCaptcha = previous })
 }
 
 func requireCaptchaCode(t *testing.T, err error, code int, step string) {
@@ -67,11 +68,11 @@ func TestAdminLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	username := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
 	attacker := bizfixture.LoginContextFromIP(tenantID)
 	login := func(ctx context.Context, password, captchaID, answer string) error {
-		_, err := Auth().Login(ctx, model.LoginInput{TenantID: tenantID, Username: username, Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
+		_, err := systemauth.Auth().Login(ctx, model.LoginInput{TenantID: tenantID, Username: username, Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
 		return err
 	}
 
-	for attempt := 1; attempt <= LoginCaptchaFailureThreshold; attempt++ {
+	for attempt := 1; attempt <= systemauth.LoginCaptchaFailureThreshold; attempt++ {
 		if err := login(attacker, "Wrong-Password-1!", "", ""); err == nil || gerror.Code(err).Code() == consts.CodeCaptchaRequired {
 			t.Fatalf("failure %d must not ask for a captcha yet, got %v", attempt, err)
 		}
@@ -102,13 +103,13 @@ func TestAdminLoginCaptchaCountsFailuresPerIPPostgres(t *testing.T) {
 	target := createLoginTestUser(t, password, do.AdminUser{Status: consts.StatusEnabled, LocalLoginEnabled: true})
 	sprayer := bizfixture.LoginContextFromIP(tenantID)
 	for _, username := range sprayed {
-		if _, err := Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: username, Password: "Wrong-Password-1!"}); err == nil || gerror.Code(err).Code() == consts.CodeCaptchaRequired {
+		if _, err := systemauth.Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: username, Password: "Wrong-Password-1!"}); err == nil || gerror.Code(err).Code() == consts.CodeCaptchaRequired {
 			t.Fatalf("a single failure per account must not ask for a captcha yet, got %v", err)
 		}
 	}
-	_, err := Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password})
+	_, err := systemauth.Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password})
 	requireCaptchaCode(t, err, consts.CodeCaptchaRequired, "same IP, untouched account")
-	if _, err := Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password, CaptchaID: testCaptchaID, CaptchaAnswer: testCaptchaAnswer}); err != nil {
+	if _, err := systemauth.Auth().Login(sprayer, model.LoginInput{TenantID: tenantID, Username: target, Password: password, CaptchaID: testCaptchaID, CaptchaAnswer: testCaptchaAnswer}); err != nil {
 		t.Fatalf("a valid captcha must let the same IP sign in, got %v", err)
 	}
 

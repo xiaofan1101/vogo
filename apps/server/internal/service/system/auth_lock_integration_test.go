@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemauditlog "vogo/internal/service/system/auditlog"
+	systemauth "vogo/internal/service/system/auth"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
@@ -88,7 +89,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	attacker := bizfixture.LoginContextFromIP(tenantID)
 	owner := bizfixture.LoginContextFromIP(tenantID)
 	login := func(ctx context.Context, password string) error {
-		_, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: password, TenantID: tenantID})
+		_, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: password, TenantID: tenantID})
 		return err
 	}
 
@@ -141,11 +142,11 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 	ctx := bizfixture.LoginContextFromIP(tenantID)
 	maxAttempts := systemconfig.Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
 	for range maxAttempts {
-		if _, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
+		if _, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "用户名或密码错误") {
 			t.Fatalf("an unknown username must fail as a wrong password, got %v", err)
 		}
 	}
-	if _, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+	if _, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: tenantID}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("an unknown username must be paused like an existing one, got %v", err)
 	}
 }

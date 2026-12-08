@@ -31,6 +31,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
@@ -751,7 +752,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				if err := ensureAccountDeptAssignableTx(ctx, tx, tenantId, req.DeptId); err != nil {
 					return err
 				}
-				if err := SyncLocalEmployeeDeptTx(ctx, tx, tenantId, req.Id, req.DeptId); err != nil {
+				if err := systemorg.SyncLocalEmployeeDeptTx(ctx, tx, tenantId, req.Id, req.DeptId); err != nil {
 					return err
 				}
 			}
@@ -878,7 +879,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}).Insert(); err != nil {
 				return err
 			}
-			if err := CreateLocalEmployeeTx(ctx, tx, tenantId, targetUserId); err != nil {
+			if err := systemorg.CreateLocalEmployeeTx(ctx, tx, tenantId, targetUserId); err != nil {
 				return err
 			}
 			createdUser = true
@@ -1000,7 +1001,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err != nil {
 				return err
 			}
-			if err := ensureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
+			if err := systemorg.EnsureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 			hasSuperRole, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
@@ -1285,10 +1286,10 @@ func setUserDeptTx(ctx context.Context, tx gdb.TX, tenantId string, id, deptId i
 	if err := systemguard.EnsureOwnDeptChangeAllowedTx(ctx, tx, id); err != nil {
 		return err
 	}
-	if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenantId, id); err != nil {
+	if err := systemorg.EnsureAccountDeptChangeAllowedTx(ctx, tx, tenantId, id); err != nil {
 		return err
 	}
-	if err := SyncLocalEmployeeDeptTx(ctx, tx, tenantId, id, deptId); err != nil {
+	if err := systemorg.SyncLocalEmployeeDeptTx(ctx, tx, tenantId, id, deptId); err != nil {
 		return err
 	}
 	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: id, TenantId: tenantId}).

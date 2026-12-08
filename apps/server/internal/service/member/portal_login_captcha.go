@@ -10,8 +10,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/security/captcha"
-	systemservice "vogo/internal/service/system"
 	systemauditlog "vogo/internal/service/system/auditlog"
+	systemauth "vogo/internal/service/system/auth"
 )
 
 // portalLoginFailureKey 是会员密码登录失败的提示，也是会员登录日志里计入验证码统计的失败原因。
@@ -24,16 +24,16 @@ var verifyPortalLoginCaptcha = captcha.Verify
 // 同一 IP 对同一账号或同一 IP 在本租户内的账号或密码错误达到 systemservice.LoginCaptchaFailureThreshold 次后要求验证码。
 // 计数来自会员登录日志，不另设计数器；取不到客户端 IP 时只按账号 + 空 IP 统计。
 func portalLoginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, username, ip string) (bool, error) {
-	windowStart := systemservice.LoginFailureWindowStartTx(ctx, tx, tenantId)
+	windowStart := systemauth.LoginFailureWindowStartTx(ctx, tx, tenantId)
 	failures := func(where do.TenantMemberLoginLog) (int, error) {
 		query := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Where(where).WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, windowStart)
-		return systemservice.WhereSameLoginSource(query, ip).Count()
+		return systemauth.WhereSameLoginSource(query, ip).Count()
 	}
 	accountFailures, err := failures(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false, Message: portalLoginFailureKey})
 	if err != nil {
 		return false, err
 	}
-	if accountFailures >= systemservice.LoginCaptchaFailureThreshold {
+	if accountFailures >= systemauth.LoginCaptchaFailureThreshold {
 		return true, nil
 	}
 	if strings.TrimSpace(ip) == "" {
@@ -43,7 +43,7 @@ func portalLoginCaptchaRequiredTx(ctx context.Context, tx gdb.TX, tenantId, user
 	if err != nil {
 		return false, err
 	}
-	return ipFailures >= systemservice.LoginCaptchaFailureThreshold, nil
+	return ipFailures >= systemauth.LoginCaptchaFailureThreshold, nil
 }
 
 // portalLoginLockedKey 是失败锁定期间的提示，不计入失败次数（只有账号或密码错误、二次验证码错误计入），否则锁会被一直续上。
@@ -61,7 +61,7 @@ func portalLoginFailureLockedTx(ctx context.Context, tx gdb.TX, tenantId, userna
 		Where(do.TenantMemberLoginLog{TenantId: tenantId, Username: username, Success: false}).
 		WhereIn(dao.TenantMemberLoginLog.Columns().Message, []string{portalLoginFailureKey, memberMfaFailureKey}).
 		WhereGTE(dao.TenantMemberLoginLog.Columns().CreatedAt, systemauditlog.LoginFailureCountingStartTx(ctx, tx, tenantId, resetAt))
-	failures, err := systemservice.WhereSameLoginSource(query, ip).Count()
+	failures, err := systemauth.WhereSameLoginSource(query, ip).Count()
 	if err != nil {
 		return false, err
 	}

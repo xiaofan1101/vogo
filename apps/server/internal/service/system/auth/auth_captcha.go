@@ -1,4 +1,4 @@
-package system
+package auth
 
 import (
 	"context"
@@ -19,8 +19,8 @@ import (
 // 计数沿用登录失败锁定的记录（只算用户名或密码错误、二次验证码错误），不另设计数器。
 const LoginCaptchaFailureThreshold = 3
 
-// verifyLoginCaptcha 校验图形验证码，测试可替换。
-var verifyLoginCaptcha = captcha.Verify
+// VerifyLoginCaptcha 校验图形验证码，测试可替换。
+var VerifyLoginCaptcha = captcha.Verify
 
 // loginCaptchaRequiredTx 判断这次本地密码登录是否需要图形验证码。
 // 账号计数与失败锁定相同（起点不早于账号的失败计数重置点）；IP 计数不分账号，换用户名试密码同样会被要求验证码。
@@ -62,7 +62,7 @@ func checkLoginCaptchaTx(ctx context.Context, tx gdb.TX, tenantId, username, ip 
 	if err != nil || !required {
 		return err
 	}
-	return verifyLoginCaptcha(ctx, captchaID, answer)
+	return VerifyLoginCaptcha(ctx, captchaID, answer)
 }
 
 // LoginFailureWindowStartTx 返回登录失败统计窗口（security.login.lockMinutes）的起点，会员登录的图形验证码也按这个窗口统计。

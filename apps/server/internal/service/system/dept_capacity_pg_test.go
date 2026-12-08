@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -49,15 +50,15 @@ func TestTenantDeptCountIsCappedPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:add"}); err != nil {
 			return err
 		}
-		if err := fillTenantDeptsTx(ctx, tx, MaxTenantDepts-1); err != nil {
+		if err := fillTenantDeptsTx(ctx, tx, systemorg.MaxTenantDepts-1); err != nil {
 			return err
 		}
 		last := &model.DeptEditInput{Name: fmt.Sprintf("最后一个部门%d", utility.GenID()), Status: 1}
-		if err := Dept().Edit(ctx, last); err != nil {
+		if err := systemorg.Dept().Edit(ctx, last); err != nil {
 			return fmt.Errorf("the department that reaches the cap must be created, got %v", err)
 		}
 		over := &model.DeptEditInput{Name: fmt.Sprintf("超出上限%d", utility.GenID()), Status: 1}
-		if err := Dept().Edit(ctx, over); !isDeptCapacityError(err) {
+		if err := systemorg.Dept().Edit(ctx, over); !isDeptCapacityError(err) {
 			return fmt.Errorf("a department over the cap must be rejected, got %v", err)
 		}
 

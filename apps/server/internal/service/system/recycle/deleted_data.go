@@ -29,6 +29,7 @@ import (
 	systemattachment "vogo/internal/service/system/attachment"
 	systemdict "vogo/internal/service/system/dict"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
@@ -316,7 +317,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 				return err
 			}
 			if resource.Table == "admin_user" {
-				if err := systemservice.LockEmployeeDirectoryTx(ctx, tx); err != nil {
+				if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 					return err
 				}
 			}
@@ -404,7 +405,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 						output.RelatedCount += int(n)
 					}
 					if resource.Table == "admin_user" {
-						if err := systemservice.PurgeEmployeeAccountTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+						if err := systemorg.PurgeEmployeeAccountTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
 							return err
 						}
 						if err := systemguard.RevokeUserIdentitiesTx(ctx, tx, bizctx.TenantID(ctx), id, true); err != nil {
@@ -430,7 +431,7 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 				output.Records++
 			}
 			if action == "restore" && resource.Table == "admin_dept" {
-				if err := systemservice.EnsureDeptCapacityTx(ctx, tx, bizctx.TenantID(ctx)); err != nil {
+				if err := systemorg.EnsureDeptCapacityTx(ctx, tx, bizctx.TenantID(ctx)); err != nil {
 					return err
 				}
 			}
@@ -485,7 +486,7 @@ func deletedDataMutationFields(resource recyclecatalog.DeletedDataResource) []st
 
 func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource recyclecatalog.DeletedDataResource, row gdb.Record) error {
 	if resource.Table == "admin_user" {
-		if err := systemservice.ValidateEmployeeAccountRestoreTx(ctx, tx, row["id"].Int64()); err != nil {
+		if err := systemorg.ValidateEmployeeAccountRestoreTx(ctx, tx, row["id"].Int64()); err != nil {
 			return err
 		}
 	}

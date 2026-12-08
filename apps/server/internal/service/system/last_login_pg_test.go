@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -36,7 +37,7 @@ func TestSuccessfulLoginRecordsLastLoginTimePostgres(t *testing.T) {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id,updated_at").Scan(&before); err != nil {
 			return err
 		}
-		if _, err := Auth().Login(ctx, model.LoginInput{Username: name, Password: password, TenantID: consts.DefaultTenantId}); err != nil {
+		if _, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: name, Password: password, TenantID: consts.DefaultTenantId}); err != nil {
 			return err
 		}
 		out, err := User().List(ctx, &model.UserListInput{Page: 1, PageSize: 20, Username: name})
@@ -67,7 +68,7 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 		}
 	})
 	login := func(ctx context.Context) error {
-		_, err := Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId})
+		_, err := systemauth.Auth().Login(ctx, model.LoginInput{Username: username, Password: "wrong", TenantID: consts.DefaultTenantId})
 		return err
 	}
 	attacker := bizfixture.LoginContextFromIP(consts.DefaultTenantId)

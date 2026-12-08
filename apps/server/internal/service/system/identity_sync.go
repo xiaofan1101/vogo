@@ -22,6 +22,7 @@ import (
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -217,7 +218,7 @@ func (s *sIdentitySource) Apply(ctx context.Context, runID int64) error {
 	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, runID, false) })
 }
 func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled bool) error {
-	if err := LockEmployeeDirectoryTx(ctx, tx); err != nil {
+	if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 		return err
 	}
 	tenant := bizctx.TenantID(ctx)
@@ -410,7 +411,7 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 			}
 		}
 	}
-	if err = EnsureDeptCapacityTx(ctx, tx, tenant); err != nil {
+	if err = systemorg.EnsureDeptCapacityTx(ctx, tx, tenant); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -434,7 +435,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	if err := u.Validate(); err != nil {
 		return 0, err
 	}
-	if err := LockEmployeeDirectoryTx(ctx, tx); err != nil {
+	if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 		return 0, err
 	}
 	validUntil := time.Now().Add(time.Duration(source.StaleSeconds) * time.Second)
@@ -525,7 +526,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: account.Id, TenantId: tenant, Username: u.Username, RealName: u.Name, Email: u.Email, Phone: u.Phone, IdentitySourceId: source.Id, LocalLoginEnabled: false, Status: 1, CreatedBy: bizctx.UserID(ctx)}).Insert()); err != nil {
 			return 0, err
 		}
-		if err = bindEmployeeAccountTx(ctx, tx, old.EmployeeId, account.Id, true); err != nil {
+		if err = systemorg.BindEmployeeAccountTx(ctx, tx, old.EmployeeId, account.Id, true); err != nil {
 			return 0, err
 		}
 		old.UserId = account.Id

@@ -1,4 +1,4 @@
-package system
+package org
 
 import (
 	"context"
@@ -51,9 +51,9 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 	return nil
 }
 
-// applyEmployeeDataScope 员工记录（别名 e）按主部门判断是否在操作人的数据范围内；
+// ApplyEmployeeDataScope 员工记录（别名 e）按主部门判断是否在操作人的数据范围内；
 // “仅本人”范围看本人关联的员工，补充部门同样可见，与用户列表一致。
-func applyEmployeeDataScope(query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
+func ApplyEmployeeDataScope(query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
 	switch scope.Scope {
 	case systemaccess.DataScopeAll:
 		return query
@@ -63,17 +63,17 @@ func applyEmployeeDataScope(query *gdb.Model, scope systemaccess.DataScopeContex
 		}
 		return query.Where("e.user_id", scope.UserId)
 	}
-	depts, _ := employeeVisibleDepts(scope)
+	depts, _ := EmployeeVisibleDepts(scope)
 	return query.WhereIn("e.primary_dept_id", depts)
 }
 
-// employeeVisibleDepts 返回员工任职部门的可见范围，与部门列表一致（scopedVisibleDeptIds：本人所在部门加数据范围内的部门，
+// EmployeeVisibleDepts 返回员工任职部门的可见范围，与部门列表一致（ScopedVisibleDeptIds：本人所在部门加数据范围内的部门，
 // “仅本人”范围即本人部门和补充部门）；limited 为 false 时不限制（全部数据范围）。
-func employeeVisibleDepts(scope systemaccess.DataScopeContext) ([]int64, bool) {
+func EmployeeVisibleDepts(scope systemaccess.DataScopeContext) ([]int64, bool) {
 	if scope.Scope == systemaccess.DataScopeAll {
 		return nil, false
 	}
-	return scopedVisibleDeptIds(scope), true
+	return ScopedVisibleDeptIds(scope), true
 }
 
 func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.EmployeeItem, int, bool, error) {
@@ -103,7 +103,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			LeftJoin("admin_user u", "u.tenant_id=e.tenant_id AND u.id=e.user_id AND u.deleted_at IS NULL").
 			Where("e.tenant_id", tenant).Where("e.merged_into_id", 0).
 			Where("(e.primary_identity_id IS NULL AND u.id IS NOT NULL) OR (i.id IS NOT NULL AND s.id IS NOT NULL)")
-		query = applyEmployeeDataScope(query, scope)
+		query = ApplyEmployeeDataScope(query, scope)
 		if q.DeptId > 0 {
 			if scope.Scope != systemaccess.DataScopeAll && scope.Scope != systemaccess.DataScopeSelf && !systemaccess.DataScopeAllowsDept(scope, q.DeptId) {
 				return nil
@@ -140,7 +140,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 		if err != nil {
 			return err
 		}
-		page, size := identityPage(model.IdentityQuery{Page: q.Page, PageSize: q.PageSize})
+		page, size := IdentityPage(model.IdentityQuery{Page: q.Page, PageSize: q.PageSize})
 		columns := "e.id,e.version,e.primary_identity_id,e.primary_dept_id,e.primary_mode,COALESCE(u.id,0) AS user_id,(e.primary_identity_id IS NULL) AS local," + username + " AS username," + displayName + " AS display_name,COALESCE(s.name,'') AS source_name," + state + " AS employment_status"
 		if err = query.Fields(columns).Order("e.id").Page(page, size).Scan(&out); err != nil {
 			return err
@@ -149,7 +149,7 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			item := &out[n]
 			item.Departments = []model.EmployeeDepartment{}
 			members := dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).As("m").InnerJoin("admin_external_identity i", "i.tenant_id=m.tenant_id AND i.id=m.identity_id AND i.employee_id=m.employee_id").InnerJoin("admin_identity_source s", "s.tenant_id=i.tenant_id AND s.id=i.source_id").LeftJoin("admin_dept d", "d.tenant_id=m.tenant_id AND d.id=m.dept_id AND d.deleted_at IS NULL").Where("m.tenant_id", tenant).Where("m.employee_id", item.Id)
-			if depts, limited := employeeVisibleDepts(scope); limited {
+			if depts, limited := EmployeeVisibleDepts(scope); limited {
 				members = members.WhereIn("m.dept_id", depts)
 			}
 			if err = members.Fields("m.identity_id,i.source_id,s.name AS source_name,m.external_dept_id,m.dept_id,d.name AS dept_name,m.status").Order("i.source_id,m.external_dept_id").Scan(&item.Departments); err != nil {
@@ -198,7 +198,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 				return inputerror.Invalid("employee.account_deleted")
 			}
 			if account["dept_id"].Int64() != deptID {
-				if err := ensureAccountDeptChangeAllowedTx(ctx, tx, tenant, employee.UserId); err != nil {
+				if err := EnsureAccountDeptChangeAllowedTx(ctx, tx, tenant, employee.UserId); err != nil {
 					return err
 				}
 			}
@@ -313,7 +313,7 @@ func LockEmployeeDirectoryTx(ctx context.Context, tx gdb.TX) error {
 	return err
 }
 
-func identityPage(q model.IdentityQuery) (int, int) {
+func IdentityPage(q model.IdentityQuery) (int, int) {
 	page, size := q.Page, q.PageSize
 	if page < 1 {
 		page = 1

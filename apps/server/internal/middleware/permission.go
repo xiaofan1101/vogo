@@ -22,8 +22,8 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
@@ -600,7 +600,7 @@ func AccountGuard(r *ghttp.Request) {
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		ipAllowed = systemservice.AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx))
+		ipAllowed = systemauth.AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx))
 		if row.Id != 0 && !isMfaSetupExemptRoute(r.Method, r.URL.Path) {
 			mfaSetupRequired = systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt)
 		}
@@ -618,7 +618,7 @@ func AccountGuard(r *ghttp.Request) {
 	}
 	// 后台登录 IP 白名单对每个请求都生效：令牌被带到名单外的网络也不能用，回到登录页后在允许的网络下重新登录。
 	if !ipAllowed {
-		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemservice.AdminIPNotAllowedKey))
+		r.SetError(inputerror.New(consts.CodeNotLoggedIn, systemauth.AdminIPNotAllowedKey))
 		return
 	}
 	if !systemsession.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {

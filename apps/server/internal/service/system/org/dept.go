@@ -1,4 +1,4 @@
-package system
+package org
 
 import (
 	"context"
@@ -49,7 +49,7 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 		return nil, err
 	}
 	if dataScope.Scope != systemaccess.DataScopeAll {
-		deptIds := scopedVisibleDeptIds(dataScope)
+		deptIds := ScopedVisibleDeptIds(dataScope)
 		if len(deptIds) > 0 {
 			query = query.Where(fmt.Sprintf("d.id IN (%s)", systemaccess.BuildQuestionPlaceholders(len(deptIds))), systemaccess.Int64Args(deptIds)...)
 		} else {
@@ -143,9 +143,9 @@ func visibleDeptLeaders(ctx context.Context, tenantId string, scope systemaccess
 	return visible, nil
 }
 
-// scopedVisibleDeptIds 数据范围受限时能看到的部门：范围内的部门加上自己所在的部门；不补范围外的上级，
+// ScopedVisibleDeptIds 数据范围受限时能看到的部门：范围内的部门加上自己所在的部门；不补范围外的上级，
 // 上级不可见的部门作为树的根返回。全部数据范围不经过这里。
-func scopedVisibleDeptIds(scope systemaccess.DataScopeContext) []int64 {
+func ScopedVisibleDeptIds(scope systemaccess.DataScopeContext) []int64 {
 	if scope.DeptId > 0 {
 		return systemaccess.MergeDataScopeDeptIds([]int64{scope.DeptId}, scope.DeptTreeIds)
 	}
@@ -196,12 +196,12 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		userId := requestContext.UserID
 
 		if req.Id > 0 {
-			if err := ensureManualDeptTx(ctx, tx, tenantId, req.Id); err != nil {
+			if err := EnsureManualDeptTx(ctx, tx, tenantId, req.Id); err != nil {
 				return err
 			}
 		}
 		if req.Pid > 0 {
-			if err := ensureManualDeptTx(ctx, tx, tenantId, req.Pid); err != nil {
+			if err := EnsureManualDeptTx(ctx, tx, tenantId, req.Pid); err != nil {
 				return err
 			}
 		}
@@ -343,8 +343,8 @@ func ensureDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, deptId,
 	return systemaccess.CheckUserDataScopeAccessTx(ctx, tx, leaderUserId)
 }
 
-// ensureNotDeptLeaderTx 阻止删除仍担任部门负责人的用户，避免部门指向已删除的账号。
-func ensureNotDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) error {
+// EnsureNotDeptLeaderTx 阻止删除仍担任部门负责人的用户，避免部门指向已删除的账号。
+func EnsureNotDeptLeaderTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) error {
 	count, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantId, LeaderUserId: userId}).Count()
 	if err != nil {
 		return err
@@ -365,7 +365,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 	tenantID, actor := requestContext.TenantID, requestContext.UserID
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			if err := ensureManualDeptTx(ctx, tx, tenantID, id); err != nil {
+			if err := EnsureManualDeptTx(ctx, tx, tenantID, id); err != nil {
 				return err
 			}
 			if err := systemaccess.CheckDeptDataScopeAccess(ctx, id); err != nil {
@@ -432,7 +432,7 @@ func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 			if err := systemaccess.CheckDeptDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
-			if err := ensureManualDeptTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+			if err := EnsureManualDeptTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
 				return err
 			}
 		}
@@ -467,7 +467,7 @@ func buildVisibleDeptTree(items []model.DeptItem) []model.DeptItem {
 }
 
 // Source-owned structure is changed by validated directory snapshots only.
-func ensureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+func EnsureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
 	var row struct {
 		Id               int64
 		IdentitySourceId int64 `json:"identity_source_id"`

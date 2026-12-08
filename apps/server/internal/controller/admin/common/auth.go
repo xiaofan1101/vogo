@@ -11,7 +11,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/requestorigin"
-	systemservice "vogo/internal/service/system"
+	systemauth "vogo/internal/service/system/auth"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility"
 )
@@ -29,7 +29,7 @@ type logoutSessionClaims struct {
 
 // Login 用户登录。账号开启了二次验证时只返回票据，凭票据调用 VerifyMfa 完成登录。
 func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-	output, err := systemservice.Auth().Login(ctx, model.LoginInput{
+	output, err := systemauth.Auth().Login(ctx, model.LoginInput{
 		Username: req.Username, Password: req.Password, TenantID: req.TenantId,
 		CaptchaID: req.CaptchaId, CaptchaAnswer: req.CaptchaAnswer,
 	})
@@ -41,7 +41,7 @@ func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 // VerifyMfa 登录第二步：提交票据和动态码或恢复码，通过后签发令牌。
 func (c *cAuth) VerifyMfa(ctx context.Context, req *v1.LoginMfaReq) (res *v1.LoginRes, err error) {
-	output, err := systemservice.Auth().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: req.Ticket, Code: req.Code})
+	output, err := systemauth.Auth().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: req.Ticket, Code: req.Code})
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRe
 
 // UnlockScreen 锁屏解锁：核对当前账号的登录密码。
 func (c *cAuth) UnlockScreen(ctx context.Context, req *v1.UnlockScreenReq) (res *v1.UnlockScreenRes, err error) {
-	if err = systemservice.Auth().UnlockScreen(ctx, req.Password); err != nil {
+	if err = systemauth.Auth().UnlockScreen(ctx, req.Password); err != nil {
 		return nil, err
 	}
 	return &v1.UnlockScreenRes{}, nil
@@ -115,7 +115,7 @@ func validateIdentityRequestOrigin(ctx context.Context, request *ghttp.Request) 
 
 // GetAccessCodes 获取权限码
 func (c *cAuth) GetAccessCodes(ctx context.Context, req *v1.GetAccessCodesReq) (res v1.GetAccessCodesRes, err error) {
-	codes, err := systemservice.Auth().GetAccessCodes(ctx)
+	codes, err := systemauth.Auth().GetAccessCodes(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -14,13 +14,14 @@ import (
 	"vogo/internal/model/entity"
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 )
 
 func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		query := model.EmployeeQuery{Keyword: f.Username, Unassigned: true}
-		people, _, _, err := systemservice.Employee().List(ctx, query)
+		people, _, _, err := systemorg.Employee().List(ctx, query)
 		if err != nil {
 			return err
 		}
@@ -36,27 +37,27 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:dept:members"}); err != nil {
 			return err
 		}
-		people, total, canManage, err := systemservice.Employee().List(ctx, query)
+		people, total, canManage, err := systemorg.Employee().List(ctx, query)
 		if err != nil || total != 1 || len(people) != 1 || people[0].UserId != f.Actor || canManage {
 			return fmt.Errorf("self scope exposed another person: %v", err)
 		}
-		if err = systemservice.Employee().SetPrimary(ctx, id, version, 1); err == nil {
+		if err = systemorg.Employee().SetPrimary(ctx, id, version, 1); err == nil {
 			return fmt.Errorf("reader reassigned a person")
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
-		_, total, canManage, err = systemservice.Employee().List(ctx, query)
+		_, total, canManage, err = systemorg.Employee().List(ctx, query)
 		if err != nil || total != 0 || canManage {
 			return fmt.Errorf("department scope leaked unassigned personnel: %v", err)
 		}
-		if err = systemservice.Employee().SetPrimary(ctx, id, version, 1); err == nil {
+		if err = systemorg.Employee().SetPrimary(ctx, id, version, 1); err == nil {
 			return fmt.Errorf("restricted department manager reassigned unassigned person")
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:user:list"}); err != nil {
 			return err
 		}
-		if _, _, _, err = systemservice.Employee().List(ctx, query); err == nil {
+		if _, _, _, err = systemorg.Employee().List(ctx, query); err == nil {
 			return fmt.Errorf("account read permission implicitly grants personnel read")
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit", "system:user:delete", "system:user:deleted:list", "system:user:deleted:restore", "system:user:deleted:purge"}); err != nil {
@@ -65,7 +66,7 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if err = systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		people, _, _, err = systemservice.Employee().List(ctx, query)
+		people, _, _, err = systemorg.Employee().List(ctx, query)
 		if err != nil {
 			return err
 		}
@@ -77,7 +78,7 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if err = DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err != nil {
 			return err
 		}
-		people, _, _, err = systemservice.Employee().List(ctx, query)
+		people, _, _, err = systemorg.Employee().List(ctx, query)
 		if err != nil {
 			return err
 		}
@@ -111,7 +112,7 @@ func TestEmployeeAccountRestoreRequiresActiveOrganizationDepartmentPostgres(t *t
 		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: f.User}).Scan(&person); err != nil {
 			return err
 		}
-		if err := systemservice.Employee().SetPrimary(ctx, person.Id, person.Version, 1); err != nil {
+		if err := systemorg.Employee().SetPrimary(ctx, person.Id, person.Version, 1); err != nil {
 			return err
 		}
 		if err := systemservice.User().Delete(ctx, []int64{f.User}); err != nil {

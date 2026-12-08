@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -99,28 +100,28 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if unresolved != 1 {
 			return fmt.Errorf("unmapped membership not visible")
 		}
-		items, total, canManage, err := Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
+		items, total, canManage, err := systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil || total != 1 || len(items) != 1 || !canManage || len(items[0].Departments) != 2 {
 			return fmt.Errorf("employee list failed: %v", err)
 		}
-		if err = Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["b"]); err != nil {
+		if err = systemorg.Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["b"]); err != nil {
 			return err
 		}
-		if err = Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
+		if err = systemorg.Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
 			return fmt.Errorf("stale primary change accepted")
 		}
-		items, _, _, err = Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
+		items, _, _, err = systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil {
 			return err
 		}
-		others, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: secondary.Id})
+		others, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: secondary.Id})
 		if err != nil || len(others) != 1 {
 			return fmt.Errorf("secondary employee missing: %v", err)
 		}
-		if err = Employee().Associate(ctx, other.EmployeeId, employee.Id, others[0].Version, items[0].Version); err != nil {
+		if err = systemorg.Employee().Associate(ctx, other.EmployeeId, employee.Id, others[0].Version, items[0].Version); err != nil {
 			return err
 		}
-		items, total, _, err = Employee().List(ctx, model.EmployeeQuery{SourceId: secondary.Id})
+		items, total, _, err = systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: secondary.Id})
 		if err != nil || total != 1 || items[0].Id != employee.Id || len(items[0].Departments) != 4 || items[0].PrimaryDeptId != org["b"] {
 			return fmt.Errorf("explicit association lost canonical data: %v", err)
 		}
@@ -134,7 +135,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if _, err = applyIdentityUserTx(ctx, tx, source, cfg, u, org, nil, false); err != nil {
 			return err
 		}
-		items, _, _, err = Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
+		items, _, _, err = systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil || items[0].PrimaryDeptId != 0 || items[0].PrimaryMode != "pending" {
 			return fmt.Errorf("removed manual primary retained: %v", err)
 		}
@@ -149,7 +150,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = IdentitySource().Bind(ctx, identity.Id, f.User); err != nil {
 			return err
 		}
-		people, _, _, err := Employee().List(ctx, model.EmployeeQuery{})
+		people, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{})
 		if err != nil {
 			return err
 		}
@@ -198,31 +199,31 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
 			return err
 		}
-		if err = CreateLocalEmployeeTx(ctx, tx, tenant, otherUser); err != nil {
+		if err = systemorg.CreateLocalEmployeeTx(ctx, tx, tenant, otherUser); err != nil {
 			return err
 		}
 		if err = IdentitySource().Bind(ctx, thirdIdentity.Id, otherUser); err != nil {
 			return err
 		}
-		from, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: third.Id})
+		from, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: third.Id})
 		if err != nil {
 			return err
 		}
-		to, _, _, err := Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
+		to, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{SourceId: source.Id})
 		if err != nil {
 			return err
 		}
-		if err = Employee().Associate(ctx, thirdIdentity.EmployeeId, employee.Id, from[0].Version, to[0].Version); err == nil {
+		if err = systemorg.Employee().Associate(ctx, thirdIdentity.EmployeeId, employee.Id, from[0].Version, to[0].Version); err == nil {
 			return fmt.Errorf("different backend accounts merged")
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {
 			return err
 		}
-		_, total, canManage, err = Employee().List(ctx, model.EmployeeQuery{DeptId: org["a"]})
+		_, total, canManage, err = systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: org["a"]})
 		if err != nil || total != 0 || canManage {
 			return fmt.Errorf("department filter bypasses data scope: %v", err)
 		}
-		if err = Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
+		if err = systemorg.Employee().SetPrimary(ctx, employee.Id, items[0].Version, org["a"]); err == nil {
 			return fmt.Errorf("restricted manager can reassign employee")
 		}
 		return nil

@@ -1,4 +1,4 @@
-package system
+package org
 
 import (
 	"testing"

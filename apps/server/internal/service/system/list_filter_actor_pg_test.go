@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/model"
 	systemdict "vogo/internal/service/system/dict"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -16,7 +17,7 @@ import (
 func TestActorNameFiltersWorkWithoutCallerTransactionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		filters := `{"createdByName":"删除回归","updatedByName":"删除回归"}`
-		if _, err := Post().List(ctx, &model.PostListInput{Filters: filters, Page: 1, PageSize: 10}); err != nil {
+		if _, err := systemorg.Post().List(ctx, &model.PostListInput{Filters: filters, Page: 1, PageSize: 10}); err != nil {
 			return fmt.Errorf("post list: %w", err)
 		}
 		if _, err := Role().List(ctx, &model.RoleListInput{Filters: filters, Page: 1, PageSize: 10}); err != nil {

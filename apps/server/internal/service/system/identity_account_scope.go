@@ -12,6 +12,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemorg "vogo/internal/service/system/org"
 )
 
 // identityAccountsInScope 企业登录账号列表按操作人的数据范围过滤。人事源的每一行就是一名员工，按员工模块的规则看员工主部门；
@@ -22,7 +23,7 @@ func identityAccountsInScope(ctx context.Context, tx gdb.TX, query *gdb.Model, s
 	}
 	tenant := bizctx.TenantID(ctx)
 	if hr {
-		employees := applyEmployeeDataScope(dao.AdminEmployee.Ctx(ctx).TX(tx).As("e").Fields("e.id").Where("e.tenant_id", tenant).Where("e.merged_into_id", 0), scope)
+		employees := systemorg.ApplyEmployeeDataScope(dao.AdminEmployee.Ctx(ctx).TX(tx).As("e").Fields("e.id").Where("e.tenant_id", tenant).Where("e.merged_into_id", 0), scope)
 		return query.Where("employee_id IN (?)", employees)
 	}
 	users := systemaccess.ApplyDataScopeModelCondition(dao.AdminUser.Ctx(ctx).TX(tx).As("u").Fields("u.id").Where("u.tenant_id", tenant), systemaccess.DataScopeColumns{
@@ -54,7 +55,7 @@ func identityOrgUnitsInScope(query *gdb.Model, scope systemaccess.DataScopeConte
 	if scope.Scope == systemaccess.DataScopeAll {
 		return query
 	}
-	depts := scopedVisibleDeptIds(scope)
+	depts := systemorg.ScopedVisibleDeptIds(scope)
 	if len(depts) == 0 {
 		return query.Where("1 = 0")
 	}
@@ -126,7 +127,7 @@ func presentEmployeeAccountsTx(ctx context.Context, tx gdb.TX, items []model.Ide
 
 // visibleEmployeeDepartmentsTx 返回每条人事身份映射到操作人数据范围内部门的外部部门；limited 为 false 时不限制。
 func visibleEmployeeDepartmentsTx(ctx context.Context, tx gdb.TX, items []model.IdentityAccount, scope systemaccess.DataScopeContext) (map[int64]map[string]bool, bool, error) {
-	depts, limited := employeeVisibleDepts(scope)
+	depts, limited := systemorg.EmployeeVisibleDepts(scope)
 	if !limited || len(items) == 0 {
 		return nil, limited, nil
 	}

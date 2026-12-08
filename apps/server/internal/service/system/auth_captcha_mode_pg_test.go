@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemauth "vogo/internal/service/system/auth"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
@@ -41,14 +42,14 @@ func TestAdminLoginCaptchaModePostgres(t *testing.T) {
 		}
 		login := func(ip, password, captchaID, answer string) error {
 			at := bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
-			_, err := Auth().Login(at, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
+			_, err := systemauth.Auth().Login(at, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password, CaptchaID: captchaID, CaptchaAnswer: answer})
 			return err
 		}
 		setMode := func(mode string) error {
 			return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.AdminLoginCaptchaKey, Value: mode, Name: "后台登录图形验证码", Group: "security", Type: "select"})
 		}
 
-		if AdminLoginCaptchaAlwaysTx(ctx, tx, consts.DefaultTenantId) {
+		if systemauth.AdminLoginCaptchaAlwaysTx(ctx, tx, consts.DefaultTenantId) {
 			return fmt.Errorf("the default must ask for a captcha only after failures")
 		}
 		if err := login(newIP(), password, "", ""); err != nil {
@@ -58,7 +59,7 @@ func TestAdminLoginCaptchaModePostgres(t *testing.T) {
 		if err := setMode(systemconfig.LoginCaptchaAlways); err != nil {
 			return err
 		}
-		if !AdminLoginCaptchaAlwaysTx(ctx, tx, consts.DefaultTenantId) {
+		if !systemauth.AdminLoginCaptchaAlwaysTx(ctx, tx, consts.DefaultTenantId) {
 			return fmt.Errorf("the login page must be told to show the captcha from the start")
 		}
 		always := newIP()

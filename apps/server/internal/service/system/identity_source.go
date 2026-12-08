@@ -26,6 +26,7 @@ import (
 	"vogo/internal/security/envelope"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -262,7 +263,7 @@ func (s *sIdentitySource) List(ctx context.Context, q model.IdentityQuery) ([]mo
 			return err
 		}
 		var rows []entity.AdminIdentitySource
-		page, size := identityPage(q)
+		page, size := systemorg.IdentityPage(q)
 		if err = query.Fields("id,name,kind,status,version,auto_create,sync_interval,stale_seconds,max_revoke_percent,root_dept_id,last_sync_at,last_error").OrderDesc("id").Page(page, size).Scan(&rows); err != nil {
 			return err
 		}

@@ -15,7 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -65,7 +65,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: "default", Username: fmt.Sprintf("points_actor_%d", id), Password: "unused", Status: 1}).Insert(); err != nil {
 				return err
 			}
-			if err = systemservice.CreateLocalEmployeeTx(ctx, tx, "default", id); err != nil {
+			if err = systemorg.CreateLocalEmployeeTx(ctx, tx, "default", id); err != nil {
 				return err
 			}
 			if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: "default", UserId: id, RoleId: role.Int64()}).Insert(); err != nil {

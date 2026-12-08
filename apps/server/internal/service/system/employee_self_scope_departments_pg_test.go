@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -55,7 +56,7 @@ func TestSelfScopedEmployeeListHidesMembershipsOutsideTheScopePostgres(t *testin
 			return err
 		}
 
-		items, _, _, err := Employee().List(ctx, model.EmployeeQuery{DeptId: org["inside"], PageSize: 100})
+		items, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: org["inside"], PageSize: 100})
 		if err != nil {
 			return err
 		}

@@ -24,6 +24,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	systemopenapi "vogo/internal/service/system/openapi"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/tenancy"
 )
 
@@ -265,7 +266,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		Id, Pid int64
 		Name    string
 	}
-	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantID}).Fields("id,pid,name").Order("sort,id").Limit(MaxTenantDepts).Scan(&depts); err != nil {
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenantID}).Fields("id,pid,name").Order("sort,id").Limit(systemorg.MaxTenantDepts).Scan(&depts); err != nil {
 		return nil, err
 	}
 	parents := make(map[int64]int64, len(depts))
@@ -275,7 +276,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 	// 能否授出要看整棵下级树，所以用全部部门计算；返回时与部门列表一样只给受限操作人范围内的部门。
 	assignable := systemaccess.DeptTreesInScope(scope, parents)
 	visible := map[int64]bool{}
-	for _, id := range scopedVisibleDeptIds(scope) {
+	for _, id := range systemorg.ScopedVisibleDeptIds(scope) {
 		visible[id] = true
 	}
 	for _, dept := range depts {

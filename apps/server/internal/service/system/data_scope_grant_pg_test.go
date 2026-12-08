@@ -16,6 +16,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -158,13 +159,13 @@ func TestScopedOperatorsCannotCreateOrMoveTopLevelDepartmentsPostgres(t *testing
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
 			return err
 		}
-		if err := Dept().Edit(ctx, &model.DeptEditInput{Name: fmt.Sprintf("新顶级%d", utility.GenID()), Status: 1}); err == nil {
+		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: fmt.Sprintf("新顶级%d", utility.GenID()), Status: 1}); err == nil {
 			return fmt.Errorf("a scoped operator must not create a top-level department")
 		}
-		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: child, Name: "下级移到顶级", Status: 1}); err == nil {
+		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: child, Name: "下级移到顶级", Status: 1}); err == nil {
 			return fmt.Errorf("a scoped operator must not move a department to the top level")
 		}
-		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: parent, Name: fmt.Sprintf("顶级改名%d", parent), Status: 1}); err != nil {
+		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: parent, Name: fmt.Sprintf("顶级改名%d", parent), Status: 1}); err != nil {
 			return fmt.Errorf("editing an existing top-level department in scope must be allowed, got %v", err)
 		}
 		return nil
@@ -217,7 +218,7 @@ func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
 		if err := replaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.Actor, []int64{extra}, f.Actor); err != nil {
 			return err
 		}
-		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: own, Pid: extra, Name: fmt.Sprintf("带下级移动%d", own), Status: 1}); err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
+		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: own, Pid: extra, Name: fmt.Sprintf("带下级移动%d", own), Status: 1}); err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			return fmt.Errorf("moving a department whose children are outside the scope must be rejected, got %v", err)
 		}
 
@@ -227,7 +228,7 @@ func TestDepartmentMovesFollowTheWholeSubtreePostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:edit"}); err != nil {
 			return err
 		}
-		if err := Dept().Edit(ctx, &model.DeptEditInput{Id: ownChild, Pid: own, Name: fmt.Sprintf("范围根改名%d", ownChild), Status: 1}); err != nil {
+		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: ownChild, Pid: own, Name: fmt.Sprintf("范围根改名%d", ownChild), Status: 1}); err != nil {
 			return fmt.Errorf("renaming the root of the operator's scope without moving it must be allowed, got %v", err)
 		}
 		return nil

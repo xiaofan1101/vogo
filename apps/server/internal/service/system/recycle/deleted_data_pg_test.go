@@ -20,6 +20,7 @@ import (
 	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemopenapi "vogo/internal/service/system/openapi"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -262,16 +263,16 @@ func TestDeletedDataMissingBatchAndIndependentChildrenPostgres(t *testing.T) {
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: deptID, PostIds: fmt.Sprintf(" %d ", postID)}).Update(); err != nil {
 			return err
 		}
-		if err := systemservice.Dept().Delete(ctx, []int64{deptID}); err == nil {
+		if err := systemorg.Dept().Delete(ctx, []int64{deptID}); err == nil {
 			return errors.New("deleted a department with an active user")
 		}
-		if err := systemservice.Post().Delete(ctx, []int64{postID}); err == nil {
+		if err := systemorg.Post().Delete(ctx, []int64{postID}); err == nil {
 			return errors.New("deleted a post with an active user")
 		}
 		if err := systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if err := systemservice.Post().Delete(ctx, []int64{postID}); err != nil {
+		if err := systemorg.Post().Delete(ctx, []int64{postID}); err != nil {
 			return err
 		}
 		if err := DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:post", Ids: []int64{postID}}); err == nil {
@@ -430,7 +431,7 @@ func TestDeletedDataRestoreRebuildsHierarchyAndValidatesRoleFieldsPostgres(t *te
 				return err
 			}
 		}
-		if err := systemservice.Dept().Delete(ctx, []int64{child}); err != nil {
+		if err := systemorg.Dept().Delete(ctx, []int64{child}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: parent, TenantId: consts.DefaultTenantId}).Data(do.AdminDept{Pid: root, Level: 2, TreePath: fmt.Sprintf("0/%d/", root)}).Update(); err != nil {
@@ -511,7 +512,7 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{DeptId: root}).Update(); err != nil {
 			return err
 		}
-		if err := systemservice.Dept().Delete(ctx, []int64{child, other}); err != nil {
+		if err := systemorg.Dept().Delete(ctx, []int64{child, other}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:deleted:list", "system:dept:deleted:restore"}); err != nil {

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -43,7 +44,7 @@ func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: consts.DefaultTenantId, UserId: f.User}).Data(do.AdminEmployee{PrimaryDeptId: parent, PrimaryMode: "manual"}).Update(); err != nil {
 			return err
 		}
-		items, _, _, err := Employee().List(ctx, model.EmployeeQuery{DeptId: parent})
+		items, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: parent})
 		if err != nil {
 			return err
 		}
@@ -60,7 +61,7 @@ func TestEmployeeListHidesUsernamesTheOperatorCannotViewPostgres(t *testing.T) {
 		if !listed {
 			return fmt.Errorf("the member must still be listed, got %+v", items)
 		}
-		items, _, _, err = Employee().List(ctx, model.EmployeeQuery{DeptId: parent, Keyword: f.Username})
+		items, _, _, err = systemorg.Employee().List(ctx, model.EmployeeQuery{DeptId: parent, Keyword: f.Username})
 		if err != nil {
 			return err
 		}

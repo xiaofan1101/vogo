@@ -24,6 +24,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/accountmfa"
 	systemauditlog "vogo/internal/service/system/auditlog"
+	systemauth "vogo/internal/service/system/auth"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
@@ -78,7 +79,7 @@ func newMfaTestAccount(t *testing.T, password string) mfaTestAccount {
 
 func (a mfaTestAccount) login(t *testing.T, client context.Context) *model.LoginOutput {
 	t.Helper()
-	out, err := Auth().Login(client, model.LoginInput{TenantID: a.tenantID, Username: a.username, Password: a.password})
+	out, err := systemauth.Auth().Login(client, model.LoginInput{TenantID: a.tenantID, Username: a.username, Password: a.password})
 	if err != nil {
 		t.Fatalf("password step: %v", err)
 	}
@@ -227,7 +228,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	if !first.MfaRequired || first.MfaTicket == "" || first.AccessToken != "" {
 		t.Fatalf("the password step must return only an MFA ticket, got %+v", first)
 	}
-	key := loginMfaTicketKey(first.MfaTicket)
+	key := systemauth.LoginMfaTicketKey(first.MfaTicket)
 	if strings.Contains(key, first.MfaTicket) {
 		t.Fatal("the ticket must be stored under its hash")
 	}
@@ -235,19 +236,19 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	if err != nil || stored.IsNil() || strings.Contains(stored.String(), first.MfaTicket) {
 		t.Fatalf("the ticket hash must be stored without the ticket itself, err=%v", err)
 	}
-	if ttl, err := g.Redis().Do(client, "TTL", key); err != nil || ttl.Int() <= 0 || ttl.Int() > int(LoginMfaTicketTTL/time.Second) {
-		t.Fatalf("the ticket must expire within %s, ttl=%v err=%v", LoginMfaTicketTTL, ttl, err)
+	if ttl, err := g.Redis().Do(client, "TTL", key); err != nil || ttl.Int() <= 0 || ttl.Int() > int(systemauth.LoginMfaTicketTTL/time.Second) {
+		t.Fatalf("the ticket must expire within %s, ttl=%v err=%v", systemauth.LoginMfaTicketTTL, ttl, err)
 	}
 	if loginLogCount(t, account.tenantID, account.username, systemauditlog.LoginMfaPendingKey) != 1 {
 		t.Fatal("the password step must be recorded as pending MFA")
 	}
 
 	verify := func(ctx context.Context, ticket, code string) (*model.LoginOutput, error) {
-		return Auth().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: ticket, Code: code})
+		return systemauth.Auth().VerifyLoginMfa(ctx, model.LoginMfaInput{Ticket: ticket, Code: code})
 	}
 	_, err = verify(client, "", accountmfa.CodeAt(secret, step+1))
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "missing ticket")
-	forged := make([]byte, loginMfaTicketBytes)
+	forged := make([]byte, systemauth.LoginMfaTicketBytes)
 	if _, err := rand.Read(forged); err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	if out, err := verify(client, second.MfaTicket, codes[0]); err != nil || out.AccessToken == "" {
 		t.Fatalf("a recovery code must complete sign-in, err=%v", err)
 	}
-	if loginLogCount(t, account.tenantID, account.username, loginMfaRecoveryKey) != 1 {
+	if loginLogCount(t, account.tenantID, account.username, systemauth.LoginMfaRecoveryKey) != 1 {
 		t.Fatal("signing in with a recovery code must be audited")
 	}
 	if remaining := len(account.state(t).RecoveryHashes()); remaining != len(codes)-1 {
@@ -293,37 +294,37 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 	wrong := accountmfa.CodeAt(secret, step-5)
 
 	expiring := account.login(t, bizfixture.LoginContextFromIP(account.tenantID))
-	if _, err := g.Redis().Do(context.Background(), "PEXPIRE", loginMfaTicketKey(expiring.MfaTicket), 1); err != nil {
+	if _, err := g.Redis().Do(context.Background(), "PEXPIRE", systemauth.LoginMfaTicketKey(expiring.MfaTicket), 1); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
-	_, err := Auth().VerifyLoginMfa(bizfixture.LoginContextFromIP(account.tenantID), model.LoginMfaInput{Ticket: expiring.MfaTicket, Code: good})
+	_, err := systemauth.Auth().VerifyLoginMfa(bizfixture.LoginContextFromIP(account.tenantID), model.LoginMfaInput{Ticket: expiring.MfaTicket, Code: good})
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "expired ticket")
 
 	maxFailures := systemconfig.Config().RuntimeIntForTenant(context.Background(), account.tenantID, "security.login.maxFailedAttempts", 5)
-	if maxFailures < 1 || maxFailures > LoginMfaMaxAttempts {
-		t.Fatalf("test requires 1 <= security.login.maxFailedAttempts <= %d, got %d", LoginMfaMaxAttempts, maxFailures)
+	if maxFailures < 1 || maxFailures > systemauth.LoginMfaMaxAttempts {
+		t.Fatalf("test requires 1 <= security.login.maxFailedAttempts <= %d, got %d", systemauth.LoginMfaMaxAttempts, maxFailures)
 	}
 	attacker := bizfixture.LoginContextFromIP(account.tenantID)
 	ticket := account.login(t, attacker).MfaTicket
-	for attempt := 1; attempt < LoginMfaMaxAttempts; attempt++ {
-		_, err := Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
+	for attempt := 1; attempt < systemauth.LoginMfaMaxAttempts; attempt++ {
+		_, err := systemauth.Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
 		if attempt < maxFailures {
 			requireErrorCode(t, err, consts.CodePasswordWrong, fmt.Sprintf("wrong code %d", attempt))
 		} else if err == nil {
 			t.Fatalf("wrong code %d must be rejected", attempt)
 		}
 	}
-	_, err = Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
+	_, err = systemauth.Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: wrong})
 	if err == nil {
 		t.Fatal("the last attempt with a wrong code must be rejected")
 	}
-	_, err = Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: good})
+	_, err = systemauth.Auth().VerifyLoginMfa(attacker, model.LoginMfaInput{Ticket: ticket, Code: good})
 	requireErrorCode(t, err, consts.CodeMfaTicketInvalid, "ticket after the attempt limit")
 	if count := loginLogCount(t, account.tenantID, account.username, systemauditlog.LoginMfaFailureKey); count < maxFailures {
 		t.Fatalf("every wrong code must be logged as a failure, got %d", count)
 	}
-	if _, err := Auth().Login(attacker, model.LoginInput{TenantID: account.tenantID, Username: account.username, Password: account.password}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+	if _, err := systemauth.Auth().Login(attacker, model.LoginInput{TenantID: account.tenantID, Username: account.username, Password: account.password}); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("wrong second-step codes must count toward the account + IP lock, got %v", err)
 	}
 	if out := account.login(t, bizfixture.LoginContextFromIP(account.tenantID)); !out.MfaRequired {

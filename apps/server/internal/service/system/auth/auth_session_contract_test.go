@@ -1,4 +1,4 @@
-package system
+package auth
 
 import (
 	"go/ast"
@@ -14,12 +14,12 @@ func TestAuthenticationBindsAdminAndMemberTokensToDatabaseSessionVersion(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	memberSource, err := os.ReadFile("../member/member.go")
+	memberSource, err := os.ReadFile("../../member/member.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// 会员各种登录方式确认身份后都经 member_session.go 的 issueMemberSession 签发令牌。
-	sessionSource, err := os.ReadFile("../member/member_session.go")
+	sessionSource, err := os.ReadFile("../../member/member_session.go")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
+	systemauth "vogo/internal/service/system/auth"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
@@ -72,7 +73,7 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, gtime.Now()) {
 			return errors.New("an account with MFA enabled must not be asked again")
 		}
-		out, err := Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})
+		out, err := systemauth.Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})
 		if err != nil {
 			return err
 		}
@@ -226,7 +227,7 @@ func TestExternalIdentityLoginSkipsMfaPostgres(t *testing.T) {
 		if err := requireAdminMfaTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		out, err := Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, ExternalIdentityID: identityID})
+		out, err := systemauth.Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, ExternalIdentityID: identityID})
 		if err != nil {
 			return fmt.Errorf("external identity login: %w", err)
 		}

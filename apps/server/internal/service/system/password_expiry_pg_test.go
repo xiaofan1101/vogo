@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemauth "vogo/internal/service/system/auth"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
@@ -42,7 +43,7 @@ func TestAdminPasswordExpiresAfterTheConfiguredDaysPostgres(t *testing.T) {
 			return systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.PasswordMaxAgeDaysKey, Value: days, Name: "密码有效天数", Group: "security", Type: "number"})
 		}
 		login := func() (*model.LoginOutput, error) {
-			return Auth().Login(ctx, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password})
+			return systemauth.Auth().Login(ctx, model.LoginInput{TenantID: consts.DefaultTenantId, Username: username.String(), Password: password})
 		}
 		if err := setMaxAge("0"); err != nil {
 			return err

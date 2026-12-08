@@ -20,6 +20,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -288,7 +289,7 @@ func TestIdentityExpiryVersionAndDepartmentMovePostgres(t *testing.T) {
 		if parent.Int64() != ids["b"] {
 			return fmt.Errorf("organization move not applied")
 		}
-		if ensureManualDeptTx(ctx, tx, tenant, ids["c"]) == nil {
+		if systemorg.EnsureManualDeptTx(ctx, tx, tenant, ids["c"]) == nil {
 			return fmt.Errorf("directory department can be manually edited")
 		}
 		identity := utility.GenID()

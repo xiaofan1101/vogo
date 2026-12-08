@@ -13,7 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -25,7 +25,7 @@ func TestDeletedDeptRestoreRespectsTheTenantDeptCapPostgres(t *testing.T) {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("恢复上限%d", id), Level: 1, TreePath: "0/", CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if err := systemservice.Dept().Delete(ctx, []int64{id}); err != nil {
+		if err := systemorg.Dept().Delete(ctx, []int64{id}); err != nil {
 			return err
 		}
 		current, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: consts.DefaultTenantId}).Count()
@@ -34,7 +34,7 @@ func TestDeletedDeptRestoreRespectsTheTenantDeptCapPostgres(t *testing.T) {
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO admin_dept (id, tenant_id, name, level, tree_path, created_by)
 			SELECT $1::bigint + n, 'default', '容量部门' || ($1::bigint + n), 1, '0/', 0 FROM generate_series(1, $2::int) AS n`,
-			utility.GenID(), systemservice.MaxTenantDepts-current); err != nil {
+			utility.GenID(), systemorg.MaxTenantDepts-current); err != nil {
 			return err
 		}
 		err = DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dept", Ids: []int64{id}})

@@ -26,8 +26,10 @@ import (
 	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
 	systemauditlog "vogo/internal/service/system/auditlog"
+	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
+	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
@@ -302,7 +304,7 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 	var username string
 	var externalID int64
 	err := tenancy.Service().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := LockEmployeeDirectoryTx(ctx, tx); err != nil {
+		if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 			return err
 		}
 		current, err := sourceTx(ctx, tx, source.Id, true)
@@ -348,7 +350,7 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 	if err != nil || externalID == 0 {
 		return nil, directory.ErrCredentials
 	}
-	return Auth().Login(ctx, model.LoginInput{Username: username, TenantID: source.TenantId, ExternalIdentityID: externalID})
+	return systemauth.Auth().Login(ctx, model.LoginInput{Username: username, TenantID: source.TenantId, ExternalIdentityID: externalID})
 }
 
 func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) ([]model.IdentityAccount, int, error) {
@@ -382,7 +384,7 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		if err != nil {
 			return err
 		}
-		page, size := identityPage(q)
+		page, size := systemorg.IdentityPage(q)
 		var rows []entity.AdminExternalIdentity
 		if err = query.Fields("id,source_id,user_id,external_id,username,display_name,status,reason,verified_at,valid_until,snapshot,employee_id").OrderDesc("id").Page(page, size).Scan(&rows); err != nil {
 			return err
@@ -410,7 +412,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 	}
 	tenant := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		if err := LockEmployeeDirectoryTx(ctx, tx); err != nil {
+		if err := systemorg.LockEmployeeDirectoryTx(ctx, tx); err != nil {
 			return err
 		}
 		var row entity.AdminExternalIdentity
@@ -467,7 +469,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		if protected > 0 {
 			return inputerror.Invalid("identity.builtin_admin_local_only")
 		}
-		if err := bindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
+		if err := systemorg.BindEmployeeAccountTx(ctx, tx, row.EmployeeId, userID, false); err != nil {
 			return err
 		}
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
@@ -529,7 +531,7 @@ func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]mo
 		if err != nil {
 			return err
 		}
-		page, size := identityPage(q)
+		page, size := systemorg.IdentityPage(q)
 		if err = query.Fields("id,source_id,source_version,mode,status,error_message,created_at,finished_at,summary").OrderDesc("id").Page(page, size).Scan(&items); err != nil {
 			return err
 		}
@@ -572,7 +574,7 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 		if err != nil {
 			return err
 		}
-		page, size := identityPage(q)
+		page, size := systemorg.IdentityPage(q)
 		var rows []identitySyncItemRow
 		if err := query.Fields("id,object_type,external_id,name,action,reason,text_params").Order("object_type,id").Page(page, size).Scan(&rows); err != nil {
 			return err

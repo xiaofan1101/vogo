@@ -7,6 +7,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/security/accountmfa"
+	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/utility"
 )
@@ -24,7 +25,7 @@ func TestOnlyFailedVerificationsCountTowardTheLimitPostgres(t *testing.T) {
 			t.Fatalf("successful verification %d must not be throttled, got %v", attempt, err)
 		}
 	}
-	if err := Auth().UnlockScreen(ctx, password); err != nil {
+	if err := systemauth.Auth().UnlockScreen(ctx, password); err != nil {
 		t.Fatalf("a successful unlock must not be throttled either, got %v", err)
 	}
 	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {

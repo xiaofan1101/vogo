@@ -27,10 +27,10 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/operlog"
 	"vogo/internal/service/audituser"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
+	systemorg "vogo/internal/service/system/org"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
@@ -316,7 +316,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 			return fmt.Errorf("创建租户管理员失败: %w", err)
 		}
 
-		if err := systemservice.CreateLocalEmployeeTx(ctx, tx, tenantId, adminId); err != nil {
+		if err := systemorg.CreateLocalEmployeeTx(ctx, tx, tenantId, adminId); err != nil {
 			return err
 		}
 		return s.initTenantAccess(ctx, tx, tenantId, packageMenuIds, defaultMenus, adminId, userId)

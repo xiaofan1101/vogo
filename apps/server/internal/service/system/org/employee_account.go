@@ -1,4 +1,4 @@
-package system
+package org
 
 import (
 	"context"
@@ -67,10 +67,10 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 	return nil
 }
 
-// ensureAccountDeptChangeAllowedTx 在部门管理里修改本地账号的部门，与用户编辑同样授权：
+// EnsureAccountDeptChangeAllowedTx 在部门管理里修改本地账号的部门，与用户编辑同样授权：
 // 字段权限允许修改账号部门；账号是内置管理员时，操作人也必须有权管理该级别的管理员。
 // 数据范围已由人员管理要求的全部部门范围覆盖。
-func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
+func EnsureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
 	permissions, err := systemaccess.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
@@ -95,7 +95,7 @@ func localEmployeePrimaryMode(deptID int64) string {
 
 // An explicit account binding is the only path that combines local personnel with
 // a directory employee. It never matches people by name, phone, or email.
-func bindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID int64, newAccount bool) error {
+func BindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID int64, newAccount bool) error {
 	tenant := bizctx.TenantID(ctx)
 	if employeeID == 0 {
 		if newAccount {

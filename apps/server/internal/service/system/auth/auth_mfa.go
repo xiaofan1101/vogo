@@ -1,4 +1,4 @@
-package system
+package auth
 
 import (
 	"context"
@@ -34,10 +34,10 @@ const (
 	// LoginMfaMaxAttempts 是一张票据最多可以尝试的次数，用完即作废，需要重新输入密码。
 	LoginMfaMaxAttempts = 5
 
-	loginMfaTicketBytes     = 32
+	LoginMfaTicketBytes     = 32
 	loginMfaTicketKeyPrefix = "vogo:admin:mfa:ticket:"
 
-	loginMfaRecoveryKey = "auth.login_succeeded_recovery_code"
+	LoginMfaRecoveryKey = "auth.login_succeeded_recovery_code"
 )
 
 // loginMfaIssueScript 保存票据：只存票据的哈希作为键，值是票据绑定的租户、账号和已尝试次数。
@@ -63,19 +63,19 @@ func loginMfaCodeError() error {
 	return inputerror.New(consts.CodePasswordWrong, systemauditlog.LoginMfaFailureKey)
 }
 
-func loginMfaTicketKey(ticket string) string {
+func LoginMfaTicketKey(ticket string) string {
 	sum := sha256.Sum256([]byte(ticket))
 	return loginMfaTicketKeyPrefix + hex.EncodeToString(sum[:])
 }
 
 // startLoginMfa 密码和账号状态通过、账号开启了二次验证时签发第二步票据：32 字节随机数，Redis 只存哈希，5 分钟有效。
 func startLoginMfa(ctx context.Context, user adminLoginAccount) (*model.LoginOutput, error) {
-	raw := make([]byte, loginMfaTicketBytes)
+	raw := make([]byte, LoginMfaTicketBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, fmt.Errorf("generate login MFA ticket: %w", err)
 	}
 	ticket := base64.RawURLEncoding.EncodeToString(raw)
-	if _, err := g.Redis().Do(ctx, "EVAL", loginMfaIssueScript, 1, loginMfaTicketKey(ticket),
+	if _, err := g.Redis().Do(ctx, "EVAL", loginMfaIssueScript, 1, LoginMfaTicketKey(ticket),
 		user.TenantId, strconv.FormatInt(user.Id, 10), user.Username, int(LoginMfaTicketTTL/time.Second)); err != nil {
 		g.Log().Warningf(ctx, "保存二次验证票据失败 error=%s", safelog.DiagnosticError(err))
 		return nil, inputerror.Invalid("auth.login_unavailable")
@@ -86,10 +86,10 @@ func startLoginMfa(ctx context.Context, user adminLoginAccount) (*model.LoginOut
 // claimLoginMfaTicket 领取一次尝试机会；票据格式不对、不存在、过期或次数用完都按失效处理。
 func claimLoginMfaTicket(ctx context.Context, ticket string) (loginMfaClaim, error) {
 	ticket = strings.TrimSpace(ticket)
-	if decoded, err := base64.RawURLEncoding.DecodeString(ticket); err != nil || len(decoded) != loginMfaTicketBytes {
+	if decoded, err := base64.RawURLEncoding.DecodeString(ticket); err != nil || len(decoded) != LoginMfaTicketBytes {
 		return loginMfaClaim{}, loginMfaTicketInvalidError()
 	}
-	key := loginMfaTicketKey(ticket)
+	key := LoginMfaTicketKey(ticket)
 	value, err := g.Redis().Do(ctx, "EVAL", loginMfaClaimScript, 1, key, LoginMfaMaxAttempts)
 	if err != nil {
 		g.Log().Warningf(ctx, "读取二次验证票据失败 error=%s", safelog.DiagnosticError(err))
@@ -126,7 +126,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		if err != nil {
 			msg = adminLoginAuditKey(err)
 		} else if usedRecovery {
-			msg = loginMfaRecoveryKey
+			msg = LoginMfaRecoveryKey
 		}
 		if logErr := systemauditlog.LoginLog().Record(ctx, claim.tenantId, claim.userId, claim.username, err == nil, msg); logErr != nil {
 			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))

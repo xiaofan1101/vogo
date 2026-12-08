@@ -12,6 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
@@ -35,16 +36,16 @@ func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 			return err
 		}
 
-		if err := Auth().UnlockScreen(ctx, password); err != nil {
+		if err := systemauth.Auth().UnlockScreen(ctx, password); err != nil {
 			return fmt.Errorf("the current login password must unlock the screen, got %v", err)
 		}
-		if err := Auth().UnlockScreen(ctx, "Wrong-Guess-1!"); err == nil || !strings.Contains(err.Error(), "登录密码不正确") {
+		if err := systemauth.Auth().UnlockScreen(ctx, "Wrong-Guess-1!"); err == nil || !strings.Contains(err.Error(), "登录密码不正确") {
 			return fmt.Errorf("a wrong password must not unlock the screen, got %v", err)
 		}
 		if err := setActor(do.AdminUser{IdentitySourceId: 7, LocalLoginEnabled: false}); err != nil {
 			return err
 		}
-		if err := Auth().UnlockScreen(ctx, password); err == nil || !strings.Contains(err.Error(), "重新登录") {
+		if err := systemauth.Auth().UnlockScreen(ctx, password); err == nil || !strings.Contains(err.Error(), "重新登录") {
 			return fmt.Errorf("an enterprise account without a local password must sign in again, got %v", err)
 		}
 		if err := setActor(do.AdminUser{IdentitySourceId: 0, LocalLoginEnabled: true}); err != nil {
@@ -52,14 +53,14 @@ func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 		}
 		// 只有输错的密码占次数：上面成功解锁和企业账号被拒的那两次不算，前面已经错了 1 次。
 		for attempt := 2; attempt <= systemcredential.CurrentPasswordAccountLimit; attempt++ {
-			if err := Auth().UnlockScreen(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt)); err == nil || !strings.Contains(err.Error(), "登录密码不正确") {
+			if err := systemauth.Auth().UnlockScreen(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt)); err == nil || !strings.Contains(err.Error(), "登录密码不正确") {
 				return fmt.Errorf("attempt %d must fail as a wrong password, got %v", attempt, err)
 			}
 		}
 		if err := User().ChangePassword(ctx, password, "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "频繁") {
 			return fmt.Errorf("unlock guesses and password changes must share one limit, got %v", err)
 		}
-		if err := Auth().UnlockScreen(ctx, password); err == nil || !strings.Contains(err.Error(), "频繁") {
+		if err := systemauth.Auth().UnlockScreen(ctx, password); err == nil || !strings.Contains(err.Error(), "频繁") {
 			return fmt.Errorf("unlocking beyond the limit must be throttled, got %v", err)
 		}
 		return nil

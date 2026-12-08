@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemcsvio "vogo/internal/service/system/csvio"
+	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/tenantslots"
 )
@@ -151,7 +152,7 @@ func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLook
 		}
 		query := dao.AdminDept.Ctx(ctx).TX(tx).Fields("id,pid,name").Where(do.AdminDept{TenantId: tenantId})
 		if scope.Scope != systemaccess.DataScopeAll {
-			visible := scopedVisibleDeptIds(scope)
+			visible := systemorg.ScopedVisibleDeptIds(scope)
 			if len(visible) == 0 {
 				query = query.Where("1 = 0")
 			} else {

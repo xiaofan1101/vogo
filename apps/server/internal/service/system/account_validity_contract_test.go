@@ -7,7 +7,7 @@ import (
 )
 
 func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
-	authSource := readAccountValiditySource(t, "auth.go")
+	authSource := readAccountValiditySource(t, "auth/auth.go")
 	userSource := readAccountValiditySource(t, "user.go")
 	onlineSource := readAccountValiditySource(t, "session/online.go")
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
@@ -21,7 +21,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
 	}
-	for _, snippet := range []string{"generateAccessToken", "capAccountLifetimeSeconds", "validUntil", "SessionMaxAge"} {
+	for _, snippet := range []string{"generateAccessToken", "CapAccountLifetimeSeconds", "validUntil", "SessionMaxAge"} {
 		if !strings.Contains(authSource, snippet) {
 			t.Fatalf("authentication must cap the token and online-session lifetime by account validity: missing %q", snippet)
 		}

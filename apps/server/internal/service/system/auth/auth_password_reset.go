@@ -1,4 +1,4 @@
-package system
+package auth
 
 import (
 	"context"
@@ -41,8 +41,8 @@ const (
 
 var passwordResetCodePattern = regexp.MustCompile(`^[0-9]{6}$`)
 
-// adminPasswordResetDeliver 投递验证码；测试替换为同步记录，生产在后台发送。
-var adminPasswordResetDeliver = passwordreset.Deliver
+// AdminPasswordResetDeliver 投递验证码；测试替换为同步记录，生产在后台发送。
+var AdminPasswordResetDeliver = passwordreset.Deliver
 
 // adminPasswordResetAccount 是找回密码需要的后台用户字段。
 type adminPasswordResetAccount struct {
@@ -128,9 +128,9 @@ func (s *sAuth) PasswordResetOptions(ctx context.Context, tenantID string) model
 	return model.PasswordResetOptionsOutput{Email: options.Email, SMS: options.SMS}
 }
 
-// verifyPasswordResetCaptcha 校验发送找回密码验证码前的图形验证码，测试可替换。
+// VerifyPasswordResetCaptcha 校验发送找回密码验证码前的图形验证码，测试可替换。
 // 发送验证码总是要求图形验证码：每次发送都可能产生一封邮件或一条付费短信。
-var verifyPasswordResetCaptcha = captcha.Verify
+var VerifyPasswordResetCaptcha = captcha.Verify
 
 // SendPasswordResetCode 是找回密码第一步。无论账号是否存在、是否停用、是否绑定该方式，返回都相同；
 // 只有账号可以找回且绑定了该方式时才真正签发并投递验证码。
@@ -143,7 +143,7 @@ func (s *sAuth) SendPasswordResetCode(ctx context.Context, in model.AdminPasswor
 	if in.Channel != passwordreset.ChannelEmail && in.Channel != passwordreset.ChannelSMS {
 		return nil, inputerror.Invalid("auth.reset_channel_invalid")
 	}
-	if err := verifyPasswordResetCaptcha(ctx, in.CaptchaID, in.CaptchaAnswer); err != nil {
+	if err := VerifyPasswordResetCaptcha(ctx, in.CaptchaID, in.CaptchaAnswer); err != nil {
 		return nil, err
 	}
 	if err := passwordreset.LimitIP(ctx, passwordreset.RealmAdmin, "send", adminPasswordResetSendIPLimit, adminPasswordResetIPWindow); err != nil {
@@ -166,7 +166,7 @@ func (s *sAuth) SendPasswordResetCode(ctx context.Context, in model.AdminPasswor
 	if err != nil {
 		return nil, adminPasswordResetError(err)
 	}
-	adminPasswordResetDeliver(ctx, passwordreset.Delivery{Realm: passwordreset.RealmAdmin, TenantID: tenant, Channel: in.Channel, Receiver: receiver, Code: code})
+	AdminPasswordResetDeliver(ctx, passwordreset.Delivery{Realm: passwordreset.RealmAdmin, TenantID: tenant, Channel: in.Channel, Receiver: receiver, Code: code})
 	return result, nil
 }
 

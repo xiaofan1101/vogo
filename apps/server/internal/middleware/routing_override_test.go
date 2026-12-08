@@ -5,7 +5,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -49,18 +48,5 @@ func TestRoutingOverrideHeaderIsRejected(t *testing.T) {
 	}
 	if !strings.Contains(string(body), "X-Url-Path") {
 		t.Fatalf("the rejection must explain the header, got %s", body)
-	}
-}
-
-// 拦截必须作为全局中间件注册在请求体上限和所有路由分组之前。
-func TestRoutingOverrideIsRejectedForEveryRoute(t *testing.T) {
-	source, err := os.ReadFile("../router/routes.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	content := string(source)
-	reject, limit := strings.Index(content, "s.Use(middleware.RejectRoutingOverride)"), strings.Index(content, "s.Use(middleware.RequestBodyLimit(")
-	if reject < 0 || limit < 0 || reject > limit {
-		t.Fatal("RejectRoutingOverride must be a global middleware registered before the request body limit")
 	}
 }

@@ -15,7 +15,7 @@ const AdminRoutePrefix = "/api/v1/admin/"
 //   - 后台以外的 /api 路由：必须逐条列出。未列出的路由在运行时按最严格的匿名入口（portal）计数，不变量测试会报错。
 //   - 站点根路径下动态生成的站点文件（见 siteFileRoutes）：同样逐条列出。
 //
-// internal/middleware/rate_limit_routes_test.go 枚举全部已绑定路由，校验每条都有类别、表中没有失效条目，
+// internal/middleware/rate_limit_test.go 枚举全部已绑定路由，校验每条都有类别、表中没有失效条目，
 // 要求名称含导出、导入、预览、统计、触发、下载、上传等字样的后台路由在这里显式归类，并限制高成本只读类里的 POST 只能是登记过的只读接口；
 // 接受文件上传（multipart）的后台路由必须归入上传类或高成本写（导入），大结果只读类只能放 GET。
 var routeClasses = map[string]Class{

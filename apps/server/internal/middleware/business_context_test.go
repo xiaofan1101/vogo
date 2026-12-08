@@ -32,11 +32,8 @@ func TestSyncBusinessContextPreservesRequestMetadata(t *testing.T) {
 	}
 }
 
-func TestBusinessContextMiddlewareIsRegisteredAndIdentityIsSynchronized(t *testing.T) {
-	cmdSource, err := os.ReadFile("../router/routes.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+// 全局注册顺序由 router 的中间件顺序测试检查；这里只检查认证和租户解析把身份同步进业务上下文。
+func TestAuthAndTenantMiddlewaresSynchronizeBusinessContext(t *testing.T) {
 	authSource, err := os.ReadFile("auth.go")
 	if err != nil {
 		t.Fatal(err)
@@ -44,9 +41,6 @@ func TestBusinessContextMiddlewareIsRegisteredAndIdentityIsSynchronized(t *testi
 	tenantSource, err := os.ReadFile("tenant.go")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if !strings.Contains(string(cmdSource), "s.Use(middleware.TraceID)\n\ts.Use(middleware.BusinessContext)") {
-		t.Fatal("BusinessContext middleware must be registered immediately after TraceID")
 	}
 	if !strings.Contains(string(authSource), "syncBusinessContext(r, bizctx.Values{") {
 		t.Fatal("AdminAuth must synchronize authenticated identity")

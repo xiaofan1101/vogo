@@ -74,7 +74,7 @@
 
 - `empty_result_pg_test.go`：空附件队列、重复删除、20 组缺失业务记录、5 组幂等删除、跨租户/行锁跳过/重复领取、真实数据库错误、空导出与归档领取、菜单首次及重复生成、会话版本首次写入及递增。
 - `configcenter/empty_result_pg_test.go`：默认机房回退、本地与共享配置分别存在、缺失命名空间、首次及重复导入、灰度回退、缺失发布范围和跨租户拒绝。
-- `middleware/empty_result_pg_test.go`：真实 HTTP 请求下的缺失租户和账号拒绝访问。
+- `middleware/response_pg_test.go`：真实 HTTP 请求下的缺失租户和账号拒绝访问。
 - `empty_result_test.go`：仅识别 `sql.ErrNoRows` 错误链，不依赖错误文本；AST 检查已声明标量不能传给 ORM `Scan/GetScan`。
 
 已执行：

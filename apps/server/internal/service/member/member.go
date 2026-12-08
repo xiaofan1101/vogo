@@ -44,9 +44,9 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	phonevalidation "vogo/internal/validation/phone"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	phonevalidation "vogo/utility/phone"
+	"vogo/utility/snowflake"
 )
 
 type sMember struct{}
@@ -751,7 +751,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
 			return err
 		}
-		memberId := utility.GenID()
+		memberId := snowflake.GenID()
 		_, err = insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
 			return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{
 				Id:                 memberId,
@@ -1044,7 +1044,7 @@ func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput
 		return err
 	}
 	_, err := dao.TenantMemberLevel.Ctx(ctx).Data(do.TenantMemberLevel{
-		Id:        utility.GenID(),
+		Id:        snowflake.GenID(),
 		TenantId:  tenantId,
 		Name:      req.Name,
 		Code:      code,
@@ -1264,7 +1264,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 		return err
 	}
 	return tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		memberId := utility.GenID()
+		memberId := snowflake.GenID()
 		_, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
 			return insertPortalMemberTx(ctx, tx, do.TenantMember{
 				Id:         memberId,

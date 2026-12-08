@@ -17,7 +17,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // expiringGrantFixture 操作人看不到姓名。wide 没写字段规则，姓名按默认可编辑；lasting 长期隐藏姓名；
@@ -226,7 +226,7 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 		action func(context.Context, gdb.TX, staggeredExpiryFixture) error
 	}{
 		{"create an account with both roles", "到期后", func(ctx context.Context, _ gdb.TX, sf staggeredExpiryFixture) error {
-			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("staggered_%d", utility.GenID()), Password: "Staggered-Grant-8462!",
+			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("staggered_%d", snowflake.GenID()), Password: "Staggered-Grant-8462!",
 				Status: 1, RoleIds: []int64{sf.restriction, sf.wide}})
 		}},
 		{"add the wide role behind the restriction", "到期后", func(ctx context.Context, tx gdb.TX, sf staggeredExpiryFixture) error {
@@ -264,7 +264,7 @@ func TestGrantingRolesThatOutliveTheirRestrictionIsRejectedPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("staggered_%d", utility.GenID()), Password: "Staggered-Grant-8462!",
+		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("staggered_%d", snowflake.GenID()), Password: "Staggered-Grant-8462!",
 			Status: 1, RoleIds: []int64{sf.restriction, sf.wide}}); err != nil {
 			return fmt.Errorf("a restriction that outlives the wide role must keep the grant allowed, got %v", err)
 		}
@@ -308,7 +308,7 @@ func TestGrantingAPendingRoleIsCheckedFromItsStartPostgres(t *testing.T) {
 		action func(context.Context, gdb.TX, pendingGrantFixture) error
 	}{
 		{"create an account with the pending role", "超出自己的字段权限", func(ctx context.Context, _ gdb.TX, pf pendingGrantFixture) error {
-			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("pending_%d", utility.GenID()), Password: "Pending-Grant-8462!",
+			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("pending_%d", snowflake.GenID()), Password: "Pending-Grant-8462!",
 				Status: 1, RoleIds: []int64{pf.pending}})
 		}},
 		{"add the pending role to an account without roles", "超出自己的字段权限", func(ctx context.Context, tx gdb.TX, pf pendingGrantFixture) error {

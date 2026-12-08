@@ -20,13 +20,14 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
+	"vogo/internal/security/token"
 	systemaccess "vogo/internal/service/system/access"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type sAuth struct{}
@@ -217,7 +218,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 	if err != nil {
 		return nil, err
 	}
-	sessionId := fmt.Sprintf("%d", utility.GenID())
+	sessionId := fmt.Sprintf("%d", snowflake.GenID())
 	// 服务端在线会话与访问令牌同时到期：没有刷新令牌，令牌过期后重新登录。
 	accessToken, sessionMaxAge, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
 	if err != nil {
@@ -287,8 +288,8 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 	if expireSeconds <= 0 {
 		return "", 0, systemaccess.AccountSessionUnavailableError(systemaccess.AccountEffectiveStatusExpired)
 	}
-	token, err := utility.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
-	return token, expireSeconds, err
+	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
+	return accessToken, expireSeconds, err
 }
 
 func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) int {

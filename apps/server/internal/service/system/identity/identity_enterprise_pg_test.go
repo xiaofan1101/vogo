@@ -20,8 +20,8 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
@@ -29,7 +29,7 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 				tenant := bizctx.TenantID(ctx)
-				source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Name: "人事", Kind: kind, Status: 1, Version: 1}
+				source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "人事", Kind: kind, Status: 1, Version: 1}
 				cfg := directory.Config{Kind: kind}
 				settings, err := identityJSON(ctx, tenant, source.Id, IdentityConfigPurpose, cfg)
 				if err != nil {
@@ -121,13 +121,13 @@ func TestIdentityHREmployeesCannotAlterBackendAccountsPostgres(t *testing.T) {
 func TestIdentityAutoCreationRequiresMatchedRolePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Name: "Okta", Kind: "okta", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "Okta", Kind: "okta", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Version: 1}).Insert()); err != nil {
 			return err
 		}
 		u := directory.User{ID: "stable", Username: f.Username + "_new", Name: "员工", Active: true, Groups: []string{"allowed"}}
 		cfg := directory.Config{Kind: "okta", AllowedGroups: []string{"allowed"}}
-		mappings := []model.IdentityMapping{{ID: utility.GenID(), ExternalGroup: "other", RoleId: f.Role}}
+		mappings := []model.IdentityMapping{{ID: snowflake.GenID(), ExternalGroup: "other", RoleId: f.Role}}
 		plan, _, _ := buildIdentityPlan(directory.Snapshot{Users: []directory.User{u}}, nil, nil, cfg)
 		if err := annotateIdentityPlanTx(ctx, tx, directory.Snapshot{Users: []directory.User{u}}, nil, true, mappings, plan); err != nil {
 			return err
@@ -222,7 +222,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 			return fmt.Errorf("HR directory authority replaced under existing records")
 		}
 		// Existing rows remain meaningful history even when removed from the next complete import.
-		runID := utility.GenID()
+		runID := snowflake.GenID()
 		payload, err := identityJSON(ctx, bizctx.TenantID(ctx), runID, IdentitySnapshotPurpose, directory.Snapshot{})
 		if err != nil {
 			return err

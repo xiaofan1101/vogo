@@ -1,4 +1,4 @@
-package utility
+package cmd
 
 import (
 	"os"
@@ -115,7 +115,7 @@ func TestValidateConfiguredDatabasePasswordsUsesResolvedGoFrameNodes(t *testing.
 	if err := gdb.SetConfig(secureConfig); err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateConfiguredDatabasePasswords("product"); err != nil {
+	if err := validateConfiguredDatabasePasswords("product"); err != nil {
 		t.Fatalf("resolved secure database config was rejected: %v", err)
 	}
 
@@ -123,7 +123,7 @@ func TestValidateConfiguredDatabasePasswordsUsesResolvedGoFrameNodes(t *testing.
 	if err := gdb.SetConfig(secureConfig); err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateConfiguredDatabasePasswords("product"); err == nil || !strings.Contains(err.Error(), "database.ddl.pass") {
+	if err := validateConfiguredDatabasePasswords("product"); err == nil || !strings.Contains(err.Error(), "database.ddl.pass") {
 		t.Fatalf("expected repository-default ddl password rejection, got %v", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestValidateCurrentDatabaseRoleInitializesGoFrameBeforePasswordCheck(t *tes
 	source := string(raw)
 	defaultIndex := strings.Index(source, "defaultDB := g.DB()")
 	ddlIndex := strings.Index(source, `ddlDB := g.DB("ddl")`)
-	passwordIndex := strings.Index(source, "ValidateConfiguredDatabasePasswords(mode)")
+	passwordIndex := strings.Index(source, "validateConfiguredDatabasePasswords(mode)")
 	if defaultIndex < 0 || ddlIndex < 0 || passwordIndex < 0 || defaultIndex > passwordIndex || ddlIndex > passwordIndex {
 		t.Fatal("GoFrame database groups must be initialized before checking their resolved passwords")
 	}

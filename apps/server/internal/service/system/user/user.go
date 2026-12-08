@@ -35,9 +35,9 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	phonevalidation "vogo/internal/validation/phone"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	phonevalidation "vogo/utility/phone"
+	"vogo/utility/snowflake"
 )
 
 type sUser struct{}
@@ -855,7 +855,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				return err
 			}
 
-			targetUserId = utility.GenID()
+			targetUserId = snowflake.GenID()
 			mustChangePassword := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", false)
 			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 				Id:                 targetUserId,
@@ -891,7 +891,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 			for _, roleId := range req.RoleIds {
 				if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
-					Id:       utility.GenID(),
+					Id:       snowflake.GenID(),
 					TenantId: tenantId,
 					UserId:   targetUserId,
 					RoleId:   roleId,
@@ -951,7 +951,7 @@ func ReplaceUserDeptScopeIdsTx(ctx context.Context, tx gdb.TX, tenantId string, 
 			continue
 		}
 		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{
-			Id:        utility.GenID(),
+			Id:        snowflake.GenID(),
 			TenantId:  tenantId,
 			UserId:    userId,
 			DeptId:    deptId,
@@ -1020,7 +1020,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err = systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
-			batchID := utility.GenID()
+			batchID := snowflake.GenID()
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).
 				Where(do.AdminUser{Id: id, TenantId: tenantId}).
 				Data(do.AdminUser{DeletedBy: userId, DeleteBatchId: batchID}).

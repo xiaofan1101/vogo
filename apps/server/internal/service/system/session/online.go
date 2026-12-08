@@ -20,7 +20,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 type sOnline struct{}

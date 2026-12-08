@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const clientSnapshotTestAppCode = "snapshot-test"
@@ -23,11 +23,11 @@ type clientSnapshotFixture struct {
 
 // insertClientSnapshotFixture 建一个本地命名空间（全量版本加一个按 IP 命中的灰度版本），并关联一个同名的共享命名空间。
 func insertClientSnapshotFixture(ctx context.Context, tx gdb.TX, tenantID string) (clientSnapshotFixture, error) {
-	fixture := clientSnapshotFixture{appID: utility.GenID(), environmentID: utility.GenID()}
-	sourceAppID, sourceEnvironmentID := utility.GenID(), utility.GenID()
-	clusterID, sourceClusterID := utility.GenID(), utility.GenID()
-	localID, sharedID := utility.GenID(), utility.GenID()
-	fullID, grayID, sharedReleaseID := utility.GenID(), utility.GenID(), utility.GenID()
+	fixture := clientSnapshotFixture{appID: snowflake.GenID(), environmentID: snowflake.GenID()}
+	sourceAppID, sourceEnvironmentID := snowflake.GenID(), snowflake.GenID()
+	clusterID, sourceClusterID := snowflake.GenID(), snowflake.GenID()
+	localID, sharedID := snowflake.GenID(), snowflake.GenID()
+	fullID, grayID, sharedReleaseID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	release := func(id, namespaceID, version int64, key, releaseType string, grayRule any, snapshot configCenterSnapshot) clientFixtureRow {
 		return clientFixtureRow{dao.ConfigRelease.Table(), do.ConfigRelease{Id: id, TenantId: tenantID, NamespaceId: namespaceID, ReleaseKey: key, Version: version, Title: "test",
 			Checksum: "test", Status: "published", ReleaseType: releaseType, GrayRule: gjson.New(grayRule), Snapshot: gjson.New(snapshot)}}
@@ -46,7 +46,7 @@ func insertClientSnapshotFixture(ctx context.Context, tx gdb.TX, tenantID string
 			CurrentReleaseId: fullID, CurrentGrayReleaseId: grayID, Status: 1}},
 		{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: sharedID, TenantId: tenantID, AppId: sourceAppID, ClusterId: sourceClusterID, Name: "common", Format: "properties",
 			IsPublic: true, CurrentReleaseId: sharedReleaseID, Status: 1}},
-		{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: utility.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "application", Status: 1}},
+		{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: snowflake.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "application", Status: 1}},
 		release(fullID, localID, 1, "full-release", "normal", map[string]any{}, configCenterSnapshot{"a": item("local"), "shared.key": item("local")}),
 		release(grayID, localID, 2, "gray-release", "gray", configCenterGrayRule{IPs: []string{"10.0.0.9"}}, configCenterSnapshot{"a": item("gray")}),
 		release(sharedReleaseID, sharedID, 1, "shared-release", "normal", map[string]any{}, configCenterSnapshot{"shared.key": item("shared"), "only.shared": item("shared")}),

@@ -11,7 +11,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
 	systemuser "vogo/internal/service/system/user"
-	phonevalidation "vogo/internal/validation/phone"
+	phonevalidation "vogo/utility/phone"
 )
 
 func TestValidatePasswordPolicy(t *testing.T) {

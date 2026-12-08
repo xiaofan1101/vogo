@@ -6,7 +6,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // identityReasonsKey 是多条说明合在一起时存的编码，参数 reasons 是说明列表，渲染时按语言用分号连接。
@@ -45,7 +45,7 @@ func (item identityPlanItem) storedReason() i18n.Message {
 // identitySyncItemData 把预览的一项转成写入 admin_identity_sync_item 的数据。
 func identitySyncItemData(tenant string, runID int64, item identityPlanItem) do.AdminIdentitySyncItem {
 	reason := item.storedReason()
-	return do.AdminIdentitySyncItem{Id: utility.GenID(), TenantId: tenant, RunId: runID, ObjectType: item.ObjectType, ExternalId: item.ExternalId,
+	return do.AdminIdentitySyncItem{Id: snowflake.GenID(), TenantId: tenant, RunId: runID, ObjectType: item.ObjectType, ExternalId: item.ExternalId,
 		Name: item.Name, Action: item.Action, Reason: reason.Key, TextParams: i18n.ParamsJSON(reason.Params)}
 }
 

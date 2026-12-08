@@ -19,7 +19,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	notificationchannel "vogo/internal/service/notification/channel"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func (s *sMemberAuth) ConfigList(ctx context.Context, platform bool) ([]model.MemberAuthConfigItem, error) {
@@ -94,7 +94,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 	tenant := bizctx.TenantID(ctx)
 	id := in.ID
 	if id == 0 {
-		id = utility.GenID()
+		id = snowflake.GenID()
 	}
 	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if platform {
@@ -275,7 +275,7 @@ func (s *sMemberAuth) GrantApp(ctx context.Context, appID int64, tenant string, 
 			status = 1
 		}
 		if grant.Id == 0 {
-			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Data(do.PlatformMemberOauthAppTenant{Id: utility.GenID(), AppId: appID, TenantId: tenant, Status: status, Version: 1}).Insert())
+			return dbmodel.RequireOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthAppTenant).Data(do.PlatformMemberOauthAppTenant{Id: snowflake.GenID(), AppId: appID, TenantId: tenant, Status: status, Version: 1}).Insert())
 		}
 		if grant.Status == status {
 			return nil

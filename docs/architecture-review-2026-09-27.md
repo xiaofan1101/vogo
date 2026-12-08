@@ -242,7 +242,7 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 **依据：**[ci.yml](../.github/workflows/ci.yml#L36) 前端只检查主应用类型与四个指定测试文件；后端先执行普通 `go test ./...`，数据库步骤只列出部分包，[数据库命令](../.github/workflows/ci.yml#L75) 未包含 `flowcenter`。
 
 - [flowcenter/postgres_test.go](../apps/server/internal/service/flowcenter/postgres_test.go#L41) 在未开启数据库开关时跳过，现有 CI 中没有重新执行这些用例，涉及投票、权限变化、并发与 RLS。
-- [database_security_pg_test.go](../apps/server/utility/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
+- [database_security_pg_test.go](../apps/server/internal/cmd/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
 - 门户类型检查、构建及其他前端关键测试未纳入当前 CI；[build.yml](../.github/workflows/build.yml#L25) 的构建任务只对上游 `vbenjs/vue-vben-admin` 执行，不能当作 Vogo 的构建保障。
 
 **建议：**以实际产品清单定义 CI：后台、门户、共享包受影响行为、Server、Agent，以及专用空测试库中的全部关键 PostgreSQL 测试。权限与字段矩阵检查应保留。源码结构测试适合约束 import/目录，不应代替事务、并发、恢复的行为测试。

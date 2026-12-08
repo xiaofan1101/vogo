@@ -9,7 +9,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestRevokeIssuedEnrollmentTicketPersistsRevokedState(t *testing.T) {
@@ -17,7 +17,7 @@ func TestRevokeIssuedEnrollmentTicketPersistsRevokedState(t *testing.T) {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
 	}
 	ctx := context.Background()
-	ticketID := utility.GenID()
+	ticketID := snowflake.GenID()
 	token, tokenHash, err := issueEnrollmentTicketToken("default", ticketID+1, ticketID, time.Now().UTC().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)

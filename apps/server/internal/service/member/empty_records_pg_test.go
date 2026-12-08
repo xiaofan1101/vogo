@@ -13,12 +13,12 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	missingID := utility.GenID()
+	missingID := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: missingID})
 	for _, test := range []struct {
 		name string
@@ -54,7 +54,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 
 func TestMissingDeletesAreIdempotentPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	missingID := utility.GenID()
+	missingID := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
 	for _, test := range []struct {
 		name string

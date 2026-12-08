@@ -14,7 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/i18n"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // newCodeTestSubject 准备 Redis 测试：返回一个不与其他测试共用的账号标识，测试结束删除它的键。
@@ -24,8 +24,8 @@ func newCodeTestSubject(t *testing.T) (context.Context, Subject) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires Redis integration service")
 	}
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", utility.GenID()%250)})
-	subject := Subject{Realm: RealmAdmin, TenantID: "default", Account: fmt.Sprintf("reset_%d", utility.GenID())}
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", snowflake.GenID()%250)})
+	subject := Subject{Realm: RealmAdmin, TenantID: "default", Account: fmt.Sprintf("reset_%d", snowflake.GenID())}
 	t.Cleanup(func() {
 		digest, err := subjectDigest(ctx, subject)
 		if err != nil {
@@ -154,7 +154,7 @@ func TestCodeExpiresAndIsBoundToTheAccountRedis(t *testing.T) {
 // 来源 IP 段超过限额后拒绝，不同动作分开计数。
 func TestLimitIPRejectsBeyondTheLimitRedis(t *testing.T) {
 	ctx, _ := newCodeTestSubject(t)
-	action := fmt.Sprintf("test-%d", utility.GenID())
+	action := fmt.Sprintf("test-%d", snowflake.GenID())
 	for i := 1; i <= 3; i++ {
 		if err := LimitIP(ctx, RealmMember, action, 3, time.Minute); err != nil {
 			t.Fatalf("request %d within the limit must pass: %v", i, err)

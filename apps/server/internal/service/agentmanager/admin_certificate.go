@@ -26,8 +26,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/service/audituser"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel.CertificateAuthorityListInput) (*agentmodel.CertificateAuthorityListOutput, error) {
@@ -109,7 +109,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 		if signer == nil {
 			return 0, adminInputError("agent.ca_private_key_required")
 		}
-		input.Id = utility.GenID()
+		input.Id = snowflake.GenID()
 	}
 	var encrypted *gjson.Json
 	if signer != nil {

@@ -13,7 +13,7 @@ import (
 
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 请求事务里登记的提交后动作（例如清缓存）在提交成功后才执行，此时其他连接已能读到新数据；回滚时不执行。
@@ -27,7 +27,7 @@ func TestAfterCommitActionsRunOnceTheRequestTransactionCommitsPostgres(t *testin
 	}
 	t.Cleanup(func() { _ = restore() })
 	ctx := context.Background()
-	tenantID := "commit_" + strconv.FormatInt(utility.GenID(), 10)
+	tenantID := "commit_" + strconv.FormatInt(snowflake.GenID(), 10)
 	t.Cleanup(func() { _, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenantID) })
 
 	visible := false

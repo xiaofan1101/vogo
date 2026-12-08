@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 // 身份源映射会在登录和同步时把角色授给该源所有匹配的账号。成员范围检查（ensureRoleMembersWithinActorScopeTx）

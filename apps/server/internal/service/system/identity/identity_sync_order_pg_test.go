@@ -16,14 +16,14 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 较旧的预览不能覆盖之后已经应用的同步结果，否则目录里已删除的用户会被重新激活。
 func TestOlderSyncPreviewCannotOverrideANewerApplyPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		sourceID := utility.GenID()
+		sourceID := snowflake.GenID()
 		cfg := directory.Config{Kind: "ldap", Organization: &directory.OrganizationConfig{Mode: "independent", Mappings: []directory.OrganizationMapping{}}}
 		settings, err := identityJSON(ctx, tenant, sourceID, IdentityConfigPurpose, cfg)
 		if err != nil {
@@ -34,7 +34,7 @@ func TestOlderSyncPreviewCannotOverrideANewerApplyPostgres(t *testing.T) {
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "team", Name: "研发部"}}}
 		insertRun := func(createdAt time.Time) (int64, error) {
-			runID := utility.GenID()
+			runID := snowflake.GenID()
 			payload, err := identityJSON(ctx, tenant, runID, IdentitySnapshotPurpose, snap)
 			if err != nil {
 				return 0, err

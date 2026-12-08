@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 通知标题和正文的长度上限（按字符计），保存模板、预览和渲染结果共用。
@@ -180,7 +180,7 @@ func (s *sNotificationCenter) SaveMessageTemplate(ctx context.Context, in model.
 		if in.Id > 0 {
 			_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: tenant, Id: in.Id}).Data(data).Update()
 		} else {
-			data.Id = utility.GenID()
+			data.Id = snowflake.GenID()
 			data.CreatedBy = bizctx.UserID(ctx)
 			_, err = dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Data(data).Insert()
 		}

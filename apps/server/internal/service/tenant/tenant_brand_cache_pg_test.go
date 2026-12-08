@@ -11,7 +11,7 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 改套餐的「允许自定义品牌」或给租户换套餐后，租户的品牌立即按新设置生效，不等缓存过期。
@@ -24,7 +24,7 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 		}
 	})
 	packageID := pgtest.AllowCustomBrand(t, tenantID)
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.BrandLogoKey: tenantLogo}}); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestPackageChangesRefreshTenantBrandPostgres(t *testing.T) {
 		t.Fatalf("logo = %q, want the tenant logo", got)
 	}
 
-	platformCtx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()}))
+	platformCtx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()}))
 	if err := TenantPackage().Edit(platformCtx, &model.TenantPackageEditInput{Id: packageID, Name: "custom brand regression", Code: packageID, AllowCustomBrand: false, Status: 1}); err != nil {
 		t.Fatal(err)
 	}

@@ -23,8 +23,8 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/internal/utility/tenantslots"
+	"vogo/utility/batchids"
+	"vogo/utility/tenantslots"
 )
 
 const (

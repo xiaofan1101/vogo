@@ -23,7 +23,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/tenancy"
-	phonevalidation "vogo/internal/validation/phone"
+	phonevalidation "vogo/utility/phone"
 )
 
 // 到期提醒的邮件和短信：站内信第一次写入后（重复事件不再发送），用平台通知中心的邮件、短信渠道给同一批管理员各发一次。

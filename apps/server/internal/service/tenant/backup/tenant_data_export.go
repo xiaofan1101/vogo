@@ -27,7 +27,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 租户自助数据导出复用备份任务表和 worker（类型 data_export）：同一套租约、重试、超时、快照和对象存储上传。
@@ -206,7 +206,7 @@ func (s *sTenantDataExport) Create(ctx context.Context) (*model.TenantDataExport
 	if unfinished > 0 {
 		return nil, inputerror.New(consts.CodeParamInvalid, tenantDataExportUnfinishedKey)
 	}
-	exportId := strconv.FormatInt(utility.GenID(), 10)
+	exportId := strconv.FormatInt(snowflake.GenID(), 10)
 	root := datadir.Path(datadir.Backups)
 	path, err := tenantDataExportPath(root, tenantId, exportId, time.Now())
 	if err != nil {

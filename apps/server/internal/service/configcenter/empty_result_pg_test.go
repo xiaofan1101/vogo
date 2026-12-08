@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
@@ -36,7 +36,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	tenantID := "config_scan_" + strconv.FormatInt(utility.GenID(), 10)
+	tenantID := "config_scan_" + strconv.FormatInt(snowflake.GenID(), 10)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
 	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant (id, name) VALUES ($1, $2)`, tenantID, "empty result regression"); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 	})
 	rollback := errors.New("rollback empty-result config fixtures")
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		appID, environmentID, clusterID, namespaceID, releaseID := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		appID, environmentID, clusterID, namespaceID, releaseID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, fixture := range []struct {
 			table string
 			data  any
@@ -59,7 +59,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespaceID, TenantId: tenantID, AppId: appID, ClusterId: clusterID, Name: "application", Format: "properties", IsPublic: true, CurrentReleaseId: releaseID, Status: 1}},
 			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: releaseID, TenantId: tenantID, NamespaceId: namespaceID, ReleaseKey: "scan-release", Version: 1, Title: "test", Checksum: "test", Status: "published",
 				Snapshot: gjson.New(configCenterSnapshot{"key": {Value: "value", ValueType: "string"}})}},
-			{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: utility.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: namespaceID, NamespaceName: "linked", Status: 1}},
+			{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: snowflake.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: namespaceID, NamespaceName: "linked", Status: 1}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
 				return err
@@ -97,7 +97,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 			}
 		})
 		t.Run("no matching gray release", func(t *testing.T) {
-			release, err := effectiveNamespaceRelease(ctx, tx, tenantID, entity.ConfigNamespace{CurrentReleaseId: releaseID, CurrentGrayReleaseId: utility.GenID()}, "", nil)
+			release, err := effectiveNamespaceRelease(ctx, tx, tenantID, entity.ConfigNamespace{CurrentReleaseId: releaseID, CurrentGrayReleaseId: snowflake.GenID()}, "", nil)
 			if err != nil || release.Id != releaseID || release.ReleaseKey != "scan-release" {
 				t.Fatalf("gray fallback: release=%+v err=%v", release, err)
 			}
@@ -107,7 +107,7 @@ func TestConfigCenterEmptyResultsPostgres(t *testing.T) {
 			}
 		})
 		t.Run("missing release scope", func(t *testing.T) {
-			_, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, utility.GenID(), true)
+			_, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, snowflake.GenID(), true)
 			if err == nil || isConfigCenterNoRows(err) || !strings.Contains(err.Error(), "命名空间不存在") {
 				t.Errorf("missing scope: %v", err)
 			}

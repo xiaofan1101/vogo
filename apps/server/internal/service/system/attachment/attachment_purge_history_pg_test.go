@@ -11,14 +11,14 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 迁移存储后源存储里留着旧副本；永久删除时旧副本也要清理，不能因为删掉了定位记录而永久残留。
 func TestPurgeAlsoCleansObjectsLeftByStorageMigrationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		attachmentID := utility.GenID()
+		attachmentID := snowflake.GenID()
 		if _, err := tx.Exec("INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, deleted_at) VALUES ($1, $2, 'a.bin', '/a.bin', 1, NOW())", attachmentID, tenant); err != nil {
 			return err
 		}
@@ -33,7 +33,7 @@ func TestPurgeAlsoCleansObjectsLeftByStorageMigrationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		oldRow, purgedRow := utility.GenID(), utility.GenID()
+		oldRow, purgedRow := snowflake.GenID(), snowflake.GenID()
 		for _, row := range []do.SysAttachmentDeleteQueue{
 			{Id: oldRow, TenantId: tenant, AttachmentId: attachmentID, Driver: "local", Path: tenant + "/old/a.bin", Url: oldSnapshot, Status: AttachmentQueueStatusDone, PurgeRequested: false},
 			{Id: purgedRow, TenantId: tenant, AttachmentId: attachmentID, Driver: "local", Path: tenant + "/new/a.bin", Url: newSnapshot, Status: AttachmentQueueStatusDone, PurgeRequested: true},

@@ -19,7 +19,7 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // AccountSecurityNotifier 给后台账号发送账号安全相关的站内消息。system 不能直接依赖站内消息模块（会循环引用），
@@ -123,7 +123,7 @@ func afterUserMfaReset(ctx context.Context, tenantId string, userId int64) {
 		g.Log().Warningf(ctx, "站内消息未就绪，未通知二次验证重置 tenant=%s user=%d", tenantId, userId)
 		return
 	}
-	sourceKey := "account-mfa-reset:" + strconv.FormatInt(userId, 10) + ":" + strconv.FormatInt(utility.GenID(), 10)
+	sourceKey := "account-mfa-reset:" + strconv.FormatInt(userId, 10) + ":" + strconv.FormatInt(snowflake.GenID(), 10)
 	if err := RegisteredAccountSecurityNotifier(ctx, tenantId, userId, sourceKey, AccountMfaResetNotice); err != nil {
 		g.Log().Warningf(ctx, "发送二次验证重置通知失败 tenant=%s user=%d error=%s", tenantId, userId, safelog.DiagnosticError(err))
 	}

@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 const (

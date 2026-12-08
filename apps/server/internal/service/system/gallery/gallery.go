@@ -21,8 +21,8 @@ import (
 	"vogo/internal/service/audituser"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -188,7 +188,7 @@ func (s *sGallery) Create(ctx context.Context, in *model.GalleryCreateInput) (in
 		return 0, err
 	}
 	tenant := bizctx.TenantIDOrDefault(ctx)
-	id := utility.GenID()
+	id := snowflake.GenID()
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysGalleryImage.Ctx(ctx).TX(tx).Data(do.SysGalleryImage{
 			Id: id, TenantId: tenant, Name: strings.TrimSpace(in.Name), AttachmentId: attachmentID,

@@ -13,12 +13,12 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMemberCheckinTimeRangePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		memberId := utility.GenID()
+		memberId := snowflake.GenID()
 		memberUserID, err := generateMemberUserID()
 		if err != nil {
 			return err
@@ -28,7 +28,7 @@ func TestMemberCheckinTimeRangePostgres(t *testing.T) {
 			return err
 		}
 		for i, timestamp := range []string{"2026-09-07T02:15:31.999999Z", "2026-09-07T02:15:32Z", "2026-09-07T02:15:32.999999Z", "2026-09-07T02:15:33Z"} {
-			if _, err := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: utility.GenID(), TenantId: consts.DefaultTenantId,
+			if _, err := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId,
 				MemberId: memberId, CheckinDate: gtime.New(fmt.Sprintf("2026-09-%02d", i+1)), CreatedAt: gtime.New(timestamp)}).Insert(); err != nil {
 				return err
 			}

@@ -17,7 +17,7 @@ import (
 	"vogo/internal/operlog"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 操作日志按操作对象编号精确筛选；记着操作对象和变更前后的日志不能手动删除或清空，只按保留天数自动清理。
@@ -27,10 +27,10 @@ func TestOperationLogTargetFilterAndProtectedChangesPostgres(t *testing.T) {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
-		username := fmt.Sprintf("target_filter_%d", utility.GenID())
-		target := fmt.Sprintf("acme%d", utility.GenID())
+		username := fmt.Sprintf("target_filter_%d", snowflake.GenID())
+		target := fmt.Sprintf("acme%d", snowflake.GenID())
 		insert := func(changes ...operlog.Change) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			row := do.SysLog{Id: id, TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: username, Method: "POST", Url: "/api/v1/admin/platform/tenant/status", Status: 1}
 			if len(changes) > 0 {
 				row.ChangeDetail, row.TargetType, row.TargetIds = gjson.New(changes), changes[0].Type, gjson.New(operlog.TargetIds(changes))

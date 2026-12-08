@@ -18,13 +18,13 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func createBatchUsers(ctx context.Context, f bizfixture.Fixture, count int) ([]int64, error) {
 	ids := make([]int64, 0, count)
 	for index := range count {
-		name := fmt.Sprintf("batch_user_%d_%d", utility.GenID(), index)
+		name := fmt.Sprintf("batch_user_%d_%d", snowflake.GenID(), index)
 		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "BatchUser-9274!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
 			return nil, err
 		}

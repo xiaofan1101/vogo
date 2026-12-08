@@ -10,7 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -18,7 +18,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
@@ -48,11 +48,11 @@ func TestRoleMembersAddAndRemoveUsersPostgres(t *testing.T) {
 			t.Fatalf("removed member still holds the role: %v", roles)
 		}
 
-		err = Role().AddMembers(ctx, utility.GenID(), []int64{f.User})
+		err = Role().AddMembers(ctx, snowflake.GenID(), []int64{f.User})
 		if err == nil || !strings.Contains(err.Error(), "不可分配的角色") {
 			t.Fatalf("a role outside the tenant must be rejected, got %v", err)
 		}
-		err = Role().AddMembers(ctx, f.Role, []int64{utility.GenID()})
+		err = Role().AddMembers(ctx, f.Role, []int64{snowflake.GenID()})
 		if err == nil || !strings.Contains(err.Error(), "用户不存在") {
 			t.Fatalf("a user outside the tenant must be rejected, got %v", err)
 		}
@@ -72,7 +72,7 @@ func countInt64(values []int64, target int64) int {
 
 func TestRoleMembersRejectRemovingDirectoryGrantedRolePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		sourceID, identityID, mappingID, roleID := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		sourceID, identityID, mappingID, roleID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		tenant := consts.DefaultTenantId
 		steps := []func() error{
 			func() error {
@@ -96,7 +96,7 @@ func TestRoleMembersRejectRemovingDirectoryGrantedRolePostgres(t *testing.T) {
 				return err
 			},
 			func() error {
-				_, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, IdentityId: identityID, MappingId: mappingID, UserId: f.User, RoleId: roleID}).Insert()
+				_, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, IdentityId: identityID, MappingId: mappingID, UserId: f.User, RoleId: roleID}).Insert()
 				return err
 			},
 		}

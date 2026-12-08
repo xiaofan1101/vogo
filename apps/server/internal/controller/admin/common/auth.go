@@ -11,9 +11,9 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/security/requestorigin"
+	"vogo/internal/security/token"
 	systemauth "vogo/internal/service/system/auth"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
 )
 
 var Auth = cAuth{}
@@ -93,7 +93,7 @@ func logoutSessionIdentity(ctx context.Context, authHeader string) (identity log
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		return logoutSessionClaims{}, false
 	}
-	claims, err := utility.ParseAccessToken(ctx, parts[1])
+	claims, err := token.ParseAccessToken(ctx, parts[1])
 	if err != nil {
 		return logoutSessionClaims{}, false
 	}

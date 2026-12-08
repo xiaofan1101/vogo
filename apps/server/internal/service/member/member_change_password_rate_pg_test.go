@@ -12,14 +12,15 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/security/token"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // registerPortalMemberForTest 在默认租户注册一个会员并登录，返回门户已登录的身份。测试结束删除该会员。
 func registerPortalMemberForTest(t *testing.T, ctx context.Context, password string) model.MemberPortalAuthenticatedInput {
 	t.Helper()
-	username := fmt.Sprintf("pwd_rate_%d", utility.GenID())
+	username := fmt.Sprintf("pwd_rate_%d", snowflake.GenID())
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.tenant_member_login_log WHERE tenant_id='default' AND username=$1", username)
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.tenant_member WHERE tenant_id='default' AND username=$1", username)
@@ -31,7 +32,7 @@ func registerPortalMemberForTest(t *testing.T, ctx context.Context, password str
 	if err != nil {
 		t.Fatal(err)
 	}
-	claims, err := utility.ParseMemberAccessToken(ctx, login.AccessToken)
+	claims, err := token.ParseMemberAccessToken(ctx, login.AccessToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestPortalChangePasswordLimitsOldPasswordGuessesPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", snowflake.GenID()%250)})
 	const password = "Portal-Rate-9274!"
 	auth := registerPortalMemberForTest(t, ctx, password)
 	guess := &model.MemberPortalChangePasswordInput{MemberPortalAuthenticatedInput: auth, OldPassword: "wrong-guess", NewPassword: "Portal-New-8163!"}

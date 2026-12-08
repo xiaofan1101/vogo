@@ -17,7 +17,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // agreedPortalRegisterInput 返回勾选了同意、并带上租户当前协议版本的注册输入，供只关心注册其他规则的测试使用。
@@ -64,7 +64,7 @@ func TestPortalRegisterRequiresAndRecordsTheCurrentLegalVersionsPostgres(t *test
 			}
 		}
 	})
-	id := utility.GenID()
+	id := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: id, ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 	const password = "Legal-Consent-9274!"
 	register := func(username string, agreed bool, terms, privacy string) error {

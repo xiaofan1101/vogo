@@ -23,7 +23,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // GetQuotas 获取租户配额信息（含套餐默认值、覆盖值、当前用量）
@@ -425,7 +425,7 @@ func (s *sTenantRuntime) NotifyQuotaThreshold(ctx context.Context, tenantId, key
 		if err != nil || count > 0 {
 			return err
 		}
-		noticeId := utility.GenID()
+		noticeId := snowflake.GenID()
 		// 系统站内信（source_kind=system）：标题和正文存编码，参数存 text_params，收件箱按查看人的语言渲染。
 		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: quotaNoticeTitleKey, Content: quotaNoticeContentKey, TextParams: i18n.ParamsJSON(params), SourceKind: "system", SourceKey: remark, Type: 2, Status: 1, Sort: 0, Remark: remark, PublishedAt: gtime.Now()}).InsertIgnore()
 		if err != nil {

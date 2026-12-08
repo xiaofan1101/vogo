@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const memberQRFields = "id,tenant_id,provider_id,config_version,scan_ticket_hash,poll_proof_hash,completion_challenge,approved_flow_id,origin,device_hint,display_code,status,expires_at"
@@ -65,7 +65,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 	if err != nil {
 		return nil, err
 	}
-	qr := entity.TenantMemberQrSession{Id: utility.GenID(), TenantId: tenant, ProviderId: in.ProviderID, Origin: in.Origin, DeviceHint: in.DeviceHint, DisplayCode: display, Status: "pending", ExpiresAt: memberSafeExpiry(time.Now(), 120)}
+	qr := entity.TenantMemberQrSession{Id: snowflake.GenID(), TenantId: tenant, ProviderId: in.ProviderID, Origin: in.Origin, DeviceHint: in.DeviceHint, DisplayCode: display, Status: "pending", ExpiresAt: memberSafeExpiry(time.Now(), 120)}
 	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		p, err := memberProviderTx(ctx, tx, tenant, in.ProviderID, true, true)
 		if err != nil {

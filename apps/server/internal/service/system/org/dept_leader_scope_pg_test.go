@@ -12,13 +12,13 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 部门树只在负责人位于操作人数据范围内时显示负责人姓名；范围外的负责人只保留 ID，编辑部门时不会被清掉。
 func TestDeptListHidesLeadersOutsideTheOperatorsScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		own, child, other := utility.GenID(), utility.GenID(), utility.GenID()
+		own, child, other := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		rows := []do.AdminDept{
 			{Id: own, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("负责人范围%d", own), Status: 1},
 			{Id: child, TenantId: consts.DefaultTenantId, Pid: own, Level: 2, TreePath: fmt.Sprintf("0/%d/", own), Name: fmt.Sprintf("负责人下级%d", child), Status: 1},

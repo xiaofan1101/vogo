@@ -21,8 +21,8 @@ import (
 	"vogo/internal/service/audituser"
 	jobcenterService "vogo/internal/service/jobcenter"
 	recycleservice "vogo/internal/service/system/recycle"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func recordPlatformRuntimeEnvironmentAudit(ctx context.Context, action, tenantID string, environmentID int64, environmentCode, status string) {
@@ -229,7 +229,7 @@ func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, i
 		status = "enabled"
 	}
 	if input.Id == 0 {
-		input.Id = utility.GenID()
+		input.Id = snowflake.GenID()
 		err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 			if _, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).Data(do.AgentRuntimeEnvironment{
 				Id: input.Id, TenantId: tenantID, Code: input.Code, Name: input.Name,
@@ -239,7 +239,7 @@ func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, i
 				return err
 			}
 			_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
-				Id: utility.GenID(), TenantId: tenantID, RuntimeEnvironmentId: input.Id,
+				Id: snowflake.GenID(), TenantId: tenantID, RuntimeEnvironmentId: input.Id,
 				AgentType: agentmodel.AgentTypeTask, RouteStrategy: "round_robin", BlockStrategy: "serial",
 				MaxConcurrency: 100, TrustedExecution: false,
 				Settings: gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
@@ -397,7 +397,7 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 					}
 				}
 				userID := userIDFromContext(ctx)
-				batch := utility.GenID()
+				batch := snowflake.GenID()
 				if err := recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, tenantID, "agent_runtime_environment", id, userID, batch); err != nil {
 					return err
 				}
@@ -517,7 +517,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		status = "enabled"
 	}
 	requestedID := input.Id
-	configurationID := utility.GenID()
+	configurationID := snowflake.GenID()
 	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var environment entity.AgentRuntimeEnvironment
 		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).

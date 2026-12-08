@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 按模块筛选操作日志：只列出选中模块的记录，操作名称里碰巧带着这个模块名的其他模块记录不算。
@@ -25,9 +25,9 @@ func TestOperationLogListFiltersByModulePostgres(t *testing.T) {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
-		username := fmt.Sprintf("module_filter_%d", utility.GenID())
+		username := fmt.Sprintf("module_filter_%d", snowflake.GenID())
 		insert := func(module, action string) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			title, params := OperationLogTitle(module, action)
 			_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{
 				Id: id, TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: username,

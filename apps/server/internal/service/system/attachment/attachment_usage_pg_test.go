@@ -10,14 +10,14 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 文件数只算未删除的文件；占用空间含回收站里的文件，与存储配额的计算一致。
 func TestAttachmentUsageCountsActiveFilesAndRecycledSpacePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	// 租户必须有套餐才能计算配额（套餐缺失按拒绝处理）；这个套餐不限存储。
-	packageID := fmt.Sprint(utility.GenID())
+	packageID := fmt.Sprint(snowflake.GenID())
 	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", packageID); err != nil {
 		t.Fatal(err)
 	}
@@ -39,11 +39,11 @@ func TestAttachmentUsageCountsActiveFilesAndRecycledSpacePostgres(t *testing.T) 
 		}
 		if _, err := g.DB().Exec(context.Background(),
 			`INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, deleted_at) VALUES ($1, $2, 'usage.txt', 'local://usage', $3, `+deletedAt+`)`,
-			utility.GenID(), tenantID, row.size); err != nil {
+			snowflake.GenID(), tenantID, row.size); err != nil {
 			t.Fatal(err)
 		}
 	}
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	usage, err := Attachment().Usage(ctx)
 	if err != nil {

@@ -15,14 +15,14 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 锁屏解锁由服务端核对当前账号的登录密码：浏览器不保存锁屏密码，密码正确才放行；企业身份源账号没有本地密码，
 // 只能回登录页重新登录；核对次数与修改密码共用一份限流，持有会话的人不能借锁屏接口爆破密码。
 func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", snowflake.GenID()%250)})
 		const password = "Unlock-Pass-8841!"
 		hash, err := systemcredential.HashPassword(password)
 		if err != nil {

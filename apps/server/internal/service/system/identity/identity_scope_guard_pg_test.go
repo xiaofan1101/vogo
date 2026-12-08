@@ -22,13 +22,13 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertGuardLDAPSource 建一个可以解密配置的 LDAP 身份源；地址不可达，任何网络请求都会失败。
 func insertGuardLDAPSource(ctx context.Context, tx gdb.TX) (int64, error) {
 	tenant := consts.DefaultTenantId
-	id := utility.GenID()
+	id := snowflake.GenID()
 	cfg := directory.Config{Kind: "ldap", LDAPURL: "ldaps://127.0.0.1:1", Flavor: "ad", BindDN: "cn=reader,dc=example", Secret: "reader-secret", UserBase: "dc=example",
 		UserFilter: "(sAMAccountName={username})", IDAttr: "objectGUID", LoginAttr: "sAMAccountName", Organization: &directory.OrganizationConfig{Mode: "independent", Mappings: []directory.OrganizationMapping{}}}
 	settings, err := identityJSON(ctx, tenant, id, IdentityConfigPurpose, cfg)
@@ -41,7 +41,7 @@ func insertGuardLDAPSource(ctx context.Context, tx gdb.TX) (int64, error) {
 // 带账号密码的身份源测试同样在核对目录密码：与企业密码登录共用限流和失败锁定，凭据错误计入失败次数。
 func TestIdentitySourceCredentialTestUsesTheLoginGatePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ip := fmt.Sprintf("198.19.%d.%d", id%250, id/250%250)
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
 		sourceID, err := insertGuardLDAPSource(ctx, tx)
@@ -82,7 +82,7 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 		if err := systemguard.EnsureRolesGrantableTx(ctx, tx, tenant, []int64{narrow}); err != nil {
 			return fmt.Errorf("the role itself must be within the operator's grant ceiling: %v", err)
 		}
-		sourceID := utility.GenID()
+		sourceID := snowflake.GenID()
 		mappings := []model.IdentityMapping{{ExternalGroup: "ops", RoleId: narrow}}
 		if err := EnsureIdentityMappingRolesGrantableTx(ctx, tx, tenant, sourceID, mappings, false); err == nil || !strings.Contains(err.Error(), "全部数据范围") {
 			return fmt.Errorf("adding a mapping without the all-data scope must be rejected, got %v", err)
@@ -90,7 +90,7 @@ func TestIdentityMappingGrantsRequireAllDataScopePostgres(t *testing.T) {
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "映射范围回归", Status: consts.StatusDisabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
-		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, ExternalGroup: "ops", RoleId: narrow}).Insert(); err != nil {
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, ExternalGroup: "ops", RoleId: narrow}).Insert(); err != nil {
 			return err
 		}
 		if err := EnsureIdentityMappingRolesGrantableTx(ctx, tx, tenant, sourceID, mappings, false); err != nil {
@@ -125,7 +125,7 @@ func TestIdentityRevokeRequiresAManageableAccountPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		sourceID, identityID := utility.GenID(), utility.GenID()
+		sourceID, identityID := snowflake.GenID(), snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "oidc", Name: "撤销回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -155,7 +155,7 @@ type guardHREmployee struct {
 // insertGuardHREmployee 直接写入一条人事员工记录：员工、外部身份（加密快照）和任职部门。
 func insertGuardHREmployee(ctx context.Context, tx gdb.TX, sourceID int64, e guardHREmployee) error {
 	tenant := consts.DefaultTenantId
-	identityID, employeeID := utility.GenID(), utility.GenID()
+	identityID, employeeID := snowflake.GenID(), snowflake.GenID()
 	departmentIDs := make([]string, 0, len(e.departments))
 	for external := range e.departments {
 		departmentIDs = append(departmentIDs, external)
@@ -171,7 +171,7 @@ func insertGuardHREmployee(ctx context.Context, tx gdb.TX, sourceID int64, e gua
 		return err
 	}
 	for external, dept := range e.departments {
-		if err := dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Data(do.AdminEmployeeDepartment{Id: utility.GenID(), TenantId: tenant, EmployeeId: employeeID, IdentityId: identityID, ExternalDeptId: external, DeptId: dept, Status: "active"}).Insert()); err != nil {
+		if err := dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Data(do.AdminEmployeeDepartment{Id: snowflake.GenID(), TenantId: tenant, EmployeeId: employeeID, IdentityId: identityID, ExternalDeptId: external, DeptId: dept, Status: "active"}).Insert()); err != nil {
 			return err
 		}
 	}
@@ -183,7 +183,7 @@ func insertGuardHREmployee(ctx context.Context, tx gdb.TX, sourceID int64, e gua
 func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		inside, outside := utility.GenID(), utility.GenID()
+		inside, outside := snowflake.GenID(), snowflake.GenID()
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:identity-source:list"}); err != nil {
 			return err
 		}
@@ -199,7 +199,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 			return err
 		}
 
-		hrSource, loginSource := utility.GenID(), utility.GenID()
+		hrSource, loginSource := snowflake.GenID(), snowflake.GenID()
 		for _, source := range []entity.AdminIdentitySource{{Id: hrSource, Kind: "moka"}, {Id: loginSource, Kind: "ldap"}} {
 			if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号范围回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 				return err
@@ -227,7 +227,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 			return err
 		}
 		for external, user := range map[string]int64{"unbound": 0, "bound-inside": insideUser, "bound-outside": f.User} {
-			row := do.AdminExternalIdentity{Id: utility.GenID(), TenantId: tenant, SourceId: loginSource, ExternalId: external, Username: external, Status: "active"}
+			row := do.AdminExternalIdentity{Id: snowflake.GenID(), TenantId: tenant, SourceId: loginSource, ExternalId: external, Username: external, Status: "active"}
 			if user > 0 {
 				row.UserId = user
 			}
@@ -254,7 +254,7 @@ func TestIdentityAccountsFollowDataScopeAndFieldPermissionsPostgres(t *testing.T
 // 目录不可用时提示不可用、只留不计数的记录，输对密码的人不会因故障被锁。
 func TestIdentityPasswordLoginCountsOnlyCredentialFailuresPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ip := fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
 		sourceID, err := insertGuardLDAPSource(ctx, tx)
@@ -306,7 +306,7 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.realName:hidden"); err != nil {
 			return err
 		}
-		hrSource, loginSource := utility.GenID(), utility.GenID()
+		hrSource, loginSource := snowflake.GenID(), snowflake.GenID()
 		for _, source := range []entity.AdminIdentitySource{{Id: hrSource, Kind: "moka"}, {Id: loginSource, Kind: "ldap"}} {
 			if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: "账号字段回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 				return err
@@ -315,7 +315,7 @@ func TestIdentityAccountNamesFollowFieldPermissionsPostgres(t *testing.T) {
 		if err := insertGuardHREmployee(ctx, tx, hrSource, guardHREmployee{externalID: "hr.visible"}); err != nil {
 			return err
 		}
-		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: utility.GenID(), TenantId: tenant, SourceId: loginSource,
+		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: snowflake.GenID(), TenantId: tenant, SourceId: loginSource,
 			ExternalId: "login-named", Username: "login.visible", DisplayName: "人事员工", Status: "active"}).Insert()); err != nil {
 			return err
 		}

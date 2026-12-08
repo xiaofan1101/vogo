@@ -29,7 +29,7 @@ import (
 	systemstorage "vogo/internal/service/system/storage"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // fakeS3 记录收到的 PUT 请求路径，回复 200。
@@ -127,7 +127,7 @@ func loadBackupRecord(t *testing.T, ctx context.Context, id string) entity.Tenan
 func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	root := useBackupStorageTestConfig(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() { chooseBackupStorage(t, ctx, 0) })
 	first, second := &fakeS3{}, &fakeS3{}
 	firstServer, secondServer := httptest.NewServer(first), httptest.NewServer(second)
@@ -135,7 +135,7 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	t.Cleanup(secondServer.Close)
 	firstId := createBackupS3Config(t, ctx, "备份一", firstServer.URL)
 	secondId := createBackupS3Config(t, ctx, "备份二", secondServer.URL)
-	tenantId := fmt.Sprintf("bkst_%d", utility.GenID()%1_000_000_000)
+	tenantId := fmt.Sprintf("bkst_%d", snowflake.GenID()%1_000_000_000)
 
 	chooseBackupStorage(t, ctx, firstId)
 	job, err := TenantBackup().createExportJob(ctx, tenantBackupExportOptions{tenantId: tenantId, backupType: "manual"})

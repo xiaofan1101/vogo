@@ -20,7 +20,7 @@ import (
 	smsservice "vogo/internal/service/sms"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // memberDeletedUsernamePrefix 清除个人数据后的账号名前缀：账号名改为 deleted_<用户ID>，原账号名可以重新注册。
@@ -139,7 +139,7 @@ func clearMemberPointsForCleanupTx(ctx context.Context, tx gdb.TX, member entity
 	if member.Points <= 0 {
 		return nil
 	}
-	return dbmodel.RequireOne(dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: member.TenantId, MemberId: member.Id,
+	return dbmodel.RequireOne(dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: member.TenantId, MemberId: member.Id,
 		ChangeType: memberPointsChangeDataCleared, Points: -member.Points, Balance: 0, Reason: memberPointsReasonDataCleared}).Insert())
 }
 

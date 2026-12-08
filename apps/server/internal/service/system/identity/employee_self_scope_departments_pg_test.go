@@ -18,7 +18,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前“仅本人”范围加补充部门的操作人，在人员列表里能看到补充部门员工在范围外部门的任职（部门名、部门 ID）：
@@ -26,7 +26,7 @@ import (
 func TestSelfScopedEmployeeListHidesMembershipsOutsideTheScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "ldap", Name: "任职目录", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "任职目录", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -52,7 +52,7 @@ func TestSelfScopedEmployeeListHidesMembershipsOutsideTheScopePostgres(t *testin
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:dept:members"}); err != nil {
 			return err
 		}
-		if _, err = dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: tenant, UserId: f.Actor, DeptId: org["inside"]}).Insert(); err != nil {
+		if _, err = dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: snowflake.GenID(), TenantId: tenant, UserId: f.Actor, DeptId: org["inside"]}).Insert(); err != nil {
 			return err
 		}
 

@@ -23,8 +23,8 @@ import (
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	recycleservice "vogo/internal/service/system/recycle"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
@@ -374,7 +374,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		}
 	}
 	if input.Id == 0 {
-		input.Id = utility.GenID()
+		input.Id = snowflake.GenID()
 	}
 	encryptedHandlerParams, err := envelope.EncryptJSONObject(ctx, tenantId, input.Id, PurposeJobHandlerParams, input.HandlerParams)
 	if err != nil {
@@ -440,7 +440,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		}
 		for index, dependency := range input.Dependencies {
 			if _, err = tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Data(do.JobDependency{
-				Id: utility.GenID(), TenantId: tenantId, ParentJobId: dependency.JobId, ChildJobId: input.Id,
+				Id: snowflake.GenID(), TenantId: tenantId, ParentJobId: dependency.JobId, ChildJobId: input.Id,
 				Condition: dependency.Condition, Sort: index, Status: jobmodel.StatusEnabled, CreatedBy: userId, UpdatedBy: userId,
 			}).Insert(); err != nil {
 				return err
@@ -488,7 +488,7 @@ func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
 			if err = relations.RestrictDeletedDataChildrenTx(txCtx, tx, "job_definition", id); err != nil {
 				return err
 			}
-			batch := utility.GenID()
+			batch := snowflake.GenID()
 			jobModel := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId})
 			if _, err = jobModel.Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedBy: userId, UpdatedBy: userId, DeleteBatchId: batch}).Update(); err != nil {
 				return err

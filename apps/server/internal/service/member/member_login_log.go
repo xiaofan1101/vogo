@@ -17,7 +17,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员登录日志里的说明：待二次验证和二次验证码错误不是完成的登录；二次验证码错误与密码错误一样计入失败锁定。
@@ -58,7 +58,7 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 			}
 		}
 		if _, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Data(do.TenantMemberLoginLog{
-			Id:         utility.GenID(),
+			Id:         snowflake.GenID(),
 			TenantId:   tenantId,
 			MemberId:   nilMemberId(memberId),
 			Username:   username,
@@ -90,7 +90,7 @@ func recordMemberLogin(ctx context.Context, tenantId string, memberId int64, use
 // recordMemberSecurityNoticeTx 给一个会员发一条系统安全提醒（会员站内消息）：只发给这个会员，立即发布。
 // 来源记为 system，标题和正文存编码和参数，读出时按查看人的语言渲染。
 func recordMemberSecurityNoticeTx(ctx context.Context, tx gdb.TX, tenantId string, memberId int64, text inbox.SystemText) error {
-	noticeId := utility.GenID()
+	noticeId := snowflake.GenID()
 	if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(do.TenantMemberNotice{
 		Id: noticeId, TenantId: tenantId, Title: text.TitleKey, Content: text.ContentKey, TextParams: text.StoredParams(),
 		SourceKind: memberNoticeSourceSystem, TargetType: "members", TargetIds: gjson.New([]int64{memberId}), Status: 1, PublishedAt: gtime.Now(),

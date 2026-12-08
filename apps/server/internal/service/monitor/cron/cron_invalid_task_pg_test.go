@@ -7,13 +7,13 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 一个配置无效的任务（例如处理器已下线）不能让同一批的其他任务都不再被调度；无效任务推迟一小时再检查。
 func TestInvalidCronTaskDoesNotBlockOtherTasksPostgres(t *testing.T) {
 	ctx, tenant, valid, _ := newCronQueueFixture(t)
-	invalid := utility.GenID()
+	invalid := snowflake.GenID()
 	now := time.Now().UTC().Truncate(time.Second)
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO sys_cron (id,tenant_id,name,invoke_target,cron_expression,misfire_policy,concurrent,status,next_trigger_at)

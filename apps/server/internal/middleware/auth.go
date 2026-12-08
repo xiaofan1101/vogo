@@ -8,8 +8,8 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
+	"vogo/internal/security/token"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
 )
 
 // AdminAuth 后台管理认证中间件
@@ -28,7 +28,7 @@ func AdminAuth(r *ghttp.Request) {
 		return
 	}
 
-	claims, err := utility.ParseAccessToken(ctx, parts[1])
+	claims, err := token.ParseAccessToken(ctx, parts[1])
 	if err != nil {
 		r.SetError(inputerror.New(consts.CodeTokenExpired, "auth.token_invalid"))
 		return

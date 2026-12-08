@@ -17,7 +17,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 同时进行的密码校验有上限：名额用完时等待一小段时间后拒绝，释放后可以继续使用。
@@ -95,13 +95,13 @@ func TestLocalLoginAndPasswordChangeWaitForAPasswordSlotPostgres(t *testing.T) {
 	systemcredential.LoginPasswordSlots = busy
 	t.Cleanup(func() { systemcredential.LoginPasswordSlots = previous })
 
-	username := fmt.Sprintf("slot_login_%d", utility.GenID())
+	username := fmt.Sprintf("slot_login_%d", snowflake.GenID())
 	_, err = systemauth.Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Slot-Check-9274!"})
 	if err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a local login must wait for a password slot, got %v", err)
 	}
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 		if err := User().ChangePassword(ctx, "Old-Slot-9274!", "New-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("changing the password must wait for a password slot, got %v", err)

@@ -17,7 +17,7 @@ import (
 	"vogo/internal/operlog"
 	systemstorage "vogo/internal/service/system/storage"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前对象存储里的备份用 publicBaseUrl 拼出永久公开地址，列表直接返回，下载也只是跳转过去：
@@ -44,7 +44,7 @@ func TestObjectStorageBackupDownloadUsesAShortLivedSignedURLPostgres(t *testing.
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.sys_storage_config WHERE id=$1", storageId)
 	})
-	id := fmt.Sprint(utility.GenID())
+	id := fmt.Sprint(snowflake.GenID())
 	key := tenant + "/" + tenant + "-backup.json"
 	if _, err = g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver,object_key,storage_config_id) VALUES ($1,$2,'manual','success',$3,'s3',$4,$5)`,
 		id, tenant, "/var/backups/"+tenant+"-backup.json", key, storageId); err != nil {

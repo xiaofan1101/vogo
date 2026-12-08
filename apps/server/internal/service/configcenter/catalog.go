@@ -14,8 +14,8 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -69,7 +69,7 @@ func newDefaultConfigNamespaceData(id int64, tenantID string, appID, clusterID, 
 
 func insertDefaultConfigNamespaceTx(tx gdb.TX, tenantID string, appID, clusterID, userID int64) error {
 	_, err := tx.Model(dao.ConfigNamespace.Table()).
-		Data(newDefaultConfigNamespaceData(utility.GenID(), tenantID, appID, clusterID, userID)).
+		Data(newDefaultConfigNamespaceData(snowflake.GenID(), tenantID, appID, clusterID, userID)).
 		Insert()
 	return err
 }
@@ -158,7 +158,7 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 		return in.Id, err
 	}
 
-	appID := utility.GenID()
+	appID := snowflake.GenID()
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.Model(dao.ConfigApp.Table()).Data(do.ConfigApp{
 			Id:          appID,
@@ -177,8 +177,8 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 			return err
 		}
 		for _, preset := range defaultConfigEnvironments {
-			environmentID := utility.GenID()
-			clusterID := utility.GenID()
+			environmentID := snowflake.GenID()
+			clusterID := snowflake.GenID()
 			if _, err := tx.Model(dao.ConfigEnvironment.Table()).Data(do.ConfigEnvironment{
 				Id:              environmentID,
 				TenantId:        tenantID,
@@ -339,8 +339,8 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 		return in.Id, err
 	}
 
-	environmentID := utility.GenID()
-	clusterID := utility.GenID()
+	environmentID := snowflake.GenID()
+	clusterID := snowflake.GenID()
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.Model(dao.ConfigEnvironment.Table()).Data(do.ConfigEnvironment{
 			Id: environmentID, TenantId: tenantID, AppId: in.AppId, Code: code,
@@ -468,7 +468,7 @@ func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.Con
 		}
 		return in.Id, err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	data.Id = id
 	data.TenantId = tenantID
 	data.CreatedBy = userID
@@ -591,7 +591,7 @@ func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.C
 		}
 		return in.Id, err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	data.Id = id
 	data.TenantId = tenantID
 	data.DraftVersion = 0
@@ -757,7 +757,7 @@ func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in mod
 	if err = requireSecretReadToShareTx(ctx, tx, tenantID, in.SourceNamespaceId, false, in.Status == 1, linkSecretDeniedKey); err != nil {
 		return 0, err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	data.Id = id
 	data.TenantId = tenantID
 	data.CreatedBy = userID

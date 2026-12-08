@@ -21,12 +21,12 @@ import (
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertGuardPackageTx 建一个启用的套餐，返回 ID。
 func insertGuardPackageTx(ctx context.Context, tx gdb.TX, status int) (string, error) {
-	id := fmt.Sprint(utility.GenID())
+	id := fmt.Sprint(snowflake.GenID())
 	_, err := dbmodel.PublicTX(ctx, tx, dao.TenantPackage).Data(do.TenantPackage{
 		Id: id, Name: "守卫套餐" + id, Code: "guard_" + id, MaxUsers: 5, MaxStorage: 100, Status: status,
 	}).Insert()
@@ -35,7 +35,7 @@ func insertGuardPackageTx(ctx context.Context, tx gdb.TX, status int) (string, e
 
 // insertGuardTenantTx 建一个使用 packageID 的租户，返回 ID。
 func insertGuardTenantTx(ctx context.Context, tx gdb.TX, packageID string, status int) (string, error) {
-	id := fmt.Sprintf("guard_%d", utility.GenID()%1_000_000_000)
+	id := fmt.Sprintf("guard_%d", snowflake.GenID()%1_000_000_000)
 	_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 		Id: id, Name: "守卫租户", PackageId: packageID, Status: status,
 		ExpireAt: gtime.New(time.Now().Add(30 * 24 * time.Hour)), GraceDays: 7,
@@ -177,7 +177,7 @@ func TestRenewComputesFromTheLockedExpiryPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
 	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
-	pkg := fmt.Sprint(utility.GenID())
+	pkg := fmt.Sprint(snowflake.GenID())
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestPackageMenusExcludePlatformSubtreesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
 		save := func(menuIds []int64) error {
-			return TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: fmt.Sprintf("平台菜单%d", utility.GenID()), Code: fmt.Sprintf("pm_%d", utility.GenID()), MenuIds: menuIds, Status: 1})
+			return TenantPackage().Edit(ctx, &model.TenantPackageEditInput{Name: fmt.Sprintf("平台菜单%d", snowflake.GenID()), Code: fmt.Sprintf("pm_%d", snowflake.GenID()), MenuIds: menuIds, Status: 1})
 		}
 		if err := save([]int64{4027}); err == nil {
 			return errors.New("the platform renew button must not be assignable to a package")
@@ -266,7 +266,7 @@ func TestPackageUsedByAnArchivedTenantCannotBeDeletedPostgres(t *testing.T) {
 func TestPackageDeleteWaitsForAnInFlightOrderPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := platformAdminContext()
-	pkg := fmt.Sprint(utility.GenID())
+	pkg := fmt.Sprint(snowflake.GenID())
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestPackageDeleteWaitsForAnInFlightOrderPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = order.Exec("INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,100,'CNY',1,1)",
-		fmt.Sprint(utility.GenID()), tenant, pkg); err != nil {
+		fmt.Sprint(snowflake.GenID()), tenant, pkg); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
@@ -307,11 +307,11 @@ func TestTenantWithPendingOrdersCannotBeDeletedPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	useLocalBackupDirectory(t)
 	ctx := platformAdminContext()
-	pkg := fmt.Sprint(utility.GenID())
+	pkg := fmt.Sprint(snowflake.GenID())
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
 		t.Fatal(err)
 	}
-	order := fmt.Sprint(utility.GenID())
+	order := fmt.Sprint(snowflake.GenID())
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,100,'CNY',1,1)", order, tenant, pkg); err != nil {
 		t.Fatal(err)
 	}

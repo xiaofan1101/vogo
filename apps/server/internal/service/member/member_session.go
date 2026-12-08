@@ -14,10 +14,10 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
 	"vogo/internal/security/safelog"
+	"vogo/internal/security/token"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
-	"vogo/utility"
 )
 
 type memberSessionSource struct {
@@ -142,14 +142,14 @@ func issueMemberSession(ctx context.Context, tenant string, member entity.Tenant
 		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
 	maxAge := memberAccessTokenMaxAgeSeconds(ctx, tenant)
-	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, tenant, member.Username, sid, version, maxAge)
+	accessToken, err := token.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, tenant, member.Username, sid, version, maxAge)
 	if err != nil {
 		return nil, err
 	}
 	if err = saveMemberSourceSession(ctx, tenant, member.Id, sid, maxAge, source); err != nil {
 		return nil, memberAuthError("member_auth.member_auth_unavailable")
 	}
-	return &model.MemberAuthResult{Status: "authenticated", AccessToken: token, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, nil
+	return &model.MemberAuthResult{Status: "authenticated", AccessToken: accessToken, TenantID: tenant, MemberID: member.Id, Username: member.Username, Nickname: member.Nickname, Restored: restored}, nil
 }
 
 func (s *sMemberAuth) Logout(ctx context.Context, auth model.MemberPortalAuthenticatedInput) error {

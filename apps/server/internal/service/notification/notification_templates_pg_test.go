@@ -13,15 +13,15 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestNotificationTemplatesQueryCurrentSchemaAndPermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		prefix := fmt.Sprintf("notification_template_%d", f.User)
-		activeID := utility.GenID()
+		activeID := snowflake.GenID()
 		for i := range 3 {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			if i == 0 {
 				id = activeID
 			}

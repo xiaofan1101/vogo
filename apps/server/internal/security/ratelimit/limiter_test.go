@@ -14,7 +14,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // countingStore 记录调用次数并返回固定结果。
@@ -339,7 +339,7 @@ func TestWindowScriptOnRedis(t *testing.T) {
 		t.Skip("requires the Redis integration service")
 	}
 	ctx := context.Background()
-	tenant := fmt.Sprintf("r7c_ratelimit_%d", utility.GenID())
+	tenant := fmt.Sprintf("r7c_ratelimit_%d", snowflake.GenID())
 	limiter := NewLimiter(defaultRedis)
 	alice := Subject{TenantID: tenant, UserID: 1}
 	bob := Subject{TenantID: tenant, UserID: 2}

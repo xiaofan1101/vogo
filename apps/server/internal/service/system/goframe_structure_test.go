@@ -155,3 +155,49 @@ func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
 		t.Errorf("service/system 根目录不放业务代码，%s 应放进对应子包（找不到合适的子包时先提出新建子包）", name)
 	}
 }
+
+// utility 只放通用工具（规则见 apps/server/AGENTS.md）：根目录不放代码；子包除标准库和第三方库外，
+// 只能依赖 inputerror、consts 和其他工具包，不能依赖数据层、业务 Service 或其他 internal 包。
+func TestUtilityHoldsOnlyGeneralTools(t *testing.T) {
+	utilityDir := filepath.Join(filepath.Dir(filepath.Dir(currentTestDir(t))), "utility")
+	entries, err := os.ReadDir(utilityDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".go" {
+			t.Errorf("utility 根目录不放代码，%s 应放进对应的工具子包", entry.Name())
+		}
+	}
+	allowed := map[string]bool{"vogo/internal/inputerror": true, "vogo/internal/consts": true}
+	err = filepath.WalkDir(utilityDir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		relative, err := filepath.Rel(utilityDir, path)
+		if err != nil {
+			return err
+		}
+		for _, spec := range file.Imports {
+			dependency, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			if !strings.HasPrefix(dependency, "vogo/") || strings.HasPrefix(dependency, "vogo/utility/") || allowed[dependency] {
+				continue
+			}
+			t.Errorf("工具包 utility/%s 不能依赖 %s；需要它的代码不算通用工具，应放进 internal 下对应的包", filepath.ToSlash(relative), dependency)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

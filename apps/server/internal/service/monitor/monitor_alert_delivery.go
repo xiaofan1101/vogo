@@ -27,8 +27,8 @@ import (
 	"vogo/internal/service/notification/inbox"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/tenantdispatch"
-	"vogo/utility"
+	"vogo/utility/snowflake"
+	"vogo/utility/tenantdispatch"
 )
 
 const (
@@ -77,7 +77,7 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 			if notificationreceiver.MonitorReceiverChannel(receiver) != channel {
 				continue
 			}
-			deliveryId := utility.GenID()
+			deliveryId := snowflake.GenID()
 			ciphertext, err := envelope.EncryptText(ctx, rule.TenantId, deliveryId, PurposeMonitorAlertDeliveryReceiver, receiver)
 			if err != nil {
 				return err
@@ -341,7 +341,7 @@ func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery e
 // reserveMonitorTestEmail 在租户发信额度锁内复核测试邮件的接收人和本小时额度，并登记一条“发送中”的投递（计入额度），
 // 返回登记的 ID。发送在事务外进行，结束后由 finishMonitorTestEmail 改为已发送或已取消。
 func reserveMonitorTestEmail(ctx context.Context, tenantId, receiver string) (int64, error) {
-	deliveryId := utility.GenID()
+	deliveryId := snowflake.GenID()
 	ciphertext, err := envelope.EncryptText(ctx, tenantId, deliveryId, PurposeMonitorAlertDeliveryReceiver, receiver)
 	if err != nil {
 		return 0, err

@@ -22,7 +22,7 @@ import (
 	"vogo/internal/security/directory"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -150,7 +150,7 @@ const callbackPlatformDomain = "sso.platform.example"
 
 // callbackLoginContext 匿名发起企业登录的上下文：每次用不同的来源 IP，Redis 由各测试共用，不能互相占满限流额度。
 func callbackLoginContext(ctx context.Context) context.Context {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	return bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.19.%d.%d", id%250, id/250%250)})
 }
 
@@ -334,7 +334,7 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 		}
 		state, _ := identityNonce()
 		browser, _ := identityNonce()
-		ticket := entity.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
+		ticket := entity.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
 		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
@@ -398,7 +398,7 @@ func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
 		stage := func() (state, browser string, ticketID int64, err error) {
 			state, _ = identityNonce()
 			browser, _ = identityNonce()
-			ticket := entity.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
+			ticket := entity.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version}
 			if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: ticket.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 				return "", "", 0, err
 			}

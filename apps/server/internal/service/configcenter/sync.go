@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type configCenterNamespaceSyncScope struct {
@@ -252,7 +252,7 @@ func ensureConfigCenterSyncNamespace(ctx context.Context, tx gdb.TX, tenantID st
 			return 0, fieldpolicy.Denied()
 		}
 	}
-	namespaceID := utility.GenID()
+	namespaceID := snowflake.GenID()
 	_, err := tx.Model(dao.ConfigNamespace.Table()).Data(do.ConfigNamespace{
 		Id: namespaceID, TenantId: tenantID, AppId: source.AppId, ClusterId: target.ClusterId,
 		Name: source.NamespaceName, Format: source.NamespaceFormat, IsPublic: false,
@@ -311,7 +311,7 @@ func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID s
 				return 0, err
 			}
 		} else {
-			data.Id = utility.GenID()
+			data.Id = snowflake.GenID()
 			data.TenantId = tenantID
 			data.NamespaceId = namespaceID
 			data.CreatedBy = userID

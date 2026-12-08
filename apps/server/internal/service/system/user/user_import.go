@@ -22,7 +22,7 @@ import (
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/tenantslots"
+	"vogo/utility/tenantslots"
 )
 
 // maxDeptDepth 防止异常的部门父子环导致无限回溯。

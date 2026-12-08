@@ -13,8 +13,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, row *entity.AdminExternalIdentity, u directory.User, orgMap map[string]int64) error {
@@ -51,10 +51,10 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 	}
 	var employee entity.AdminEmployee
 	if row.Id == 0 {
-		row.Id = utility.GenID()
+		row.Id = snowflake.GenID()
 		row.SourceId = source.Id
 		row.Status = "active"
-		employee = entity.AdminEmployee{Id: utility.GenID(), TenantId: tenant, PrimaryIdentityId: row.Id, PrimaryMode: "pending", Version: 1}
+		employee = entity.AdminEmployee{Id: snowflake.GenID(), TenantId: tenant, PrimaryIdentityId: row.Id, PrimaryMode: "pending", Version: 1}
 		row.EmployeeId = employee.Id
 		if err := dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: row.Id, TenantId: tenant, SourceId: source.Id, ExternalId: u.ID, EmployeeId: employee.Id, Username: u.Username, DisplayName: u.Name, Status: row.Status}).Insert()); err != nil {
 			return err
@@ -115,7 +115,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 		if old := known[external]; old.Id > 0 {
 			err = dbmodel.RequireOne(dao.AdminEmployeeDepartment.Ctx(ctx).TX(tx).Where(do.AdminEmployeeDepartment{TenantId: tenant, Id: old.Id}).Data(m).Update())
 		} else {
-			m.Id = utility.GenID()
+			m.Id = snowflake.GenID()
 			m.TenantId = tenant
 			m.IdentityId = row.Id
 			m.ExternalDeptId = external

@@ -19,7 +19,7 @@ import (
 	commerceservice "vogo/internal/service/commerce"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const subscriptionTestMonthlyPrice = 990
@@ -28,7 +28,7 @@ const subscriptionTestMonthlyPrice = 990
 func subscriptionFixture(t *testing.T) (context.Context, string) {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
-	pkg := fmt.Sprintf("sp%d", utility.GenID())
+	pkg := fmt.Sprintf("sp%d", snowflake.GenID())
 	background := context.Background()
 	if _, err := g.DB().Exec(background, "INSERT INTO public.tenant_package (id,name,code,status,monthly_price_cents,max_users) VALUES ($1,'标准版',$1,1,$2,20)", pkg, subscriptionTestMonthlyPrice); err != nil {
 		t.Fatal(err)
@@ -36,11 +36,11 @@ func subscriptionFixture(t *testing.T) (context.Context, string) {
 	if _, err := g.DB().Exec(background, "UPDATE public.tenant SET package_id=$1, expire_at=$2 WHERE id=$3", pkg, time.Now().UTC().Add(60*time.Hour), tenant); err != nil {
 		t.Fatal(err)
 	}
-	ctx := bizctx.WithValues(background, bizctx.Values{TenantID: tenant, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(background, bizctx.Values{TenantID: tenant, UserID: snowflake.GenID()})
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		for _, menu := range []do.AdminMenu{
-			{Id: utility.GenID(), TenantId: tenant, Pid: 0, Level: 1, TreePath: "0/", Name: "System", Title: "系统管理", Path: "/system", Type: 1, Status: 1, Sort: 1},
-			{Id: utility.GenID(), TenantId: tenant, Pid: 0, Level: 1, TreePath: "0/", Name: "MySubscription", Title: "我的套餐", Path: "/system/subscription", Type: 2, Status: 1, Sort: 2},
+			{Id: snowflake.GenID(), TenantId: tenant, Pid: 0, Level: 1, TreePath: "0/", Name: "System", Title: "系统管理", Path: "/system", Type: 1, Status: 1, Sort: 1},
+			{Id: snowflake.GenID(), TenantId: tenant, Pid: 0, Level: 1, TreePath: "0/", Name: "MySubscription", Title: "我的套餐", Path: "/system/subscription", Type: 2, Status: 1, Sort: 2},
 		} {
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menu).Insert(); err != nil {
 				return err

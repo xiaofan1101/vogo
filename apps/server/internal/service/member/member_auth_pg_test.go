@@ -21,12 +21,13 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
+	"vogo/internal/security/token"
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
 	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func memberAuthTestEnvironment(t *testing.T) {
@@ -35,7 +36,7 @@ func memberAuthTestEnvironment(t *testing.T) {
 	t.Setenv("VOGO_MEMBER_DEV_HOSTS", `{"localhost:5178":"default"}`)
 }
 func memberAuthTestProvider(ctx context.Context, tx gdb.TX, provider string) (memberResolvedProvider, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	cfg := memberoauth.Config{Provider: provider, ClientID: fmt.Sprintf("test-%d", id), ClientSecret: "test-private-secret", CallbackURL: fmt.Sprintf("https://login.member-test.invalid/api/v1/member/oauth/callback/%s/%d", provider, id)}
 	cipher, err := memberSeal(ctx, "default", id, "provider", cfg)
 	if err != nil {
@@ -110,7 +111,7 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if err != nil {
 			return err
 		}
-		id := utility.GenID()
+		id := snowflake.GenID()
 		sealed, err := memberSeal(ctx, "default", id, "flow", memberFlowPrivate{Identity: memberoauth.Identity{Subject: "stable-subject", Nickname: "member"}})
 		if err != nil {
 			return err
@@ -204,7 +205,7 @@ func TestMemberSMSFailedAttemptsCommitAndReplayFailsPostgres(t *testing.T) {
 			return err
 		}
 		verifier, _ := memberoauth.Random()
-		id := utility.GenID()
+		id := snowflake.GenID()
 		c := entity.TenantMemberSmsChallenge{Id: id, TenantId: "default", PhoneHash: phoneHash, KeyVersion: keyVersion, Purpose: "login", Generation: 1, ExpiresAt: memberSafeExpiry(time.Now(), 300)}
 		cipher, err := memberSeal(ctx, "default", id, "sms-phone", memberSMSPrivate{Phone: "+8613800001234"})
 		if err != nil {
@@ -280,7 +281,7 @@ func TestMemberCredentialProofCannotBeReplayedAndDeletedIdentityCannotReturnPost
 			return err
 		}
 		// 后台删除的会员：第三方账号仍绑在它上面，不能拿来注册新会员，也不能靠这个账号登录把删除撤销。
-		if err = softDeleteMemberTx(ctx, tx, "default", m.Id, utility.GenID()); err != nil {
+		if err = softDeleteMemberTx(ctx, tx, "default", m.Id, snowflake.GenID()); err != nil {
 			return err
 		}
 		if bound, err := memberExternalIdentityTx(ctx, tx, "default", p, identity.Subject); err != nil || bound.MemberId != m.Id {
@@ -300,7 +301,7 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
-		templateID := utility.GenID()
+		templateID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
@@ -369,7 +370,7 @@ func TestMemberSMSSendIsIdempotentRedactedAndRegistersVerifiedPhonePostgres(t *t
 		if authenticated.AccessToken == "" {
 			t.Fatal("verified phone could not issue a member session")
 		}
-		claims, err := utility.ParseMemberAccessToken(ctx, authenticated.AccessToken)
+		claims, err := token.ParseMemberAccessToken(ctx, authenticated.AccessToken)
 		if err != nil {
 			return err
 		}
@@ -437,7 +438,7 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 		t.Fatal("requires dedicated test database")
 	}
 	var p memberResolvedProvider
-	qrID := utility.GenID()
+	qrID := snowflake.GenID()
 	browser, _ := memberoauth.Random()
 	verifier, _ := memberoauth.Random()
 	poll, _ := memberoauth.Random()
@@ -476,7 +477,7 @@ func TestMemberAuthQRConcurrentConfirmationHasOneWinnerPostgres(t *testing.T) {
 			return e
 		}
 		for i := 0; i < 2; i++ {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			ticket, _ := memberoauth.Random()
 			flowIDs = append(flowIDs, id)
 			tickets = append(tickets, ticket)
@@ -569,7 +570,7 @@ func TestMemberAuthRevocationWatermarkRejectsInFlightAssertionsPostgres(t *testi
 func TestMemberAuthAppleSharedReferenceAndRevocationWorkerPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		badID := utility.GenID()
+		badID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: badID, TenantId: "default", ProviderId: badID, IdempotencyKey: fmt.Sprint(badID), CredentialCipher: "invalid-fixture-cipher", Status: "pending", NextAttemptAt: gtime.New(time.Now().Add(-time.Hour))}).Insert()); err != nil {
 			return err
 		}
@@ -668,7 +669,7 @@ func TestMemberAuthHealthAndRetryAreTenantScopedPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		id := utility.GenID()
+		id := snowflake.GenID()
 		if err = dbmodel.RequireOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthRevokeTask{Id: id, TenantId: "default", ProviderId: p.Row.Id, IdempotencyKey: fmt.Sprint(id), CredentialCipher: "fixture-cipher-not-output", Status: "failed", Attempts: 8}).Insert()); err != nil {
 			return err
 		}

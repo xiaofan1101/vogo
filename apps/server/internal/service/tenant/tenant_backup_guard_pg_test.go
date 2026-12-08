@@ -19,7 +19,7 @@ import (
 	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // platformAdminContext 是平台超级管理员（初始化数据里的 admin，ID 1）经过操作日志中间件的请求上下文。
@@ -55,7 +55,7 @@ func TestBackupRejectsThePlatformTenantPostgres(t *testing.T) {
 	if _, err := tenantbackup.TenantBackup().Export(ctx, &model.TenantBackupExportInput{TenantId: consts.DefaultTenantId}); err == nil {
 		t.Fatal("exporting the platform tenant must be rejected")
 	}
-	id := fmt.Sprint(utility.GenID())
+	id := fmt.Sprint(snowflake.GenID())
 	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver) VALUES ($1,'some_tenant','manual','success','/nonexistent/backup.json','local')`, id); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	pgtest.NewTenant(t)
 	useLocalBackupDirectory(t)
 	ctx := platformAdminContext()
-	suffix := fmt.Sprint(utility.GenID())
+	suffix := fmt.Sprint(snowflake.GenID())
 	full, reduced := "full_"+suffix, "reduced_"+suffix
 	const userList, roleList = 2010, 2020
 	for id, menus := range map[string][]int64{full: {userList, roleList}, reduced: {userList}} {
@@ -89,7 +89,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 		return value.String()
 	}
 	fullID, reducedID := packageID(full), packageID(reduced)
-	tenantID := fmt.Sprintf("restore_%d", utility.GenID()%1_000_000_000)
+	tenantID := fmt.Sprintf("restore_%d", snowflake.GenID()%1_000_000_000)
 	if _, err := Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "恢复租户", ContactName: "联系人", PackageId: fullID,
 		ExpireAt: time.Now().AddDate(1, 0, 0).Format("2006-01-02 15:04:05"), GraceDays: 7, Status: 1}); err != nil {
 		t.Fatal(err)

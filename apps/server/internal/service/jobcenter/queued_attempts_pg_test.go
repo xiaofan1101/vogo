@@ -17,12 +17,12 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertTaskAgentTx 写入一个在线的 Task Agent，最后心跳时间为 lastSeenAt，返回 Agent 记录 ID。
 func insertTaskAgentTx(ctx context.Context, tx gdb.TX, environmentID int64, capabilities []string, lastSeenAt time.Time) (int64, error) {
-	agentID := utility.GenID()
+	agentID := snowflake.GenID()
 	_, err := dao.AgentNode.Ctx(ctx).TX(tx).Data(do.AgentNode{
 		Id: agentID, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environmentID, MachineId: fmt.Sprintf("r8j-machine-%d", agentID),
 		AgentType: "task", AgentId: fmt.Sprintf("r8j-agent-%d", agentID), Name: "r8j-agent", TokenId: fmt.Sprintf("r8j-token-%d", agentID),

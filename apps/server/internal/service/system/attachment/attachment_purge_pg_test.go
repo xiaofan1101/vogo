@@ -11,14 +11,14 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员注销后清理头像：没有引用的附件软删除进回收站，文件保留，管理员可以恢复或永久删除；仍被其他会员引用的附件保持不动。
 func TestSoftDeleteUnreferencedAttachmentKeepsTheFileInTheRecycleBinPostgres(t *testing.T) {
 	root := t.TempDir()
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		prefix := fmt.Sprintf("purge-%d", utility.GenID())
+		prefix := fmt.Sprintf("purge-%d", snowflake.GenID())
 		free, err := insertStoredCSVAttachment(ctx, tx, f.Actor, root, prefix+"-free.csv", false)
 		if err != nil {
 			return err
@@ -27,7 +27,7 @@ func TestSoftDeleteUnreferencedAttachmentKeepsTheFileInTheRecycleBinPostgres(t *
 		if err != nil {
 			return err
 		}
-		memberID := utility.GenID()
+		memberID := snowflake.GenID()
 		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(do.TenantMember{Id: memberID, TenantId: consts.DefaultTenantId, UserId: fmt.Sprintf("p%09d", memberID%1_000_000_000),
 			Username: prefix + "-member", Status: consts.StatusEnabled, LocalLoginEnabled: false, AvatarAttachmentId: shared}).Insert(); err != nil {
 			return err

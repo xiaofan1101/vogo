@@ -25,7 +25,7 @@ import (
 	core "vogo/internal/service/system/recycle"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // Exercise the real module registrations and lifecycle entrypoint together.
@@ -44,11 +44,11 @@ func withDeletedModuleFixture(t *testing.T, test func(context.Context, gdb.TX, i
 		if super.IsEmpty() {
 			return errors.New("missing default test administrator role")
 		}
-		actor := utility.GenID()
+		actor := snowflake.GenID()
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("deleted_modules_%d", actor), Password: "unusable-test-hash", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super["id"].Int64()}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super["id"].Int64()}).Insert(); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
@@ -64,7 +64,7 @@ func withDeletedModuleFixture(t *testing.T, test func(context.Context, gdb.TX, i
 
 func TestDeletedConfigRestorationKeepsReleaseAndUpdatesOnlyDraftPostgres(t *testing.T) {
 	withDeletedModuleFixture(t, func(ctx context.Context, tx gdb.TX, actor int64) error {
-		app, env, cluster, namespace, item, release := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		app, env, cluster, namespace, item, release := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, fixture := range []struct {
 			table string
 			data  any
@@ -130,7 +130,7 @@ func TestDeletedConfigRestorationKeepsReleaseAndUpdatesOnlyDraftPostgres(t *test
 
 func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testing.T) {
 	withDeletedModuleFixture(t, func(ctx context.Context, tx gdb.TX, actor int64) error {
-		env, config, oldConfig := utility.GenID(), utility.GenID(), utility.GenID()
+		env, config, oldConfig := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: env, TenantId: consts.DefaultTenantId, Code: fmt.Sprintf("restore-%d", env), Name: "Restore environment", CreatedBy: actor}).Insert(); err != nil {
 			return err
 		}
@@ -156,7 +156,7 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 		if len(rows) != 1 || rows[0]["id"].Int64() != config || rows[0]["status"].String() != "disabled" || rows[0]["trusted_execution"].Bool() || rows[0]["revision"].Int64() != 2 {
 			return errors.New("restored old configuration or reenabled trust/execution")
 		}
-		ticket := utility.GenID()
+		ticket := snowflake.GenID()
 		if _, err := dao.AgentEnrollmentTicket.Ctx(ctx).TX(tx).Data(do.AgentEnrollmentTicket{Id: ticket, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, ConfigurationId: oldConfig, TokenHash: strings.Repeat("a", 64), ExpiresAt: gtime.Now().Add(time.Hour), Status: "issued"}).Insert(); err != nil {
 			return err
 		}
@@ -176,7 +176,7 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 
 func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testing.T) {
 	withDeletedModuleFixture(t, func(ctx context.Context, tx gdb.TX, actor int64) error {
-		env, config, parent, child, dependency := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		env, config, parent, child, dependency := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: env, TenantId: consts.DefaultTenantId, Code: fmt.Sprintf("job-restore-%d", env), Name: "Job environment", CreatedBy: actor}).Insert(); err != nil {
 			return err
 		}

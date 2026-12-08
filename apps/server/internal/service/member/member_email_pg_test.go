@@ -21,7 +21,7 @@ import (
 	"vogo/internal/service/passwordreset"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const memberAccountPassword = "Member-Account-Pass-6153!"
@@ -37,7 +37,7 @@ type memberAccountFixture struct {
 // createMemberAccountFixture 在默认租户建一个启用、有本地密码的会员，并在 Redis 里放一个密码登录会话。
 func createMemberAccountFixture(t *testing.T, ctx context.Context, tx gdb.TX, in memberAccountFixture) (entity.TenantMember, model.MemberPortalAuthenticatedInput, error) {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	userID, err := generateMemberUserID()
 	if err != nil {
 		return entity.TenantMember{}, model.MemberPortalAuthenticatedInput{}, err

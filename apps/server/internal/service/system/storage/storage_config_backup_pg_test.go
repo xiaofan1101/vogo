@@ -16,14 +16,14 @@ import (
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // backupStorageTestContext 返回平台管理员上下文，测试结束时把备份存放位置恢复为本地目录。
 func backupStorageTestContext(t *testing.T) context.Context {
 	t.Helper()
 	pgtest.RequireDB(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{systemconfig.TenantBackupStorageKey}}); err != nil {
 			t.Errorf("reset backup storage: %v", err)
@@ -84,7 +84,7 @@ func TestChoosingBackupStorageRequiresAnEnabledObjectStorageThatPassesTheProbePo
 		id   int64
 		want string
 	}{
-		"不存在":   {utility.GenID(), "不存在"},
+		"不存在":   {snowflake.GenID(), "不存在"},
 		"已停用":   {disabled, "停用"},
 		"本地类型":  {local, "对象存储"},
 		"连通性失败": {unreachable, "连通性"},

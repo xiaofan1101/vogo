@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // maxDeptScansPerExpansion 一次部门校验或展开允许的 admin_dept 扫描次数：与提交的部门数无关。
@@ -31,7 +31,7 @@ func deptScanCount(tx gdb.TX) (int64, error) {
 // insertDeptForest 建 roots 个顶级部门，每个带一个下级部门；返回顶级部门和全部部门。
 func insertDeptForest(ctx context.Context, tx gdb.TX, roots int) (rootIds, allIds []int64, err error) {
 	for range roots {
-		root, child := utility.GenID(), utility.GenID()
+		root, child := snowflake.GenID(), snowflake.GenID()
 		rows := []do.AdminDept{
 			{Id: root, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("展开上级%d", root), Status: 1},
 			{Id: child, TenantId: consts.DefaultTenantId, Pid: root, Level: 2, TreePath: fmt.Sprintf("0/%d/", root), Name: fmt.Sprintf("展开下级%d", child), Status: 1},
@@ -57,7 +57,7 @@ func sameDeptIds(got, want []int64) bool {
 func randomDeptIds(count int) []int64 {
 	ids := make([]int64, count)
 	for i := range ids {
-		ids[i] = utility.GenID()
+		ids[i] = snowflake.GenID()
 	}
 	return ids
 }
@@ -66,7 +66,7 @@ func randomDeptIds(count int) []int64 {
 func TestRoleDeptIdsAreCappedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tooMany := randomDeptIds(systemaccess.MaxRoleDeptIds + 1)
-		err := Role().Edit(ctx, &model.RoleEditInput{Name: "部门上限", Code: fmt.Sprintf("dept_cap_%d", utility.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: tooMany})
+		err := Role().Edit(ctx, &model.RoleEditInput{Name: "部门上限", Code: fmt.Sprintf("dept_cap_%d", snowflake.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: tooMany})
 		if err == nil || !strings.Contains(err.Error(), "最多") {
 			return fmt.Errorf("saving a role with more than %d departments must be rejected, got %v", systemaccess.MaxRoleDeptIds, err)
 		}
@@ -87,7 +87,7 @@ func TestRoleSaveRejectsUnknownDeptsBeforeExpandingPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = Role().Edit(ctx, &model.RoleEditInput{Name: "未知部门", Code: fmt.Sprintf("dept_unknown_%d", utility.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: randomDeptIds(300)})
+		err = Role().Edit(ctx, &model.RoleEditInput{Name: "未知部门", Code: fmt.Sprintf("dept_unknown_%d", snowflake.GenID()), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: randomDeptIds(300)})
 		if err == nil || !strings.Contains(err.Error(), "无部门数据权限") {
 			return fmt.Errorf("departments outside the tenant must be rejected, got %v", err)
 		}
@@ -109,7 +109,7 @@ func TestDeptExpansionUsesOneQueryAndKeepsSemanticsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		missing := utility.GenID()
+		missing := snowflake.GenID()
 		before, err := deptScanCount(tx)
 		if err != nil {
 			return err

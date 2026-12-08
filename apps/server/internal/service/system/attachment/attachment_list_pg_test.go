@@ -13,12 +13,12 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestAttachmentListNormalizesExtensionAndShowsUploaderPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		name := fmt.Sprintf("list-check-%d.png", utility.GenID())
+		name := fmt.Sprintf("list-check-%d.png", snowflake.GenID())
 		id, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, name, "png")
 		if err != nil {
 			return err
@@ -44,7 +44,7 @@ func TestAttachmentReferencesListBusinessUsagePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		taskId := utility.GenID()
+		taskId := snowflake.GenID()
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: taskId, TenantId: consts.DefaultTenantId, ExportType: "user", AttachmentId: used, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
@@ -65,7 +65,7 @@ func TestAttachmentReferencesListBusinessUsagePostgres(t *testing.T) {
 // 文件多了以后要能按上传人、上传时间找文件；平台还要看出文件存在哪套存储里。
 func TestAttachmentListFiltersByUploaderAndTimeAndShowsStoragePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		prefix := fmt.Sprintf("filter-%d", utility.GenID())
+		prefix := fmt.Sprintf("filter-%d", snowflake.GenID())
 		mine, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, prefix+"-mine.png", "png")
 		if err != nil {
 			return err

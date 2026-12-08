@@ -18,7 +18,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type Fixture struct {
@@ -38,7 +38,7 @@ func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
-		f := Fixture{Actor: utility.GenID(), User: utility.GenID(), Role: utility.GenID(), OldRole: utility.GenID()}
+		f := Fixture{Actor: snowflake.GenID(), User: snowflake.GenID(), Role: snowflake.GenID(), OldRole: snowflake.GenID()}
 		f.Username = fmt.Sprintf("deleted_fixture_%d", f.User)
 		for _, id := range []int64{f.Role, f.OldRole} {
 			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "删除回归角色", Code: fmt.Sprintf("deleted_fixture_%d", id), DataScope: 4, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
@@ -54,7 +54,7 @@ func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
 				return err
 			}
 			// Seed a pending local employee without depending on a service under test.
-			if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending", CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
+			if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending", CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -66,7 +66,7 @@ func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
 			return errors.New("integration database needs the default superadmin role")
 		}
 		for _, binding := range [][2]int64{{f.Actor, super["id"].Int64()}, {f.User, f.Role}, {f.User, f.OldRole}} {
-			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: binding[0], RoleId: binding[1]}).Insert(); err != nil {
+			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: binding[0], RoleId: binding[1]}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -90,11 +90,11 @@ func SetActorPermissions(ctx context.Context, tx gdb.TX, f Fixture, scope int, c
 	if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Delete(); err != nil {
 		return err
 	}
-	roleID := utility.GenID()
+	roleID := snowflake.GenID()
 	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "删除权限回归", Code: fmt.Sprintf("deleted_permission_%d", roleID), DataScope: scope, Status: 1}).Insert(); err != nil {
 		return err
 	}
-	if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: roleID}).Insert(); err != nil {
+	if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: roleID}).Insert(); err != nil {
 		return err
 	}
 	for _, code := range codes {
@@ -105,12 +105,12 @@ func SetActorPermissions(ctx context.Context, tx gdb.TX, f Fixture, scope int, c
 		}
 		id := existing.Int64()
 		if id == 0 {
-			id = utility.GenID()
+			id = snowflake.GenID()
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("DeletedPermission%d", id), Title: "删除权限回归", Type: 3, AuthCode: code, Status: 1}).Insert(); err != nil {
 				return err
 			}
 		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: id}).Insert(); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: id}).Insert(); err != nil {
 			return err
 		}
 	}

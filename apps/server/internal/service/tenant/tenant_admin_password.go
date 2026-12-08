@@ -25,7 +25,7 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // TenantAdminPasswordResetCode 是平台重置租户管理员密码的按钮权限码，只授予平台角色，不进入租户套餐。
@@ -175,7 +175,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 		if target.Status != consts.StatusEnabled {
 			return nil
 		}
-		return inbox.RecordSystemTx(ctx, tx, tenantID, "system", "platform-password-reset:"+strconv.FormatInt(utility.GenID(), 10), target.Id,
+		return inbox.RecordSystemTx(ctx, tx, tenantID, "system", "platform-password-reset:"+strconv.FormatInt(snowflake.GenID(), 10), target.Id,
 			platformPasswordResetNotice(mfaCleared, ipAllowlistCleared))
 	})
 	if err != nil {

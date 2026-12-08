@@ -29,11 +29,11 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func fixtureClientIP(ctx context.Context) context.Context {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	return bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 }
 
@@ -172,7 +172,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 func TestResetUserMfaCannotCrossTenantsPostgres(t *testing.T) {
 	other := pgtest.NewTenant(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		outsider := utility.GenID()
+		outsider := snowflake.GenID()
 		if err := tenancy.SetTenantScopeTx(ctx, tx, other); err != nil {
 			return err
 		}
@@ -209,7 +209,7 @@ func TestResetUserMfaCannotCrossTenantsPostgres(t *testing.T) {
 func TestExternalIdentityLoginSkipsMfaPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		sourceID, identityID := utility.GenID(), utility.GenID()
+		sourceID, identityID := snowflake.GenID(), snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "目录", Kind: "ldap", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}

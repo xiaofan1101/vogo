@@ -1,4 +1,4 @@
-package utility
+package cmd
 
 import (
 	"context"
@@ -9,24 +9,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bwmarrin/snowflake"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/security/safelog"
+	"vogo/utility/snowflake"
 )
 
 const (
-	snowflakeMaxNodeID            int64 = 1023
-	defaultSnowflakeLeaseTTL            = 60 * time.Second
-	defaultSnowflakeRenewInterval       = 15 * time.Second
+	defaultSnowflakeLeaseTTL      = 60 * time.Second
+	defaultSnowflakeRenewInterval = 15 * time.Second
 )
 
 var (
-	nodeMu             sync.RWMutex
-	node               *snowflake.Node
-	currentNodeID      int64 = -1
-	currentLeaseOwner  string
+	leaseRenewalMu     sync.Mutex
 	leaseRenewalCancel context.CancelFunc
 )
 
@@ -38,37 +34,13 @@ type snowflakeNodeLeaseMetadata struct {
 	IP         string
 }
 
-// GenID 生成 Snowflake ID
-func GenID() int64 {
-	return snowflakeNode().Generate().Int64()
-}
-
-func SnowflakeNodeID() int64 {
-	nodeMu.RLock()
-	defer nodeMu.RUnlock()
-	return currentNodeID
-}
-
-func InitSnowflakeWithNodeID(nodeID int64) error {
-	if nodeID < 0 || nodeID > snowflakeMaxNodeID {
-		return gerror.Newf("Snowflake nodeId 必须在 0-%d 之间", snowflakeMaxNodeID)
-	}
-	newNode, err := snowflake.NewNode(nodeID)
-	if err != nil {
-		return err
-	}
-	nodeMu.Lock()
-	node = newNode
-	currentNodeID = nodeID
-	currentLeaseOwner = ""
-	nodeMu.Unlock()
-	return nil
-}
-
-func InitSnowflakeWithDBLease(ctx context.Context) (int64, error) {
+// initSnowflakeWithDBLease 给本实例领取 Snowflake 节点号：多个 Server 实例经数据库表 public.server_node_lease
+// 各领一个节点号，从 0 号起逐个尝试，领到后初始化生成器（utility/snowflake）并定期续期；
+// 续期失败时退出进程，避免两个实例用同一个节点号生成重复 ID。
+func initSnowflakeWithDBLease(ctx context.Context) (int64, error) {
 	metadata := newSnowflakeNodeLeaseMetadata()
 	ttl := snowflakeLeaseTTL(ctx)
-	for nodeID := int64(0); nodeID <= snowflakeMaxNodeID; nodeID++ {
+	for nodeID := int64(0); nodeID <= snowflake.MaxNodeID; nodeID++ {
 		result, err := g.DB().Ctx(ctx).Exec(ctx,
 			buildAcquireSnowflakeNodeLeaseSQL(),
 			nodeID,
@@ -89,31 +61,13 @@ func InitSnowflakeWithDBLease(ctx context.Context) (int64, error) {
 		if affected == 0 {
 			continue
 		}
-		if err := InitSnowflakeWithNodeID(nodeID); err != nil {
+		if err := snowflake.Init(nodeID); err != nil {
 			return 0, err
 		}
-		nodeMu.Lock()
-		currentLeaseOwner = metadata.InstanceID
-		nodeMu.Unlock()
 		startSnowflakeLeaseRenewal(ctx, nodeID, metadata.InstanceID, ttl)
 		return nodeID, nil
 	}
 	return 0, gerror.New("没有可用的 Snowflake nodeId 租约")
-}
-
-func snowflakeNode() *snowflake.Node {
-	nodeMu.RLock()
-	current := node
-	nodeMu.RUnlock()
-	if current != nil {
-		return current
-	}
-	if err := InitSnowflakeWithNodeID(1); err != nil {
-		panic("初始化 Snowflake 失败: " + err.Error())
-	}
-	nodeMu.RLock()
-	defer nodeMu.RUnlock()
-	return node
 }
 
 func snowflakeLeaseTTL(ctx context.Context) time.Duration {
@@ -133,13 +87,13 @@ func startSnowflakeLeaseRenewal(ctx context.Context, nodeID int64, instanceID st
 		interval = defaultSnowflakeRenewInterval
 	}
 
-	nodeMu.Lock()
+	leaseRenewalMu.Lock()
 	if leaseRenewalCancel != nil {
 		leaseRenewalCancel()
 	}
 	renewCtx, cancel := context.WithCancel(ctx)
 	leaseRenewalCancel = cancel
-	nodeMu.Unlock()
+	leaseRenewalMu.Unlock()
 
 	go func() {
 		ticker := time.NewTicker(interval)

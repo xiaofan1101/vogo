@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type configCenterReleaseRow struct {
@@ -160,7 +160,7 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 		if versionErr != nil {
 			return versionErr
 		}
-		releaseID = utility.GenID()
+		releaseID = snowflake.GenID()
 		releaseKey := fmt.Sprintf("%d-%s", releaseID, checksum[:12])
 		if scope.RequireApproval {
 			status = "pending"
@@ -253,7 +253,7 @@ func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInp
 		if err != nil {
 			return err
 		}
-		releaseID = utility.GenID()
+		releaseID = snowflake.GenID()
 		title := strings.TrimSpace(in.Title)
 		if title == "" {
 			// 没填标题时按回滚人的请求语言生成默认标题；写进去之后是数据，读出不再翻译。
@@ -535,7 +535,7 @@ func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string,
 		current, exists := byKey[key]
 		if !exists {
 			if _, err := tx.Model(dao.ConfigItem.Table()).Data(do.ConfigItem{
-				Id: utility.GenID(), TenantId: tenantID, NamespaceId: namespaceID,
+				Id: snowflake.GenID(), TenantId: tenantID, NamespaceId: namespaceID,
 				Key: key, Value: want.Value, ValueType: want.ValueType, IsSecret: want.Secret,
 				Status: 1, Sort: sort, Remark: want.Remark, CreatedBy: userID, UpdatedBy: userID,
 			}).Insert(); err != nil {
@@ -563,7 +563,7 @@ func bumpNamespaceNotificationTx(ctx context.Context, tx gdb.TX, tenantID string
 		return nil
 	}
 	_, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).
-		Data(do.ConfigNamespace{NotificationId: utility.GenID()}).Update()
+		Data(do.ConfigNamespace{NotificationId: snowflake.GenID()}).Update()
 	return err
 }
 

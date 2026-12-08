@@ -26,7 +26,7 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestEmptyAttachmentDeleteQueuePostgres(t *testing.T) {
@@ -40,7 +40,7 @@ func TestEmptyAttachmentDeleteQueuePostgres(t *testing.T) {
 func TestDeleteMissingAttachmentIsIdempotentPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
-		return systemattachment.DeleteAttachmentsTx(ctx, tx, tenantID, 0, []int64{utility.GenID()})
+		return systemattachment.DeleteAttachmentsTx(ctx, tx, tenantID, 0, []int64{snowflake.GenID()})
 	})
 	if err != nil {
 		t.Fatalf("deleting an absent attachment must be a no-op: %v", err)
@@ -49,7 +49,7 @@ func TestDeleteMissingAttachmentIsIdempotentPostgres(t *testing.T) {
 
 func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	missingID := utility.GenID()
+	missingID := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: missingID})
 	for _, test := range []struct {
 		name string
@@ -93,7 +93,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 
 func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 	emptyTenantID, taskTenantID := pgtest.NewTenant(t), pgtest.NewTenant(t)
-	queueID, attachmentID := utility.GenID(), utility.GenID()
+	queueID, attachmentID := snowflake.GenID(), snowflake.GenID()
 	root := t.TempDir()
 	path := filepath.Join(root, taskTenantID, "test.txt")
 	locator, err := systemattachment.EncodeAttachmentObjectLocator(systemattachment.AttachmentObjectLocator{Driver: "local", Path: path, LocalRoot: root})
@@ -132,7 +132,7 @@ func TestAttachmentQueueClaimBoundariesPostgres(t *testing.T) {
 
 func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	for _, test := range []struct {
 		name string
 		run  func(context.Context, gdb.TX) error
@@ -174,7 +174,7 @@ func TestSessionVersionReturningPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	rollback := errors.New("rollback session-version fixtures")
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
-		userID := utility.GenID()
+		userID := snowflake.GenID()
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 			Id: userID, TenantId: tenantID, Username: "scan-test", Password: "unused-in-session-test", Status: 1,
 		}).Insert(); err != nil {

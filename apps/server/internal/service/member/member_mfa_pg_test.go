@@ -17,10 +17,11 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/accountmfa"
+	"vogo/internal/security/token"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // memberTotpAt 用绑定时返回的密钥算出第 offset 个时间步之后的动态码（防重放要求每次用更新的时间步）。
@@ -40,7 +41,7 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
 	skipPortalLoginCaptcha(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 	const password = "Member-Mfa-Pass-1!"
 	auth := registerPortalMemberForTest(t, ctx, password)
 
@@ -104,9 +105,9 @@ func TestMemberMfaGuardsPasswordLoginPostgres(t *testing.T) {
 	}
 }
 
-func portalSessionFromToken(t *testing.T, ctx context.Context, token string) model.MemberPortalAuthenticatedInput {
+func portalSessionFromToken(t *testing.T, ctx context.Context, accessToken string) model.MemberPortalAuthenticatedInput {
 	t.Helper()
-	claims, err := utility.ParseMemberAccessToken(ctx, token)
+	claims, err := token.ParseMemberAccessToken(ctx, accessToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,8 +117,8 @@ func portalSessionFromToken(t *testing.T, ctx context.Context, token string) mod
 // 短信、第三方、扫码登录确认身份后同样经过二次验证；商家重置会员二次验证后不再要求。
 func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
-		username := fmt.Sprintf("mfa_sms_%d", utility.GenID())
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
+		username := fmt.Sprintf("mfa_sms_%d", snowflake.GenID())
 		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Mfa-Sms-2!", Status: consts.StatusEnabled}); err != nil {
 			return err
 		}

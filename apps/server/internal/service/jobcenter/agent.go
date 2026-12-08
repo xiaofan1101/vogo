@@ -24,7 +24,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -800,7 +800,7 @@ func (s *Service) completeAgentAttempt(ctx context.Context, tx gdb.TX, identity 
 		if err != nil {
 			return err
 		}
-		nextAttemptID := utility.GenID()
+		nextAttemptID := snowflake.GenID()
 		availableAt := finishedAt.Add(time.Duration(retryIntervalSeconds) * time.Second)
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Data(do.JobExecutionAttempt{
 			Id: nextAttemptID, TenantId: identity.TenantId, ExecutionId: attempt.ExecutionId, ShardId: attempt.ShardId,
@@ -1023,7 +1023,7 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 					maxTenantPendingAlertEvents, tenantID, jobID, executionID)
 				return nil
 			}
-			eventID := utility.GenID()
+			eventID := snowflake.GenID()
 			encryptedReceiver, encryptErr := envelope.EncryptText(ctx, tenantID, eventID, PurposeAlertEventReceiver, receiver)
 			if encryptErr != nil {
 				return encryptErr

@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/i18n"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // IsTextKey 判断编码是否为系统站内信（后台站内信、会员消息）的标题或正文：登记在 inbox.json，或在各模块自己的翻译表里
@@ -45,7 +45,7 @@ func RecordSystemOnceTx(ctx context.Context, tx gdb.TX, tenant, category, source
 	if err := text.validate(); err != nil {
 		return false, err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: id, TenantId: tenant, SourceKind: category, SourceKey: sourceKey, Title: text.TitleKey, Content: text.ContentKey, TextParams: text.StoredParams(), Type: 1, Status: 1, TargetType: "users", TargetIds: gjson.New([]int64{userID}), PublishedAt: gtime.Now()}).InsertIgnore()
 	if err != nil {
 		return false, err
@@ -57,7 +57,7 @@ func RecordSystemOnceTx(ctx context.Context, tx gdb.TX, tenant, category, source
 	if added == 0 {
 		return false, nil
 	}
-	if _, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Data(do.AdminNoticeRecipient{Id: utility.GenID(), TenantId: tenant, NoticeId: id, UserId: userID, IsRead: false}).Insert(); err != nil {
+	if _, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Data(do.AdminNoticeRecipient{Id: snowflake.GenID(), TenantId: tenant, NoticeId: id, UserId: userID, IsRead: false}).Insert(); err != nil {
 		return false, err
 	}
 	return true, nil

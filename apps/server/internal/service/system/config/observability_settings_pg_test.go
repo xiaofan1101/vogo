@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var observabilityKeys = []string{
@@ -29,7 +29,7 @@ var observabilityKeys = []string{
 func platformObservabilityContext(t *testing.T) (context.Context, *[]observability.Settings) {
 	t.Helper()
 	pgtest.RequireDB(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	applied := &[]observability.Settings{}
 	previous := applyObservabilitySettings
 	applyObservabilitySettings = func(_ context.Context, settings observability.Settings) error {
@@ -73,7 +73,7 @@ func TestObservabilitySettingsDefaultToTheCodeDefaultsPostgres(t *testing.T) {
 // 指标访问令牌加密保存：库里、页面、变更记录都看不到明文，只有指标端点拿到明文；恢复默认即清除。
 func TestMetricsTokenIsEncryptedAndNeverShownPostgres(t *testing.T) {
 	ctx, applied := platformObservabilityContext(t)
-	token := strings.Repeat("t", 24) + strconv.FormatInt(utility.GenID(), 36)
+	token := strings.Repeat("t", 24) + strconv.FormatInt(snowflake.GenID(), 36)
 
 	if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{MetricsTokenKey: token}}); err != nil {
 		t.Fatal(err)

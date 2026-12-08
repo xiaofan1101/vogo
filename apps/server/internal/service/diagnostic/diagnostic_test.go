@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
@@ -95,9 +95,9 @@ func TestNormalizeRequestSharesOneDurationAcrossTimedProfiles(t *testing.T) {
 
 // insertAgent 在平台租户插入一台任务 Agent。
 func insertAgent(ctx context.Context, tx gdb.TX, status string) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	_, err := dao.AgentNode.Ctx(ctx).TX(tx).Data(do.AgentNode{
-		Id: id, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: utility.GenID(), MachineId: fmt.Sprintf("m-%d", id),
+		Id: id, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: snowflake.GenID(), MachineId: fmt.Sprintf("m-%d", id),
 		AgentType: agentmodel.AgentTypeTask, AgentId: fmt.Sprintf("diag-%d", id), Name: fmt.Sprintf("diag-%d", id),
 		TokenId: fmt.Sprintf("t-%d", id), SecretHash: fmt.Sprintf("%064d", 0), Status: status,
 	}).Insert()

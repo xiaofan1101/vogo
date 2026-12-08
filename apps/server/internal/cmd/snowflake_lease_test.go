@@ -1,4 +1,4 @@
-package utility
+package cmd
 
 import (
 	"strings"
@@ -43,14 +43,5 @@ func TestBuildRenewSnowflakeNodeLeaseSQLUsesExecCompatibleUpdate(t *testing.T) {
 		if strings.Contains(upper, forbidden) {
 			t.Fatalf("renew SQL should not contain %q, got:\n%s", forbidden, sql)
 		}
-	}
-}
-
-func TestInitSnowflakeWithNodeIdRejectsInvalidRange(t *testing.T) {
-	if err := InitSnowflakeWithNodeID(-1); err == nil {
-		t.Fatal("negative node id should be rejected")
-	}
-	if err := InitSnowflakeWithNodeID(1024); err == nil {
-		t.Fatal("node id above 1023 should be rejected")
 	}
 }

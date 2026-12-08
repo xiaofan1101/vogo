@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type clientFixtureRow struct {
@@ -41,7 +41,7 @@ func withClientTenant(t *testing.T, run func(ctx context.Context, tx gdb.TX, ten
 			t.Error(err)
 		}
 	})
-	tenantID := "cfg_client_" + strconv.FormatInt(utility.GenID(), 10)
+	tenantID := "cfg_client_" + strconv.FormatInt(snowflake.GenID(), 10)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
 	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant (id, name) VALUES ($1, $2)`, tenantID, "config client regression"); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func insertClientFixtures(ctx context.Context, tx gdb.TX, rows []clientFixtureRo
 // 长轮询首次检查全部订阅时，查询次数必须是常数，不能随订阅的命名空间数增长。
 func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *testing.T) {
 	withClientTenant(t, func(ctx context.Context, tx gdb.TX, tenantID string) error {
-		appID, sourceAppID, environmentID, sourceEnvironmentID, clusterID, sourceClusterID := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		appID, sourceAppID, environmentID, sourceEnvironmentID, clusterID, sourceClusterID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		localNames := []string{"application", "ns-1", "ns-2", "ns-3", "ns-4"}
 		namespaceIDs := map[string]int64{}
 		rows := []clientFixtureRow{
@@ -87,26 +87,26 @@ func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *t
 			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: sourceClusterID, TenantId: tenantID, EnvironmentId: sourceEnvironmentID, Code: "default", Name: "default", Status: 1}},
 		}
 		for _, name := range localNames {
-			namespaceIDs[name] = utility.GenID()
+			namespaceIDs[name] = snowflake.GenID()
 			rows = append(rows, clientFixtureRow{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespaceIDs[name], TenantId: tenantID, AppId: appID, ClusterId: clusterID, Name: name, Format: "properties", Status: 1}})
 		}
 		// application 同时有本地命名空间和共享关联，最新通知取两者中较大的 ID。
-		sharedID := utility.GenID()
+		sharedID := snowflake.GenID()
 		rows = append(rows,
 			clientFixtureRow{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: sharedID, TenantId: tenantID, AppId: sourceAppID, ClusterId: sourceClusterID, Name: "common", Format: "properties", IsPublic: true, Status: 1}},
-			clientFixtureRow{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: utility.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "application", Status: 1}},
-			clientFixtureRow{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: utility.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "linked-only", Status: 1}},
+			clientFixtureRow{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: snowflake.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "application", Status: 1}},
+			clientFixtureRow{dao.ConfigNamespaceLink.Table(), do.ConfigNamespaceLink{Id: snowflake.GenID(), TenantId: tenantID, TargetClusterId: clusterID, SourceNamespaceId: sharedID, NamespaceName: "linked-only", Status: 1}},
 		)
 		if err := insertClientFixtures(ctx, tx, rows); err != nil {
 			return err
 		}
 		// 每个命名空间的最新发布通知 ID 记在命名空间上；ns1Old 是客户端手里已经过期的 ID。
 		notify := func(namespaceID int64) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			_, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Data(do.ConfigNamespace{NotificationId: id}).Update()
 			return id, err
 		}
-		ns1Old := utility.GenID()
+		ns1Old := snowflake.GenID()
 		if _, err := notify(namespaceIDs["application"]); err != nil {
 			return err
 		}
@@ -183,13 +183,13 @@ func TestClientNotificationStateQueryCountIsIndependentOfNamespacesPostgres(t *t
 // 实例登记的数据中心取实际命中集群的数据中心，客户端随意填写的 dataCenter 不能新增实例行。
 func TestClientConfigRegistersInstanceWithMatchedClusterDataCenterPostgres(t *testing.T) {
 	withClientTenant(t, func(ctx context.Context, tx gdb.TX, tenantID string) error {
-		appID, environmentID := utility.GenID(), utility.GenID()
+		appID, environmentID := snowflake.GenID(), snowflake.GenID()
 		rows := []clientFixtureRow{
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: appID, TenantId: tenantID, AppId: "instance-test", Name: "instance test", Status: 1}},
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environmentID, TenantId: tenantID, AppId: appID, Code: "DEV", Name: "dev", Status: 1}},
 		}
 		for _, dataCenter := range []string{"", "dc-a"} {
-			clusterID, namespaceID, releaseID := utility.GenID(), utility.GenID(), utility.GenID()
+			clusterID, namespaceID, releaseID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 			rows = append(rows,
 				clientFixtureRow{dao.ConfigCluster.Table(), do.ConfigCluster{Id: clusterID, TenantId: tenantID, EnvironmentId: environmentID, Code: "default", Name: "default", DataCenter: dataCenter, Status: 1}},
 				clientFixtureRow{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespaceID, TenantId: tenantID, AppId: appID, ClusterId: clusterID, Name: "application", Format: "properties", CurrentReleaseId: releaseID, Status: 1}},

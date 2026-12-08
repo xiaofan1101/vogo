@@ -16,13 +16,13 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前邮件接收人只在保存规则时校验：保存后把用户停用或改掉邮箱，告警仍发往规则里的旧地址。
 func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		kept := utility.GenID()
+		kept := snowflake.GenID()
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
 			Id: kept, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("r8j_alert_%d", kept), Password: "unusable-test-hash",
 			RealName: "告警接收人", Status: 1, CreatedBy: f.Actor,

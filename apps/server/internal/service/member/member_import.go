@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model/do"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/tenantslots"
+	"vogo/utility/tenantslots"
 )
 
 const (

@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // recordConfigChangesTx 在保存前记录实际发生变化的配置；值没变的保存不留记录。
@@ -65,7 +65,7 @@ func recordConfigChangesTx(ctx context.Context, tx gdb.TX, tenant string, in mod
 }
 
 func insertConfigChangeTx(ctx context.Context, tx gdb.TX, tenant, key string, change do.SysConfigChange) error {
-	change.Id, change.TenantId, change.ConfigKey, change.CreatedBy = utility.GenID(), tenant, key, bizctx.UserID(ctx)
+	change.Id, change.TenantId, change.ConfigKey, change.CreatedBy = snowflake.GenID(), tenant, key, bizctx.UserID(ctx)
 	_, err := dao.SysConfigChange.Ctx(ctx).TX(tx).Data(change).Insert()
 	return err
 }

@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const renewalTestMonthlyPrice = 1234
@@ -24,7 +24,7 @@ const renewalTestMonthlyPrice = 1234
 func renewalTenantFixture(t *testing.T) (context.Context, string, string, time.Time) {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
-	pkg := fmt.Sprintf("rp%d", utility.GenID())
+	pkg := fmt.Sprintf("rp%d", snowflake.GenID())
 	expireAt := time.Now().UTC().Add(72 * time.Hour).Truncate(time.Second)
 	ctx := context.Background()
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status,monthly_price_cents) VALUES ($1,$1,$1,1,$2)", pkg, renewalTestMonthlyPrice); err != nil {
@@ -49,7 +49,7 @@ func renewalTenantFixture(t *testing.T) (context.Context, string, string, time.T
 		}
 		cleanupRenewalNotices(t, tenant)
 	})
-	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: utility.GenID(), Username: "tenant-admin"}), tenant, pkg, expireAt
+	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant, UserID: snowflake.GenID(), Username: "tenant-admin"}), tenant, pkg, expireAt
 }
 
 // cleanupRenewalNotices 删除续费申请发给平台管理员的站内信（平台租户下，受 RLS 约束，在平台租户上下文里删）。
@@ -124,7 +124,7 @@ func TestTenantRenewalAllowsOnlyOnePendingRequestPostgres(t *testing.T) {
 	if _, err := Commerce().TenantRenewalCreate(ctx, 6); err == nil || !strings.Contains(err.Error(), "已有一笔待支付的续费申请") || !strings.Contains(err.Error(), first.OrderNo) {
 		t.Fatalf("a second pending renewal must be rejected with the pending order number, got %v", err)
 	}
-	_, err = g.DB().Exec(context.Background(), "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status,order_type) VALUES ($1,$2,$3,$1,100,'CNY',1,1,'renewal')", fmt.Sprintf("rd%d", utility.GenID()), tenant, pkg)
+	_, err = g.DB().Exec(context.Background(), "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status,order_type) VALUES ($1,$2,$3,$1,100,'CNY',1,1,'renewal')", fmt.Sprintf("rd%d", snowflake.GenID()), tenant, pkg)
 	if !isPendingRenewalConflict(err) {
 		t.Fatalf("the unique index must reject a concurrent second pending renewal, got %v", err)
 	}
@@ -155,7 +155,7 @@ func TestTenantRenewalOrdersAreIsolatedPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	platformOrder := fmt.Sprintf("rpo%d", utility.GenID())
+	platformOrder := fmt.Sprintf("rpo%d", snowflake.GenID())
 	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,500,'CNY',1,1)", platformOrder, tenantA, pkgA); err != nil {
 		t.Fatal(err)
 	}

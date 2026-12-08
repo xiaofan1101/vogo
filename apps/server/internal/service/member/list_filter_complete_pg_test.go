@@ -14,12 +14,12 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMemberListCompleteFiltersPermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		memberID := utility.GenID()
+		memberID := snowflake.GenID()
 		businessID, err := generateMemberUserID()
 		if err != nil {
 			return err

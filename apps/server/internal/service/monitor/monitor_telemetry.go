@@ -16,7 +16,7 @@ import (
 
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var telemetryDurationUpperBounds = []int64{10, 25, 50, 100, 250, 500, 1000, 2500, 5000, math.MaxInt64}
@@ -205,7 +205,7 @@ func flushTelemetryBuckets(ctx context.Context, buckets map[telemetryBucketKey]*
 					return err
 				}
 				if _, err = tx.ExecContext(ctx, monitorTelemetryUpsertSQL(),
-					utility.GenID(), key.TenantID, key.BucketAt, key.Method, key.Route, key.StatusClass,
+					snowflake.GenID(), key.TenantID, key.BucketAt, key.Method, key.Route, key.StatusClass,
 					bucket.RequestCount, bucket.ErrorCount, bucket.SlowCount,
 					bucket.DurationSumMs, bucket.DurationMaxMs, string(histogram),
 				); err != nil {

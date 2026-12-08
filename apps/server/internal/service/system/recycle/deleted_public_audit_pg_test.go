@@ -12,14 +12,14 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 回收站恢复或清除套餐、配额、订阅，与在租户管理里直接修改一样把操作对象交给操作日志：每条数据一个操作对象，
 // 请求成功时写进本次请求的日志，这类日志不能手动删除。
 func TestDeletedPublicResourceChangesAreHandedToTheOperationLogPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := fmt.Sprintf("pkg_%d", utility.GenID())
+		id := fmt.Sprintf("pkg_%d", snowflake.GenID())
 		if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: "audited package", Code: id, Status: 1, CreatedBy: f.Actor, DeletedAt: gtime.Now()}).Insert(); err != nil {
 			return err
 		}

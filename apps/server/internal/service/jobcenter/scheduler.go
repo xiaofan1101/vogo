@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/safelog"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 系统写进执行、分片和尝试 error_message 的原因存 job 领域的编码，读出时按查看人的语言渲染（见 executionErrorText）；
@@ -296,7 +296,7 @@ func (s *Service) recoverExpiredAttemptTx(ctx context.Context, tx gdb.TX, tenant
 			return err
 		}
 		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).Data(do.JobExecutionAttempt{
-			Id: utility.GenID(), TenantId: tenantID, ExecutionId: attempt.ExecutionId, ShardId: attempt.ShardId,
+			Id: snowflake.GenID(), TenantId: tenantID, ExecutionId: attempt.ExecutionId, ShardId: attempt.ShardId,
 			AttemptNo: attempt.AttemptNo + 1, RetryOf: attempt.Id, Status: jobmodel.ExecutionStatusQueued,
 			AvailableAt: gtime.New(finishedAt.Add(time.Duration(retryInterval) * time.Second)), LeaseToken: 0,
 			Retryable: true, Result: gjson.New(map[string]any{}),

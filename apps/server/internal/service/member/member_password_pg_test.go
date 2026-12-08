@@ -13,13 +13,13 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修改已有会员的密码只能走「重置密码」（单独的权限码），编辑接口带密码时拒绝且不改密码。
 func TestMemberEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		username := fmt.Sprintf("pw_member_%d", utility.GenID())
+		username := fmt.Sprintf("pw_member_%d", snowflake.GenID())
 		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Pass-9274!", Status: 1}); err != nil {
 			return err
 		}
@@ -42,7 +42,7 @@ func TestMemberEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 // 负数 id 不能被当成新建，绕过只对 id=0 做的字段权限和密码必填检查。
 func TestMemberEditRejectsNegativeIDPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		username := fmt.Sprintf("neg_member_%d", utility.GenID())
+		username := fmt.Sprintf("neg_member_%d", snowflake.GenID())
 		if err := Member().Edit(ctx, &model.MemberEditInput{Id: -1, Username: username, Status: 1}); err == nil {
 			return fmt.Errorf("a negative member id must be rejected")
 		}

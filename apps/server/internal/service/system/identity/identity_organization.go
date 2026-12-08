@@ -17,8 +17,8 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
@@ -117,7 +117,7 @@ func applyMappedOrganizationTx(ctx context.Context, tx gdb.TX, source *entity.Ad
 		if old.Id > 0 {
 			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: source.TenantId, Id: old.Id, SourceId: source.Id}).Data(values).Update())
 		} else {
-			values.Id = utility.GenID()
+			values.Id = snowflake.GenID()
 			values.TenantId = source.TenantId
 			values.SourceId = source.Id
 			values.ExternalId = d.ID

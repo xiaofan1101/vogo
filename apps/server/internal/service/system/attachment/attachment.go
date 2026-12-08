@@ -38,8 +38,8 @@ import (
 	systemcsvio "vogo/internal/service/system/csvio"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type attachmentCreatorAccessChecker func(ctx context.Context, tx gdb.TX, tableName, recordAlias string, id int64) error
@@ -583,7 +583,7 @@ func DeleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 				return err
 			}
 		} else if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-			Id:             utility.GenID(),
+			Id:             snowflake.GenID(),
 			TenantId:       item.TenantId,
 			AttachmentId:   item.Id,
 			Driver:         locator.Driver,
@@ -646,7 +646,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source Attachme
 	if err != nil {
 		return 0, err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	object, locator, err := driver.Plan(ctx, tenantId, id, source)
 	if err != nil {
 		return 0, err
@@ -659,7 +659,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source Attachme
 	if err != nil {
 		return 0, err
 	}
-	queueId := utility.GenID()
+	queueId := snowflake.GenID()
 	if err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		_, insertErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
 			Id:           queueId,

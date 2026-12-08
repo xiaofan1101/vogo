@@ -28,7 +28,7 @@ import (
 	"vogo/internal/security/safelog"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -159,7 +159,7 @@ func (s *sStorageConfig) StartMigration(ctx context.Context, sourceId, targetId 
 	if total == 0 {
 		return 0, inputerror.Invalid("storage.migration_nothing")
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	// 目标随迁移开始标为已使用，之后不能删除或修改存储位置。
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.SysStorageMigration).Data(do.SysStorageMigration{
@@ -532,7 +532,7 @@ func repointAttachmentTx(ctx context.Context, tx gdb.TX, tenantId string, source
 		return inputerror.Invalid("storage.migration_file_changed")
 	}
 	if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-		Id: utility.GenID(), TenantId: tenantId, AttachmentId: id, Driver: locator.Driver, Path: locator.Path,
+		Id: snowflake.GenID(), TenantId: tenantId, AttachmentId: id, Driver: locator.Driver, Path: locator.Path,
 		Url: snapshot, Status: systemattachment.AttachmentQueueStatusDone, ProcessedAt: gtime.Now(),
 	}).Insert(); err != nil {
 		return err

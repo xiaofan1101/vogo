@@ -21,7 +21,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -80,7 +80,7 @@ type forwarder struct {
 }
 
 var runner = &forwarder{
-	node:     strconv.FormatInt(utility.GenID(), 10),
+	node:     strconv.FormatInt(snowflake.GenID(), 10),
 	active:   map[activeKey]time.Time{},
 	backoff:  map[int64]backoffState{},
 	senders:  map[int64]cachedSender{},

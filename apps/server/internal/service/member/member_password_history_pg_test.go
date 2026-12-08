@@ -10,9 +10,10 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/security/token"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员修改密码与后台共用历史密码检查个数（这里设为 4，含当前密码）：最近用过的密码不能再用，更早的可以。
@@ -20,9 +21,9 @@ func TestPortalChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) 
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", snowflake.GenID()%250)})
 	// 历史密码默认不检查（新装系统偏宽松），这里让平台检查最近 4 个，测试结束恢复默认。
-	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(platform, model.ConfigSaveInput{Values: map[string]string{systemconfig.PasswordHistoryCountKey: "4"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func TestPortalChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		claims, err := utility.ParseMemberAccessToken(ctx, login.AccessToken)
+		claims, err := token.ParseMemberAccessToken(ctx, login.AccessToken)
 		if err != nil {
 			return err
 		}

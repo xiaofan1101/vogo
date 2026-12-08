@@ -15,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // “仅本人”范围的人员列表同样包含补充部门的人员，与用户列表和部门树一致。
@@ -28,7 +28,7 @@ func TestSelfScopedEmployeeListIncludesExtraDepartmentsPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:dept:members"}); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, DeptId: parent}).Insert(); err != nil {
+		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, DeptId: parent}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User}).Data(do.AdminUser{DeptId: parent}).Update(); err != nil {

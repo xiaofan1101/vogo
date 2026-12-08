@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func tenantConfigContext(t *testing.T) (context.Context, string) {
@@ -23,7 +23,7 @@ func tenantConfigContext(t *testing.T) (context.Context, string) {
 			t.Errorf("cleanup tenant config: %v", err)
 		}
 	})
-	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()}), tenantID
+	return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()}), tenantID
 }
 
 func TestTenantReadsPlatformConfigPostgres(t *testing.T) {

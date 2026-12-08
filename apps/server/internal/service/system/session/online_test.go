@@ -16,7 +16,7 @@ import (
 
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type fakeOnlineSessionReader struct {
@@ -93,7 +93,7 @@ func newOnlineRedisFixture(t *testing.T) *onlineRedisFixture {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires the Redis integration service")
 	}
-	f := &onlineRedisFixture{tenant: fmt.Sprintf("r7c_online_%d", utility.GenID()), keys: map[string]bool{}}
+	f := &onlineRedisFixture{tenant: fmt.Sprintf("r7c_online_%d", snowflake.GenID()), keys: map[string]bool{}}
 	f.keys[onlineTenantIndexKey(f.tenant)] = true
 	t.Cleanup(func() {
 		keys := make([]string, 0, len(f.keys))

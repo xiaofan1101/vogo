@@ -10,7 +10,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func settingByKey(t *testing.T, settings []model.ConfigSetting, key string) (model.ConfigSetting, bool) {
@@ -43,7 +43,7 @@ func TestTenantSettingsInheritPlatformValuesPostgres(t *testing.T) {
 	}
 
 	// 平台改过的可继承配置，租户未设置时读取平台值，页面标明来自平台。
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	if err = Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{lockKey: "4"}}); err != nil {
 		t.Fatal(err)
 	}

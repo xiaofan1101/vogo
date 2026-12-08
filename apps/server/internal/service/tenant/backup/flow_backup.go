@@ -8,7 +8,7 @@ import (
 	"time"
 
 	fm "vogo/internal/model/flowcenter"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func (r *tenantRestoreRewriter) rewriteFlowConfig(table string, row map[string]interface{}) error {
@@ -116,7 +116,7 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 			row["status"] = "cancelled"
 			row["ended_at"] = now
 			// 系统写的记录：操作人留空（actor_id=0 读出时按查看人的语言显示为「系统」），意见存编码，读出时渲染。
-			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": utility.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "request_key": fm.SystemEventKey("restore", stringFromJSON(row["id"])), "request_hash": "", "created_at": now})
+			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": snowflake.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "request_key": fm.SystemEventKey("restore", stringFromJSON(row["id"])), "request_hash": "", "created_at": now})
 		}
 	}
 	for _, row := range rowsByTable["flow_task"] {

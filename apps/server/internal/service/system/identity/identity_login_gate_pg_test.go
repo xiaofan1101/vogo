@@ -16,7 +16,7 @@ import (
 	"vogo/internal/security/directory"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // toFullwidth 把 ASCII 字母数字换成全角写法；目录按宽松规则匹配时它与半角是同一个账号。
@@ -34,7 +34,7 @@ func toFullwidth(value string) string {
 // 同一目录账号换全角、大小写写法不能各有一份失败计数：锁定后换写法照样被拒绝。
 func TestIdentityPasswordLoginLockCoversEquivalentSpellingsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 		sourceID, err := insertGuardLDAPSource(ctx, tx)
 		if err != nil {
@@ -56,7 +56,7 @@ func TestIdentityPasswordLoginLockCoversEquivalentSpellingsPostgres(t *testing.T
 // 带控制字符、格式字符的用户名不交给目录：目录可能忽略这些字符匹配到同一账号，计数却按另一个字符串算。
 func TestIdentityPasswordLoginRejectsInvisibleCharactersPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ip := fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
 		sourceID, err := insertGuardLDAPSource(ctx, tx)
@@ -89,7 +89,7 @@ func TestIdentityPasswordLoginFailsWhenTheFailureCannotBeRecordedPostgres(t *tes
 		}
 		// 登录日志的 ip 列最长 64 个字符，超长的来源地址让失败记录写入失败。
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: strings.Repeat("9", 80)})
-		_, err = IdentitySource().PasswordLogin(ctx, sourceID, fmt.Sprintf("ldap_record_%d", utility.GenID()), "")
+		_, err = IdentitySource().PasswordLogin(ctx, sourceID, fmt.Sprintf("ldap_record_%d", snowflake.GenID()), "")
 		if err == nil || strings.Contains(err.Error(), "企业账号验证失败") {
 			return fmt.Errorf("a failure that cannot be recorded must not look like an ordinary credential error, got %v", err)
 		}
@@ -101,21 +101,21 @@ func TestIdentityPasswordLoginFailsWhenTheFailureCannotBeRecordedPostgres(t *tes
 // 输入写法不同但落到同一条目的尝试共用同一份计数。
 func TestIdentityEntryGateCountsByDirectoryEntryPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ip := fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: ip})
 		canonical := fmt.Sprintf("entry_%d", id)
 		for range 5 {
-			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: canonical, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Username: canonical, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}
 		entry := directory.User{ID: fmt.Sprintf("guid-%d", id), Username: strings.ToUpper(canonical)}
-		if err := identityEntryLoginGate(ctx, utility.GenID(), "another-spelling", entry); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
+		if err := identityEntryLoginGate(ctx, snowflake.GenID(), "another-spelling", entry); err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 			return fmt.Errorf("an entry whose login name is locked must be rejected whatever was typed, got %v", err)
 		}
 
-		source := utility.GenID()
+		source := snowflake.GenID()
 		fresh := directory.User{ID: fmt.Sprintf("guid-fresh-%d", id), Username: fmt.Sprintf("fresh_%d", id)}
 		for attempt := 0; attempt < identityLoginAccountLimit; attempt++ {
 			if err := identityEntryLoginGate(ctx, source, fresh.Username, fresh); err != nil {

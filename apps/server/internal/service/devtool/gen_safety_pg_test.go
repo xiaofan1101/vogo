@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 生成菜单只能更新这份配置自己登记过的菜单：已被其他菜单占用的名称、路由或权限码一律拒绝，不能借生成改写、移动或重新启用平台菜单；
@@ -24,7 +24,7 @@ func TestGeneratedMenuNeverRewritesOtherMenusPostgres(t *testing.T) {
 	rollback := errors.New("rollback generated-menu fixtures")
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := generator.TplDataV2{EntityName: "ScanFixture", ModulePath: "tests", ShortTable: "scan_fixture", Options: map[string]interface{}{}}
-		other, button := utility.GenID(), utility.GenID()
+		other, button := snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: other, TenantId: tenantID, Name: "HandwrittenPage", Title: "手写页面", Path: "/tests/scan_fixture", Type: 2, Status: 2}).Insert(); err != nil {
 			return err
 		}
@@ -74,7 +74,7 @@ func TestVisualTableNamesCannotShadowPlatformTablesPostgres(t *testing.T) {
 			t.Errorf("visual table name %q shadows a platform relation but was accepted", name)
 		}
 	}
-	if err := ensureVisualTableNameAvailable(context.Background(), fmt.Sprintf("biz_sample_%d", utility.GenID())); err != nil {
+	if err := ensureVisualTableNameAvailable(context.Background(), fmt.Sprintf("biz_sample_%d", snowflake.GenID())); err != nil {
 		t.Fatalf("an unused name was rejected: %v", err)
 	}
 }

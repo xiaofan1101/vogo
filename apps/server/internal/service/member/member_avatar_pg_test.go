@@ -16,7 +16,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 头像地址会用租户签名直接下发，不经过附件授权：后台只能引用当前操作人上传的图片，门户没有上传入口，
@@ -24,7 +24,7 @@ import (
 func TestMemberAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		image := func(uploader int64) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			_, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{Id: id, TenantId: consts.DefaultTenantId, Name: "private.png", Url: "u",
 				Size: 128, Ext: "png", MimeType: "image/png", Status: consts.StatusEnabled, CreatedBy: uploader}).Insert()
 			return id, err

@@ -29,7 +29,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 后台找回密码按来源 IP 段的限额：账号级的 60 秒 / 24 小时限额之外，再挡住同一来源轮换用户名批量发送或猜测。
@@ -240,7 +240,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 	if err := recordAdminPasswordResetAuditTx(ctx, tx, tenant, account); err != nil {
 		return err
 	}
-	return inbox.RecordSystemTx(ctx, tx, tenant, "system", "password-reset:"+strconv.FormatInt(utility.GenID(), 10), account.Id,
+	return inbox.RecordSystemTx(ctx, tx, tenant, "system", "password-reset:"+strconv.FormatInt(snowflake.GenID(), 10), account.Id,
 		inbox.SystemText{TitleKey: "inbox.password_reset_title", ContentKey: "inbox.password_reset_content"})
 }
 
@@ -251,7 +251,7 @@ func recordAdminPasswordResetAuditTx(ctx context.Context, tx gdb.TX, tenant stri
 		return err
 	}
 	title, titleParams := systemauditlog.OperationLogTitle("auth", "forgot-password")
-	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: utility.GenID(), TenantId: tenant, UserId: account.Id, Username: account.Username,
+	_, err = dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{Id: snowflake.GenID(), TenantId: tenant, UserId: account.Id, Username: account.Username,
 		Title: title, TextParams: systemauditlog.OperationLogTitleParams(titleParams), Method: "POST", Url: "/admin/auth/forgot-password/reset", Ip: bizctx.ClientIP(ctx),
 		UserAgent: bizctx.Current(ctx).UserAgent, RequestBody: string(detail), Status: 1, FinishedAt: gtime.Now()}).Insert()
 	if err != nil {

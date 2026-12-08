@@ -18,8 +18,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -559,7 +559,7 @@ func replaceRoleDeptIdsModel(roleDeptModel *gdb.Model, tenantId string, roleId i
 			continue
 		}
 		if _, err := roleDeptModel.Data(do.AdminRoleDept{
-			Id:        utility.GenID(),
+			Id:        snowflake.GenID(),
 			TenantId:  tenantId,
 			RoleId:    roleId,
 			DeptId:    deptId,
@@ -580,7 +580,7 @@ func replaceUserDeptScopeIds(ctx context.Context, tenantId string, userId int64,
 			continue
 		}
 		if _, err := dao.AdminUserDataScope.Ctx(ctx).Data(do.AdminUserDataScope{
-			Id:        utility.GenID(),
+			Id:        snowflake.GenID(),
 			TenantId:  tenantId,
 			UserId:    userId,
 			DeptId:    deptId,

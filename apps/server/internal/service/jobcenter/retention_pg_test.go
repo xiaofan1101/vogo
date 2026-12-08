@@ -11,7 +11,7 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 任务中心的保留天数来自系统参数：租户可以设置得比平台更短，没设置的项继承平台。
@@ -22,7 +22,7 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 			t.Errorf("cleanup tenant config: %v", err)
 		}
 	})
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.JobLogRetentionDaysKey: "7"}}); err != nil {
 		t.Fatal(err)
 	}

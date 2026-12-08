@@ -20,8 +20,8 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sDictType struct{}
@@ -184,7 +184,7 @@ func editDictTypeTx(ctx context.Context, tx gdb.TX, req *model.DictTypeEditInput
 	}
 
 	_, err = dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
-		Id:        utility.GenID(),
+		Id:        snowflake.GenID(),
 		TenantId:  bizctx.TenantIDOrDefault(ctx),
 		Name:      req.Name,
 		Type:      req.Type,

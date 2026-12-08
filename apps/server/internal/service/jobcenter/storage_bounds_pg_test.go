@@ -19,13 +19,13 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertRecentFinishedExecutionsTx 写入 count 个刚刚创建并已成功结束的执行，每个记 shardsEach 个分片。
 // 它们不占未结束配额，只占新建执行的速率配额。
 func insertRecentFinishedExecutionsTx(ctx context.Context, tx gdb.TX, jobID, environmentID int64, count, shardsEach int) error {
-	base := utility.GenID() + 1<<41
+	base := snowflake.GenID() + 1<<41
 	_, err := tx.ExecContext(ctx, `INSERT INTO job_execution
 		(id,tenant_id,job_id,runtime_environment_id,job_code,job_name,trigger_type,trigger_key,status,total_shards,finished_at)
 		SELECT $1::bigint+g,'default',$2::bigint,$3::bigint,'r9a-rate','r9a-rate','manual','r9a-rate:'||($1::bigint+g),'succeeded',$5::int,NOW()
@@ -178,7 +178,7 @@ func TestTriggerRateQuotaCountsSkippedAndCoveredExecutionsPostgres(t *testing.T)
 			return err
 		}
 		// 两个活动执行加上 598 个刚结束的执行，正好用满一分钟 600 次的速率配额。
-		if err = insertRecentFinishedExecutionsTx(ctx, tx, utility.GenID(), environment, 598, 1); err != nil {
+		if err = insertRecentFinishedExecutionsTx(ctx, tx, snowflake.GenID(), environment, 598, 1); err != nil {
 			return err
 		}
 		for name, jobID := range map[string]int64{"discard_later": discard, "cover_early": cover} {
@@ -215,7 +215,7 @@ func TestTriggerRateQuotaBoundsShardsPerWindowPostgres(t *testing.T) {
 		}
 		const headroom = 500
 		// 19 个刚结束的执行各 500 片：窗口内已有 9500 片，再新建 500 片恰好用满。
-		if err = insertRecentFinishedExecutionsTx(ctx, tx, utility.GenID(), environment, 19, headroom); err != nil {
+		if err = insertRecentFinishedExecutionsTx(ctx, tx, snowflake.GenID(), environment, 19, headroom); err != nil {
 			return err
 		}
 		tooLarge, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http", ShardCount: headroom + 1})
@@ -260,7 +260,7 @@ func TestExecutionLogsPageIsBoundedByBytesPostgres(t *testing.T) {
 		const chunks, chunkBytes = 40, 64 * 1024
 		if _, err = tx.ExecContext(ctx, `INSERT INTO job_log_chunk (id,tenant_id,execution_id,shard_id,attempt_id,seq,content)
 			SELECT $1::bigint+g,'default',$2::bigint,$3::bigint,$4::bigint,g,repeat('a',$5::int) FROM generate_series(1,$6::int) g`,
-			utility.GenID()+1<<41, executionID, attempt.ShardId, attempt.Id, chunkBytes, chunks); err != nil {
+			snowflake.GenID()+1<<41, executionID, attempt.ShardId, attempt.Id, chunkBytes, chunks); err != nil {
 			return err
 		}
 		const pageBytes = 1 << 20
@@ -303,7 +303,7 @@ func TestMaintenanceDrainsExpiredExecutionsBeyondOneBatchPostgres(t *testing.T) 
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
 	}
 	ctx := context.Background()
-	jobID := utility.GenID()
+	jobID := snowflake.GenID()
 	cleanup := func() {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_execution WHERE tenant_id='default' AND job_id=$1", jobID)
 	}

@@ -25,7 +25,7 @@ import (
 	notificationinbox "vogo/internal/service/notification/inbox"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
@@ -195,8 +195,8 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires PostgreSQL")
 	}
-	tenant := fmt.Sprintf("nt-%d", utility.GenID())
-	ids := []int64{utility.GenID(), utility.GenID()}
+	tenant := fmt.Sprintf("nt-%d", snowflake.GenID())
+	ids := []int64{snowflake.GenID(), snowflake.GenID()}
 	// A private fixture tenant scope is deliberately not registered: live workers
 	// cannot discover these history rows, and no outbound transport is invoked.
 	setup := func(ctx context.Context, tx gdb.TX) error {
@@ -344,7 +344,7 @@ func TestNotificationPublicationRollbackPostgres(t *testing.T) {
 
 func TestNotificationLeaseRetentionAndQueryPlansPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		if _, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Data(do.NotificationDelivery{Id: id, TenantId: consts.DefaultTenantId, NoticeId: id, UserId: f.User, Title: "lease fixture", Channel: "email", Payload: gjson.New(map[string]any{}), Status: "sending", LeaseUntil: gtime.New(time.Now().Add(-time.Minute))}).Insert(); err != nil {
 			return err
 		}

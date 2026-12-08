@@ -15,13 +15,13 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 按钮不参与菜单树，挂在按钮下或改成按钮的菜单会从侧边栏消失，所以按钮不能有下级。
 func TestButtonsCannotHaveChildMenusPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		menuId := func(name string) (int64, error) {
 			value, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: bizctx.TenantID(ctx), Name: name}).Fields("id").Value()
 			return value.Int64(), err
@@ -64,7 +64,7 @@ func TestButtonsCannotHaveChildMenusPostgres(t *testing.T) {
 // 拖拽排序直接修改 sort 字段，排序字段只读或隐藏时同样拒绝。
 func TestMenuSortRespectsTheSortFieldPermissionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		dirName := fmt.Sprintf("SortDir%d", suffix)
 		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: dirName, Title: "排序目录", Path: fmt.Sprintf("/sort-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 			return err
@@ -98,7 +98,7 @@ func TestMenuSortRespectsTheSortFieldPermissionPostgres(t *testing.T) {
 // 新上级是目录时自动补上；是页面时要先给角色授权，不能借移动授出页面。
 func TestMovedMenusKeepTheirRolesParentsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		create := func(input model.MenuEditInput) (int64, error) {
 			if err := Menu().Edit(ctx, &input); err != nil {
 				return 0, err
@@ -128,7 +128,7 @@ func TestMovedMenusKeepTheirRolesParentsPostgres(t *testing.T) {
 			return err
 		}
 		for _, menu := range []int64{from, page} {
-			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), RoleId: role, MenuId: menu}).Insert(); err != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: bizctx.TenantID(ctx), RoleId: role, MenuId: menu}).Insert(); err != nil {
 				return err
 			}
 		}

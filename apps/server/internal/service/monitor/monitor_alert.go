@@ -31,9 +31,9 @@ import (
 	"vogo/internal/service/audituser"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/internal/viewtime"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 var monitorAlertMetrics = map[string]struct{}{
@@ -226,7 +226,7 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 	// 与权限中间件的约定一致：id 不大于 0 一律按新建处理，由服务端生成 ID。
 	ruleId := input.Id
 	if ruleId <= 0 {
-		ruleId = utility.GenID()
+		ruleId = snowflake.GenID()
 	}
 	encrypted, err := envelope.EncryptJSONObject(ctx, tenantId, ruleId, PurposeMonitorAlertRuleReceiver, map[string]any{"values": receivers})
 	if err != nil {
@@ -374,7 +374,7 @@ func (s *sMonitor) AlertChannelTest(ctx context.Context, channel, receiver strin
 			g.Log().Warningf(ctx, "记录系统告警测试邮件结果失败 delivery=%d error=%s", reserved, safelog.DiagnosticError(finishErr))
 		}
 	case "webhook":
-		testID := strconv.FormatInt(utility.GenID(), 10)
+		testID := strconv.FormatInt(snowflake.GenID(), 10)
 		err = notification.SendWebhook(ctx, receiver, testID, map[string]any{
 			"type": "monitor.alert.test", "testId": testID, "message": content,
 		})
@@ -665,7 +665,7 @@ func evaluateMonitorAlertRuleTx(ctx context.Context, tx gdb.TX, rule entity.Moni
 	newIncident := incident.Id == 0
 	summaryKey, summaryParams := monitorAlertSummary(rule, value, !newIncident)
 	if newIncident {
-		incident = entity.MonitorAlertIncident{Id: utility.GenID(), TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey,
+		incident = entity.MonitorAlertIncident{Id: snowflake.GenID(), TenantId: rule.TenantId, RuleId: rule.Id, DedupeKey: dedupeKey,
 			Metric: rule.Metric, Status: "firing", CurrentValue: value, ThresholdValue: rule.Threshold,
 			StartedAt: gtime.NewFromTime(now), LastSeenAt: gtime.NewFromTime(now), OccurrenceCount: 1,
 			Summary: summaryKey, TextParams: i18n.ParamsJSON(summaryParams)}

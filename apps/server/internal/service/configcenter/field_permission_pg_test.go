@@ -13,7 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 配置项的值对操作人隐藏时，导入和跨环境同步若按“提交值与原值相同就放行”比较，猜中返回成功、猜错返回无权限，
@@ -47,7 +47,7 @@ func TestConfigItemImportAndSyncDenyHiddenValuesWhateverTheGuessPostgres(t *test
 		if err != nil {
 			return err
 		}
-		targetNamespace, targetItem := utility.GenID(), utility.GenID()
+		targetNamespace, targetItem := snowflake.GenID(), snowflake.GenID()
 		if err := insertClientFixtures(ctx, fx.tx, []clientFixtureRow{
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: targetNamespace, TenantId: fx.tenantID, AppId: appID.Int64(), ClusterId: fx.targetCluster, Name: "application", Format: "properties", Status: 1}},
 			{dao.ConfigItem.Table(), do.ConfigItem{Id: targetItem, TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "timeout", Value: "3000", ValueType: "string", Status: 1}},

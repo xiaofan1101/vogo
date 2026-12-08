@@ -11,8 +11,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type s{{.EntityName}} struct{}
@@ -79,7 +79,7 @@ func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}
 		return err
 	}
 	_, err := dao.{{.EntityName}}.Ctx(ctx).Data(do.{{.EntityName}}{
-		Id: utility.GenID(),
+		Id: snowflake.GenID(),
 		TenantId: bizctx.TenantIDOrDefault(ctx),{{range .EditColumns}}
 		{{.GoName}}: input.{{.GoName}},{{end}}
 		CreatedBy: bizctx.UserID(ctx),

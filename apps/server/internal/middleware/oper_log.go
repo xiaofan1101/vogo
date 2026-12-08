@@ -31,7 +31,7 @@ import (
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -99,7 +99,7 @@ func OperLog(r *ghttp.Request) {
 	}
 	title, titleParams := systemauditlog.OperationLogTitle(parts[0], action)
 	// 修改和下载在执行前写下日志，业务能拿到这条日志的编号（结果延后写入时要用）；查看在结束时才写，没有编号。
-	id, reservedID := utility.GenID(), int64(0)
+	id, reservedID := snowflake.GenID(), int64(0)
 	if critical {
 		reservedID = id
 	}

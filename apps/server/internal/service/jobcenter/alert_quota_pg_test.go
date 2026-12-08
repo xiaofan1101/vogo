@@ -20,7 +20,7 @@ import (
 	"vogo/internal/service/alertmail"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // failExecutionTx 把一次执行的分片和尝试置为失败，再结算执行，触发告警匹配。
@@ -37,7 +37,7 @@ func failExecutionTx(ctx context.Context, tx gdb.TX, executionID int64) error {
 
 // insertQueuedAlertEventTx 写入一条待投递的告警事件，接收人按真实格式加密。
 func insertQueuedAlertEventTx(ctx context.Context, tx gdb.TX, channel, receiver string) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	encrypted, err := envelope.EncryptText(ctx, consts.DefaultTenantId, id, PurposeAlertEventReceiver, receiver)
 	if err != nil {
 		return 0, err
@@ -45,7 +45,7 @@ func insertQueuedAlertEventTx(ctx context.Context, tx gdb.TX, channel, receiver 
 	_, err = tx.ExecContext(ctx, `INSERT INTO job_alert_event
 		(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,scheduled_at)
 		VALUES($1,'default',$2,$3,$4,'failed',$5,$6,$7,'queued','{}'::jsonb,NOW()-INTERVAL '1 second')`,
-		id, utility.GenID(), utility.GenID(), utility.GenID(), channel, encrypted, fmt.Sprintf("r9b-queued:%d", id))
+		id, snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), channel, encrypted, fmt.Sprintf("r9b-queued:%d", id))
 	return id, err
 }
 
@@ -110,7 +110,7 @@ func TestAlertRuleCountIsCappedPerTenantPostgres(t *testing.T) {
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO job_alert_rule (id,tenant_id,job_id,name,event_types,channel,receivers,cooldown_seconds,status)
 			SELECT $1::bigint+g,'default',0,'r9b-cap','["failed"]','inbox','[]',60,'disabled' FROM generate_series(1,$2::int) g`,
-			utility.GenID()+1<<40, maxTenantAlertRules-existing-1); err != nil {
+			snowflake.GenID()+1<<40, maxTenantAlertRules-existing-1); err != nil {
 			return err
 		}
 		save := func(name string) (int64, error) {
@@ -159,7 +159,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 			(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,scheduled_at,sent_at)
 			SELECT $1::bigint+g,'default',$2,$3,$4,'failed','email','sent-placeholder','r9b-sent:'||($1::bigint+g),'sent','{}'::jsonb,NOW(),NOW()
 			FROM generate_series(1,$5::int) g`,
-			utility.GenID()+1<<40, utility.GenID(), utility.GenID(), utility.GenID(), alertmail.MaxTenantEmailsPerHour-used); err != nil {
+			snowflake.GenID()+1<<40, snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), alertmail.MaxTenantEmailsPerHour-used); err != nil {
 			return err
 		}
 		overBudget, err := insertQueuedAlertEventTx(ctx, tx, alertChannelEmail, email)
@@ -246,7 +246,7 @@ func TestAlertEmailBudgetIsSharedWithMonitorAlertsPostgres(t *testing.T) {
 		if used < alertmail.MaxTenantEmailsPerHour {
 			if _, err = tx.ExecContext(ctx, `INSERT INTO monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at,sent_at)
 				SELECT $1::bigint+g,'default',1,'email','sent',NOW(),NOW() FROM generate_series(1,$2::int) g`,
-				utility.GenID()+1<<40, alertmail.MaxTenantEmailsPerHour-used); err != nil {
+				snowflake.GenID()+1<<40, alertmail.MaxTenantEmailsPerHour-used); err != nil {
 				return err
 			}
 		}

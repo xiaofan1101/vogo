@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 预览只用于展示：数据范围较窄的管理员查看更宽范围的角色时能看到预览，但只看到自己范围内的部门。
@@ -30,7 +30,7 @@ func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 		if preview.ProposedScope != systemaccess.DataScopeAll {
 			return fmt.Errorf("preview scope = %d", preview.ProposedScope)
 		}
-		outside := utility.GenID()
+		outside := snowflake.GenID()
 		preview, err = Role().ScopePreview(ctx, model.RoleScopePreviewInput{DataScope: systemaccess.DataScopeDept, DeptIds: []int64{outside}})
 		if err != nil {
 			return err
@@ -48,7 +48,7 @@ func TestScopePreviewWorksForRolesBroaderThanTheOperatorPostgres(t *testing.T) {
 // 也不按账号部门展开「本部门」，只保留操作人自己提交的自定义部门。
 func TestScopePreviewHidesTheAccountDepartmentWhenTheFieldIsHiddenPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		dept, extra := utility.GenID(), utility.GenID()
+		dept, extra := snowflake.GenID(), snowflake.GenID()
 		for _, id := range []int64{dept, extra} {
 			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("预览部门%d", id), Status: 1}).Insert(); err != nil {
 				return err

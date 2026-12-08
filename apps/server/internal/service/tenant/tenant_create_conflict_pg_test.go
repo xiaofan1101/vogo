@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前两个人同时用同一个新编号建租户：两边都查不到这个编号，后插入的一方等先插入的一方提交后撞主键，
@@ -24,8 +24,8 @@ import (
 func TestConcurrentTenantCreateWithSameIdIsRejectedPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := platformAdminContext()
-	pkg := fmt.Sprint(utility.GenID())
-	tenantID := fmt.Sprintf("race_%d", utility.GenID()%1_000_000_000)
+	pkg := fmt.Sprint(snowflake.GenID())
+	tenantID := fmt.Sprintf("race_%d", snowflake.GenID()%1_000_000_000)
 	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
 		t.Fatal(err)
 	}

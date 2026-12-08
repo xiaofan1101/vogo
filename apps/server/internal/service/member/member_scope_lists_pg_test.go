@@ -12,14 +12,14 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // scopedMembersTx 建两个会员：mine 由操作人创建（“本人”范围内），other 由另一个账号创建（范围外），
 // 并给两人各写一条积分流水、资金流水、签到和登录日志。
 func scopedMembersTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (mine, other int64, err error) {
 	for index, creator := range []int64{f.Actor, f.User} {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		userID, genErr := generateMemberUserID()
 		if genErr != nil {
 			return 0, 0, genErr
@@ -34,7 +34,7 @@ func scopedMembersTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (mine
 			"INSERT INTO tenant_member_checkin (id,tenant_id,member_id,checkin_date,reward_points) VALUES($1,'default',$2,CURRENT_DATE,1)",
 			"INSERT INTO tenant_member_login_log (id,tenant_id,member_id,username,ip,success) VALUES($1,'default',$2,'scope','203.0.113.1',true)",
 		} {
-			if _, err = tx.ExecContext(ctx, statement, utility.GenID(), id); err != nil {
+			if _, err = tx.ExecContext(ctx, statement, snowflake.GenID(), id); err != nil {
 				return 0, 0, err
 			}
 		}
@@ -119,12 +119,12 @@ func TestMemberNoticeTargetsFollowTheMemberDataScopePostgres(t *testing.T) {
 		if _, err = Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Title: "t", Content: "c", TargetType: "all", Status: 2}); err == nil {
 			return fmt.Errorf("a notice to all members must require the all data scope")
 		}
-		noticeID := utility.GenID()
+		noticeID := snowflake.GenID()
 		if _, err = tx.ExecContext(ctx, "INSERT INTO tenant_member_notice (id,tenant_id,title,content,target_type,target_ids,status) VALUES($1,'default','t','c','all','[]'::jsonb,1)", noticeID); err != nil {
 			return err
 		}
 		for _, member := range []int64{mine, other} {
-			if _, err = tx.ExecContext(ctx, "INSERT INTO tenant_member_notice_recipient (id,tenant_id,notice_id,member_id) VALUES($1,'default',$2,$3)", utility.GenID(), noticeID, member); err != nil {
+			if _, err = tx.ExecContext(ctx, "INSERT INTO tenant_member_notice_recipient (id,tenant_id,notice_id,member_id) VALUES($1,'default',$2,$3)", snowflake.GenID(), noticeID, member); err != nil {
 				return err
 			}
 		}

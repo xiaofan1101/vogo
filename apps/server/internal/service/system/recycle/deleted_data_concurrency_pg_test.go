@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
@@ -32,7 +32,7 @@ func TestDeletedDataConcurrentRestoreAndPurgePostgres(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	ids := []int64{utility.GenID(), utility.GenID(), utility.GenID()}
+	ids := []int64{snowflake.GenID(), snowflake.GenID(), snowflake.GenID()}
 	var actor int64
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		value, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").

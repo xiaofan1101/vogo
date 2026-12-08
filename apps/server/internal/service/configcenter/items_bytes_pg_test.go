@@ -13,7 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func isConfigValueTooLargeError(err error) bool {
@@ -53,7 +53,7 @@ func fillNamespaceBytes(ctx context.Context, tx gdb.TX, tenantID string, namespa
 		size := min(configItemValueMaxBytes, valueBytes)
 		valueBytes -= size
 		rows = append(rows, do.ConfigItem{
-			Id: utility.GenID(), TenantId: tenantID, NamespaceId: namespaceID, Key: fmt.Sprintf("fill.%04d", i),
+			Id: snowflake.GenID(), TenantId: tenantID, NamespaceId: namespaceID, Key: fmt.Sprintf("fill.%04d", i),
 			Value: strings.Repeat("f", size), ValueType: "text", Status: 1,
 		})
 	}
@@ -133,10 +133,10 @@ func TestConfigItemWritesRespectByteLimitsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		targetNamespace := utility.GenID()
+		targetNamespace := snowflake.GenID()
 		if err := insertClientFixtures(ctx, fx.tx, []clientFixtureRow{
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: targetNamespace, TenantId: fx.tenantID, AppId: appID.Int64(), ClusterId: fx.targetCluster, Name: "application", Format: "properties", Status: 1}},
-			{dao.ConfigItem.Table(), do.ConfigItem{Id: utility.GenID(), TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "target.only", Value: strings.Repeat("t", 200), ValueType: "string", Status: 1}},
+			{dao.ConfigItem.Table(), do.ConfigItem{Id: snowflake.GenID(), TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "target.only", Value: strings.Repeat("t", 200), ValueType: "string", Status: 1}},
 		}); err != nil {
 			return err
 		}
@@ -152,7 +152,7 @@ func TestConfigItemWritesRespectByteLimitsPostgres(t *testing.T) {
 		}
 
 		// 回收站里的配置项恢复后回到草稿，同样占用字节额度。
-		deletedID := utility.GenID()
+		deletedID := snowflake.GenID()
 		if _, err := dao.ConfigItem.Ctx(ctx).TX(fx.tx).Data(do.ConfigItem{
 			Id: deletedID, TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: "restored.key", Value: strings.Repeat("r", 50),
 			ValueType: "text", Status: 1, DeletedAt: gtime.Now(),

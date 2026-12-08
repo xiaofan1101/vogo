@@ -10,8 +10,8 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/security/token"
 	memberservice "vogo/internal/service/member"
-	"vogo/utility"
 )
 
 var Member = cMember{}
@@ -27,7 +27,7 @@ func memberAuthInput(ctx context.Context) (model.MemberPortalAuthenticatedInput,
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		return model.MemberPortalAuthenticatedInput{}, memberAuthError()
 	}
-	claims, err := utility.ParseMemberAccessToken(ctx, parts[1])
+	claims, err := token.ParseMemberAccessToken(ctx, parts[1])
 	if err != nil {
 		return model.MemberPortalAuthenticatedInput{}, memberAuthError()
 	}

@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // dormantLoosenFixture 操作人看不到姓名。restriction 隐藏姓名，wide 没写字段规则（姓名默认可编辑）。操作人经服务把两个
@@ -67,7 +67,7 @@ func addRestriction(ctx context.Context, tx gdb.TX, userId int64, untilHours int
 			return 0, err
 		}
 	}
-	_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: userId, RoleId: roleId}).Insert()
+	_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: userId, RoleId: roleId}).Insert()
 	return roleId, err
 }
 

@@ -18,13 +18,13 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/middleware"
-	"vogo/utility"
+	"vogo/internal/security/token"
 )
 
 // 退出只按请求里的访问令牌撤销会话：没有刷新令牌，也不再从 Cookie 里找会话；撤销失败返回错误，不假装成功。
 func TestLogoutRevokesTheSessionOfTheRequestAccessToken(t *testing.T) {
 	ctx := gctx.New()
-	accessToken, err := utility.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 42, "tenant-a", "alice", nil, "session-a", 1, 60)
+	accessToken, err := token.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 42, "tenant-a", "alice", nil, "session-a", 1, 60)
 	if err != nil {
 		t.Fatalf("generate access token: %v", err)
 	}

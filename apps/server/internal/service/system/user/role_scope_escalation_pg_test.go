@@ -16,7 +16,7 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemrole "vogo/internal/service/system/role"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 只能管理本部门数据的管理员，不能通过分配角色给任何人（包括自己）超出自己范围的数据权限。
@@ -57,7 +57,7 @@ func TestExistingGrantsOutsideTheOperatorsScopeDoNotBlockEditsPostgres(t *testin
 			return err
 		}
 		target := ids[0]
-		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: target, DeptId: 2}).Insert(); err != nil {
+		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: target, DeptId: 2}).Insert(); err != nil {
 			return err
 		}
 		wide, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeAll)

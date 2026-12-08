@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/security/captcha"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // skipPortalLoginCaptcha 让只验证限流的测试不受图形验证码影响：校验总是通过。
@@ -48,11 +48,11 @@ func TestPortalLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	t.Cleanup(func() { verifyPortalLoginCaptcha = previous })
 
 	clientFor := func() context.Context {
-		id := utility.GenID()
-		return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID(), ClientIP: fmt.Sprintf("198.19.%d.%d", id%250, id/250%250)})
+		id := snowflake.GenID()
+		return bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID(), ClientIP: fmt.Sprintf("198.19.%d.%d", id%250, id/250%250)})
 	}
 	attacker := clientFor()
-	username, password := fmt.Sprintf("captcha_member_%d", utility.GenID()), "Captcha-Member-5148!"
+	username, password := fmt.Sprintf("captcha_member_%d", snowflake.GenID()), "Captcha-Member-5148!"
 	if err := Member().Edit(attacker, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 		t.Fatal(err)
 	}

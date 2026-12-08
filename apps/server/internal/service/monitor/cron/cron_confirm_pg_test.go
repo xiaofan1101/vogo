@@ -10,12 +10,12 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func insertCronLogFixture(t *testing.T, ctx context.Context, tenant string, taskID int64, handler string, status int) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO sys_cron_log (id,tenant_id,task_name,invoke_target,status,task_id,definition_version,trigger_kind,request_id)
 			VALUES($1,$2,'调度回归',$3,$4,$5,1,'manual',$6)`, id, tenant, handler, status, taskID, fmt.Sprintf("confirm:%d", id))
@@ -26,7 +26,7 @@ func insertCronLogFixture(t *testing.T, ctx context.Context, tenant string, task
 
 func TestCronConfirmUnknownResultPostgres(t *testing.T) {
 	ctx, tenant, taskID, handler := newCronQueueFixture(t)
-	actor := utility.GenID()
+	actor := snowflake.GenID()
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant, UserID: actor})
 	unknown := insertCronLogFixture(t, ctx, tenant, taskID, handler, cronUnknown)
 	failed := insertCronLogFixture(t, ctx, tenant, taskID, handler, cronFailed)

@@ -19,7 +19,7 @@ import (
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 const taskAgentType = "task"

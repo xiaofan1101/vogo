@@ -14,12 +14,12 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMenuRejectsDuplicateRouteNameAndButtonCodePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		name := fmt.Sprintf("UniqueMenu%d", suffix)
 		code := fmt.Sprintf("test:unique:%d", suffix)
 		page := &model.MenuEditInput{Name: name, Title: "页面", Path: fmt.Sprintf("/unique-%d", suffix), Component: "/test/index", Type: menuTypeMenu, AuthCode: code, Status: 1}
@@ -53,9 +53,9 @@ func TestMenuRejectsDuplicateRouteNameAndButtonCodePostgres(t *testing.T) {
 
 func TestMenuIdentityIsUniqueInTheDatabasePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		insert := func(name, code string) error {
-			_, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: utility.GenID(), TenantId: bizctx.TenantID(ctx), Name: name, Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: code, Status: 1}).Insert()
+			_, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: snowflake.GenID(), TenantId: bizctx.TenantID(ctx), Name: name, Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: code, Status: 1}).Insert()
 			return err
 		}
 		code := fmt.Sprintf("test:db-unique:%d", suffix)

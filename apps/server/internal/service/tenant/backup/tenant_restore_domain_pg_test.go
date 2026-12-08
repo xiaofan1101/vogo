@@ -12,7 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前恢复已删除的租户不检查域名：删除后它的域名被别的租户用了，恢复时撞上域名唯一索引，页面只显示「服务器内部错误」。
@@ -20,7 +20,7 @@ import (
 func TestRestoringTenantWhoseDomainIsTakenIsRejectedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
-		archived := fmt.Sprintf("restore_dom_%d", utility.GenID()%1_000_000_000)
+		archived := fmt.Sprintf("restore_dom_%d", snowflake.GenID()%1_000_000_000)
 		domain := archived + ".example.com"
 		if _, err := tx.ExecContext(ctx, `INSERT INTO public.tenant (id,name,status,domain,deleted_at,archive_status,archived_at,purge_after)
 			VALUES ($1,$1,1,$2,NOW(),'archived',NOW(),NOW()+INTERVAL '30 days')`, archived, domain); err != nil {

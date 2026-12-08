@@ -17,7 +17,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func dictOptionValues(options []model.DictOption) string {
@@ -34,7 +34,7 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	platformType := createPlatformDict(t, tenantID, "platform_dict")
 	reservedType := createPlatformDict(t, tenantID, "sys_platform_dict")
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	options, err := DictData().Options(ctx, []string{"sys_user_gender", platformType, reservedType, "missing_type"})
 	if err != nil {
@@ -54,12 +54,12 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 
 	// 租户不能占用 sys_ 前缀：内置字典、平台的普通 sys_ 字典和平台还没有的 sys_ 编码，
 	// 新建、导入、把自己的字典改成这种编码都要拒绝。
-	ownType := fmt.Sprintf("own_dict_%d", utility.GenID())
+	ownType := fmt.Sprintf("own_dict_%d", snowflake.GenID())
 	if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "自有字典", Type: ownType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	ownId := dictTypeIdForTenant(t, ctx, tenantID, ownType)
-	for _, reserved := range []string{"sys_user_gender", reservedType, fmt.Sprintf("sys_tenant_dict_%d", utility.GenID())} {
+	for _, reserved := range []string{"sys_user_gender", reservedType, fmt.Sprintf("sys_tenant_dict_%d", snowflake.GenID())} {
 		attempts := map[string]func() error{
 			"create": func() error {
 				return DictType().Edit(ctx, &model.DictTypeEditInput{Name: "平台编码", Type: reserved, Status: 1})
@@ -114,7 +114,7 @@ func TestDictOptionsInheritPlatformDictionariesPostgres(t *testing.T) {
 // createPlatformDict 在平台租户建立一个普通字典（只有字典项 1），测试结束时连同该租户的字典一起清理。
 func createPlatformDict(t *testing.T, tenantID, codePrefix string) string {
 	t.Helper()
-	platformType := fmt.Sprintf("%s_%d", codePrefix, utility.GenID())
+	platformType := fmt.Sprintf("%s_%d", codePrefix, snowflake.GenID())
 	t.Cleanup(func() {
 		for _, cleanup := range []struct{ table, column string }{{"shared.sys_dict_data", "dict_type"}, {"shared.sys_dict_type", "type"}} {
 			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+cleanup.table+" WHERE tenant_id=$1 OR (tenant_id=$2 AND "+cleanup.column+"=$3)", tenantID, consts.DefaultTenantId, platformType); err != nil {
@@ -122,7 +122,7 @@ func createPlatformDict(t *testing.T, tenantID, codePrefix string) string {
 			}
 		}
 	})
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	if err := DictType().Edit(platformCtx, &model.DictTypeEditInput{Name: "平台等级", Type: platformType, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func dictTypeIdForTenant(t *testing.T, ctx context.Context, tenantID, dictType s
 
 func TestDictDataRejectsDuplicateValuePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		dictType := fmt.Sprintf("dup_dict_%d", utility.GenID())
+		dictType := fmt.Sprintf("dup_dict_%d", snowflake.GenID())
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "重复值测试", Type: dictType, Status: 1}); err != nil {
 			return err
 		}
@@ -198,7 +198,7 @@ func TestDictOptionsInvalidationBumpsVersionWithoutScanningRedisPostgres(t *test
 func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	platformType := createPlatformDict(t, tenantID, "inherit_cache")
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	options, err := DictData().Options(ctx, []string{platformType})
 	if err != nil {
@@ -216,7 +216,7 @@ func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T)
 	if exists, err := g.Redis().Exists(ctx, cached); err != nil || exists != 1 {
 		t.Fatalf("the tenant must have cached the inherited dictionary, exists=%d err=%v", exists, err)
 	}
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	if err := DictData().Edit(platformCtx, &model.DictDataEditInput{DictType: platformType, Label: "二级", Value: "2", Sort: 1, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -231,9 +231,9 @@ func TestDictOptionsPlatformChangeReachesInheritingTenantsPostgres(t *testing.T)
 // 不存在的字典类型不写缓存，否则任何登录用户都能用随意的编码填满缓存。
 func TestDictOptionsCacheOnlyDefinedTypesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
-	unknown := fmt.Sprintf("missing_%d", utility.GenID())
+	unknown := fmt.Sprintf("missing_%d", snowflake.GenID())
 	options, err := DictData().Options(ctx, []string{unknown, "sys_user_gender"})
 	if err != nil {
 		t.Fatal(err)

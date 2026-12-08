@@ -18,14 +18,14 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertStoredCSVAttachment 按上传流程登记一个已落盘的 CSV：记录由 newStoredAttachmentRow 生成，并写入定位快照。
 // generated 为真时与 StoreGeneratedCSV 生成的导出文件相同，且还没关联到导出任务（导出任务提交前的窗口期）。
 func insertStoredCSVAttachment(ctx context.Context, tx gdb.TX, createdBy int64, root, name string, generated bool) (int64, error) {
 	content := "id,name\n1,a\n"
-	id := utility.GenID()
+	id := snowflake.GenID()
 	path := filepath.Join(root, consts.DefaultTenantId, fmt.Sprintf("%d-%s", id, name))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return 0, err
@@ -42,7 +42,7 @@ func insertStoredCSVAttachment(ctx context.Context, tx gdb.TX, createdBy int64, 
 		return 0, err
 	}
 	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-		Id: utility.GenID(), TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: locator, Status: AttachmentQueueStatusDone,
+		Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: locator, Status: AttachmentQueueStatusDone,
 	}).Insert()
 	return id, err
 }
@@ -70,7 +70,7 @@ func TestStoreGeneratedCSVMarksTheFileAsSystemGenerated(t *testing.T) {
 func TestGeneratedExportFileStaysOutOfFileManagementPostgres(t *testing.T) {
 	root := t.TempDir()
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		prefix := fmt.Sprintf("generated-%d", utility.GenID())
+		prefix := fmt.Sprintf("generated-%d", snowflake.GenID())
 		generated, err := insertStoredCSVAttachment(ctx, tx, f.Actor, root, prefix+"-users.csv", true)
 		if err != nil {
 			return err

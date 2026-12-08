@@ -12,8 +12,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func SyncNoticeRecipients(ctx context.Context, tx gdb.TX, tenantId string, noticeId int64, targetType string, targetIds []int64) ([]int64, error) {
@@ -63,7 +63,7 @@ func SyncNoticeRecipients(ctx context.Context, tx gdb.TX, tenantId string, notic
 			continue
 		}
 		if _, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Data(do.AdminNoticeRecipient{
-			Id:       utility.GenID(),
+			Id:       snowflake.GenID(),
 			TenantId: tenantId,
 			NoticeId: noticeId,
 			UserId:   userId,

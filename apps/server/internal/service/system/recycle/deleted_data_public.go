@@ -17,7 +17,7 @@ import (
 	"vogo/internal/operlog"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 func (s *sDeletedData) mutatePublic(ctx context.Context, input *model.DeletedDataMutationInput, action string, preview bool) (*model.DeletedDataPreviewOutput, error) {

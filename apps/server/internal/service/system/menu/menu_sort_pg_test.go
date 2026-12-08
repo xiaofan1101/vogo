@@ -13,14 +13,14 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 拖拽排序一次提交同一父级下全部子菜单的新顺序。
 func TestMenuSortReordersSiblingsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("SortDir%d", suffix), Title: "目录", Path: fmt.Sprintf("/sort-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
 			return err
 		}

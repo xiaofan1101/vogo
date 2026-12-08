@@ -25,7 +25,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -297,7 +297,7 @@ func storeGatewayCertificateRecord(ctx context.Context, record gatewayCertificat
 			return updateErr
 		}
 		_, insertErr := dao.SysConfig.Ctx(txCtx).TX(tx).Data(do.SysConfig{
-			Id: utility.GenID(), TenantId: consts.DefaultTenantId, GroupName: "internal", Name: "Agent 网关 TLS 证书",
+			Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, GroupName: "internal", Name: "Agent 网关 TLS 证书",
 			Key: gatewayCertificateConfigKey, Value: string(raw), Type: "internal", Status: 1,
 			Remark: "内部配置：网关证书和加密私钥，只能通过网关证书接口维护", CreatedBy: userID, UpdatedBy: userID,
 		}).Insert()

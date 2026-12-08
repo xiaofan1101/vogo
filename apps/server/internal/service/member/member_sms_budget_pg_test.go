@@ -18,7 +18,7 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员验证码短信的发送额度直接按短信发送记录统计：只数请求编号以 sys:auth: 开头的记录，按号码和时间窗口区分，
@@ -30,7 +30,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
-		templateID := utility.GenID()
+		templateID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP budget test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
@@ -41,7 +41,7 @@ func TestMemberSMSSendBudgetCountsAuthSendLogsPostgres(t *testing.T) {
 			return err
 		}
 		sentLog := func(phone, kind string, age time.Duration) error {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			phoneHash, err := smsservice.HashSMSPhone(ctx, phone)
 			if err != nil {
 				return err

@@ -14,14 +14,14 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // requirePlatformPasswordRules 让平台要求更严的密码规则（新装系统的默认值偏宽松），测试结束恢复默认。
 func requirePlatformPasswordRules(t *testing.T) {
 	t.Helper()
 	pgtest.RequireDB(t)
-	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platform := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	keys := []string{"security.password.minLength", "security.password.requireUppercase"}
 	if err := Config().SaveSettings(platform, model.ConfigSaveInput{Values: map[string]string{keys[0]: "10", keys[1]: "true"}}); err != nil {
 		t.Fatal(err)

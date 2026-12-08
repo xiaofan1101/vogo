@@ -20,7 +20,7 @@ import (
 	"vogo/internal/inputerror"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // Item 是列表里的一次采集。
@@ -124,7 +124,7 @@ func Collect(ctx context.Context, input CollectInput) (string, error) {
 	}
 	now := time.Now()
 	record := diagnostics.Record{
-		ID: strconv.FormatInt(utility.GenID(), 10), TenantID: tenantID, TargetType: input.TargetType,
+		ID: strconv.FormatInt(snowflake.GenID(), 10), TenantID: tenantID, TargetType: input.TargetType,
 		TargetID: input.TargetID, TargetName: target.Name, ProfileTypes: types, Seconds: seconds,
 		Status: diagnostics.StatusPending, CreatedBy: bizctx.UserID(ctx), CreatedByName: bizctx.Username(ctx),
 		CreatedAt: now, Deadline: diagnostics.DeadlineFor(now, types, seconds),

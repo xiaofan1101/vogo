@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/kms"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.DiagnosticListInput) (*agentmodel.DiagnosticListOutput, error) {
@@ -194,7 +194,7 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 			return publicAdmissionError("agent.diagnostic_report_too_frequent")
 		}
 		_, err := tx.Model(dao.AgentDiagnosticSample.Table()).Ctx(txCtx).Data(do.AgentDiagnosticSample{
-			Id: utility.GenID(), TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
+			Id: snowflake.GenID(), TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
 			NodeId: identity.AgentRecordId, AgentType: identity.AgentType, CollectedAt: gtime.New(collectedAt),
 			CpuPercent: diagnosticFloat64(report.CpuPercent), MemoryBytes: diagnosticInt64(report.MemoryBytes), HeapBytes: report.HeapBytes,
 			DiskFreeBytes: diagnosticInt64(report.DiskFreeBytes), Goroutines: report.Goroutines, GcPauseNs: report.GcPauseNs,

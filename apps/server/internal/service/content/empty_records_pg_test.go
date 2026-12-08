@@ -13,12 +13,12 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	missingID := utility.GenID()
+	missingID := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: missingID})
 	for _, test := range []struct {
 		name string
@@ -40,13 +40,13 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 
 func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	for _, test := range []struct {
 		name string
 		run  func(context.Context, gdb.TX) error
 	}{
 		{"document category", func(ctx context.Context, tx gdb.TX) error {
-			return ValidateDocumentCategoryTx(ctx, tx, tenantID, utility.GenID(), false)
+			return ValidateDocumentCategoryTx(ctx, tx, tenantID, snowflake.GenID(), false)
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

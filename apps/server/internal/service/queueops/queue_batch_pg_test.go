@@ -9,12 +9,12 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func insertAttachmentQueueItem(t *testing.T, tenantID string, attachmentID int64, status, errorText string) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(),
 		`INSERT INTO shared.sys_attachment_delete_queue (id, tenant_id, attachment_id, driver, path, url, status, error) VALUES ($1, $2, $3, 'local', 'p', 'u', $4, $5)`,
 		id, tenantID, attachmentID, status, errorText); err != nil {
@@ -40,7 +40,7 @@ func TestQueueListFiltersByKeywordPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	insertAttachmentQueueItem(t, tenantID, 111, "failed", "connection refused")
 	insertAttachmentQueueItem(t, tenantID, 222, "failed", "disk full")
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	for keyword, want := range map[string]int{"222": 1, "disk": 0, "": 2, "nothing": 0} {
 		list, err := QueueOps().List(ctx, &model.QueueListInput{Queue: QueueAttachment, Page: 1, PageSize: 10, Keyword: keyword})
@@ -60,7 +60,7 @@ func TestQueueBatchRetryIsAllOrNothingPostgres(t *testing.T) {
 	second := insertAttachmentQueueItem(t, tenantID, 2, "failed", "y")
 	third := insertAttachmentQueueItem(t, tenantID, 3, "failed", "z")
 	finished := insertAttachmentQueueItem(t, tenantID, 4, "done", "")
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{first, second}, 1); err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestQueueRetryClearsTheLastProcessedTimePostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.sys_attachment_delete_queue SET processed_at=NOW()-INTERVAL '1 day' WHERE id=$1", id); err != nil {
 		t.Fatal(err)
 	}
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
 		t.Fatal(err)
 	}

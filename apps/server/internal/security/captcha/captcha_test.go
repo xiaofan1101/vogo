@@ -17,7 +17,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
@@ -75,7 +75,7 @@ func requireRedis(t *testing.T) context.Context {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires the Redis integration service")
 	}
-	ip := fmt.Sprintf("10.%d.%d.%d", utility.GenID()%200+1, utility.GenID()%250+1, utility.GenID()%250+1)
+	ip := fmt.Sprintf("10.%d.%d.%d", snowflake.GenID()%200+1, snowflake.GenID()%250+1, snowflake.GenID()%250+1)
 	return bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip})
 }
 
@@ -186,7 +186,7 @@ func TestIssueIsRateLimitedPerClientIP(t *testing.T) {
 	if limited == nil || gerror.Code(limited).Code() != consts.CodeTooManyRequests {
 		t.Fatalf("issuing more than %d captchas a minute must be limited, got %v", IssueLimitPerMinute, limited)
 	}
-	other := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: "10.255.0." + fmt.Sprint(utility.GenID()%250+1)})
+	other := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: "10.255.0." + fmt.Sprint(snowflake.GenID()%250+1)})
 	challenge, err := Issue(other)
 	if err != nil {
 		t.Fatalf("another IP must not share the limit: %v", err)

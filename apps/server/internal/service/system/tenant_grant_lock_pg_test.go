@@ -18,7 +18,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // seedTenantRoles 在测试租户里建 count 个普通角色；除 nonMember 外，每个都以第二个管理员为成员。
@@ -30,14 +30,14 @@ func seedTenantRoles(t *testing.T, seed adminTenantSeed, count, nonMember int) [
 			return err
 		}
 		for i := range roles {
-			roles[i] = utility.GenID()
+			roles[i] = snowflake.GenID()
 			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roles[i], TenantId: seed.tenant, Name: fmt.Sprintf("授权锁角色%d", i), Code: fmt.Sprintf("grant_lock_%d", roles[i]), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled}).Insert(); err != nil {
 				return err
 			}
 			if i == nonMember {
 				continue
 			}
-			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: seed.tenant, UserId: seed.second, RoleId: roles[i]}).Insert(); err != nil {
+			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: seed.tenant, UserId: seed.second, RoleId: roles[i]}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -113,11 +113,11 @@ func TestIdentitySourceSaveQueuesOnTheTenantGrantLockPostgres(t *testing.T) {
 			return err
 		}
 		for _, code := range []string{"system:identity-source:manage", "system:identity-source:mapping"} {
-			menuId := utility.GenID()
+			menuId := snowflake.GenID()
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menuId, TenantId: seed.tenant, Name: code, Title: code, AuthCode: code, Type: 3, Status: 1, Pid: 0, Level: 1, TreePath: "0/"}).Insert(); err != nil {
 				return err
 			}
-			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: seed.tenant, RoleId: seed.role, MenuId: menuId}).Insert(); err != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: seed.tenant, RoleId: seed.role, MenuId: menuId}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -135,7 +135,7 @@ func TestIdentitySourceSaveQueuesOnTheTenantGrantLockPostgres(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := systemidentity.IdentitySource().Save(seed.as(seed.first), model.IdentitySourceInput{Id: utility.GenID(), Name: "授权锁身份源", Status: 2,
+		_, err := systemidentity.IdentitySource().Save(seed.as(seed.first), model.IdentitySourceInput{Id: snowflake.GenID(), Name: "授权锁身份源", Status: 2,
 			SyncInterval: 300, StaleSeconds: 60})
 		done <- err
 	}()

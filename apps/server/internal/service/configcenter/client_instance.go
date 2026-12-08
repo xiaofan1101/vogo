@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 实例登记只服务后台“实例列表”的运维排查，每次成功读取都会触发，写入必须有界：
@@ -103,7 +103,7 @@ func insertConfigCenterInstance(ctx context.Context, tx gdb.TX, credential confi
 			(id,tenant_id,app_id,environment_id,cluster_name,data_center,namespace_name,key_id,client_ip,labels,release_key,last_seen_at,created_at,updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,NOW(),NOW(),NOW())
 		ON CONFLICT (tenant_id,app_id,environment_id,cluster_name,data_center,namespace_name,key_id,client_ip) DO NOTHING`,
-		utility.GenID(), credential.tenantID, credential.appID, credential.environmentID, report.Cluster, report.DataCenter, report.Namespace,
+		snowflake.GenID(), credential.tenantID, credential.appID, credential.environmentID, report.Cluster, report.DataCenter, report.Namespace,
 		credential.keyID, report.ClientIP, string(labels), report.ReleaseKey,
 	)
 	return err

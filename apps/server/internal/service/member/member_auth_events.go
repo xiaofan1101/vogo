@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type memberUpstreamEvent struct {
@@ -302,7 +302,7 @@ func memberStoreEventWatermarkTx(ctx context.Context, tx gdb.TX, tenant string, 
 		}
 		return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant, Id: old.Id}).Data(do.TenantMemberIdentityEvent{EventAt: gtime.New(event.At)}).Update())
 	}
-	return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: utility.GenID(), TenantId: tenant, Provider: cfg.Provider, Action: action, ResultCode: hash, EventAt: gtime.New(event.At)}).Insert())
+	return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, Provider: cfg.Provider, Action: action, ResultCode: hash, EventAt: gtime.New(event.At)}).Insert())
 }
 func memberCheckEventWatermarkTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, cfg memberoauth.Config, subject string) error {
 	if cfg.Provider != "apple" && cfg.Provider != "alipay" {

@@ -37,8 +37,8 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
-	"vogo/internal/viewtime"
-	"vogo/utility"
+	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 const (
@@ -162,7 +162,7 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 		return 0, err
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	taskID := utility.GenID()
+	taskID := snowflake.GenID()
 	envelope := exportTaskEnvelope{ActorUserId: input.ActorUserId, ActorSessionVersion: input.ActorSessionVersion, Filters: filters}
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		if err := systemsession.ValidateAdminCSVExportActorTx(ctx, tx, tenantID, input.ActorUserId, input.ActorSessionVersion); err != nil {

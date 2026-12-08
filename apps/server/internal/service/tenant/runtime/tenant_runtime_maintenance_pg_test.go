@@ -10,13 +10,13 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 登录页和官网读到的维护状态是生效值：平台全局维护时租户显示平台的提示，平台自己不受影响。
 func TestPublicConfigShowsGlobalMaintenancePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{
 			systemconfig.PlatformMaintenanceEnabledKey: "false", systemconfig.PlatformMaintenanceMessageKey: "",

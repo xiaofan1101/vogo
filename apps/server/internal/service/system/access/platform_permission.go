@@ -11,7 +11,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/service/system/platformmenu"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 func IsProtectedPlatformAuthCode(tenantId, authCode string) bool {

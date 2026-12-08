@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员密码登录与后台相同的失败锁定（security.login.maxFailedAttempts，默认 5 次；security.login.lockMinutes，默认 30 分钟）：
@@ -24,11 +24,11 @@ func TestPortalLoginLocksTheSourceAfterRepeatedFailuresPostgres(t *testing.T) {
 	skipPortalLoginCaptcha(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		clientFor := func() context.Context {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			return bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:5178", ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 		}
 		attacker := clientFor()
-		username, password := fmt.Sprintf("lock_member_%d", utility.GenID()), "Lock-Member-5148!"
+		username, password := fmt.Sprintf("lock_member_%d", snowflake.GenID()), "Lock-Member-5148!"
 		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 			return err
 		}

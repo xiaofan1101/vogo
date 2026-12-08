@@ -14,7 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 发布记录清理在自己的短事务里提交，夹具也必须提交；每个临时租户在测试结束时按 tenant_id 删除全部夹具数据。
@@ -36,7 +36,7 @@ func requireReleaseRetentionDB(t *testing.T) {
 
 func newReleaseRetentionTenant(t *testing.T) tenancy.ScopeInfo {
 	t.Helper()
-	tenantID := "cfg_ret_" + strconv.FormatInt(utility.GenID(), 10)
+	tenantID := "cfg_ret_" + strconv.FormatInt(snowflake.GenID(), 10)
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO public.tenant (id, name) VALUES ($1, $2)`, tenantID, "config release retention"); err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +83,9 @@ type retentionNamespace struct {
 
 func seedRetentionNamespace(t *testing.T, scope tenancy.ScopeInfo, releases []retentionRelease, current, gray string) retentionNamespace {
 	t.Helper()
-	ns := retentionNamespace{id: utility.GenID(), releases: releases, current: current, gray: gray, ids: map[string]int64{}}
+	ns := retentionNamespace{id: snowflake.GenID(), releases: releases, current: current, gray: gray, ids: map[string]int64{}}
 	for _, release := range releases {
-		ns.ids[release.label] = utility.GenID()
+		ns.ids[release.label] = snowflake.GenID()
 	}
 	err := withReleaseRetentionTx(scope, func(ctx context.Context, tx gdb.TX) error {
 		for index, release := range releases {
@@ -100,7 +100,7 @@ func seedRetentionNamespace(t *testing.T, scope tenancy.ScopeInfo, releases []re
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO config_namespace (id, tenant_id, app_id, cluster_id, name, current_release_id, current_gray_release_id)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
-		`, ns.id, scope.Id, utility.GenID(), utility.GenID(), fmt.Sprintf("ns-%d", ns.id), ns.ids[current], ns.ids[gray])
+		`, ns.id, scope.Id, snowflake.GenID(), snowflake.GenID(), fmt.Sprintf("ns-%d", ns.id), ns.ids[current], ns.ids[gray])
 		return err
 	})
 	if err != nil {

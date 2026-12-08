@@ -10,7 +10,7 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 租户把后台登录图形验证码设为「每次都要求」时，公开配置告诉登录页一打开就显示验证码；其他模式不显示。
@@ -32,7 +32,7 @@ func TestPublicConfigTellsTheLoginPageWhenCaptchaIsAlwaysRequiredPostgres(t *tes
 	if required() {
 		t.Fatal("by default the login page must not show the captcha up front")
 	}
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.AdminLoginCaptchaKey: systemconfig.LoginCaptchaAlways}}); err != nil {
 		t.Fatal(err)
 	}

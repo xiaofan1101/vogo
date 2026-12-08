@@ -16,18 +16,18 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 租户详情的「最近操作」来自操作日志：操作对象含这个租户、类型是租户或租户备份的记录，按编号精确匹配，
 // 最新的在前，最多 10 条。编号只是包含这个租户编号的对象、别的类型的对象都不算；一次操作多个租户时取对这个租户的动作。
 func TestTenantActivitiesListsLatestOperationsOnTheTenantPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		suffix := strconv.FormatInt(utility.GenID(), 36)
+		suffix := strconv.FormatInt(snowflake.GenID(), 36)
 		tenantId := "act" + suffix
 		base := time.Now().Add(-time.Hour)
 		record := func(minute int, changes ...operlog.Change) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			// Unscoped：按给定时间写 created_at，不用框架自动填的当前时间，才能检验排序。
 			_, err := dao.SysLog.Ctx(ctx).TX(tx).Unscoped().Data(do.SysLog{
 				Id: id, TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: "auditor", Method: "POST", Url: "/api/v1/admin/platform/tenant/x", Status: 1,

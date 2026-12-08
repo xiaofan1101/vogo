@@ -16,12 +16,12 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	fm "vogo/internal/model/flowcenter"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // publishSteps 保存并发布一个只含给定字段和节点的流程，发起授权给夹具角色。
 func publishSteps(ctx context.Context, f fixture, fields []fm.Field, steps []fm.Step) (int64, error) {
-	id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", utility.GenID()), Name: "安全回归", Enabled: true,
+	id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "安全回归", Enabled: true,
 		Config: fm.Config{Fields: fields, Steps: steps}, RoleIDs: []string{fmt.Sprint(f.role)}})
 	if e != nil {
 		return 0, e
@@ -38,7 +38,7 @@ func approvalBy(key string, users ...int64) fm.Step {
 }
 
 func startWith(ctx context.Context, definition int64, form map[string]any) (int64, error) {
-	return FlowCenter().StartInstance(ctx, fm.StartInput{DefinitionID: definition, Title: "安全回归", RequestKey: fmt.Sprintf("request_%d", utility.GenID()), Priority: "normal", FormData: form})
+	return FlowCenter().StartInstance(ctx, fm.StartInput{DefinitionID: definition, Title: "安全回归", RequestKey: fmt.Sprintf("request_%d", snowflake.GenID()), Priority: "normal", FormData: form})
 }
 
 func delegateFor(ctx context.Context, user, delegate int64) error {
@@ -92,7 +92,7 @@ func TestFlowTasksAreNeverRoutedBackToTheInitiatorPostgres(t *testing.T) {
 		if len(d.Tasks) != 1 || d.Tasks[0].AssigneeID != f.reviewer {
 			return fmt.Errorf("the reviewer's delegation routed the task to %v, want the reviewer to keep it", d.Tasks)
 		}
-		in := fm.ActionInput{ID: instance, TaskID: d.Tasks[0].ID, Revision: d.Instance.Revision, Action: "transfer", TargetUserID: f.actor, RequestKey: fmt.Sprintf("transfer_%d", utility.GenID())}
+		in := fm.ActionInput{ID: instance, TaskID: d.Tasks[0].ID, Revision: d.Instance.Revision, Action: "transfer", TargetUserID: f.actor, RequestKey: fmt.Sprintf("transfer_%d", snowflake.GenID())}
 		if e = FlowCenter().Act(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), in); e == nil {
 			return errors.New("the reviewer transferred the task to the initiator")
 		}
@@ -178,7 +178,7 @@ func TestFlowTransferCommentLengthIncludesTheTargetPostgres(t *testing.T) {
 			return e
 		}
 		in := fm.ActionInput{ID: instance, TaskID: d.Tasks[0].ID, Revision: d.Instance.Revision, Action: "transfer", TargetUserID: f.second,
-			Comment: strings.Repeat("意", 1998), RequestKey: fmt.Sprintf("transfer_%d", utility.GenID())}
+			Comment: strings.Repeat("意", 1998), RequestKey: fmt.Sprintf("transfer_%d", snowflake.GenID())}
 		e = FlowCenter().Act(bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer}), in)
 		if e == nil || gerror.Code(e).Code() != consts.CodeParamInvalid {
 			return fmt.Errorf("an over-long transfer comment must be a parameter error, got %v", e)

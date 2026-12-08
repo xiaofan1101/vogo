@@ -21,8 +21,8 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 // 配置项条数上限：
@@ -190,7 +190,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 			if err := ensureNamespaceItemCapacityTx(ctx, tx, tenantID, in.NamespaceId, 1); err != nil {
 				return err
 			}
-			id = utility.GenID()
+			id = snowflake.GenID()
 			data.Id = id
 			data.TenantId = tenantID
 			data.NamespaceId = in.NamespaceId
@@ -357,7 +357,7 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 					return err
 				}
 			} else {
-				data.Id = utility.GenID()
+				data.Id = snowflake.GenID()
 				data.TenantId = tenantID
 				data.NamespaceId = namespaceID
 				data.CreatedBy = userID

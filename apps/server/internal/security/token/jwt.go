@@ -1,4 +1,6 @@
-package utility
+// Package token 签发和解析后台、会员的访问令牌（JWT），启动时校验签名密钥，并提供附件下载签名密钥
+// 和开放接口凭据签名密钥。
+package token
 
 import (
 	"context"
@@ -9,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/golang-jwt/jwt/v5"
 
 	"vogo/internal/env/runmode"
@@ -58,20 +59,14 @@ type MemberJwtClaims struct {
 	jwt.RegisteredClaims
 }
 
-// ValidateStartupSecurity 校验签名密钥（JWT、开放接口凭据）、Redis 密码与数据库角色启动配置。
-func ValidateStartupSecurity(ctx context.Context) error {
+// ValidateSigningSecrets 在启动时校验签名密钥（后台 JWT、会员 JWT、开放接口凭据）：不能为空；
+// 生产模式下不能是仓库默认值、不能短于 32 字节、彼此不能相同。
+func ValidateSigningSecrets(ctx context.Context, mode string) error {
 	secrets, err := loadStartupSecrets(ctx)
 	if err != nil {
 		return err
 	}
-	mode := gmode.Mode()
-	if err = validateStartupSecretsForMode(mode, secrets); err != nil {
-		return err
-	}
-	if err = validateRedisPasswordForMode(ctx, mode); err != nil {
-		return err
-	}
-	return validateCurrentDatabaseRole(ctx, mode)
+	return validateStartupSecretsForMode(mode, secrets)
 }
 
 func loadStartupSecrets(ctx context.Context) (startupSecrets, error) {

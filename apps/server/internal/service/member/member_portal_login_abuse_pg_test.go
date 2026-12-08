@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前会员门户密码登录不领密码名额，bcrypt 又在数据库事务里执行：匿名请求并发越多，占用的 CPU 和数据库连接越多。
@@ -26,7 +26,7 @@ func TestPortalLoginWaitsForAPasswordSlotPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 	releaseAll := exhaustPasswordSlots(t, systemcredential.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
@@ -46,7 +46,7 @@ func TestPortalLoginIPLimitCountsAnIPv6SubnetAsOneSourcePostgres(t *testing.T) {
 	}
 	// 这里只验证限流；同一 IP 失败多次后要求的图形验证码由 portal_login_captcha_pg_test 覆盖。
 	skipPortalLoginCaptcha(t)
-	id := utility.GenID()
+	id := snowflake.GenID()
 	subnet := fmt.Sprintf("2001:db8:%x:%x", id%0xffff, id/0xffff%0xffff)
 	attempt := func(n int) error {
 		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("%s::%x", subnet, n+1)})

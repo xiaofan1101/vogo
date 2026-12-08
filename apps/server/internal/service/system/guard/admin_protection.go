@@ -16,7 +16,7 @@ import (
 	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 // 平台管理员、租户管理员的账号和角色只能由持有内置管理员角色的人管理；平台超级管理员另由

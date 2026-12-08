@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // pendingAlertEventsTx 统计租户待投递的告警事件：排队中、发送中，以及失败但还会重试的。
@@ -47,7 +47,7 @@ func TestAlertEventGenerationStopsAtTheTenantPendingCapPostgres(t *testing.T) {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO job_alert_event
 			(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,scheduled_at)
 			SELECT $1::bigint+g,'default',1,1,1,'failed','webhook','encrypted','r18-backlog:'||($1::bigint+g),'queued','{}'::jsonb,NOW()
-			FROM generate_series(1,$2::int) g`, utility.GenID()+1<<40, maxTenantPendingAlertEvents-1-pending); err != nil {
+			FROM generate_series(1,$2::int) g`, snowflake.GenID()+1<<40, maxTenantPendingAlertEvents-1-pending); err != nil {
 			return err
 		}
 		output, err := JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor})

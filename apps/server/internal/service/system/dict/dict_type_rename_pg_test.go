@@ -11,14 +11,14 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 回收站里的字典项按原字典类型的 ID 恢复，恢复时改用类型当前的编码；删过字典项不应挡住改编码。
 // 还有生效的字典项时仍不能改编码，否则它们会失去所属字典。
 func TestDictTypeCodeCanChangeAfterItsEntriesWereDeletedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		code := fmt.Sprintf("rename_dict_%d", utility.GenID())
+		code := fmt.Sprintf("rename_dict_%d", snowflake.GenID())
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "改编码", Type: code, Status: 1}); err != nil {
 			return err
 		}

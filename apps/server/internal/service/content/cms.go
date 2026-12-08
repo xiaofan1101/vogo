@@ -23,8 +23,8 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sCms struct{}
@@ -123,7 +123,7 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			}
 			return nil
 		}
-		data.Id, data.TenantId, data.CreatedBy = utility.GenID(), tenantId, userId
+		data.Id, data.TenantId, data.CreatedBy = snowflake.GenID(), tenantId, userId
 		if req.Status == consts.StatusEnabled {
 			data.PublishedAt = gtime.Now()
 		}

@@ -9,7 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/inputerror"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -100,6 +100,6 @@ func (s *sConfig) UpsertForTenantTx(ctx context.Context, tx gdb.TX, in UpsertRun
 		              status = EXCLUDED.status,
 		              updated_by = EXCLUDED.updated_by,
 		              updated_at = EXCLUDED.updated_at
-	`, utility.GenID(), in.TenantId, in.Group, in.Name, in.Key, in.Value, in.Remark, in.UserId, now, kind, in.Sort)
+	`, snowflake.GenID(), in.TenantId, in.Group, in.Name, in.Key, in.Value, in.Remark, in.UserId, now, kind, in.Sort)
 	return err
 }

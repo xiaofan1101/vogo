@@ -24,7 +24,7 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const resetTestOldPassword = "Reset-Old-Pass-8261!"
@@ -61,7 +61,7 @@ func passwordResetTestContext(t *testing.T) context.Context {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
 	skipPasswordResetCaptcha(t)
-	id := utility.GenID()
+	id := snowflake.GenID()
 	return bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, (id/250)%250), TraceID: "pwreset-test"})
 }
 
@@ -72,7 +72,7 @@ func createPasswordResetTestUser(t *testing.T, tenantID, username string, row do
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := utility.GenID()
+	userID := snowflake.GenID()
 	row.Id, row.TenantId, row.Username, row.Password, row.RealName = userID, tenantID, username, string(hash), "找回密码测试"
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: 1, Username: "admin"})
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
@@ -100,7 +100,7 @@ func createPasswordResetTestUser(t *testing.T, tenantID, username string, row do
 }
 
 func uniqueResetUsername(prefix string) string {
-	return fmt.Sprintf("%s_%d", prefix, utility.GenID())
+	return fmt.Sprintf("%s_%d", prefix, snowflake.GenID())
 }
 
 func adminSessionVersionForTest(t *testing.T, tenantID string, userID int64) int64 {

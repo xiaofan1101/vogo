@@ -18,14 +18,14 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/operlog"
 	"vogo/internal/security/antivirus"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // auditedChunkRequest 模拟一次经过操作日志中间件的开始上传请求：执行前写下「结果待确认」的日志，
 // 返回带记录器的上下文、记录器和日志编号。
 func auditedChunkRequest(t *testing.T, tenantId string, userId int64) (context.Context, *operlog.Recorder, int64) {
 	t.Helper()
-	logId := utility.GenID()
+	logId := snowflake.GenID()
 	err := WithAttachmentTenantTransaction(context.Background(), tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{
 			Id: logId, TenantId: tenantId, UserId: userId, Status: 3, Method: http.MethodPost, Url: "/admin/attachment/chunk/begin",

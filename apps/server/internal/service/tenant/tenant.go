@@ -37,7 +37,7 @@ import (
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type sTenant struct{}
@@ -278,7 +278,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	adminPassword := grand.S(12)
 	hashedPwdBytes, _ := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
 	hashedPwd := string(hashedPwdBytes)
-	adminId := utility.GenID()
+	adminId := snowflake.GenID()
 	forcePasswordChange := systemconfig.Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", false)
 
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -342,7 +342,7 @@ func (s *sTenant) initTenantAgentRuntime(
 	tenantId string,
 	userId int64,
 ) error {
-	environmentId := utility.GenID()
+	environmentId := snowflake.GenID()
 	if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{
 		Id: environmentId, TenantId: tenantId, Code: "default", Name: "Default Runtime",
 		Description: "Default Agent runtime environment", IsDefault: true, Status: "enabled",
@@ -351,7 +351,7 @@ func (s *sTenant) initTenantAgentRuntime(
 		return fmt.Errorf("创建默认 Agent 运行环境失败: %w", err)
 	}
 	if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{
-		Id: utility.GenID(), TenantId: tenantId, RuntimeEnvironmentId: environmentId,
+		Id: snowflake.GenID(), TenantId: tenantId, RuntimeEnvironmentId: environmentId,
 		AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial",
 		MaxConcurrency: 100, TrustedExecution: false,
 		Settings: gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
@@ -409,7 +409,7 @@ var tenantAdminFieldPermissions = []string{"system:user.email:editable", "system
 // initTenantAccess 创建新租户的内置管理员角色并授予套餐菜单。角色名称和备注存内置数据编码（role.seed.*），
 // 接口按查看人的语言返回；租户改过之后是数据，原样显示。
 func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []menuseed.TenantMenuSeedRow, adminUserId, actorUserId int64) error {
-	roleId := utility.GenID()
+	roleId := snowflake.GenID()
 	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
 		Id: roleId, TenantId: tenantId, Name: "role.seed.tenant_admin", Code: consts.RoleCodeTenantAdmin,
 		IsBuiltin: true, DataScope: 1, FieldPermissions: gjson.New(tenantAdminFieldPermissions), Status: 1, Sort: 1,
@@ -419,7 +419,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 	}
 
 	if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
-		Id: utility.GenID(), TenantId: tenantId, UserId: adminUserId, RoleId: roleId,
+		Id: snowflake.GenID(), TenantId: tenantId, UserId: adminUserId, RoleId: roleId,
 	}).Insert(); err != nil {
 		return fmt.Errorf("绑定租户管理员角色失败: %w", err)
 	}
@@ -437,7 +437,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 			continue
 		}
 
-		newId := utility.GenID()
+		newId := snowflake.GenID()
 		newPid := int64(0)
 		treePath := "0/"
 		if row.Pid > 0 {
@@ -460,7 +460,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 
 		if !recyclecatalog.IsDeletedDataPermission(row.AuthCode) {
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-				Id: utility.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: newId,
+				Id: snowflake.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: newId,
 			}).Insert(); err != nil {
 				return fmt.Errorf("绑定租户菜单权限失败: %w", err)
 			}
@@ -617,7 +617,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 		}
 
 		_, err = dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
-			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: req.Id, Months: req.Months,
+			Id: fmt.Sprintf("%d", snowflake.GenID()), TenantId: req.Id, Months: req.Months,
 			OldExpireAt: row.ExpireAt, NewExpireAt: gtime.New(newExpireAt), OperatorId: userId, Remark: req.Remark,
 		}).Insert()
 		return err

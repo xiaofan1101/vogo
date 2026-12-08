@@ -18,15 +18,15 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func expiryNotificationFixture(t *testing.T, withAdmins bool) (context.Context, string, []int64) {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
-	users := []int64{utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()}
-	role := utility.GenID()
+	users := []int64{snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()}
+	role := snowflake.GenID()
 	t.Cleanup(func() {
 		if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 			for _, table := range []string{"admin_notice_recipient", "admin_notice", "admin_user_role", "admin_user", "admin_role"} {
@@ -55,7 +55,7 @@ func expiryNotificationFixture(t *testing.T, withAdmins bool) (context.Context, 
 				return err
 			}
 			if withAdmins && i != 2 {
-				if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: tenant, UserId: id, RoleId: role}).Insert(); err != nil {
+				if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenant, UserId: id, RoleId: role}).Insert(); err != nil {
 					return err
 				}
 			}

@@ -19,11 +19,11 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func insertFixtureExportTask(ctx context.Context, tx gdb.TX, owner int64) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	envelope := exportTaskEnvelope{ActorUserId: owner, ActorSessionVersion: 1, Filters: map[string]any{}}
 	_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user", Query: gjson.New(envelope), Status: "queued", CreatedBy: owner}).Insert()
 	return id, err
@@ -85,7 +85,7 @@ func TestExportTaskAuditViewListsEveryUsersTasksPostgres(t *testing.T) {
 
 func TestExportCompletionNotifiesTheSubmitterPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		task := entity.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User}
+		task := entity.SysExportTask{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User}
 		notifyExportFinished(ctx, task, exportOutcome{Succeeded: true, RowCount: 3, RetentionDays: 7})
 		notice, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: consts.DefaultTenantId, SourceKind: "task", SourceKey: exportNoticeKey(task)}).
 			Fields("id,title,content,text_params::text AS text_params").One()
@@ -107,7 +107,7 @@ func TestExportCompletionNotifiesTheSubmitterPostgres(t *testing.T) {
 
 func TestExportRetryOutcomeIsNotifiedAgainPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		task := entity.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User, StartedAt: gtime.NewFromTime(time.Now().Add(-time.Minute))}
+		task := entity.SysExportTask{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, ExportType: "user", CreatedBy: f.User, StartedAt: gtime.NewFromTime(time.Now().Add(-time.Minute))}
 		notifyExportFinished(ctx, task, exportOutcome{Reason: i18n.M("export.failed_retry_later")})
 		// 重试后同一任务再次执行，结果仍要通知提交人。
 		task.StartedAt = gtime.Now()

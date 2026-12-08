@@ -19,13 +19,13 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 登录成功记录最近登录时间，供用户列表展示；不改动账号的修改时间。
 func TestSuccessfulLoginRecordsLastLoginTimePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		name := fmt.Sprintf("login_time_%d", utility.GenID())
+		name := fmt.Sprintf("login_time_%d", snowflake.GenID())
 		password := "LoginTime-9274!"
 		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: password, RealName: "登录时间", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
 			return err
@@ -61,7 +61,7 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	username := fmt.Sprintf("rate_probe_%d", utility.GenID())
+	username := fmt.Sprintf("rate_probe_%d", snowflake.GenID())
 	t.Cleanup(func() {
 		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2", consts.DefaultTenantId, username); err != nil {
 			t.Errorf("cleanup login logs: %v", err)

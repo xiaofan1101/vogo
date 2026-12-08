@@ -34,8 +34,8 @@ import (
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/internal/utility/weburl"
-	"vogo/utility"
+	"vogo/utility/snowflake"
+	"vogo/utility/weburl"
 )
 
 const (
@@ -339,8 +339,8 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 	}
 
 	now := time.Now().UTC()
-	id := fmt.Sprintf("%d", utility.GenID())
-	orderNo := buildCommerceOrderNo(req.TenantId, now, utility.GenID()%1000000)
+	id := fmt.Sprintf("%d", snowflake.GenID())
+	orderNo := buildCommerceOrderNo(req.TenantId, now, snowflake.GenID()%1000000)
 	var amount int64
 	// 套餐行加共享锁直到订单写入提交：删除套餐先加排他锁再检查待支付订单，不会在检查之后又冒出指向它的订单。
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -481,7 +481,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 				(id, tenant_id, order_id, provider, provider_trade_no, callback_id, amount_cents, status, raw_payload, paid_at, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, 'success', $8::jsonb, $9, $9)
 			ON CONFLICT (callback_id) DO NOTHING
-		`, fmt.Sprintf("%d", utility.GenID()), order.TenantId, order.Id, strings.ToLower(provider), providerTradeNo, callbackKey, order.AmountCents,
+		`, fmt.Sprintf("%d", snowflake.GenID()), order.TenantId, order.Id, strings.ToLower(provider), providerTradeNo, callbackKey, order.AmountCents,
 			string(rawPayload), now)
 		if err != nil {
 			return err
@@ -544,7 +544,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			INSERT INTO public.tenant_renewal_record
 				(id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
 			VALUES ($1, $2, $3, NULLIF($4, '')::timestamptz, $5, $6, $7, $8)
-		`, fmt.Sprintf("%d", utility.GenID()), order.TenantId, order.Months, tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), orderPaidRenewalRemark(ctx, order.OrderNo, manual != nil), now); err != nil {
+		`, fmt.Sprintf("%d", snowflake.GenID()), order.TenantId, order.Months, tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), orderPaidRenewalRemark(ctx, order.OrderNo, manual != nil), now); err != nil {
 			return err
 		}
 		result.Status = commerceOrderStatusPaid
@@ -862,7 +862,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
-	id := fmt.Sprintf("%d", utility.GenID())
+	id := fmt.Sprintf("%d", snowflake.GenID())
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
 			Id          string `json:"id"`
@@ -1038,7 +1038,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 		return nil, err
 	}
 	if id == "" {
-		id = fmt.Sprintf("%d", utility.GenID())
+		id = fmt.Sprintf("%d", snowflake.GenID())
 	}
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {

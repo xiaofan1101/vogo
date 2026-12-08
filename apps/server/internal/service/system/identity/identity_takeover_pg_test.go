@@ -15,14 +15,14 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 把自己的企业身份绑到别人的账号上，再走企业登录就能以对方身份登录：与重置密码一样，目标权限不能超出操作人。
 func TestIdentityBindCannotTakeOverAccountsAboveTheOperatorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		sourceID, identityID := utility.GenID(), utility.GenID()
+		sourceID, identityID := snowflake.GenID(), snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "oidc", Name: "接管回归", Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -55,7 +55,7 @@ func TestIdentityBindCannotTakeOverAccountsAboveTheOperatorPostgres(t *testing.T
 func TestIdentitySourceReenableChecksExistingMappingsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		sourceID := utility.GenID()
+		sourceID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "重新启用回归", Status: consts.StatusDisabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -63,7 +63,7 @@ func TestIdentitySourceReenableChecksExistingMappingsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, ExternalGroup: "ops", RoleId: wide}).Insert(); err != nil {
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, ExternalGroup: "ops", RoleId: wide}).Insert(); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:identity-source:manage"}); err != nil {

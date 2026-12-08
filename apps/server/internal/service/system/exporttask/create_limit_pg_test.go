@@ -20,7 +20,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 导出在后台逐个生成文件，不限制排队数量会让一个用户或租户挤占所有导出：每个用户最多 3 个、每个租户最多 10 个未完成任务。
@@ -57,7 +57,7 @@ func TestExportTaskCreateLimitsUnfinishedTasksPostgres(t *testing.T) {
 		if _, err := create(); err == nil || !strings.Contains(err.Error(), tooMany) {
 			return fmt.Errorf("a fourth unfinished export of one user must be rejected, got %v", err)
 		}
-		failed := utility.GenID()
+		failed := snowflake.GenID()
 		envelope := exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version, Filters: map[string]any{}}
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: failed, TenantId: consts.DefaultTenantId, ExportType: "user",
 			Query: gjson.New(envelope), Status: "failed", CreatedBy: f.Actor}).Insert(); err != nil {
@@ -87,8 +87,8 @@ func TestExportTaskCreateLimitsUnfinishedTasksPostgres(t *testing.T) {
 			return err
 		}
 		for i := 0; i < 8; i++ {
-			if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: utility.GenID(), TenantId: consts.DefaultTenantId,
-				ExportType: "user", Status: "queued", CreatedBy: utility.GenID()}).Insert(); err != nil {
+			if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId,
+				ExportType: "user", Status: "queued", CreatedBy: snowflake.GenID()}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -108,10 +108,10 @@ func TestExportTaskCapacityIsSerializedPerTenantPostgres(t *testing.T) {
 			t.Errorf("cleanup export tasks: %v", err)
 		}
 	})
-	user := utility.GenID()
+	user := snowflake.GenID()
 	for i := 0; i < maxUnfinishedExportTasksPerUser-1; i++ {
 		if _, err := g.DB().Exec(background, `INSERT INTO shared.sys_export_task (id, tenant_id, export_type, status, created_by) VALUES ($1, $2, 'user', 'queued', $3)`,
-			utility.GenID(), tenantID, user); err != nil {
+			snowflake.GenID(), tenantID, user); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,7 +120,7 @@ func TestExportTaskCapacityIsSerializedPerTenantPostgres(t *testing.T) {
 		if err := ensureExportTaskCapacityTx(ctx, tx, tenantID, user); err != nil {
 			return err
 		}
-		_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: utility.GenID(), TenantId: tenantID, ExportType: "user", Status: "queued", CreatedBy: user}).Insert()
+		_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: snowflake.GenID(), TenantId: tenantID, ExportType: "user", Status: "queued", CreatedBy: user}).Insert()
 		return err
 	}
 

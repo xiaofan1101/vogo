@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -173,7 +173,7 @@ func paymentProviderConfigSaveValues(req *model.CommercePaymentConfigSaveInput) 
 func upsertPaymentConfigValue(ctx context.Context, providerCode, field, value string, userId int64, now time.Time) error {
 	configKey := paymentProviderConfigKey(providerCode, field)
 	name := paymentProviderConfigName(providerCode, field)
-	id := utility.GenID()
+	id := snowflake.GenID()
 	// sys_config 使用 deleted_at IS NULL 的部分唯一索引，GoFrame Save/Replace 无法表达该冲突目标，保留参数化 ON CONFLICT。
 	_, err := g.DB().Ctx(ctx).Exec(ctx, `
 		INSERT INTO sys_config

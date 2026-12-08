@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // CreateLocalEmployeeTx 在创建账号的同一事务里写入本地人员记录。
@@ -30,7 +30,7 @@ func CreateLocalEmployeeTx(ctx context.Context, tx gdb.TX, tenant string, userID
 	if err := ensureLocalEmployeeDeptTx(ctx, tx, tenant, deptID); err != nil {
 		return err
 	}
-	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: utility.GenID(), TenantId: tenant, UserId: userID, PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), CreatedBy: bizctx.UserID(ctx)}).Insert())
+	return dbmodel.RequireOne(dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: tenant, UserId: userID, PrimaryDeptId: deptID, PrimaryMode: localEmployeePrimaryMode(deptID), CreatedBy: bizctx.UserID(ctx)}).Insert())
 }
 
 // SyncLocalEmployeeDeptTx 本地账号换部门时人员主部门随之调整；目录人员的主部门来自任职关系，不受影响。

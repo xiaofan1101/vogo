@@ -8,7 +8,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // legalVersionWithin 要求版本是 [from, to] 之间的 UTC 秒级时间：版本就是保存协议时的修改时间。
@@ -24,7 +24,7 @@ func legalVersionWithin(t *testing.T, version string, from, to time.Time) {
 // 恢复默认后重新使用平台的协议。设置页按 Markdown 类型展示，并标明值的来源。
 func TestLegalDocumentsInheritPlatformAndVersionByUpdateTimePostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	platformDocs, err := Config().LegalDocumentsForTenant(platformCtx, consts.DefaultTenantId)
 	if err != nil {
 		t.Fatal(err)

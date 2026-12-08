@@ -26,7 +26,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	"vogo/internal/service/jobcenter"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -70,7 +70,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 		return nil, adminInputError("agent.ticket_validity_out_of_range")
 	}
 	tenantID := tenantIDFromContext(ctx)
-	ticketID := utility.GenID()
+	ticketID := snowflake.GenID()
 	expiresAt := time.Now().UTC().Add(time.Duration(validityMinutes) * time.Minute).Truncate(time.Second)
 	token, tokenHash, err := issueEnrollmentTicketToken(tenantID, configurationID, ticketID, expiresAt)
 	if err != nil {
@@ -334,7 +334,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 
 		now := gtime.Now()
 		if node.Id == 0 {
-			node.Id = utility.GenID()
+			node.Id = snowflake.GenID()
 			name := input.Name
 			if name == "" {
 				name = agentID
@@ -390,7 +390,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			Data(do.AgentNodeCertificate{Status: "revoked", RevokedAt: now}).Update(); revokeErr != nil {
 			return revokeErr
 		}
-		certificateID := utility.GenID()
+		certificateID := snowflake.GenID()
 		if _, insertErr := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).Data(do.AgentNodeCertificate{
 			Id: certificateID, TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
 			NodeId: node.Id, CertificateAuthorityId: authority.Id, CertificatePem: issued.CertificatePEM,

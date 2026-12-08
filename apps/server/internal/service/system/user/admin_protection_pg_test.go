@@ -20,7 +20,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func expectNoPermission(err error, action string) error {
@@ -42,7 +42,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 			return err
 		}
 		target := ids[0]
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: target, RoleId: adminRole}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: target, RoleId: adminRole}).Insert(); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{
@@ -130,7 +130,7 @@ func TestOnlineKickFollowsDataScopeAndRequiresAnExistingUserPostgres(t *testing.
 		if err := systemsession.Online().Kick(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无数据权限") {
 			return fmt.Errorf("kicking a user outside the data scope must be rejected, got %v", err)
 		}
-		if err := systemsession.Online().Kick(ctx, utility.GenID()); err == nil || !strings.Contains(err.Error(), "用户不存在") {
+		if err := systemsession.Online().Kick(ctx, snowflake.GenID()); err == nil || !strings.Contains(err.Error(), "用户不存在") {
 			return fmt.Errorf("kicking a missing user must be rejected, got %v", err)
 		}
 		return nil
@@ -147,11 +147,11 @@ func TestIdentityMappingRolesFollowTheGrantCeilingPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:identity-source:mapping"}); err != nil {
 			return err
 		}
-		sourceID := utility.GenID()
+		sourceID := snowflake.GenID()
 		if err := systemidentity.EnsureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}, false); err == nil || !strings.Contains(err.Error(), "全部数据") {
 			return fmt.Errorf("mapping a role beyond the operator's scope must be rejected, got %v", err)
 		}
-		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "ops", RoleId: wide}).Insert(); err != nil {
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "ops", RoleId: wide}).Insert(); err != nil {
 			return err
 		}
 		if err := systemidentity.EnsureIdentityMappingRolesGrantableTx(ctx, tx, consts.DefaultTenantId, sourceID, []model.IdentityMapping{{ExternalGroup: "ops", RoleId: wide}}, false); err != nil {

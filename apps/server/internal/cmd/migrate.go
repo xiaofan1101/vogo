@@ -13,7 +13,6 @@ import (
 	"vogo/internal/dbmigrate"
 	"vogo/internal/env/runmode"
 	sqlfiles "vogo/manifest/sql"
-	"vogo/utility"
 )
 
 // migrateDatabaseGroup 是 migrate 使用的超级用户连接组；Server 运行时不用它。
@@ -102,7 +101,7 @@ func initialRolePasswords(mode string) ([]dbmigrate.RolePassword, error) {
 		}
 		roles = append(roles, dbmigrate.RolePassword{Role: item.role, Password: nodes[0].Pass})
 	}
-	if err := utility.ValidateConfiguredDatabasePasswords(mode); err != nil {
+	if err := validateConfiguredDatabasePasswords(mode); err != nil {
 		return nil, err
 	}
 	return roles, nil

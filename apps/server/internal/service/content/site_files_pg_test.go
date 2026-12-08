@@ -20,7 +20,7 @@ import (
 	contentschema "vogo/internal/service/content/schema"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // sitemapContent 是测试写入的一篇文章或文档；CategoryId 为文档所在分类。
@@ -58,7 +58,7 @@ func newSitemapTenant(t *testing.T) (string, string) {
 
 func insertSitemapCategory(t *testing.T, tenantID string, status int) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 			Id: id, TenantId: tenantID, Name: "文档分类", Slug: fmt.Sprintf("sitemap-category-%d", id),
@@ -77,7 +77,7 @@ func insertSitemapContents(t *testing.T, tenantID string, items ...sitemapConten
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, item := range items {
 			data := do.CmsArticle{
-				Id: utility.GenID(), TenantId: tenantID, CategoryId: item.CategoryId, Title: item.Slug, Slug: item.Slug,
+				Id: snowflake.GenID(), TenantId: tenantID, CategoryId: item.CategoryId, Title: item.Slug, Slug: item.Slug,
 				Content: "正文", Type: item.Type, Status: item.Status, UpdatedAt: gtime.New(item.UpdatedAt),
 			}
 			if item.Deleted {

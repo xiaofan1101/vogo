@@ -16,13 +16,13 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 后台修改密码按历史密码检查个数（这里设为 4，含当前密码）拒绝最近用过的密码；每次改密记下设置时间，历史只留 3 个旧密码。
 func TestAdminChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", snowflake.GenID()%250)})
 		if err := systemconfig.Config().UpsertForTenantTx(ctx, tx, systemconfig.UpsertRuntimeValueInput{TenantId: consts.DefaultTenantId, Key: systemconfig.PasswordHistoryCountKey, Value: "4", Name: "历史密码检查个数", Group: "security", Type: "number"}); err != nil {
 			return err
 		}

@@ -20,13 +20,13 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "ldap", Name: "主目录", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "主目录", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -67,7 +67,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = persistDirectoryEmployeeTx(ctx, tx, source, &broken, snap.Users[0], org); err == nil {
 			return fmt.Errorf("directory identity without employee was silently backfilled")
 		}
-		secondary := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "moka", Name: "辅助", Status: 1, Version: 1}
+		secondary := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "moka", Name: "辅助", Status: 1, Version: 1}
 		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: secondary.Id, TenantId: tenant, Kind: secondary.Kind, Name: secondary.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err != nil || versionAfter <= versionBefore {
 			return fmt.Errorf("authorization department change did not invalidate sessions")
 		}
-		third := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "ldap", Name: "其他目录", Status: 1, Version: 1, StaleSeconds: 600}
+		third := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "其他目录", Status: 1, Version: 1, StaleSeconds: 600}
 		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: third.Id, TenantId: tenant, Kind: third.Kind, Name: third.Name, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -195,7 +195,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 		if err = dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: third.Id}).Scan(&thirdIdentity); err != nil {
 			return err
 		}
-		otherUser := utility.GenID()
+		otherUser := snowflake.GenID()
 		// 本地账号只能归属本地部门，绑定目录人员前先不分配部门。
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherUser, TenantId: tenant, Username: fmt.Sprintf("other_account_%d", otherUser), Password: "unusable-test-hash", Status: 1}).Insert()); err != nil {
 			return err

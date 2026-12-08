@@ -37,7 +37,7 @@ import (
 	systemstorage "vogo/internal/service/system/storage"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type sTenantBackup struct{ start sync.Once }
@@ -327,7 +327,7 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 		return tenantBackupExportJob{}, err
 	}
 	now := time.Now().UTC()
-	backupId := fmt.Sprintf("%d", utility.GenID())
+	backupId := fmt.Sprintf("%d", snowflake.GenID())
 	root := datadir.Path(datadir.Backups)
 	path, err := tenantBackupPath(root, options.tenantId, backupId, now)
 	if err != nil {
@@ -623,7 +623,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	publicTables := snapshot.PublicTables
 	tenantTables := snapshot.TenantTables
 	if sourceTenantId != targetTenantId {
-		rewriter := newTenantRestoreRewriter(sourceTenantId, targetTenantId, utility.GenID)
+		rewriter := newTenantRestoreRewriter(sourceTenantId, targetTenantId, snowflake.GenID)
 		publicTables, err = rewriter.rewriteTableSet(ctx, snapshot.PublicTables, tenantBackupPublicArrayTables)
 		if err != nil {
 			return err

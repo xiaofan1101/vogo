@@ -24,8 +24,8 @@ import (
 	"vogo/internal/service/system/menuseed"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sTenantPackage struct{}
@@ -172,7 +172,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 	}
 
 	// 创建
-	id := fmt.Sprintf("%d", utility.GenID())
+	id := fmt.Sprintf("%d", snowflake.GenID())
 	_, err := dbmodel.Public(ctx, dao.TenantPackage).Data(do.TenantPackage{
 		Id:                id,
 		Name:              req.Name,
@@ -429,7 +429,7 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 			treePath = fmt.Sprintf("%s%d/", treePathMap[row.Pid], parentId)
 		}
 
-		newId := utility.GenID()
+		newId := snowflake.GenID()
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
 			Id: newId, TenantId: tenantId, Pid: newPid, Level: row.Level, TreePath: treePath,
 			Name: row.Name, Title: row.Title, Path: row.Path, Component: row.Component, Icon: row.Icon,
@@ -443,7 +443,7 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 				continue
 			}
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-				Id: utility.GenID(), TenantId: tenantId, RoleId: role.Id, MenuId: newId,
+				Id: snowflake.GenID(), TenantId: tenantId, RoleId: role.Id, MenuId: newId,
 			}).InsertIgnore(); err != nil {
 				return err
 			}

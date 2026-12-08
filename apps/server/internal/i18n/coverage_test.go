@@ -86,7 +86,7 @@ type sourceScan struct {
 func scanSource(t *testing.T) *sourceScan {
 	t.Helper()
 	scan := &sourceScan{fset: token.NewFileSet(), packages: map[string]*sourcePackage{}}
-	for _, top := range []string{"api", "internal"} {
+	for _, top := range []string{"api", "internal", "utility"} {
 		err := filepath.WalkDir(filepath.Join(serverRoot, top), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err

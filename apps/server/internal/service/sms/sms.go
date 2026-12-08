@@ -32,10 +32,10 @@ import (
 	"vogo/internal/service/audituser"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	phonevalidation "vogo/internal/validation/phone"
-	"vogo/internal/viewtime"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	phonevalidation "vogo/utility/phone"
+	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 const (
@@ -152,7 +152,7 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	templateID := input.Id
 	if templateID == 0 {
-		templateID = utility.GenID()
+		templateID = snowflake.GenID()
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		data := do.SmsTemplate{Code: input.Code, Name: input.Name, Content: input.Content,
@@ -364,7 +364,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		return nil, smsInputError("sms.phone_required")
 	}
 	tenantID := bizctx.TenantIDOrDefault(ctx)
-	prepared := SmsPreparedSend{LogID: utility.GenID(), RequestID: requestID, Variables: copyStringMap(input.Variables)}
+	prepared := SmsPreparedSend{LogID: snowflake.GenID(), RequestID: requestID, Variables: copyStringMap(input.Variables)}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		phoneHash, err := HashSMSPhone(ctx, phone)
 		if err != nil {

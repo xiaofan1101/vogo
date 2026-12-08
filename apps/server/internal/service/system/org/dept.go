@@ -20,9 +20,9 @@ import (
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/internal/utility/tree"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
+	"vogo/utility/tree"
 )
 
 type sDept struct{}
@@ -296,7 +296,7 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		}
 
 		// 创建
-		id := utility.GenID()
+		id := snowflake.GenID()
 		_, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{
 			Id:           id,
 			TenantId:     tenantId,
@@ -397,7 +397,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 					return inputerror.Invalid("dept.has_source_links")
 				}
 			}
-			batchID := utility.GenID()
+			batchID := snowflake.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantID, "admin_dept", id, actor, batchID); err != nil {
 				return err
 			}

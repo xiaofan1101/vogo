@@ -23,13 +23,13 @@ import (
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertLocalStorageConfig 登记一个本地目录存储配置，测试结束后删除。
 func insertLocalStorageConfig(t *testing.T, root string) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO public.sys_storage_config (id, name, driver, local_path, status) VALUES ($1, $2, 'local', $3, 1)`,
 		id, fmt.Sprintf("迁移测试 %d", id), root); err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func insertLocalStorageConfig(t *testing.T, root string) int64 {
 // insertCommittedAttachment 在租户下登记一个本地附件；content 为空时不写文件，用来模拟丢失的对象。
 func insertCommittedAttachment(t *testing.T, tenant string, configID int64, root, name, content string, size int64) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	path := filepath.Join(root, tenant, fmt.Sprintf("%d-%s", id, name))
 	if content != "" {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -65,7 +65,7 @@ func insertCommittedAttachment(t *testing.T, tenant string, configID int64, root
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_attachment_delete_queue (id, tenant_id, attachment_id, driver, path, url, status)
-		VALUES ($1, $2, $3, 'local', $4, $5, 'done')`, utility.GenID(), tenant, id, path, locator); err != nil {
+		VALUES ($1, $2, $3, 'local', $4, $5, 'done')`, snowflake.GenID(), tenant, id, path, locator); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -200,7 +200,7 @@ func TestStorageMigrationSkipsFilesOwnedByTheDeleteQueuePostgres(t *testing.T) {
 	insertCommittedAttachment(t, tenant, source, sourceRoot, "keep.txt", "keep", 4)
 	busy := insertCommittedAttachment(t, tenant, source, sourceRoot, "busy.txt", "busy", 4)
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment_delete_queue (id, tenant_id, attachment_id, driver, path, url, status)
-		VALUES ($1, $2, $3, 'local', 'p', 'u', 'failed')`, utility.GenID(), tenant, busy); err != nil {
+		VALUES ($1, $2, $3, 'local', 'p', 'u', 'failed')`, snowflake.GenID(), tenant, busy); err != nil {
 		t.Fatal(err)
 	}
 	id, err := StorageConfig().StartMigration(platformContext(), source, target)

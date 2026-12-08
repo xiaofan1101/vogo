@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tenantBackupExportJob) {
@@ -39,7 +39,7 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
 	// 平台租户不能导出备份，用一个带账号的普通租户。
 	tenant := pgtest.NewTenant(t)
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_user (id,tenant_id,username,status,local_login_enabled) VALUES ($1,$2,'backup_admin',1,FALSE)`, utility.GenID(), tenant); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_user (id,tenant_id,username,status,local_login_enabled) VALUES ($1,$2,'backup_admin',1,FALSE)`, snowflake.GenID(), tenant); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

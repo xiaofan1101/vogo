@@ -9,7 +9,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func publishFixtureNamespace(fx configSecretScopeFixture, releaseType string) (int64, error) {
@@ -35,7 +35,7 @@ func editFixtureTimeout(fx configSecretScopeFixture, value string) error {
 func TestReleaseRetentionIsEnforcedWhenAReleaseIsWrittenPostgres(t *testing.T) {
 	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
 		for version := 1; version <= ReleaseRetainedPerNamespace; version++ {
-			if _, err := dao.ConfigRelease.Ctx(fx.keeper).TX(fx.tx).Data(do.ConfigRelease{Id: utility.GenID(), TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace,
+			if _, err := dao.ConfigRelease.Ctx(fx.keeper).TX(fx.tx).Data(do.ConfigRelease{Id: snowflake.GenID(), TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace,
 				ReleaseKey: fmt.Sprintf("growth-%d-%d", fx.sourceNamespace, version), Version: version, Title: "old", Checksum: fmt.Sprintf("old-%d", version),
 				Status: "published", Snapshot: gjson.New(map[string]any{})}).Insert(); err != nil {
 				return err

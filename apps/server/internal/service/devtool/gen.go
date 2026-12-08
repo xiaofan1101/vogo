@@ -26,8 +26,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sGen struct{}
@@ -279,7 +279,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		return &model.GenCodesEditOutput{Id: in.Id}, nil
 	}
 
-	id := utility.GenID()
+	id := snowflake.GenID()
 	_, err = dao.GenCodes.Ctx(ctx).Data(do.GenCodes{
 		Id:            id,
 		TenantId:      tenantId,
@@ -761,7 +761,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
 	}
 	if menuId == 0 {
-		menuId = utility.GenID()
+		menuId = snowflake.GenID()
 		menuData.Id = menuId
 		menuData.TenantId = tenantId
 		menuData.CreatedBy = userId
@@ -787,7 +787,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 			Title: permission.Title, Type: generatedMenuTypeButton, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
 		}
 		if buttonId == 0 {
-			buttonId = utility.GenID()
+			buttonId = snowflake.GenID()
 			buttonData.Id = buttonId
 			buttonData.TenantId = tenantId
 			buttonData.CreatedBy = userId
@@ -816,7 +816,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	for _, roleValue := range roleValues {
 		for _, id := range menuIds {
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-				Id: utility.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
+				Id: snowflake.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
 			}).InsertIgnore(); err != nil {
 				return 0, err
 			}

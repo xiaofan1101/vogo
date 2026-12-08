@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 只能查看本人数据的管理员，删除、清空操作日志和登录日志时也只能作用于自己数据范围内的记录。
@@ -29,7 +29,7 @@ func TestLogDeleteAndCleanFollowDataScopePostgres(t *testing.T) {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor, Username: actorName.String()})
-		own, other, otherKept := utility.GenID(), utility.GenID(), utility.GenID()
+		own, other, otherKept := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, row := range []do.SysLog{
 			{Id: own, TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: actorName.String(), Title: "own", Method: "POST", Url: "/x", Status: 1},
 			{Id: other, TenantId: consts.DefaultTenantId, UserId: f.User, Username: f.Username, Title: "other", Method: "POST", Url: "/x", Status: 1},
@@ -39,7 +39,7 @@ func TestLogDeleteAndCleanFollowDataScopePostgres(t *testing.T) {
 				return err
 			}
 		}
-		ownLogin, otherLogin := utility.GenID(), utility.GenID()
+		ownLogin, otherLogin := snowflake.GenID(), snowflake.GenID()
 		for _, row := range []do.SysLoginLog{
 			{Id: ownLogin, TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: actorName.String(), Status: 1},
 			{Id: otherLogin, TenantId: consts.DefaultTenantId, UserId: f.User, Username: f.Username, Status: 1},
@@ -88,9 +88,9 @@ func TestSelfScopedLoginLogsFollowTheAccountNotTheUsernamePostgres(t *testing.T)
 		if err != nil {
 			return err
 		}
-		reused := fmt.Sprintf("reused_name_%d", utility.GenID())
-		own := utility.GenID()
-		others := []int64{utility.GenID(), utility.GenID()}
+		reused := fmt.Sprintf("reused_name_%d", snowflake.GenID())
+		own := snowflake.GenID()
+		others := []int64{snowflake.GenID(), snowflake.GenID()}
 		for _, row := range []do.SysLoginLog{
 			{Id: own, TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: actorName.String(), Status: 1},
 			{Id: others[0], TenantId: consts.DefaultTenantId, UserId: f.User, Username: reused, Status: 1},

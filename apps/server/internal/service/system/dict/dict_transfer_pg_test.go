@@ -15,13 +15,13 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 导出的字典文件可以原样导入：按编码新建或更新字典，按值新建或更新字典项，不删除文件里没有的项。
 func TestDictionariesExportAndImportPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		code := fmt.Sprintf("transfer_%d", utility.GenID())
+		code := fmt.Sprintf("transfer_%d", snowflake.GenID())
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "导出", Type: code, Status: 1}); err != nil {
 			return err
 		}
@@ -101,7 +101,7 @@ func TestDictionaryImportInvalidatesCacheOnceAfterCommit(t *testing.T) {
 // 要更新已有的行还需要对应的编辑权限，缺少时整个文件都不写入。
 func TestDictionaryImportNeedsEditPermissionToUpdateExistingRowsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		code := fmt.Sprintf("import_perm_%d", utility.GenID())
+		code := fmt.Sprintf("import_perm_%d", snowflake.GenID())
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "原名称", Type: code, Status: 1}); err != nil {
 			return err
 		}

@@ -18,7 +18,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func memberOperationAction(action string) bool {
@@ -36,7 +36,7 @@ func memberIssueOperationTx(ctx context.Context, tx gdb.TX, auth model.MemberPor
 	if err != nil {
 		return "", err
 	}
-	err = dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Data(do.TenantMemberOperationGrant{Id: utility.GenID(), TenantId: auth.TenantId, MemberId: auth.MemberId, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId), ProofHash: memberoauth.Hash(proof), Action: action, SourceKind: source, SourceId: sourceID, TargetHash: target, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
+	err = dbmodel.RequireOne(dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx).Data(do.TenantMemberOperationGrant{Id: snowflake.GenID(), TenantId: auth.TenantId, MemberId: auth.MemberId, SessionVersion: auth.SessionVersion, SessionHash: memberoauth.Hash(auth.SessionId), ProofHash: memberoauth.Hash(proof), Action: action, SourceKind: source, SourceId: sourceID, TargetHash: target, ExpiresAt: memberSafeExpiry(time.Now(), 300)}).Insert())
 	return proof, err
 }
 
@@ -299,7 +299,7 @@ func memberRevokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, ident
 			}
 		}
 		if token != "" {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			cipher, err := memberSeal(ctx, tenant, id, "revoke", memberRevokePayload{Config: revokeConfig, Token: token})
 			if err != nil {
 				return err

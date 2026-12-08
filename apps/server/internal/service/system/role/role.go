@@ -28,8 +28,8 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sRole struct{}
@@ -404,7 +404,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 		} else {
-			roleId = utility.GenID()
+			roleId = snowflake.GenID()
 			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
 				Id:               roleId,
 				TenantId:         tenantId,
@@ -432,7 +432,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			}
 			for _, menuId := range batchids.UniqueInt64s(req.MenuIds) {
 				if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-					Id:       utility.GenID(),
+					Id:       snowflake.GenID(),
 					TenantId: tenantId,
 					RoleId:   roleId,
 					MenuId:   menuId,
@@ -505,7 +505,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 			return err
 		}
 		for _, id := range ids {
-			batchID := utility.GenID()
+			batchID := snowflake.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_role", id, userId, batchID); err != nil {
 				return err
 			}

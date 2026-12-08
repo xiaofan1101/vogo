@@ -23,17 +23,17 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // resetTargetTenant 在测试事务里建一个租户和若干后台用户；withAdmin 为 true 时给第一个用户绑定内置租户管理员角色。
 // 返回租户 ID 和用户 ID（第一个是管理员候选，第二个是普通用户）。
 func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, []int64, error) {
-	tenantID := fmt.Sprintf("pwreset_%d", utility.GenID()%1_000_000_000)
+	tenantID := fmt.Sprintf("pwreset_%d", snowflake.GenID()%1_000_000_000)
 	if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, tenantID, "重置管理员密码回归"); err != nil {
 		return "", nil, err
 	}
-	users := []int64{utility.GenID(), utility.GenID()}
+	users := []int64{snowflake.GenID(), snowflake.GenID()}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for i, id := range users {
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: tenantID, Username: fmt.Sprintf("u%d_%d", i, id), Password: "unusable-test-hash",
@@ -44,11 +44,11 @@ func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, 
 		if !withAdmin {
 			return nil
 		}
-		roleID := utility.GenID()
+		roleID := snowflake.GenID()
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: tenantID, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: 1, Status: 1, IsBuiltin: true}).Insert(); err != nil {
 			return err
 		}
-		_, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: tenantID, UserId: users[0], RoleId: roleID}).Insert()
+		_, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenantID, UserId: users[0], RoleId: roleID}).Insert()
 		return err
 	})
 	return tenantID, users, err

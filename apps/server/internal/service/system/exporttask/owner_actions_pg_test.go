@@ -8,13 +8,13 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertExportTask 直接写入一条导出任务，模拟某个用户创建的任务。
 func insertExportTask(t *testing.T, tenantID string, ownerID int64, status string) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(),
 		`INSERT INTO shared.sys_export_task (id, tenant_id, export_type, status, created_by) VALUES ($1, $2, 'user', $3, $4)`,
 		id, tenantID, status, ownerID); err != nil {
@@ -39,7 +39,7 @@ func taskStatus(t *testing.T, id int64) string {
 
 func TestExportTaskActionsAreOwnerScopedPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	owner, other := utility.GenID(), utility.GenID()
+	owner, other := snowflake.GenID(), snowflake.GenID()
 	ownerCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: owner})
 	otherCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: other})
 

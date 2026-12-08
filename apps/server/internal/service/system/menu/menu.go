@@ -25,10 +25,10 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/service/system/platformmenu"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/internal/utility/tree"
-	"vogo/internal/utility/weburl"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
+	"vogo/utility/tree"
+	"vogo/utility/weburl"
 )
 
 type sMenu struct{}
@@ -500,7 +500,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 			return nil
 		}
 
-		id := utility.GenID()
+		id := snowflake.GenID()
 		_, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
 			Id:         id,
 			TenantId:   tenantId,
@@ -582,7 +582,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return inputerror.New(consts.CodeParamInvalid, "menu.delete_children_first")
 		}
 
-		batchID := utility.GenID()
+		batchID := snowflake.GenID()
 		for _, id := range menuIds {
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_menu", id, userId, batchID); err != nil {
 				return err

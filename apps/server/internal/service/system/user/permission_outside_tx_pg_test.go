@@ -12,7 +12,7 @@ import (
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 自己开事务的接口（transaction:"service"）在进入事务前读取操作人权限，此时没有请求事务。
@@ -33,7 +33,7 @@ func TestCurrentPermissionsAreReadOutsideATransactionPostgres(t *testing.T) {
 func TestUserEditWorksWithoutARequestTransactionPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
-	username := fmt.Sprintf("no_tx_%d", utility.GenID())
+	username := fmt.Sprintf("no_tx_%d", snowflake.GenID())
 	t.Cleanup(func() {
 		ctx := context.Background()
 		id, _ := g.DB().GetValue(ctx, "SELECT id FROM shared.admin_user WHERE tenant_id='default' AND username=$1", username)

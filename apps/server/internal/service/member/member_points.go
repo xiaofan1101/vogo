@@ -18,7 +18,7 @@ import (
 	membermenu "vogo/internal/service/member/menuaccess"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var memberPointsRequestID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
@@ -81,7 +81,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 		if affected != 1 {
 			return membermenu.MemberOperationInputError("member.points_changed")
 		}
-		output = model.MemberPointsAdjustOutput{LogID: utility.GenID(), Balance: balance + req.Points}
+		output = model.MemberPointsAdjustOutput{LogID: snowflake.GenID(), Balance: balance + req.Points}
 		_, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{
 			Id: output.LogID, TenantId: tenantID, MemberId: req.MemberId, ChangeType: memberPointsChangeAdjust, Points: req.Points, Balance: output.Balance, Reason: req.Reason, CreatedBy: actor, RequestId: req.RequestID,
 		}).Insert()

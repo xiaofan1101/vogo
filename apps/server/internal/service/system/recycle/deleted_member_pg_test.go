@@ -17,19 +17,19 @@ import (
 	memberservice "vogo/internal/service/member"
 	core "vogo/internal/service/system/recycle"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		groupID, menuID := utility.GenID(), utility.GenID()
+		groupID, menuID := snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Data(do.TenantMemberGroup{Id: groupID, TenantId: consts.DefaultTenantId, Name: "权限回归分组", Code: fmt.Sprintf("deleted_group_%d", groupID), Status: 1}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.TenantMemberMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberMenu{Id: menuID, TenantId: consts.DefaultTenantId, Name: "分组限定菜单", Path: "/fixture", MenuType: "menu", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, GroupId: groupID, MenuId: menuID}).Insert(); err != nil {
+		if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, GroupId: groupID, MenuId: menuID}).Insert(); err != nil {
 			return err
 		}
 		if err := memberservice.Member().GroupDelete(ctx, []int64{groupID}); err == nil || !strings.Contains(err.Error(), "菜单") {
@@ -75,12 +75,12 @@ func TestDeletedMemberGroupCannotMakeRestrictedMenuPublicPostgres(t *testing.T) 
 
 // insertDeletedMember 直接写入一个已删除的会员（删除人为空，表示本人注销），带一个在用的登录手机号。
 func insertDeletedMember(ctx context.Context, tx gdb.TX, anonymized bool) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO tenant_member(id, tenant_id, user_id, username, status, local_login_enabled, deleted_at, anonymized_at)
 		VALUES($1, $2, $3, $4, 1, false, now(), CASE WHEN $5 THEN now() END)`, id, consts.DefaultTenantId, fmt.Sprintf("r%09d", id%1_000_000_000), fmt.Sprintf("recycle_member_%d", id), anonymized); err != nil {
 		return 0, err
 	}
-	phoneID := utility.GenID()
+	phoneID := snowflake.GenID()
 	_, err := dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: phoneID, TenantId: consts.DefaultTenantId, MemberId: id, PhoneCipher: "",
 		PhoneHash: fmt.Sprintf("recycle-phone-%d", phoneID), HashKeyVersion: "test", PhoneMasked: "+86***0000", Status: "active", VerifiedAt: gtime.Now()}).Insert()
 	return id, err

@@ -16,7 +16,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func configureDB(t *testing.T) {
@@ -53,7 +53,7 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 	previousVerify := VerifyOperator
 	VerifyOperator = func(context.Context, string, string) error { return nil }
 	envelope.SetLoader(loadSettings)
-	marker := fmt.Sprintf("encryption.test.%d", utility.GenID())
+	marker := fmt.Sprintf("encryption.test.%d", snowflake.GenID())
 	envelope.RegisterField(envelope.Field{Table: "shared.sys_config", Column: "value", JSON: true, Platform: true})
 	t.Cleanup(func() {
 		VerifyOperator = previousVerify
@@ -82,7 +82,7 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 	}
 	// 已删除、还能从回收站恢复的租户：它的密文也要被重新加密。
 	deletedTenant := pgtest.NewTenant(t)
-	targetID := utility.GenID()
+	targetID := snowflake.GenID()
 	deletedSecret, err := envelope.EncryptText(ctx, deletedTenant, targetID, "log_forward_target", "tenant-secret")
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type)
-		VALUES ($1, 'default', 'test', 'test', $2, $3, 'string')`, utility.GenID(), marker, sealed); err != nil {
+		VALUES ($1, 'default', 'test', 'test', $2, $3, 'string')`, snowflake.GenID(), marker, sealed); err != nil {
 		t.Fatal(err)
 	}
 	signingBefore, err := envelope.MAC(ctx, "test", "a")

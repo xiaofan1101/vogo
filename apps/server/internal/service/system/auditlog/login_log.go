@@ -21,8 +21,8 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sLoginLog struct{}
@@ -84,7 +84,7 @@ func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId string, us
 			return err
 		}
 	}
-	logID := utility.GenID()
+	logID := snowflake.GenID()
 	if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{
 		Id:         logID,
 		TenantId:   tenantId,

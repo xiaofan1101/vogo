@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type monitorAlertTenant struct {
@@ -30,7 +30,7 @@ func newMonitorAlertTenant(t *testing.T) monitorAlertTenant {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
-	user := utility.GenID()
+	user := snowflake.GenID()
 	email := fmt.Sprintf("monitor-alert-%d@example.com", user)
 	ctx := context.Background()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_user (id,tenant_id,username,email,status,local_login_enabled) VALUES($1,$2,$3,$4,1,FALSE)`,
@@ -54,7 +54,7 @@ func useUpTenantAlertEmailBudget(t *testing.T, tenant string, count int) {
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.job_alert_event
 		(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,scheduled_at,sent_at)
 		SELECT $1::bigint+g,$2,1,1,1,'failed','email','sent-placeholder','monitor-budget:'||($1::bigint+g),'sent','{}'::jsonb,NOW(),NOW()
-		FROM generate_series(1,$3::int) g`, utility.GenID()+1<<40, tenant, count); err != nil {
+		FROM generate_series(1,$3::int) g`, snowflake.GenID()+1<<40, tenant, count); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -68,7 +68,7 @@ func monitorAlertRuleInput(name string, channel string, receivers ...string) *mo
 func insertQueuedMonitorEmail(t *testing.T, tenant, receiver string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	incident, delivery := utility.GenID(), utility.GenID()
+	incident, delivery := snowflake.GenID(), snowflake.GenID()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)
 		VALUES($1,$2,1,'cron.failed_count','firing',5,1,$3,$4,NOW(),NOW())`, incident, tenant, fmt.Sprint(incident), "失败任务数 5 > 1"); err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestMonitorAlertRulesAreCappedPostgres(t *testing.T) {
 		t.Fatal("a rule without a cooldown must be rejected")
 	}
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
-		SELECT $1::bigint+g,$2,'既有规则'||g,'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2,0 FROM generate_series(1,100) g`, utility.GenID()+1<<40, tenant.id); err != nil {
+		SELECT $1::bigint+g,$2,'既有规则'||g,'cron.failed_count','>',1000,60,1,300,'[]'::jsonb,2,0 FROM generate_series(1,100) g`, snowflake.GenID()+1<<40, tenant.id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Monitor().AlertRuleSave(tenant.ctx, monitorAlertRuleInput("第 101 条", "inbox", fmt.Sprint(tenant.user))); err == nil || !strings.Contains(err.Error(), "上限") {
@@ -180,7 +180,7 @@ func TestMonitorAlertRuleWithNegativeIdIsCreatedWithAServerIdPostgres(t *testing
 func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	ctx := context.Background()
-	rule := utility.GenID()
+	rule := snowflake.GenID()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
 		VALUES($1,$2,'停用租户规则','cron.failed_count','>=',0,60,1,300,'[]'::jsonb,1,0)`, rule, tenant.id); err != nil {
 		t.Fatal(err)
@@ -207,13 +207,13 @@ func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
 func TestAlertIncidentDetailLimitsDeliveriesPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	ctx := context.Background()
-	incident := utility.GenID()
+	incident := snowflake.GenID()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)
 		VALUES($1,$2,1,'cron.failed_count','firing',5,1,'detail-limit','x',NOW(),NOW())`, incident, tenant.id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,created_at)
-		SELECT $1::bigint+g,$2,$3,'inbox','sent',NOW()-g*INTERVAL '1 second' FROM generate_series(1,150) g`, utility.GenID()+1<<40, tenant.id, incident); err != nil {
+		SELECT $1::bigint+g,$2,$3,'inbox','sent',NOW()-g*INTERVAL '1 second' FROM generate_series(1,150) g`, snowflake.GenID()+1<<40, tenant.id, incident); err != nil {
 		t.Fatal(err)
 	}
 	item, err := Monitor().AlertIncidentDetail(tenant.ctx, incident)
@@ -234,7 +234,7 @@ func TestRemovingAlertRuleCancelsQueuedDeliveriesPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		incident, delivery := utility.GenID(), utility.GenID()
+		incident, delivery := snowflake.GenID(), snowflake.GenID()
 		if _, err = g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_incident (id,tenant_id,rule_id,metric,status,current_value,threshold_value,dedupe_key,summary,started_at,last_seen_at)
 			VALUES($1,$2,$3,'cron.failed_count','firing',5,1,$4,'x',NOW(),NOW())`, incident, tenant.id, id, remove); err != nil {
 			t.Fatal(err)
@@ -267,7 +267,7 @@ func TestRemovingAlertRuleCancelsQueuedDeliveriesPostgres(t *testing.T) {
 func TestMonitorAlertDispatchReleasesDeliveriesAfterTheTenantBudgetPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	ctx := context.Background()
-	ids := []int64{utility.GenID(), utility.GenID(), utility.GenID()}
+	ids := []int64{snowflake.GenID(), snowflake.GenID(), snowflake.GenID()}
 	for index, id := range ids {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at)
 			VALUES($1,$2,1,'inbox','queued',NOW()-$3::int*INTERVAL '1 second')`, id, tenant.id, len(ids)-index); err != nil {
@@ -300,7 +300,7 @@ func TestMonitorAlertDispatchReleasesDeliveriesAfterTheTenantBudgetPostgres(t *t
 func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
 	ctx := context.Background()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at,updated_at)
 		VALUES($1,$2,0,'email','sending',NOW()-INTERVAL '1 hour',NOW()-INTERVAL '1 hour')`, id, tenant.id); err != nil {
 		t.Fatal(err)

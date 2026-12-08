@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) (*agentmodel.NodeListOutput, error) {

@@ -9,7 +9,7 @@ cat > "$fixture/bin/go" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$1" == list ]]; then
-  printf '%s\n' vogo/internal/dbmodel vogo/internal/integration vogo/internal/service/flowcenter vogo/utility
+  printf '%s\n' vogo/internal/dbmodel vogo/internal/integration vogo/internal/service/flowcenter vogo/internal/cmd
   exit 0
 fi
 printf '%s | db=%s reset=%s security=%s\n' "$*" "${VOGO_RUN_DB_TESTS:-}" "${VOGO_PG_INTEGRATION_RESET:-}" "${VOGO_PG_SECURITY_ASSERT_INITIALIZED:-}" >> "$CI_PG_CALLS"
@@ -27,7 +27,7 @@ from pathlib import Path
 calls = Path(os.environ['CI_PG_CALLS']).read_text().splitlines()
 assert calls == [
     'test -p=1 ./internal/integration -count=1 | db=1 reset=1 security=0',
-    'test -p=1 vogo/internal/dbmodel vogo/internal/service/flowcenter vogo/utility -count=1 | db=1 reset=0 security=1',
+    'test -p=1 vogo/internal/dbmodel vogo/internal/service/flowcenter vogo/internal/cmd -count=1 | db=1 reset=0 security=1',
 ], calls
 PY
 : > "$CI_PG_CALLS"

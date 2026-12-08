@@ -16,7 +16,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/i18n"
 	"vogo/internal/model"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func dataExportList(t *testing.T, ctx context.Context) *model.TenantDataExportListOutput {
@@ -116,7 +116,7 @@ func TestDataExportAllowsOneUnfinishedExportPerTenantPostgres(t *testing.T) {
 }
 
 func insertSecondDataExportRecord(f *dataExportFixture, tenant string) (string, error) {
-	id := fmt.Sprint(utility.GenID())
+	id := fmt.Sprint(snowflake.GenID())
 	_, err := (&sTenantBackup{}).insertDataExportRecord(f.ctx, tenant, id, filepath.Join(f.backupRoot, tenant, id+".zip"), 0, 7)
 	return id, err
 }
@@ -180,14 +180,14 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 	f := newDataExportFixture(t)
 	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
 	secrets := []string{
-		fmt.Sprintf("$2a$10$exportPasswordHash%d", utility.GenID()),
-		fmt.Sprintf("EXPORTMFASECRET%d", utility.GenID()),
-		fmt.Sprintf("exporttokenhash%d", utility.GenID()),
+		fmt.Sprintf("$2a$10$exportPasswordHash%d", snowflake.GenID()),
+		fmt.Sprintf("EXPORTMFASECRET%d", snowflake.GenID()),
+		fmt.Sprintf("exporttokenhash%d", snowflake.GenID()),
 	}
 	f.exec(t, `INSERT INTO shared.admin_user (id,tenant_id,username,password,real_name,status,mfa_secret,mfa_enabled_at)
-		VALUES ($1,$2,$3,$4,'带密钥的账号',1,$5,NOW())`, utility.GenID(), f.tenant, fmt.Sprintf("secret_%d", utility.GenID()), secrets[0], secrets[1])
+		VALUES ($1,$2,$3,$4,'带密钥的账号',1,$5,NOW())`, snowflake.GenID(), f.tenant, fmt.Sprintf("secret_%d", snowflake.GenID()), secrets[0], secrets[1])
 	f.exec(t, `INSERT INTO shared.open_api_token (id,tenant_id,name,token_key,secret_hash,role_id) VALUES ($1,$2,'导出测试令牌',$3,$4,1)`,
-		utility.GenID(), f.tenant, fmt.Sprintf("tk%d", utility.GenID()), secrets[2])
+		snowflake.GenID(), f.tenant, fmt.Sprintf("tk%d", snowflake.GenID()), secrets[2])
 	content := []byte("attachment bytes for the data export")
 	present := f.attachment(t, "合同.txt", content, true)
 	missing := f.attachment(t, "lost-file.txt", []byte("gone"), false)

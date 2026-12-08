@@ -22,7 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type monitorHostSnapshot struct {
@@ -142,7 +142,7 @@ func (s *sMonitor) CollectHostSamples(ctx context.Context) error {
 	snapshot := collectMonitorHostSnapshot(ctx, true)
 	message, params := monitorIssues(append(append(i18n.List{}, snapshot.HostIssues...), snapshot.ProcessIssues...))
 	_, err := g.DB().Ctx(ctx).Model("public." + dao.MonitorHostSample.Table()).Data(do.MonitorHostSample{
-		Id:                   utility.GenID(),
+		Id:                   snowflake.GenID(),
 		InstanceId:           snapshot.InstanceId,
 		SampledAt:            gtime.NewFromTime(snapshot.SampledAt),
 		Available:            snapshot.Host.Available && snapshot.Process.Available,

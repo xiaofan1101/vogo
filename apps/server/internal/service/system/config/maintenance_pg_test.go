@@ -9,14 +9,14 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 租户自己的维护只影响自己；平台开启全局维护后，平台租户以外的所有租户都进入维护，且只有平台能关闭。
 func TestGlobalMaintenanceStopsEveryTenantButThePlatformPostgres(t *testing.T) {
 	ctx, tenantID := tenantConfigContext(t)
 	otherTenant := pgtest.NewTenant(t)
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{PlatformMaintenanceEnabledKey: "false"}, Reset: []string{PlatformMaintenanceMessageKey}}); err != nil {
 			t.Errorf("turn global maintenance off: %v", err)

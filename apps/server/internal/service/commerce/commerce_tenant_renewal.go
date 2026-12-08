@@ -25,7 +25,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 租户自助续费：租户在「我的套餐」查看本租户订单、申请续费、取消自己待支付的续费申请。
@@ -103,8 +103,8 @@ func (s *sCommerce) TenantRenewalCreate(ctx context.Context, months int) (*model
 	}
 	now := time.Now().UTC()
 	output := &model.TenantRenewalCreateOutput{
-		OrderId: strconv.FormatInt(utility.GenID(), 10),
-		OrderNo: buildCommerceOrderNo(tenantId, now, utility.GenID()%1000000),
+		OrderId: strconv.FormatInt(snowflake.GenID(), 10),
+		OrderNo: buildCommerceOrderNo(tenantId, now, snowflake.GenID()%1000000),
 		Months:  months,
 	}
 	var tenantName string

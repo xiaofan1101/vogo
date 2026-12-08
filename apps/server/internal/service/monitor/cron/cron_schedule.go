@@ -17,7 +17,7 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/inputerror"
 	"vogo/internal/security/safelog"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -135,7 +135,7 @@ func insertCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string, task c
 	result, err := tx.ExecContext(ctx, `INSERT INTO sys_cron_log
 		(id,tenant_id,task_id,definition_version,task_name,invoke_target,status,trigger_kind,request_id,scheduled_at,retry_of)
 		VALUES ($1,$2,$3,$4,$5,$6,3,$7,$8,$9,$10)
-		ON CONFLICT (tenant_id,request_id) DO NOTHING`, utility.GenID(), tenant, task.Id, task.DefinitionVersion, task.Name, task.InvokeTarget, kind, requestID, scheduledAt, retryOf)
+		ON CONFLICT (tenant_id,request_id) DO NOTHING`, snowflake.GenID(), tenant, task.Id, task.DefinitionVersion, task.Name, task.InvokeTarget, kind, requestID, scheduledAt, retryOf)
 	if err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func claimCronExecutionTx(ctx context.Context, tx gdb.TX, tenant string) (cronEx
 			WHERE tenant_id=$1 AND id=$2 AND status=3`, tenant, run.Id, cronRunDefinitionChangedKey))
 		return cronExecution{}, err
 	}
-	run.LeaseOwner = fmt.Sprint(utility.GenID())
+	run.LeaseOwner = fmt.Sprint(snowflake.GenID())
 	run.TimeoutAt = gtime.New(time.Now().Add(cronRunTimeout))
 	err = cronRequireOne(tx.ExecContext(ctx, `UPDATE sys_cron_log SET status=0,started_at=NOW(),lease_owner=$3,
 		lease_until=NOW()+($4*INTERVAL '1 second'),timeout_at=$5

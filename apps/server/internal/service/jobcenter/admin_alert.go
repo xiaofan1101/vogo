@@ -22,8 +22,8 @@ import (
 	"vogo/internal/service/alertmail"
 	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleListInput) (*jobmodel.AlertRuleListOutput, error) {
@@ -258,7 +258,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 		}
 	}
 	if creating {
-		input.Id = utility.GenID()
+		input.Id = snowflake.GenID()
 	}
 	encryptedReceivers := make([]string, 0, len(receivers))
 	for _, receiver := range receivers {

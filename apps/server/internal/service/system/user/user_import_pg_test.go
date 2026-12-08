@@ -13,12 +13,12 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestUserImportResolvesDepartmentRoleAndPostByNamePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		rootID, childID, postID := utility.GenID(), utility.GenID(), utility.GenID()
+		rootID, childID, postID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		rootName := fmt.Sprintf("导入总部%d", rootID)
 		for _, dept := range []do.AdminDept{
 			{Id: rootID, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: rootName, Status: 1},
@@ -71,12 +71,12 @@ func TestUserImportResolvesDepartmentRoleAndPostByNamePostgres(t *testing.T) {
 
 func TestUserImportHidesInternalErrorsAndRejectsAmbiguousDepartmentsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		rootID := utility.GenID()
+		rootID := snowflake.GenID()
 		rootName := fmt.Sprintf("导入歧义%d", rootID)
 		for _, dept := range []do.AdminDept{
 			{Id: rootID, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: rootName, Status: 1},
-			{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "重名", Status: 1},
-			{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "重名", Status: 1},
+			{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "重名", Status: 1},
+			{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Pid: rootID, Level: 2, TreePath: fmt.Sprintf("0/%d/", rootID), Name: "重名", Status: 1},
 		} {
 			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(dept).Insert(); err != nil {
 				return err
@@ -114,7 +114,7 @@ func TestUserImportHidesInternalErrorsAndRejectsAmbiguousDepartmentsPostgres(t *
 // 密码不合规的行也只提示用户名已存在，说明没有走到密码处理。
 func TestUserImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		fresh := fmt.Sprintf("import_fresh_%d", utility.GenID())
+		fresh := fmt.Sprintf("import_fresh_%d", snowflake.GenID())
 		csv := strings.Join([]string{
 			"username,password",
 			f.Username + ",weak",
@@ -158,7 +158,7 @@ func TestUserImportTreatsInvisibleDepartmentsAsMissingPostgres(t *testing.T) {
 		for _, row := range names {
 			nameOf[row["id"].Int64()] = row["name"].String()
 		}
-		missing := fmt.Sprintf("不存在的部门%d", utility.GenID())
+		missing := fmt.Sprintf("不存在的部门%d", snowflake.GenID())
 		username := fmt.Sprintf("import_scope_%d", inside)
 		csv := strings.Join([]string{
 			"username,password,real_name,dept",

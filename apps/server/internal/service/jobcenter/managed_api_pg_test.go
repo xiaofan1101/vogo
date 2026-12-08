@@ -19,14 +19,14 @@ import (
 	"vogo/internal/security/envelope"
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	actor, role, job, environment := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+	actor, role, job, environment := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	code := fmt.Sprintf("managed-job-%d", job)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
 	params, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, job, PurposeJobHandlerParams, map[string]any{"url": "https://example.invalid"})
@@ -44,10 +44,10 @@ func TestManagedAPIJobTriggerIsIdempotentAndRechecksRevocationPostgres(t *testin
 			data  any
 		}{
 			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
-			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
+			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
 			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: code, Code: code, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}},
 			{dao.AgentRuntimeEnvironment.Table(), do.AgentRuntimeEnvironment{Id: environment, TenantId: consts.DefaultTenantId, Code: code, Name: code, Status: "enabled"}},
-			{dao.AgentConfiguration.Table(), do.AgentConfiguration{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 1, Status: "enabled"}},
+			{dao.AgentConfiguration.Table(), do.AgentConfiguration{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 1, Status: "enabled"}},
 			{dao.JobDefinition.Table(), do.JobDefinition{Id: job, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environment, Code: code, Name: code, HandlerType: "http", HandlerParams: gjson.New(params), ScheduleType: "none", RouteStrategy: "inherit", BlockStrategy: "inherit", ShardCount: 1, MaxConcurrency: 1, Status: "enabled", ApiTriggerEnabled: true}},
 		} {
 			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {

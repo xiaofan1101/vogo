@@ -19,7 +19,7 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func memberSMSRulesInput(t *testing.T, minutes, attempts, interval int) model.MemberSMSConfig {
@@ -115,7 +115,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		if err := notificationservice.NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}); err != nil {
 			return err
 		}
-		templateID := utility.GenID()
+		templateID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.SmsTemplate.Ctx(ctx).TX(tx).Data(do.SmsTemplate{Id: templateID, TenantId: "default", Name: "OTP rules test", Code: fmt.Sprint(templateID), Content: "验证码 {{code}}", Status: 1}).Insert()); err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func TestMemberSMSRulesControlSendVerifyAndExpiryPostgres(t *testing.T) {
 		verifier, _ := memberoauth.Random()
 		requestID, _ := memberoauth.Random()
 		// 每次用不同的号码：同一号码每小时输错次数的计数在 Redis 里，不随测试事务回滚，反复运行会累计到上限。
-		phone := fmt.Sprintf("+86138%08d", utility.GenID()%100000000)
+		phone := fmt.Sprintf("+86138%08d", snowflake.GenID()%100000000)
 		input := model.MemberSMSSendInput{Phone: phone, Purpose: "login", RequestID: requestID, Challenge: memberoauth.Hash(verifier)}
 		result, err := MemberAuth().smsSend(ctx, input, send)
 		if err != nil {

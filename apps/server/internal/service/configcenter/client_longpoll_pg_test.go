@@ -21,7 +21,7 @@ import (
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // clientSubscriptionFixture 是一套已提交的订阅夹具：长轮询在自己的租户事务里查库，变更观察者用独立连接扫描，
@@ -59,9 +59,9 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 		}
 	})
 	fx := clientSubscriptionFixture{
-		tenantID: "cfg_poll_" + strconv.FormatInt(utility.GenID(), 10),
-		appID:    utility.GenID(), environment: utility.GenID(), cluster: utility.GenID(), namespace: utility.GenID(),
-		tokenID: utility.GenID(), latest: utility.GenID(),
+		tenantID: "cfg_poll_" + strconv.FormatInt(snowflake.GenID(), 10),
+		appID:    snowflake.GenID(), environment: snowflake.GenID(), cluster: snowflake.GenID(), namespace: snowflake.GenID(),
+		tokenID: snowflake.GenID(), latest: snowflake.GenID(),
 	}
 	fx.ctx = bizctx.WithValues(context.Background(), bizctx.Values{TenantID: fx.tenantID})
 	if _, err := g.DB().Exec(fx.ctx, `INSERT INTO public.tenant (id, name) VALUES ($1, $2)`, fx.tenantID, "config long poll regression"); err != nil {
@@ -83,7 +83,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 			t.Error(err)
 		}
 	})
-	role, registration := utility.GenID(), utility.GenID()
+	role, registration := snowflake.GenID(), snowflake.GenID()
 	key := "poll-" + strconv.FormatInt(fx.tokenID, 10)
 	rows := []clientFixtureRow{
 		{dao.ConfigApp.Table(), do.ConfigApp{Id: fx.appID, TenantId: fx.tenantID, AppId: "poll-test", Name: "poll test", Status: 1}},
@@ -234,7 +234,7 @@ func TestClientNotificationsWakeAllWaitersOnReleaseFromAnotherProcessPostgres(t 
 		t.Errorf("%d idle waiters caused %d release scans in %s, want at most %d", waiters, got, idle, limit)
 	}
 
-	next := utility.GenID()
+	next := snowflake.GenID()
 	fx.update(t, func(ctx context.Context, tx gdb.TX) error {
 		return fx.notify(tx, next)
 	})

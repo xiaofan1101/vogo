@@ -18,7 +18,7 @@ import (
 	"vogo/internal/security/captcha"
 	"vogo/internal/service/passwordreset"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const memberResetOldPassword = "Member-Old-Pass-8261!"
@@ -59,7 +59,7 @@ type memberResetFixture struct {
 
 // createMemberResetFixture 在默认租户建一个会员；phone 非空时再建一条手机号身份。返回会员 ID 和用户名。
 func createMemberResetFixture(ctx context.Context, tx gdb.TX, in memberResetFixture) (int64, string, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	userID, err := generateMemberUserID()
 	if err != nil {
 		return 0, "", err
@@ -88,18 +88,18 @@ func createMemberResetFixture(ctx context.Context, tx gdb.TX, in memberResetFixt
 	if status == "" {
 		status = "active"
 	}
-	_, err = dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: utility.GenID(), TenantId: consts.DefaultTenantId, MemberId: id,
+	_, err = dao.TenantMemberPhoneIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberPhoneIdentity{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, MemberId: id,
 		PhoneCipher: "test-cipher", PhoneHash: phoneHash, HashKeyVersion: "test", PhoneMasked: "+86***",
 		Status: status, VerifiedAt: gtime.Now()}).Insert()
 	return id, username, err
 }
 
 func memberResetPhone() string {
-	return fmt.Sprintf("+86139%08d", utility.GenID()%100_000_000)
+	return fmt.Sprintf("+86139%08d", snowflake.GenID()%100_000_000)
 }
 
 func memberResetContext(ctx context.Context) context.Context {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	return bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.19.%d.%d", id%250, (id/250)%250)})
 }
 
@@ -140,7 +140,7 @@ func TestMemberPasswordResetSendDoesNotRevealMembersPostgres(t *testing.T) {
 					receiver = tc.fixture.phone
 				}
 			} else {
-				in.Phone, in.Username = memberResetPhone(), fmt.Sprintf("missing_%d", utility.GenID())
+				in.Phone, in.Username = memberResetPhone(), fmt.Sprintf("missing_%d", snowflake.GenID())
 			}
 			before := len(*deliveries)
 			out, err := Member().SendPasswordResetCode(ctx, in)

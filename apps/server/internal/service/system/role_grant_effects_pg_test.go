@@ -19,7 +19,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type loosenFixture struct {
@@ -105,7 +105,7 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, actorRole, "system:user.phone:readonly"); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: lf.hidden}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: lf.hidden}).Insert(); err != nil {
 			return err
 		}
 		if err := systemrole.Role().SetStatus(ctx, []int64{lf.hidden}, consts.StatusDisabled); err == nil || !strings.Contains(err.Error(), "字段权限") {
@@ -126,7 +126,7 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if err := bizfixture.SetRoleFieldPermissions(ctx, tx, another, "system:user.phone:hidden"); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: lf.target, RoleId: another}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: lf.target, RoleId: another}).Insert(); err != nil {
 			return err
 		}
 		if err := systemrole.Role().SetStatus(ctx, []int64{another}, consts.StatusDisabled); err != nil {
@@ -179,7 +179,7 @@ func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
 	}
 	setup := func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (stripFixture, error) {
 		var sf stripFixture
-		own, other := utility.GenID(), utility.GenID()
+		own, other := snowflake.GenID(), snowflake.GenID()
 		for _, id := range []int64{own, other} {
 			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("剥权部门%d", id), Status: 1}).Insert(); err != nil {
 				return sf, err
@@ -256,7 +256,7 @@ func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
 // 先移出账号的高权限角色再重置密码，等于接管一个权限超出自己的账号：移出成员与编辑账号一样检查目标的权限上限。
 func TestRemovingMembersRequiresTheAccountWithinTheOperatorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		dept := utility.GenID()
+		dept := snowflake.GenID()
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: dept, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("接管部门%d", dept), Status: 1}).Insert(); err != nil {
 			return err
 		}
@@ -288,7 +288,7 @@ func TestRemovingMembersRequiresTheAccountWithinTheOperatorPostgres(t *testing.T
 // 扩大角色的数据范围会同时授给所有成员，成员不在操作人数据范围内时拒绝；重新启用角色同样如此。
 func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		own, other := utility.GenID(), utility.GenID()
+		own, other := snowflake.GenID(), snowflake.GenID()
 		for _, id := range []int64{own, other} {
 			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("授权部门%d", id), Status: 1}).Insert(); err != nil {
 				return err
@@ -346,7 +346,7 @@ func TestReenablingOwnRoleByEditUsesTheCeilingBeforeTheChangePostgres(t *testing
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role}).Data(do.AdminRole{Status: consts.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: role}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: role}).Insert(); err != nil {
 			return err
 		}
 		snapshot, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role}).Fields("name,code").One()
@@ -369,11 +369,11 @@ func TestRemovingAnIdentityMappingCannotLoosenFieldsBeyondTheOperatorPostgres(t 
 		if err != nil {
 			return err
 		}
-		sourceID := utility.GenID()
+		sourceID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: consts.DefaultTenantId, Kind: "ldap", Name: "映射收回回归", Status: consts.StatusEnabled, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
-		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "restricted", RoleId: lf.hidden}).Insert(); err != nil {
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: sourceID, ExternalGroup: "restricted", RoleId: lf.hidden}).Insert(); err != nil {
 			return err
 		}
 		if err := systemidentity.EnsureIdentityMappingRemovalWithinActorTx(ctx, tx, consts.DefaultTenantId, sourceID, nil); err == nil || !strings.Contains(err.Error(), "字段权限") {

@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/viewtime"
+	"vogo/utility/viewtime"
 )
 
 type monitorRangeSpec struct {

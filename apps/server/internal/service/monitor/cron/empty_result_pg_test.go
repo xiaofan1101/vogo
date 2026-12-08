@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestCronLogListScopesToSelectedTaskPostgres(t *testing.T) {
@@ -25,9 +25,9 @@ func TestCronLogListScopesToSelectedTaskPostgres(t *testing.T) {
 		taskName     string
 		invokeTarget string
 	}{
-		{utility.GenID(), "数据清理", "cleanup_primary"},
-		{utility.GenID(), "数据清理归档", "cleanup_archive"},
-		{utility.GenID(), "数据清理", "cleanup_secondary"},
+		{snowflake.GenID(), "数据清理", "cleanup_primary"},
+		{snowflake.GenID(), "数据清理归档", "cleanup_archive"},
+		{snowflake.GenID(), "数据清理", "cleanup_secondary"},
 	} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_cron_log
 			(id, tenant_id, task_name, invoke_target, status, started_at, task_id, definition_version, trigger_kind, request_id)

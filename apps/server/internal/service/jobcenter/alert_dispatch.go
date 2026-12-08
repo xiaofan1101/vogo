@@ -19,7 +19,7 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/alertmail"
 	notificationservice "vogo/internal/service/notification"
-	"vogo/internal/utility/tenantdispatch"
+	"vogo/utility/tenantdispatch"
 )
 
 const (

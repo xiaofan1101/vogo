@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func countJobExecutionsTx(ctx context.Context, tx gdb.TX, jobID int64) (int, error) {
@@ -35,7 +35,7 @@ func TestManualTriggerRejectsWhenTenantActiveExecutionQuotaIsFullPostgres(t *tes
 		if err != nil {
 			return err
 		}
-		if err = insertActiveExecutionsTx(ctx, tx, utility.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
+		if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
 			return err
 		}
 		if _, err = JobCenter().Trigger(ctx, jobmodel.JobTriggerInput{Id: job, OperatorId: f.Actor}); err == nil {
@@ -62,7 +62,7 @@ func TestManualTriggerRejectsWhenTenantActiveShardQuotaWouldOverflowPostgres(t *
 			return err
 		}
 		const headroom = 500
-		if err = insertActiveExecutionsTx(ctx, tx, utility.GenID(), environment, 1, maxTenantActiveShards-headroom); err != nil {
+		if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, 1, maxTenantActiveShards-headroom); err != nil {
 			return err
 		}
 		tooLarge, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http", ShardCount: headroom + 1})
@@ -111,7 +111,7 @@ func TestScheduledCatchUpSkipsWhenTenantQuotaIsFullPostgres(t *testing.T) {
 			Data(do.JobDefinition{NextTriggerAt: gtime.New(now.Add(-3 * time.Minute))}).Update(); err != nil {
 			return err
 		}
-		if err = insertActiveExecutionsTx(ctx, tx, utility.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
+		if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
 			return err
 		}
 		if err = JobCenter().scheduleDueJobsTx(ctx, tx, consts.DefaultTenantId, now); err != nil {

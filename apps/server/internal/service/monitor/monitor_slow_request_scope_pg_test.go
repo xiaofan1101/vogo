@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前服务监控的慢请求明细不套数据范围：只能看本人数据的角色，也能看到全租户其他用户的用户名和访问路径。
@@ -27,8 +27,8 @@ func TestSlowRequestsFollowTheOperationLogDataScopePostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor, Username: "slow_scope"})
 		const threshold = 900000000
 		for _, row := range []do.SysLog{
-			{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: "slow_scope", Title: "own", Method: "POST", Url: "/own", Status: 1, Duration: threshold + 1},
-			{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.User, Username: f.Username, Title: "other", Method: "POST", Url: "/other", Status: 1, Duration: threshold + 2},
+			{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, Username: "slow_scope", Title: "own", Method: "POST", Url: "/own", Status: 1, Duration: threshold + 1},
+			{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.User, Username: f.Username, Title: "other", Method: "POST", Url: "/other", Status: 1, Duration: threshold + 2},
 		} {
 			if _, err := dao.SysLog.Ctx(ctx).TX(tx).Data(row).Insert(); err != nil {
 				return err

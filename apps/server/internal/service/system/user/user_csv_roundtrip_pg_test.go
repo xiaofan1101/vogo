@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 导出的用户文件补上密码后可以原样导入：部门、岗位、角色按导入模板的名称路径和编码导出，
@@ -31,7 +31,7 @@ func TestUserCSVExportCanBeImportedBackPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		postId := utility.GenID()
+		postId := snowflake.GenID()
 		if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{Id: postId, TenantId: tenant, Code: fmt.Sprintf("export_post_%d", postId), Name: "导出岗位", Status: 1}).Insert(); err != nil {
 			return err
 		}

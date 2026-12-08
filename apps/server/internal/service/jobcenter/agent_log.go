@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -187,7 +187,7 @@ func insertAttemptLogChunkTx(
 			(id,tenant_id,execution_id,shard_id,attempt_id,seq,stream,level,content,logged_at,created_by,updated_by)
 		VALUES ($1,$2,$3,NULLIF($4::bigint,0::bigint),$5,$6,$7,$8,$9,$10,0,0)
 		ON CONFLICT (tenant_id,attempt_id,seq) WHERE deleted_at IS NULL DO NOTHING
-	`, utility.GenID(), tenantId, chunk.ExecutionId, chunk.ShardId, chunk.AttemptId, seq, stream, level, content, loggedAt)
+	`, snowflake.GenID(), tenantId, chunk.ExecutionId, chunk.ShardId, chunk.AttemptId, seq, stream, level, content, loggedAt)
 	if err != nil {
 		return false, err
 	}

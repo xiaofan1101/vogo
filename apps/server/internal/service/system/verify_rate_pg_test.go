@@ -10,7 +10,7 @@ import (
 	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	systemuser "vogo/internal/service/system/user"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 已登录账号再次核验当前密码（敏感操作前、修改密码、锁屏解锁共用一份计数）：只有密码或动态码错了才占次数，
@@ -19,7 +19,7 @@ func TestOnlyFailedVerificationsCountTowardTheLimitPostgres(t *testing.T) {
 	requirePostgres(t)
 	const password = "Verify-Pass-6612!"
 	account := newMfaTestAccount(t, password)
-	ctx := bizctx.WithValues(account.session, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", utility.GenID()%250)})
+	ctx := bizctx.WithValues(account.session, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", snowflake.GenID()%250)})
 
 	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit+3; attempt++ {
 		if err := systemcredential.VerifyCurrentAdmin(ctx, password, ""); err != nil {
@@ -43,7 +43,7 @@ func TestOnlyFailedVerificationsCountTowardTheLimitPostgres(t *testing.T) {
 func TestOnlyWrongCodesCountTowardTheAccountMfaLimitPostgres(t *testing.T) {
 	requirePostgres(t)
 	account := newMfaTestAccount(t, "Mfa-Rate-Pass-7731!")
-	account.session = bizctx.WithValues(account.session, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", utility.GenID()%250)})
+	account.session = bizctx.WithValues(account.session, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", snowflake.GenID()%250)})
 	secret, _, step := enableAccountMfa(t, account)
 	if _, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1)); err != nil {
 		t.Fatalf("regenerating recovery codes with a fresh code must work, got %v", err)

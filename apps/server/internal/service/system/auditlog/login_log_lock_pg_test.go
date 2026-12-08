@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 能删除或清空登录日志的人不能借此把别人的登录失败计数清零：锁定统计窗口内计入锁定的失败记录保留到窗口结束，
@@ -32,7 +32,7 @@ func TestLoginLogDeleteKeepsLockCountingFailuresPostgres(t *testing.T) {
 			lockMinutes = 30
 		}
 		insert := func(status int, msg string, at *gtime.Time) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			_, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: id, TenantId: tenantId, Username: victim, Ip: ip, Status: status, Msg: msg, LoginTime: at}).Insert()
 			return id, err
 		}

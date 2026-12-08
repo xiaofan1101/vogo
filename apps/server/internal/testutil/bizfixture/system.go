@@ -16,19 +16,19 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 后台账号、角色、部门的通用测试数据，供 service/system 各子包的测试共用。
 
 // InsertScopedRole 在默认租户插入一个指定数据范围的启用角色，deptIds 是自定义范围的部门。
 func InsertScopedRole(ctx context.Context, tx gdb.TX, scope int, deptIds ...int64) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "范围角色", Code: fmt.Sprintf("scope_role_%d", id), DataScope: scope, Status: 1}).Insert(); err != nil {
 		return 0, err
 	}
 	for _, dept := range deptIds {
-		if _, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: id, DeptId: dept}).Insert(); err != nil {
+		if _, err := dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: id, DeptId: dept}).Insert(); err != nil {
 			return 0, err
 		}
 	}
@@ -43,12 +43,12 @@ func SetRoleFieldPermissions(ctx context.Context, tx gdb.TX, roleId int64, codes
 
 // InsertGrantEffectUser 在默认租户插入一个启用的后台用户，挂到 deptId 并授予 roleIds。
 func InsertGrantEffectUser(ctx context.Context, tx gdb.TX, deptId int64, roleIds ...int64) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("grant_effect_%d", id), Password: "unusable-test-hash", RealName: "授权影响", Status: 1, DeptId: deptId}).Insert(); err != nil {
 		return 0, err
 	}
 	for _, roleId := range roleIds {
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: id, RoleId: roleId}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, RoleId: roleId}).Insert(); err != nil {
 			return 0, err
 		}
 	}
@@ -63,7 +63,7 @@ func ActorRoleID(ctx context.Context, tx gdb.TX, f Fixture) (int64, error) {
 
 // InsertDeptTree 建一个顶级部门和它的一个下级部门。
 func InsertDeptTree(ctx context.Context, tx gdb.TX) (parent, child int64, err error) {
-	parent, child = utility.GenID(), utility.GenID()
+	parent, child = snowflake.GenID(), snowflake.GenID()
 	rows := []do.AdminDept{
 		{Id: parent, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("范围上级%d", parent), Status: 1},
 		{Id: child, TenantId: consts.DefaultTenantId, Pid: parent, Level: 2, TreePath: fmt.Sprintf("0/%d/", parent), Name: fmt.Sprintf("范围下级%d", child), Status: 1},
@@ -96,7 +96,7 @@ func InsertRoleWithMenus(ctx context.Context, tx gdb.TX, scope int, codes ...str
 		if menuID.Int64() == 0 {
 			return 0, fmt.Errorf("menu %s is missing", code)
 		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: menuID.Int64()}).Insert(); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: roleID, MenuId: menuID.Int64()}).Insert(); err != nil {
 			return 0, err
 		}
 	}
@@ -105,7 +105,7 @@ func InsertRoleWithMenus(ctx context.Context, tx gdb.TX, scope int, codes ...str
 
 // LoginContextFromIP 返回带租户和随机测试 IP 的请求上下文，用于登录限流、验证码类测试。
 func LoginContextFromIP(tenantID string) context.Context {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	return bizctx.WithValues(context.Background(), bizctx.Values{
 		TenantID: tenantID,
 		ClientIP: fmt.Sprintf("203.0.%d.%d", id%250, id/250%250),
@@ -126,7 +126,7 @@ func DeleteLoginAlertNotices(ctx context.Context, tenantID string, userID int64)
 // InsertGalleryActor 直接提交一个默认测试账号到 tenant，测试结束时删除；用于需要已提交数据的测试。
 func InsertGalleryActor(t *testing.T, tenant string) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)
 		VALUES ($1, $2, $3, 'unusable-test-hash', '图库管理员', 1)`, id, tenant, fmt.Sprintf("gallery_actor_%d", id)); err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func InsertGalleryActor(t *testing.T, tenant string) int64 {
 
 // InsertTestAttachment 在默认租户插入一条指向不存在文件的附件记录。
 func InsertTestAttachment(ctx context.Context, tx gdb.TX, createdBy int64, name, ext string) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	_, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{
 		Id: id, TenantId: consts.DefaultTenantId, Name: name, Url: "", Size: 10, Ext: ext,
 		MimeType: "image/png", Driver: "local", Path: "/nonexistent/" + name, CreatedBy: createdBy,

@@ -33,7 +33,7 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func identityNonce() (string, error) {
@@ -118,7 +118,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 		if current.Status != 1 || current.Version != source.Version {
 			return directory.ErrCredentials
 		}
-		return dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
+		return dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
 	})
 	return location, browser, err
 }

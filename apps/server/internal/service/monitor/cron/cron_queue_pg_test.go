@@ -15,14 +15,14 @@ import (
 	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func newCronQueueFixture(t *testing.T) (context.Context, string, int64, string) {
 	t.Helper()
 	tenant := pgtest.NewTenant(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
-	id := utility.GenID()
+	id := snowflake.GenID()
 	handler := fmt.Sprintf("cron_fixture_%d", id)
 	CronEngine().Register(handler, func(context.Context) error { return nil })
 	t.Cleanup(func() {
@@ -314,7 +314,7 @@ func TestCronRetentionRemovesCancelledQueueButKeepsActiveWorkPostgres(t *testing
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO sys_cron_log
 			(id,tenant_id,task_id,definition_version,task_name,invoke_target,status,trigger_kind,request_id,created_at,finished_at)
-			VALUES($1,$2,$3,1,'cancelled',$4,4,'manual','cancelled-retention',NOW()-INTERVAL '200 days',NOW()-INTERVAL '200 days')`, utility.GenID(), tenant, id, handler); err != nil {
+			VALUES($1,$2,$3,1,'cancelled',$4,4,'manual','cancelled-retention',NOW()-INTERVAL '200 days',NOW()-INTERVAL '200 days')`, snowflake.GenID(), tenant, id, handler); err != nil {
 			return err
 		}
 		if err := systemmaintenance.DeleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "created_at", tenant, time.Now().AddDate(0, 0, -180)); err != nil {

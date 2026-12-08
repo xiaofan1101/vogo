@@ -15,12 +15,12 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertOwnershipMenu 在平台租户插入一个菜单并授给 holders 这些角色；pid 为 0 时是顶级菜单。
 func insertOwnershipMenu(ctx context.Context, tx gdb.TX, pid int64, menuType int, authCode string, holders ...int64) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	level, treePath := 1, "0/"
 	if pid > 0 {
 		level, treePath = 2, fmt.Sprintf("0/%d/", pid)
@@ -34,7 +34,7 @@ func insertOwnershipMenu(ctx context.Context, tx gdb.TX, pid int64, menuType int
 		return 0, err
 	}
 	for _, role := range holders {
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: role, MenuId: id}).Insert(); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: role, MenuId: id}).Insert(); err != nil {
 			return 0, err
 		}
 	}
@@ -49,7 +49,7 @@ type menuOwnershipFixture struct {
 
 func setupMenuOwnershipFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (menuOwnershipFixture, error) {
 	var mf menuOwnershipFixture
-	ownCode := fmt.Sprintf("test:menu-own:%d", utility.GenID())
+	ownCode := fmt.Sprintf("test:menu-own:%d", snowflake.GenID())
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:menu:edit", ownCode}); err != nil {
 		return mf, err
 	}
@@ -62,7 +62,7 @@ func setupMenuOwnershipFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixt
 		return mf, err
 	}
 	mf.own = own.Int64()
-	mf.victim, err = insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-victim:%d", utility.GenID()), f.Role)
+	mf.victim, err = insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-victim:%d", snowflake.GenID()), f.Role)
 	return mf, err
 }
 
@@ -98,7 +98,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if _, err := insertOwnershipMenu(ctx, tx, page, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-child:%d", utility.GenID()), f.Role); err != nil {
+			if _, err := insertOwnershipMenu(ctx, tx, page, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-child:%d", snowflake.GenID()), f.Role); err != nil {
 				return err
 			}
 			return editOwnershipMenu(ctx, tx, page, func(req *model.MenuEditInput) { req.Status = consts.StatusDisabled })
@@ -106,11 +106,11 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		{"change the type of a menu the operator lacks", "自己没有的菜单", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
 			return editOwnershipMenu(ctx, tx, mf.victim, func(req *model.MenuEditInput) {
 				req.Type = menuTypeMenu
-				req.Path = fmt.Sprintf("/ownership-page-%d", utility.GenID())
+				req.Path = fmt.Sprintf("/ownership-page-%d", snowflake.GenID())
 			})
 		}},
 		{"turn an owned page into a button with the same code", "自己没有的权限", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, fmt.Sprintf("test:menu-page:%d", utility.GenID()), mf.actorRole)
+			page, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, fmt.Sprintf("test:menu-page:%d", snowflake.GenID()), mf.actorRole)
 			if err != nil {
 				return err
 			}
@@ -120,14 +120,14 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			})
 		}},
 		{"take a code the operator holds only on a page", "自己没有的权限", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			code := fmt.Sprintf("test:menu-page:%d", utility.GenID())
+			code := fmt.Sprintf("test:menu-page:%d", snowflake.GenID())
 			if _, err := insertOwnershipMenu(ctx, tx, 0, menuTypeMenu, code, mf.actorRole); err != nil {
 				return err
 			}
 			return editOwnershipMenu(ctx, tx, mf.own, func(req *model.MenuEditInput) { req.AuthCode = code })
 		}},
 		{"take a code the operator holds only on a disabled button", "自己没有的权限", func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture, mf menuOwnershipFixture) error {
-			code := fmt.Sprintf("test:menu-disabled:%d", utility.GenID())
+			code := fmt.Sprintf("test:menu-disabled:%d", snowflake.GenID())
 			disabled, err := insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, code, mf.actorRole)
 			if err != nil {
 				return err
@@ -138,7 +138,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 			// 按钮标识在按钮之间唯一：先把停用的按钮改成页面，再把自己的按钮改成这个标识。
 			if err := editOwnershipMenu(ctx, tx, disabled, func(req *model.MenuEditInput) {
 				req.Type = menuTypeMenu
-				req.Path = fmt.Sprintf("/ownership-page-%d", utility.GenID())
+				req.Path = fmt.Sprintf("/ownership-page-%d", snowflake.GenID())
 			}); err != nil {
 				return err
 			}
@@ -186,7 +186,7 @@ func TestMenuMutationsRequireTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: super.Int64()}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: super.Int64()}).Insert(); err != nil {
 			return err
 		}
 		if err := Menu().Delete(ctx, []int64{mf.victim}); err != nil {
@@ -211,7 +211,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 		action func(context.Context, gdb.TX, bizfixture.Fixture, menuOwnershipFixture) error
 	}{
 		{"enable a disabled button the operator holds", func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mf menuOwnershipFixture) error {
-			button, err := insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-dormant:%d", utility.GenID()), mf.actorRole, f.Role)
+			button, err := insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-dormant:%d", snowflake.GenID()), mf.actorRole, f.Role)
 			if err != nil {
 				return err
 			}
@@ -225,7 +225,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			button, err := insertOwnershipMenu(ctx, tx, directory, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-dormant:%d", utility.GenID()), mf.actorRole, f.Role)
+			button, err := insertOwnershipMenu(ctx, tx, directory, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-dormant:%d", snowflake.GenID()), mf.actorRole, f.Role)
 			if err != nil {
 				return err
 			}
@@ -244,7 +244,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			if err := setOwnershipMenuStatus(ctx, tx, directory, consts.StatusDisabled); err != nil {
 				return err
 			}
-			button, err := insertOwnershipMenu(ctx, tx, directory, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-dormant:%d", utility.GenID()), mf.actorRole, f.Role)
+			button, err := insertOwnershipMenu(ctx, tx, directory, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-dormant:%d", snowflake.GenID()), mf.actorRole, f.Role)
 			if err != nil {
 				return err
 			}
@@ -258,7 +258,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 			if err := setOwnershipMenuStatus(ctx, tx, page, consts.StatusDisabled); err != nil {
 				return err
 			}
-			code := fmt.Sprintf("test:menu-dormant:%d", utility.GenID())
+			code := fmt.Sprintf("test:menu-dormant:%d", snowflake.GenID())
 			if _, err := insertOwnershipMenu(ctx, tx, page, systemaccess.MenuTypeButton, code, mf.actorRole); err != nil {
 				return err
 			}
@@ -290,7 +290,7 @@ func TestMenuChangesThatTakeEffectRequireAnEffectiveMenuPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		button, err := insertOwnershipMenu(ctx, tx, page, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-owned:%d", utility.GenID()), mf.actorRole, f.Role)
+		button, err := insertOwnershipMenu(ctx, tx, page, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-owned:%d", snowflake.GenID()), mf.actorRole, f.Role)
 		if err != nil {
 			return err
 		}
@@ -323,8 +323,8 @@ func TestOperatorsManageTheMenusTheyCreatedPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		code := fmt.Sprintf("test:menu-created:%d", utility.GenID())
-		name := fmt.Sprintf("Created%d", utility.GenID())
+		code := fmt.Sprintf("test:menu-created:%d", snowflake.GenID())
+		name := fmt.Sprintf("Created%d", snowflake.GenID())
 		if err := Menu().Edit(ctx, &model.MenuEditInput{Pid: page, Name: name, Title: "新建按钮", Type: systemaccess.MenuTypeButton, AuthCode: code, Status: consts.StatusEnabled}); err != nil {
 			return err
 		}
@@ -354,7 +354,7 @@ func TestOperatorsManageTheMenusTheyCreatedPostgres(t *testing.T) {
 			}
 		}
 		// 没有角色持有、但不是操作人新建的菜单（如回收站这类内置按钮）只有平台超级管理员能用，仍然不能动。
-		builtin, err := insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-builtin:%d", utility.GenID()))
+		builtin, err := insertOwnershipMenu(ctx, tx, 0, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-builtin:%d", snowflake.GenID()))
 		if err != nil {
 			return err
 		}
@@ -380,14 +380,14 @@ func TestBuiltinAdminsReEnableHeldMenusPostgres(t *testing.T) {
 		if err != nil || len(adminRoles) != 1 {
 			return fmt.Errorf("builtin platform admin role must exist, got %v %v", adminRoles, err)
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRoles[0]}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRoles[0]}).Insert(); err != nil {
 			return err
 		}
 		directory, err := insertOwnershipMenu(ctx, tx, 0, MenuTypeDirectory, "", mf.actorRole, f.Role)
 		if err != nil {
 			return err
 		}
-		button, err := insertOwnershipMenu(ctx, tx, directory, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-revive:%d", utility.GenID()), mf.actorRole, f.Role)
+		button, err := insertOwnershipMenu(ctx, tx, directory, systemaccess.MenuTypeButton, fmt.Sprintf("test:menu-revive:%d", snowflake.GenID()), mf.actorRole, f.Role)
 		if err != nil {
 			return err
 		}

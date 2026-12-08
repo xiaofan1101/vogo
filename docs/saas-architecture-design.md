@@ -28,7 +28,7 @@
 
 - 路由统一在 `apps/server/internal/cmd/cmd.go` 注册，后台管理入口为 `/admin/*`。
 - 认证链路：`AdminAuth -> TenantResolver -> MaintenanceGuard -> AccountGuard -> Permission -> OperLog`。
-- JWT claims 位于 `apps/server/utility/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
+- JWT claims 位于 `apps/server/internal/security/token/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
 - 租户解析位于 `apps/server/internal/middleware/tenant.go`：
   - private 模式使用默认租户；
   - SaaS 模式下，已登录请求以 token 中 `tenantId` 为准；

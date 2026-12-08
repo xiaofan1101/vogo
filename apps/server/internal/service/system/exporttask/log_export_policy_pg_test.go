@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 隐藏了登录 IP 的角色不能用 IP 做导出筛选，否则可按导出行数推断出隐藏值；列表接口对同样的筛选也会拒绝。
@@ -73,9 +73,9 @@ func TestLogExportPagesStopAtTheExportStartPostgres(t *testing.T) {
 			return err
 		}
 		envelope := exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version}
-		username := fmt.Sprintf("snapshot_%d", utility.GenID())
+		username := fmt.Sprintf("snapshot_%d", snowflake.GenID())
 		started := time.Now()
-		earlier, later := utility.GenID(), utility.GenID()
+		earlier, later := snowflake.GenID(), snowflake.GenID()
 		for id, at := range map[int64]time.Time{earlier: started.Add(-time.Minute), later: started.Add(time.Minute)} {
 			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: id, TenantId: consts.DefaultTenantId, Username: username, Status: 1, LoginTime: gtime.New(at)}).Insert(); err != nil {
 				return err

@@ -9,7 +9,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func newSiteTestTenant(t *testing.T) (string, context.Context) {
@@ -22,7 +22,7 @@ func newSiteTestTenant(t *testing.T) (string, context.Context) {
 			}
 		}
 	})
-	return tenantID, bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	return tenantID, bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 }
 
 func siteSection(t *testing.T, output *model.CmsSiteOutput, code string) model.CmsSiteSectionItem {
@@ -157,7 +157,7 @@ func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 	})
 	for _, item := range []struct{ slug, kind string }{{"news", "article"}, {"guide", "doc"}} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.cms_article (id, tenant_id, title, slug, type, status, published_at)
-			VALUES ($1, $2, $3, $3, $4, 1, NOW())`, utility.GenID(), tenantID, item.slug, item.kind); err != nil {
+			VALUES ($1, $2, $3, $3, $4, 1, NOW())`, snowflake.GenID(), tenantID, item.slug, item.kind); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -183,7 +183,7 @@ func TestPortalArticleListsOmitContentPostgres(t *testing.T) {
 		}
 	})
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.cms_article (id, tenant_id, title, slug, summary, content, type, status, published_at)
-		VALUES ($1, $2, 'news', 'news', '摘要', '正文', 'article', 1, NOW())`, utility.GenID(), tenantID); err != nil {
+		VALUES ($1, $2, 'news', 'news', '摘要', '正文', 'article', 1, NOW())`, snowflake.GenID(), tenantID); err != nil {
 		t.Fatal(err)
 	}
 	list, err := Cms().PortalArticleList(ctx, &model.CmsPortalArticleListInput{TenantId: tenantID, Page: 1, PageSize: 10})

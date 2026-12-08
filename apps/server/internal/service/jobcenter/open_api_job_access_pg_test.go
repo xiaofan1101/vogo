@@ -19,12 +19,12 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertDeptsTx 创建两个顶级部门，返回（本部门，其他部门），并把操作人放到本部门。
 func insertDeptsTx(ctx context.Context, tx gdb.TX, actor int64) (int64, int64, error) {
-	own, other := utility.GenID(), utility.GenID()
+	own, other := snowflake.GenID(), snowflake.GenID()
 	for _, id := range []int64{own, other} {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("r7e-dept-%d", id), Status: 1}).Insert(); err != nil {
 			return 0, 0, err
@@ -61,7 +61,7 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 			return fixture, err
 		}
 	}
-	fixture.role = utility.GenID()
+	fixture.role = snowflake.GenID()
 	if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: fixture.role, TenantId: consts.DefaultTenantId, Name: "r7e token role", Code: fmt.Sprintf("r7e-token-%d", fixture.role), Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 		return fixture, err
 	}

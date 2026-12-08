@@ -33,7 +33,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 type sDeletedData struct{}

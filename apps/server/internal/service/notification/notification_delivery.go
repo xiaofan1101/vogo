@@ -28,8 +28,8 @@ import (
 	smsservice "vogo/internal/service/sms"
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
-	phonevalidation "vogo/internal/validation/phone"
-	"vogo/utility"
+	phonevalidation "vogo/utility/phone"
+	"vogo/utility/snowflake"
 )
 
 // 写进 notification_delivery.error 的原因存编码（没有参数），读出时按查看人的语言渲染（见 deliveryErrorText）。
@@ -160,7 +160,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 		if err := notification.ValidateBotContent(channel, notice.Title, notice.Content); err != nil {
 			return err
 		}
-		id := utility.GenID()
+		id := snowflake.GenID()
 		// Pin the destination and credentials to the publication; later configuration
 		// changes must never redirect an already queued confidential notification.
 		payload := map[string]any{"content": notice.Content, "botConfig": gconv.Map(config)}
@@ -202,7 +202,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 				status = "failed"
 				publicError = deliveryReasonPhoneInvalid
 			}
-			id := utility.GenID()
+			id := snowflake.GenID()
 			payload := map[string]any{"receiver": receiver, "content": notice.Content, "smsTemplateId": settings.SMSTemplateId, "smsVariables": settings.SMSVariables}
 			encrypted, err := envelope.EncryptJSONObject(ctx, tenant, id, notificationchannel.NotificationPayloadPurpose, payload)
 			if err != nil {

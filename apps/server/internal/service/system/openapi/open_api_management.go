@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type sOpenAPIManagement struct{}
@@ -184,7 +184,7 @@ func (s *sOpenAPIManagement) SaveAPI(ctx context.Context, in model.OpenAPIRegist
 		if err != nil {
 			return err
 		}
-		id = utility.GenID()
+		id = snowflake.GenID()
 		data.Id = id
 		data.TenantId = tenant
 		data.Code = in.Code
@@ -353,7 +353,7 @@ func (s *sOpenAPIManagement) SaveToken(ctx context.Context, in model.OpenAPIToke
 		if err != nil {
 			return err
 		}
-		id = utility.GenID()
+		id = snowflake.GenID()
 		data.Id = id
 		data.TenantId = tenant
 		data.TokenKey = key

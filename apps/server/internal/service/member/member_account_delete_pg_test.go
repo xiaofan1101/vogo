@@ -20,7 +20,7 @@ import (
 	smsservice "vogo/internal/service/sms"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // captureMemberAvatarPurges 把清除个人数据后的头像软删除换成同步记录。
@@ -106,7 +106,7 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 	if err != nil {
 		return fx, err
 	}
-	activeID, oldID := utility.GenID(), utility.GenID()
+	activeID, oldID := snowflake.GenID(), snowflake.GenID()
 	activeCipher, err := memberSeal(ctx, tenant, activeID, "login-phone", phone)
 	if err != nil {
 		return fx, err
@@ -131,20 +131,20 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 		return fx, err
 	}
 	// 登录记录、签到、收件记录、流水。
-	if _, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Data(do.TenantMemberLoginLog{Id: utility.GenID(), TenantId: tenant, MemberId: member.Id, Username: member.Username, Ip: "203.0.113.9", UserAgent: "test", Success: true}).Insert(); err != nil {
+	if _, err := dao.TenantMemberLoginLog.Ctx(ctx).TX(tx).Data(do.TenantMemberLoginLog{Id: snowflake.GenID(), TenantId: tenant, MemberId: member.Id, Username: member.Username, Ip: "203.0.113.9", UserAgent: "test", Success: true}).Insert(); err != nil {
 		return fx, err
 	}
-	if _, err := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: utility.GenID(), TenantId: tenant, MemberId: member.Id, CheckinDate: gtime.Now(), RewardPoints: 1}).Insert(); err != nil {
+	if _, err := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: snowflake.GenID(), TenantId: tenant, MemberId: member.Id, CheckinDate: gtime.Now(), RewardPoints: 1}).Insert(); err != nil {
 		return fx, err
 	}
-	noticeID := utility.GenID()
+	noticeID := snowflake.GenID()
 	if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Data(do.TenantMemberNotice{Id: noticeID, TenantId: tenant, Title: "注销测试通知", TargetType: "all", Status: 1}).Insert(); err != nil {
 		return fx, err
 	}
-	if _, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: utility.GenID(), TenantId: tenant, NoticeId: noticeID, MemberId: member.Id}).Insert(); err != nil {
+	if _, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: snowflake.GenID(), TenantId: tenant, NoticeId: noticeID, MemberId: member.Id}).Insert(); err != nil {
 		return fx, err
 	}
-	if _, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: tenant, MemberId: member.Id, ChangeType: memberPointsChangeCheckin, Points: 30, Balance: 30, Reason: memberPointsReasonCheckin}).Insert(); err != nil {
+	if _, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: tenant, MemberId: member.Id, ChangeType: memberPointsChangeCheckin, Points: 30, Balance: 30, Reason: memberPointsReasonCheckin}).Insert(); err != nil {
 		return fx, err
 	}
 	// 短信发送记录：发到登录手机号的、发到旧号国内写法的、会员短信验证发出的（号码不同）、发给别人的。
@@ -157,7 +157,7 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 		smsHashes = append(smsHashes, hash)
 	}
 	smsLog := func(phoneHash string) (int64, error) {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		_, err := dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: id, TenantId: tenant, RequestId: fmt.Sprintf("member-delete-%d", id), TemplateCode: "notice",
 			PhoneMasked: "139****1111", PhoneHash: phoneHash, Status: "sent"}).Insert()
 		return id, err
@@ -173,13 +173,13 @@ func seedMemberForDeletion(t *testing.T, ctx context.Context, tx gdb.TX) (member
 		}
 	}
 	// 进行中的短信验证和第三方授权。
-	fx.challengeID = utility.GenID()
+	fx.challengeID = snowflake.GenID()
 	if _, err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Data(do.TenantMemberSmsChallenge{Id: fx.challengeID, TenantId: tenant, PhoneHash: fx.phoneHash, KeyVersion: "test", PhoneCipher: "pending-cipher",
 		Purpose: "change_phone", Generation: 1, CodeMac: "mac", BrowserChallenge: "challenge", MemberId: member.Id, ConfigVersion: 1, RequestId: fmt.Sprintf("req-%d", fx.challengeID),
 		SendLogId: fx.fromChallenge, Status: "active", ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert(); err != nil {
 		return fx, err
 	}
-	fx.flowID = utility.GenID()
+	fx.flowID = snowflake.GenID()
 	_, err = dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Data(do.TenantMemberOauthFlow{Id: fx.flowID, TenantId: tenant, ProviderId: fx.provider.Row.Id, ConfigVersion: 1, StateHash: fmt.Sprintf("state-%d", fx.flowID),
 		CompletionChallenge: "challenge", EntryHash: fmt.Sprintf("entry-%d", fx.flowID), Purpose: "bind", Scene: "web", MemberId: member.Id, Origin: "https://member.example.invalid",
 		Status: "started", PrivateCipher: "private", ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert()

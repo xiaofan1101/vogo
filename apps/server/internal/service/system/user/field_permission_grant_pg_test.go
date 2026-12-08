@@ -15,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemrole "vogo/internal/service/system/role"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func editRoleFields(ctx context.Context, tx gdb.TX, roleId int64, codes []string) error {
@@ -73,7 +73,7 @@ func TestFieldGrantsCannotExceedTheOperatorsFieldModesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRole}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRole}).Insert(); err != nil {
 			return err
 		}
 		if err := editRoleFields(ctx, tx, role, []string{"system:user.phone:editable"}); err != nil {
@@ -119,11 +119,11 @@ func TestDefaultFieldModesCannotExceedTheOperatorPostgres(t *testing.T) {
 		reason string
 	}{
 		{"create a role without field rules", func(ctx context.Context, _ gdb.TX, _ fieldCeilingFixture) error {
-			code := fmt.Sprintf("ceiling_role_%d", utility.GenID())
+			code := fmt.Sprintf("ceiling_role_%d", snowflake.GenID())
 			return systemrole.Role().Edit(ctx, &model.RoleEditInput{Name: "默认字段角色", Code: code, DataScope: systemaccess.DataScopeSelf, Status: 1})
 		}, "超出自己的字段权限"},
 		{"create an account with an ordinary role", func(ctx context.Context, _ gdb.TX, fc fieldCeilingFixture) error {
-			return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", utility.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.ordinary}})
+			return User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", snowflake.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.ordinary}})
 		}, "超出自己的字段权限"},
 		{"reset the password of a colleague holding an ordinary role", func(ctx context.Context, tx gdb.TX, fc fieldCeilingFixture) error {
 			colleague, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, fc.ordinary)
@@ -156,7 +156,7 @@ func TestAccountFieldCeilingComparesTheMergedModesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", utility.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.restricted}}); err != nil {
+		if err := User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("ceiling_user_%d", snowflake.GenID()), Password: "Field-Ceiling-8261!", Status: 1, RoleIds: []int64{fc.restricted}}); err != nil {
 			return fmt.Errorf("creating an account whose fields stay within the operator must be allowed, got %v", err)
 		}
 		phoneReadonly, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)

@@ -28,7 +28,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 登录失败锁定按“账号 + IP”生效：同一 IP 失败达到阈值后只暂停这个 IP 登录该账号，其他 IP 仍可正常登录，
@@ -41,7 +41,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	skipLoginCaptcha(t)
 
 	tenantID := consts.DefaultTenantId
-	userID := utility.GenID()
+	userID := snowflake.GenID()
 	username := fmt.Sprintf("lock_lifecycle_%d", userID)
 	password := "Lock-Lifecycle-9274!"
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
@@ -134,7 +134,7 @@ func TestLoginFailureLockTreatsUnknownUsernamesTheSamePostgres(t *testing.T) {
 	}
 	skipLoginCaptcha(t)
 	tenantID := consts.DefaultTenantId
-	username := fmt.Sprintf("lock_unknown_%d", utility.GenID())
+	username := fmt.Sprintf("lock_unknown_%d", snowflake.GenID())
 	t.Cleanup(func() {
 		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_login_log WHERE tenant_id=$1 AND username=$2", tenantID, username); err != nil {
 			t.Errorf("cleanup login logs: %v", err)

@@ -29,8 +29,8 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
-	"vogo/internal/viewtime"
-	"vogo/utility"
+	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 // 租户范围。
@@ -129,7 +129,7 @@ func (s *sLogForward) Save(ctx context.Context, in model.LogForwardTargetSaveInp
 		}
 		id := in.Id
 		if id == 0 {
-			id = utility.GenID()
+			id = snowflake.GenID()
 		}
 		secret, cipher, err := resolveSecret(ctx, tenantID, id, in, before)
 		if err != nil {
@@ -332,7 +332,7 @@ func (s *sLogForward) Test(ctx context.Context, id int64) error {
 	defer func() { _ = sender.Close() }()
 	sendCtx, cancel := context.WithTimeout(ctx, forward.RequestTimeout)
 	defer cancel()
-	event := forward.Event{ID: "test:" + strconv.FormatInt(utility.GenID(), 10), Type: "test", TenantID: tenantID, Time: time.Now(),
+	event := forward.Event{ID: "test:" + strconv.FormatInt(snowflake.GenID(), 10), Type: "test", TenantID: tenantID, Time: time.Now(),
 		Fields: map[string]any{"message": i18n.Text(i18n.Default, "logforward.test_message", nil), "target": target.Name}}
 	if err := sender.Send(sendCtx, []forward.Event{event}); err != nil {
 		return sendFailed(err)

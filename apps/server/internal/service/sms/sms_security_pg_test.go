@@ -11,7 +11,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const smsTestPhone = "13800138000"
@@ -34,7 +34,7 @@ func newSmsSecurityFixture(t *testing.T) smsSecurityFixture {
 			}
 		}
 	})
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	templateID, err := SMS().TemplateSave(ctx, &model.SmsTemplateSaveInput{Code: "notice", Name: "通知", Content: "您好 {{name}}", Signature: "测试", Status: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func (fx smsSecurityFixture) insertSendLogs(t *testing.T, count int, requestPref
 	for index := range count {
 		if _, err := g.DB().Exec(fx.ctx, `INSERT INTO shared.sms_send_log (id, tenant_id, request_id, template_id, template_code, phone_masked, phone_hash, variables, status, created_by)
 			VALUES ($1, $2, $3, $4, 'notice', $5, $6, '{"name":"张三"}'::jsonb, 'sent', $7)`,
-			utility.GenID(), fx.tenantID, fmt.Sprintf("%s%d", requestPrefix, index), fx.templateID, MaskSMSPhone(smsTestPhone), fx.phoneHash, createdBy); err != nil {
+			snowflake.GenID(), fx.tenantID, fmt.Sprintf("%s%d", requestPrefix, index), fx.templateID, MaskSMSPhone(smsTestPhone), fx.phoneHash, createdBy); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -74,7 +74,7 @@ func TestManualSmsSendEnforcesPhoneQuotaPostgres(t *testing.T) {
 	other := newSmsSecurityFixture(t)
 	if _, err := g.DB().Exec(other.ctx, `INSERT INTO shared.sms_send_log (id, tenant_id, request_id, template_id, template_code, phone_masked, phone_hash, variables, status)
 		SELECT $1::bigint + n, $2, 'sys:notification:' || n || ':1', $3, 'notice', $4, $5, '{}'::jsonb, 'sent' FROM generate_series(1, 20) n`,
-		utility.GenID(), other.tenantID, other.templateID, MaskSMSPhone(smsTestPhone), other.phoneHash); err != nil {
+		snowflake.GenID(), other.tenantID, other.templateID, MaskSMSPhone(smsTestPhone), other.phoneHash); err != nil {
 		t.Fatal(err)
 	}
 	if err := other.send("manual-request-first"); err == nil || strings.Contains(err.Error(), "发送过于频繁") {
@@ -85,7 +85,7 @@ func TestManualSmsSendEnforcesPhoneQuotaPostgres(t *testing.T) {
 // 幂等键只认自己的请求：别人用过的请求标识一律拒绝，不能借“号码对上就复用”判断某号码是否收过短信。
 func TestSmsRequestIDsOnlyReuseTheCallersOwnSendsPostgres(t *testing.T) {
 	fx := newSmsSecurityFixture(t)
-	fx.insertSendLogs(t, 1, "someone-elses-key-", utility.GenID())
+	fx.insertSendLogs(t, 1, "someone-elses-key-", snowflake.GenID())
 	if err := fx.send("someone-elses-key-0"); err == nil || !strings.Contains(err.Error(), "幂等键已被其他请求使用") {
 		t.Fatalf("reusing another operator's request id with the same payload got %v, want rejection", err)
 	}
@@ -101,7 +101,7 @@ func TestSmsLogPhoneFilterMatchesTheMaskedNumberPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(fx.ctx, `INSERT INTO shared.sms_send_log (id, tenant_id, request_id, template_id, template_code, phone_masked, phone_hash, variables, status)
-		VALUES ($1, $2, 'second-phone-key-0', $3, 'notice', $4, $5, '{}'::jsonb, 'sent')`, utility.GenID(), fx.tenantID, fx.templateID, MaskSMSPhone(sameMask), sameMaskHash); err != nil {
+		VALUES ($1, $2, 'second-phone-key-0', $3, 'notice', $4, $5, '{}'::jsonb, 'sent')`, snowflake.GenID(), fx.tenantID, fx.templateID, MaskSMSPhone(sameMask), sameMaskHash); err != nil {
 		t.Fatal(err)
 	}
 	list, err := SMS().LogList(fx.ctx, &model.SmsLogListInput{Page: 1, PageSize: 10, Phone: smsTestPhone})

@@ -25,7 +25,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type Service struct{}
@@ -320,7 +320,7 @@ func (s *Service) SaveDefinition(ctx context.Context, in fm.DefinitionInput) (id
 		}
 		data := do.FlowDefinition{Code: in.Code, Name: strings.TrimSpace(in.Name), Category: in.Category, Description: in.Description, Enabled: in.Enabled, Draft: raw, UpdatedBy: bizctx.UserID(ctx)}
 		if id == 0 {
-			id = utility.GenID()
+			id = snowflake.GenID()
 			data.Id = id
 			data.TenantId = tenant
 			data.CreatedBy = bizctx.UserID(ctx)
@@ -337,7 +337,7 @@ func (s *Service) SaveDefinition(ctx context.Context, in fm.DefinitionInput) (id
 			return e
 		}
 		for _, r := range roles {
-			if _, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Data(do.FlowDefinitionRole{Id: utility.GenID(), TenantId: tenant, DefinitionId: id, RoleId: r}).Insert(); e != nil {
+			if _, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Data(do.FlowDefinitionRole{Id: snowflake.GenID(), TenantId: tenant, DefinitionId: id, RoleId: r}).Insert(); e != nil {
 				return e
 			}
 		}
@@ -376,7 +376,7 @@ func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
 			return e
 		}
 		version := v.Int() + 1
-		vid := utility.GenID()
+		vid := snowflake.GenID()
 		if _, e = dao.FlowVersion.Ctx(ctx).TX(tx).Data(do.FlowVersion{Id: vid, TenantId: tenant, DefinitionId: id, Version: version, Name: d.Name, Category: d.Category, Config: d.Draft, CreatedBy: bizctx.UserID(ctx)}).Insert(); e != nil {
 			return e
 		}
@@ -464,7 +464,7 @@ func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, 
 		}
 		name = userName(u)
 	}
-	data := do.FlowEvent{Id: utility.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}
+	data := do.FlowEvent{Id: snowflake.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}
 	if len(params) > 0 {
 		data.TextParams = i18n.ParamsJSON(params)
 	}

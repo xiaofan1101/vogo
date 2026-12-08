@@ -10,7 +10,7 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员登录有效期来自系统参数，租户可以在平台上限内设置更短的时间。
@@ -25,7 +25,7 @@ func TestMemberAccessTokenLifetimeFollowsSystemConfigPostgres(t *testing.T) {
 	if got := memberAccessTokenMaxAgeSeconds(ctx, tenantID); got != 7200 {
 		t.Fatalf("the default member login lifetime must be 120 minutes, got %d seconds", got)
 	}
-	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.MemberAccessTokenExpireMinutesKey: "30"}}); err != nil {
 		t.Fatal(err)
 	}

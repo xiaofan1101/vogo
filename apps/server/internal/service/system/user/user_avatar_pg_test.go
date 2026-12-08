@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 头像地址按附件签名直接下发、不经过附件授权：个人中心和用户管理都只能引用操作人自己上传的图片，
@@ -21,7 +21,7 @@ import (
 func TestUserAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		image := func(uploader int64) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			_, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{Id: id, TenantId: consts.DefaultTenantId, Name: "avatar.png", Url: "u",
 				Size: 128, Ext: "png", MimeType: "image/png", Status: consts.StatusEnabled, CreatedBy: uploader}).Insert()
 			return id, err
@@ -57,7 +57,7 @@ func TestUserAvatarOnlyReferencesOwnUploadsPostgres(t *testing.T) {
 			return fmt.Errorf("removing my avatar left %d, %v", got, err)
 		}
 
-		username := fmt.Sprintf("avatar_user_%d", utility.GenID())
+		username := fmt.Sprintf("avatar_user_%d", snowflake.GenID())
 		create := &model.UserEditInput{Username: username, Password: "Avatar-User-9274!", Status: consts.StatusEnabled, AvatarAttachmentId: othersImage}
 		if err := User().Edit(ctx, create); err == nil || !strings.Contains(err.Error(), rejected) {
 			return fmt.Errorf("an operator must not give a new account another user's image, got %v", err)

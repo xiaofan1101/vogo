@@ -18,7 +18,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // exhaustPasswordSlots 占满一个密码名额池，返回归还全部名额的函数。
@@ -48,7 +48,7 @@ func exhaustPasswordSlots(t *testing.T, acquire func(context.Context) (func(), e
 // 目标会员不存在时在领取名额之前拒绝，名额占满也不影响这个检查。
 func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		username := fmt.Sprintf("slot_member_%d", utility.GenID())
+		username := fmt.Sprintf("slot_member_%d", snowflake.GenID())
 		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Slot-9274!", Status: consts.StatusEnabled}); err != nil {
 			return fmt.Errorf("creating a member with free password slots must succeed, got %v", err)
 		}
@@ -60,7 +60,7 @@ func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 			return systemcredential.AcquireManagedPasswordSlot(ctx, consts.DefaultTenantId)
 		})
 		defer releaseAll()
-		if err := Member().ResetPassword(ctx, utility.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
+		if err := Member().ResetPassword(ctx, snowflake.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
 			return fmt.Errorf("resetting a member that does not exist must be rejected before waiting for a slot, got %v", err)
 		}
 		short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
@@ -70,7 +70,7 @@ func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 		}
 		short, cancel = context.WithTimeout(ctx, 500*time.Millisecond)
 		defer cancel()
-		create := &model.MemberEditInput{Username: fmt.Sprintf("slot_member_%d", utility.GenID()), Password: "Member-Slot-9274!", Status: consts.StatusEnabled}
+		create := &model.MemberEditInput{Username: fmt.Sprintf("slot_member_%d", snowflake.GenID()), Password: "Member-Slot-9274!", Status: consts.StatusEnabled}
 		if err := Member().Edit(short, create); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("creating a member must wait for a managed password slot, got %v", err)
 		}
@@ -83,7 +83,7 @@ func TestPortalRegisterIsRateLimitedAndWaitsForASlotPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", id%250, id/250%250)})
 	releaseAll := exhaustPasswordSlots(t, systemcredential.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)

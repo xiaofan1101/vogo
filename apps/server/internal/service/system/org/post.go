@@ -20,8 +20,8 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sPost struct{}
@@ -114,7 +114,7 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 			return nil
 		}
 		_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
-			Id: utility.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
+			Id: snowflake.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
 			Status: req.Status, Sort: req.Sort, Remark: req.Remark, CreatedBy: userID,
 		}).Insert()
 		return err

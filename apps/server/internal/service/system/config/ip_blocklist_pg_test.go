@@ -8,13 +8,13 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 平台保存全局 IP 黑名单后本机立即按新名单拦截（不等 10 秒的定时刷新）；清空后不再拦截。
 func TestIPBlocklistTakesEffectRightAfterSavingPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID(), ClientIP: "198.51.100.7"})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID(), ClientIP: "198.51.100.7"})
 	reset := func() error {
 		return Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{IPBlocklistKey}})
 	}

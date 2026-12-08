@@ -36,7 +36,7 @@ import (
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // Exercise the real HTTP controller and TenantResolver together. A service-only
@@ -69,7 +69,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 		{"ambient_transaction_rejected", http.StatusOK, "", "ambient"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			tenant := fmt.Sprintf("sms_tx_%d", utility.GenID())
+			tenant := fmt.Sprintf("sms_tx_%d", snowflake.GenID())
 			requestID := "sms-regression-" + guid.S()
 			var calls atomic.Int32
 			var intentCommitted atomic.Bool
@@ -176,7 +176,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 				}
 			})
 			ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenant})
-			templateID, channelID := utility.GenID(), utility.GenID()
+			templateID, channelID := snowflake.GenID(), snowflake.GenID()
 			settings, err := envelope.EncryptJSONObject(ctx, tenant, channelID, notificationchannel.NotificationChannelPurpose, map[string]any{"provider": "http", "endpoint": endpoint, "token": "test-gateway-token"})
 			if err != nil {
 				t.Fatal(err)

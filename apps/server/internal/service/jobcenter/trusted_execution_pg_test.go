@@ -17,7 +17,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertQueuedScriptExecutionTx 写入一个按旧快照仍是 shell 处理器、正在排队的执行（单分片）。
@@ -26,7 +26,7 @@ func insertQueuedScriptExecutionTx(ctx context.Context, tx gdb.TX, environmentID
 	if err != nil {
 		return 0, 0, err
 	}
-	executionID, shardID, attemptID := utility.GenID(), utility.GenID(), utility.GenID()
+	executionID, shardID, attemptID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	snapshot := map[string]any{"id": jobID, "handlerType": "shell", "handlerParams": params, "agentSelector": map[string]any{}, "maxConcurrency": 1}
 	if _, err = dao.JobExecution.Ctx(ctx).TX(tx).Data(do.JobExecution{
 		Id: executionID, TenantId: consts.DefaultTenantId, JobId: jobID, RuntimeEnvironmentId: environmentID,
@@ -57,7 +57,7 @@ func TestClaimCancelsQueuedScriptAttemptAfterTrustedExecutionDisabledPostgres(t 
 		if err != nil {
 			return err
 		}
-		agentID := utility.GenID()
+		agentID := snowflake.GenID()
 		identity := jobmodel.AgentIdentity{
 			TenantId: consts.DefaultTenantId, AgentRecordId: agentID, AgentId: fmt.Sprintf("r7e-agent-%d", agentID),
 			RuntimeEnvironmentId: environment, EnvironmentCode: fmt.Sprintf("r7e-env-%d", environment), Status: "online",
@@ -70,7 +70,7 @@ func TestClaimCancelsQueuedScriptAttemptAfterTrustedExecutionDisabledPostgres(t 
 		}).Insert(); err != nil {
 			return err
 		}
-		executionID, attemptID, err := insertQueuedScriptExecutionTx(ctx, tx, environment, utility.GenID())
+		executionID, attemptID, err := insertQueuedScriptExecutionTx(ctx, tx, environment, snowflake.GenID())
 		if err != nil {
 			return err
 		}

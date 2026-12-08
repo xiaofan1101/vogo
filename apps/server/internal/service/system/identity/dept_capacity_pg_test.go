@@ -21,7 +21,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // fillTenantDeptsTx 用顶级部门把当前租户的未删除部门补到 total 个。
@@ -35,7 +35,7 @@ func fillTenantDeptsTx(ctx context.Context, tx gdb.TX, total int) error {
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO admin_dept (id, tenant_id, name, level, tree_path, created_by)
 		SELECT $1::bigint + n, $2, '容量部门' || ($1::bigint + n), 1, '0/', 0 FROM generate_series(1, $3::int) AS n`,
-		utility.GenID(), bizctx.TenantID(ctx), total-current)
+		snowflake.GenID(), bizctx.TenantID(ctx), total-current)
 	return err
 }
 
@@ -53,17 +53,17 @@ func TestTenantDeptCountIsCappedPostgres(t *testing.T) {
 		if err := fillTenantDeptsTx(ctx, tx, systemorg.MaxTenantDepts-1); err != nil {
 			return err
 		}
-		last := &model.DeptEditInput{Name: fmt.Sprintf("最后一个部门%d", utility.GenID()), Status: 1}
+		last := &model.DeptEditInput{Name: fmt.Sprintf("最后一个部门%d", snowflake.GenID()), Status: 1}
 		if err := systemorg.Dept().Edit(ctx, last); err != nil {
 			return fmt.Errorf("the department that reaches the cap must be created, got %v", err)
 		}
-		over := &model.DeptEditInput{Name: fmt.Sprintf("超出上限%d", utility.GenID()), Status: 1}
+		over := &model.DeptEditInput{Name: fmt.Sprintf("超出上限%d", snowflake.GenID()), Status: 1}
 		if err := systemorg.Dept().Edit(ctx, over); !isDeptCapacityError(err) {
 			return fmt.Errorf("a department over the cap must be rejected, got %v", err)
 		}
 
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "ldap", Name: "容量目录", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "ldap", Name: "容量目录", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Kind: source.Kind, Name: source.Name, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}

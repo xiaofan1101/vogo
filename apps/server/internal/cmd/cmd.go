@@ -35,7 +35,6 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemidentity "vogo/internal/service/system/identity"
 	tenantbackup "vogo/internal/service/tenant/backup"
-	"vogo/utility"
 )
 
 var (
@@ -45,7 +44,7 @@ var (
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			g.Log().Infof(ctx, "Vogo Server 启动 %s", buildinfo.Summary())
-			if err := utility.ValidateStartupSecurity(ctx); err != nil {
+			if err := validateStartupSecurity(ctx); err != nil {
 				g.Log().Errorf(ctx, "启动安全配置校验失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
@@ -60,7 +59,7 @@ var (
 				g.Log().Errorf(ctx, "数据库版本核对失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
-			if nodeID, err := utility.InitSnowflakeWithDBLease(ctx); err != nil {
+			if nodeID, err := initSnowflakeWithDBLease(ctx); err != nil {
 				g.Log().Errorf(ctx, "初始化 Snowflake 节点租约失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			} else {

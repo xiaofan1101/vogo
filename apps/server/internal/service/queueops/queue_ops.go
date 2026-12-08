@@ -22,7 +22,7 @@ import (
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/service/system/exporttask"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 // 业务队列只运维平台自身的后台队列；任务中心的执行记录与告警投递在任务中心处理。

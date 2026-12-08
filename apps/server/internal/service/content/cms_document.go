@@ -21,8 +21,8 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func cmsDocumentParamError(key string) error {
@@ -113,7 +113,7 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 			return nil
 		}
 		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
-			Id: utility.GenID(), TenantId: tenantID, Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
+			Id: snowflake.GenID(), TenantId: tenantID, Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
 			Type: contentschema.DocumentType, Status: input.Status, Sort: input.Sort, Remark: input.Remark, CreatedBy: userID,
 		}).Insert()
 		return err
@@ -258,7 +258,7 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 			}
 			return nil
 		}
-		data.Id = utility.GenID()
+		data.Id = snowflake.GenID()
 		data.TenantId = tenantID
 		data.CreatedBy = userID
 		if input.Status == consts.StatusEnabled {

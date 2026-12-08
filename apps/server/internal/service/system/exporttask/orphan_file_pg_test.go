@@ -18,13 +18,13 @@ import (
 	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertStoredFile 登记一个已上传完成的本地文件：附件记录加上传完成时写入的定位快照。generated 为真时与导出生成的文件相同，
 // deleted_by 从登记起就是系统标识 0。
 func insertStoredFile(ctx context.Context, tx gdb.TX, tenantID, root string, createdAt time.Time, generated bool) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	path := filepath.Join(root, tenantID, fmt.Sprintf("%d.csv", id))
 	locator, err := json.Marshal(systemattachment.AttachmentObjectLocator{Version: 1, Driver: "local", Path: path, LocalRoot: root})
 	if err != nil {
@@ -39,7 +39,7 @@ func insertStoredFile(ctx context.Context, tx gdb.TX, tenantID, root string, cre
 		return 0, err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status,processed_at)
-		VALUES($1,$2,$3,'local',$4,$5,'done',NOW())`, utility.GenID(), tenantID, id, path, string(locator))
+		VALUES($1,$2,$3,'local',$4,$5,'done',NOW())`, snowflake.GenID(), tenantID, id, path, string(locator))
 	return id, err
 }
 
@@ -80,7 +80,7 @@ func TestOrphanGeneratedExportFilesAreCleanedPostgres(t *testing.T) {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO sys_export_task (id,tenant_id,export_type,status,attachment_id,expires_at) VALUES($1,$2,'user','succeeded',$3,$4)`,
-			utility.GenID(), tenantID, referenced, time.Now().Add(24*time.Hour))
+			snowflake.GenID(), tenantID, referenced, time.Now().Add(24*time.Hour))
 		return err
 	}); err != nil {
 		t.Fatal(err)

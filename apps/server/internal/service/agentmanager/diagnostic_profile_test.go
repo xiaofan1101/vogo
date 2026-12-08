@@ -17,7 +17,7 @@ import (
 	"vogo/internal/infra/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // useTempDiagnosticStore 让诊断文件写进临时目录，测试结束后恢复。
@@ -37,7 +37,7 @@ func profileIdentity(tenantID string, agentRecordID int64) agentmodel.Identity {
 func createProfileRecord(t *testing.T, store *diagnostics.Store, status diagnostics.Status, createdAt time.Time) diagnostics.Record {
 	t.Helper()
 	record := diagnostics.Record{
-		ID: strconv.FormatInt(utility.GenID(), 10), TenantID: "acme", TargetType: diagnostics.TargetAgent, TargetID: "77",
+		ID: strconv.FormatInt(snowflake.GenID(), 10), TenantID: "acme", TargetType: diagnostics.TargetAgent, TargetID: "77",
 		TargetName: "agent-a", ProfileTypes: []diagnostics.ProfileType{diagnostics.ProfileHeap}, Status: status, CreatedAt: createdAt,
 		Deadline: diagnostics.DeadlineFor(createdAt, []diagnostics.ProfileType{diagnostics.ProfileHeap}, 0),
 	}
@@ -89,7 +89,7 @@ func TestProfileCommandsCarryEverySelectedType(t *testing.T) {
 	}
 	ctx := context.Background()
 	request := diagnostics.Request{
-		TenantID: "acme", TargetType: diagnostics.TargetAgent, TargetID: "79", ID: strconv.FormatInt(utility.GenID(), 10),
+		TenantID: "acme", TargetType: diagnostics.TargetAgent, TargetID: "79", ID: strconv.FormatInt(snowflake.GenID(), 10),
 		ProfileTypes: []diagnostics.ProfileType{diagnostics.ProfileCPU, diagnostics.ProfileGoroutine}, Seconds: 15,
 		Deadline: time.Now().Add(time.Minute),
 	}

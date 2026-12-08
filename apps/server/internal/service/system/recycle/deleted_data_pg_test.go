@@ -24,7 +24,7 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestDeletedDataRestoresOnlyCurrentUserDeletionBatchPostgres(t *testing.T) {
@@ -74,7 +74,7 @@ func TestDeletedDataUniqueConflictRollsBackMainAndBindingsPostgres(t *testing.T)
 		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Username: f.Username, Password: "unusable-test-hash", Status: 1}).Insert(); err != nil {
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Username: f.Username, Password: "unusable-test-hash", Status: 1}).Insert(); err != nil {
 			return err
 		}
 		err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}})
@@ -210,11 +210,11 @@ func TestDeletedDataPurgeRemovesBindingsButPreservesRolesPostgres(t *testing.T) 
 
 func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		otherID := utility.GenID()
+		otherID := snowflake.GenID()
 		if err := tenancy.SetTenantScopeTx(ctx, tx, "deleted_foreign_fixture"); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture", Username: f.Username, Password: "unusable-test-hash", Status: 1, DeleteBatchId: utility.GenID()}).Insert(); err != nil {
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture", Username: f.Username, Password: "unusable-test-hash", Status: 1, DeleteBatchId: snowflake.GenID()}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: otherID, TenantId: "deleted_foreign_fixture"}).Delete(); err != nil {
@@ -254,7 +254,7 @@ func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 
 func TestDeletedDataMissingBatchAndIndependentChildrenPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		deptID, postID := utility.GenID(), utility.GenID()
+		deptID, postID := snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: deptID, TenantId: consts.DefaultTenantId, Name: "删除依赖部门", Status: 1}).Insert(); err != nil {
 			return err
 		}
@@ -335,9 +335,9 @@ func TestDeletedDataHiddenFieldsCannotBeSearchedPostgres(t *testing.T) {
 
 func TestDeletedMenuPackageValidationPreservesTenantScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		tenantID := fmt.Sprintf("deleted_%d", utility.GenID())
-		packageID := fmt.Sprint(utility.GenID())
-		templateID := utility.GenID()
+		tenantID := fmt.Sprintf("deleted_%d", snowflake.GenID())
+		packageID := fmt.Sprint(snowflake.GenID())
+		templateID := snowflake.GenID()
 		code := fmt.Sprintf("fixture:package:%d", templateID)
 		if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: packageID, Name: "删除套餐回归", Code: packageID, Status: 1, MenuIds: gjson.New([]int64{})}).Insert(); err != nil {
 			return err
@@ -420,7 +420,7 @@ func TestDeletedUserRestoreRespectsQuotaPostgres(t *testing.T) {
 
 func TestDeletedDataRestoreRebuildsHierarchyAndValidatesRoleFieldsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		root, parent, child := utility.GenID(), utility.GenID(), utility.GenID()
+		root, parent, child := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, id := range []int64{root, parent, child} {
 			values := do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("恢复层级%d", id), Level: 1, TreePath: "0/", CreatedBy: f.Actor}
 			if id == child {
@@ -492,7 +492,7 @@ func TestDeletedDataPurgePreservesOtherRecoveryBatchesPostgres(t *testing.T) {
 
 func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		root, child, outside, other := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		root, child, outside, other := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		prefix := fmt.Sprintf("deleted_scope_fixture_%d", f.User)
 		for _, id := range []int64{root, child, outside, other} {
 			values := do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("%s_%d", prefix, id), Level: 1, TreePath: "0/", CreatedBy: f.Actor}
@@ -536,7 +536,7 @@ func TestDeletedDepartmentScopeIncludesOnlyAuthorizedDeletedDescendantsPostgres(
 // 恢复角色会让绑定它的 Token 重新得到开放 API 能力，与重新启用角色一样要求操作人有对应的业务权限。
 func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		roleID := utility.GenID()
+		roleID := snowflake.GenID()
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "开放接口角色", Code: fmt.Sprintf("restore_api_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err
 		}
@@ -557,11 +557,11 @@ func TestDeletedRoleRestoreChecksOpenAPIGrantsPostgres(t *testing.T) {
 // 身份源映射在角色删除后仍保留：恢复被映射的角色会让映射重新把它授给命中的所有账号，与新增映射一样要求全部数据范围。
 func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		roleID := utility.GenID()
+		roleID := snowflake.GenID()
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: roleID, TenantId: consts.DefaultTenantId, Name: "映射角色", Code: fmt.Sprintf("restore_mapped_%d", roleID), DataScope: systemaccess.DataScopeSelf, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId, SourceId: utility.GenID(), ExternalGroup: "ops", RoleId: roleID}).Insert(); err != nil {
+		if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, SourceId: snowflake.GenID(), ExternalGroup: "ops", RoleId: roleID}).Insert(); err != nil {
 			return err
 		}
 		if err := systemrole.Role().Delete(ctx, []int64{roleID}); err != nil {

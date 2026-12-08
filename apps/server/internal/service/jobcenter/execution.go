@@ -18,7 +18,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 阻塞策略结束执行时写进 error_message 的原因编码（见 scheduler.go 的说明）。
@@ -221,7 +221,7 @@ func (s *Service) triggerJobTx(
 	}
 	requestId = strings.TrimSpace(requestId)
 	if requestId == "" {
-		requestId = fmt.Sprintf("%d", utility.GenID())
+		requestId = fmt.Sprintf("%d", snowflake.GenID())
 	}
 	triggerKey := triggerType + ":" + fmt.Sprintf("%d", job.Id) + ":" + requestId
 	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenantId+":"+triggerKey); err != nil {
@@ -307,7 +307,7 @@ func (s *Service) triggerJobTx(
 			}
 		}
 	}
-	output.ExecutionId = utility.GenID()
+	output.ExecutionId = snowflake.GenID()
 	now := gtime.Now()
 	snapshot, err := definitionSnapshot(ctx, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))
 	if err != nil {
@@ -339,7 +339,7 @@ func (s *Service) triggerJobTx(
 		return nil, err
 	}
 	if executionStatus == jobmodel.ExecutionStatusSkipped {
-		shardID, attemptID := utility.GenID(), utility.GenID()
+		shardID, attemptID := snowflake.GenID(), snowflake.GenID()
 		if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Data(do.JobExecutionShard{
 			Id: shardID, TenantId: tenantId, ExecutionId: output.ExecutionId, ShardIndex: 0, ShardTotal: 1,
 			ShardParam: gjson.New(map[string]any{"index": 0, "total": 1}), Status: jobmodel.ExecutionStatusSkipped,
@@ -385,7 +385,7 @@ func insertQueuedShardsTx(
 	shards := make([]do.JobExecutionShard, 0, totalShards)
 	attempts := make([]do.JobExecutionAttempt, 0, totalShards)
 	for shardIndex := 0; shardIndex < totalShards; shardIndex++ {
-		shardId := utility.GenID()
+		shardId := snowflake.GenID()
 		preferredAgentId := int64(0)
 		if len(preferredAgents) > 0 {
 			preferredAgentId = preferredAgents[shardIndex%len(preferredAgents)]
@@ -396,7 +396,7 @@ func insertQueuedShardsTx(
 			Status: jobmodel.ExecutionStatusQueued, CurrentAttempt: 1, CreatedBy: requestedBy, UpdatedBy: requestedBy,
 		})
 		attempts = append(attempts, do.JobExecutionAttempt{
-			Id: utility.GenID(), TenantId: tenantId, ExecutionId: executionId, ShardId: shardId, AttemptNo: 1,
+			Id: snowflake.GenID(), TenantId: tenantId, ExecutionId: executionId, ShardId: shardId, AttemptNo: 1,
 			Status: jobmodel.ExecutionStatusQueued, AvailableAt: now, LeaseToken: 0, Retryable: true, Result: gjson.New(map[string]any{}),
 			CreatedBy: requestedBy, UpdatedBy: requestedBy,
 		})

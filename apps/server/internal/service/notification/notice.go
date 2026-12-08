@@ -22,8 +22,8 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sNotice struct{}
@@ -139,7 +139,7 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 				return noticeNotFoundError()
 			}
 		} else {
-			noticeId = utility.GenID()
+			noticeId = snowflake.GenID()
 			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
 				Id:               noticeId,
 				TenantId:         tenantId,
@@ -202,7 +202,7 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 			if err := cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id}); err != nil {
 				return err
 			}
-			batch := utility.GenID()
+			batch := snowflake.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_notice", id, userId, batch); err != nil {
 				return err
 			}

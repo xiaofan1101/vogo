@@ -25,8 +25,8 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 func (s *sIdentitySource) Preview(ctx context.Context, id int64) (int64, error) {
@@ -56,7 +56,7 @@ func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminId
 	if count > 0 {
 		return 0, inputerror.Invalid("identity.sync_running")
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	err = dbmodel.RequireOne(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: id, TenantId: source.TenantId, SourceId: source.Id, SourceVersion: source.Version, Mode: mode, Status: "queued", ActorId: bizctx.UserID(ctx)}).Insert())
 	return id, err
 }
@@ -325,7 +325,7 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 		}
 	}
 	if source.RootDeptId == 0 {
-		source.RootDeptId = utility.GenID()
+		source.RootDeptId = snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: source.RootDeptId, TenantId: tenant, Name: source.Name, Pid: 0, Level: 1, TreePath: "0/", Status: 1, IdentitySourceId: source.Id, CreatedBy: actor}).Insert()); err != nil {
 			return nil, err
 		}
@@ -360,11 +360,11 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 				return nil, e
 			}
 			if id == 0 || owner.Int64() != source.Id {
-				id = utility.GenID()
+				id = snowflake.GenID()
 			}
 		}
 		if !exists {
-			id = utility.GenID()
+			id = snowflake.GenID()
 		}
 		parent := source.RootDeptId
 		if d.ParentID != "" {
@@ -391,7 +391,7 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 		if exists {
 			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: tenant, Id: old.Id, SourceId: source.Id}).Data(do.AdminIdentityOrgUnit{ParentExternalId: d.ParentID, ExternalName: d.Name, DeptId: id, Status: orgStatus}).Update())
 		} else {
-			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: d.ID, ParentExternalId: d.ParentID, ExternalName: d.Name, DeptId: id, Status: orgStatus}).Insert())
+			err = dbmodel.RequireOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: snowflake.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: d.ID, ParentExternalId: d.ParentID, ExternalName: d.Name, DeptId: id, Status: orgStatus}).Insert())
 		}
 		if err != nil {
 			return nil, err
@@ -466,7 +466,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		return 0, nil
 	}
 	if old.Id == 0 {
-		old.Id = utility.GenID()
+		old.Id = snowflake.GenID()
 		old.SourceId = source.Id
 		old.Status = "active"
 		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: old.Id, TenantId: tenant, SourceId: source.Id, ExternalId: u.ID, Username: u.Username, DisplayName: u.Name, Status: "active"}).Insert()); err != nil {
@@ -520,7 +520,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 		if err := systemguard.EnsureUserQuotaAvailableTx(ctx, tx, tenant, 1); err != nil {
 			return 0, err
 		}
-		account.Id = utility.GenID()
+		account.Id = snowflake.GenID()
 		account.Username = u.Username
 		account.IdentitySourceId = source.Id
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: account.Id, TenantId: tenant, Username: u.Username, RealName: u.Name, Email: u.Email, Phone: u.Phone, IdentitySourceId: source.Id, LocalLoginEnabled: false, Status: 1, CreatedBy: bizctx.UserID(ctx)}).Insert()); err != nil {
@@ -578,7 +578,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	if old.UserId > 0 {
 		for _, m := range mappings {
 			if u.InGroup(m.ExternalGroup) {
-				if err = dbmodel.RequireOne(dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, IdentityId: old.Id, MappingId: m.ID, UserId: old.UserId, RoleId: m.RoleId}).Insert()); err != nil {
+				if err = dbmodel.RequireOne(dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: snowflake.GenID(), TenantId: tenant, SourceId: source.Id, IdentityId: old.Id, MappingId: m.ID, UserId: old.UserId, RoleId: m.RoleId}).Insert()); err != nil {
 					return 0, err
 				}
 			}

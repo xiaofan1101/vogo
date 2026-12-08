@@ -20,20 +20,20 @@ import (
 	"vogo/internal/security/directory"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestIdentityFederationPreservesDepartmentAndBoundsSessionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Name: "SSO", Kind: "oidc", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "SSO", Kind: "oidc", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
 		if _, err := enqueueIdentitySyncTx(ctx, tx, source, "preview"); err == nil {
 			return fmt.Errorf("login-only source accepted directory sync")
 		}
-		deptID := utility.GenID()
+		deptID := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: deptID, TenantId: tenant, Name: "Local team", Pid: 0, Level: 1, TreePath: "0/", Status: 1}).Insert()); err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ func TestIdentityFederationPreservesDepartmentAndBoundsSessionPostgres(t *testin
 		if err = dbmodel.RequireOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: f.User}).Data(do.AdminUser{IdentitySourceId: source.Id, LocalLoginEnabled: false}).Update()); err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: "stable", Username: f.Username, UserId: f.User, Status: "active"}).Insert()); err != nil {
+		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: snowflake.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: "stable", Username: f.Username, UserId: f.User, Status: "active"}).Insert()); err != nil {
 			return err
 		}
 		deadline := time.Now().Add(90 * time.Second).Unix()
@@ -79,11 +79,11 @@ func TestIdentitySAMLStagedResultRequiresSameBrowserAndIsOneUsePostgres(t *testi
 		state, _ := identityNonce()
 		browser, _ := identityNonce()
 		other, _ := identityNonce()
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Kind: "saml", Status: 1, Version: 1}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Kind: "saml", Status: 1, Version: 1}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: "SAML", Kind: "saml", Status: 1, Version: 1}).Insert()); err != nil {
 			return err
 		}
-		ticket := entity.AdminIdentityTicket{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, SourceVersion: 1}
+		ticket := entity.AdminIdentityTicket{Id: snowflake.GenID(), TenantId: tenant, SourceId: source.Id, SourceVersion: 1}
 		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: tenant, SourceId: source.Id, SourceVersion: 1, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}

@@ -9,7 +9,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	smsservice "vogo/internal/service/sms"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 const (

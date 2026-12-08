@@ -28,7 +28,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // createLoginTestUser 建一个已提交的后台账号，测试结束后清理账号和它的登录日志。
@@ -39,7 +39,7 @@ func createLoginTestUser(t *testing.T, password string, row do.AdminUser) string
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := utility.GenID()
+	userID := snowflake.GenID()
 	username := fmt.Sprintf("disclosure_%d", userID)
 	row.Id, row.TenantId, row.Username, row.Password, row.RealName = userID, tenantID, username, string(hash), "登录提示测试"
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: 1, Username: "admin"})
@@ -101,12 +101,12 @@ func TestFailureLockCountsOnlyCredentialFailuresPostgres(t *testing.T) {
 		t.Skip("requires PostgreSQL integration database")
 	}
 	tenantID := consts.DefaultTenantId
-	username := fmt.Sprintf("lock_count_%d", utility.GenID())
+	username := fmt.Sprintf("lock_count_%d", snowflake.GenID())
 	ip := "203.0.113.77"
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, ClientIP: ip})
 	insert := func(txCtx context.Context, tx gdb.TX, message string, count int) error {
 		for i := 0; i < count; i++ {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: message, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: message, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -146,7 +146,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 		t.Skip("requires PostgreSQL integration database")
 	}
 	tenantID := consts.DefaultTenantId
-	username := fmt.Sprintf("ldap_lock_%d", utility.GenID())
+	username := fmt.Sprintf("ldap_lock_%d", snowflake.GenID())
 	ctx := bizfixture.LoginContextFromIP(tenantID)
 	ip := bizctx.ClientIP(ctx)
 	t.Cleanup(func() {
@@ -156,7 +156,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 	})
 	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		for i := 0; i < 5; i++ {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.IdentityLoginFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -164,7 +164,7 @@ func TestEnterprisePasswordLoginChecksTheFailureLockFirstPostgres(t *testing.T) 
 	}); err != nil {
 		t.Fatal(err)
 	}
-	normalized, err := systemidentity.IdentityPasswordLoginGate(ctx, utility.GenID(), "  "+strings.ToUpper(username)+" ")
+	normalized, err := systemidentity.IdentityPasswordLoginGate(ctx, snowflake.GenID(), "  "+strings.ToUpper(username)+" ")
 	if err == nil || !strings.Contains(err.Error(), "登录失败次数过多") {
 		t.Fatalf("a locked enterprise account must be rejected before the directory is asked, got %v", err)
 	}

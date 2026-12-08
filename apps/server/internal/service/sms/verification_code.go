@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/entity"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // PasswordResetTemplateCode 是「找回密码」短信场景的模板编码。租户在短信模板里新建这个编码的启用模板，
@@ -82,7 +82,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 	if err != nil {
 		return err
 	}
-	logID := utility.GenID()
+	logID := snowflake.GenID()
 	var prepared SmsPreparedSend
 	var channel model.NotificationChannelInput
 	err = tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {

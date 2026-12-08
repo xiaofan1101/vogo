@@ -22,7 +22,7 @@ import (
 	fm "vogo/internal/model/flowcenter"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
@@ -61,14 +61,14 @@ func makeDefinition(ctx context.Context, f fixture, mode string) (int64, error) 
 	c.Steps[0].Mode = mode
 	c.Steps[0].AssigneeType = "users"
 	c.Steps[0].UserIDs = []string{fmt.Sprint(f.reviewer), fmt.Sprint(f.second)}
-	id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", utility.GenID()), Name: "测试流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+	id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "测试流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 	if e != nil {
 		return 0, e
 	}
 	return id, FlowCenter().Publish(ctx, id, 1)
 }
 func startFixture(ctx context.Context, id int64) (int64, error) {
-	return FlowCenter().StartInstance(ctx, fm.StartInput{DefinitionID: id, Title: "申请测试", RequestKey: fmt.Sprintf("request_%d", utility.GenID()), Priority: "normal", FormData: map[string]any{"amount": 10000}})
+	return FlowCenter().StartInstance(ctx, fm.StartInput{DefinitionID: id, Title: "申请测试", RequestKey: fmt.Sprintf("request_%d", snowflake.GenID()), Priority: "normal", FormData: map[string]any{"amount": 10000}})
 }
 func actAs(ctx context.Context, id, user int64, action string) (fm.ActionInput, error) {
 	ctx = bizctx.WithValues(ctx, bizctx.Values{UserID: user})
@@ -76,7 +76,7 @@ func actAs(ctx context.Context, id, user int64, action string) (fm.ActionInput, 
 	if e != nil {
 		return fm.ActionInput{}, e
 	}
-	in := fm.ActionInput{ID: id, Revision: d.Instance.Revision, Action: action, Comment: "回归操作", RequestKey: fmt.Sprintf("action_%d", utility.GenID())}
+	in := fm.ActionInput{ID: id, Revision: d.Instance.Revision, Action: action, Comment: "回归操作", RequestKey: fmt.Sprintf("action_%d", snowflake.GenID())}
 	for _, t := range d.Tasks {
 		if t.AssigneeID == user && t.Status == "pending" {
 			in.TaskID = t.ID
@@ -173,7 +173,7 @@ func TestFlowReturnResubmitDelegateAndConditionPostgres(t *testing.T) {
 		c.Steps[0].UserIDs = []string{fmt.Sprint(f.reviewer)}
 		c.Steps = append(c.Steps, fm.Step{Key: "extra", Name: "大额会签", Kind: "approval", Mode: "all", AssigneeType: "users", UserIDs: []string{fmt.Sprint(f.reviewer)}, Condition: &fm.Condition{Field: "amount", Operator: "gt", Value: "20000"}})
 		c.Steps = append(c.Steps, fm.Step{Key: "copy", Name: "抄送", Kind: "cc", Mode: "all", AssigneeType: "initiator"})
-		id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", utility.GenID()), Name: "条件流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
+		id, e := FlowCenter().SaveDefinition(ctx, fm.DefinitionInput{Code: fmt.Sprintf("test.%d", snowflake.GenID()), Name: "条件流程", Enabled: true, Config: c, RoleIDs: []string{fmt.Sprint(f.role)}})
 		if e != nil {
 			return e
 		}
@@ -287,7 +287,7 @@ func TestFlowPermissionRevocationMissingAssigneeAndLimitsPostgres(t *testing.T) 
 }
 
 func setupFixtureTx(ctx context.Context, tx gdb.TX) (fixture, error) {
-	f := fixture{actor: utility.GenID(), reviewer: utility.GenID(), second: utility.GenID(), outsider: utility.GenID()}
+	f := fixture{actor: snowflake.GenID(), reviewer: snowflake.GenID(), second: snowflake.GenID(), outsider: snowflake.GenID()}
 	r, e := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: "default", Code: "superadmin"}).Fields("id").Value()
 	if e != nil {
 		return f, e
@@ -301,7 +301,7 @@ func setupFixtureTx(ctx context.Context, tx gdb.TX) (fixture, error) {
 			return f, e
 		}
 		if id != f.outsider {
-			if _, e := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: "default", UserId: id, RoleId: f.role}).Insert(); e != nil {
+			if _, e := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: id, RoleId: f.role}).Insert(); e != nil {
 				return f, e
 			}
 		}
@@ -364,7 +364,7 @@ func TestFlowTimeoutRetentionAndRLSPostgres(t *testing.T) {
 		if _, e = tx.ExecContext(ctx, "SAVEPOINT denied_write"); e != nil {
 			return e
 		}
-		_, blocked := dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: utility.GenID(), TenantId: "default", InstanceId: instance, Action: "forbidden", RequestKey: "forbidden_write"}).Insert()
+		_, blocked := dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: snowflake.GenID(), TenantId: "default", InstanceId: instance, Action: "forbidden", RequestKey: "forbidden_write"}).Insert()
 		if _, e = tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT denied_write"); e != nil {
 			return e
 		}
@@ -518,7 +518,7 @@ func TestFlowConcurrentStartAndVotesPostgres(t *testing.T) {
 
 func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
-		dept, otherDept, role := utility.GenID(), utility.GenID(), utility.GenID()
+		dept, otherDept, role := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, id := range []int64{dept, otherDept} {
 			if _, e := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: "default", Name: fmt.Sprint("flow dept ", id), Pid: 0, TreePath: "0/", Status: 1}).Insert(); e != nil {
 				return e
@@ -530,7 +530,7 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 		if _, e := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: "default", Name: "流程范围回归", Code: fmt.Sprint("flow_scope_", role), DataScope: 2, Status: 1}).Insert(); e != nil {
 			return e
 		}
-		if _, e := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: "default", UserId: f.outsider, RoleId: role}).Insert(); e != nil {
+		if _, e := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: f.outsider, RoleId: role}).Insert(); e != nil {
 			return e
 		}
 		menus, e := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: "default", Type: 3}).WhereIn("auth_code", []string{"flow:instance:manage", "flow:task:handle"}).Fields("id").Array()
@@ -541,7 +541,7 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 			return errors.New("missing flow permission menu")
 		}
 		for _, menu := range menus {
-			if _, e = dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: "default", RoleId: role, MenuId: menu.Int64()}).Insert(); e != nil {
+			if _, e = dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: "default", RoleId: role, MenuId: menu.Int64()}).Insert(); e != nil {
 				return e
 			}
 		}
@@ -580,14 +580,14 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 		if _, e = dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: "default", Id: role}).Data(do.AdminRole{DataScope: 4}).Update(); e != nil {
 			return e
 		}
-		if _, e = dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: utility.GenID(), TenantId: "default", RoleId: role, DeptId: dept}).Insert(); e != nil {
+		if _, e = dao.AdminRoleDept.Ctx(ctx).TX(tx).Data(do.AdminRoleDept{Id: snowflake.GenID(), TenantId: "default", RoleId: role, DeptId: dept}).Insert(); e != nil {
 			return e
 		}
 		if _, e = FlowCenter().Detail(viewer, id); e != nil {
 			return fmt.Errorf("explicit extra-department grant: %w", e)
 		}
 		for n := 0; n < 55; n++ {
-			if _, e = dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: utility.GenID(), TenantId: "default", InstanceId: id, Action: "remind", RequestKey: fmt.Sprintf("paging_%d", n)}).Insert(); e != nil {
+			if _, e = dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: snowflake.GenID(), TenantId: "default", InstanceId: id, Action: "remind", RequestKey: fmt.Sprintf("paging_%d", n)}).Insert(); e != nil {
 				return e
 			}
 		}
@@ -633,7 +633,7 @@ func TestFlowTransferRejectWithdrawAndRevisionPostgres(t *testing.T) {
 		}
 		task := detail.PendingTasks[0]
 		// 转交目标不能是发起人；给夹具外的用户授予办理权限后转交给他。
-		if _, e = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: "default", UserId: f.outsider, RoleId: f.role}).Insert(); e != nil {
+		if _, e = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: f.outsider, RoleId: f.role}).Insert(); e != nil {
 			return e
 		}
 		req := fm.ActionInput{ID: id, TaskID: task.ID, Revision: detail.Instance.Revision, Action: "transfer", Comment: "转交测试", TargetUserID: f.outsider, RequestKey: fmt.Sprint("transfer_", id)}
@@ -692,7 +692,7 @@ func TestFlowVersionRetentionPreservesRunningSnapshotPostgres(t *testing.T) {
 		}
 		rows := []do.FlowVersion{}
 		for v := 2; v <= 101; v++ {
-			rows = append(rows, do.FlowVersion{Id: utility.GenID(), TenantId: "default", DefinitionId: definition, Version: v, Name: "保留期测试", Config: gjson.New(source.Interface()), CreatedBy: f.actor})
+			rows = append(rows, do.FlowVersion{Id: snowflake.GenID(), TenantId: "default", DefinitionId: definition, Version: v, Name: "保留期测试", Config: gjson.New(source.Interface()), CreatedBy: f.actor})
 		}
 		if _, e = dao.FlowVersion.Ctx(ctx).TX(tx).Data(rows).Insert(); e != nil {
 			return e

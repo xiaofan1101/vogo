@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 // 角色是多人共享的授权单元：改角色等于同时改所有成员的权限。这里补上从角色侧绕过账号侧检查的几类情况。

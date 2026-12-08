@@ -19,7 +19,7 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // “本部门”“本部门及以下”是相对范围，同样不能超出操作人自己的范围，否则“仅本人”的管理员能把自己升到整棵部门树。
@@ -130,11 +130,11 @@ func TestReenablingARoleCannotReleaseGrantsBeyondTheOperatorPostgres(t *testing.
 		if err != nil {
 			return err
 		}
-		menuId := utility.GenID()
+		menuId := snowflake.GenID()
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menuId, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("ReenableMenu%d", menuId), Title: "启用角色回归", Type: 3, AuthCode: fmt.Sprintf("reenable:test:%d", menuId), Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: narrow, MenuId: menuId}).Insert(); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: narrow, MenuId: menuId}).Insert(); err != nil {
 			return err
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: narrow}).Data(do.AdminRole{Status: consts.StatusDisabled}).Update(); err != nil {
@@ -160,7 +160,7 @@ func TestScopedOperatorsCannotCreateOrMoveTopLevelDepartmentsPostgres(t *testing
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:dept:add", "system:dept:edit"}); err != nil {
 			return err
 		}
-		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: fmt.Sprintf("新顶级%d", utility.GenID()), Status: 1}); err == nil {
+		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: fmt.Sprintf("新顶级%d", snowflake.GenID()), Status: 1}); err == nil {
 			return fmt.Errorf("a scoped operator must not create a top-level department")
 		}
 		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Id: child, Name: "下级移到顶级", Status: 1}); err == nil {

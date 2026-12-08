@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 文章和文档各自公开在不同的地址下，别名只需在同类内唯一：共用一个唯一索引时，只有文章权限的账号能借保存
@@ -38,7 +38,7 @@ func TestArticleAndDocumentSlugsAreUniquePerTypePostgres(t *testing.T) {
 				if duplicate == "article" {
 					err = Cms().ArticleEdit(ctx, &model.CmsArticleEditInput{Title: "重复文章", Slug: slug, Content: "正文"})
 				} else {
-					err = Cms().DocumentSave(ctx, &model.CmsArticleEditInput{CategoryId: document["category_id"].Int64(), Title: fmt.Sprintf("重复文档%d", utility.GenID()), Slug: slug, Content: "正文"})
+					err = Cms().DocumentSave(ctx, &model.CmsArticleEditInput{CategoryId: document["category_id"].Int64(), Title: fmt.Sprintf("重复文档%d", snowflake.GenID()), Slug: slug, Content: "正文"})
 				}
 				if err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid {
 					return fmt.Errorf("a duplicate %s slug must be a parameter error, got %v", duplicate, err)

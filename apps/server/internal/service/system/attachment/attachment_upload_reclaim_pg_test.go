@@ -13,7 +13,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 上传太慢时，清理任务可能已把上传中的记录当作中断领走并删除对象；此时上传不能再登记指向已删除对象的附件。
@@ -24,7 +24,7 @@ func TestUploadsReclaimedWhileInProgressAreNotRecordedPostgres(t *testing.T) {
 			return err
 		}
 		for status, wantRecorded := range map[string]bool{attachmentQueueStatusProcessing: false, attachmentQueueStatusProvisioning: true} {
-			queueID, attachmentID := utility.GenID(), utility.GenID()
+			queueID, attachmentID := snowflake.GenID(), snowflake.GenID()
 			if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: queueID, TenantId: consts.DefaultTenantId,
 				AttachmentId: attachmentID, Driver: "local", Path: "/upload/big.bin", Url: "u", Status: status}).Insert(); err != nil {
 				return err

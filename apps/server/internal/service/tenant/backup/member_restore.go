@@ -5,7 +5,7 @@ import (
 
 	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var memberAuthSecurityTables = map[string]bool{
@@ -46,7 +46,7 @@ func prepareMemberAuthRestore(tables map[string]json.RawMessage) error {
 		}
 		for _, row := range rows {
 			if stringFromJSON(row["principal_type"]) == systemsession.SessionPrincipalMember {
-				row["version"] = utility.GenID()
+				row["version"] = snowflake.GenID()
 			}
 		}
 		encoded, err := json.Marshal(rows)

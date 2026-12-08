@@ -15,19 +15,19 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemmenu "vogo/internal/service/system/menu"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 恢复菜单会连同角色与菜单的关联一起恢复，等同于重新给这些角色添加菜单：与恢复角色一样，操作人必须拥有这个菜单。
 // 只有平台租户能管理菜单，夹具在平台租户里构造。
 func TestRestoringMenuRoleGrantsRequiresTheOperatorToOwnTheMenuPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		menuID := utility.GenID()
+		menuID := snowflake.GenID()
 		code := fmt.Sprintf("fixture:restore-grant:%d", menuID)
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menuID, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("RestoreGrant%d", menuID), Title: "恢复授权回归", Type: 3, AuthCode: code, Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: consts.DefaultTenantId, RoleId: f.Role, MenuId: menuID}).Insert(); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RoleId: f.Role, MenuId: menuID}).Insert(); err != nil {
 			return err
 		}
 		if err := systemmenu.Menu().Delete(ctx, []int64{menuID}); err != nil {
@@ -52,7 +52,7 @@ func TestRestoringMenuRoleGrantsRequiresTheOperatorToOwnTheMenuPostgres(t *testi
 		if err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: super.Int64()}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: super.Int64()}).Insert(); err != nil {
 			return err
 		}
 		if err := DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:menu", Ids: []int64{menuID}}); err != nil {

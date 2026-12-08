@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 // 授权只能在操作人自己的范围内进行。账号原有的授权可能由范围更大的管理员给出，修改账号的其他内容时

@@ -13,7 +13,7 @@ import (
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func related(q *gdb.Model, ctx context.Context) *gdb.Model {
@@ -273,7 +273,7 @@ func (s *Service) SaveDelegation(ctx context.Context, in fm.Delegation) error {
 		}
 		d := do.FlowDelegation{DelegateId: in.DelegateID, StartsAt: gtime.New(start), EndsAt: gtime.New(end), Enabled: in.Enabled, Revision: in.Revision + 1}
 		if in.Revision == 0 {
-			d.Id = utility.GenID()
+			d.Id = snowflake.GenID()
 			d.TenantId = bizctx.TenantID(ctx)
 			d.UserId = bizctx.UserID(ctx)
 			return one(dao.FlowDelegation.Ctx(ctx).TX(tx).Data(d).InsertIgnore())

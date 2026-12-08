@@ -28,7 +28,7 @@ import (
 	"vogo/internal/operlog"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func configureDB(t *testing.T) {
@@ -54,7 +54,7 @@ func TestTargetSaveEncryptsTheSecretAndTracksRevisionsPostgres(t *testing.T) {
 	configureDB(t)
 	tenant := pgtest.NewTenant(t)
 	ctx := platformRequest()
-	name := fmt.Sprintf("目标%d", utility.GenID())
+	name := fmt.Sprintf("目标%d", snowflake.GenID())
 	input := model.LogForwardTargetSaveInput{Name: name, Kind: "http", LogTypes: []string{"operation"}, TenantScope: ScopeInclude,
 		ScopeTenantIds: []string{tenant}, IncludeBodies: true, Settings: forward.Settings{URL: "http://127.0.0.1:9/ingest", HeaderName: "X-Token"}, Secret: "s3cret-value"}
 	id, err := Service().Save(ctx, input)
@@ -147,11 +147,11 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	now := time.Now()
-	target := entity.LogForwardTarget{Id: utility.GenID(), TenantId: consts.DefaultTenantId, Name: "sink", Kind: "http", Enabled: true,
+	target := entity.LogForwardTarget{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, Name: "sink", Kind: "http", Enabled: true,
 		LogTypes: gjson.New([]string{"operation"}), TenantScope: ScopeInclude, ScopeTenantIds: gjson.New([]string{tenant}),
 		Settings: gjson.New(forward.Settings{URL: server.URL}), Revision: 1, EffectiveFrom: gtime.New(now.Add(-time.Minute)), UpdatedAt: gtime.New(now)}
 	insert := func(finishedAgo time.Duration, finished bool) int64 {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		var finishedAt any
 		if finished {
 			finishedAt = now.Add(-finishedAgo)
@@ -227,7 +227,7 @@ func TestResendRewindsOnlyTheChosenTypesPostgres(t *testing.T) {
 	configureDB(t)
 	tenant := pgtest.NewTenant(t)
 	ctx := platformRequest()
-	id, err := Service().Save(ctx, model.LogForwardTargetSaveInput{Name: fmt.Sprintf("重发%d", utility.GenID()), Kind: "http", Enabled: true,
+	id, err := Service().Save(ctx, model.LogForwardTargetSaveInput{Name: fmt.Sprintf("重发%d", snowflake.GenID()), Kind: "http", Enabled: true,
 		LogTypes: []string{"operation", "admin_login"}, TenantScope: ScopeInclude, ScopeTenantIds: []string{tenant},
 		Settings: forward.Settings{URL: "http://127.0.0.1:9/ingest"}})
 	if err != nil {

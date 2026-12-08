@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func isDataScopeChanged(err error) bool {
@@ -26,7 +26,7 @@ func isDataScopeChanged(err error) bool {
 
 // createExportDepts 建两个部门，并把操作人放进第一个。
 func createExportDepts(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (int64, int64, error) {
-	dept, otherDept := utility.GenID(), utility.GenID()
+	dept, otherDept := snowflake.GenID(), snowflake.GenID()
 	for _, id := range []int64{dept, otherDept} {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("导出范围%d", id), Status: 1}).Insert(); err != nil {
 			return 0, 0, err
@@ -76,13 +76,13 @@ func TestExportDownloadRequiresTheDataScopeItWasBuiltWithPostgres(t *testing.T) 
 		}
 		codes := []string{"system:user:export"}
 		insert := func(dataScope map[string]any) (int64, error) {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			query := map[string]any{"actorUserId": f.Actor, "actorSessionVersion": 1, "filters": map[string]any{}, "fieldRefs": []string{"system:user.username"}}
 			if dataScope != nil {
 				query["dataScope"] = dataScope
 			}
 			_, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user", Query: gjson.New(query),
-				Status: "succeeded", AttachmentId: utility.GenID(), FileName: "users.csv", ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Hour)), CreatedBy: f.Actor}).Insert()
+				Status: "succeeded", AttachmentId: snowflake.GenID(), FileName: "users.csv", ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Hour)), CreatedBy: f.Actor}).Insert()
 			return id, err
 		}
 		tasks := map[string]map[string]any{

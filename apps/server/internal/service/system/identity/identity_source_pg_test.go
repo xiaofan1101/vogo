@@ -23,13 +23,13 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Name: "目录", Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "目录", Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Version: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -38,7 +38,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		mapping := model.IdentityMapping{ID: utility.GenID(), ExternalGroup: "employees", RoleId: f.Role}
+		mapping := model.IdentityMapping{ID: snowflake.GenID(), ExternalGroup: "employees", RoleId: f.Role}
 		if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: mapping.ID, TenantId: tenant, SourceId: source.Id, RoleId: f.Role, ExternalGroup: "employees"}).Insert()); err != nil {
 			return err
 		}
@@ -141,7 +141,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		sourceID, runID := utility.GenID(), utility.GenID()
+		sourceID, runID := snowflake.GenID(), snowflake.GenID()
 		cfg := directory.Config{Kind: "ldap", Organization: &directory.OrganizationConfig{Mode: "independent", Mappings: []directory.OrganizationMapping{}}, AllowedGroups: []string{"dept:team"}}
 		settings, err := identityJSON(ctx, tenant, sourceID, IdentityConfigPurpose, cfg)
 		if err != nil {
@@ -150,7 +150,7 @@ func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 		if err = dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "同步验收", Kind: "ldap", Status: 1, Version: 1, AutoCreate: true, Settings: settings}).Insert()); err != nil {
 			return err
 		}
-		if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, RoleId: f.Role, ExternalGroup: "dept:team"}).Insert()); err != nil {
+		if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, RoleId: f.Role, ExternalGroup: "dept:team"}).Insert()); err != nil {
 			return err
 		}
 		snap := directory.Snapshot{Departments: []directory.Department{{ID: "team", Name: "研发部"}}, Users: []directory.User{{ID: "employee", Username: f.Username + "_new", Name: "员工", Email: "employee@example.invalid", Active: true, DepartmentIDs: []string{"team"}}}}
@@ -229,7 +229,7 @@ func TestIdentityOAuthTicketIsBrowserTenantBoundAndOneUsePostgres(t *testing.T) 
 		state, _ := identityNonce()
 		browser, _ := identityNonce()
 		other, _ := identityNonce()
-		id := utility.GenID()
+		id := snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
@@ -261,7 +261,7 @@ func TestIdentityOAuthTicketIsBrowserTenantBoundAndOneUsePostgres(t *testing.T) 
 func TestIdentityExpiryVersionAndDepartmentMovePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		source := entity.AdminIdentitySource{Id: utility.GenID(), TenantId: tenant, Name: "组织", Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 600}
+		source := entity.AdminIdentitySource{Id: snowflake.GenID(), TenantId: tenant, Name: "组织", Kind: "ldap", Status: 1, Version: 1, StaleSeconds: 600}
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: source.Id, TenantId: tenant, Name: source.Name, Kind: source.Kind, Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -292,7 +292,7 @@ func TestIdentityExpiryVersionAndDepartmentMovePostgres(t *testing.T) {
 		if systemorg.EnsureManualDeptTx(ctx, tx, tenant, ids["c"]) == nil {
 			return fmt.Errorf("directory department can be manually edited")
 		}
-		identity := utility.GenID()
+		identity := snowflake.GenID()
 		if err = dbmodel.RequireOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Data(do.AdminExternalIdentity{Id: identity, TenantId: tenant, SourceId: source.Id, UserId: f.User, ExternalId: "expiry", Username: f.Username, Status: "active", SourceVersion: 1, ValidUntil: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}

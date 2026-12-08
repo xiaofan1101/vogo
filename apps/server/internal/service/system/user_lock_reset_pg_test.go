@@ -23,7 +23,7 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 只有“锁定账号”权限时只能延长锁定：把仍有效的锁定改短等于提前解锁，需要“解除锁定”权限。
@@ -57,7 +57,7 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 	skipLoginCaptcha(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ip := fmt.Sprintf("198.51.%d.%d", id%250, id/250%250)
 		attempts := systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenant, "security.login.maxFailedAttempts", 5)
 		if attempts <= 0 {
@@ -65,7 +65,7 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 		}
 		failedAt := gtime.Now().Add(-10 * time.Minute)
 		for range attempts {
-			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenant, Username: f.Username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -119,7 +119,7 @@ func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
 		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("a password reset must wait for a managed password slot, got %v", err)
 		}
-		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", utility.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
+		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", snowflake.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
 		if err := systemuser.User().Edit(ctx, create); err == nil || !strings.Contains(err.Error(), "请求较多") {
 			return fmt.Errorf("creating an account must wait for a managed password slot, got %v", err)
 		}
@@ -156,12 +156,12 @@ func occupyManagedPasswordSlots(t *testing.T, tenant string) {
 // 一个租户占满了自己能用的管理密码名额时，其他租户仍能重置密码和新建账号。
 func TestManagedPasswordSlotsAreLimitedPerTenantPostgres(t *testing.T) {
 	useManagedPasswordSlots(t, 2, 1)
-	occupyManagedPasswordSlots(t, fmt.Sprintf("slot_hog_%d", utility.GenID()))
+	occupyManagedPasswordSlots(t, fmt.Sprintf("slot_hog_%d", snowflake.GenID()))
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err != nil {
 			return fmt.Errorf("another tenant filling its password slots must not block this tenant's reset, got %v", err)
 		}
-		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", utility.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
+		create := &model.UserEditInput{Username: fmt.Sprintf("managed_slot_%d", snowflake.GenID()), Password: "Managed-Slot-9274!", Status: consts.StatusEnabled}
 		if err := systemuser.User().Edit(ctx, create); err != nil {
 			return fmt.Errorf("another tenant filling its password slots must not block account creation, got %v", err)
 		}

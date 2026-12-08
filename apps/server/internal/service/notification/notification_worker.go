@@ -25,7 +25,7 @@ import (
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/tenantdispatch"
+	"vogo/utility/tenantdispatch"
 )
 
 var notificationStart sync.Once

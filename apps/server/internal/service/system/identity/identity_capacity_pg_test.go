@@ -24,7 +24,7 @@ import (
 	"vogo/internal/security/directory"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/processcheck"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type identityCapacityScenario struct {
@@ -266,7 +266,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 	var tenants []string
 	delays, runs := map[int64]time.Duration{}, map[string][]int64{}
 	for i := 0; i < scenario.tenants; i++ {
-		tenant := fmt.Sprintf("cap_%d", utility.GenID())
+		tenant := fmt.Sprintf("cap_%d", snowflake.GenID())
 		tenants = append(tenants, tenant)
 		if _, err := dbmodel.Public(ctx, dao.Tenant).Data(do.Tenant{Id: tenant, Name: "同步容量测试", Status: 1}).Insert(); err != nil {
 			t.Fatal(err)
@@ -291,7 +291,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 			}
 		})
 		for j := 0; j < scenario.sources; j++ {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			delays[id] = scenario.fastDelay
 			if scenario.slowEvery > 0 && i%scenario.slowEvery == 0 && j < 2 {
 				delays[id] = scenario.slowDelay
@@ -307,7 +307,7 @@ func seedIdentityCapacity(t *testing.T, ctx context.Context, scenario identityCa
 				}
 				// Model a previously approved empty directory. Scheduled refreshes
 				// still run all production approval/version/revocation checks.
-				if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: utility.GenID(), TenantId: tenant, SourceId: id, SourceVersion: 1, Mode: "preview", Status: "applied", FinishedAt: gtime.Now()}).Insert(); err != nil {
+				if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Data(do.AdminIdentitySyncRun{Id: snowflake.GenID(), TenantId: tenant, SourceId: id, SourceVersion: 1, Mode: "preview", Status: "applied", FinishedAt: gtime.Now()}).Insert(); err != nil {
 					return err
 				}
 				runID, err := enqueueIdentitySyncTx(ctx, tx, entity.AdminIdentitySource{Id: id, TenantId: tenant, Version: 1, Kind: "ldap"}, "scheduled")

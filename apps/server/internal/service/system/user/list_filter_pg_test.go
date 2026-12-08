@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestUserListCombinedFiltersPostgres(t *testing.T) {
@@ -69,7 +69,7 @@ func TestUserListCombinedFiltersPostgres(t *testing.T) {
 
 func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		foreignUser, foreignRole := utility.GenID(), utility.GenID()
+		foreignUser, foreignRole := snowflake.GenID(), snowflake.GenID()
 		phone := fmt.Sprint(f.User)
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where("id", f.User).Data(do.AdminUser{Phone: phone}).Update(); err != nil {
 			return err
@@ -87,7 +87,7 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 			return err
 		}
 		// Simulate a legacy inconsistent binding: a foreign role must not match it.
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.User, RoleId: foreignRole}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.User, RoleId: foreignRole}).Insert(); err != nil {
 			return err
 		}
 		result, err := User().listTx(ctx, tx, consts.DefaultTenantId, &model.UserListInput{Page: 1, PageSize: 10, RoleId: foreignRole})

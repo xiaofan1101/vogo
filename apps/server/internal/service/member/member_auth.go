@@ -25,7 +25,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/internal/viewtime"
+	"vogo/utility/viewtime"
 )
 
 type sMemberAuth struct{}

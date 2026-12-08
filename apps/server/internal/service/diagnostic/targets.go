@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/tenancy/validation"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // Target 是可以采集的对象。
@@ -83,7 +83,7 @@ func serverTargets(ctx context.Context, nodeID *int64) ([]Target, error) {
 	if err := model.Scan(&rows); err != nil {
 		return nil, err
 	}
-	current := utility.SnowflakeNodeID()
+	current := snowflake.NodeID()
 	targets := make([]Target, 0, len(rows))
 	for _, row := range rows {
 		name := firstNonEmpty(row.PodName, row.Hostname, row.InstanceId)

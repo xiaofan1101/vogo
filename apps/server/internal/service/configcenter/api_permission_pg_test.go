@@ -18,7 +18,7 @@ import (
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) {
@@ -37,7 +37,7 @@ func TestConfigClientEnforcesFreshRoleAndCredentialScopesPostgres(t *testing.T) 
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId})
 	rollback := errors.New("rollback API client fixtures")
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		role, app, environment, cluster, namespace, release, key, registration := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		role, app, environment, cluster, namespace, release, key, registration := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		code := fmt.Sprintf("permission-%d", app)
 		for _, fixture := range []struct {
 			table string

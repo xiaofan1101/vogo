@@ -19,13 +19,13 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 重命名只改下载时使用的文件名，后缀必须不变，名称里不能带目录。
 func TestAttachmentRenameKeepsTheExtensionPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, fmt.Sprintf("rename-%d.png", utility.GenID()), "png")
+		id, err := bizfixture.InsertTestAttachment(ctx, tx, f.Actor, fmt.Sprintf("rename-%d.png", snowflake.GenID()), "png")
 		if err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ func TestAttachmentRenameKeepsTheExtensionPostgres(t *testing.T) {
 
 // insertStoredTestAttachment 在本地临时目录写入文件并登记附件，可以真正打开读取。
 func insertStoredTestAttachment(ctx context.Context, tx gdb.TX, createdBy int64, root, name, content string) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	path := filepath.Join(root, consts.DefaultTenantId, fmt.Sprintf("%d-%s", id, name))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return 0, err
@@ -66,7 +66,7 @@ func insertStoredTestAttachment(ctx context.Context, tx gdb.TX, createdBy int64,
 		return 0, err
 	}
 	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-		Id: utility.GenID(), TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: locator, Status: AttachmentQueueStatusDone,
+		Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: locator, Status: AttachmentQueueStatusDone,
 	}).Insert()
 	return id, err
 }
@@ -151,7 +151,7 @@ func TestPlatformAttachmentsUsedByTenantContractsCannotBeDeletedPostgres(t *test
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO public.tenant_contract (id, tenant_id, order_id, name, attachment_id) VALUES ($1, 'customer_tenant', 'order-1', '服务合同', $2)`,
-			fmt.Sprintf("c%d", utility.GenID()), id); err != nil {
+			fmt.Sprintf("c%d", snowflake.GenID()), id); err != nil {
 			return err
 		}
 		if err := validateAttachmentPublicReferencesTx(ctx, tx, id); err == nil || !strings.Contains(err.Error(), "合同") {
@@ -196,7 +196,7 @@ func TestRenamingAMissingFileIsReportedPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:attachment:rename"}); err != nil {
 			return err
 		}
-		if err := Attachment().Rename(ctx, utility.GenID(), "report"); err == nil || !strings.Contains(err.Error(), "不存在") {
+		if err := Attachment().Rename(ctx, snowflake.GenID(), "report"); err == nil || !strings.Contains(err.Error(), "不存在") {
 			return fmt.Errorf("renaming a missing file must be reported, got %v", err)
 		}
 		return nil

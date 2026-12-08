@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 永久删除申请针对的是上传人的文件：撤回、重试都要求附件在操作人的附件数据范围内（与附件列表同一规则），
@@ -23,7 +23,7 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		purge := func(createdBy, deletedBy int64, status string) (int64, error) {
-			attachmentID, queueID := utility.GenID(), utility.GenID()
+			attachmentID, queueID := snowflake.GenID(), snowflake.GenID()
 			if _, err := tx.Exec(`INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, created_by, deleted_at, deleted_by)
 				VALUES ($1, $2, 'a.png', 'u', 1, $3, NOW(), $4)`, attachmentID, tenant, createdBy, deletedBy); err != nil {
 				return 0, err
@@ -120,8 +120,8 @@ func TestAttachmentPurgeActionsFollowAttachmentDataScopePostgres(t *testing.T) {
 			return fmt.Errorf("with all data the purge may be withdrawn, got %v", err)
 		}
 		// 附件记录已不存在的失败项无法按上传人判断范围，全部数据范围仍然可以重试，不能永远卡在失败。
-		missingFailed := utility.GenID()
-		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: missingFailed, TenantId: tenant, AttachmentId: utility.GenID(),
+		missingFailed := snowflake.GenID()
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: missingFailed, TenantId: tenant, AttachmentId: snowflake.GenID(),
 			Driver: "local", Path: "p", Url: "u", Status: "failed", PurgeRequested: true}).Insert(); err != nil {
 			return err
 		}

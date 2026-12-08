@@ -8,7 +8,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func alertFixtureCleanup(t *testing.T, tenant string) {
@@ -36,7 +36,7 @@ func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
 	ctx := context.Background()
-	stale, fresh := utility.GenID(), utility.GenID()
+	stale, fresh := snowflake.GenID(), snowflake.GenID()
 	for id, updated := range map[int64]time.Time{stale: time.Now().Add(-time.Hour), fresh: time.Now()} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_delivery (id,tenant_id,incident_id,channel,status,scheduled_at,updated_at) VALUES($1,$2,1,'inbox','sending',$3,$4)`,
 			id, tenant, time.Now().Add(-time.Hour), updated); err != nil {
@@ -60,7 +60,7 @@ func TestOneFailingAlertRuleDoesNotStopTheOthersPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
 	ctx := context.Background()
-	broken, healthy, delivery := utility.GenID(), utility.GenID(), utility.GenID()
+	broken, healthy, delivery := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	// 立即触发但接收人密文损坏：创建告警事件时解密失败。
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)
 		VALUES($1,$2,'损坏规则','cron.failed_count','>=',0,60,1,60,'{"broken":true}'::jsonb,1,0),

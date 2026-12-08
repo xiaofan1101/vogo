@@ -14,7 +14,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	"vogo/utility"
+	"vogo/internal/security/token"
 )
 
 type managedAPIGate struct {
@@ -77,8 +77,8 @@ func managedCredentialTag(secret []byte, domain string, parts ...string) string 
 }
 
 // NewManagedAPIToken 生成带签名的 Token，返回明文、Key ID 和完整 Token 的 SHA-256 摘要（入库只存摘要）。
-func NewManagedAPIToken(ctx context.Context) (token, key, digest string, err error) {
-	signing, err := utility.OpenAPICredentialSecret(ctx)
+func NewManagedAPIToken(ctx context.Context) (apiToken, key, digest string, err error) {
+	signing, err := token.OpenAPICredentialSecret(ctx)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -89,14 +89,14 @@ func NewManagedAPIToken(ctx context.Context) (token, key, digest string, err err
 	if err != nil {
 		return "", "", "", err
 	}
-	token = "vogo_api_" + key + "_" + secret + "_" + managedCredentialTag(signing, managedTokenSignDomain, key, secret)
-	hash := sha256.Sum256([]byte(token))
-	return token, key, hex.EncodeToString(hash[:]), nil
+	apiToken = "vogo_api_" + key + "_" + secret + "_" + managedCredentialTag(signing, managedTokenSignDomain, key, secret)
+	hash := sha256.Sum256([]byte(apiToken))
+	return apiToken, key, hex.EncodeToString(hash[:]), nil
 }
 
 // NewManagedAPIPublicKey 生成带签名的 publicKey。
 func NewManagedAPIPublicKey(ctx context.Context) (string, error) {
-	signing, err := utility.OpenAPICredentialSecret(ctx)
+	signing, err := token.OpenAPICredentialSecret(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -109,19 +109,19 @@ func NewManagedAPIPublicKey(ctx context.Context) (string, error) {
 
 // managedAPICredential 校验凭据的格式和签名，返回凭据类型和定位标识（publicKey 本身，或 Token 的 Key ID）。
 // 只在进程内计算、不查库；格式或签名不对时返回“未获授权”，读不到签名密钥时返回该错误。
-func managedAPICredential(ctx context.Context, token, publicKey string) (public bool, locator string, err error) {
-	signing, err := utility.OpenAPICredentialSecret(ctx)
+func managedAPICredential(ctx context.Context, apiToken, publicKey string) (public bool, locator string, err error) {
+	signing, err := token.OpenAPICredentialSecret(ctx)
 	if err != nil {
 		return false, "", err
 	}
 	if publicKey != "" {
 		parts := managedPublicPattern.FindStringSubmatch(publicKey)
-		if token != "" || len(parts) != 3 || !hmac.Equal([]byte(parts[2]), []byte(managedCredentialTag(signing, managedPublicSignDomain, parts[1]))) {
+		if apiToken != "" || len(parts) != 3 || !hmac.Equal([]byte(parts[2]), []byte(managedCredentialTag(signing, managedPublicSignDomain, parts[1]))) {
 			return true, "", managedAPIDenied()
 		}
 		return true, publicKey, nil
 	}
-	parts := managedTokenPattern.FindStringSubmatch(token)
+	parts := managedTokenPattern.FindStringSubmatch(apiToken)
 	if len(parts) != 4 || !hmac.Equal([]byte(parts[3]), []byte(managedCredentialTag(signing, managedTokenSignDomain, parts[1], parts[2]))) {
 		return false, "", managedAPIDenied()
 	}

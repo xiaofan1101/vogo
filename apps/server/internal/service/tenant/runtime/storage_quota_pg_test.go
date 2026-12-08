@@ -7,7 +7,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 回收站里的文件仍占用存储，存储配额必须把它算进去，否则反复「上传、删除」可以无限占用空间。
@@ -19,7 +19,7 @@ func TestStorageQuotaCountsFilesInTheRecycleBinPostgres(t *testing.T) {
 		if deleted {
 			query = "INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, deleted_at) VALUES ($1, $2, 'a.bin', '/a.bin', $3, NOW())"
 		}
-		if _, err := g.DB().Exec(ctx, query, utility.GenID(), tenantID, 3<<20); err != nil {
+		if _, err := g.DB().Exec(ctx, query, snowflake.GenID(), tenantID, 3<<20); err != nil {
 			t.Fatal(err)
 		}
 	}

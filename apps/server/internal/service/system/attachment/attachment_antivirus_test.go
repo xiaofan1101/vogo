@@ -26,7 +26,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/uploadtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // fakeUploadScanner 代替 clamd：记录收到的文件内容，返回预设的结论。
@@ -132,7 +132,7 @@ func TestScanUploadedSourceSkipsDisabledScanningAndServerFiles(t *testing.T) {
 // 上传入口：clamd 判定感染时 Upload 返回病毒提示，文件不写入存储，也不留下附件记录或上传中的补偿记录。
 func TestUploadRejectsInfectedFileWithoutWritingStoragePostgres(t *testing.T) {
 	root := t.TempDir()
-	name := fmt.Sprintf("infected-%d.txt", utility.GenID())
+	name := fmt.Sprintf("infected-%d.txt", snowflake.GenID())
 	content := []byte("pretend malware content")
 	var file *multipart.FileHeader
 	gtest.C(t, func(gt *gtest.T) { file = uploadtest.File(gt, name, content) })

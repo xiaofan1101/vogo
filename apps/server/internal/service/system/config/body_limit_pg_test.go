@@ -8,13 +8,13 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 请求体上限读平台的系统参数：上传接口用平台的上传大小上限（表单余量由中间件另加）；平台保存后立即生效。
 func TestRequestBodyLimitsFollowPlatformSettingsPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{RequestMaxBodyMbKey: "8"}}); err != nil {
 			t.Errorf("restore the request size limit: %v", err)

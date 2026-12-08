@@ -11,13 +11,13 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertAttachmentRecord 写入一条附件元数据；owner 非空时表示由他上传并删除、在回收站中。
 func insertAttachmentRecord(t *testing.T, tenantID string, owner *int64) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, created_by, deleted_at, deleted_by)
 		VALUES ($1, $2, 'a.png', 'u', 1, $3, CASE WHEN $3::bigint IS NULL THEN NULL ELSE NOW() END, $3)`, id, tenantID, owner); err != nil {
 		t.Fatal(err)
@@ -31,7 +31,7 @@ func insertAttachmentRecord(t *testing.T, tenantID string, owner *int64) int64 {
 // insertAdminUser 写入一个没有角色的后台账号，撤回、重试永久删除时按「仅本人」判断附件数据范围。
 func insertAdminUser(t *testing.T, tenantID string) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)
 		VALUES ($1, $2, $3, 'unusable-test-hash', '队列操作人', 1)`, id, tenantID, fmt.Sprintf("queue_actor_%d", id)); err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestSystemGeneratedPurgeCannotBeCancelledPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	actor := insertAdminUser(t, tenantID)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: actor})
-	attachmentID := utility.GenID()
+	attachmentID := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_attachment (id, tenant_id, name, url, created_by, deleted_at, deleted_by) VALUES ($1, $2, 'users.csv', 'u', $3, NOW(), 0)`, attachmentID, tenantID, actor); err != nil {
 		t.Fatal(err)
 	}
@@ -113,10 +113,10 @@ func TestSystemGeneratedPurgeCannotBeCancelledPostgres(t *testing.T) {
 // 撤销会留下绕过配额的孤儿对象，所以不能撤销，列表也不显示撤销按钮。
 func TestOrphanObjectCleanupCannotBeCancelledPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	actor := utility.GenID()
+	actor := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: actor})
 
-	leftover := insertAttachmentQueueItem(t, tenantID, utility.GenID(), "pending", "upload failed")
+	leftover := insertAttachmentQueueItem(t, tenantID, snowflake.GenID(), "pending", "upload failed")
 	replaced := insertAttachmentQueueItem(t, tenantID, insertAttachmentRecord(t, tenantID, nil), "pending", "")
 	for name, id := range map[string]int64{"upload leftover": leftover, "replaced content": replaced} {
 		err := QueueOps().Cancel(ctx, QueueAttachment, id)

@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 上级部门 ID 为负数时既不是顶级也不是已有部门，会绕过“只有全部数据范围能建顶级部门”的检查，直接按参数错误拒绝。
@@ -34,7 +34,7 @@ func TestDeptRejectsNegativeParentIdPostgres(t *testing.T) {
 			name  string
 			input *model.DeptEditInput
 		}{
-			{name: "create", input: &model.DeptEditInput{Pid: -1, Name: fmt.Sprintf("负数上级%d", utility.GenID()), Status: 1}},
+			{name: "create", input: &model.DeptEditInput{Pid: -1, Name: fmt.Sprintf("负数上级%d", snowflake.GenID()), Status: 1}},
 			{name: "move", input: &model.DeptEditInput{Id: child, Pid: -1, Name: fmt.Sprintf("负数上级移动%d", child), Status: 1}},
 		}
 		for _, attempt := range attempts {

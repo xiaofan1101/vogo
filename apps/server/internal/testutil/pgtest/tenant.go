@@ -8,7 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func NewTenant(t *testing.T) string {
@@ -17,7 +17,7 @@ func NewTenant(t *testing.T) string {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 and VOGO_PG_INTEGRATION_DSN to run PostgreSQL regression tests")
 	}
 	ctx := context.Background()
-	tenantID := "empty_scan_" + strconv.FormatInt(utility.GenID(), 10)
+	tenantID := "empty_scan_" + strconv.FormatInt(snowflake.GenID(), 10)
 	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant (id, name, status)
 		VALUES ($1, $2, 1)`, tenantID, "empty result regression"); err != nil {
 		t.Fatal(err)

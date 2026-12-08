@@ -11,12 +11,12 @@ import (
 	"vogo/internal/model"
 	systemorg "vogo/internal/service/system/org"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		name := fmt.Sprintf("负责人部门_%d", utility.GenID())
+		name := fmt.Sprintf("负责人部门_%d", snowflake.GenID())
 		if err := systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: name, LeaderUserId: f.User, Status: 1}); err != nil {
 			return err
 		}
@@ -29,7 +29,7 @@ func TestDeptLeaderLinksTenantUserPostgres(t *testing.T) {
 			t.Fatalf("department must show its leader user, got %#v", dept)
 		}
 
-		err = systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: name + "_x", LeaderUserId: utility.GenID(), Status: 1})
+		err = systemorg.Dept().Edit(ctx, &model.DeptEditInput{Name: name + "_x", LeaderUserId: snowflake.GenID(), Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "负责人不存在") {
 			t.Fatalf("a leader outside the tenant must be rejected, got %v", err)
 		}

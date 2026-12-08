@@ -23,7 +23,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type managedAPIFixture struct {
@@ -36,7 +36,7 @@ type managedAPIFixture struct {
 func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *managedAPIFixture) error) {
 	t.Helper()
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
-		f := &managedAPIFixture{tenant: fmt.Sprintf("api_test_%d", utility.GenID()), actor: utility.GenID(), role: utility.GenID(), app: utility.GenID(), env: utility.GenID()}
+		f := &managedAPIFixture{tenant: fmt.Sprintf("api_test_%d", snowflake.GenID()), actor: snowflake.GenID(), role: snowflake.GenID(), app: snowflake.GenID(), env: snowflake.GenID()}
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: f.tenant, Name: "API test", Status: 1}).Insert(); err != nil {
 			return err
 		}
@@ -50,7 +50,7 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 		}{
 			{dao.AdminRole.Table(), do.AdminRole{Id: f.role, TenantId: f.tenant, Name: "API test role", Code: "api-test", Status: 1, DataScope: systemaccess.DataScopeAll, ApiPermissions: gjson.New([]string{OpenAPIConfigRead})}},
 			{dao.AdminUser.Table(), do.AdminUser{Id: f.actor, TenantId: f.tenant, Username: "api-test", Password: "unusable", Status: 1}},
-			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: f.tenant, UserId: f.actor, RoleId: f.role}},
+			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: f.tenant, UserId: f.actor, RoleId: f.role}},
 			{dao.ConfigApp.Table(), do.ConfigApp{Id: f.app, TenantId: f.tenant, AppId: "api-test", Name: "API test", Status: 1}},
 			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: f.env, TenantId: f.tenant, AppId: f.app, Code: "TEST", Name: "test", Status: 1}},
 		} {
@@ -60,11 +60,11 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 		}
 		// 签发开放 API 访问能力要求操作人自己有对应的后台业务权限。
 		for _, code := range []string{"open-api:api:manage", "open-api:api:publish", "open-api:token:manage", "config-center:release:list", "config-center:secret:read", "job-center:job:trigger"} {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: f.tenant, Name: code, Title: code, AuthCode: code, Type: 3, Status: 1, Pid: 0, Level: 1, TreePath: "0/"}).Insert(); err != nil {
 				return err
 			}
-			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: f.tenant, RoleId: f.role, MenuId: id}).Insert(); err != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: f.tenant, RoleId: f.role, MenuId: id}).Insert(); err != nil {
 				return err
 			}
 		}

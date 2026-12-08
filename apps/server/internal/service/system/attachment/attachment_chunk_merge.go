@@ -27,7 +27,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // chunkFailureReasonMaxRunes 是写进续传记录的失败原因（第三方原文部分）的最大字数。
@@ -77,7 +77,7 @@ func beginChunkMerge(ctx context.Context, row entity.SysAttachmentChunkUpload) (
 		if received < row.ChunkCount {
 			return inputerror.Invalid("upload.chunk_incomplete", i18n.Params{"missing": row.ChunkCount - received})
 		}
-		claimed := utility.GenID()
+		claimed := snowflake.GenID()
 		if _, err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(where).Data(do.SysAttachmentChunkUpload{
 			Status: chunkUploadStatusMerging, HeartbeatAt: gtime.Now(), MergeToken: claimed, Error: "", TextParams: i18n.ParamsJSON(nil),
 		}).Update(); err != nil {
@@ -98,7 +98,7 @@ func claimStaleChunkMerge(ctx context.Context, row entity.SysAttachmentChunkUplo
 	}
 	var token int64
 	err := WithAttachmentTenantTransaction(ctx, row.TenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		claimed := utility.GenID()
+		claimed := snowflake.GenID()
 		result, err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentChunkUpload{TenantId: row.TenantId, Id: row.Id, Status: chunkUploadStatusMerging}).
 			WhereLT("heartbeat_at", gtime.New(now.Add(-attachmentChunkMergeStaleAfter))).
@@ -293,7 +293,7 @@ func ensureChunkMergeQueue(ctx context.Context, row entity.SysAttachmentChunkUpl
 	if err != nil {
 		return 0, err
 	}
-	queueId := utility.GenID()
+	queueId := snowflake.GenID()
 	err = WithAttachmentTenantTransaction(ctx, row.TenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
 			Id: queueId, TenantId: row.TenantId, AttachmentId: row.AttachmentId, Driver: locator.Driver, Path: locator.Path,

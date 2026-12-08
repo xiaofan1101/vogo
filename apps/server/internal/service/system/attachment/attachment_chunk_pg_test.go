@@ -30,7 +30,7 @@ import (
 	"vogo/internal/security/antivirus"
 	"vogo/internal/testutil/pgtest"
 	"vogo/internal/testutil/uploadtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // chunkTestFile 是 2 片多一点的文本文件，每片内容不同，用来确认按序号拼接。
@@ -66,7 +66,7 @@ func chunkFileHeader(t *testing.T, data []byte) *multipart.FileHeader {
 func chunkTestTenant(t *testing.T) (string, int64) {
 	t.Helper()
 	pgtest.RequireDB(t)
-	tenantId, userId := consts.DefaultTenantId, utility.GenID()
+	tenantId, userId := consts.DefaultTenantId, snowflake.GenID()
 	t.Cleanup(func() {
 		ctx := context.Background()
 		err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
@@ -121,7 +121,7 @@ func chunkTestService(scanner antivirus.Scanner, scannerErr error) *sAttachment 
 // chunkTestContext 模拟经过操作日志中间件的请求：开始上传要用执行前写下的那条日志的编号（这里只给编号，不写日志行，
 // 写入结果时找不到日志就不写）。要核对日志内容的测试用 auditedChunkRequest。
 func chunkTestContext(tenantId string, userId int64) context.Context {
-	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantId, UserID: userId, Language: "zh-CN"}), utility.GenID())
+	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantId, UserID: userId, Language: "zh-CN"}), snowflake.GenID())
 	return ctx
 }
 

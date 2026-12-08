@@ -19,18 +19,18 @@ import (
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		tenantID := fmt.Sprintf("dd_target_%d", utility.GenID())
-		id := utility.GenID()
+		tenantID := fmt.Sprintf("dd_target_%d", snowflake.GenID())
+		id := snowflake.GenID()
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "deleted target test", Status: 1}).Insert(); err != nil {
 			return err
 		}
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-			_, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID, Code: "restore-target", Name: "Restore target", Status: "enabled", DeletedAt: gtime.Now(), DeleteBatchId: utility.GenID()}).Insert()
+			_, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID, Code: "restore-target", Name: "Restore target", Status: "enabled", DeletedAt: gtime.Now(), DeleteBatchId: snowflake.GenID()}).Insert()
 			return err
 		}); err != nil {
 			return err
@@ -68,7 +68,7 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 
 func TestDeletedPublicPackageRestoresStringIdentityAndRejectsReferencesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := fmt.Sprintf("pkg_%d", utility.GenID())
+		id := fmt.Sprintf("pkg_%d", snowflake.GenID())
 		if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: "restore package", Code: id, Status: 1, CreatedBy: f.Actor, DeletedAt: gtime.Now()}).Insert(); err != nil {
 			return err
 		}
@@ -82,7 +82,7 @@ func TestDeletedPublicPackageRestoresStringIdentityAndRejectsReferencesPostgres(
 		if _, err := tx.Ctx(ctx).Exec(`UPDATE public.tenant_package SET deleted_at=now() WHERE id=$1`, id); err != nil {
 			return err
 		}
-		tenantID := fmt.Sprintf("dd_pkg_%d", utility.GenID())
+		tenantID := fmt.Sprintf("dd_pkg_%d", snowflake.GenID())
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "package reference", PackageId: id, Status: 2}).Insert(); err != nil {
 			return err
 		}
@@ -106,7 +106,7 @@ func TestDeletedEveryRegisteredResourceCanQueryPostgres(t *testing.T) {
 
 func TestDeletedNoticePreservesReadStateAndIndependentDismissalPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id, receipt, oldReceipt := utility.GenID(), utility.GenID(), utility.GenID()
+		id, receipt, oldReceipt := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: id, TenantId: consts.DefaultTenantId, Title: "notice recovery", Content: "content", Status: 1, CreatedBy: f.Actor, PublishedAt: gtime.Now()}).Insert(); err != nil {
 			return err
 		}
@@ -144,7 +144,7 @@ func TestDeletedNoticePreservesReadStateAndIndependentDismissalPostgres(t *testi
 
 func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		typeID, dataID := utility.GenID(), utility.GenID()
+		typeID, dataID := snowflake.GenID(), snowflake.GenID()
 		key := fmt.Sprintf("deleted_dict_%d", typeID)
 		if err := systemdict.DictType().Edit(ctx, &model.DictTypeEditInput{Name: key, Type: key, Status: 1}); err != nil {
 			return err

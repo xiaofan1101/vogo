@@ -1,7 +1,8 @@
-package utility
+package cmd
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -18,11 +19,20 @@ func validateRedisPasswordForMode(ctx context.Context, mode string) error {
 	if !runmode.IsProduct(mode) {
 		return nil
 	}
-	password, err := jwtConfigString(ctx, redisPasswordConfigKey)
+	password, err := startupConfigString(ctx, redisPasswordConfigKey)
 	if err != nil {
 		return err
 	}
 	return validateServicePasswordForMode(mode, redisPasswordConfigKey, password)
+}
+
+// startupConfigString 读取启动检查要用的字符串配置项，读不到时报出配置项名。
+func startupConfigString(ctx context.Context, key string) (string, error) {
+	value, err := g.Cfg().Get(ctx, key, "")
+	if err != nil {
+		return "", fmt.Errorf("读取 %s 失败: %w", key, err)
+	}
+	return value.String(), nil
 }
 
 // warnUnencryptedDatabaseConnections 在生产模式下对 sslmode=disable 的数据库连接打告警，不阻止启动：

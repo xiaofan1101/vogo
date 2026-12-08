@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 部门人员列表里目录员工的用户名、姓名与本地账号一样，受操作人对账号用户名、姓名字段的权限控制：
@@ -23,7 +23,7 @@ import (
 func TestDirectoryEmployeeNamesFollowAccountFieldPermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		sourceID, identityID, employeeID := utility.GenID(), utility.GenID(), utility.GenID()
+		sourceID, identityID, employeeID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		username, displayName := fmt.Sprintf("dir_person_%d", identityID), fmt.Sprintf("目录姓名%d", identityID)
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "目录字段回归", Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err

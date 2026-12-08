@@ -16,7 +16,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/envelope"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // inboxRuleWithEventsTx 建一条关联任务的站内信规则（接收人为 fixture 的两个用户），让任务失败一次产生两条待投递事件。
@@ -163,7 +163,7 @@ func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
 			return err
 		}
 		const secretURL = "https://1.1.1.1/robot/send?access_token=secret-token"
-		ruleID := utility.GenID()
+		ruleID := snowflake.GenID()
 		encrypted, err := envelope.EncryptText(ctx, consts.DefaultTenantId, ruleID, PurposeAlertRuleReceiver, secretURL)
 		if err != nil {
 			return err

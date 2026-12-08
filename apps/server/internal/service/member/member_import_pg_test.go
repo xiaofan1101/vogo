@@ -10,18 +10,18 @@ import (
 
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 会员账号在租户内已存在（不区分大小写）的行在逐行导入前直接记失败，不再校验密码、不做 bcrypt：
 // 密码不合规的行也只提示会员账号已存在，说明没有走到密码处理。
 func TestMemberImportRejectsExistingUsernamesBeforeHashingPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		existing := fmt.Sprintf("import_member_%d", utility.GenID())
+		existing := fmt.Sprintf("import_member_%d", snowflake.GenID())
 		if err := Member().Edit(ctx, &model.MemberEditInput{Username: existing, Password: "Member-Pass-9274!", Status: 1}); err != nil {
 			return err
 		}
-		fresh := fmt.Sprintf("import_member_fresh_%d", utility.GenID())
+		fresh := fmt.Sprintf("import_member_fresh_%d", snowflake.GenID())
 		csv := strings.Join([]string{
 			"username,password",
 			strings.ToUpper(existing) + ",weak",

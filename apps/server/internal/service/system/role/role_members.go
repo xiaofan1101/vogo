@@ -15,8 +15,8 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 // AddMembers 把用户加入角色；已是成员的用户保持不变。
@@ -148,7 +148,7 @@ func (c roleMemberChange) applyTx(ctx context.Context, tx gdb.TX, userId int64) 
 	}
 	if c.add {
 		_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
-			Id: utility.GenID(), TenantId: c.tenantId, UserId: userId, RoleId: c.roleId,
+			Id: snowflake.GenID(), TenantId: c.tenantId, UserId: userId, RoleId: c.roleId,
 		}).Insert()
 	} else {
 		_, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: c.tenantId, UserId: userId, RoleId: c.roleId}).Delete()

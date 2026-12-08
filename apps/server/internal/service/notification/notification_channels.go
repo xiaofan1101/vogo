@@ -20,7 +20,7 @@ import (
 	smsservice "vogo/internal/service/sms"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 type sNotificationCenter struct{}
@@ -97,7 +97,7 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 		}
 		id := row.Id
 		if id == 0 {
-			id = utility.GenID()
+			id = snowflake.GenID()
 		}
 		input, err = inheritNotificationChannelSecrets(input, previous)
 		if err != nil {

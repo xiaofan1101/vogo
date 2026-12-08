@@ -18,7 +18,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 编辑通知时投递设置以 JSON 字符串提交：GoFrame 把字符串反序列化进 NoticeDeliverySettingsInput，键名按大小写折叠匹配，
@@ -41,7 +41,7 @@ func TestFieldGuardExpandsNestedJSONStringsOnEditPostgres(t *testing.T) {
 			{"repeated map key", map[string]any{"channels": []string{"inbox"}, "smsVariables": map[string]string{"b": "2"}},
 				`{"channels":["inbox"],"smsVariables":{"a":"1"},"smsVariables":{"b":"2"}}`},
 		} {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
 				Id: id, TenantId: consts.DefaultTenantId, Title: "t", Content: "c", Status: 1, TargetType: "all",
 				DeliverySettings: gjson.New(tc.stored), CreatedBy: f.Actor,
@@ -80,12 +80,12 @@ func TestFieldGuardAnswersOutOfScopeRecordsLikeTheServicePostgres(t *testing.T) 
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, nil); err != nil {
 			return err
 		}
-		dept := utility.GenID()
+		dept := snowflake.GenID()
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: dept, TenantId: consts.DefaultTenantId, Name: "范围外部门", Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}
 		// 会员按创建人判断数据范围：由范围外的 f.User 创建。
-		member := utility.GenID()
+		member := snowflake.GenID()
 		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(do.TenantMember{
 			Id: member, TenantId: consts.DefaultTenantId, UserId: fmt.Sprintf("m%09d", member%1_000_000_000),
 			Username: fmt.Sprintf("scope_member_%d", member), Password: "unusable-test-hash", Nickname: "范围外会员", Status: 1, CreatedBy: f.User,
@@ -152,7 +152,7 @@ func TestFieldGuardDeniesRecordsItCannotReadPostgres(t *testing.T) {
 			return fmt.Errorf("platform runtime environment save route is missing from the field catalog")
 		}
 		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"agent-manager:environment.name:readonly"}), route.Resource)
-		unseen := fmt.Sprint(utility.GenID())
+		unseen := fmt.Sprint(snowflake.GenID())
 		params := map[string]any{"tenantId": "another-tenant", "id": unseen, "code": "prod", "name": "改掉的名称"}
 		if _, err := systemaccess.PrepareFieldParams(restricted, route, params); gerror.Code(err).Code() != consts.CodeNoPermission {
 			return fmt.Errorf("a record the guard cannot read must be denied when read-only fields are restricted, got %v", err)

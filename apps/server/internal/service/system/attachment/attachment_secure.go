@@ -30,8 +30,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/outboundhttp"
+	"vogo/internal/security/token"
 	"vogo/internal/tenancy"
-	"vogo/utility"
 )
 
 const (
@@ -129,25 +129,25 @@ func attachmentDownloadDeniedError() error {
 }
 
 func buildLocalAttachmentDownloadURL(ctx context.Context, tenantID string, attachmentID, expiresAt int64, disposition string) (string, error) {
-	key, err := utility.AttachmentDownloadSigningKey(ctx)
+	key, err := token.AttachmentDownloadSigningKey(ctx)
 	if err != nil {
 		return "", err
 	}
-	token, err := encodeLocalAttachmentDownloadToken(key, tenantID, attachmentID, expiresAt, disposition)
+	downloadToken, err := encodeLocalAttachmentDownloadToken(key, tenantID, attachmentID, expiresAt, disposition)
 	if err != nil {
 		return "", err
 	}
-	return localAttachmentDownloadRoute + "?token=" + url.QueryEscape(token), nil
+	return localAttachmentDownloadRoute + "?token=" + url.QueryEscape(downloadToken), nil
 }
 
 // ResolveLocalDownload validates the opaque short-lived token, then performs a
 // tenant-scoped lookup before returning a canonical local file path.
-func (s *sAttachment) ResolveLocalDownload(ctx context.Context, token string) (*model.AttachmentDownloadOutput, error) {
-	key, err := utility.AttachmentDownloadSigningKey(ctx)
+func (s *sAttachment) ResolveLocalDownload(ctx context.Context, downloadToken string) (*model.AttachmentDownloadOutput, error) {
+	key, err := token.AttachmentDownloadSigningKey(ctx)
 	if err != nil {
 		return nil, err
 	}
-	payload, err := decodeLocalAttachmentDownloadToken(key, token, time.Now().UTC())
+	payload, err := decodeLocalAttachmentDownloadToken(key, downloadToken, time.Now().UTC())
 	if err != nil {
 		return nil, err
 	}

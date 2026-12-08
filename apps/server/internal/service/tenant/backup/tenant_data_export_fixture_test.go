@@ -15,7 +15,7 @@ import (
 	"vogo/internal/bizctx"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var dataExportAllCodes = []string{"system:data-export:list", "system:data-export:create", "system:data-export:download"}
@@ -74,22 +74,22 @@ func (f *dataExportFixture) newTenant(t *testing.T) string {
 // user 在 tenant 里建一个账号：角色持有 codes 里的按钮权限，fieldPermissions 是角色的字段权限（["*"] 表示全部可见）。
 func (f *dataExportFixture) user(t *testing.T, tenant string, codes []string, fieldPermissions string) context.Context {
 	t.Helper()
-	userId, roleId := utility.GenID(), utility.GenID()
+	userId, roleId := snowflake.GenID(), snowflake.GenID()
 	f.exec(t, `INSERT INTO shared.admin_user (id,tenant_id,username,password,real_name,status) VALUES ($1,$2,$3,'unusable-test-hash','导出测试账号',1)`,
 		userId, tenant, fmt.Sprintf("export_%d", userId))
 	f.exec(t, `INSERT INTO shared.admin_role (id,tenant_id,name,code,data_scope,status,field_permissions) VALUES ($1,$2,'导出测试角色',$3,1,1,$4::jsonb)`,
 		roleId, tenant, fmt.Sprintf("export_role_%d", roleId), fieldPermissions)
-	f.exec(t, `INSERT INTO shared.admin_user_role (id,tenant_id,user_id,role_id) VALUES ($1,$2,$3,$4)`, utility.GenID(), tenant, userId, roleId)
+	f.exec(t, `INSERT INTO shared.admin_user_role (id,tenant_id,user_id,role_id) VALUES ($1,$2,$3,$4)`, snowflake.GenID(), tenant, userId, roleId)
 	for _, code := range codes {
 		key := tenant + "|" + code
 		menuId := f.menuIdsCode[key]
 		if menuId == 0 {
-			menuId = utility.GenID()
+			menuId = snowflake.GenID()
 			f.menuIdsCode[key] = menuId
 			f.exec(t, `INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status) VALUES ($1,$2,0,1,'0/',$3,'数据导出按钮',3,$4,1)`,
 				menuId, tenant, fmt.Sprintf("DataExportButton%d", menuId), code)
 		}
-		f.exec(t, `INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id) VALUES ($1,$2,$3,$4)`, utility.GenID(), tenant, roleId, menuId)
+		f.exec(t, `INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id) VALUES ($1,$2,$3,$4)`, snowflake.GenID(), tenant, roleId, menuId)
 	}
 	return bizctx.WithValues(f.ctx, bizctx.Values{TenantID: tenant, UserID: userId})
 }
@@ -104,7 +104,7 @@ func (f *dataExportFixture) exec(t *testing.T, query string, args ...any) {
 // attachment 登记一个本地附件；withFile 为假时只登记元数据，模拟文件已丢失。
 func (f *dataExportFixture) attachment(t *testing.T, name string, content []byte, withFile bool) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	path := filepath.Join(f.uploadRoot, f.tenant, fmt.Sprintf("%d-%s", id, name))
 	if withFile {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -121,7 +121,7 @@ func (f *dataExportFixture) attachment(t *testing.T, name string, content []byte
 	f.exec(t, `INSERT INTO shared.sys_attachment (id,tenant_id,name,url,size,ext,mime_type,driver,path,status) VALUES ($1,$2,$3,'',$4,'txt','text/plain','local',$5,1)`,
 		id, f.tenant, name, len(content), path)
 	f.exec(t, `INSERT INTO shared.sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status) VALUES ($1,$2,$3,'local',$4,$5,'done')`,
-		utility.GenID(), f.tenant, id, path, string(locator))
+		snowflake.GenID(), f.tenant, id, path, string(locator))
 	return id
 }
 

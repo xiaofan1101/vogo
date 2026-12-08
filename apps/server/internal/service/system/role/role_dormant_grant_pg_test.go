@@ -15,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // dormantGrantFixture 操作人看不到姓名。wide 没写字段规则（姓名默认可编辑），restriction 隐藏姓名；两个角色都由 dormant
@@ -67,7 +67,7 @@ func TestGrantingADormantRoleIsCheckedAsTheWholeRolePostgres(t *testing.T) {
 		grant func(context.Context, gdb.TX, int64) error
 	}{
 		{"create an account", func(ctx context.Context, _ gdb.TX, roleId int64) error {
-			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("dormant_%d", utility.GenID()), Password: "Dormant-Grant-8462!",
+			return systemuser.User().Edit(ctx, &model.UserEditInput{Username: fmt.Sprintf("dormant_%d", snowflake.GenID()), Password: "Dormant-Grant-8462!",
 				Status: 1, RoleIds: []int64{roleId}})
 		}},
 		{"replace account roles", func(ctx context.Context, tx gdb.TX, roleId int64) error {

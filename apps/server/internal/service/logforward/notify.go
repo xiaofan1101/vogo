@@ -24,7 +24,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/internal/tenancy"
-	"vogo/internal/viewtime"
+	"vogo/utility/viewtime"
 )
 
 // 站内信的事件标识前缀：同一租户同一标识只写一次，靠站内信表的唯一约束去重，不另建记录表。

@@ -13,7 +13,7 @@ import (
 	"vogo/internal/i18n"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // grantMovedMenuParentsTx 移动菜单后，持有它或它下级的角色要同时持有新的上级：否则侧边栏里整棵子树消失，
@@ -71,7 +71,7 @@ func grantMovedMenuParentsTx(ctx context.Context, tx gdb.TX, tenantId string, me
 				return inputerror.Invalid("menu.move_parent_not_held", i18n.Params{"parent": parent.Title})
 			}
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-				Id: utility.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: parent.Id,
+				Id: snowflake.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: parent.Id,
 			}).Insert(); err != nil {
 				return err
 			}

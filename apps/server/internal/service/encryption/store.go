@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/envelope"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // settingsKey 是平台系统配置里存加密配置的键（不在系统配置页显示，由「加密主密钥」页维护）。
@@ -64,7 +64,7 @@ func saveSettingsTx(ctx context.Context, tx gdb.TX, settings envelope.Settings, 
 		return err
 	}
 	_, err = dao.SysConfig.Ctx(ctx).TX(tx).Data(do.SysConfig{
-		Id: utility.GenID(), TenantId: consts.DefaultTenantId, GroupName: "encryption", Name: "encryption.settings",
+		Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, GroupName: "encryption", Name: "encryption.settings",
 		Key: settingsKey, Value: string(value), Type: "json", Status: 1, CreatedBy: userID, UpdatedBy: userID,
 	}).Insert()
 	return err

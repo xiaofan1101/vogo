@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 回收站里的文件已经计入存储用量，恢复不增加用量，不能再按配额拒绝；即使已经超额也能恢复。
@@ -24,7 +24,7 @@ func TestRestoringAnAttachmentDoesNotCountItTwiceAgainstTheQuotaPostgres(t *test
 		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenant}).Data(do.Tenant{QuotaMaxStorage: 1}).Update(); err != nil {
 			return err
 		}
-		id := utility.GenID()
+		id := snowflake.GenID()
 		path := tenant + "/restore/quota.bin"
 		if _, err := tx.Exec("INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, driver, path, deleted_at) VALUES ($1, $2, 'quota.bin', '/quota.bin', $3, 'local', $4, NOW())", id, tenant, 5<<20, path); err != nil {
 			return err
@@ -33,7 +33,7 @@ func TestRestoringAnAttachmentDoesNotCountItTwiceAgainstTheQuotaPostgres(t *test
 		if err != nil {
 			return err
 		}
-		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: utility.GenID(), TenantId: tenant, AttachmentId: id, Driver: "local", Path: path, Url: string(snapshot), Status: systemattachment.AttachmentQueueStatusDone}).Insert(); err != nil {
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: snowflake.GenID(), TenantId: tenant, AttachmentId: id, Driver: "local", Path: path, Url: string(snapshot), Status: systemattachment.AttachmentQueueStatusDone}).Insert(); err != nil {
 			return err
 		}
 		row, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenant, Id: id}).Fields("id,path,driver,size").One()

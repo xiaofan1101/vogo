@@ -29,8 +29,8 @@ import (
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sIdentitySource struct{}
@@ -388,7 +388,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 				}
 			}
 		} else {
-			id = utility.GenID()
+			id = snowflake.GenID()
 		}
 		in.Config.Kind = in.Kind
 		if !sameOrganizationConfig(previousOrganization, in.Config.Organization) {
@@ -484,7 +484,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			return err
 		}
 		for _, m := range in.Mappings {
-			if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: tenant, SourceId: id, ExternalGroup: m.ExternalGroup, RoleId: m.RoleId}).Insert()); err != nil {
+			if err = dbmodel.RequireOne(dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: tenant, SourceId: id, ExternalGroup: m.ExternalGroup, RoleId: m.RoleId}).Insert()); err != nil {
 				return err
 			}
 		}

@@ -35,9 +35,9 @@ import (
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/internal/viewtime"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 var memberOperationCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
@@ -143,7 +143,7 @@ func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInp
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	groupId := input.Id
 	if groupId == 0 {
-		groupId = utility.GenID()
+		groupId = snowflake.GenID()
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		menuIds := batchids.UniqueInt64s(input.MenuIds)
@@ -180,7 +180,7 @@ func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInp
 			return err
 		}
 		for _, menuId := range menuIds {
-			if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: utility.GenID(), TenantId: tenantId,
+			if _, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Data(do.TenantMemberGroupMenu{Id: snowflake.GenID(), TenantId: tenantId,
 				GroupId: groupId, MenuId: menuId}).Insert(); err != nil {
 				return err
 			}
@@ -325,7 +325,7 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	menuId := input.Id
 	if menuId == 0 {
-		menuId = utility.GenID()
+		menuId = snowflake.GenID()
 	}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if input.Pid == input.Id && input.Id > 0 {
@@ -412,7 +412,7 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 			if children > 0 {
 				return membermenu.MemberOperationInputError("member.menu_has_children")
 			}
-			batch := utility.GenID()
+			batch := snowflake.GenID()
 			if err = relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_menu", id, bizctx.UserID(ctx), batch); err != nil {
 				return err
 			}
@@ -482,7 +482,7 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 		if err != nil {
 			return err
 		}
-		if _, err := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).Data(do.TenantMemberBalanceLog{Id: utility.GenID(), TenantId: tenantId,
+		if _, err := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).Data(do.TenantMemberBalanceLog{Id: snowflake.GenID(), TenantId: tenantId,
 			MemberId: member.Id, ChangeType: map[bool]string{true: "credit", false: "debit"}[input.Amount > 0], Amount: input.Amount,
 			BeforeBalance: member.Balance, AfterBalance: after, BizNo: strings.TrimSpace(input.BizNo), Reason: strings.TrimSpace(input.Reason),
 			CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
@@ -706,7 +706,7 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	noticeId := input.Id
 	if noticeId == 0 {
-		noticeId = utility.GenID()
+		noticeId = snowflake.GenID()
 	}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := validateMemberNoticeTargetsTx(ctx, tx, tenantId, targetType, targetIds); err != nil {
@@ -818,7 +818,7 @@ func syncMemberNoticeRecipientsTx(ctx context.Context, tx gdb.TX, tenantId strin
 		if _, ok := existing[memberId]; ok {
 			continue
 		}
-		if _, err = dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: utility.GenID(), TenantId: tenantId,
+		if _, err = dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: snowflake.GenID(), TenantId: tenantId,
 			NoticeId: noticeId, MemberId: memberId, IsRead: false}).InsertIgnore(); err != nil {
 			return err
 		}
@@ -841,7 +841,7 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 			if root.IsEmpty() {
 				return inputerror.Invalid("member.portal_notice_not_found")
 			}
-			batch := utility.GenID()
+			batch := snowflake.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_notice", id, bizctx.UserID(ctx), batch); err != nil {
 				return err
 			}
@@ -1053,7 +1053,7 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 		if err != nil {
 			return err
 		}
-		if _, err = dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: utility.GenID(), TenantId: auth.TenantId,
+		if _, err = dao.TenantMemberCheckin.Ctx(ctx).TX(tx).Data(do.TenantMemberCheckin{Id: snowflake.GenID(), TenantId: auth.TenantId,
 			MemberId: member.Id, CheckinDate: gtime.NewFromTime(date), RewardPoints: reward}).Insert(); err != nil {
 			if isUniqueConstraint(err, "uk_tenant_member_checkin_day") {
 				return membermenu.MemberOperationInputError("member.already_checked_in")
@@ -1069,7 +1069,7 @@ func (s *sMember) PortalCheckin(ctx context.Context, auth model.MemberPortalAuth
 			return err
 		}
 		if reward > 0 {
-			if _, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: auth.TenantId,
+			if _, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: auth.TenantId,
 				MemberId: member.Id, ChangeType: memberPointsChangeCheckin, Points: reward, Balance: after, Reason: memberPointsReasonCheckin}).Insert(); err != nil {
 				return err
 			}

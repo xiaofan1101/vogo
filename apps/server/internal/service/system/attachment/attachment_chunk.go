@@ -32,7 +32,7 @@ import (
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 大文件分片上传与断点续传（文件管理页）。
@@ -106,7 +106,7 @@ func (s *sAttachment) StartChunkUpload(ctx context.Context, input model.Attachme
 	if err != nil {
 		return nil, err
 	}
-	attachmentId := utility.GenID()
+	attachmentId := snowflake.GenID()
 	// Plan 按当前配置检查大小上限和后缀，并定下合并后文件的路径。
 	_, locator, err := driver.Plan(ctx, tenantId, attachmentId, AttachmentUploadSource{Name: name, Size: input.Size, multipart: true})
 	if err != nil {
@@ -121,7 +121,7 @@ func (s *sAttachment) StartChunkUpload(ctx context.Context, input model.Attachme
 	if chunkCount > attachmentChunkMaxCount {
 		return nil, inputerror.Invalid("upload.too_large")
 	}
-	uploadId := utility.GenID()
+	uploadId := snowflake.GenID()
 	row := key
 	row.Id = uploadId
 	row.ChunkSize = consts.AttachmentChunkBytes
@@ -409,7 +409,7 @@ func recordChunkPart(ctx context.Context, tenantId string, uploadId int64, index
 			}
 		}
 		if _, err := dao.SysAttachmentChunkPart.Ctx(ctx).TX(tx).
-			Data(do.SysAttachmentChunkPart{Id: utility.GenID(), TenantId: tenantId, UploadId: uploadId, ChunkIndex: index, Size: size, Etag: stored.etag}).
+			Data(do.SysAttachmentChunkPart{Id: snowflake.GenID(), TenantId: tenantId, UploadId: uploadId, ChunkIndex: index, Size: size, Etag: stored.etag}).
 			OnConflict("tenant_id", "upload_id", "chunk_index").OnDuplicate("size", "etag", "updated_at").Save(); err != nil {
 			return err
 		}

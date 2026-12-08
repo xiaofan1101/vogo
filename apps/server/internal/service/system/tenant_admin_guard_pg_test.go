@@ -23,7 +23,7 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -58,7 +58,7 @@ func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	seed := adminTenantSeed{tenant: fmt.Sprintf("adm_%d", utility.GenID()%1e9), role: utility.GenID(), first: utility.GenID(), second: utility.GenID()}
+	seed := adminTenantSeed{tenant: fmt.Sprintf("adm_%d", snowflake.GenID()%1e9), role: snowflake.GenID(), first: snowflake.GenID(), second: snowflake.GenID()}
 	t.Cleanup(func() { deleteTenantRows(t, seed.tenant) })
 	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
 		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, seed.tenant, "管理员互删回归"); err != nil {
@@ -74,7 +74,7 @@ func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: userId, TenantId: seed.tenant, Username: seed.username(userId), Password: "unusable-test-hash", RealName: tenantAdminRealName, Status: consts.StatusEnabled}).Insert(); err != nil {
 				return err
 			}
-			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: seed.tenant, UserId: userId, RoleId: seed.role}).Insert(); err != nil {
+			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: seed.tenant, UserId: userId, RoleId: seed.role}).Insert(); err != nil {
 				return err
 			}
 		}

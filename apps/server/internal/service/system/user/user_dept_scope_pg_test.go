@@ -15,12 +15,12 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestUserEditKeepsDepartmentWithinDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		own, other := utility.GenID(), utility.GenID()
+		own, other := snowflake.GenID(), snowflake.GenID()
 		for _, id := range []int64{own, other} {
 			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: id, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("范围部门%d", id), Status: 1}).Insert(); err != nil {
 				return err
@@ -67,7 +67,7 @@ func TestUserEditKeepsDepartmentWithinDataScopePostgres(t *testing.T) {
 // 和上级的部门管辖；负数不是有效部门，一律拒绝。新建、编辑、批量调部门都一样。
 func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		own := utility.GenID()
+		own := snowflake.GenID()
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: own, TenantId: consts.DefaultTenantId, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("范围部门%d", own), Status: 1}).Insert(); err != nil {
 			return err
 		}

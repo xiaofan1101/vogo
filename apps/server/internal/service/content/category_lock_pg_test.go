@@ -14,7 +14,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/internal/testutil/sourcecheck"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 往分类下挂文档或子分类与删除分类互斥：保存时的分类校验持有分类行的共享锁，删除分类要拿排他锁，
@@ -22,7 +22,7 @@ import (
 func TestDocumentCategoryValidationBlocksConcurrentDeletePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
-	categoryID := utility.GenID()
+	categoryID := snowflake.GenID()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.cms_category (id, tenant_id, name, slug, type, status)
 		VALUES ($1, $2, '加锁分类', $3, 'doc', 1)`, categoryID, tenantID, fmt.Sprintf("lock-%d", categoryID)); err != nil {
 		t.Fatal(err)

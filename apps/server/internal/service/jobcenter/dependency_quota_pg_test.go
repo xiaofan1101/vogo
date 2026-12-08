@@ -15,13 +15,13 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertJobDependencyTx 写入一条启用的父子任务依赖。
 func insertJobDependencyTx(ctx context.Context, tx gdb.TX, parentJobID, childJobID int64, condition string) error {
 	_, err := dao.JobDependency.Ctx(ctx).TX(tx).Data(do.JobDependency{
-		Id: utility.GenID(), TenantId: consts.DefaultTenantId, ParentJobId: parentJobID, ChildJobId: childJobID,
+		Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, ParentJobId: parentJobID, ChildJobId: childJobID,
 		Condition: condition, Status: jobmodel.StatusEnabled,
 	}).Insert()
 	return err
@@ -50,7 +50,7 @@ func triggerParentWithOverQuotaChildTx(ctx context.Context, tx gdb.TX, f bizfixt
 		return 0, 0, err
 	}
 	// 父执行结束后租户仍有 maxTenantActiveExecutions 个未结束执行，子任务的配额检查必然失败。
-	if err = insertActiveExecutionsTx(ctx, tx, utility.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
+	if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, maxTenantActiveExecutions, 0); err != nil {
 		return 0, 0, err
 	}
 	return output.ExecutionId, child, nil
@@ -184,7 +184,7 @@ func TestCoverEarlyScheduledTriggerIgnoresOverQuotaDependentJobPostgres(t *testi
 			return err
 		}
 		// 旧执行 1 片 + 填充 maxTenantActiveShards-2 片：新执行的 1 片恰好放得下；覆盖释放 1 片后子任务的 3 片超出上限。
-		if err = insertActiveExecutionsTx(ctx, tx, utility.GenID(), environment, 1, maxTenantActiveShards-2); err != nil {
+		if err = insertActiveExecutionsTx(ctx, tx, snowflake.GenID(), environment, 1, maxTenantActiveShards-2); err != nil {
 			return err
 		}
 		now := time.Now()

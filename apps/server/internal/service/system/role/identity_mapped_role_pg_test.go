@@ -14,7 +14,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // mappedRoleFixture 操作人数据范围是本部门，拥有一个本测试专用的按钮 menu；role 被身份源映射引用，
@@ -25,7 +25,7 @@ type mappedRoleFixture struct {
 
 func setupMappedRoleFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, mapped bool) (mappedRoleFixture, error) {
 	var mf mappedRoleFixture
-	menuCode := fmt.Sprintf("test:mapped-role:%d", utility.GenID())
+	menuCode := fmt.Sprintf("test:mapped-role:%d", snowflake.GenID())
 	if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{"system:role:edit", menuCode}); err != nil {
 		return mf, err
 	}
@@ -43,8 +43,8 @@ func setupMappedRoleFixture(ctx context.Context, tx gdb.TX, f bizfixture.Fixture
 	if !mapped {
 		return mf, nil
 	}
-	_, err = dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: utility.GenID(), TenantId: consts.DefaultTenantId,
-		SourceId: utility.GenID(), ExternalGroup: "ops", RoleId: mf.role}).Insert()
+	_, err = dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Data(do.AdminIdentityMapping{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId,
+		SourceId: snowflake.GenID(), ExternalGroup: "ops", RoleId: mf.role}).Insert()
 	return mf, err
 }
 

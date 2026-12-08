@@ -19,7 +19,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMissingRecordsFailClosedWithBusinessCodesPostgres(t *testing.T) {
@@ -42,7 +42,7 @@ func TestMissingRecordsFailClosedWithBusinessCodesPostgres(t *testing.T) {
 	previousAdapter := g.Cfg().GetAdapter()
 	g.Cfg().SetAdapter(adapter)
 	t.Cleanup(func() { g.Cfg().SetAdapter(previousAdapter) })
-	tenantID := "guard_scan_" + strconv.FormatInt(utility.GenID(), 10)
+	tenantID := "guard_scan_" + strconv.FormatInt(snowflake.GenID(), 10)
 	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.tenant (id, name) VALUES ($1, $2)", tenantID, "empty result regression"); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestMissingRecordsFailClosedWithBusinessCodesPostgres(t *testing.T) {
 	server.Group("/account", func(group *ghttp.RouterGroup) {
 		group.Middleware(ResponseHandler, func(r *ghttp.Request) {
 			r.SetCtxVar(consts.CtxKeyTenantId, tenantID)
-			r.SetCtxVar(consts.CtxKeyUserId, utility.GenID())
+			r.SetCtxVar(consts.CtxKeyUserId, snowflake.GenID())
 			r.SetCtxVar(consts.CtxKeySessionVersion, 1)
 			r.Middleware.Next()
 		}, AccountGuard)

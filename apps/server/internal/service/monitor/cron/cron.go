@@ -21,8 +21,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
 	"vogo/internal/tenancy"
-	"vogo/internal/utility/batchids"
-	"vogo/utility"
+	"vogo/utility/batchids"
+	"vogo/utility/snowflake"
 )
 
 type sCron struct{}
@@ -280,7 +280,7 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 			}
 			return cancelCronExecutionsTx(ctx, tx, tenant, req.Id)
 		}
-		data.Id, data.TenantId, data.CreatedBy, data.DefinitionVersion = utility.GenID(), tenant, bizctx.UserID(ctx), 1
+		data.Id, data.TenantId, data.CreatedBy, data.DefinitionVersion = snowflake.GenID(), tenant, bizctx.UserID(ctx), 1
 		return cronRequireOne(dao.SysCron.Ctx(ctx).TX(tx).Data(data).Insert())
 	})
 }

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"vogo/internal/inputerror"
-	"vogo/internal/utility/tenantslots"
+	"vogo/utility/tenantslots"
 )
 
 // passwordVerifyWait 等待密码校验名额的最长时间，超过后直接拒绝，不让请求在服务端堆积。

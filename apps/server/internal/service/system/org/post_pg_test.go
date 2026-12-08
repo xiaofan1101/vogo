@@ -10,13 +10,13 @@ import (
 
 	"vogo/internal/model"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestPostEditReportsDuplicateCodeAndMissingPostPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		code := fmt.Sprintf("dup_post_%d", utility.GenID())
-		err := Post().Edit(ctx, &model.PostEditInput{Id: utility.GenID(), Name: "不存在", Code: code + "_x", Status: 1})
+		code := fmt.Sprintf("dup_post_%d", snowflake.GenID())
+		err := Post().Edit(ctx, &model.PostEditInput{Id: snowflake.GenID(), Name: "不存在", Code: code + "_x", Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "岗位不存在") {
 			t.Fatalf("updating a missing post must fail, got %v", err)
 		}

@@ -11,7 +11,7 @@ import (
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 系统名称只有一个来源：租户没设置时用平台的名称，设置后用自己的，不影响平台。
@@ -31,7 +31,7 @@ func TestPublicConfigSystemNameInheritsPlatformPostgres(t *testing.T) {
 	}
 
 	pgtest.AllowCustomBrand(t, tenantID)
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{"brand.systemName": "Nova 教育"}}); err != nil {
 		t.Fatalf("tenant must be able to set its own system name: %v", err)
 	}
@@ -56,7 +56,7 @@ func publicSystemName(t *testing.T, tenantID string) string {
 func TestPublicConfigSystemNameFallsBackToDefaultPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	def, _ := systemconfig.DefinitionFor(systemconfig.BrandSystemNameKey)
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.BrandSystemNameKey: def.Default}}); err != nil {
 			t.Errorf("restore the platform system name: %v", err)
@@ -87,7 +87,7 @@ func TestPublicConfigReturnsEffectiveBrandPostgres(t *testing.T) {
 	}
 
 	pgtest.AllowCustomBrand(t, tenantID)
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{
 		systemconfig.BrandLogoKey: "https://nova.example.com/logo.png", systemconfig.BrandPrimaryColorKey: "#10b981",
 		systemconfig.BrandDefaultAppearanceKey: "dark", systemconfig.BrandLoginSloganKey: "Nova 让学习更简单",
@@ -137,7 +137,7 @@ func TestPublicConfigReturnsFooterPostgres(t *testing.T) {
 		t.Fatalf("an empty copyright owner must fall back to the system name %q, got %q", got.SystemName, got.CopyrightOwner)
 	}
 
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{
 		systemconfig.FooterCopyrightOwnerKey: "Nova 教育科技有限公司", systemconfig.FooterICPKey: "京ICP备1号",
 		systemconfig.FooterServicePhoneKey: "400-000-0000", systemconfig.FooterServiceEmailKey: "help@nova.example.com",
@@ -156,7 +156,7 @@ func TestPublicConfigReturnsFooterPostgres(t *testing.T) {
 // 绑定了自有域名的租户不显示平台的备案号，需要填写自己域名的备案号。
 func TestPublicConfigICPFollowsTheDomainPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
-	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterICPKey: ""}}); err != nil {
 			t.Errorf("restore the platform ICP: %v", err)
@@ -183,7 +183,7 @@ func TestPublicConfigICPFollowsTheDomainPostgres(t *testing.T) {
 	if got := publicICP(t, tenantID); got != "" {
 		t.Fatalf("a tenant with its own domain must not show the platform ICP, got %q", got)
 	}
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterICPKey: "租户ICP备2号"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestPublicConfigCachesBrandUntilSettingsChangePostgres(t *testing.T) {
 			t.Errorf("cleanup tenant config: %v", err)
 		}
 	})
-	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.FooterServicePhoneKey: "400-000-0001"}}); err != nil {
 		t.Fatal(err)
 	}

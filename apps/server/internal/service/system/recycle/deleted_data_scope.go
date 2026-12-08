@@ -8,7 +8,7 @@ import (
 
 	"vogo/internal/bizctx"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/internal/utility/batchids"
+	"vogo/utility/batchids"
 )
 
 func currentDeletedDataScopeTx(ctx context.Context, tx gdb.TX) (systemaccess.DataScopeContext, error) {

@@ -10,7 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func requireRedis(t *testing.T) context.Context {
@@ -23,7 +23,7 @@ func requireRedis(t *testing.T) context.Context {
 
 func testRequest(tenantID string, targetType TargetType, targetID string, deadline time.Time) Request {
 	return Request{
-		TenantID: tenantID, TargetType: targetType, TargetID: targetID, ID: strconv.FormatInt(utility.GenID(), 10),
+		TenantID: tenantID, TargetType: targetType, TargetID: targetID, ID: strconv.FormatInt(snowflake.GenID(), 10),
 		ProfileTypes: []ProfileType{ProfileCPU, ProfileHeap}, Seconds: 30, Deadline: deadline,
 	}
 }
@@ -73,7 +73,7 @@ func TestQueueDropsExpiredAndMalformedRequests(t *testing.T) {
 	if err := Enqueue(ctx, expired); err != nil {
 		t.Fatal(err)
 	}
-	malformed := "server|acme|3|" + strconv.FormatInt(utility.GenID(), 10)
+	malformed := "server|acme|3|" + strconv.FormatInt(snowflake.GenID(), 10)
 	if _, err := g.Redis().Do(ctx, "HSET", requestsKey, malformed, `{"profileTypes":["bogus"]}`); err != nil {
 		t.Fatal(err)
 	}

@@ -14,13 +14,13 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 用户列表直接显示角色和岗位名称，不用逐个打开编辑才能看到。
 func TestUserListShowsRoleAndPostNamesPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		postID := utility.GenID()
+		postID := snowflake.GenID()
 		if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{Id: postID, TenantId: consts.DefaultTenantId, Name: "列表岗位", Code: fmt.Sprintf("list_post_%d", postID), Status: 1}).Insert(); err != nil {
 			return err
 		}

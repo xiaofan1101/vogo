@@ -14,14 +14,14 @@ import (
 	"vogo/internal/model/do"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 列表上直接启停身份源；停用与保存配置一样，让已签发的会话失效并收回目录授予的角色。
 func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
-		sourceID, identityID, mappingID := utility.GenID(), utility.GenID(), utility.GenID()
+		sourceID, identityID, mappingID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		for _, step := range []func() error{
 			func() error {
 				_, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Name: "测试目录", Kind: "ldap", Status: 1, Version: 1}).Insert()
@@ -36,7 +36,7 @@ func TestIdentitySourceStatusSwitchRevokesSessionsAndGrantsPostgres(t *testing.T
 				return err
 			},
 			func() error {
-				_, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: utility.GenID(), TenantId: tenant, SourceId: sourceID, IdentityId: identityID, MappingId: mappingID, UserId: f.User, RoleId: f.Role}).Insert()
+				_, err := dao.AdminIdentityRoleGrant.Ctx(ctx).TX(tx).Data(do.AdminIdentityRoleGrant{Id: snowflake.GenID(), TenantId: tenant, SourceId: sourceID, IdentityId: identityID, MappingId: mappingID, UserId: f.User, RoleId: f.Role}).Insert()
 				return err
 			},
 		} {

@@ -9,7 +9,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 验证码模板只能含 {{code}} 一个变量，否则可能把其他变量的值连同验证码一起发出去。
@@ -28,7 +28,7 @@ func TestVerificationCodeTemplateAcceptsOnlyTheCodeVariable(t *testing.T) {
 // 租户没有配置短信渠道时，找回密码短信不可用：发送明确失败，不写发送记录。
 func TestVerificationCodeSMSRequiresChannelAndTemplatePostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 	ready, err := VerificationCodeSMSReady(ctx, tenantID, PasswordResetTemplateCode)
 	if err != nil || ready {
 		t.Fatalf("a tenant without an SMS channel must not be ready, got ready=%v err=%v", ready, err)

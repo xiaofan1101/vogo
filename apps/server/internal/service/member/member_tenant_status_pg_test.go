@@ -13,9 +13,10 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	"vogo/internal/security/token"
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前会员接口不复查租户状态：平台停用租户后，会员手里的令牌在有效期内照常签到、改资料、改密码；
@@ -31,8 +32,8 @@ func TestMemberPortalRequiresAnEnabledUnexpiredTenantPostgres(t *testing.T) {
 			}
 		}
 	})
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID(), ClientIP: fmt.Sprintf("198.19.%d.%d", utility.GenID()%250, utility.GenID()/7%250)})
-	username, password := fmt.Sprintf("tenant_state_%d", utility.GenID()), "Tenant-State-9274!"
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID(), ClientIP: fmt.Sprintf("198.19.%d.%d", snowflake.GenID()%250, snowflake.GenID()/7%250)})
+	username, password := fmt.Sprintf("tenant_state_%d", snowflake.GenID()), "Tenant-State-9274!"
 	if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestMemberPortalRequiresAnEnabledUnexpiredTenantPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging in while the tenant is enabled must succeed: %v", err)
 	}
-	claims, err := utility.ParseMemberAccessToken(ctx, session.AccessToken)
+	claims, err := token.ParseMemberAccessToken(ctx, session.AccessToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestMemberPortalRequiresAnEnabledUnexpiredTenantPostgres(t *testing.T) {
 		t.Fatalf("reading the profile while the tenant is enabled must succeed: %v", err)
 	}
 	register := func() error {
-		return Member().PortalRegister(ctx, &model.MemberPortalRegisterInput{TenantId: tenantID, Username: fmt.Sprintf("tenant_state_new_%d", utility.GenID()), Password: password})
+		return Member().PortalRegister(ctx, &model.MemberPortalRegisterInput{TenantId: tenantID, Username: fmt.Sprintf("tenant_state_new_%d", snowflake.GenID()), Password: password})
 	}
 	setTenant := func(status int, expireAt *gtime.Time) {
 		if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET status=$2, expire_at=$3 WHERE id=$1", tenantID, status, expireAt); err != nil {

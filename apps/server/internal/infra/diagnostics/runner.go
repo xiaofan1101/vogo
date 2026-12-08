@@ -10,7 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/i18n"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -48,7 +48,7 @@ func pollServer(ctx context.Context) {
 		g.Log().Warningf(ctx, "读取诊断采集请求失败 error=%v", err)
 		return
 	}
-	nodeID := strconv.FormatInt(utility.SnowflakeNodeID(), 10)
+	nodeID := strconv.FormatInt(snowflake.NodeID(), 10)
 	for _, request := range requests {
 		if request.TargetID != nodeID || time.Now().After(request.Deadline) {
 			continue

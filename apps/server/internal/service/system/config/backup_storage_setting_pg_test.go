@@ -8,13 +8,13 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func platformBackupStorageContext(t *testing.T) context.Context {
 	t.Helper()
 	pgtest.RequireDB(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: []string{TenantBackupStorageKey}}); err != nil {
 			t.Errorf("reset backup storage setting: %v", err)

@@ -18,14 +18,14 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 密码有效天数（默认 0 不过期）：本地密码设置满这么多天后，登录照常签发令牌，但要先修改密码（与首次改密相同的限制）；
 // 设为 0 时不过期；企业身份源账号没有本地密码，不受影响。
 func TestAdminPasswordExpiresAfterTheConfiguredDaysPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", snowflake.GenID()%250, snowflake.GenID()/250%250)})
 		const password = "Expiry-Pass-8812!"
 		hash, err := systemcredential.HashPassword(password)
 		if err != nil {

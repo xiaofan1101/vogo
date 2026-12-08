@@ -10,14 +10,14 @@ import (
 
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 只接 SAML/OIDC 的租户没有目录同步任务，过期登录票据也要在调度扫描租户时清理，不能一直留在库里。
 func TestExpiredIdentityTicketsAreCleanedForFederatedOnlyTenantPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := context.Background()
-	source, expired, fresh := utility.GenID(), utility.GenID(), utility.GenID()
+	source, expired, fresh := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	t.Cleanup(func() {
 		for _, query := range []string{"DELETE FROM shared.admin_identity_ticket WHERE tenant_id=$1", "DELETE FROM shared.admin_identity_source WHERE tenant_id=$1"} {
 			if _, err := g.DB().Exec(context.Background(), query, tenant); err != nil {

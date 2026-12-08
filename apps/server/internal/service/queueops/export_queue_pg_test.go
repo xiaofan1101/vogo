@@ -9,14 +9,14 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestExportQueueShowsOnlyOwnTasksPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	owner, other := utility.GenID(), utility.GenID()
+	owner, other := snowflake.GenID(), snowflake.GenID()
 	for _, createdBy := range []int64{owner, other} {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		if _, err := g.DB().Exec(context.Background(),
 			`INSERT INTO shared.sys_export_task (id, tenant_id, export_type, status, created_by) VALUES ($1, $2, 'user', 'failed', $3)`,
 			id, tenantID, createdBy); err != nil {
@@ -45,7 +45,7 @@ func TestExportQueueShowsOnlyOwnTasksPostgres(t *testing.T) {
 // 重试一条几天前失败的记录后，积压时长从重试时算起，不按最初的创建时间。
 func TestQueueBacklogCountsFromRetryPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(),
 		`INSERT INTO shared.sys_attachment_delete_queue (id, tenant_id, attachment_id, driver, path, url, status, created_at, queued_at) VALUES ($1, $2, 1, 'local', 'p', 'u', 'failed', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days')`,
 		id, tenantID); err != nil {
@@ -54,7 +54,7 @@ func TestQueueBacklogCountsFromRetryPostgres(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_attachment_delete_queue WHERE id=$1", id)
 	})
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	if err := QueueOps().Retry(ctx, QueueAttachment, []int64{id}, 1); err != nil {
 		t.Fatal(err)

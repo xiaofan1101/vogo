@@ -13,12 +13,12 @@ import (
 	"vogo/internal/model/do"
 	contentschema "vogo/internal/service/content/schema"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // insertDraftDocumentTx 在默认租户插入一个文档分类和一篇草稿文档，返回文档 ID。
 func insertDraftDocumentTx(ctx context.Context, tx gdb.TX, actor int64) (int64, error) {
-	categoryID, documentID := utility.GenID(), utility.GenID()
+	categoryID, documentID := snowflake.GenID(), snowflake.GenID()
 	if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 		Id: categoryID, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("范围分类%d", categoryID), Slug: fmt.Sprintf("scope-%d", categoryID),
 		Type: contentschema.DocumentType, Status: consts.StatusEnabled, CreatedBy: actor,

@@ -16,7 +16,7 @@ import (
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	systemopenapi "vogo/internal/service/system/openapi"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) {
@@ -26,7 +26,7 @@ func TestTriggerRechecksRoleAfterCredentialAuthenticationPostgres(t *testing.T) 
 	s := JobCenter()
 	rollback := errors.New("rollback trigger permission fixtures")
 	err := s.withTenant(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
-		role, job, env, registration, token := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		role, job, env, registration, token := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		key := fmt.Sprintf("api-test-%d", token)
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Trigger regression", Code: fmt.Sprintf("trigger-%d", role), Status: 1, ApiPermissions: gjson.New([]string{systemopenapi.OpenAPIJobTrigger})}).Insert(); err != nil {
 			return err

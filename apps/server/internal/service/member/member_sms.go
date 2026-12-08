@@ -24,7 +24,7 @@ import (
 	notificationchannel "vogo/internal/service/notification/channel"
 	smsservice "vogo/internal/service/sms"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var memberPhonePattern = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
@@ -128,8 +128,8 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	if err != nil {
 		return nil, err
 	}
-	id := utility.GenID()
-	logID := utility.GenID()
+	id := snowflake.GenID()
+	logID := snowflake.GenID()
 	var challenge entity.TenantMemberSmsChallenge
 	var prepared smsservice.SmsPreparedSend
 	var channel model.NotificationChannelInput

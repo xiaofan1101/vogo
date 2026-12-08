@@ -13,7 +13,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 var antivirusKeys = []string{UploadAntivirusEnabledKey, UploadAntivirusAddressKey, UploadAntivirusTimeoutSecondsKey, UploadAntivirusMaxSizeMbKey}
@@ -22,7 +22,7 @@ var antivirusKeys = []string{UploadAntivirusEnabledKey, UploadAntivirusAddressKe
 func platformAntivirusContext(t *testing.T) context.Context {
 	t.Helper()
 	pgtest.RequireDB(t)
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() {
 		if err := Config().SaveSettings(ctx, model.ConfigSaveInput{Reset: antivirusKeys}); err != nil {
 			t.Errorf("reset antivirus settings: %v", err)

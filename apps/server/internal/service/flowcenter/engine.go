@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
 	"vogo/internal/security/identityaccess"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64, err error) {
@@ -102,7 +102,7 @@ func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64
 		if e = validateForm(c, in.FormData); e != nil {
 			return e
 		}
-		id = utility.GenID()
+		id = snowflake.GenID()
 		i := entity.FlowInstance{Id: id, TenantId: tenant, DefinitionId: d.Id, VersionId: v.Id, Version: v.Version, FlowName: v.Name, Number: "FLOW" + time.Now().UTC().Format("20060102") + "-" + strconv.FormatInt(id, 10), Title: strings.TrimSpace(in.Title), InitiatorId: actor, InitiatorName: userName(u), DeptId: u.DeptId, BusinessKey: in.BusinessKey, Priority: in.Priority, Status: "running", Round: 1, Revision: 1, ConfigSnapshot: v.Config, FormData: gjson.New(in.FormData)}
 		_, e = dao.FlowInstance.Ctx(ctx).TX(tx).Data(do.FlowInstance{Id: i.Id, TenantId: tenant, DefinitionId: i.DefinitionId, VersionId: i.VersionId, Version: i.Version, FlowName: i.FlowName, Number: i.Number, Title: i.Title, InitiatorId: actor, InitiatorName: i.InitiatorName, DeptId: i.DeptId, BusinessKey: i.BusinessKey, RequestKey: in.RequestKey, RequestHash: hash, Priority: i.Priority, FormData: i.FormData, ConfigSnapshot: i.ConfigSnapshot}).Insert()
 		if e != nil {
@@ -206,7 +206,7 @@ func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Conf
 			hours = runtime.DefaultDueHours
 		}
 		for _, p := range people {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			data := do.FlowTask{Id: id, TenantId: i.TenantId, InstanceId: i.Id, StepIndex: index, StepName: step.Name, Round: i.Round, AssigneeId: p.user.Id, AssigneeName: userName(p.user), OriginalUserId: p.original, Kind: step.Kind}
 			if step.Kind == "approval" {
 				data.DueAt = gtime.New(time.Now().Add(time.Duration(hours) * time.Hour))

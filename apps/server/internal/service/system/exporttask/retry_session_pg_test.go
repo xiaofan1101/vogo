@@ -22,7 +22,7 @@ import (
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 登录状态变化导致导出失败后，用户重新登录再点「重试」要按当前会话执行，并清空上次的执行时间。
@@ -38,7 +38,7 @@ func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		id := utility.GenID()
+		id := snowflake.GenID()
 		stale := exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version - 1, Filters: map[string]any{}}
 		if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user",
 			Query: gjson.New(stale), Status: "failed", Error: "export.login_expired", StartedAt: gtime.Now(), FinishedAt: gtime.Now(), CreatedBy: f.Actor}).Insert(); err != nil {
@@ -66,8 +66,8 @@ func TestExportRetryUsesTheCurrentSessionPostgres(t *testing.T) {
 // 失败原因只保存可以给用户看的说明（编码和参数），堆栈和 SQL 只进服务端日志；很长的原因不会被截坏中文导致保存失败。
 func TestExportFailureReasonIsSafeForUsersPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		internal := utility.GenID()
-		long := utility.GenID()
+		internal := snowflake.GenID()
+		long := snowflake.GenID()
 		for _, id := range []int64{internal, long} {
 			if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user",
 				Status: "running", CreatedBy: f.Actor}).Insert(); err != nil {
@@ -106,7 +106,7 @@ func TestExportFailureReasonIsSafeForUsersPostgres(t *testing.T) {
 func TestOperationsRetentionCleansOldCronLogsPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := context.Background()
-	old, recent := utility.GenID(), utility.GenID()
+	old, recent := snowflake.GenID(), snowflake.GenID()
 	for id, created := range map[int64]time.Time{old: time.Now().AddDate(0, 0, -200), recent: time.Now()} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_cron_log (id,tenant_id,task_name,invoke_target,status,task_id,definition_version,trigger_kind,request_id,created_at)
 			VALUES($1,$2,'保留回归','cleanExpiredLogs',1,1,1,'manual',$3,$4)`, id, tenant, fmt.Sprintf("retention:%d", id), created); err != nil {
@@ -131,7 +131,7 @@ func TestOperationsRetentionCleansOldCronLogsPostgres(t *testing.T) {
 func TestOneBrokenExportFileDoesNotStopRetentionCleanupPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	ctx := context.Background()
-	attachment, task, cronLog := utility.GenID(), utility.GenID(), utility.GenID()
+	attachment, task, cronLog := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_export_task WHERE id=$1", task)
 	})
@@ -140,7 +140,7 @@ func TestOneBrokenExportFileDoesNotStopRetentionCleanupPostgres(t *testing.T) {
 		args []any
 	}{
 		{`INSERT INTO shared.sys_attachment (id,tenant_id,name,url,size,ext,mime_type,driver,path) VALUES($1,$2,'export.csv','',3,'csv','text/csv','local','/missing/export.csv')`, []any{attachment, tenant}},
-		{`INSERT INTO shared.sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status) VALUES($1,$2,$3,'local','/missing/export.csv','corrupt-locator','done')`, []any{utility.GenID(), tenant, attachment}},
+		{`INSERT INTO shared.sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status) VALUES($1,$2,$3,'local','/missing/export.csv','corrupt-locator','done')`, []any{snowflake.GenID(), tenant, attachment}},
 		{`INSERT INTO shared.sys_export_task (id,tenant_id,export_type,status,attachment_id,expires_at,created_by) VALUES($1,$2,'user','succeeded',$3,NOW()-INTERVAL '1 day',1)`, []any{task, tenant, attachment}},
 		{`INSERT INTO shared.sys_cron_log (id,tenant_id,task_name,invoke_target,status,task_id,definition_version,trigger_kind,request_id,created_at)
 			VALUES($1,$2,'保留回归','cleanExpiredLogs',1,1,1,'manual',$3,NOW()-INTERVAL '200 days')`, []any{cronLog, tenant, fmt.Sprintf("broken:%d", cronLog)}},

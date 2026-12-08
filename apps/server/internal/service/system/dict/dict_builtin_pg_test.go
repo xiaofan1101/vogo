@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 内置字典被页面按固定值使用：不能删除、改编码或停用，字典项不能增删、停用或改值，只能改显示。
@@ -87,7 +87,7 @@ func TestBuiltinDictionariesUsePlatformPrefixPostgres(t *testing.T) {
 func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	platformType := createPlatformDict(t, tenantID, "platform_dict")
-	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: utility.GenID()})
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
 
 	types, err := DictType().List(ctx, &model.DictTypeListInput{Page: 1, PageSize: 50})
 	if err != nil {
@@ -122,7 +122,7 @@ func TestTenantSeesInheritedPlatformDictionariesPostgres(t *testing.T) {
 // 内置字典的字典项不能改到别的字典下，否则「不能删、不能停用、不能改值」的保护就被绕开了。
 func TestBuiltinDictionaryItemsCannotLeaveTheirDictionaryPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		custom := fmt.Sprintf("custom_%d", utility.GenID())
+		custom := fmt.Sprintf("custom_%d", snowflake.GenID())
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "自定义", Type: custom, Status: 1}); err != nil {
 			return err
 		}
@@ -145,14 +145,14 @@ func TestBuiltinDictionaryItemsCannotLeaveTheirDictionaryPostgres(t *testing.T) 
 // 字典编码重复、修改或启停已删除的记录时给出明确提示，不能显示系统内部错误或假装成功。
 func TestDictionaryEditsReportDuplicatesAndMissingRecordsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		code := fmt.Sprintf("dup_%d", utility.GenID())
+		code := fmt.Sprintf("dup_%d", snowflake.GenID())
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "重复", Type: code, Status: 1}); err != nil {
 			return err
 		}
 		if err := DictType().Edit(ctx, &model.DictTypeEditInput{Name: "重复二", Type: code, Status: 1}); err == nil || !strings.Contains(err.Error(), "已存在") {
 			return fmt.Errorf("a duplicate dictionary code must be reported, got %v", err)
 		}
-		missing := utility.GenID()
+		missing := snowflake.GenID()
 		if err := DictData().Edit(ctx, &model.DictDataEditInput{Id: missing, DictType: code, Label: "l", Value: "v", Status: 1}); err == nil {
 			return fmt.Errorf("editing a missing dictionary item must fail")
 		}

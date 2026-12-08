@@ -19,7 +19,7 @@ import (
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 管理员不能删除或停用自己正在使用的账号，否则可能没有人能再登录管理。
@@ -66,7 +66,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRole}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: adminRole}).Insert(); err != nil {
 			return err
 		}
 		self, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.Actor}).Fields("username,real_name,status").One()
@@ -99,7 +99,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		}
 
 		// 租户管理员角色只存在于普通租户。
-		tenant, tenantActor, tenantAdmin, menu := fmt.Sprintf("lock_%d", utility.GenID()%1e9), utility.GenID(), utility.GenID(), utility.GenID()
+		tenant, tenantActor, tenantAdmin, menu := fmt.Sprintf("lock_%d", snowflake.GenID()%1e9), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, tenant, "自锁回归"); err != nil {
 			return err
 		}
@@ -116,10 +116,10 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menu, TenantId: tenant, Name: fmt.Sprintf("Lockout%d", menu), Title: "目录", Path: fmt.Sprintf("/lockout-%d", menu), Type: systemmenu.MenuTypeDirectory, Level: 1, TreePath: "0/", Status: 1}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: tenant, UserId: tenantActor, RoleId: tenantAdmin}).Insert(); err != nil {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenant, UserId: tenantActor, RoleId: tenantAdmin}).Insert(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: tenant, RoleId: tenantAdmin, MenuId: menu}).Insert(); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenant, RoleId: tenantAdmin, MenuId: menu}).Insert(); err != nil {
 			return err
 		}
 		role := model.RoleEditInput{Id: tenantAdmin, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin, DataScope: systemaccess.DataScopeSelf, Status: 1}

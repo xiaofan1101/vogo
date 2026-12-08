@@ -21,7 +21,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -139,7 +139,7 @@ func (s *sStorageConfig) Edit(ctx context.Context, in model.StorageConfigEditInp
 				secretKey = current.SecretKey
 			}
 		} else {
-			id = utility.GenID()
+			id = snowflake.GenID()
 		}
 		if objectstore.Rules(in.Driver).KeysRequired && (in.AccessKey == "" || secretKey == "") {
 			return inputerror.Invalid("storage.keys_required", i18n.Params{"driver": strings.ToUpper(in.Driver)})

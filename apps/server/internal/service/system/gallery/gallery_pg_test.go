@@ -14,7 +14,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // stubGallerySigning 让图片地址只依赖附件 ID，测试不依赖真实存储。
@@ -34,9 +34,9 @@ func stubGallerySigning(t *testing.T) {
 // insertGalleryImage 直接写入一张已提交的图库图片，测试结束时删除。
 func insertGalleryImage(t *testing.T, tenant, name string, status, sort int) int64 {
 	t.Helper()
-	id := utility.GenID()
+	id := snowflake.GenID()
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_gallery_image (id, tenant_id, name, attachment_id, status, sort)
-		VALUES ($1, $2, $3, $4, $5, $6)`, id, tenant, name, utility.GenID(), status, sort); err != nil {
+		VALUES ($1, $2, $3, $4, $5, $6)`, id, tenant, name, snowflake.GenID(), status, sort); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -50,7 +50,7 @@ func setTenantLockScreenConfig(t *testing.T, tenant string, values map[string]st
 	t.Helper()
 	for key, value := range values {
 		if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status)
-			VALUES ($1, $2, 'lockScreen', $3, $3, $4, 'string', 1)`, utility.GenID(), tenant, key, value); err != nil {
+			VALUES ($1, $2, 'lockScreen', $3, $3, $4, 'string', 1)`, snowflake.GenID(), tenant, key, value); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -190,7 +190,7 @@ func TestLockScreenUserPreferencesFollowTenantPermissionPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	missing := mine
-	missing.ImageId = utility.GenID()
+	missing.ImageId = snowflake.GenID()
 	if err := LockScreen().SavePreferences(ctx, model.LockScreenPreferencesInput{Background: &missing}); err == nil || !strings.Contains(err.Error(), "不存在或已停用") {
 		t.Fatalf("a fixed image the user cannot see must be rejected, got %v", err)
 	}

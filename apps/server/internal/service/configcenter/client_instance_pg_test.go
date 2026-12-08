@@ -11,7 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // instanceFixture 是一个已发布 application 命名空间的应用环境，用来观察客户端读取时的实例登记。
@@ -23,8 +23,8 @@ type instanceFixture struct {
 }
 
 func newInstanceFixture(ctx context.Context, tx gdb.TX, tenantID string) (instanceFixture, error) {
-	fx := instanceFixture{tenantID: tenantID, appID: utility.GenID(), environmentID: utility.GenID(), namespaceID: utility.GenID()}
-	clusterID, releaseID := utility.GenID(), utility.GenID()
+	fx := instanceFixture{tenantID: tenantID, appID: snowflake.GenID(), environmentID: snowflake.GenID(), namespaceID: snowflake.GenID()}
+	clusterID, releaseID := snowflake.GenID(), snowflake.GenID()
 	err := insertClientFixtures(ctx, tx, []clientFixtureRow{
 		{dao.ConfigApp.Table(), do.ConfigApp{Id: fx.appID, TenantId: tenantID, AppId: "instance-test", Name: "instance test", Status: 1}},
 		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: fx.environmentID, TenantId: tenantID, AppId: fx.appID, Code: "DEV", Name: "dev", Status: 1}},
@@ -115,7 +115,7 @@ func TestClientConfigCapsInstancesPerTokenPostgres(t *testing.T) {
 		prefilled := make([]do.ConfigInstance, 0, configInstanceCredentialLimit-1)
 		for i := 0; i < configInstanceCredentialLimit-1; i++ {
 			prefilled = append(prefilled, do.ConfigInstance{
-				Id: utility.GenID(), TenantId: tenantID, AppId: fx.appID, EnvironmentId: fx.environmentID, ClusterName: "default", DataCenter: "",
+				Id: snowflake.GenID(), TenantId: tenantID, AppId: fx.appID, EnvironmentId: fx.environmentID, ClusterName: "default", DataCenter: "",
 				NamespaceName: "application", KeyId: "token-key", ClientIp: fmt.Sprintf("2001:db8::1:%x", i), ReleaseKey: "release-1",
 			})
 		}
@@ -190,7 +190,7 @@ func TestClientConfigThrottlesInstanceRefreshPostgres(t *testing.T) {
 		}
 
 		// 发布了新版本：立即更新，后台马上能看到实例拿到的版本。
-		releaseID := utility.GenID()
+		releaseID := snowflake.GenID()
 		if err := insertClientFixtures(ctx, tx, []clientFixtureRow{fx.release(releaseID, 2, "release-2")}); err != nil {
 			return err
 		}

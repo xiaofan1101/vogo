@@ -19,7 +19,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/clientip"
 	"vogo/internal/security/memberoauth"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const memberFlowFields = "created_at,id,tenant_id,provider_id,config_version,platform_app_version,state_hash,browser_hash,completion_challenge,entry_hash,result_hash,purpose,scene,member_id,session_version,session_hash,qr_session_id,origin,return_path,status,private_cipher,expires_at,result_expires_at"
@@ -147,7 +147,7 @@ func (s *sMemberAuth) Start(ctx context.Context, in model.MemberAuthStartInput) 
 	return s.startFlow(ctx, tenant, in)
 }
 func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.MemberAuthStartInput) (*model.MemberAuthStartOutput, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	entry, err := memberoauth.Random()
 	if err != nil {
 		return nil, err
@@ -420,5 +420,5 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 }
 
 func memberAuthAuditTx(ctx context.Context, tx gdb.TX, tenant string, member, identity int64, provider, action, code string) error {
-	return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: utility.GenID(), TenantId: tenant, MemberId: member, IdentityId: identity, Provider: provider, Action: action, ResultCode: code, TraceId: bizctx.TraceID(ctx)}).Insert())
+	return dbmodel.RequireOne(dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentityEvent{Id: snowflake.GenID(), TenantId: tenant, MemberId: member, IdentityId: identity, Provider: provider, Action: action, ResultCode: code, TraceId: bizctx.TraceID(ctx)}).Insert())
 }

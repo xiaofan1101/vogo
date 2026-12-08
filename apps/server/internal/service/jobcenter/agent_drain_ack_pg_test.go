@@ -10,14 +10,14 @@ import (
 	"vogo/internal/consts"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前节点对排空命令的回执不带状态条件地把节点写成“排空中”：与管理员“停用”并发时会覆盖“已停用”，
 // 节点随后用原私钥重新接入就恢复了访问。现在节点发起的状态写入只在 online/offline/draining 之间转换。
 func TestDrainAcknowledgementDoesNotOverrideADisabledNodePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		node, environment := utility.GenID(), utility.GenID()
+		node, environment := snowflake.GenID(), snowflake.GenID()
 		agentID := fmt.Sprintf("drain-agent-%d", node)
 		if _, err := tx.ExecContext(ctx, `INSERT INTO agent_node (id,tenant_id,runtime_environment_id,machine_id,agent_type,agent_id,token_id,secret_hash,status)
 			VALUES ($1,'default',$2,'drain-machine','task',$3,$4,$5,'disabled')`, node, environment, agentID, fmt.Sprintf("tok%d", node), fmt.Sprintf("%064d", 0)); err != nil {

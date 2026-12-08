@@ -12,7 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 已结束且没有文件的导出任务记录按「终态队列保留天数」清理；仍有文件或未结束的保留。
@@ -34,7 +34,7 @@ func TestFinishedExportTaskRecordsAreCleanedAfterRetentionPostgres(t *testing.T)
 		}
 		ids := map[string]int64{}
 		for name, row := range rows {
-			ids[name] = utility.GenID()
+			ids[name] = snowflake.GenID()
 			if _, err := tx.ExecContext(ctx, `INSERT INTO sys_export_task (id,tenant_id,export_type,status,attachment_id,created_by,updated_at) VALUES($1,$2,'user',$3,$4,$5,$6)`,
 				ids[name], consts.DefaultTenantId, row.status, row.attachment, f.Actor, row.updatedAt); err != nil {
 				return err
@@ -88,8 +88,8 @@ func TestQueueRetentionKeepsLocatorsOfExistingAttachmentsPostgres(t *testing.T) 
 		}
 		old := time.Now().AddDate(0, 0, -60)
 		queue := map[int64]bool{} // queue id -> kept
-		for attachment, kept := range map[int64]bool{live: true, recycled: true, utility.GenID(): false} {
-			id := utility.GenID()
+		for attachment, kept := range map[int64]bool{live: true, recycled: true, snowflake.GenID(): false} {
+			id := snowflake.GenID()
 			queue[id] = kept
 			if _, err := tx.ExecContext(ctx, `INSERT INTO sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status,processed_at) VALUES($1,$2,$3,'local','p','u','done',$4)`,
 				id, consts.DefaultTenantId, attachment, old); err != nil {

@@ -19,12 +19,12 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestMemberPointsReplayPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		userID, err := generateMemberUserID()
 		if err != nil {
 			return err
@@ -54,7 +54,7 @@ func TestMemberPointsReplayPostgres(t *testing.T) {
 
 func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	otherTenant := pgtest.NewTenant(t) // also gates this test on the dedicated DB switch.
-	actor, otherActor, member, otherMember := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+	actor, otherActor, member, otherMember := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default", UserID: actor})
 	setup := tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
 		role, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: "default", Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
@@ -68,7 +68,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 			if err = systemorg.CreateLocalEmployeeTx(ctx, tx, "default", id); err != nil {
 				return err
 			}
-			if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: "default", UserId: id, RoleId: role.Int64()}).Insert(); err != nil {
+			if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: "default", UserId: id, RoleId: role.Int64()}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -215,7 +215,7 @@ func TestMemberPointsConcurrentAndConflictingRequestsPostgres(t *testing.T) {
 	}
 	// Another writer cannot bypass the tenant-scoped unique constraint.
 	err = tenancy.Service().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
-		_, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: utility.GenID(), TenantId: "default", MemberId: member, ChangeType: "adjust", Points: 10, Balance: 25, RequestId: input.RequestID}).Insert()
+		_, err := dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{Id: snowflake.GenID(), TenantId: "default", MemberId: member, ChangeType: "adjust", Points: 10, Balance: 25, RequestId: input.RequestID}).Insert()
 		return err
 	})
 	var pg *pq.Error

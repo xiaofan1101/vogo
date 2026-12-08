@@ -33,8 +33,8 @@
 - `bizctx` 持有可信用户与租户上下文。原 Cron、会员文件里的上下文辅助函数已移除，各调用方直接使用此包。
 - `tenancy` 持有租户事务、schema 白名单及受控建库。管理编排和备份恢复共同调用；已有 RLS、事务传播、回滚和 PostgreSQL 受控 DDL 语义保持一致。表白名单和 schema 校验规则保持私有，对外只提供查询函数及表名副本。
 - `dbmodel.RequireOne`、`RequireSingleRow` 检查数据库错误和影响行数。原身份源、短信中的重复实现已移除；业务错误码、提示与底层错误传播保持一致。
-- `relations` 持有关系元数据及完整性检查。备份值的还原函数只有备份恢复在用，放在 `service/tenant/backup`；Redis 分页扫描删除只有会员会话在用，放在 `service/member/sessioncache`。日期显示、手机号、ID 去重分别在 `viewtime`、`validation/phone`、`utility/batchids`。
-- 对接外部系统的包（对象存储、日志外发、机器人通知、指标与链路追踪、性能剖析、表格文件）在 `internal/infra/`，进程运行环境（版本、运行模式、数据目录、环境变量配置）在 `internal/env/`；放置规则见 [后端规则](../apps/server/AGENTS.md)。
+- `relations` 持有关系元数据及完整性检查。备份值的还原函数只有备份恢复在用，放在 `service/tenant/backup`；Redis 分页扫描删除只有会员会话在用，放在 `service/member/sessioncache`。日期显示、手机号、ID 去重分别在 `utility/viewtime`、`utility/phone`、`utility/batchids`。
+- 对接外部系统的包（对象存储、日志外发、机器人通知、指标与链路追踪、性能剖析、表格文件）在 `internal/infra/`，进程运行环境（版本、运行模式、数据目录、环境变量配置）在 `internal/env/`，访问令牌与签名密钥在 `internal/security/token`；不读配置、不连数据库的通用工具（雪花 ID、ID 去重、树、时间格式、手机号、链接地址、租户并发名额）在与 `internal` 同级的 `utility/`。放置规则见 [后端规则](../apps/server/AGENTS.md)。
 
 业务私有函数仍留在所属模块。跨域真正需要的操作显式导出；不存在为维持根包调用方式而保留的包装函数。`bizctx`、`dbmodel`、`tenancy` 以及 `infra/`、`env/` 下的包不反向依赖业务 Service，由结构测试检查。
 

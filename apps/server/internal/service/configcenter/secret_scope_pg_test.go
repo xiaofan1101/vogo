@@ -22,7 +22,7 @@ import (
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // configSecretScopeFixture 两个操作人都能编辑全部字段，只有 keeper 持有“下发加密配置”。
@@ -52,15 +52,15 @@ func withConfigSecretScopeFixture(t *testing.T, run func(fx configSecretScopeFix
 		}
 	})
 	tenantID := consts.DefaultTenantId
-	plainUser, keeperUser := utility.GenID(), utility.GenID()
+	plainUser, keeperUser := snowflake.GenID(), snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: plainUser})
 	rollback := errors.New("rollback secret scope fixtures")
 	err = tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		fx := configSecretScopeFixture{
 			plain: ctx, keeper: bizctx.WithValues(ctx, bizctx.Values{UserID: keeperUser}), tx: tx, tenantID: tenantID,
-			sourceNamespace: utility.GenID(), sourceSecretItem: utility.GenID(), sourcePlainItem: utility.GenID(), targetCluster: utility.GenID(),
-			sharedSecret: utility.GenID(), sharedPlain: utility.GenID(), sharedHistory: utility.GenID(), sharedRecycled: utility.GenID(),
-			linkTargetCluster: utility.GenID(),
+			sourceNamespace: snowflake.GenID(), sourceSecretItem: snowflake.GenID(), sourcePlainItem: snowflake.GenID(), targetCluster: snowflake.GenID(),
+			sharedSecret: snowflake.GenID(), sharedPlain: snowflake.GenID(), sharedHistory: snowflake.GenID(), sharedRecycled: snowflake.GenID(),
+			linkTargetCluster: snowflake.GenID(),
 		}
 		secretMenu, err := configSecretReadMenuTx(ctx, tx, tenantID)
 		if err != nil {
@@ -90,7 +90,7 @@ func configSecretReadMenuTx(ctx context.Context, tx gdb.TX, tenantID string) (in
 	if err != nil || existing.Int64() > 0 {
 		return existing.Int64(), err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	_, err = dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
 		Id: id, TenantId: tenantID, Pid: 0, Level: 1, TreePath: "0/", Name: fmt.Sprintf("ConfigSecretReadTest%d", id), Title: "下发加密配置",
 		Type: buttonType, AuthCode: systemopenapi.ConfigSecretReadPermission, Status: 1,
@@ -104,9 +104,9 @@ func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUs
 	if err != nil {
 		return nil, err
 	}
-	plainRole, keeperRole := utility.GenID(), utility.GenID()
-	app, dev, prod, devCluster := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
-	sharedApp, sharedProd, sharedCluster := utility.GenID(), utility.GenID(), utility.GenID()
+	plainRole, keeperRole := snowflake.GenID(), snowflake.GenID()
+	app, dev, prod, devCluster := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+	sharedApp, sharedProd, sharedCluster := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	code := fmt.Sprintf("secret-scope-%d", app)
 	namespace := func(id, appID, clusterID int64, name string) clientFixtureRow {
 		return clientFixtureRow{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: id, TenantId: tenantID, AppId: appID, ClusterId: clusterID, Name: name, Format: "properties", Status: 1}}
@@ -114,7 +114,7 @@ func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUs
 	item := func(id, namespaceID int64, key, value string, secret bool) clientFixtureRow {
 		return clientFixtureRow{dao.ConfigItem.Table(), do.ConfigItem{Id: id, TenantId: tenantID, NamespaceId: namespaceID, Key: key, Value: value, ValueType: "string", IsSecret: secret, Status: 1}}
 	}
-	recycled := item(utility.GenID(), fx.sharedRecycled, "db.password", secret, true)
+	recycled := item(snowflake.GenID(), fx.sharedRecycled, "db.password", secret, true)
 	recycledItem := recycled.data.(do.ConfigItem)
 	recycledItem.DeletedAt = gtime.Now()
 	recycled.data = recycledItem
@@ -123,9 +123,9 @@ func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUs
 		{dao.AdminUser.Table(), do.AdminUser{Id: keeperUser, TenantId: tenantID, Username: code + "-keeper", Password: "unusable", Status: 1}},
 		{dao.AdminRole.Table(), do.AdminRole{Id: plainRole, TenantId: tenantID, Name: "config editor", Code: code + "-plain", Status: 1, FieldPermissions: gjson.New([]string{"*"})}},
 		{dao.AdminRole.Table(), do.AdminRole{Id: keeperRole, TenantId: tenantID, Name: "config secret keeper", Code: code + "-keeper", Status: 1, FieldPermissions: gjson.New([]string{"*"})}},
-		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: tenantID, UserId: plainUser, RoleId: plainRole}},
-		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: tenantID, UserId: keeperUser, RoleId: keeperRole}},
-		{dao.AdminRoleMenu.Table(), do.AdminRoleMenu{Id: utility.GenID(), TenantId: tenantID, RoleId: keeperRole, MenuId: secretMenu}},
+		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenantID, UserId: plainUser, RoleId: plainRole}},
+		{dao.AdminUserRole.Table(), do.AdminUserRole{Id: snowflake.GenID(), TenantId: tenantID, UserId: keeperUser, RoleId: keeperRole}},
+		{dao.AdminRoleMenu.Table(), do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenantID, RoleId: keeperRole, MenuId: secretMenu}},
 
 		{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: tenantID, AppId: code, Name: code, Status: 1}},
 		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: dev, TenantId: tenantID, AppId: app, Code: "DEV", Name: "dev", Status: 1}},
@@ -141,12 +141,12 @@ func (fx configSecretScopeFixture) rows(ctx context.Context, plainUser, keeperUs
 		{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: sharedProd, TenantId: tenantID, AppId: sharedApp, Code: "PROD", Name: "prod", Status: 1}},
 		{dao.ConfigCluster.Table(), do.ConfigCluster{Id: sharedCluster, TenantId: tenantID, EnvironmentId: sharedProd, Code: "default", Name: "default", Status: 1}},
 		namespace(fx.sharedSecret, sharedApp, sharedCluster, "common-secret"),
-		item(utility.GenID(), fx.sharedSecret, "db.password", secret, true),
+		item(snowflake.GenID(), fx.sharedSecret, "db.password", secret, true),
 		namespace(fx.sharedPlain, sharedApp, sharedCluster, "common-plain"),
-		item(utility.GenID(), fx.sharedPlain, "timeout", "3000", false),
+		item(snowflake.GenID(), fx.sharedPlain, "timeout", "3000", false),
 		// 草稿已经没有加密配置，但历史发布里有，回滚就能重新发布出去。
 		namespace(fx.sharedHistory, sharedApp, sharedCluster, "common-history"),
-		{dao.ConfigRelease.Table(), do.ConfigRelease{Id: utility.GenID(), TenantId: tenantID, NamespaceId: fx.sharedHistory, ReleaseKey: code + "-history", Version: 1, Title: "history", Checksum: "history", Status: "published",
+		{dao.ConfigRelease.Table(), do.ConfigRelease{Id: snowflake.GenID(), TenantId: tenantID, NamespaceId: fx.sharedHistory, ReleaseKey: code + "-history", Version: 1, Title: "history", Checksum: "history", Status: "published",
 			Snapshot: gjson.New(configCenterSnapshot{"db.password": {Value: secret, ValueType: "string", Secret: true}})}},
 		// 加密配置在回收站里，恢复后又回到草稿。
 		namespace(fx.sharedRecycled, sharedApp, sharedCluster, "common-recycled"),

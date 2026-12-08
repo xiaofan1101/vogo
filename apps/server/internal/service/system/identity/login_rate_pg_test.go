@@ -21,7 +21,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 发起企业登录、接收 SAML 断言时还不知道是谁，只能按 IP 限流：其他 IP 不受影响，同一 IP 换身份源也拿不到新的额度（计数键不含身份源）。
@@ -30,7 +30,7 @@ func TestIdentityRedirectRateIsPerIPNotPerSourcePostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	prefix := utility.GenID() % 200
+	prefix := snowflake.GenID() % 200
 	for attempt := 0; attempt <= identityLoginAccountLimit+5; attempt++ {
 		ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("10.%d.%d.%d", prefix, attempt/250, attempt%250)})
 		if err := identityRedirectRate(ctx); err != nil {
@@ -52,9 +52,9 @@ func TestIdentityLoginRateIsPerAccountAndIPPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	source := utility.GenID()
-	username := fmt.Sprintf("ldap_rate_%d", utility.GenID())
-	prefix := utility.GenID() % 200
+	source := snowflake.GenID()
+	username := fmt.Sprintf("ldap_rate_%d", snowflake.GenID())
+	prefix := snowflake.GenID() % 200
 	attacker := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, ClientIP: fmt.Sprintf("10.%d.1.1", prefix)})
 	var err error
 	for attempt := 0; attempt <= identityLoginAccountLimit; attempt++ {
@@ -72,7 +72,7 @@ func TestIdentityLoginRateIsPerAccountAndIPPostgres(t *testing.T) {
 // 修改密码时核对旧密码与登录一样限流，持有会话的人不能借此爆破原密码。
 func TestChangePasswordIsRateLimitedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("192.0.2.%d", utility.GenID()%250)})
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("192.0.2.%d", snowflake.GenID()%250)})
 		var err error
 		for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
 			if err = systemuser.User().ChangePassword(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "旧密码不正确") {
@@ -93,14 +93,14 @@ func TestFailureLockResetPointCannotMoveIntoTheFuturePostgres(t *testing.T) {
 		t.Skip("requires PostgreSQL integration database")
 	}
 	tenantID := consts.DefaultTenantId
-	username := fmt.Sprintf("manual_lock_%d", utility.GenID())
+	username := fmt.Sprintf("manual_lock_%d", snowflake.GenID())
 	ip := "203.0.113.78"
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, ClientIP: ip})
 	rollback := fmt.Errorf("rollback")
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		failedAt := gtime.Now().Add(-10 * time.Minute)
 		for i := 0; i < 10; i++ {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: failedAt}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -127,7 +127,7 @@ func TestLoginIPQuotaIsSharedAcrossTenantsPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
 	for attempt := 0; attempt < systemcredential.LocalLoginIPLimit; attempt++ {
 		if err := systemcredential.LocalLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("ip_quota_%d_%d", id, attempt)); err != nil {
@@ -144,7 +144,7 @@ func TestLoginIPQuotaAggregatesIPv6By64Postgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	a, b := id%0xfff0, id/0xfff0%0xfff0
 	for attempt := 0; attempt < systemcredential.LocalLoginIPLimit; attempt++ {
 		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x::%x", a, b, attempt+1)})
@@ -184,14 +184,14 @@ func TestFailureLockAggregatesIPv6By64Postgres(t *testing.T) {
 		t.Skip("requires PostgreSQL integration database")
 	}
 	tenantID := consts.DefaultTenantId
-	username := fmt.Sprintf("v6_lock_%d", utility.GenID())
+	username := fmt.Sprintf("v6_lock_%d", snowflake.GenID())
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
 	rollback := fmt.Errorf("rollback")
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		ips := []string{"", "unknown", "2001:db8:5:6::1", "2001:db8:5:6::2", "2001:db8:5:6::3", "2001:db8:5:6:ffff::4", "2001:db8:5:6::5",
 			"203.0.113.9", "203.0.113.9", "203.0.113.9", "203.0.113.9", "203.0.113.9"}
 		for _, ip := range ips {
-			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: utility.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
+			if _, err := dao.SysLoginLog.Ctx(txCtx).TX(tx).Data(do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenantID, Username: username, Ip: ip, Status: 2, Msg: systemauditlog.LoginCredentialFailureKey, LoginTime: gtime.Now()}).Insert(); err != nil {
 				return err
 			}
 		}

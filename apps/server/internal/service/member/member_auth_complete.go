@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/memberoauth"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 const memberIdentityFields = "id,tenant_id,member_id,provider,identity_namespace,subject,status,last_provider_id,upstream_grant_id,security_version,display_name,credential_cipher,last_authenticated_at"
@@ -67,7 +67,7 @@ func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p m
 
 // memberCreatePasswordlessTx 创建第三方或短信注册的会员，同一条插入语句写入会员同意的协议版本和同意时间。
 func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname, phone string, legal memberLegalAcceptance) (entity.TenantMember, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	username := "member_" + strconv.FormatInt(id, 10)
 	uid, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(uid string) error {
 		return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{
@@ -80,7 +80,7 @@ func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname
 }
 
 func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, member entity.TenantMember, p memberResolvedProvider, external memberoauth.Identity) (entity.TenantMemberIdentity, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	row := entity.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, Status: "active", LastProviderId: p.Row.Id, SecurityVersion: 1, DisplayName: external.Nickname}
 	var cipher string
 	if external.RevokeToken != "" {
@@ -128,7 +128,7 @@ func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvi
 		return grant, memberAuthError("member_auth.authorization_revoking")
 	}
 	if grant.Id == 0 {
-		grant = entity.PlatformMemberOauthGrant{Id: utility.GenID(), AppId: p.App.Id, Status: "active", Generation: 1, ActiveReferenceCount: 0}
+		grant = entity.PlatformMemberOauthGrant{Id: snowflake.GenID(), AppId: p.App.Id, Status: "active", Generation: 1, ActiveReferenceCount: 0}
 		if add {
 			grant.ActiveReferenceCount = 1
 		}

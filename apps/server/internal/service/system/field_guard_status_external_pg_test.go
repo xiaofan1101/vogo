@@ -26,7 +26,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 端到端复现：状态字段对操作人只读时，经真实的字段权限中间件、GoFrame 绑定、控制器和服务修改状态。
@@ -117,15 +117,15 @@ var statusGuardFieldPermissions = []string{"system:user.status:readonly", "syste
 
 // insertStatusUsers 新建一个已停用的目标账号和一个已启用的诱饵账号，与操作人同角色，权限不超出操作人。
 func insertStatusUsers(ctx context.Context, tx gdb.TX, roleID int64) (target, decoy int64, err error) {
-	target, decoy = utility.GenID(), utility.GenID()
+	target, decoy = snowflake.GenID(), snowflake.GenID()
 	for id, status := range map[int64]int{target: 2, decoy: 1} {
 		if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("status_guard_%d", id), Password: "unusable-test-hash", RealName: "状态守卫", Status: status}).Insert(); err != nil {
 			return 0, 0, err
 		}
-		if _, err = dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending"}).Insert(); err != nil {
+		if _, err = dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending"}).Insert(); err != nil {
 			return 0, 0, err
 		}
-		if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: id, RoleId: roleID}).Insert(); err != nil {
+		if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, RoleId: roleID}).Insert(); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -134,7 +134,7 @@ func insertStatusUsers(ctx context.Context, tx gdb.TX, roleID int64) (target, de
 
 // insertStatusRoles 新建一个已停用的目标角色和一个已启用的诱饵角色，都没有成员，字段权限与操作人相同。
 func insertStatusRoles(ctx context.Context, tx gdb.TX) (target, decoy int64, err error) {
-	target, decoy = utility.GenID(), utility.GenID()
+	target, decoy = snowflake.GenID(), snowflake.GenID()
 	for id, status := range map[int64]int{target: 2, decoy: 1} {
 		if _, err = dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "状态守卫", Code: fmt.Sprintf("status_guard_%d", id), DataScope: systemaccess.DataScopeSelf, Status: status, FieldPermissions: gjson.New(statusGuardFieldPermissions)}).Insert(); err != nil {
 			return 0, 0, err

@@ -25,7 +25,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // alipayTestProviderTx 在 tenant 下建一个自有支付宝配置（RSA2 密钥对由测试生成），返回配置 ID 和私钥。
@@ -38,7 +38,7 @@ func alipayTestProviderTx(ctx context.Context, tx gdb.TX, tenant, clientID strin
 	if err != nil {
 		return 0, nil, err
 	}
-	id := utility.GenID()
+	id := snowflake.GenID()
 	cfg := memberoauth.Config{Provider: "alipay", ClientID: clientID, SubjectType: "open_id",
 		CallbackURL: fmt.Sprintf("https://login.member-test.invalid/api/v1/member/oauth/callback/alipay/%d", id),
 		PrivateKey:  string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
@@ -57,7 +57,7 @@ func alipayTestProviderTx(ctx context.Context, tx gdb.TX, tenant, clientID strin
 func signedAlipayRevocation(key *rsa.PrivateKey, clientID, subject string) (url.Values, error) {
 	values := url.Values{
 		"app_id": {clientID}, "msg_method": {"alipay.open.auth.userauth.cancelled"}, "sign_type": {"RSA2"},
-		"notify_id":   {fmt.Sprintf("forged-%d", utility.GenID())},
+		"notify_id":   {fmt.Sprintf("forged-%d", snowflake.GenID())},
 		"biz_content": {fmt.Sprintf(`{"app_id":%q,"open_id":%q,"cancel_time":"%d"}`, clientID, subject, time.Now().UnixMilli())},
 	}
 	keys := make([]string, 0, len(values))
@@ -85,12 +85,12 @@ func signedAlipayRevocation(key *rsa.PrivateKey, clientID, subject string) (url.
 func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		clientID := fmt.Sprintf("2021%d", utility.GenID())
+		clientID := fmt.Sprintf("2021%d", snowflake.GenID())
 		victimProvider, _, err := alipayTestProviderTx(ctx, tx, "default", clientID)
 		if err != nil {
 			return err
 		}
-		memberID, identityID := utility.GenID(), utility.GenID()
+		memberID, identityID := snowflake.GenID(), snowflake.GenID()
 		userID, err := generateMemberUserID()
 		if err != nil {
 			return err
@@ -106,7 +106,7 @@ func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *t
 			IdentityNamespace: memberIdentityNamespace(victim.Config), Subject: "victim-subject", LastProviderId: victimProvider, Status: "active", SecurityVersion: 1}).Insert(); err != nil {
 			return err
 		}
-		attacker := fmt.Sprintf("alipay_attacker_%d", utility.GenID()%1_000_000_000)
+		attacker := fmt.Sprintf("alipay_attacker_%d", snowflake.GenID()%1_000_000_000)
 		if _, err = tx.ExecContext(ctx, "INSERT INTO public.tenant (id,name,status) VALUES($1,$1,1)", attacker); err != nil {
 			return err
 		}
@@ -145,10 +145,10 @@ func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *t
 func TestTenantCustomProviderCannotReusePlatformAppClientIDPostgres(t *testing.T) {
 	memberAuthTestEnvironment(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		clientID := fmt.Sprintf("2021%d", utility.GenID())
+		clientID := fmt.Sprintf("2021%d", snowflake.GenID())
 		cfg := memberoauth.Config{Provider: "alipay", ClientID: clientID, SubjectType: "open_id"}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO public.platform_member_oauth_app (id,provider,name,client_id,identity_namespace,credentials_cipher,status)
-			VALUES($1,'alipay','platform',$2,$3,'unused',1)`, utility.GenID(), clientID, memberIdentityNamespace(cfg)); err != nil {
+			VALUES($1,'alipay','platform',$2,$3,'unused',1)`, snowflake.GenID(), clientID, memberIdentityNamespace(cfg)); err != nil {
 			return err
 		}
 		key, err := rsa.GenerateKey(rand.Reader, 2048)

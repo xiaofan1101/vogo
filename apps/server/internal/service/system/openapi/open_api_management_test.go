@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/utility"
+	"vogo/internal/security/token"
 )
 
 func TestManagedAPITokenSecretAndRotation(t *testing.T) {
@@ -53,7 +53,7 @@ func TestManagedAPICredentialSignedWithAnotherSecretIsRejected(t *testing.T) {
 
 func utilitySecret(t *testing.T, ctx context.Context) []byte {
 	t.Helper()
-	secret, err := utility.OpenAPICredentialSecret(ctx)
+	secret, err := token.OpenAPICredentialSecret(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

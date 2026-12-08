@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // countDeleteStatements 统计执行过的 DELETE 语句条数。
@@ -43,7 +43,7 @@ func TestLoginLogCleanDeletesInBoundedBatchesPostgres(t *testing.T) {
 		old := gtime.Now().Add(-48 * time.Hour)
 		rows := make([]do.SysLoginLog, 0, logDeleteBatchSize+1)
 		for range logDeleteBatchSize + 1 {
-			rows = append(rows, do.SysLoginLog{Id: utility.GenID(), TenantId: tenantId, Username: f.Username, Status: 1, Msg: "auth.login_succeeded", LoginTime: old})
+			rows = append(rows, do.SysLoginLog{Id: snowflake.GenID(), TenantId: tenantId, Username: f.Username, Status: 1, Msg: "auth.login_succeeded", LoginTime: old})
 		}
 		// 计入锁定的失败记录分别放在第一批和最后一批里。
 		counting := []int64{rows[0].Id.(int64), rows[len(rows)-1].Id.(int64)}
@@ -96,7 +96,7 @@ func TestOperLogCleanDeletesInBoundedBatchesPostgres(t *testing.T) {
 		tenantId := consts.DefaultTenantId
 		rows := make([]do.SysLog, 0, logDeleteBatchSize+1)
 		for range logDeleteBatchSize + 1 {
-			rows = append(rows, do.SysLog{Id: utility.GenID(), TenantId: tenantId, UserId: f.User, Username: f.Username, Title: "batch", Method: "POST", Url: "/x", Status: 1})
+			rows = append(rows, do.SysLog{Id: snowflake.GenID(), TenantId: tenantId, UserId: f.User, Username: f.Username, Title: "batch", Method: "POST", Url: "/x", Status: 1})
 		}
 		running := rows[len(rows)/2].Id.(int64)
 		rows[len(rows)/2].Status = 3

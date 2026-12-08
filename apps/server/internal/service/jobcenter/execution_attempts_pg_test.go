@@ -14,7 +14,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // retriedShardsFixture 是一个两分片执行：第一个分片重试到第 retried 次，另有一条已删除的尝试；第二个分片只有首次尝试。
@@ -50,13 +50,13 @@ func insertRetriedShardsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture,
 	retriedShard := shards[0].Id
 	for attemptNo := 2; attemptNo <= retried; attemptNo++ {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO job_execution_attempt (id,tenant_id,execution_id,shard_id,attempt_no,status,error_message)
-			VALUES($1,'default',$2,$3,$4,'failed',$5)`, utility.GenID(), executionID, retriedShard, attemptNo, fmt.Sprintf("attempt %d", attemptNo)); err != nil {
+			VALUES($1,'default',$2,$3,$4,'failed',$5)`, snowflake.GenID(), executionID, retriedShard, attemptNo, fmt.Sprintf("attempt %d", attemptNo)); err != nil {
 			return retriedShardsFixture{}, err
 		}
 	}
 	// 回收站里的尝试不计入总数，也不出现在详情和分页里。
 	if _, err = tx.ExecContext(ctx, `INSERT INTO job_execution_attempt (id,tenant_id,execution_id,shard_id,attempt_no,status,deleted_at)
-		VALUES($1,'default',$2,$3,$4,'failed',NOW())`, utility.GenID(), executionID, retriedShard, retried+1); err != nil {
+		VALUES($1,'default',$2,$3,$4,'failed',NOW())`, snowflake.GenID(), executionID, retriedShard, retried+1); err != nil {
 		return retriedShardsFixture{}, err
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE job_execution_shard SET current_attempt=$1 WHERE tenant_id='default' AND id=$2`, retried, retriedShard); err != nil {

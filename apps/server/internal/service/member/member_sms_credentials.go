@@ -17,7 +17,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	smsservice "vogo/internal/service/sms"
 	systemsession "vogo/internal/service/system/session"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func memberVerifiedSMSTx(ctx context.Context, tx gdb.TX, tenant string, id int64, grant string) (entity.TenantMemberSmsChallenge, memberSMSPrivate, error) {
@@ -71,7 +71,7 @@ func memberContactConflictTx(ctx context.Context, tx gdb.TX, tenant, phone strin
 	return nil
 }
 func memberAttachPhoneTx(ctx context.Context, tx gdb.TX, tenant string, memberID int64, c entity.TenantMemberSmsChallenge, phone string) (entity.TenantMemberPhoneIdentity, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	cipher, err := memberSeal(ctx, tenant, id, "login-phone", phone)
 	if err != nil {
 		return entity.TenantMemberPhoneIdentity{}, err

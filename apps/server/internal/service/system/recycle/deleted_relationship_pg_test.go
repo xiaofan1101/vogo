@@ -12,7 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // Uses rolled-back fixture rows only; never alters or clears application data.
@@ -23,7 +23,7 @@ func TestDeletedRoleBindingRemainsStoredAndCanBeReassignedPostgres(t *testing.T)
 	ctx := context.Background()
 	rollback := errors.New("rollback deleted-binding fixture")
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		id, userID, roleID := utility.GenID(), utility.GenID(), utility.GenID()
+		id, userID, roleID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO shared, public"); err != nil {
 			return err
 		}
@@ -56,7 +56,7 @@ func TestDeletedRoleBindingRemainsStoredAndCanBeReassignedPostgres(t *testing.T)
 			t.Error("deleted bindings must not be returned by ordinary queries")
 		}
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
-			Id: utility.GenID(), TenantId: "deleted_binding_test", UserId: userID, RoleId: roleID,
+			Id: snowflake.GenID(), TenantId: "deleted_binding_test", UserId: userID, RoleId: roleID,
 		}).Insert(); err != nil {
 			return err
 		}

@@ -23,7 +23,7 @@ import (
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres(t *testing.T) {
@@ -46,7 +46,7 @@ func TestDeletedAttachmentConcurrentRestorePurgeAndWorkerAcknowledgementPostgres
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, queueID := utility.GenID(), utility.GenID()
+	id, queueID := snowflake.GenID(), snowflake.GenID()
 	var actor int64
 	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
 		value, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").InnerJoin("admin_user_role ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id AND ur.deleted_at IS NULL").Where("r.tenant_id", consts.DefaultTenantId).Where("r.code", consts.RoleCodePlatformSuperAdmin).Fields("ur.user_id").Limit(1).Value()
@@ -170,7 +170,7 @@ func TestDeletedAttachmentRetainsObjectAndPurgesOnlyAfterCleanupPostgres(t *test
 		t.Fatal(err)
 	}
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		id, queueID := utility.GenID(), utility.GenID()
+		id, queueID := snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{Id: id, TenantId: consts.DefaultTenantId, Name: "file.txt", Url: "/test-file.txt", Driver: "local", Path: path, Size: 4, CreatedBy: f.Actor}).Insert(); err != nil {
 			return err
 		}

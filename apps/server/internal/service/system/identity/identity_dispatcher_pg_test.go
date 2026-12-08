@@ -19,14 +19,14 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/tenancy"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires isolated PostgreSQL")
 	}
-	tenant := fmt.Sprintf("ids_%d", utility.GenID())
+	tenant := fmt.Sprintf("ids_%d", snowflake.GenID())
 	other := tenant + "b"
 	for _, id := range []string{tenant, other} {
 		if _, err := dbmodel.Public(context.Background(), dao.Tenant).Data(do.Tenant{Id: id, Name: "身份调度测试", Status: 1}).Insert(); err != nil {
@@ -43,7 +43,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 	})
 	ids := make([]int64, 4)
 	for i := range ids {
-		id := utility.GenID()
+		id := snowflake.GenID()
 		ids[i] = id
 		target := tenant
 		if i == 3 {

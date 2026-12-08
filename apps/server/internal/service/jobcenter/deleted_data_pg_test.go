@@ -15,7 +15,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func deletedDataIDs(ctx context.Context, resource string) (map[string]bool, error) {
@@ -32,7 +32,7 @@ func deletedDataIDs(ctx context.Context, resource string) (map[string]bool, erro
 
 // insertDeletedExecutionTx 写入一条已删除的历史执行，快照部门为 deptID。
 func insertDeletedExecutionTx(ctx context.Context, tx gdb.TX, jobID, environmentID, deptID int64) (int64, error) {
-	id := utility.GenID()
+	id := snowflake.GenID()
 	_, err := tx.ExecContext(ctx, `INSERT INTO job_execution
 		(id,tenant_id,job_id,runtime_environment_id,job_code,job_name,trigger_type,trigger_key,status,definition_snapshot,deleted_at)
 		VALUES($1,'default',$2,$3,'r9b-deleted','r9b-deleted','manual',$4,'failed',jsonb_build_object('deptId',$5::text),NOW())`,
@@ -137,7 +137,7 @@ func TestDeletedDependencyRestoreRequiresChildScriptPermissionPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		dependency := utility.GenID()
+		dependency := snowflake.GenID()
 		if _, err = dao.JobDependency.Ctx(ctx).TX(tx).Data(do.JobDependency{
 			Id: dependency, TenantId: consts.DefaultTenantId, ParentJobId: parent, ChildJobId: script,
 			Condition: "success", Status: "enabled", CreatedBy: f.Actor,

@@ -11,7 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 func isNamespaceItemLimitError(err error) bool {
@@ -25,7 +25,7 @@ func TestConfigItemWritesRespectNamespaceLimitPostgres(t *testing.T) {
 		// 源命名空间已有 timeout 和 db.password 两项，补满到上限。
 		filler := make([]do.ConfigItem, 0, configItemNamespaceLimit-2)
 		for i := 0; i < configItemNamespaceLimit-2; i++ {
-			filler = append(filler, do.ConfigItem{Id: utility.GenID(), TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: fmt.Sprintf("filler.%d", i), Value: "v", ValueType: "string", Status: 1})
+			filler = append(filler, do.ConfigItem{Id: snowflake.GenID(), TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: fmt.Sprintf("filler.%d", i), Value: "v", ValueType: "string", Status: 1})
 		}
 		if _, err := dao.ConfigItem.Ctx(ctx).TX(fx.tx).Data(filler).Batch(500).Insert(); err != nil {
 			return err
@@ -52,11 +52,11 @@ func TestConfigItemWritesRespectNamespaceLimitPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		targetNamespace := utility.GenID()
+		targetNamespace := snowflake.GenID()
 		if err := insertClientFixtures(ctx, fx.tx, []clientFixtureRow{
 			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: targetNamespace, TenantId: fx.tenantID, AppId: appID.Int64(), ClusterId: fx.targetCluster, Name: "application", Format: "properties", Status: 1}},
-			{dao.ConfigItem.Table(), do.ConfigItem{Id: utility.GenID(), TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "target.only", Value: "v", ValueType: "string", Status: 1}},
-			{dao.ConfigItem.Table(), do.ConfigItem{Id: utility.GenID(), TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "timeout", Value: "1", ValueType: "number", Status: 1}},
+			{dao.ConfigItem.Table(), do.ConfigItem{Id: snowflake.GenID(), TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "target.only", Value: "v", ValueType: "string", Status: 1}},
+			{dao.ConfigItem.Table(), do.ConfigItem{Id: snowflake.GenID(), TenantId: fx.tenantID, NamespaceId: targetNamespace, Key: "timeout", Value: "1", ValueType: "number", Status: 1}},
 		}); err != nil {
 			return err
 		}

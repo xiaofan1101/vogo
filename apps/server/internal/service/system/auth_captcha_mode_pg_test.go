@@ -16,7 +16,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 后台登录图形验证码可以配置，与二次验证互不影响：默认失败多次后才要求；「每次都要求」时第一次登录就要；
@@ -37,7 +37,7 @@ func TestAdminLoginCaptchaModePostgres(t *testing.T) {
 			return err
 		}
 		newIP := func() string {
-			id := utility.GenID()
+			id := snowflake.GenID()
 			return fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)
 		}
 		login := func(ip, password, captchaID, answer string) error {

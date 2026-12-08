@@ -26,14 +26,14 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 本地账号只有一个部门：用户管理里的部门就是部门管理里的主部门，两边修改互相同步。
 func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		name := fmt.Sprintf("local_person_%d", utility.GenID())
+		name := fmt.Sprintf("local_person_%d", snowflake.GenID())
 		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 			return err
 		}
 		// 本地账号与部门管理同一规则：只能选启用的本地部门。
-		disabled := utility.GenID()
+		disabled := snowflake.GenID()
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: disabled, TenantId: tenant, Pid: 1, Level: 2, TreePath: "0/1/", Name: fmt.Sprintf("停用部门%d", disabled), Status: 2}).Insert(); err != nil {
 			return err
 		}
@@ -128,7 +128,7 @@ func TestSeedAdminBelongsToHeadOfficePostgres(t *testing.T) {
 func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		sourceID, identityID, employeeID := utility.GenID(), utility.GenID(), utility.GenID()
+		sourceID, identityID, employeeID := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 		if err := dbmodel.RequireOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Data(do.AdminIdentitySource{Id: sourceID, TenantId: tenant, Kind: "ldap", Name: "人员绑定回归", Status: 1, Settings: gjson.New(map[string]any{})}).Insert()); err != nil {
 			return err
 		}
@@ -177,7 +177,7 @@ func TestEmployeeDirectoryBindingRequiresPersonnelAuthorityPostgres(t *testing.T
 func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant, foreign := bizctx.TenantID(ctx), "employee_foreign_fixture"
-		userID, deptID := utility.GenID(), utility.GenID()
+		userID, deptID := snowflake.GenID(), snowflake.GenID()
 		name := fmt.Sprintf("foreign_person_%d", userID)
 		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign); err != nil {
 			return err
@@ -220,7 +220,7 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		name := fmt.Sprintf("guarded_person_%d", utility.GenID())
+		name := fmt.Sprintf("guarded_person_%d", snowflake.GenID())
 		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}

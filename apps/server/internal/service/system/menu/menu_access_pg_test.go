@@ -16,14 +16,14 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 权限标识两端的空格要去掉，否则按钮的权限永远对不上。
 func TestMenuAuthCodeIsSavedTrimmedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		code := fmt.Sprintf("test:trim:%d", utility.GenID())
-		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("Trim%d", utility.GenID()), Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: "  " + code + "  ", Status: 1}); err != nil {
+		code := fmt.Sprintf("test:trim:%d", snowflake.GenID())
+		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: fmt.Sprintf("Trim%d", snowflake.GenID()), Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: "  " + code + "  ", Status: 1}); err != nil {
 			return err
 		}
 		count, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, AuthCode: code}).Count()
@@ -38,7 +38,7 @@ func TestMenuAuthCodeIsSavedTrimmedPostgres(t *testing.T) {
 func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		suffix := utility.GenID()
+		suffix := snowflake.GenID()
 		pageName, code := fmt.Sprintf("GatedPage%d", suffix), fmt.Sprintf("test:gated:%d", suffix)
 		if err := Menu().Edit(ctx, &model.MenuEditInput{Name: pageName, Title: "页面", Path: fmt.Sprintf("/gated-%d", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1}); err != nil {
 			return err
@@ -62,7 +62,7 @@ func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 			return err
 		}
 		for _, menu := range []int64{page.Int64(), button.Int64()} {
-			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: utility.GenID(), TenantId: tenant, RoleId: role.Int64(), MenuId: menu}).Insert(); err != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: tenant, RoleId: role.Int64(), MenuId: menu}).Insert(); err != nil {
 				return err
 			}
 		}
@@ -87,7 +87,7 @@ func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 func TestMenuAuthCodeChangesCannotExceedTheOperatorsPermissionsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
-		own := fmt.Sprintf("test:own:%d", utility.GenID())
+		own := fmt.Sprintf("test:own:%d", snowflake.GenID())
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:menu:edit", own}); err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func TestMenuAuthCodeChangesCannotExceedTheOperatorsPermissionsPostgres(t *testi
 			return fmt.Errorf("editing a button without changing its code must be allowed, got %v", err)
 		}
 		// 权限标识唯一，先把别人的按钮改走再占用它的标识是同一条路径，两步都要拦。
-		input.AuthCode = fmt.Sprintf("test:unheld:%d", utility.GenID())
+		input.AuthCode = fmt.Sprintf("test:unheld:%d", snowflake.GenID())
 		if err := Menu().Edit(ctx, &input); err == nil || !strings.Contains(err.Error(), "自己没有的权限") {
 			return fmt.Errorf("changing a button to a code the operator lacks must be rejected, got %v", err)
 		}
@@ -109,7 +109,7 @@ func TestMenuAuthCodeChangesCannotExceedTheOperatorsPermissionsPostgres(t *testi
 			return err
 		}
 		err = Menu().Edit(ctx, &model.MenuEditInput{Id: other["id"].Int64(), Pid: other["pid"].Int64(), Name: other["name"].String(), Title: "改走按钮", Type: systemaccess.MenuTypeButton,
-			AuthCode: fmt.Sprintf("test:moved:%d", utility.GenID()), Status: 1})
+			AuthCode: fmt.Sprintf("test:moved:%d", snowflake.GenID()), Status: 1})
 		if err == nil || !strings.Contains(err.Error(), "自己没有的权限") {
 			return fmt.Errorf("renaming another button's code must be rejected, got %v", err)
 		}

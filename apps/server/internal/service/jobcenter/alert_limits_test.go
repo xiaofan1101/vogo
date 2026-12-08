@@ -20,7 +20,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/testutil/bizfixture"
-	"vogo/utility"
+	"vogo/utility/snowflake"
 )
 
 // 修复前 normalizeAlertTargets 不限接收人数，一条规则可以向任意多个地址群发。
@@ -199,10 +199,10 @@ func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 // 修复前所有租户串行投递，每条最长等待 SendTimeout；修复后单个租户超过时间预算时把剩余事件放回队列。
 func TestAlertDispatchReleasesClaimedEventsAfterTenantBudgetPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		ids := []int64{utility.GenID(), utility.GenID(), utility.GenID()}
+		ids := []int64{snowflake.GenID(), snowflake.GenID(), snowflake.GenID()}
 		for index, id := range ids {
 			if _, err := dao.JobAlertEvent.Ctx(ctx).TX(tx).Data(do.JobAlertEvent{
-				Id: id, TenantId: consts.DefaultTenantId, RuleId: utility.GenID(), JobId: utility.GenID(), ExecutionId: utility.GenID(),
+				Id: id, TenantId: consts.DefaultTenantId, RuleId: snowflake.GenID(), JobId: snowflake.GenID(), ExecutionId: snowflake.GenID(),
 				EventType: "failed", Channel: alertChannelWebhook, Receiver: "encrypted-placeholder",
 				DedupeKey: fmt.Sprintf("r7e-budget-%d", id), Status: alertStatusQueued, Payload: gjson.New(map[string]any{}),
 				ScheduledAt: gtimeNowMinus(time.Duration(len(ids)-index) * time.Second),

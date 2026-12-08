@@ -13,7 +13,7 @@ func TestDeptLeaderAndUserDeleteLockTheUserRow(t *testing.T) {
 	if body := sourcecheck.FunctionBody(t, deptSource, "ensureDeptLeaderTx"); !strings.Contains(body, "Lock(gdb.LockForShare)") {
 		t.Fatal("setting a department leader must hold a share lock on the user row until commit")
 	}
-	deleteBody := sourcecheck.MethodBody(t, sourcecheck.Read(t, "user.go"), "Delete")
+	deleteBody := sourcecheck.MethodBody(t, sourcecheck.Read(t, "user/user.go"), "Delete")
 	locked := strings.Index(deleteBody, "LoadUserProtectionState(ctx, tenantId, id, true)")
 	checked := strings.Index(deleteBody, "EnsureNotDeptLeaderTx(")
 	if locked < 0 || checked < 0 || checked < locked {

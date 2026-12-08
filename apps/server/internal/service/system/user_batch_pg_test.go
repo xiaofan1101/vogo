@@ -16,6 +16,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/sourcecheck"
 	"vogo/utility"
@@ -25,7 +26,7 @@ func createBatchUsers(ctx context.Context, f bizfixture.Fixture, count int) ([]i
 	ids := make([]int64, 0, count)
 	for index := range count {
 		name := fmt.Sprintf("batch_user_%d_%d", utility.GenID(), index)
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "BatchUser-9274!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
+		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Username: name, Password: "BatchUser-9274!", RealName: "批量", Status: 1, RoleIds: []int64{f.Role}}); err != nil {
 			return nil, err
 		}
 		id, err := dao.AdminUser.Ctx(ctx).Where(do.AdminUser{TenantId: consts.DefaultTenantId, Username: name}).Fields("id").Value()
@@ -48,7 +49,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().SetDept(ctx, ids, 2); err != nil {
+		if err := systemuser.User().SetDept(ctx, ids, 2); err != nil {
 			return err
 		}
 		for _, id := range ids {
@@ -78,7 +79,7 @@ func TestBatchDeptChangeFollowsUserEditRulesPostgres(t *testing.T) {
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role.Int64()}).Data(do.AdminRole{FieldPermissions: gjson.New([]string{"system:user.deptId:readonly"})}).Update(); err != nil {
 			return err
 		}
-		if err := User().SetDept(ctx, ids, 3); err == nil || !strings.Contains(err.Error(), "deptId") {
+		if err := systemuser.User().SetDept(ctx, ids, 3); err == nil || !strings.Contains(err.Error(), "deptId") {
 			return fmt.Errorf("a manager who cannot edit the department must not move accounts in bulk, got %v", err)
 		}
 		return nil
@@ -100,7 +101,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, ids, "BatchReset-8642!"); err != nil {
+		if err := systemuser.User().ResetPassword(ctx, ids, "BatchReset-8642!"); err != nil {
 			return err
 		}
 		rows, err := dao.AdminUser.Ctx(ctx).TX(tx).WhereIn("id", ids).Fields("password,must_change_password").All()
@@ -112,7 +113,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 				return fmt.Errorf("every selected account must get the new password and change it at next sign-in, got %v", row)
 			}
 		}
-		if err := User().ResetPassword(ctx, ids, "short"); err == nil {
+		if err := systemuser.User().ResetPassword(ctx, ids, "short"); err == nil {
 			return fmt.Errorf("the password policy must still apply")
 		}
 		return nil
@@ -121,7 +122,7 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 
 // 批量改部门与删除、停用、重置密码一样先锁平台超级管理员角色再改账号，锁顺序一致才不会互相死锁。
 func TestBatchDeptChangeLocksTheSuperAdminRoleFirst(t *testing.T) {
-	body := sourcecheck.MethodBody(t, sourcecheck.Read(t, "user.go"), "SetDept")
+	body := sourcecheck.MethodBody(t, sourcecheck.Read(t, "user/user.go"), "SetDept")
 	lock, change := strings.Index(body, "LockPlatformSuperAdminRole("), strings.Index(body, "setUserDeptTx(")
 	if lock < 0 || change < 0 || lock > change {
 		t.Fatal("SetDept must lock the platform super administrator role before touching accounts")
@@ -145,7 +146,7 @@ func TestUserEditCannotChangeAnExistingPasswordPostgres(t *testing.T) {
 			return err
 		}
 		edit.Username = name.String()
-		if err := User().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "重置密码") {
+		if err := systemuser.User().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "重置密码") {
 			return fmt.Errorf("editing an account must not change its password, got %v", err)
 		}
 		after, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: ids[0]}).Fields("password").Value()

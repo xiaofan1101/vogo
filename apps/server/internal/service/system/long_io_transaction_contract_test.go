@@ -112,7 +112,7 @@ func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
 	if !strings.Contains(wrapper, "PrepareCSVDownload") || !strings.Contains(wrapper, "CheckExportFieldRefs") {
 		t.Fatal("field export must preserve private staging and current authorization")
 	}
-	for _, file := range []string{"user.go", "../member/member.go"} {
+	for _, file := range []string{"user/user.go", "../member/member.go"} {
 		source := sourcecheck.Read(t, file)
 		body := sourcecheck.MethodBody(t, source, "ExportCSV")
 		for _, expected := range []string{"PrepareFieldCSVDownload", ".Flush()"} {
@@ -173,7 +173,7 @@ func TestCSVExportsRevalidateActorSessionForEveryBoundedPage(t *testing.T) {
 		file       string
 		pageMethod string
 	}{
-		{file: "user.go", pageMethod: "ExportCSVPage"},
+		{file: "user/user.go", pageMethod: "ExportCSVPage"},
 		{file: "../member/member.go", pageMethod: "ExportCSVPage"},
 	}
 	for _, export := range exports {

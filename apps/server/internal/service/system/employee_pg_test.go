@@ -12,6 +12,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/pgtest"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -33,7 +34,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		name := fmt.Sprintf("local_person_%d", utility.GenID())
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
+		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
 		items, total, canManage, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name})
@@ -71,7 +72,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 
 		// 用户管理里改部门或清空部门，部门管理同步。
 		for _, deptID := range []int64{3, 0} {
-			if err := User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: deptID}); err != nil {
+			if err := systemuser.User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: deptID}); err != nil {
 				return err
 			}
 			members, _, _, err := systemorg.Employee().List(ctx, model.EmployeeQuery{Keyword: name})
@@ -87,7 +88,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		if err != nil || unassigned != 1 {
 			return fmt.Errorf("an account without a department must be unassigned: %v", err)
 		}
-		if err := User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: 1}); err != nil {
+		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: 1}); err != nil {
 			return err
 		}
 		// 本地账号与部门管理同一规则：只能选启用的本地部门。
@@ -95,7 +96,7 @@ func TestLocalAccountDepartmentIsItsPrimaryDepartmentPostgres(t *testing.T) {
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: disabled, TenantId: tenant, Pid: 1, Level: 2, TreePath: "0/1/", Name: fmt.Sprintf("停用部门%d", disabled), Status: 2}).Insert(); err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: disabled})
+		err = systemuser.User().Edit(ctx, &model.UserEditInput{Id: userID, Username: name, RealName: "本地人员", Status: 1, DeptId: disabled})
 		if err == nil || !strings.Contains(err.Error(), "本地部门") {
 			return fmt.Errorf("a local account must not move into a disabled department, got %v", err)
 		}
@@ -220,7 +221,7 @@ func TestSettingLocalPrimaryDeptFollowsAccountEditAuthorizationPostgres(t *testi
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
 		name := fmt.Sprintf("guarded_person_%d", utility.GenID())
-		if err := User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
+		if err := systemuser.User().Edit(ctx, &model.UserEditInput{Username: name, Password: "LocalPerson-9274!", RealName: "本地人员", Status: 1, DeptId: 2, RoleIds: []int64{f.Role}}); err != nil {
 			return err
 		}
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit"}); err != nil {

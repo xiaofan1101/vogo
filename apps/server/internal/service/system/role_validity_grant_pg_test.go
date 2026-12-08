@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -14,6 +13,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemrole "vogo/internal/service/system/role"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -23,20 +24,8 @@ func editRoleValidity(ctx context.Context, tx gdb.TX, roleId int64, validFrom, v
 	if err != nil {
 		return err
 	}
-	return Role().Edit(ctx, &model.RoleEditInput{Id: roleId, Name: role["name"].String(), Code: role["code"].String(),
+	return systemrole.Role().Edit(ctx, &model.RoleEditInput{Id: roleId, Name: role["name"].String(), Code: role["code"].String(),
 		DataScope: role["data_scope"].Int(), Status: 1, ValidFrom: validFrom, ValidUntil: validUntil})
-}
-
-func setRoleValidity(ctx context.Context, tx gdb.TX, roleId int64, validFrom, validUntil *gtime.Time) error {
-	_, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: roleId}).Data(struct {
-		ValidFrom  any `orm:"valid_from"`
-		ValidUntil any `orm:"valid_until"`
-	}{ValidFrom: validFrom, ValidUntil: validUntil}).Update()
-	return err
-}
-
-func hoursFromNow(hours int) *gtime.Time {
-	return gtime.New(time.Now().Add(time.Duration(hours) * time.Hour))
 }
 
 // 缩短有效期、推迟生效会让角色在将来某时刻失效，到时成员的字段权限放宽，按停用处理。
@@ -47,19 +36,19 @@ func TestShorteningARoleCannotLoosenMembersBeyondTheOperatorPostgres(t *testing.
 		action func(context.Context, gdb.TX, loosenFixture) error
 	}{
 		{"set an expiry on a permanent role", func(ctx context.Context, tx gdb.TX, lf loosenFixture) error {
-			return editRoleValidity(ctx, tx, lf.hidden, nil, hoursFromNow(24))
+			return editRoleValidity(ctx, tx, lf.hidden, nil, bizfixture.HoursFromNow(24))
 		}},
 		{"bring the expiry forward", func(ctx context.Context, tx gdb.TX, lf loosenFixture) error {
-			if err := setRoleValidity(ctx, tx, lf.hidden, nil, hoursFromNow(48)); err != nil {
+			if err := bizfixture.SetRoleValidity(ctx, tx, lf.hidden, nil, bizfixture.HoursFromNow(48)); err != nil {
 				return err
 			}
-			return editRoleValidity(ctx, tx, lf.hidden, nil, hoursFromNow(24))
+			return editRoleValidity(ctx, tx, lf.hidden, nil, bizfixture.HoursFromNow(24))
 		}},
 		{"postpone a pending role", func(ctx context.Context, tx gdb.TX, lf loosenFixture) error {
-			if err := setRoleValidity(ctx, tx, lf.hidden, hoursFromNow(1), nil); err != nil {
+			if err := bizfixture.SetRoleValidity(ctx, tx, lf.hidden, bizfixture.HoursFromNow(1), nil); err != nil {
 				return err
 			}
-			return editRoleValidity(ctx, tx, lf.hidden, hoursFromNow(2), nil)
+			return editRoleValidity(ctx, tx, lf.hidden, bizfixture.HoursFromNow(2), nil)
 		}},
 	}
 	for _, tc := range cases {
@@ -92,7 +81,7 @@ func TestShorteningARoleCannotLoosenMembersBeyondTheOperatorPostgres(t *testing.
 		if _, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0, lf.hidden, another); err != nil {
 			return err
 		}
-		if err := editRoleValidity(ctx, tx, another, nil, hoursFromNow(24)); err != nil {
+		if err := editRoleValidity(ctx, tx, another, nil, bizfixture.HoursFromNow(24)); err != nil {
 			return fmt.Errorf("shortening a role that loosens nobody must be allowed, got %v", err)
 		}
 		return nil
@@ -106,13 +95,13 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 		from, till *gtime.Time
 		edit       func(context.Context, gdb.TX, int64) error
 	}{
-		{"clear the expiry", nil, hoursFromNow(24), func(ctx context.Context, tx gdb.TX, role int64) error {
+		{"clear the expiry", nil, bizfixture.HoursFromNow(24), func(ctx context.Context, tx gdb.TX, role int64) error {
 			return editRoleValidity(ctx, tx, role, nil, nil)
 		}},
-		{"push the expiry later", nil, hoursFromNow(24), func(ctx context.Context, tx gdb.TX, role int64) error {
-			return editRoleValidity(ctx, tx, role, nil, hoursFromNow(48))
+		{"push the expiry later", nil, bizfixture.HoursFromNow(24), func(ctx context.Context, tx gdb.TX, role int64) error {
+			return editRoleValidity(ctx, tx, role, nil, bizfixture.HoursFromNow(48))
 		}},
-		{"start a pending role earlier", hoursFromNow(24), nil, func(ctx context.Context, tx gdb.TX, role int64) error {
+		{"start a pending role earlier", bizfixture.HoursFromNow(24), nil, func(ctx context.Context, tx gdb.TX, role int64) error {
 			return editRoleValidity(ctx, tx, role, nil, nil)
 		}},
 	}
@@ -126,7 +115,7 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if err := setRoleValidity(ctx, tx, role, tc.from, tc.till); err != nil {
+				if err := bizfixture.SetRoleValidity(ctx, tx, role, tc.from, tc.till); err != nil {
 					return err
 				}
 				if err := tc.edit(ctx, tx, role); err == nil || !strings.Contains(err.Error(), "菜单或按钮权限") {
@@ -137,7 +126,7 @@ func TestExtendingARoleIsTreatedAsGrantingItPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if err := setRoleValidity(ctx, tx, inside, tc.from, tc.till); err != nil {
+				if err := bizfixture.SetRoleValidity(ctx, tx, inside, tc.from, tc.till); err != nil {
 					return err
 				}
 				if err := tc.edit(ctx, tx, inside); err != nil {
@@ -159,8 +148,8 @@ func TestOperatorsCannotChangeTheirOwnAccountValidityPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
-			Status: self["status"].Int(), ValidUntil: hoursFromNow(24 * 30)})
+		err = systemuser.User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
+			Status: self["status"].Int(), ValidUntil: bizfixture.HoursFromNow(24 * 30)})
 		if err == nil || !strings.Contains(err.Error(), "有效期") {
 			return fmt.Errorf("changing one's own account validity must be rejected, got %v", err)
 		}

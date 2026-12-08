@@ -19,6 +19,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -50,13 +51,13 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			}
 			return nil
 		}
-		if err := expectScopeError(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!"), "resetting the password"); err != nil {
+		if err := expectScopeError(systemuser.User().ResetPassword(ctx, []int64{target}, "Takeover-9274!"), "resetting the password"); err != nil {
 			return err
 		}
-		if err := expectScopeError(User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking"); err != nil {
+		if err := expectScopeError(systemuser.User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking"); err != nil {
 			return err
 		}
-		if err := expectScopeError(User().Delete(ctx, []int64{target}), "deleting"); err != nil {
+		if err := expectScopeError(systemuser.User().Delete(ctx, []int64{target}), "deleting"); err != nil {
 			return err
 		}
 		if err := expectScopeError(systemsession.Online().Kick(ctx, target), "kicking offline"); err != nil {
@@ -67,7 +68,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 			return err
 		}
 		edit := &model.UserEditInput{Id: target, Username: row["username"].String(), RealName: "改名", Status: row["status"].Int(), RoleIds: []int64{broader}}
-		if err := expectScopeError(User().Edit(ctx, edit), "editing"); err != nil {
+		if err := expectScopeError(systemuser.User().Edit(ctx, edit), "editing"); err != nil {
 			return err
 		}
 
@@ -81,7 +82,7 @@ func TestOperatorCannotManageAccountsWithBroaderPermissionsPostgres(t *testing.T
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: target, RoleId: within}).Insert(); err != nil {
 			return err
 		}
-		return User().ResetPassword(ctx, []int64{target}, "Within-9274-Scope!")
+		return systemuser.User().ResetPassword(ctx, []int64{target}, "Within-9274-Scope!")
 	})
 }
 

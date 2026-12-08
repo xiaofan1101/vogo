@@ -15,10 +15,10 @@ func TestSystemCrudServicesUseGoFrameOrm(t *testing.T) {
 		"menu/menu.go",
 		"auditlog/oper_log.go",
 		"auditlog/oper_log_tenant_activity.go",
-		"role.go",
+		"role/role.go",
 		"guard/role_assignment.go",
 		"guard/super_admin_protection.go",
-		"user.go",
+		"user/user.go",
 	}
 	for _, file := range files {
 		file := file

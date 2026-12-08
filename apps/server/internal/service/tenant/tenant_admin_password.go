@@ -18,11 +18,11 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/operlog"
 	"vogo/internal/service/notification/inbox"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -161,7 +161,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 			do.AdminUser{MustChangePassword: true, LockedUntil: now, LoginFailureResetAt: now}); err != nil {
 			return err
 		}
-		if mfaCleared, err = systemservice.ResetUserMfaTx(ctx, tx, tenantID, target.Id); err != nil {
+		if mfaCleared, err = systemuser.ResetUserMfaTx(ctx, tx, tenantID, target.Id); err != nil {
 			return err
 		}
 		if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, tenantID, target.Id); err != nil {

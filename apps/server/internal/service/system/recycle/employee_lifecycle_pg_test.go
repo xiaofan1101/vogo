@@ -12,9 +12,9 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -63,7 +63,7 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:dept:members", "system:dept:member-edit", "system:user:delete", "system:user:deleted:list", "system:user:deleted:restore", "system:user:deleted:purge"}); err != nil {
 			return err
 		}
-		if err = systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err = systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		people, _, _, err = systemorg.Employee().List(ctx, query)
@@ -91,7 +91,7 @@ func TestEmployeeLocalVisibilityScopeAndAccountLifecyclePostgres(t *testing.T) {
 		if !found {
 			return fmt.Errorf("restore lost original personnel relationship")
 		}
-		if err = systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err = systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		if err = DeletedData().Purge(ctx, &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}); err != nil {
@@ -115,7 +115,7 @@ func TestEmployeeAccountRestoreRequiresActiveOrganizationDepartmentPostgres(t *t
 		if err := systemorg.Employee().SetPrimary(ctx, person.Id, person.Version, 1); err != nil {
 			return err
 		}
-		if err := systemservice.User().Delete(ctx, []int64{f.User}); err != nil {
+		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
 			return err
 		}
 		if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: 1}).Data(do.AdminDept{Status: 0}).Update(); err != nil {

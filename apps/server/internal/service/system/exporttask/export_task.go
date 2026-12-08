@@ -28,7 +28,6 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/configcenter"
 	memberservice "vogo/internal/service/member"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemauditlog "vogo/internal/service/system/auditlog"
@@ -36,6 +35,7 @@ import (
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemmaintenance "vogo/internal/service/system/maintenance"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 	"vogo/utility"
@@ -645,14 +645,14 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 			Phone: gconv.String(filters["phone"]), Email: gconv.String(filters["email"]), RoleId: gconv.Int64(filters["roleId"]), LockedState: gconv.String(filters["lockedState"]), CreatedFrom: gconv.String(filters["createdFrom"]), CreatedTo: gconv.String(filters["createdTo"]),
 			Username: gconv.String(filters["username"]), RealName: gconv.String(filters["realName"]),
 			DeptId: gconv.Int64(filters["deptId"]), Status: gconv.Int(filters["status"])}
-		first, err := systemservice.User().ExportCSVPage(ctx, input, 1)
+		first, err := systemuser.User().ExportCSVPage(ctx, input, 1)
 		if err != nil {
 			return nil, err
 		}
 		if first.Total > maxExportTaskRows {
 			return nil, exportTaskInputError("export.too_many_rows")
 		}
-		download, size, err := systemservice.User().ExportCSV(ctx, input)
+		download, size, err := systemuser.User().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
 	case "member":
 		input := memberExportInput(envelope)

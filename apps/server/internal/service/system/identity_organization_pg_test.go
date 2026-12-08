@@ -18,6 +18,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -176,7 +177,7 @@ func TestIdentityEmployeeMembershipAndOrganizationOwnershipPostgres(t *testing.T
 			return err
 		}
 		input := &model.UserEditInput{Id: f.User, Username: account.Username, RealName: account.RealName, Email: account.Email, Phone: account.Phone, Status: account.Status, DeptId: org["a"]}
-		if err = User().Edit(ctx, input); err != nil {
+		if err = systemuser.User().Edit(ctx, input); err != nil {
 			return err
 		}
 		versionAfter, err := systemsession.EnsureSessionVersionTx(ctx, tx, tenant, systemsession.SessionPrincipalAdmin, f.User)

@@ -21,7 +21,9 @@ import (
 	systemguard "vogo/internal/service/system/guard"
 	systemmaintenance "vogo/internal/service/system/maintenance"
 	systemmenu "vogo/internal/service/system/menu"
+	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -60,7 +62,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return err
 		}},
 		{"role", "角色不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := loadRoleProtectionStateTx(ctx, tx, tenantID, missingID)
+			_, err := systemrole.LoadRoleProtectionStateTx(ctx, tx, tenantID, missingID)
 			return err
 		}},
 		{"user", "用户不存在", func(ctx context.Context, tx gdb.TX) error {
@@ -68,7 +70,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return err
 		}},
 		{"current profile", "用户不存在", func(ctx context.Context, tx gdb.TX) error {
-			_, err := User().GetCurrentProfile(ctx)
+			_, err := systemuser.User().GetCurrentProfile(ctx)
 			return err
 		}},
 		{"export actor", "会话已过期", func(ctx context.Context, tx gdb.TX) error {
@@ -137,7 +139,7 @@ func TestSingleRecordQueriesPreserveDatabaseErrorsPostgres(t *testing.T) {
 	}{
 
 		{"user info", func(ctx context.Context, tx gdb.TX) error {
-			_, err := User().GetUserInfo(ctx, bizctx.UserID(ctx))
+			_, err := systemuser.User().GetUserInfo(ctx, bizctx.UserID(ctx))
 			return err
 		}},
 	} {

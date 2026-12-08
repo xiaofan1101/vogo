@@ -28,6 +28,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -111,13 +112,13 @@ func decodeMfaSecret(t *testing.T, encoded string) []byte {
 // enableAccountMfa 走个人中心的绑定流程开启二次验证，返回密钥、恢复码和确认时用掉的时间步。
 func enableAccountMfa(t *testing.T, account mfaTestAccount) ([]byte, []string, int64) {
 	t.Helper()
-	setup, err := AccountMfa().Setup(account.session)
+	setup, err := systemuser.AccountMfa().Setup(account.session)
 	if err != nil {
 		t.Fatal(err)
 	}
 	secret := decodeMfaSecret(t, setup.Secret)
 	step := accountmfa.StepAt(time.Now())
-	codes, err := AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
+	codes, err := systemuser.AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,12 +142,12 @@ func loginLogCount(t *testing.T, tenantID, username, msg string) int {
 func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	requirePostgres(t)
 	account := newMfaTestAccount(t, "Mfa-Enable-5821!")
-	status, err := AccountMfa().Status(account.session)
+	status, err := systemuser.AccountMfa().Status(account.session)
 	if err != nil || status.Enabled || !status.Available {
 		t.Fatalf("a new local account must be able to bind MFA, status=%+v err=%v", status, err)
 	}
 
-	setup, err := AccountMfa().Setup(account.session)
+	setup, err := systemuser.AccountMfa().Setup(account.session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,13 +165,13 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	}
 
 	step := accountmfa.StepAt(time.Now())
-	if _, err := AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step-5)); err == nil {
+	if _, err := systemuser.AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step-5)); err == nil {
 		t.Fatal("a code outside the time window must not enable MFA")
 	}
 	if account.state(t).Enabled() {
 		t.Fatal("a rejected code must leave MFA off")
 	}
-	codes, err := AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
+	codes, err := systemuser.AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,28 +189,28 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 			}
 		}
 	}
-	status, err = AccountMfa().Status(account.session)
+	status, err = systemuser.AccountMfa().Status(account.session)
 	if err != nil || !status.Enabled || status.EnabledAt == nil || status.RecoveryCodesRemaining != len(codes) {
 		t.Fatalf("status after enabling: %+v err=%v", status, err)
 	}
-	if _, err := AccountMfa().Setup(account.session); err == nil {
+	if _, err := systemuser.AccountMfa().Setup(account.session); err == nil {
 		t.Fatal("an enabled account must disable MFA before binding a new authenticator")
 	}
 
-	if _, err := AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step)); err == nil {
+	if _, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step)); err == nil {
 		t.Fatal("the code already used to enable MFA must not be accepted again")
 	}
-	renewed, err := AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1))
+	renewed, err := systemuser.AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step+1))
 	if err != nil || len(renewed) != accountmfa.RecoveryCodeCount {
 		t.Fatalf("regenerate recovery codes: %d codes, err=%v", len(renewed), err)
 	}
-	if err := AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: "Wrong-Password-1!", Code: renewed[0]}); err == nil {
+	if err := systemuser.AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: "Wrong-Password-1!", Code: renewed[0]}); err == nil {
 		t.Fatal("disabling MFA must require the current password")
 	}
-	if err := AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: codes[0]}); err == nil {
+	if err := systemuser.AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: codes[0]}); err == nil {
 		t.Fatal("recovery codes replaced by regeneration must stop working")
 	}
-	if err := AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: renewed[0]}); err != nil {
+	if err := systemuser.AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: renewed[0]}); err != nil {
 		t.Fatalf("password plus a recovery code must disable MFA, got %v", err)
 	}
 	if cleared := account.state(t); cleared.MfaSecret != "" || cleared.MfaEnabledAt != nil || cleared.MfaLastUsedStep != 0 || len(cleared.RecoveryHashes()) != 0 {

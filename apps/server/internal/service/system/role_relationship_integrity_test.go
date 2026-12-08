@@ -8,7 +8,7 @@ import (
 )
 
 func TestRoleEditValidatesAndReplacesStrongRelationsInOneTransaction(t *testing.T) {
-	source := sourcecheck.Read(t, "role.go")
+	source := sourcecheck.Read(t, "role/role.go")
 	body := sourcecheck.MethodBody(t, source, "Edit")
 	for _, expected := range []string{
 		"tenancy.Service().WithTenantContext",
@@ -24,7 +24,7 @@ func TestRoleEditValidatesAndReplacesStrongRelationsInOneTransaction(t *testing.
 }
 
 func TestRoleAndMenuDeletePreserveRelationshipsInTransaction(t *testing.T) {
-	roleSource := sourcecheck.Read(t, "role.go")
+	roleSource := sourcecheck.Read(t, "role/role.go")
 	roleDelete := sourcecheck.MethodBody(t, roleSource, "Delete")
 	for _, expected := range []string{
 		"tenancy.Service().WithTenantContext",

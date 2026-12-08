@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -168,4 +170,18 @@ func FindDeptByName(items []model.DeptItem, name string) *model.DeptItem {
 		}
 	}
 	return nil
+}
+
+// HoursFromNow 返回距现在 hours 小时的时刻，负数表示过去。
+func HoursFromNow(hours int) *gtime.Time {
+	return gtime.New(time.Now().Add(time.Duration(hours) * time.Hour))
+}
+
+// SetRoleValidity 直接改角色的生效、失效时间，nil 表示不限。
+func SetRoleValidity(ctx context.Context, tx gdb.TX, roleId int64, validFrom, validUntil *gtime.Time) error {
+	_, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: roleId}).Data(struct {
+		ValidFrom  any `orm:"valid_from"`
+		ValidUntil any `orm:"valid_until"`
+	}{ValidFrom: validFrom, ValidUntil: validUntil}).Update()
+	return err
 }

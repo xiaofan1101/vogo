@@ -5,12 +5,12 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemuser "vogo/internal/service/system/user"
 )
 
 // MfaStatus 查看当前账号的二次验证状态。
 func (c *cUser) MfaStatus(ctx context.Context, _ *v1.UserMfaStatusReq) (*v1.UserMfaStatusRes, error) {
-	status, err := systemservice.AccountMfa().Status(ctx)
+	status, err := systemuser.AccountMfa().Status(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +22,7 @@ func (c *cUser) MfaStatus(ctx context.Context, _ *v1.UserMfaStatusReq) (*v1.User
 
 // MfaSetup 开始绑定二次验证。
 func (c *cUser) MfaSetup(ctx context.Context, _ *v1.UserMfaSetupReq) (*v1.UserMfaSetupRes, error) {
-	setup, err := systemservice.AccountMfa().Setup(ctx)
+	setup, err := systemuser.AccountMfa().Setup(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (c *cUser) MfaSetup(ctx context.Context, _ *v1.UserMfaSetupReq) (*v1.UserMf
 
 // MfaEnable 确认动态码并开启二次验证。
 func (c *cUser) MfaEnable(ctx context.Context, req *v1.UserMfaEnableReq) (*v1.UserMfaEnableRes, error) {
-	codes, err := systemservice.AccountMfa().Enable(ctx, req.Code)
+	codes, err := systemuser.AccountMfa().Enable(ctx, req.Code)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (c *cUser) MfaEnable(ctx context.Context, req *v1.UserMfaEnableReq) (*v1.Us
 
 // MfaDisable 关闭二次验证。
 func (c *cUser) MfaDisable(ctx context.Context, req *v1.UserMfaDisableReq) (*v1.UserMfaDisableRes, error) {
-	if err := systemservice.AccountMfa().Disable(ctx, model.AccountMfaDisableInput{Password: req.Password, Code: req.Code}); err != nil {
+	if err := systemuser.AccountMfa().Disable(ctx, model.AccountMfaDisableInput{Password: req.Password, Code: req.Code}); err != nil {
 		return nil, err
 	}
 	return &v1.UserMfaDisableRes{}, nil
@@ -48,7 +48,7 @@ func (c *cUser) MfaDisable(ctx context.Context, req *v1.UserMfaDisableReq) (*v1.
 
 // MfaRecoveryCodes 重新生成恢复码。
 func (c *cUser) MfaRecoveryCodes(ctx context.Context, req *v1.UserMfaRecoveryCodesReq) (*v1.UserMfaRecoveryCodesRes, error) {
-	codes, err := systemservice.AccountMfa().RegenerateRecoveryCodes(ctx, req.Code)
+	codes, err := systemuser.AccountMfa().RegenerateRecoveryCodes(ctx, req.Code)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (c *cUser) MfaRecoveryCodes(ctx context.Context, req *v1.UserMfaRecoveryCod
 
 // MfaReset 管理员重置其他账号的二次验证。
 func (c *cUser) MfaReset(ctx context.Context, req *v1.UserMfaResetReq) (*v1.UserMfaResetRes, error) {
-	if err := systemservice.User().ResetMfa(ctx, req.Id); err != nil {
+	if err := systemuser.User().ResetMfa(ctx, req.Id); err != nil {
 		return nil, err
 	}
 	return &v1.UserMfaResetRes{}, nil

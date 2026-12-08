@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/do"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemcredential "vogo/internal/service/system/credential"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -74,11 +75,11 @@ func TestChangePasswordIsRateLimitedPostgres(t *testing.T) {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("192.0.2.%d", utility.GenID()%250)})
 		var err error
 		for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
-			if err = User().ChangePassword(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "旧密码不正确") {
+			if err = systemuser.User().ChangePassword(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "旧密码不正确") {
 				return fmt.Errorf("attempt %d must fail as a wrong old password, got %v", attempt, err)
 			}
 		}
-		if err = User().ChangePassword(ctx, "Wrong-Guess-final!", "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "频繁") {
+		if err = systemuser.User().ChangePassword(ctx, "Wrong-Guess-final!", "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "频繁") {
 			return fmt.Errorf("guesses beyond the limit must be throttled, got %v", err)
 		}
 		return nil

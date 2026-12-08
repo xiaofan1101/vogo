@@ -8,7 +8,7 @@ import (
 
 func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	authSource := readAccountValiditySource(t, "auth/auth.go")
-	userSource := readAccountValiditySource(t, "user.go")
+	userSource := readAccountValiditySource(t, "user/user.go")
 	onlineSource := readAccountValiditySource(t, "session/online.go")
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
 	cmdSource := readAccountValiditySource(t, "../../cmd/cmd.go")
@@ -46,7 +46,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 }
 
 func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
-	roleSource := readAccountValiditySource(t, "role.go")
+	roleSource := readAccountValiditySource(t, "role/role.go")
 	accessCodeSource := readAccountValiditySource(t, "access/access_code.go")
 
 	for _, snippet := range []string{"ValidateRoleValidityWindow", "ValidFrom", "ValidUntil"} {
@@ -71,8 +71,8 @@ func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
 		"management model":   "../../model/admin_operations.go",
 		"bulk export model":  "../../model/bulk_data.go",
 		"controller mapping": "../../controller/admin/system/mapping.go",
-		"user service":       "user.go",
-		"role service":       "role.go",
+		"user service":       "user/user.go",
+		"role service":       "role/role.go",
 		"export task":        "exporttask/export_task.go",
 	} {
 		source := readAccountValiditySource(t, path)

@@ -24,6 +24,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -109,7 +110,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	}
 
 	manualLockUntil := gtime.Now().Add(time.Hour)
-	if err := User().Lock(ctx, userID, manualLockUntil); err != nil {
+	if err := systemuser.User().Lock(ctx, userID, manualLockUntil); err != nil {
 		t.Fatal(err)
 	}
 	if version := loadAdminSessionVersion(t, ctx, tenantID, userID); version < 2 {
@@ -118,7 +119,7 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	if err := login(owner, password); err == nil || !strings.Contains(err.Error(), "账号已被锁定") {
 		t.Fatalf("a manual lock must stop every IP, got %v", err)
 	}
-	if err := User().Unlock(ctx, userID); err != nil {
+	if err := systemuser.User().Unlock(ctx, userID); err != nil {
 		t.Fatal(err)
 	}
 	if err := login(attacker, password); err != nil {

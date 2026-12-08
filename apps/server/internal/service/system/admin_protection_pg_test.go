@@ -16,7 +16,9 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -50,22 +52,22 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 			return err
 		}
 
-		if err := expectNoPermission(User().ResetPassword(ctx, []int64{target}, "Takeover-9274!"), "resetting an admin's password"); err != nil {
+		if err := expectNoPermission(systemuser.User().ResetPassword(ctx, []int64{target}, "Takeover-9274!"), "resetting an admin's password"); err != nil {
 			return err
 		}
-		if err := expectNoPermission(User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking an admin"); err != nil {
+		if err := expectNoPermission(systemuser.User().Lock(ctx, target, gtime.Now().Add(time.Hour)), "locking an admin"); err != nil {
 			return err
 		}
-		if err := expectNoPermission(User().Delete(ctx, []int64{target}), "deleting an admin"); err != nil {
+		if err := expectNoPermission(systemuser.User().Delete(ctx, []int64{target}), "deleting an admin"); err != nil {
 			return err
 		}
 		if err := expectNoPermission(systemsession.Online().Kick(ctx, target), "kicking an admin offline"); err != nil {
 			return err
 		}
-		if err := expectNoPermission(Role().AddMembers(ctx, adminRole, []int64{f.User}), "adding admin role members"); err != nil {
+		if err := expectNoPermission(systemrole.Role().AddMembers(ctx, adminRole, []int64{f.User}), "adding admin role members"); err != nil {
 			return err
 		}
-		if err := expectNoPermission(Role().SetStatus(ctx, []int64{adminRole}, consts.StatusDisabled), "disabling the admin role"); err != nil {
+		if err := expectNoPermission(systemrole.Role().SetStatus(ctx, []int64{adminRole}, consts.StatusDisabled), "disabling the admin role"); err != nil {
 			return err
 		}
 		actorRole, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: f.Actor}).Fields("role_id").Value()
@@ -76,7 +78,7 @@ func TestNonAdminOperatorCannotManageBuiltinAdminAccountsPostgres(t *testing.T) 
 		if err != nil {
 			return err
 		}
-		err = User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
+		err = systemuser.User().Edit(ctx, &model.UserEditInput{Id: f.Actor, Username: self["username"].String(), RealName: self["real_name"].String(),
 			Status: self["status"].Int(), RoleIds: []int64{actorRole.Int64(), adminRole}})
 		return expectNoPermission(err, "granting yourself the admin role")
 	})
@@ -102,10 +104,10 @@ func TestRoleGrantCannotExceedTheOperatorsMenuPermissionsPostgres(t *testing.T) 
 			return err
 		}
 
-		if err := Role().AddMembers(ctx, beyond, []int64{target}); err == nil || !strings.Contains(err.Error(), "菜单或按钮权限") {
+		if err := systemrole.Role().AddMembers(ctx, beyond, []int64{target}); err == nil || !strings.Contains(err.Error(), "菜单或按钮权限") {
 			return fmt.Errorf("granting a role with menus beyond the operator's must be rejected, got %v", err)
 		}
-		if err := Role().AddMembers(ctx, within, []int64{target}); err != nil {
+		if err := systemrole.Role().AddMembers(ctx, within, []int64{target}); err != nil {
 			return fmt.Errorf("granting a role within the operator's menus must be allowed, got %v", err)
 		}
 		deleteMenu, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Type: 3, AuthCode: "system:role:delete"}).Fields("id").Value()
@@ -187,16 +189,16 @@ func TestAccountExtraDepartmentsMustStayWithinTheOperatorsScopePostgres(t *testi
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDeptAndChildren, []string{"system:user:resetPwd", "system:user:lock"}); err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, []int64{f.User}, "Within-Scope-8261!"); err != nil {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Within-Scope-8261!"); err != nil {
 			return fmt.Errorf("resetting an account inside the operator's scope must be allowed, got %v", err)
 		}
-		if err := replaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.User, []int64{outside}, f.Actor); err != nil {
+		if err := systemuser.ReplaceUserDeptScopeIdsTx(ctx, tx, consts.DefaultTenantId, f.User, []int64{outside}, f.Actor); err != nil {
 			return err
 		}
-		if err := User().ResetPassword(ctx, []int64{f.User}, "Takeover-Scope-8261!"); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+		if err := systemuser.User().ResetPassword(ctx, []int64{f.User}, "Takeover-Scope-8261!"); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
 			return fmt.Errorf("resetting an account whose extra departments exceed the operator's scope must be rejected, got %v", err)
 		}
-		if err := User().Lock(ctx, f.User, gtime.Now().Add(time.Hour)); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
+		if err := systemuser.User().Lock(ctx, f.User, gtime.Now().Add(time.Hour)); err == nil || !strings.Contains(err.Error(), "超出你的权限范围") {
 			return fmt.Errorf("locking an account whose extra departments exceed the operator's scope must be rejected, got %v", err)
 		}
 		return nil

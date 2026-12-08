@@ -206,7 +206,7 @@ func TestKickAdvancesDatabaseAuthorityBeforeRedisCleanup(t *testing.T) {
 }
 
 func TestUserSecurityMutationsUseDatabaseAuthorityBeforeBestEffortRedisCleanup(t *testing.T) {
-	source, err := os.ReadFile("../user.go")
+	source, err := os.ReadFile("../user/user.go")
 	if err != nil {
 		t.Fatalf("read user.go: %v", err)
 	}

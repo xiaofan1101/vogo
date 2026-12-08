@@ -15,6 +15,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemrole "vogo/internal/service/system/role"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -66,11 +68,13 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		reason string
 	}{
 		{"disable", func(ctx context.Context, lf loosenFixture) error {
-			return Role().SetStatus(ctx, []int64{lf.hidden}, consts.StatusDisabled)
+			return systemrole.Role().SetStatus(ctx, []int64{lf.hidden}, consts.StatusDisabled)
 		}, "字段权限"},
-		{"delete", func(ctx context.Context, lf loosenFixture) error { return Role().Delete(ctx, []int64{lf.hidden}) }, "字段权限"},
+		{"delete", func(ctx context.Context, lf loosenFixture) error {
+			return systemrole.Role().Delete(ctx, []int64{lf.hidden})
+		}, "字段权限"},
 		{"remove member", func(ctx context.Context, lf loosenFixture) error {
-			return Role().RemoveMembers(ctx, lf.hidden, []int64{lf.target})
+			return systemrole.Role().RemoveMembers(ctx, lf.hidden, []int64{lf.target})
 		}, "超出"},
 	}
 	for _, tc := range cases {
@@ -103,7 +107,7 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: f.Actor, RoleId: lf.hidden}).Insert(); err != nil {
 			return err
 		}
-		if err := Role().SetStatus(ctx, []int64{lf.hidden}, consts.StatusDisabled); err == nil || !strings.Contains(err.Error(), "字段权限") {
+		if err := systemrole.Role().SetStatus(ctx, []int64{lf.hidden}, consts.StatusDisabled); err == nil || !strings.Contains(err.Error(), "字段权限") {
 			return fmt.Errorf("an operator holding the restrictive role must not loosen fields by disabling it, got %v", err)
 		}
 		return nil
@@ -124,7 +128,7 @@ func TestRevokingRolesCannotLoosenFieldsBeyondTheOperatorPostgres(t *testing.T) 
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: lf.target, RoleId: another}).Insert(); err != nil {
 			return err
 		}
-		if err := Role().SetStatus(ctx, []int64{another}, consts.StatusDisabled); err != nil {
+		if err := systemrole.Role().SetStatus(ctx, []int64{another}, consts.StatusDisabled); err != nil {
 			return fmt.Errorf("disabling a role that does not loosen fields must be allowed, got %v", err)
 		}
 		return nil
@@ -139,14 +143,14 @@ func TestRemovingRolesFromAnAccountCannotLoosenDefaultVisibleFieldsPostgres(t *t
 		action func(context.Context, gdb.TX, loosenFixture) error
 	}{
 		{"remove member", func(ctx context.Context, _ gdb.TX, lf loosenFixture) error {
-			return Role().RemoveMembers(ctx, lf.hidden, []int64{lf.target})
+			return systemrole.Role().RemoveMembers(ctx, lf.hidden, []int64{lf.target})
 		}},
 		{"replace account roles", func(ctx context.Context, tx gdb.TX, lf loosenFixture) error {
 			target, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: lf.target}).Fields("username,real_name,status").One()
 			if err != nil {
 				return err
 			}
-			return User().Edit(ctx, &model.UserEditInput{Id: lf.target, Username: target["username"].String(), RealName: target["real_name"].String(),
+			return systemuser.User().Edit(ctx, &model.UserEditInput{Id: lf.target, Username: target["username"].String(), RealName: target["real_name"].String(),
 				Status: target["status"].Int(), RoleIds: []int64{lf.readonly}})
 		}},
 	}
@@ -206,7 +210,7 @@ func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
 		}
 		input := &model.RoleEditInput{Id: roleId, Name: role["name"].String(), Code: role["code"].String(), DataScope: role["data_scope"].Int(), Status: 1}
 		change(input)
-		return Role().Edit(ctx, input)
+		return systemrole.Role().Edit(ctx, input)
 	}
 	cases := []struct {
 		name   string
@@ -217,19 +221,19 @@ func TestStrippingARoleRequiresItWithinTheOperatorPostgres(t *testing.T) {
 			return edit(ctx, tx, sf.beyond, func(input *model.RoleEditInput) { input.MenuIds = []int64{} })
 		}, "菜单或按钮权限"},
 		{"disable a role beyond the operator", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
-			return Role().SetStatus(ctx, []int64{sf.beyond}, consts.StatusDisabled)
+			return systemrole.Role().SetStatus(ctx, []int64{sf.beyond}, consts.StatusDisabled)
 		}, "菜单或按钮权限"},
 		{"delete a role beyond the operator", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
-			return Role().Delete(ctx, []int64{sf.beyond})
+			return systemrole.Role().Delete(ctx, []int64{sf.beyond})
 		}, "菜单或按钮权限"},
 		{"rename a role with members outside the scope", func(ctx context.Context, tx gdb.TX, sf stripFixture) error {
 			return edit(ctx, tx, sf.outside, func(input *model.RoleEditInput) { input.Name = "改名后的角色" })
 		}, "数据范围内"},
 		{"disable a role with members outside the scope", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
-			return Role().SetStatus(ctx, []int64{sf.outside}, consts.StatusDisabled)
+			return systemrole.Role().SetStatus(ctx, []int64{sf.outside}, consts.StatusDisabled)
 		}, "数据范围内"},
 		{"delete a role with members outside the scope", func(ctx context.Context, _ gdb.TX, sf stripFixture) error {
-			return Role().Delete(ctx, []int64{sf.outside})
+			return systemrole.Role().Delete(ctx, []int64{sf.outside})
 		}, "数据范围内"},
 	}
 	for _, tc := range cases {
@@ -269,7 +273,7 @@ func TestRemovingMembersRequiresTheAccountWithinTheOperatorPostgres(t *testing.T
 		if err != nil {
 			return err
 		}
-		if err := Role().RemoveMembers(ctx, wide, []int64{target}); err == nil || !strings.Contains(err.Error(), "超出") {
+		if err := systemrole.Role().RemoveMembers(ctx, wide, []int64{target}); err == nil || !strings.Contains(err.Error(), "超出") {
 			return fmt.Errorf("stripping a role the operator could not grant must be rejected, got %v", err)
 		}
 		n, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{TenantId: consts.DefaultTenantId, UserId: target, RoleId: wide}).Count()
@@ -307,13 +311,13 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 			return err
 		}
 		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: systemaccess.DataScopeDept, Status: 1}
-		if err := Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
+		if err := systemrole.Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
 			return fmt.Errorf("widening a role with members outside the operator's scope must be rejected, got %v", err)
 		}
 		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{Id: role}).Data(do.AdminRole{Status: consts.StatusDisabled}).Update(); err != nil {
 			return err
 		}
-		if err := Role().SetStatus(ctx, []int64{role}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "数据范围内") {
+		if err := systemrole.Role().SetStatus(ctx, []int64{role}, consts.StatusEnabled); err == nil || !strings.Contains(err.Error(), "数据范围内") {
 			return fmt.Errorf("re-enabling a role with members outside the operator's scope must be rejected, got %v", err)
 		}
 		// 成员在范围外的角色，改名这类不扩大权限的修改也不允许：先收窄再接管同样要成员在范围内。
@@ -321,7 +325,7 @@ func TestWideningARoleRequiresMembersWithinTheOperatorsScopePostgres(t *testing.
 			return err
 		}
 		edit.DataScope, edit.Name = systemaccess.DataScopeSelf, "改名后的角色"
-		if err := Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
+		if err := systemrole.Role().Edit(ctx, edit); err == nil || !strings.Contains(err.Error(), "数据范围内") {
 			return fmt.Errorf("editing a role with members outside the operator's scope must be rejected, got %v", err)
 		}
 		return nil
@@ -349,7 +353,7 @@ func TestReenablingOwnRoleByEditUsesTheCeilingBeforeTheChangePostgres(t *testing
 			return err
 		}
 		edit := &model.RoleEditInput{Id: role, Name: snapshot["name"].String(), Code: snapshot["code"].String(), DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled}
-		if err := Role().Edit(ctx, edit); err == nil {
+		if err := systemrole.Role().Edit(ctx, edit); err == nil {
 			return fmt.Errorf("re-enabling one's own disabled role with menus beyond the operator must be rejected")
 		}
 		return nil

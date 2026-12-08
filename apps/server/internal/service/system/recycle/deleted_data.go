@@ -24,13 +24,13 @@ import (
 	"vogo/internal/relations"
 	membermenu "vogo/internal/service/member/menuaccess"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemdict "vogo/internal/service/system/dict"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
 	recyclecatalog "vogo/internal/service/system/recycle/catalog"
+	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -516,7 +516,7 @@ func prepareDeletedDataRestorationTx(ctx context.Context, tx gdb.TX, resource re
 			return err
 		}
 		// 身份源映射在角色删除后仍保留，恢复角色会让映射重新把它授给命中的所有账号。
-		if err := systemservice.EnsureMappedRolesExpandableTx(ctx, tx, []int64{row["id"].Int64()}); err != nil {
+		if err := systemrole.EnsureMappedRolesExpandableTx(ctx, tx, []int64{row["id"].Int64()}); err != nil {
 			return err
 		}
 		var from, until *time.Time
@@ -664,7 +664,7 @@ func validateDeletedDataProtection(ctx context.Context, tx gdb.TX, resource recy
 		}
 	}
 	if resource.Table == "admin_role" {
-		if row["is_builtin"].Bool() || systemservice.IsReservedRoleCode(row["code"].String()) {
+		if row["is_builtin"].Bool() || systemrole.IsReservedRoleCode(row["code"].String()) {
 			return inputerror.Invalid("recycle.builtin_role")
 		}
 		if err := systemaccess.EnsureRoleDataScopeAssignable(ctx, row["data_scope"].Int(), nil); err != nil {
@@ -710,7 +710,7 @@ func restoreDeletedPermissionRelations(ctx context.Context, tx gdb.TX, parent st
 		}
 		if relation.Table == "admin_role_menu" || relation.Table == "admin_role_dept" {
 			// 恢复菜单、部门关联会扩大这些角色，被身份源映射的角色需要全部数据范围。
-			if err := systemservice.EnsureMappedRolesExpandableTx(ctx, tx, gconv.Int64s(rows.Array("role_id"))); err != nil {
+			if err := systemrole.EnsureMappedRolesExpandableTx(ctx, tx, gconv.Int64s(rows.Array("role_id"))); err != nil {
 				return 0, err
 			}
 		}

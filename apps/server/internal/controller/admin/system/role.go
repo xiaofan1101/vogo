@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
-	systemservice "vogo/internal/service/system"
+	systemrole "vogo/internal/service/system/role"
 )
 
 var Role = cRole{}
@@ -13,7 +13,7 @@ type cRole struct{}
 
 // List 获取角色列表
 func (c *cRole) List(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleListRes, err error) {
-	output, err := systemservice.Role().List(ctx, mapRoleListInput(req))
+	output, err := systemrole.Role().List(ctx, mapRoleListInput(req))
 	if err != nil {
 		return nil, err
 	}
@@ -22,24 +22,24 @@ func (c *cRole) List(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleList
 
 // Delete 删除角色
 func (c *cRole) Delete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.RoleDeleteRes, err error) {
-	err = systemservice.Role().Delete(ctx, req.Ids)
+	err = systemrole.Role().Delete(ctx, req.Ids)
 	return &v1.RoleDeleteRes{}, err
 }
 
 // SetStatus 修改角色状态
 func (c *cRole) SetStatus(ctx context.Context, req *v1.RoleStatusReq) (res *v1.RoleStatusRes, err error) {
-	err = systemservice.Role().SetStatus(ctx, req.Ids, req.Status)
+	err = systemrole.Role().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.RoleStatusRes{}, err
 }
 
 // AddMembers 把用户加入角色
 func (c *cRole) AddMembers(ctx context.Context, req *v1.RoleMembersAddReq) (res *v1.RoleMembersAddRes, err error) {
-	err = systemservice.Role().AddMembers(ctx, req.RoleId, req.UserIds)
+	err = systemrole.Role().AddMembers(ctx, req.RoleId, req.UserIds)
 	return &v1.RoleMembersAddRes{}, err
 }
 
 // RemoveMembers 把用户移出角色
 func (c *cRole) RemoveMembers(ctx context.Context, req *v1.RoleMembersRemoveReq) (res *v1.RoleMembersRemoveRes, err error) {
-	err = systemservice.Role().RemoveMembers(ctx, req.RoleId, req.UserIds)
+	err = systemrole.Role().RemoveMembers(ctx, req.RoleId, req.UserIds)
 	return &v1.RoleMembersRemoveRes{}, err
 }

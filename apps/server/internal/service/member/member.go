@@ -35,13 +35,13 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	membersessions "vogo/internal/service/member/sessioncache"
-	systemservice "vogo/internal/service/system"
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemcsvio "vogo/internal/service/system/csvio"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -585,7 +585,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if req.Id < 0 {
 		return inputerror.New(consts.CodeParamInvalid, "member.id_invalid")
 	}
-	if err := systemservice.ValidateAccountRemark(req.Remark); err != nil {
+	if err := systemuser.ValidateAccountRemark(req.Remark); err != nil {
 		return err
 	}
 	fieldPermissions, err := systemaccess.CurrentFieldPermissions(ctx)

@@ -25,6 +25,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
+	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -81,14 +82,14 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 			return fmt.Errorf("an unbound account must get a token flagged for MFA setup, got %+v", out)
 		}
 		self := bizctx.WithValues(ctx, bizctx.Values{UserID: f.User, Username: f.Username})
-		info, err := User().GetUserInfo(self, f.User)
+		info, err := systemuser.User().GetUserInfo(self, f.User)
 		if err != nil {
 			return err
 		}
 		if !info.MfaSetupRequired {
 			return errors.New("user info must carry the MFA setup flag for the frontend redirect")
 		}
-		status, err := AccountMfa().Status(self)
+		status, err := systemuser.AccountMfa().Status(self)
 		if err != nil {
 			return err
 		}
@@ -102,15 +103,15 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 // 管理员重置：清空密钥、恢复码和防重放记录，提升会话版本让令牌失效，并给本人发站内消息；不能重置自己，也受数据范围限制。
 func TestResetUserMfaPostgres(t *testing.T) {
 	var notices []int64
-	previous := accountSecurityNotifier
-	accountSecurityNotifier = func(_ context.Context, _ string, userId int64, sourceKey string, text inbox.SystemText) error {
-		if !strings.HasPrefix(sourceKey, "account-mfa-reset:") || text.TitleKey != accountMfaResetNotice.TitleKey {
+	previous := systemuser.RegisteredAccountSecurityNotifier
+	systemuser.RegisteredAccountSecurityNotifier = func(_ context.Context, _ string, userId int64, sourceKey string, text inbox.SystemText) error {
+		if !strings.HasPrefix(sourceKey, "account-mfa-reset:") || text.TitleKey != systemuser.AccountMfaResetNotice.TitleKey {
 			return fmt.Errorf("unexpected notice %q %q", sourceKey, text.TitleKey)
 		}
 		notices = append(notices, userId)
 		return nil
 	}
-	t.Cleanup(func() { accountSecurityNotifier = previous })
+	t.Cleanup(func() { systemuser.RegisteredAccountSecurityNotifier = previous })
 
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := consts.DefaultTenantId
@@ -121,10 +122,10 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := User().ResetMfa(ctx, f.Actor); err == nil {
+		if err := systemuser.User().ResetMfa(ctx, f.Actor); err == nil {
 			return errors.New("an administrator must not reset their own MFA from the user list")
 		}
-		if err := User().ResetMfa(ctx, f.User); err != nil {
+		if err := systemuser.User().ResetMfa(ctx, f.User); err != nil {
 			return fmt.Errorf("reset MFA: %w", err)
 		}
 		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User)
@@ -144,10 +145,10 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if len(notices) != 1 || notices[0] != f.User {
 			return fmt.Errorf("reset must notify the account owner once, got %v", notices)
 		}
-		if err := User().ResetMfa(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无需重置") {
+		if err := systemuser.User().ResetMfa(ctx, f.User); err == nil || !strings.Contains(err.Error(), "无需重置") {
 			return fmt.Errorf("resetting an account without MFA must be reported, got %v", err)
 		}
-		if err := ResetUserMfa(ctx, tenant, f.User); err != nil || len(notices) != 1 {
+		if err := systemuser.ResetUserMfa(ctx, tenant, f.User); err != nil || len(notices) != 1 {
 			return fmt.Errorf("ResetUserMfa without MFA must be a silent no-op, err=%v notices=%v", err, notices)
 		}
 
@@ -157,7 +158,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, []string{"system:user:resetMfa"}); err != nil {
 			return err
 		}
-		if err := User().ResetMfa(ctx, f.User); err == nil {
+		if err := systemuser.User().ResetMfa(ctx, f.User); err == nil {
 			return errors.New("an administrator limited to their own data must not reset another account")
 		}
 		if state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User); err != nil || !state.Enabled() {
@@ -184,10 +185,10 @@ func TestResetUserMfaCannotCrossTenantsPostgres(t *testing.T) {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
 			return err
 		}
-		if err := User().ResetMfa(ctx, outsider); err == nil {
+		if err := systemuser.User().ResetMfa(ctx, outsider); err == nil {
 			return errors.New("an administrator must not reset an account in another tenant")
 		}
-		if err := ResetUserMfa(ctx, consts.DefaultTenantId, outsider); err == nil {
+		if err := systemuser.ResetUserMfa(ctx, consts.DefaultTenantId, outsider); err == nil {
 			return errors.New("ResetUserMfa must not find an account of another tenant")
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, other); err != nil {

@@ -14,7 +14,9 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
+	systemrole "vogo/internal/service/system/role"
 	"vogo/internal/tenancy"
+	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
 
@@ -66,13 +68,13 @@ func TestRoleWritesQueueOnTheTenantGrantLockPostgres(t *testing.T) {
 		name string
 		run  func() error
 	}{
-		{"remove member", func() error { return Role().RemoveMembers(actor, roles[0], []int64{seed.second}) }},
-		{"add member", func() error { return Role().AddMembers(actor, roles[addRole], []int64{seed.second}) }},
-		{"disable role", func() error { return Role().SetStatus(actor, []int64{roles[2]}, consts.StatusDisabled) }},
-		{"delete role", func() error { return Role().Delete(actor, []int64{roles[3]}) }},
+		{"remove member", func() error { return systemrole.Role().RemoveMembers(actor, roles[0], []int64{seed.second}) }},
+		{"add member", func() error { return systemrole.Role().AddMembers(actor, roles[addRole], []int64{seed.second}) }},
+		{"disable role", func() error { return systemrole.Role().SetStatus(actor, []int64{roles[2]}, consts.StatusDisabled) }},
+		{"delete role", func() error { return systemrole.Role().Delete(actor, []int64{roles[3]}) }},
 		{"edit role validity", func() error {
-			return Role().Edit(actor, &model.RoleEditInput{Id: roles[4], Name: "授权锁角色4", Code: fmt.Sprintf("grant_lock_%d", roles[4]), DataScope: systemaccess.DataScopeSelf,
-				Status: consts.StatusEnabled, ValidUntil: hoursFromNow(24)})
+			return systemrole.Role().Edit(actor, &model.RoleEditInput{Id: roles[4], Name: "授权锁角色4", Code: fmt.Sprintf("grant_lock_%d", roles[4]), DataScope: systemaccess.DataScopeSelf,
+				Status: consts.StatusEnabled, ValidUntil: bizfixture.HoursFromNow(24)})
 		}},
 	}
 	results := make(chan error, len(writes))

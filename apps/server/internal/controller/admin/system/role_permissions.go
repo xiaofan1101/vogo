@@ -9,11 +9,11 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemrole "vogo/internal/service/system/role"
 )
 
 func (c *cRole) Workspace(ctx context.Context, req *v1.RoleWorkspaceReq) (*v1.RoleWorkspaceRes, error) {
-	output, err := systemservice.Role().PermissionWorkspace(ctx, req.Id)
+	output, err := systemrole.Role().PermissionWorkspace(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -55,14 +55,14 @@ func (c *cRole) SavePermissions(ctx context.Context, req *v1.RolePermissionSaveR
 	if req.CatalogVersion == "" || (req.Id > 0 && req.Version == "") {
 		return nil, inputerror.New(consts.CodeParamMissing, "validation.role_versions_required")
 	}
-	if err := systemservice.Role().Edit(ctx, mapRoleEditInput(&req.RoleProfile)); err != nil {
+	if err := systemrole.Role().Edit(ctx, mapRoleEditInput(&req.RoleProfile)); err != nil {
 		return nil, err
 	}
 	return &v1.RolePermissionSaveRes{}, nil
 }
 
 func (c *cRole) ScopePreview(ctx context.Context, req *v1.RoleScopePreviewReq) (*v1.RoleScopePreviewRes, error) {
-	output, err := systemservice.Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: req.UserId, DataScope: req.DataScope, DeptIds: req.DeptIds})
+	output, err := systemrole.Role().ScopePreview(ctx, model.RoleScopePreviewInput{UserId: req.UserId, DataScope: req.DataScope, DeptIds: req.DeptIds})
 	if err != nil {
 		return nil, err
 	}

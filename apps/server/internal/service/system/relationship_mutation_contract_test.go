@@ -7,7 +7,7 @@ import (
 )
 
 func TestRoleAndUserRelationshipMutationsDoNotDiscardDatabaseErrors(t *testing.T) {
-	for _, fileName := range []string{"role.go", "user.go"} {
+	for _, fileName := range []string{"role/role.go", "user/user.go"} {
 		source, err := os.ReadFile(fileName)
 		if err != nil {
 			t.Fatalf("read %s: %v", fileName, err)

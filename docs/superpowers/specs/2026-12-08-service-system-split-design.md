@@ -70,6 +70,186 @@
 
 ## 3. 子包划分
 
+### 3.0 拆分后的目录结构
+
+文件名先保持不变，便于和 3.3 逐行对照；带 `*` 的是第 0 步新建的文件，装从别的文件挪来的声明（来源见 3.3）。行数是估算，测试文件数按附录 B。
+
+```text
+apps/server/internal/service/system/
+├── *_test.go            根测试包：14 个跨子包契约测试 + main_test.go，无正式代码
+│
+│   ── 第 0 层 ──
+├── csvio/                CSV 导入导出，约 447 行，1 个文件，1 个测试文件
+│   ├── csv.go
+│   └── *_test.go
+├── credential/           密码与二次验证，约 851 行，10 个文件，2 个测试文件
+│   ├── account_mfa.go
+│   ├── auth_password_slots.go
+│   ├── login_rate.go *
+│   ├── mfa_shared.go
+│   ├── operator_verify.go
+│   ├── password_expiry.go
+│   ├── password_history.go
+│   ├── password_policy.go *
+│   ├── temporary_password.go
+│   ├── verify_rate.go
+│   └── *_test.go
+│   ── 第 1 层 ──
+├── access/               当前操作人的权限读取，约 2,104 行，11 个文件，6 个测试文件
+│   ├── access_code.go *
+│   ├── account_status.go *
+│   ├── data_scope.go
+│   ├── data_scope_coverage.go
+│   ├── field_permission.go
+│   ├── field_permission_export.go
+│   ├── field_permission_guard.go
+│   ├── field_permission_set.go *
+│   ├── field_permission_sources.go
+│   ├── menu_effective.go
+│   ├── platform_permission.go
+│   └── *_test.go
+│   ── 第 2 层 ──
+├── attachment/           附件与对象存储，约 4,256 行，13 个文件，22 个测试文件
+│   ├── attachment.go
+│   ├── attachment_antivirus.go
+│   ├── attachment_archive.go
+│   ├── attachment_chunk.go
+│   ├── attachment_chunk_cleanup.go
+│   ├── attachment_chunk_merge.go
+│   ├── attachment_content.go
+│   ├── attachment_purge_access.go
+│   ├── attachment_references.go
+│   ├── attachment_secure.go
+│   ├── deleted_attachment.go
+│   ├── object_storage.go
+│   ├── storage_store.go *
+│   └── *_test.go
+├── auditlog/             登录日志、操作日志，约 857 行，7 个文件，10 个测试文件
+│   ├── auth_lock.go
+│   ├── log_batches.go *
+│   ├── login_alert.go
+│   ├── login_log.go
+│   ├── oper_log.go
+│   ├── oper_log_tenant_activity.go
+│   ├── oper_log_title.go
+│   └── *_test.go
+├── dict/                 字典，约 1,064 行，6 个文件，5 个测试文件
+│   ├── dict_builtin.go
+│   ├── dict_data.go
+│   ├── dict_options.go
+│   ├── dict_text.go
+│   ├── dict_transfer.go
+│   ├── dict_type.go
+│   └── *_test.go
+├── openapi/              开放 API，约 1,111 行，5 个文件，5 个测试文件
+│   ├── open_api_access.go
+│   ├── open_api_gate.go
+│   ├── open_api_integrity.go
+│   ├── open_api_management.go
+│   ├── open_api_permission.go
+│   └── *_test.go
+│   ── 第 3 层 ──
+├── gallery/              图库与锁屏，约 497 行，2 个文件，2 个测试文件
+│   ├── gallery.go
+│   ├── lock_screen.go
+│   └── *_test.go
+├── guard/                账号与授权变更守卫，约 1,644 行，7 个文件，1 个测试文件
+│   ├── account_field_timeline.go
+│   ├── admin_protection.go
+│   ├── directory_guard.go *
+│   ├── grant_scope.go
+│   ├── role_assignment.go *
+│   ├── role_grant_effects.go
+│   ├── super_admin_protection.go *
+│   └── *_test.go
+├── maintenance/          定时维护，约 722 行，1 个文件，3 个测试文件
+│   ├── database_maintenance.go
+│   └── *_test.go
+├── storage/              存储配置与迁移，约 1,150 行，5 个文件，4 个测试文件
+│   ├── object_presign.go
+│   ├── storage_config.go
+│   ├── storage_config_backup.go
+│   ├── storage_migration.go
+│   ├── storage_probe.go
+│   └── *_test.go
+│   ── 第 4 层 ──
+├── menu/                 菜单，约 956 行，3 个文件，10 个测试文件
+│   ├── menu.go
+│   ├── menu_move.go
+│   ├── menu_ownership.go
+│   └── *_test.go
+├── session/              后台会话与在线用户，约 776 行，3 个文件，2 个测试文件
+│   ├── admin_stream_session.go
+│   ├── online.go
+│   ├── session_version.go
+│   └── *_test.go
+│   ── 第 5 层 ──
+├── auth/                 后台登录，约 950 行，7 个文件，8 个测试文件
+│   ├── admin_ip_allowlist.go
+│   ├── auth.go
+│   ├── auth_captcha.go
+│   ├── auth_mfa.go
+│   ├── auth_password_reset.go
+│   ├── auth_security.go
+│   ├── auth_unlock.go
+│   └── *_test.go
+├── org/                  部门、岗位、员工，约 1,169 行，5 个文件，5 个测试文件
+│   ├── dept.go
+│   ├── dept_capacity.go
+│   ├── employee.go
+│   ├── employee_account.go
+│   ├── post.go
+│   └── *_test.go
+│   ── 第 6 层 ──
+├── identity/             企业身份源，约 3,293 行，15 个文件，26 个测试文件
+│   ├── identity_account_scope.go
+│   ├── identity_callback.go
+│   ├── identity_dispatcher.go
+│   ├── identity_employee.go
+│   ├── identity_federation.go
+│   ├── identity_hr.go
+│   ├── identity_login.go
+│   ├── identity_login_name.go
+│   ├── identity_organization.go
+│   ├── identity_organization_units.go
+│   ├── identity_source.go
+│   ├── identity_source_delete.go
+│   ├── identity_sync.go
+│   ├── identity_sync_item.go
+│   ├── identity_worker.go
+│   └── *_test.go
+├── role/                 角色，约 1,365 行，5 个文件，20 个测试文件
+│   ├── role.go
+│   ├── role_identity_mapping_guard.go
+│   ├── role_members.go
+│   ├── role_permissions.go
+│   ├── role_scope_preview.go
+│   └── *_test.go
+├── user/                 用户，约 2,542 行，8 个文件，33 个测试文件
+│   ├── account_mfa_reset.go
+│   ├── account_mfa_self.go
+│   ├── account_remark.go
+│   ├── list_filter.go
+│   ├── user.go
+│   ├── user_avatar.go
+│   ├── user_import.go
+│   ├── user_preferences.go
+│   └── *_test.go
+│   ── 现有子包（不动） ──
+├── config/               现有：运行配置（在所有子包之下）
+├── menuseed/             现有：菜单种子
+├── platformmenu/         现有：平台菜单
+├── exporttask/           现有：异步导出（在所有子包之上）
+└── recycle/              现有：删除数据恢复与清除（在所有子包之上）
+
+system 以外的改动（3.5）：
+apps/server/internal/
+├── dbmodel/                 + DeleteInBatchesWithinBudget、RequireAffected（原 requireAllRowsAffected）
+├── utility/tree/            新建：buildTreeByParent
+├── utility/batchids/        + sameInt64Set、stringifyInt64Slice
+└── testutil/bizfixture/     + 8 个共用测试夹具（4.6）
+```
+
 ### 3.1 总览
 
 层次从下往上编号，0 层不依赖任何子包；每个子包只依赖层号比它小的子包。「约行数」是把每个文件的行数按其中声明的行数比例分摊到各子包后的估算，合计等于 25,873。
@@ -509,6 +689,13 @@ Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`
 
 `user`、`role`、`menu`、`session`、`auth`、`attachment` 这些包名容易和局部变量、controller 包名撞上。我拟沿用现有的 `systemconfig "vogo/internal/service/system/config"` 写法，统一用 `system` 加子包名作别名：`systemaccess`、`systemuser`、`systemrole`……子包内部互相导入也用同样的别名。
 
+### 4.9 防止再堆回根包
+
+根包变大的原因是新功能一直往根目录加文件：2026-12-02 时根包是 82 个文件、22,541 行，12-03 到 12-08 有 49 个提交改动 `service/system`，在根目录新加了 28 个文件（二次验证、找回密码、分片上传、登录提醒、密码历史等，其中 2 个后来又删掉），到现在 106 个文件、25,873 行。没有任何检查拦着，所以拆完还会再堆回去。我拟在第 8 步加两条：
+
+- 结构测试：`internal/service/system/` 根目录不得有非测试的 `.go` 文件，写法照现有的 `TestServicesHaveModuleOwnershipAndNoRootFacade`（它管 `internal/service` 根目录）。注意它会拦住代码生成器把模块 `system` 的代码写到根目录（第 6 节第 5 条），要先定生成器怎么处理。
+- `apps/server/AGENTS.md`「分层与生成代码」加一句：`service/system` 的新功能放进对应子包，找不到合适子包时先提出新子包，不放根目录。
+
 ## 5. 迁移步骤
 
 总原则：第 0 步在根包里把每个声明挪到它目标子包对应的文件，做完以后每个文件只属于一个子包；第 1～8 步按依赖从下往上，每步把几个子包整目录搬出去。每搬出一个子包，根包剩下的代码改为导入它（剩下的都在它上面，不会成环）；包外调用方同一步改导入；对应测试同一步搬走。
@@ -551,7 +738,7 @@ go test ./internal/service/system/... ./internal/middleware/... ./internal/contr
 | 5 | 搬出 `session`、`menu` | 13 个子包 | `./internal/service/member/... ./internal/service/monitor/... ./internal/service/notification/... ./internal/service/dashboard/... ./internal/service/tenant/...` |
 | 6 | 搬出 `org`、`auth` | 15 个子包 | `./internal/service/member/... ./internal/service/tenant/...` |
 | 7 | 搬出 `role`、`user` | 17 个子包 | `./internal/service/member/... ./internal/service/notification/... ./internal/service/tenant/...` |
-| 8 | 搬出 `identity`；根目录只剩根测试包；改 `controller_structure_test.go`、`docs/server-service-boundaries.md`、4.7 列的文档与脚本 | 18 个子包，根目录无正式代码 | 全量，见下 |
+| 8 | 搬出 `identity`；根目录只剩根测试包；改 `controller_structure_test.go`、`docs/server-service-boundaries.md`、4.7 列的文档与脚本；加 4.9 的防回流检查 | 18 个子包，根目录无正式代码 | 全量，见下 |
 
 每步内的搬家动作：`git mv` 文件到子包目录 → 改 `package` 声明 → 按附录 A 把被别的子包用到的名字改成导出名 → 根包剩余代码、包外调用方改导入（别名见 4.8）→ 搬对应测试（附录 B）、补 `main_test.go`、改源码路径（附录 C）→ 跑上面的命令。文件内容只改 `package`、导出名和导入，改动量远小于文件一半，git 的改名检测能认出，`git log --follow` 可以追到原来的历史。只做 `git mv` 不改内容的提交编译不过，所以不单独提交。
 

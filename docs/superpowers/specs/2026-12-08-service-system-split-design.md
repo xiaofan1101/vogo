@@ -577,7 +577,7 @@ graph BT
 - `field_permission_sources.go` 的 `init` 用 `fieldpolicy.RegisterRecordAccess` 登记了三个资源的数据范围检查：`system:user`、`system:dept`、`system:attachment`。其中附件那条调用 `Attachment().authorizeAttachmentTx`，留在 `access` 会让 `access` 导入 `attachment`，形成循环。我拟按「谁拥有资源谁登记」拆成三处：用户那条放 `user` 的 `init`，部门那条放 `org`，附件那条放 `attachment`。`fieldpolicy.RegisterRecordAccess` 的注释本来就写「由拥有资源的服务注册」。被调用的检查函数 `checkUserDataScopeAccessTx`、`checkDeptDataScopeAccess` 留在 `access` 并导出。
 - 其余：`mfa_shared.go`（登记二次验证密钥密文列）去 `credential`；`identity_source.go`、`identity_federation.go`、`identity_hr.go`（登记身份源密文列）去 `identity`；`storage_config.go`（登记存储密钥密文列）、`storage_config_backup.go`（设置备份存储守卫）去 `storage`。
 
-注意：注册只在包被链接进可执行文件时生效。主程序 `cmd` 间接导入全部子包，`internal/cmd/field_record_access_test.go` 会检查每个资源都登记了，所以主程序不受影响。但单个子包的测试二进制里，没被导入的子包的注册不存在，而 `fieldpolicy.CheckRecordAccess` 对没登记的资源返回 nil（放行）。见第 6 节第 2 条。
+注意：注册只在包被链接进可执行文件时生效。主程序 `cmd` 间接导入全部子包，`internal/test/repocheck/field_record_scope_test.go`（链接整个程序）会检查每个资源都登记了，所以主程序不受影响。但单个子包的测试二进制里，没被导入的子包的注册不存在，而 `fieldpolicy.CheckRecordAccess` 对没登记的资源返回 nil（放行）。见第 6 节第 2 条。
 
 ### 3.8 要改成导出名的符号
 

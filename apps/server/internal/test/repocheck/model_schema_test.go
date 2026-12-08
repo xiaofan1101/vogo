@@ -1,4 +1,4 @@
-package cmd
+package repocheck
 
 import (
 	"io/fs"
@@ -12,7 +12,7 @@ import (
 func TestPostgresNamespaceIsNotPassedToGoFrameModelSchema(t *testing.T) {
 	forbiddenCall := regexp.MustCompile(`\.\s*Schema\(`)
 
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, walkErr error) error {
+	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

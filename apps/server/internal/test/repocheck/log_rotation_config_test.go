@@ -1,4 +1,4 @@
-package cmd
+package repocheck
 
 import (
 	"path/filepath"
@@ -68,7 +68,7 @@ func TestLoggersWritingFilesRotate(t *testing.T) {
 			err    error
 		)
 		if sources[name] == nil {
-			config, err = gjson.Load(filepath.Join("..", "..", "manifest", "config", "config.yaml"))
+			config, err = gjson.Load(filepath.Join("..", "..", "..", "manifest", "config", "config.yaml"))
 		} else {
 			config, err = gjson.LoadContent(sources[name])
 		}

@@ -36,7 +36,7 @@ var keyFamilies = []string{
 	// 内置开放 API 的默认名称和所属服务名：按接口编码、服务拼编码，由 service/system/openapi 的测试检查每个都登记了。
 	"openapi.apis.", "openapi.services.",
 	// 初始化 SQL 写入的内置数据（菜单、角色、部门、岗位、定时任务、字典）的标题、名称和说明，
-	// 由 service/system 根目录的测试对照初始化数据检查。
+	// 由 internal/test/repocheck 的 seed_text_test.go 对照初始化数据检查。
 	"menu.seed.", "dict.seed.", "role.seed.", "dept.seed.", "post.seed.", "cron.seed.",
 }
 

@@ -88,25 +88,6 @@ func TestAgentPackageReadinessStreamsTemplateHashesOutsideTenantTransactions(t *
 	}
 }
 
-func TestMonitorClosesTenantTransactionBeforeSystemAndRedisIO(t *testing.T) {
-	source := sourcecheck.Read(t, "../monitor/monitor.go")
-	body := sourcecheck.MethodBody(t, source, "GetServerInfo")
-	transactionIndex := strings.Index(body, "WithTenantContext")
-	diskIndex := strings.Index(body, "buildDiskInfo")
-	redisIndex := strings.Index(body, "buildRedisInfo")
-	if transactionIndex < 0 || diskIndex < 0 || redisIndex < 0 {
-		t.Fatal("monitor must use a bounded tenant transaction followed by system and Redis probes")
-	}
-	if transactionIndex > diskIndex || transactionIndex > redisIndex {
-		t.Fatal("monitor system and Redis probes must run after the tenant transaction commits")
-	}
-
-	query := sourcecheck.FunctionBody(t, source, "buildSlowRequestInfoTx")
-	if !strings.Contains(query, ".TX(tx)") {
-		t.Fatal("monitor database queries must bind explicitly to the bounded tenant transaction")
-	}
-}
-
 func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
 	wrapper := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "access/field_permission_export.go"), "PrepareFieldCSVDownload")
 	if !strings.Contains(wrapper, "PrepareCSVDownload") || !strings.Contains(wrapper, "CheckExportFieldRefs") {

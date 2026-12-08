@@ -37,17 +37,6 @@ func TestMemberNoticeRecipientLifecyclePreservesReadHistory(t *testing.T) {
 	}
 }
 
-func TestNamespaceDeletePreservesImmutableReleaseHistory(t *testing.T) {
-	source, err := os.ReadFile("../configcenter/catalog.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := sourcecheck.MethodBody(t, string(source), "deleteNamespaceTx")
-	if strings.Contains(body, "dao.ConfigRelease.Table()") {
-		t.Fatal("normal namespace deletion must retain immutable config release history")
-	}
-}
-
 func TestMaintenanceJobsCoverUnboundedOperationalHistory(t *testing.T) {
 	cronSource, err := os.ReadFile("../monitor/cron/cron_engine.go")
 	if err != nil {

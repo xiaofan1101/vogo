@@ -1,4 +1,4 @@
-package system
+package repocheck
 
 import (
 	"os"
@@ -23,7 +23,7 @@ func TestSystemCrudServicesUseGoFrameOrm(t *testing.T) {
 	for _, file := range files {
 		file := file
 		t.Run(file, func(t *testing.T) {
-			content, err := os.ReadFile(filepath.Join(".", file))
+			content, err := os.ReadFile(filepath.Join("..", "..", "service", "system", file))
 			if err != nil {
 				t.Fatal(err)
 			}

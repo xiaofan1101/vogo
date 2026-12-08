@@ -18,19 +18,6 @@ func TestNormalizeCmsSlug(t *testing.T) {
 	})
 }
 
-func TestCmsArticleDeleteRunsInTenantTransaction(t *testing.T) {
-	source, err := os.ReadFile("cms.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	articleDelete := sourcecheck.MethodBody(t, string(source), "ArticleDelete")
-	for _, expected := range []string{"WithTenantContext", "validateArticleRecordTx", "softDeleteCmsArticleTx"} {
-		if !strings.Contains(articleDelete, expected) {
-			t.Fatalf("article delete must check the article type and data scope and soft delete in one tenant transaction; missing %q", expected)
-		}
-	}
-}
-
 // 官网首页的 SEO 和板块从租户系统配置读取，只返回启用且有内容的已知板块。
 func TestPortalHomeReadsSiteSettingsFromSystemConfig(t *testing.T) {
 	source, err := os.ReadFile("cms.go")

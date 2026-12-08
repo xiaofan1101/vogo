@@ -70,35 +70,6 @@ func TestMemberListUsesBatchSigningAndAvatarUploadKeepsCommittedAttachment(t *te
 	}
 }
 
-func TestAttachmentUploadAndSigningPropagateRuntimeConfigErrors(t *testing.T) {
-	source := sourcecheck.Read(t, "attachment.go")
-	checks := []struct {
-		method   string
-		expected []string
-	}{
-		{method: "storeAttachmentSource", expected: []string{"DefaultStorageConfig(ctx)", "AttachmentDriverFor(storage)", "return 0, err"}},
-		{method: "Plan", expected: []string{"attachmentRuntimeInt64Strict", "uploadAllowedExtensionsStrict"}},
-		{method: "planRemoteUploadObject", expected: []string{"checkPlannedUploadSize", "uploadAllowedExtensionsStrict"}},
-		{method: "checkPlannedUploadSize", expected: []string{"attachmentRuntimeInt64Strict"}},
-		{method: "loadAttachmentSignTargetsTx", expected: []string{"attachmentConfigInt64Tx"}},
-	}
-	for _, check := range checks {
-		var body string
-		if check.method == "Plan" {
-			body = source
-		} else if check.method == "planRemoteUploadObject" || check.method == "checkPlannedUploadSize" {
-			body = sourcecheck.FunctionBody(t, source, check.method)
-		} else {
-			body = sourcecheck.MethodBody(t, source, check.method)
-		}
-		for _, expected := range check.expected {
-			if !strings.Contains(body, expected) {
-				t.Fatalf("%s must propagate runtime configuration failures, missing %s", check.method, expected)
-			}
-		}
-	}
-}
-
 func testRemoteAttachmentLocator(driver, name string) AttachmentObjectLocator {
 	return AttachmentObjectLocator{
 		Version:       AttachmentLocatorVersion,

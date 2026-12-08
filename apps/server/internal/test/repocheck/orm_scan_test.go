@@ -1,9 +1,6 @@
-package system
+package repocheck
 
 import (
-	"database/sql"
-	"errors"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -12,34 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"vogo/internal/library/pgmodel"
 )
 
-func TestNoRowsErrorRequiresSentinel(t *testing.T) {
-	for _, test := range []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{name: "success"},
-		{name: "empty", err: sql.ErrNoRows, want: true},
-		{name: "wrapped empty", err: fmt.Errorf("lookup: %w", sql.ErrNoRows), want: true},
-		{name: "same message is not the sentinel", err: errors.New(sql.ErrNoRows.Error())},
-		{name: "query failure mentioning no rows", err: fmt.Errorf("query conversion failed after %s", sql.ErrNoRows)},
-		{name: "connection error", err: errors.New("database connection closed")},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			if got := pgmodel.IsNoRows(test.err); got != test.want {
-				t.Fatalf("IsNoRows(%v) = %v, want %v", test.err, got, test.want)
-			}
-		})
-	}
-}
-
+// GoFrame 的 ORM Scan/GetScan 不能扫进声明成标量的变量（查不到时报错而不是返回零值），全部 service 一律用 Value/GetValue 或结构体。
 func TestORMScansDoNotUseDeclaredScalarTargets(t *testing.T) {
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(filepath.Join("..", "..", "service"), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

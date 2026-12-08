@@ -1,4 +1,4 @@
-package cron
+package repocheck
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 // 平台内置任务都是周期性维护：调度晚了或服务重启错过触发时要补执行一次，不能整次跳过；
 // misfire_policy=0 只容忍 2 秒延迟，每日任务一旦错过就要等到第二天。
 func TestPlatformSeedTasksCatchUpMissedRuns(t *testing.T) {
-	content, err := os.ReadFile("../../../../manifest/sql/shared.sql")
+	content, err := os.ReadFile("../../../manifest/sql/shared.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,6 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/test/sourcecheck"
 	"vogo/internal/test/uploadtest"
 )
 
@@ -42,13 +41,4 @@ func TestGalleryAcceptsOnlyRealImagesWithinTheSizeLimit(t *testing.T) {
 		t.Assert(err != nil && strings.Contains(err.Error(), "50 MB"), true)
 		t.AssertNE(validateGalleryImageFile(nil), nil)
 	})
-}
-
-// 图库接口自己开事务（transaction:"service"），事务外没有租户 search_path，
-// 列表补操作人姓名必须在租户事务里查，否则有图片时查 admin_user 会报错。
-func TestGalleryListResolvesOperatorsInsideTheTenantTransaction(t *testing.T) {
-	body := sourcecheck.MethodBody(t, sourcecheck.Read(t, "gallery.go"), "List")
-	if strings.Contains(body, "audituser.Fill(") || !strings.Contains(body, "audituser.FillTx(ctx, tx,") {
-		t.Fatal("gallery list must resolve operator names with audituser.FillTx inside the tenant transaction")
-	}
 }

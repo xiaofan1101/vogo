@@ -1,4 +1,4 @@
-package system
+package repocheck
 
 import (
 	"go/ast"
@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -71,13 +70,14 @@ func relativeServicePath(serviceDir, filePath string) string {
 	return path
 }
 
+// currentTestDir 返回 internal/service 的绝对路径。
 func currentTestDir(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("无法定位测试文件路径")
+	dir, err := filepath.Abs(filepath.Join("..", "..", "service"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return filepath.Dir(filepath.Dir(file))
+	return dir
 }
 
 // startupLayers 是启动链路的包及其先后：cmd 负责启动编排并调 router 注册路由，router 再调子包 api、admin 注册公开接口和后台接口。
@@ -140,11 +140,7 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 // service/system 按子域分成子包（见 docs/server-service-boundaries.md），根目录只放跨子包的契约测试和集成测试；
 // 手写的业务代码放回根目录会重新长成一个大包。代码生成器按模块名写出的 generated_*.go 带 vogo:generated 标记，不在此限。
 func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("无法定位测试文件路径")
-	}
-	systemDir := filepath.Dir(file)
+	systemDir := filepath.Join(currentTestDir(t), "system")
 	entries, err := os.ReadDir(systemDir)
 	if err != nil {
 		t.Fatal(err)

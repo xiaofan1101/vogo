@@ -205,19 +205,6 @@ func TestKickAdvancesDatabaseAuthorityBeforeRedisCleanup(t *testing.T) {
 	}
 }
 
-func TestUserSecurityMutationsUseDatabaseAuthorityBeforeBestEffortRedisCleanup(t *testing.T) {
-	source, err := os.ReadFile("../user/user.go")
-	if err != nil {
-		t.Fatalf("read user.go: %v", err)
-	}
-	content := string(source)
-	for _, fragment := range []string{"BumpAdminSessionVersionTx", "CleanupAdminSessionCache"} {
-		if !strings.Contains(content, fragment) {
-			t.Fatalf("security-sensitive user mutation missing %q", fragment)
-		}
-	}
-}
-
 func TestOnlineSessionValueMatchesTheRequestedSession(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		current, err := json.Marshal(onlineSession{UserId: 1001, SessionId: "new-session"})

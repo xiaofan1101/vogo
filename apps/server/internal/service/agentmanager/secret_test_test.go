@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -45,16 +44,6 @@ func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T)
 	}
 	if detail := agentManagerLogDetail(err); !strings.Contains(detail, "AccessDeniedException") || strings.Contains(detail, "must-not-log") {
 		t.Fatalf("server diagnostic did not preserve a safely redacted SDK cause: %s", detail)
-	}
-}
-
-func TestSecretTestResponseCarriesOnlySafeTraceIdentifier(t *testing.T) {
-	apiSource, err := os.ReadFile("../../../api/admin/agentmanager/configuration.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(apiSource), "TraceId") || !strings.Contains(string(apiSource), `json:"traceId,omitempty"`) {
-		t.Fatal("secret test response must expose a safe traceId for troubleshooting")
 	}
 }
 

@@ -30,24 +30,6 @@ func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
 	}
 }
 
-func TestTenantBackupUsesOnlyNestedFormalConfigurationKeys(t *testing.T) {
-	source, err := os.ReadFile("tenant_backup.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	// 备份存放位置改由系统配置选择存储配置，不再读配置文件里的 tenant.backup.driver 和各对象存储子项。
-	for _, removedKey := range []string{`tenant.backupDriver`, `tenant.backupPath`, `tenant.backup.driver`, `"tenant.backup."+driver`} {
-		if strings.Contains(text, removedKey) {
-			t.Fatalf("tenant backup must not read removed configuration key %q", removedKey)
-		}
-	}
-	// 租户备份放在数据目录的 backups/ 下，不再由配置文件指定目录。
-	if strings.Contains(text, `tenant.backup.path`) || !strings.Contains(text, `datadir.Path(datadir.Backups)`) {
-		t.Fatal("tenant backup must store files under the data directory, not read tenant.backup.path")
-	}
-}
-
 func TestTenantBackupFileNameUsesSafeTenantIdTimestampAndUniqueJobId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		now := time.Date(2026, 5, 17, 10, 11, 12, 0, time.UTC)

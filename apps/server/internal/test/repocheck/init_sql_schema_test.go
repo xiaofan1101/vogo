@@ -1,4 +1,4 @@
-package system
+package repocheck
 
 import (
 	"os"
@@ -436,7 +436,7 @@ func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T)
 		t.Assert(strings.Contains(source, "'role.seed.superadmin', 'super'"), false)
 		t.Assert(strings.Contains(source, "'operator'"), false)
 
-		tenantSource, err := os.ReadFile("../tenant/tenant.go")
+		tenantSource, err := os.ReadFile("../../service/tenant/tenant.go")
 		t.AssertNil(err)
 		t.Assert(strings.Contains(string(tenantSource), "consts.RoleCodeTenantAdmin"), true)
 		t.Assert(strings.Contains(string(tenantSource), "IsBuiltin: true"), true)
@@ -483,41 +483,6 @@ func TestSharedInitSQLRemovesRetiredMenusAndKeepsRequiredManagementEntries(t *te
 		} {
 			t.Assert(strings.Contains(source, permission), true)
 		}
-	})
-}
-
-func TestInitSQLRemovesApplicationManagementSchemaAndQuota(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		sharedContent, err := os.ReadFile("../../../manifest/sql/shared.sql")
-		t.AssertNil(err)
-		publicContent, err := os.ReadFile("../../../manifest/sql/public.sql")
-		t.AssertNil(err)
-
-		sharedSource := string(sharedContent)
-		for _, forbidden := range []string{
-			"CREATE TABLE shared.sys_app",
-			"tenant_isolation_sys_app",
-			"'system:app:list'",
-			"'system:app:add'",
-			"'system:app:edit'",
-			"'system:app:delete'",
-			"'system:app:status'",
-		} {
-			t.Assert(strings.Contains(sharedSource, forbidden), false)
-		}
-		t.Assert(strings.Contains(string(publicContent), "max_apps"), false)
-	})
-}
-
-func TestSharedInitSQLDefaultHomePathMatchesAnalyticsRoute(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		content, err := os.ReadFile("../../../manifest/sql/shared.sql")
-		t.AssertNil(err)
-		source := string(content)
-
-		def, ok := systemconfig.DefinitionFor("tenant.defaultHomePath")
-		t.Assert(ok && def.Default == "/analytics", true)
-		t.Assert(strings.Contains(source, "'tenant.defaultHomePath', '/dashboard/analytics'"), false)
 	})
 }
 

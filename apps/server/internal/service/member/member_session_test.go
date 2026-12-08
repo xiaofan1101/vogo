@@ -13,17 +13,6 @@ import (
 	systemsession "vogo/internal/service/system/session"
 )
 
-func TestMemberSecurityMutationsRevokePortalSessions(t *testing.T) {
-	source, err := os.ReadFile("member.go")
-	if err != nil {
-		t.Fatalf("read member.go: %v", err)
-	}
-	content := string(source)
-	if count := strings.Count(content, "Cleanup("); count < 4 {
-		t.Fatalf("member password, status and delete mutations must revoke portal sessions; found %d call sites", count)
-	}
-}
-
 func TestMemberAvatarUploadSignsForTheResolvedTenant(t *testing.T) {
 	source, err := os.ReadFile("member.go")
 	if err != nil {

@@ -1,4 +1,4 @@
-package system
+package repocheck
 
 import (
 	"go/ast"

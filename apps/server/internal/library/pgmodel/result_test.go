@@ -66,3 +66,25 @@ func TestIsNoRowsDoesNotHideDatabaseFailures(t *testing.T) {
 		t.Fatal("unrelated error classified as empty result")
 	}
 }
+
+// IsNoRows 只认 sql.ErrNoRows 这个哨兵错误（包括包装过的），不按报错文字判断。
+func TestNoRowsErrorRequiresSentinel(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "success"},
+		{name: "empty", err: sql.ErrNoRows, want: true},
+		{name: "wrapped empty", err: fmt.Errorf("lookup: %w", sql.ErrNoRows), want: true},
+		{name: "same message is not the sentinel", err: errors.New(sql.ErrNoRows.Error())},
+		{name: "query failure mentioning no rows", err: fmt.Errorf("query conversion failed after %s", sql.ErrNoRows)},
+		{name: "connection error", err: errors.New("database connection closed")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := IsNoRows(test.err); got != test.want {
+				t.Fatalf("IsNoRows(%v) = %v, want %v", test.err, got, test.want)
+			}
+		})
+	}
+}

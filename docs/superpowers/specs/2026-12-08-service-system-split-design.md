@@ -670,6 +670,7 @@ graph BT
 - 扫描整个 `internal/service` 的结构契约：`goframe_structure_test.go`、`orm_contract_test.go`、`empty_result_test.go`；
 - 同时读好几个子包源码的契约：`account_validity_contract_test.go`、`orm_usage_test.go`、`relationship_mutation_contract_test.go`、`role_relationship_integrity_test.go`、`dept_leader_lock_test.go`、`long_io_transaction_contract_test.go`、`data_lifecycle_contract_test.go`、`content_member_structure_test.go`；
 - 只读 SQL 的：`init_sql_test.go`、`seed_text_test.go`；以及外部测试包 `field_guard_status_external_pg_test.go`。
+- 补记（2026-12-09）：上面这些检查全仓规则的测试后来挪到了 `internal/test/repocheck`：`service_structure_test.go`（原 `goframe_structure_test.go`）、`orm_contract_test.go`、`system_orm_usage_test.go`（原 `orm_usage_test.go`）、`init_sql_schema_test.go`（原 `init_sql_test.go`）、`seed_text_test.go`，以及 `empty_result_test.go` 里的 ORM 扫描检查（`orm_scan_test.go`，扩到整个 service）。
 
 Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`、`go vet` 照常跑。这一点在第 8 步要实际验证一次。
 

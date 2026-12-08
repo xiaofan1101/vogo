@@ -178,3 +178,13 @@ func requestFrontend(t *testing.T, method, url string) (*http.Response, string) 
 	}
 	return response, string(body)
 }
+
+// 启动时 AddStaticPath 要求门户和后台的静态目录存在；仓库用 .gitkeep 保留这两个目录，构建时再放入前端产物。
+func TestFrontendStaticResourceDirectoriesExist(t *testing.T) {
+	for _, dir := range []string{"portal", "admin"} {
+		info, err := os.Stat(filepath.Join("..", "..", "resource", "public", dir))
+		if err != nil || !info.IsDir() {
+			t.Fatalf("resource/public/%s must exist: %v", dir, err)
+		}
+	}
+}

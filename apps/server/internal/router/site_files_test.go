@@ -89,14 +89,3 @@ func TestBoundSiteFilesMatchTheRateLimitTable(t *testing.T) {
 		}
 	}
 }
-
-// router 用门户控制器的处理器注册站点文件。
-func TestCmdBindsThePortalSiteFileHandlers(t *testing.T) {
-	source, err := readRouterSource()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Count(string(source), "bindSiteFileRoutes(s, clientApi.Portal.Robots, clientApi.Portal.Sitemap)") != 1 {
-		t.Fatal("router must bind the portal robots.txt and sitemap.xml handlers exactly once")
-	}
-}

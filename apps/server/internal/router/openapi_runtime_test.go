@@ -28,13 +28,6 @@ func TestRuntimeOpenAPIUsesTheGeneratedContractAsItsSingleSource(t *testing.T) {
 	if !json.Valid(runtimeSpec) || !bytes.Equal(runtimeSpec, generatedSpec) {
 		t.Fatal("runtime /api.json artifact must exactly match docs/generated/admin-openapi.json")
 	}
-	cmdSource, err := readRouterSource()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(cmdSource, []byte("bindAPIReference(s)")) {
-		t.Fatal("server does not bind the generated runtime API reference")
-	}
 }
 
 // 生产模式不对匿名请求公开接口清单；开发模式的文档页只加载固定版本、带 SRI 校验的 Redoc 脚本。

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -89,16 +90,16 @@ func ResetUserMfa(ctx context.Context, tenantId string, userId int64) error {
 // ResetUserMfaTx 在调用方的租户事务里清空二次验证并提升会话版本（令牌随之失效）；返回账号原来是否有二次验证数据。
 // 提交后调用方还要清理会话缓存并通知本人，ResetUserMfa 已包含这两步。
 func ResetUserMfaTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (bool, error) {
-	state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
+	state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 	if err != nil {
 		return false, err
 	}
-	if state.MfaSecret == "" && state.MfaEnabledAt == nil && len(state.recoveryHashes()) == 0 {
+	if state.MfaSecret == "" && state.MfaEnabledAt == nil && len(state.RecoveryHashes()) == 0 {
 		return false, nil
 	}
 	result, err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Where(do.AdminUser{TenantId: tenantId, Id: userId}).
-		Data(clearedAccountMfaColumns()).Update()
+		Data(systemcredential.ClearedAccountMfaColumns()).Update()
 	if err != nil {
 		return false, err
 	}

@@ -37,6 +37,8 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
+	systemcsvio "vogo/internal/service/system/csvio"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -455,8 +457,8 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	return &model.MemberListOutput{Items: items, Total: total, SearchableFields: searchable}, nil
 }
 
-func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemservice.CSVDownload, int64, error) {
-	return systemservice.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemservice.CsvDownloadWriter) error {
+func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
+	return systemservice.PrepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *systemcsvio.CsvDownloadWriter) error {
 		if err := writer.Write([]string{
 			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
 			"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
@@ -520,9 +522,9 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 		return model.CSVImportResult{}, err
 	}
 	defer release()
-	records, err := systemservice.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	records, err := systemcsvio.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
 	if err != nil {
-		return model.CSVImportResult{}, systemservice.CsvImportClientError(err)
+		return model.CSVImportResult{}, systemcsvio.CsvImportClientError(err)
 	}
 	existing, err := existingImportMemberUsernames(ctx, bizctx.TenantIDOrDefault(ctx), records)
 	if err != nil {
@@ -535,27 +537,27 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 		username := strings.TrimSpace(record["username"])
 		password := record["password"]
 		if username == "" || password == "" {
-			systemservice.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_password_required"))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_password_required"))
 			continue
 		}
 		normalizedUsername := normalizeMemberIdentity(username)
 		if _, exists := seenUsernames[normalizedUsername]; exists {
-			systemservice.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_duplicate"))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_duplicate"))
 			continue
 		}
 		seenUsernames[normalizedUsername] = struct{}{}
 		if _, taken := existing[normalizedUsername]; taken {
-			systemservice.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_exists"))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("member.import_username_exists"))
 			continue
 		}
-		gender, genderErr := systemservice.ParseCSVInt(record["gender"], 0)
+		gender, genderErr := systemcsvio.ParseCSVInt(record["gender"], 0)
 		if genderErr == nil && (gender < 0 || gender > 2) {
 			genderErr = inputerror.Invalid("member.import_gender_invalid")
 		}
-		levelId, levelErr := systemservice.ParseCSVInt64(record["level_id"], 0)
-		status, statusErr := systemservice.ParseCSVStatus(record["status"], consts.StatusEnabled)
+		levelId, levelErr := systemcsvio.ParseCSVInt64(record["level_id"], 0)
+		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
 		if genderErr != nil || levelErr != nil || statusErr != nil {
-			systemservice.AppendCSVImportFailure(ctx, &result, line, systemservice.FirstCSVImportError(genderErr, levelErr, statusErr))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, systemcsvio.FirstCSVImportError(genderErr, levelErr, statusErr))
 			continue
 		}
 
@@ -566,7 +568,7 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 			Status: status, Remark: record["remark"],
 		})
 		if err != nil {
-			systemservice.AppendCSVImportFailure(ctx, &result, line, systemservice.SafeCSVWriteError(ctx, err))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, systemcsvio.SafeCSVWriteError(ctx, err))
 			continue
 		}
 		result.Imported++
@@ -635,7 +637,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
 	var passwordHash string
 	if req.Id == 0 {
-		if err := systemservice.ValidatePassword(ctx, req.Password); err != nil {
+		if err := systemcredential.ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
 		if passwordHash, err = hashManagedMemberPassword(ctx, tenantId, req.Password); err != nil {
@@ -916,18 +918,18 @@ func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error 
 
 // hashManagedMemberPassword 管理员为会员设置密码时，在本租户的管理名额内做 bcrypt，名额只包住哈希；调用方不能持有事务。
 func hashManagedMemberPassword(ctx context.Context, tenantId, password string) (string, error) {
-	release, err := systemservice.AcquireManagedPasswordSlot(ctx, tenantId)
+	release, err := systemcredential.AcquireManagedPasswordSlot(ctx, tenantId)
 	if err != nil {
 		return "", err
 	}
 	defer release()
-	return systemservice.HashPassword(password)
+	return systemcredential.HashPassword(password)
 }
 
 // ResetPassword 管理员重置会员密码：先在短事务里做数据范围和目标检查，通过后才在本租户的管理名额内哈希新密码
 // （名额只包住 bcrypt，不在事务里，不占登录的名额）；哈希期间会员可能被移出范围或删除，写入事务里重新检查。
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
-	if err := systemservice.ValidatePassword(ctx, password); err != nil {
+	if err := systemcredential.ValidatePassword(ctx, password); err != nil {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -1238,7 +1240,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	if !isValidMemberIdentity(username) {
 		return inputerror.New(consts.CodeParamInvalid, "member.account_required")
 	}
-	if err := systemservice.ValidatePassword(ctx, input.Password); err != nil {
+	if err := systemcredential.ValidatePassword(ctx, input.Password); err != nil {
 		return err
 	}
 	birthday, err := parseMemberBirthday(input.Birthday)
@@ -1249,12 +1251,12 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	if err != nil {
 		return err
 	}
-	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	release, err := systemcredential.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	hash, err := systemservice.HashPassword(input.Password)
+	hash, err := systemcredential.HashPassword(input.Password)
 	if err != nil {
 		return err
 	}
@@ -1308,7 +1310,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	}
 	// bcrypt 在下面的事务里执行：先领会员门户的密码名额再开事务，并发再多也只占有限的 CPU 和数据库连接。
 	// 名额占满被拒绝的请求和限流一样不算一次登录尝试，不写登录日志。
-	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	release, err := systemcredential.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return nil, err
 	}

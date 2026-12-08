@@ -18,6 +18,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/tenantslots"
 )
@@ -49,7 +50,7 @@ func acquireUserImportSlot(tenantId string) (func(), error) {
 }
 
 // existingImportUsernames 返回导入文件里在租户内已存在的用户名。这些行直接记失败，不再逐行导入、不做密码哈希。
-func existingImportUsernames(ctx context.Context, tenantId string, records []CSVImportRow) (map[string]struct{}, error) {
+func existingImportUsernames(ctx context.Context, tenantId string, records []systemcsvio.CSVImportRow) (map[string]struct{}, error) {
 	usernames := make([]string, 0, len(records))
 	for _, row := range records {
 		if username := strings.TrimSpace(row.Values["username"]); username != "" {
@@ -299,9 +300,9 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		return model.CSVImportResult{}, err
 	}
 	defer release()
-	records, err := DecodeCSVImport(reader, []string{"username", "password"}, 2000)
+	records, err := systemcsvio.DecodeCSVImport(reader, []string{"username", "password"}, 2000)
 	if err != nil {
-		return model.CSVImportResult{}, CsvImportClientError(err)
+		return model.CSVImportResult{}, systemcsvio.CsvImportClientError(err)
 	}
 	lookup, err := loadUserImportLookup(ctx, bizctx.TenantID(ctx))
 	if err != nil {
@@ -318,35 +319,35 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		username := strings.TrimSpace(record["username"])
 		password := record["password"]
 		if username == "" || password == "" {
-			AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_credentials_required"))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_credentials_required"))
 			continue
 		}
 		normalizedUsername := strings.ToLower(username)
 		if _, exists := seen[normalizedUsername]; exists {
-			AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_username_duplicate"))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.import_username_duplicate"))
 			continue
 		}
 		seen[normalizedUsername] = struct{}{}
 		if _, taken := existing[username]; taken {
-			AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.username_exists"))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, inputerror.Invalid("user.username_exists"))
 			continue
 		}
 
-		gender, parseErr := ParseCSVInt(record["gender"], 0)
+		gender, parseErr := systemcsvio.ParseCSVInt(record["gender"], 0)
 		if parseErr == nil && (gender < 0 || gender > 2) {
 			parseErr = inputerror.Invalid("user.import_gender_invalid")
 		}
 		deptId, deptErr := lookup.dept(record["dept"])
 		roleIds, roleErr := lookup.roles(record["role_codes"])
 		postIds, postErr := lookup.posts(record["post_codes"])
-		validFrom, validFromErr := parseCSVOptionalTime(record["valid_from"])
-		validUntil, validUntilErr := parseCSVOptionalTime(record["valid_until"])
-		status, statusErr := ParseCSVStatus(record["status"], consts.StatusEnabled)
-		sort, sortErr := ParseCSVInt(record["sort"], 0)
+		validFrom, validFromErr := systemcsvio.ParseCSVOptionalTime(record["valid_from"])
+		validUntil, validUntilErr := systemcsvio.ParseCSVOptionalTime(record["valid_until"])
+		status, statusErr := systemcsvio.ParseCSVStatus(record["status"], consts.StatusEnabled)
+		sort, sortErr := systemcsvio.ParseCSVInt(record["sort"], 0)
 		validityErr := validateAccountValidityWindow(validFrom, validUntil)
 		contactErr := validateUserImportProfile(ctx, username, record["real_name"], record["email"], record["phone"])
-		if failure := FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
-			AppendCSVImportFailure(ctx, &result, line, failure)
+		if failure := systemcsvio.FirstCSVImportError(parseErr, contactErr, deptErr, roleErr, postErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr); failure != nil {
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, failure)
 			continue
 		}
 
@@ -358,7 +359,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 			Remark: record["remark"],
 		})
 		if err != nil {
-			AppendCSVImportFailure(ctx, &result, line, SafeCSVWriteError(ctx, err))
+			systemcsvio.AppendCSVImportFailure(ctx, &result, line, systemcsvio.SafeCSVWriteError(ctx, err))
 			continue
 		}
 		result.Imported++

@@ -26,6 +26,8 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
+	systemcsvio "vogo/internal/service/system/csvio"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -186,7 +188,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	}
 
 	avatar, avatarExpiresAt := signUserAvatar(ctx, tenantId, user.AvatarAttachmentId)
-	passwordExpired := AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
+	passwordExpired := systemcredential.AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
 		systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
 	return &model.UserInfoOutput{
 		UserId:             user.Id,
@@ -200,7 +202,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Desc:               "",
 		MustChangePassword: user.MustChangePassword || passwordExpired,
 		PasswordExpired:    passwordExpired,
-		MfaSetupRequired: accountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
+		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
 			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
 	}, nil
@@ -477,8 +479,8 @@ func formatOptionalGTime(value *gtime.Time) string {
 	return value.Time.Format("2006-01-02 15:04:05")
 }
 
-func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*CSVDownload, int64, error) {
-	return PrepareFieldCSVDownload(ctx, "system:user", func(writer *CsvDownloadWriter) error {
+func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
+	return PrepareFieldCSVDownload(ctx, "system:user", func(writer *systemcsvio.CsvDownloadWriter) error {
 		if err := writer.Write(ExportFieldColumns["user"]); err != nil {
 			return err
 		}
@@ -588,10 +590,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	// 也不在持锁的事务里做 bcrypt。检查不通过时这次哈希作废，代价受本租户名额和接口限流约束。
 	var passwordHash string
 	if req.Id == 0 {
-		if err := ValidatePassword(ctx, req.Password); err != nil {
+		if err := systemcredential.ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		if passwordHash, err = hashManagedPassword(ctx, tenantId, req.Password); err != nil {
+		if passwordHash, err = systemcredential.HashManagedPassword(ctx, tenantId, req.Password); err != nil {
 			return err
 		}
 	}
@@ -1146,7 +1148,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	if slices.Contains(ids, userId) {
 		return inputerror.Invalid("user.reset_password_self")
 	}
-	if err := ValidatePassword(ctx, password); err != nil {
+	if err := systemcredential.ValidatePassword(ctx, password); err != nil {
 		return err
 	}
 	checkTargets := func(ctx context.Context, tx gdb.TX) error {
@@ -1164,7 +1166,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	if err := tenancy.Service().WithTenantContext(ctx, tenantId, checkTargets); err != nil {
 		return err
 	}
-	hash, err := hashManagedPassword(ctx, tenantId, password)
+	hash, err := systemcredential.HashManagedPassword(ctx, tenantId, password)
 	if err != nil {
 		return err
 	}
@@ -1206,7 +1208,7 @@ func ensurePasswordResettableTx(ctx context.Context, tx gdb.TX, tenantId string,
 }
 
 func resetUserPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, actorId, id int64, hash string, mustChange bool) error {
-	return SetAdminPasswordTx(ctx, tx, tenantId, id, "", hash, false, do.AdminUser{MustChangePassword: mustChange, UpdatedBy: actorId})
+	return systemcredential.SetAdminPasswordTx(ctx, tx, tenantId, id, "", hash, false, do.AdminUser{MustChangePassword: mustChange, UpdatedBy: actorId})
 }
 
 // unassignedDeptId 账号的所属部门为 0 表示未分配部门。
@@ -1425,21 +1427,21 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	userId := requestContext.UserID
 
 	// 限流在 bcrypt 之前：被拒绝的尝试不再消耗 CPU，也不能用来爆破旧密码。只有旧密码输错才占次数。
-	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	attempt, err := systemcredential.CurrentPasswordRate(ctx, tenantId, userId)
 	if err != nil {
 		return err
 	}
-	defer attempt.settle()
+	defer attempt.Settle()
 	// 与登录共用密码校验名额：bcrypt 哈希新密码、在持锁事务里核对旧密码，都在领取名额之后进行。
-	release, err := loginPasswordSlots.acquire(ctx)
+	release, err := systemcredential.LoginPasswordSlots.Acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	if err := ValidatePassword(ctx, newPassword); err != nil {
+	if err := systemcredential.ValidatePassword(ctx, newPassword); err != nil {
 		return err
 	}
-	hash, err := HashPassword(newPassword)
+	hash, err := systemcredential.HashPassword(newPassword)
 	if err != nil {
 		return err
 	}
@@ -1461,14 +1463,14 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		if user.Id == 0 {
 			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
-		if err := VerifyPassword(user.Password, oldPassword); err != nil {
-			attempt.fail()
+		if err := systemcredential.VerifyPassword(user.Password, oldPassword); err != nil {
+			attempt.Fail()
 			return err
 		}
 		if oldPassword == newPassword {
 			return inputerror.Invalid("auth.new_password_same")
 		}
-		if err := SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{MustChangePassword: false, UpdatedBy: userId}); err != nil {
+		if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenantId, userId, newPassword, hash, true, do.AdminUser{MustChangePassword: false, UpdatedBy: userId}); err != nil {
 			return err
 		}
 		return BumpAdminSessionVersionTx(ctx, tx, tenantId, userId)

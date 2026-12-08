@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -29,7 +30,7 @@ func TestExpiredIdentityTicketsAreCleanedForFederatedOnlyTenantPostgres(t *testi
 	}
 	for id, expiresAt := range map[int64]time.Time{expired: time.Now().Add(-time.Minute), fresh: time.Now().Add(time.Minute)} {
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_identity_ticket (id,tenant_id,source_id,source_version,state_hash,browser_hash,expires_at) VALUES($1,$2,$3,1,$4,$4,$5)`,
-			id, tenant, source, identityHash(strconv.FormatInt(id, 10)), expiresAt); err != nil {
+			id, tenant, source, systemcredential.IdentityHash(strconv.FormatInt(id, 10)), expiresAt); err != nil {
 			t.Fatal(err)
 		}
 	}

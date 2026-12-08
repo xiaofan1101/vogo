@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -54,19 +55,19 @@ func TestAdminMfaRequirementFlagsUnboundAccountsPostgres(t *testing.T) {
 		if err := setFixtureUserPassword(ctx, tx, f.User, password); err != nil {
 			return err
 		}
-		if AdminMfaRequiredTx(ctx, tx, tenant) || AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
+		if systemcredential.AdminMfaRequiredTx(ctx, tx, tenant) || systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
 			return errors.New("MFA must not be required by default")
 		}
 		if err := requireAdminMfaTx(ctx, tx, tenant); err != nil {
 			return err
 		}
-		if !AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
+		if !systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, nil) {
 			return errors.New("an unbound local account must be asked to bind MFA")
 		}
-		if AccountMfaSetupRequiredTx(ctx, tx, tenant, 42, nil) {
+		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 42, nil) {
 			return errors.New("enterprise identity accounts must not be asked to bind MFA")
 		}
-		if AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, gtime.Now()) {
+		if systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenant, 0, gtime.Now()) {
 			return errors.New("an account with MFA enabled must not be asked again")
 		}
 		out, err := Auth().Login(fixtureClientIP(ctx), model.LoginInput{TenantID: tenant, Username: f.Username, Password: password})
@@ -123,11 +124,11 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err := User().ResetMfa(ctx, f.User); err != nil {
 			return fmt.Errorf("reset MFA: %w", err)
 		}
-		state, err := loadAccountMfaStateTx(ctx, tx, tenant, f.User)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User)
 		if err != nil {
 			return err
 		}
-		if state.MfaSecret != "" || state.MfaEnabledAt != nil || state.MfaLastUsedStep != 0 || len(state.recoveryHashes()) != 0 {
+		if state.MfaSecret != "" || state.MfaEnabledAt != nil || state.MfaLastUsedStep != 0 || len(state.RecoveryHashes()) != 0 {
 			return fmt.Errorf("reset must clear every MFA column, got %+v", state)
 		}
 		after, err := CurrentSessionVersionTx(ctx, tx, tenant, sessionPrincipalAdmin, f.User)
@@ -156,7 +157,7 @@ func TestResetUserMfaPostgres(t *testing.T) {
 		if err := User().ResetMfa(ctx, f.User); err == nil {
 			return errors.New("an administrator limited to their own data must not reset another account")
 		}
-		if state, err := loadAccountMfaStateTx(ctx, tx, tenant, f.User); err != nil || !state.enabled() {
+		if state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenant, f.User); err != nil || !state.Enabled() {
 			return fmt.Errorf("a rejected reset must leave MFA on, err=%v", err)
 		}
 		return nil
@@ -189,11 +190,11 @@ func TestResetUserMfaCannotCrossTenantsPostgres(t *testing.T) {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, other); err != nil {
 			return err
 		}
-		state, err := loadAccountMfaStateTx(ctx, tx, other, outsider)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, other, outsider)
 		if err != nil {
 			return err
 		}
-		if !state.enabled() {
+		if !state.Enabled() {
 			return errors.New("the other tenant's MFA must be left untouched")
 		}
 		return tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId)

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -21,12 +22,12 @@ import (
 func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId, userId := requestContext.TenantID, requestContext.UserID
-	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	attempt, err := systemcredential.CurrentPasswordRate(ctx, tenantId, userId)
 	if err != nil {
 		return err
 	}
-	defer attempt.settle()
-	release, err := loginPasswordSlots.acquire(ctx)
+	defer attempt.Settle()
+	release, err := systemcredential.LoginPasswordSlots.Acquire(ctx)
 	if err != nil {
 		return err
 	}
@@ -45,8 +46,8 @@ func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 		if user.IdentitySourceId != 0 || !user.LocalLoginEnabled {
 			return inputerror.Invalid("auth.unlock_no_local_password")
 		}
-		if err := VerifyPassword(user.Password, password); err != nil {
-			attempt.fail()
+		if err := systemcredential.VerifyPassword(user.Password, password); err != nil {
+			attempt.Fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.password_incorrect")
 		}
 		return nil

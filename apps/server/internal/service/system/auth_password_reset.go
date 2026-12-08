@@ -24,6 +24,7 @@ import (
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/service/notification/inbox"
 	"vogo/internal/service/passwordreset"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -178,7 +179,7 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 	}
 	// 按目标租户的密码规则校验；规则不满足时不核对验证码，也不计输错次数。
 	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant})
-	if err := ValidatePassword(tenantCtx, in.NewPassword); err != nil {
+	if err := systemcredential.ValidatePassword(tenantCtx, in.NewPassword); err != nil {
 		return err
 	}
 	subject := adminPasswordResetSubject(tenant, username)
@@ -190,12 +191,12 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 	if err := passwordreset.Verify(ctx, subject, account.Id, in.Code); err != nil {
 		return adminPasswordResetError(err)
 	}
-	release, err := loginPasswordSlots.acquire(ctx)
+	release, err := systemcredential.LoginPasswordSlots.Acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	hash, err := HashPassword(in.NewPassword)
+	hash, err := systemcredential.HashPassword(in.NewPassword)
 	if err != nil {
 		return err
 	}
@@ -226,7 +227,7 @@ func applyAdminPasswordResetTx(ctx context.Context, tx gdb.TX, tenant, username 
 		return err
 	}
 	now := gtime.Now()
-	if err := SetAdminPasswordTx(ctx, tx, tenant, account.Id, in.NewPassword, hash, true,
+	if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenant, account.Id, in.NewPassword, hash, true,
 		do.AdminUser{MustChangePassword: false, LockedUntil: now, LoginFailureResetAt: now, UpdatedBy: account.Id}); err != nil {
 		return err
 	}

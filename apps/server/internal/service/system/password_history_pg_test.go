@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -26,7 +27,7 @@ func TestAdminChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
 			return err
 		}
 		first := "History-Pass-1!"
-		hash, err := HashPassword(first)
+		hash, err := systemcredential.HashPassword(first)
 		if err != nil {
 			return err
 		}
@@ -49,8 +50,8 @@ func TestAdminChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("password_changed_at, password_history").Where(do.AdminUser{TenantId: consts.DefaultTenantId, Id: f.Actor}).Scan(&user); err != nil {
 			return err
 		}
-		if user.PasswordChangedAt == nil || len(PasswordHistoryHashes(user.PasswordHistory)) != 3 {
-			return fmt.Errorf("the change time and 3 old passwords must be kept, got %v %d", user.PasswordChangedAt, len(PasswordHistoryHashes(user.PasswordHistory)))
+		if user.PasswordChangedAt == nil || len(systemcredential.PasswordHistoryHashes(user.PasswordHistory)) != 3 {
+			return fmt.Errorf("the change time and 3 old passwords must be kept, got %v %d", user.PasswordChangedAt, len(systemcredential.PasswordHistoryHashes(user.PasswordHistory)))
 		}
 		return nil
 	})

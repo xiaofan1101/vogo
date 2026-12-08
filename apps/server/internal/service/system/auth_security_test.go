@@ -7,11 +7,12 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	systemcredential "vogo/internal/service/system/credential"
 	phonevalidation "vogo/internal/validation/phone"
 )
 
 func TestValidatePasswordPolicy(t *testing.T) {
-	policy := passwordPolicy{
+	policy := systemcredential.PasswordPolicy{
 		MinLength:        10,
 		RequireUppercase: true,
 		RequireLowercase: true,
@@ -26,11 +27,11 @@ func TestValidatePasswordPolicy(t *testing.T) {
 		"NoNumber!!",
 		"NoSpecial1",
 	} {
-		if err := validatePasswordPolicy(password, policy); err == nil {
+		if err := systemcredential.ValidatePasswordPolicy(password, policy); err == nil {
 			t.Fatalf("expected password %q to be rejected", password)
 		}
 	}
-	if err := validatePasswordPolicy("StrongPass1!", policy); err != nil {
+	if err := systemcredential.ValidatePasswordPolicy("StrongPass1!", policy); err != nil {
 		t.Fatalf("expected strong password to pass: %v", err)
 	}
 }

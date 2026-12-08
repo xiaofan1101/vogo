@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -225,7 +226,7 @@ func TestIdentityOAuthTicketIsBrowserTenantBoundAndOneUsePostgres(t *testing.T) 
 		browser, _ := identityNonce()
 		other, _ := identityNonce()
 		id := utility.GenID()
-		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: identityHash(state), BrowserHash: identityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		if _, err := consumeIdentityTicketTx(ctx, tx, state, other); err == nil {
@@ -244,7 +245,7 @@ func TestIdentityOAuthTicketIsBrowserTenantBoundAndOneUsePostgres(t *testing.T) 
 		if _, err := consumeIdentityTicketTx(ctx, tx, state, browser); err == nil {
 			return fmt.Errorf("OAuth ticket replay accepted")
 		}
-		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: identityHash(state), BrowserHash: identityHash(browser), ExpiresAt: gtime.New(time.Now().Add(-time.Minute))}).Insert()); err != nil {
+		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: id, TenantId: bizctx.TenantID(ctx), SourceId: 42, SourceVersion: 7, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(-time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		if _, err := consumeIdentityTicketTx(ctx, tx, state, browser); err == nil {

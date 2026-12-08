@@ -25,7 +25,7 @@ const (
 	fieldPermissionEditable = "editable"
 )
 
-var fieldPermissionCatalog = func() []model.FieldPermissionResource {
+var FieldPermissionResources = func() []model.FieldPermissionResource {
 	result := []model.FieldPermissionResource{}
 	for _, resource := range fieldpolicy.Catalog.Resources {
 		item := model.FieldPermissionResource{Code: resource.Code, Name: resource.Name, NameEn: resource.NameEn, Module: resource.Module, Permissions: resource.Permissions, Fields: []model.FieldPermissionField{}}
@@ -38,8 +38,8 @@ var fieldPermissionCatalog = func() []model.FieldPermissionResource {
 }()
 
 func FieldPermissionCatalog() *model.FieldPermissionCatalogOutput {
-	resources := make([]model.FieldPermissionResource, len(fieldPermissionCatalog))
-	for index, resource := range fieldPermissionCatalog {
+	resources := make([]model.FieldPermissionResource, len(FieldPermissionResources))
+	for index, resource := range FieldPermissionResources {
 		resources[index] = resource
 		resources[index].Fields = append([]model.FieldPermissionField(nil), resource.Fields...)
 	}
@@ -70,7 +70,7 @@ func mergeFieldPermissionSets(roleValues [][]string) fieldPermissionSet {
 	for i, values := range roleValues {
 		sets[i] = newFieldPermissionSet(values)
 	}
-	for _, resource := range fieldPermissionCatalog {
+	for _, resource := range FieldPermissionResources {
 		for _, field := range resource.Fields {
 			mode := fieldPermissionEditable
 			for _, values := range sets {

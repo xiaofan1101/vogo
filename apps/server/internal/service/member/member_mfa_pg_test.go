@@ -17,7 +17,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/accountmfa"
-	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -125,7 +125,7 @@ func TestMemberMfaGuardsOtherLoginMethodsAndCanBeResetPostgres(t *testing.T) {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: consts.DefaultTenantId, Username: username}).Scan(&member); err != nil {
 			return err
 		}
-		_, sealed, err := systemservice.NewMfaSecret(ctx, systemservice.MemberMfaTenant(consts.DefaultTenantId), member.Id)
+		_, sealed, err := systemcredential.NewMfaSecret(ctx, systemcredential.MemberMfaTenant(consts.DefaultTenantId), member.Id)
 		if err != nil {
 			return err
 		}

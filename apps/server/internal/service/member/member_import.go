@@ -10,7 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/inputerror"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/tenantslots"
 )
@@ -40,7 +40,7 @@ func acquireMemberImportSlot(tenantId string) (func(), error) {
 
 // existingImportMemberUsernames 返回导入文件里在租户内已存在的会员账号（按规范化后的账号，不区分大小写）。
 // 这些行直接记失败，不再逐行导入、不做密码哈希。
-func existingImportMemberUsernames(ctx context.Context, tenantId string, records []systemservice.CSVImportRow) (map[string]struct{}, error) {
+func existingImportMemberUsernames(ctx context.Context, tenantId string, records []systemcsvio.CSVImportRow) (map[string]struct{}, error) {
 	usernames := make([]string, 0, len(records))
 	for _, row := range records {
 		if username := normalizeMemberIdentity(row.Values["username"]); username != "" {

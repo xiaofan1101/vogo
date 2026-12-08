@@ -109,7 +109,7 @@ func TestMonitorClosesTenantTransactionBeforeSystemAndRedisIO(t *testing.T) {
 
 func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
 	wrapper := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "field_permission_export.go"), "PrepareFieldCSVDownload")
-	if !strings.Contains(wrapper, "prepareCSVDownload") || !strings.Contains(wrapper, "CheckExportFieldRefs") {
+	if !strings.Contains(wrapper, "PrepareCSVDownload") || !strings.Contains(wrapper, "CheckExportFieldRefs") {
 		t.Fatal("field export must preserve private staging and current authorization")
 	}
 	for _, file := range []string{"user.go", "../member/member.go"} {

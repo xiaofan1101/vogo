@@ -7,6 +7,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/security/accountmfa"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/utility"
 )
 
@@ -18,20 +19,20 @@ func TestOnlyFailedVerificationsCountTowardTheLimitPostgres(t *testing.T) {
 	account := newMfaTestAccount(t, password)
 	ctx := bizctx.WithValues(account.session, bizctx.Values{ClientIP: fmt.Sprintf("203.0.113.%d", utility.GenID()%250)})
 
-	for attempt := 0; attempt < currentPasswordAccountLimit+3; attempt++ {
-		if err := VerifyCurrentAdmin(ctx, password, ""); err != nil {
+	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit+3; attempt++ {
+		if err := systemcredential.VerifyCurrentAdmin(ctx, password, ""); err != nil {
 			t.Fatalf("successful verification %d must not be throttled, got %v", attempt, err)
 		}
 	}
 	if err := Auth().UnlockScreen(ctx, password); err != nil {
 		t.Fatalf("a successful unlock must not be throttled either, got %v", err)
 	}
-	for attempt := 0; attempt < currentPasswordAccountLimit; attempt++ {
-		if err := VerifyCurrentAdmin(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), ""); err == nil || !strings.Contains(err.Error(), "当前密码不正确") {
+	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
+		if err := systemcredential.VerifyCurrentAdmin(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), ""); err == nil || !strings.Contains(err.Error(), "当前密码不正确") {
 			t.Fatalf("wrong guess %d must fail as a wrong password, got %v", attempt, err)
 		}
 	}
-	if err := VerifyCurrentAdmin(ctx, password, ""); err == nil || !strings.Contains(err.Error(), "验证尝试过于频繁") {
+	if err := systemcredential.VerifyCurrentAdmin(ctx, password, ""); err == nil || !strings.Contains(err.Error(), "验证尝试过于频繁") {
 		t.Fatalf("after the limit of wrong guesses even the right password must be throttled as too many verifications, got %v", err)
 	}
 }
@@ -46,7 +47,7 @@ func TestOnlyWrongCodesCountTowardTheAccountMfaLimitPostgres(t *testing.T) {
 		t.Fatalf("regenerating recovery codes with a fresh code must work, got %v", err)
 	}
 
-	for attempt := 0; attempt < currentPasswordAccountLimit; attempt++ {
+	for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
 		if _, err := AccountMfa().RegenerateRecoveryCodes(account.session, accountmfa.CodeAt(secret, step-5)); err == nil || !strings.Contains(err.Error(), "动态码不正确") {
 			t.Fatalf("wrong code %d must fail as a wrong code (successful codes must not use up the limit), got %v", attempt, err)
 		}

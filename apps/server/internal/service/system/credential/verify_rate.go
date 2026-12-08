@@ -1,4 +1,4 @@
-package system
+package credential
 
 import (
 	"context"
@@ -19,7 +19,7 @@ type verifyAttempt struct {
 // startVerifyAttempt 为一次核验计数；同一账号 5 分钟内输错满 currentPasswordAccountLimit 次（或同一 IP 每分钟超过
 // currentPasswordIPLimit 次）后拒绝，提示「验证尝试过于频繁」。
 func startVerifyAttempt(ctx context.Context, tenant, kind string, userId int64) (*verifyAttempt, error) {
-	entries := rateEntries(ctx, tenant, kind, strconv.FormatInt(userId, 10), currentPasswordIPLimit, currentPasswordAccountLimit)
+	entries := rateEntries(ctx, tenant, kind, strconv.FormatInt(userId, 10), currentPasswordIPLimit, CurrentPasswordAccountLimit)
 	if err := countAttempt(ctx, entries, "auth.verify_too_frequent"); err != nil {
 		return nil, err
 	}
@@ -28,17 +28,17 @@ func startVerifyAttempt(ctx context.Context, tenant, kind string, userId int64) 
 
 // currentPasswordRate 核对当前登录密码的各处（修改密码、锁屏解锁、关闭两步验证、敏感操作前的再次核验）共用一份计数，
 // 持有会话的人不能借此爆破原密码。只有登录后才能触发，按账号计数不会被匿名请求利用，换 IP 也绕不过去。
-func currentPasswordRate(ctx context.Context, tenant string, userId int64) (*verifyAttempt, error) {
+func CurrentPasswordRate(ctx context.Context, tenant string, userId int64) (*verifyAttempt, error) {
 	return startVerifyAttempt(ctx, tenant, "current-password", userId)
 }
 
 // fail 记下这次输错了密码或动态码，计数保留。
-func (a *verifyAttempt) fail() {
+func (a *verifyAttempt) Fail() {
 	a.failed = true
 }
 
 // settle 在核验结束时调用：没有输错就把这次计数退还；计数已经过期的不处理，不会减成负数。
-func (a *verifyAttempt) settle() {
+func (a *verifyAttempt) Settle() {
 	if a.failed {
 		return
 	}

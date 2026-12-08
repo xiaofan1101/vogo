@@ -14,6 +14,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 )
 
@@ -25,7 +26,7 @@ func TestAdminIPAllowlistGuardsLoginAndSavingPostgres(t *testing.T) {
 		at := func(ip string) context.Context {
 			return bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor, ClientIP: ip})
 		}
-		hash, err := HashPassword(password)
+		hash, err := systemcredential.HashPassword(password)
 		if err != nil {
 			return err
 		}

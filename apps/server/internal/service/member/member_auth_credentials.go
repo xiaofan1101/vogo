@@ -17,6 +17,7 @@ import (
 	"vogo/internal/security/memberoauth"
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/utility"
 )
 
@@ -218,11 +219,11 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
 		return memberSessionExpiredError()
 	}
-	if err := systemservice.ValidatePassword(ctx, in.NewPassword); err != nil {
+	if err := systemcredential.ValidatePassword(ctx, in.NewPassword); err != nil {
 		return err
 	}
 	// 账号状态和一次性授权核对通过后才哈希新密码；名额在开事务之前领取。
-	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	release, err := systemcredential.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
@@ -238,7 +239,7 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 		if _, err = memberConsumeOperationTx(ctx, tx, a, in.Grant, "set_password"); err != nil {
 			return err
 		}
-		hash, err := systemservice.HashPassword(in.NewPassword)
+		hash, err := systemcredential.HashPassword(in.NewPassword)
 		if err != nil {
 			return err
 		}

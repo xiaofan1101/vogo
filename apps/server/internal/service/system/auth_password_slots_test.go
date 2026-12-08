@@ -13,6 +13,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -20,16 +21,16 @@ import (
 
 // 同时进行的密码校验有上限：名额用完时等待一小段时间后拒绝，释放后可以继续使用。
 func TestPasswordVerifySlotsRejectWhenAllAreBusy(t *testing.T) {
-	slots := newPasswordVerifySlots(1, 20*time.Millisecond)
-	release, err := slots.acquire(context.Background())
+	slots := systemcredential.NewPasswordVerifySlots(1, 20*time.Millisecond)
+	release, err := slots.Acquire(context.Background())
 	if err != nil {
 		t.Fatalf("the first verification must get a slot, got %v", err)
 	}
-	if _, err := slots.acquire(context.Background()); err == nil || !strings.Contains(err.Error(), "请求较多") {
+	if _, err := slots.Acquire(context.Background()); err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a verification beyond the limit must be rejected after waiting, got %v", err)
 	}
 	release()
-	again, err := slots.acquire(context.Background())
+	again, err := slots.Acquire(context.Background())
 	if err != nil {
 		t.Fatalf("a released slot must be reusable, got %v", err)
 	}
@@ -38,21 +39,21 @@ func TestPasswordVerifySlotsRejectWhenAllAreBusy(t *testing.T) {
 
 // 管理密码名额按租户计数：一个租户占满自己的名额后，其他租户仍能领取；释放后本租户可以继续使用。
 func TestManagedPasswordSlotsKeepCapacityForOtherTenants(t *testing.T) {
-	slots := newTenantPasswordSlots(2, 1, 20*time.Millisecond)
-	releaseA, err := slots.acquire(context.Background(), "tenant_a")
+	slots := systemcredential.NewTenantPasswordSlots(2, 1, 20*time.Millisecond)
+	releaseA, err := slots.Acquire(context.Background(), "tenant_a")
 	if err != nil {
 		t.Fatalf("the first tenant must get a slot, got %v", err)
 	}
-	if _, err := slots.acquire(context.Background(), "tenant_a"); err == nil || !strings.Contains(err.Error(), "请求较多") {
+	if _, err := slots.Acquire(context.Background(), "tenant_a"); err == nil || !strings.Contains(err.Error(), "请求较多") {
 		t.Fatalf("a tenant beyond its own limit must be rejected after waiting, got %v", err)
 	}
-	releaseB, err := slots.acquire(context.Background(), "tenant_b")
+	releaseB, err := slots.Acquire(context.Background(), "tenant_b")
 	if err != nil {
 		t.Fatalf("another tenant must still get a slot, got %v", err)
 	}
 	releaseB()
 	releaseA()
-	again, err := slots.acquire(context.Background(), "tenant_a")
+	again, err := slots.Acquire(context.Background(), "tenant_a")
 	if err != nil {
 		t.Fatalf("a released slot must be reusable, got %v", err)
 	}
@@ -61,8 +62,8 @@ func TestManagedPasswordSlotsKeepCapacityForOtherTenants(t *testing.T) {
 
 // 生产容量下单个租户永远占不满全站名额。
 func TestManagedPasswordCapacityLeavesRoomForOtherTenants(t *testing.T) {
-	if managedPasswordPerTenant < 1 || managedPasswordPerTenant >= managedPasswordTotal {
-		t.Fatalf("per-tenant managed password slots must be at least one and below the total, got %d of %d", managedPasswordPerTenant, managedPasswordTotal)
+	if systemcredential.ManagedPasswordPerTenant < 1 || systemcredential.ManagedPasswordPerTenant >= systemcredential.ManagedPasswordTotal {
+		t.Fatalf("per-tenant managed password slots must be at least one and below the total, got %d of %d", systemcredential.ManagedPasswordPerTenant, systemcredential.ManagedPasswordTotal)
 	}
 }
 
@@ -83,15 +84,15 @@ func TestLocalLoginAndPasswordChangeWaitForAPasswordSlotPostgres(t *testing.T) {
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL and Redis integration services")
 	}
-	busy := newPasswordVerifySlots(1, 10*time.Millisecond)
-	release, err := busy.acquire(context.Background())
+	busy := systemcredential.NewPasswordVerifySlots(1, 10*time.Millisecond)
+	release, err := busy.Acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
-	previous := loginPasswordSlots
-	loginPasswordSlots = busy
-	t.Cleanup(func() { loginPasswordSlots = previous })
+	previous := systemcredential.LoginPasswordSlots
+	systemcredential.LoginPasswordSlots = busy
+	t.Cleanup(func() { systemcredential.LoginPasswordSlots = previous })
 
 	username := fmt.Sprintf("slot_login_%d", utility.GenID())
 	_, err = Auth().Login(bizfixture.LoginContextFromIP(consts.DefaultTenantId), model.LoginInput{TenantID: consts.DefaultTenantId, Username: username, Password: "Slot-Check-9274!"})

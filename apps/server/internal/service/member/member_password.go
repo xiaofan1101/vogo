@@ -9,7 +9,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 )
 
 // setMemberPasswordTx 写入会员的新密码，并把旧密码放进历史（只保留历史密码检查需要的个数，与后台账号共用一项配置）。
@@ -23,15 +23,15 @@ func setMemberPasswordTx(ctx context.Context, tx gdb.TX, tenantId string, where 
 	if err := dao.TenantMember.Ctx(ctx).TX(tx).Fields("password, password_history").Where(where).LockUpdate().Scan(&current); err != nil {
 		return err
 	}
-	count := systemservice.PasswordHistoryCountTx(ctx, tx, tenantId)
-	history := systemservice.PasswordHistoryHashes(current.PasswordHistory)
+	count := systemcredential.PasswordHistoryCountTx(ctx, tx, tenantId)
+	history := systemcredential.PasswordHistoryHashes(current.PasswordHistory)
 	if checkReuse {
-		if err := systemservice.CheckPasswordNotReused(newPassword, current.Password, history, count); err != nil {
+		if err := systemcredential.CheckPasswordNotReused(newPassword, current.Password, history, count); err != nil {
 			return err
 		}
 	}
 	data := extra
 	data.Password = hash
-	data.PasswordHistory = gjson.New(systemservice.NextPasswordHistory(current.Password, history, count))
+	data.PasswordHistory = gjson.New(systemcredential.NextPasswordHistory(current.Password, history, count))
 	return dbmodel.RequireOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(where).Data(data).Update())
 }

@@ -24,6 +24,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/safelog"
+	systemcredential "vogo/internal/service/system/credential"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/utility"
@@ -111,7 +112,7 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 		if current.Status != 1 || current.Version != source.Version {
 			return directory.ErrCredentials
 		}
-		return dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: identityHash(state), BrowserHash: identityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
+		return dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
 	})
 	return location, browser, err
 }
@@ -169,7 +170,7 @@ func consumeIdentityTicketTx(ctx context.Context, tx gdb.TX, state, browser stri
 	if len(state) != 64 || len(browser) != 64 {
 		return ticket, directory.ErrCredentials
 	}
-	if err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: identityHash(state), BrowserHash: identityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,tenant_id,source_id,source_version,payload").LockUpdate().Scan(&ticket); err != nil {
+	if err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,tenant_id,source_id,source_version,payload").LockUpdate().Scan(&ticket); err != nil {
 		return ticket, err
 	}
 	if ticket.Id == 0 {
@@ -265,7 +266,7 @@ func identityPasswordLoginGate(ctx context.Context, sourceId int64, username str
 // 失败锁定按条目的登录名统计（凭据错误也记在这个名字上，见 identityFailureRecordName）。
 func identityEntryLoginGate(ctx context.Context, sourceId int64, typed string, entry directory.User) error {
 	if entry.ID != "" {
-		if err := loginRate(ctx, bizctx.TenantID(ctx), "identity-entry", accountAtClientIP(ctx, strconv.FormatInt(sourceId, 10)+"#"+entry.ID), 0, identityLoginAccountLimit); err != nil {
+		if err := systemcredential.LoginRate(ctx, bizctx.TenantID(ctx), "identity-entry", systemcredential.AccountAtClientIP(ctx, strconv.FormatInt(sourceId, 10)+"#"+entry.ID), 0, identityLoginAccountLimit); err != nil {
 			return err
 		}
 	}
@@ -598,11 +599,11 @@ const (
 )
 
 func identityLoginRate(ctx context.Context, source int64, username string) error {
-	return loginRate(ctx, bizctx.TenantID(ctx), "identity", accountAtClientIP(ctx, strconv.FormatInt(source, 10)+":"+username), identityLoginIPLimit, identityLoginAccountLimit)
+	return systemcredential.LoginRate(ctx, bizctx.TenantID(ctx), "identity", systemcredential.AccountAtClientIP(ctx, strconv.FormatInt(source, 10)+":"+username), identityLoginIPLimit, identityLoginAccountLimit)
 }
 
 // identityRedirectRate 发起企业登录、接收 SAML 断言时还不知道是谁，只按 IP 限流，同一 IP 在各身份源共用一份额度，
 // 换身份源拿不到新的额度。不另设按身份源的计数：按身份源共用一个计数会让任何人用少量请求封住整个租户的企业登录。
 func identityRedirectRate(ctx context.Context) error {
-	return loginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
+	return systemcredential.LoginRate(ctx, bizctx.TenantID(ctx), "identity-redirect", "", identityLoginIPLimit, 0)
 }

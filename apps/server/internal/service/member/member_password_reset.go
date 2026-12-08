@@ -22,6 +22,7 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/service/passwordreset"
 	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 )
@@ -245,7 +246,7 @@ func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswo
 	}
 	// 按会员所属租户的密码规则校验；规则不满足时不核对验证码，也不计输错次数。
 	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant})
-	if err := systemservice.ValidatePassword(tenantCtx, in.NewPassword); err != nil {
+	if err := systemcredential.ValidatePassword(tenantCtx, in.NewPassword); err != nil {
 		return err
 	}
 	subject := target.subject()
@@ -257,12 +258,12 @@ func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswo
 	if err := passwordreset.Verify(ctx, subject, account.Id, in.Code); err != nil {
 		return memberPasswordResetError(err)
 	}
-	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	release, err := systemcredential.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	hash, err := systemservice.HashPassword(in.NewPassword)
+	hash, err := systemcredential.HashPassword(in.NewPassword)
 	if err != nil {
 		return err
 	}

@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -70,7 +71,7 @@ func TestLocalPasswordLoginIsRateLimitedPerAccountAndIPPostgres(t *testing.T) {
 		return err
 	}
 	attacker := bizfixture.LoginContextFromIP(consts.DefaultTenantId)
-	for attempt := 1; attempt <= localLoginAccountLimit; attempt++ {
+	for attempt := 1; attempt <= systemcredential.LocalLoginAccountLimit; attempt++ {
 		// 达到失败锁定阈值后返回“登录失败次数过多”，同样计入限流。
 		if err := login(attacker); err == nil || strings.Contains(err.Error(), "过于频繁") {
 			t.Fatalf("attempt %d must be rejected without throttling, got %v", attempt, err)

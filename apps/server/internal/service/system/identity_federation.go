@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
 	"vogo/internal/security/envelope"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -85,7 +86,7 @@ func (s *sIdentitySource) SAMLACS(ctx context.Context, state, response string) (
 	var source entity.AdminIdentitySource
 	var cfg directory.Config
 	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		if err := identityOptional(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: identityHash(state)}).WhereGT("expires_at", gtime.Now()).Where("payload = '{}'::jsonb").Fields("id,tenant_id,source_id,source_version").Scan(&ticket)); err != nil {
+		if err := identityOptional(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: systemcredential.IdentityHash(state)}).WhereGT("expires_at", gtime.Now()).Where("payload = '{}'::jsonb").Fields("id,tenant_id,source_id,source_version").Scan(&ticket)); err != nil {
 			return err
 		}
 		if ticket.Id == 0 {

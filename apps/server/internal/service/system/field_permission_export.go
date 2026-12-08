@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/fieldpolicy"
+	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
 )
 
@@ -58,7 +59,7 @@ func CheckExportFieldRefs(ctx context.Context, refs []string) error {
 	}
 	return nil
 }
-func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*CsvDownloadWriter) error) (*CSVDownload, int64, error) {
+func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*systemcsvio.CsvDownloadWriter) error) (*systemcsvio.CSVDownload, int64, error) {
 	policy, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -66,8 +67,8 @@ func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*C
 	refs := []string{}
 	indices := []int{}
 	header := true
-	file, size, err := prepareCSVDownload(ctx, func(writer *CsvDownloadWriter) error {
-		writer.selectRow = func(row []string) ([]string, error) {
+	file, size, err := systemcsvio.PrepareCSVDownload(ctx, func(writer *systemcsvio.CsvDownloadWriter) error {
+		writer.SelectRow = func(row []string) ([]string, error) {
 			if header {
 				for index, column := range row {
 					ref := FieldColumnRef(resource, column)
@@ -87,7 +88,7 @@ func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*C
 			}
 			return selected, nil
 		}
-		writer.validateFields = func() error { return CheckExportFieldRefs(ctx, refs) }
+		writer.ValidateFields = func() error { return CheckExportFieldRefs(ctx, refs) }
 		if err := build(writer); err != nil {
 			return err
 		}

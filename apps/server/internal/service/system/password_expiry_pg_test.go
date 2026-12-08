@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -25,7 +26,7 @@ func TestAdminPasswordExpiresAfterTheConfiguredDaysPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
 		const password = "Expiry-Pass-8812!"
-		hash, err := HashPassword(password)
+		hash, err := systemcredential.HashPassword(password)
 		if err != nil {
 			return err
 		}

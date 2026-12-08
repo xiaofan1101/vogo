@@ -1,4 +1,4 @@
-package system
+package credential
 
 import (
 	"context"
@@ -27,13 +27,13 @@ func VerifyPassword(hash, password string) error {
 }
 
 func ValidatePassword(ctx context.Context, password string) error {
-	return validatePasswordPolicy(password, passwordPolicyFromContext(ctx))
+	return ValidatePasswordPolicy(password, passwordPolicyFromContext(ctx))
 }
 
 // maxPasswordBytes bcrypt 只接受 72 字节以内的密码。
 const maxPasswordBytes = 72
 
-type passwordPolicy struct {
+type PasswordPolicy struct {
 	MinLength        int
 	RequireUppercase bool
 	RequireLowercase bool
@@ -45,8 +45,8 @@ func passwordPolicyError(key string, params ...i18n.Params) error {
 	return inputerror.Invalid(key, params...)
 }
 
-func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
-	return passwordPolicy{
+func passwordPolicyFromContext(ctx context.Context) PasswordPolicy {
+	return PasswordPolicy{
 		MinLength:        systemconfig.Config().RuntimeInt(ctx, "security.password.minLength", 8),
 		RequireUppercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireUppercase", false),
 		RequireLowercase: systemconfig.Config().RuntimeBool(ctx, "security.password.requireLowercase", false),
@@ -55,7 +55,7 @@ func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
 	}
 }
 
-func validatePasswordPolicy(password string, policy passwordPolicy) error {
+func ValidatePasswordPolicy(password string, policy PasswordPolicy) error {
 	if policy.MinLength < 8 {
 		policy.MinLength = 8
 	}

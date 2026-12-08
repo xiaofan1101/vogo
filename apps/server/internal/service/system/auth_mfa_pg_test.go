@@ -24,6 +24,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/accountmfa"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -82,12 +83,12 @@ func (a mfaTestAccount) login(t *testing.T, client context.Context) *model.Login
 	return out
 }
 
-func (a mfaTestAccount) state(t *testing.T) accountMfaState {
+func (a mfaTestAccount) state(t *testing.T) systemcredential.AccountMfaState {
 	t.Helper()
-	var state accountMfaState
+	var state systemcredential.AccountMfaState
 	if err := tenancy.Service().WithTenantContext(context.Background(), a.tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		state, err = loadAccountMfaStateTx(ctx, tx, a.tenantID, a.userID)
+		state, err = systemcredential.LoadAccountMfaStateTx(ctx, tx, a.tenantID, a.userID)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -163,7 +164,7 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	if _, err := AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step-5)); err == nil {
 		t.Fatal("a code outside the time window must not enable MFA")
 	}
-	if account.state(t).enabled() {
+	if account.state(t).Enabled() {
 		t.Fatal("a rejected code must leave MFA off")
 	}
 	codes, err := AccountMfa().Enable(account.session, accountmfa.CodeAt(secret, step))
@@ -173,7 +174,7 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	if len(codes) != accountmfa.RecoveryCodeCount {
 		t.Fatalf("want %d recovery codes, got %d", accountmfa.RecoveryCodeCount, len(codes))
 	}
-	stored := account.state(t).recoveryHashes()
+	stored := account.state(t).RecoveryHashes()
 	for _, code := range codes {
 		if !recoveryCodePattern.MatchString(code) {
 			t.Fatalf("recovery code %q must be xxxx-xxxx without confusable characters", code)
@@ -208,7 +209,7 @@ func TestAccountMfaEnableRequiresConfirmedCodePostgres(t *testing.T) {
 	if err := AccountMfa().Disable(account.session, model.AccountMfaDisableInput{Password: account.password, Code: renewed[0]}); err != nil {
 		t.Fatalf("password plus a recovery code must disable MFA, got %v", err)
 	}
-	if cleared := account.state(t); cleared.MfaSecret != "" || cleared.MfaEnabledAt != nil || cleared.MfaLastUsedStep != 0 || len(cleared.recoveryHashes()) != 0 {
+	if cleared := account.state(t); cleared.MfaSecret != "" || cleared.MfaEnabledAt != nil || cleared.MfaLastUsedStep != 0 || len(cleared.RecoveryHashes()) != 0 {
 		t.Fatal("disabling MFA must clear the secret, recovery codes and replay step")
 	}
 }
@@ -268,7 +269,7 @@ func TestAdminLoginWithMfaTwoStepsPostgres(t *testing.T) {
 	if loginLogCount(t, account.tenantID, account.username, loginMfaRecoveryKey) != 1 {
 		t.Fatal("signing in with a recovery code must be audited")
 	}
-	if remaining := len(account.state(t).recoveryHashes()); remaining != len(codes)-1 {
+	if remaining := len(account.state(t).RecoveryHashes()); remaining != len(codes)-1 {
 		t.Fatalf("a used recovery code must be removed, %d left", remaining)
 	}
 
@@ -330,17 +331,17 @@ func TestAdminLoginMfaTicketExpiresAndLimitsAttemptsPostgres(t *testing.T) {
 
 // seedAccountMfaTx 直接写入一份已开启的二次验证（与绑定流程相同的加密和哈希），用于回滚事务里的测试。
 func seedAccountMfaTx(ctx context.Context, tx gdb.TX, tenantID string, userID int64) error {
-	_, sealed, err := NewMfaSecret(ctx, tenantID, userID)
+	_, sealed, err := systemcredential.NewMfaSecret(ctx, tenantID, userID)
 	if err != nil {
 		return err
 	}
-	_, hashes, err := hashRecoveryCodes(ctx, accountMfaState{Id: userID, TenantId: tenantID})
+	_, hashes, err := systemcredential.HashRecoveryCodes(ctx, systemcredential.AccountMfaState{Id: userID, TenantId: tenantID})
 	if err != nil {
 		return err
 	}
 	columns := dao.AdminUser.Columns()
 	_, err = dao.AdminUser.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminUser{TenantId: tenantID, Id: userID}).Data(g.Map{
-		columns.MfaSecret: sealed, columns.MfaEnabledAt: gtime.Now(), columns.MfaLastUsedStep: 7, columns.MfaRecoveryCodes: recoveryCodesJSON(hashes),
+		columns.MfaSecret: sealed, columns.MfaEnabledAt: gtime.Now(), columns.MfaLastUsedStep: 7, columns.MfaRecoveryCodes: systemcredential.RecoveryCodesJSON(hashes),
 	}).Update()
 	return err
 }

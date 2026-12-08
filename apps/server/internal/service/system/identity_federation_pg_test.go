@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/directory"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -83,7 +84,7 @@ func TestIdentitySAMLStagedResultRequiresSameBrowserAndIsOneUsePostgres(t *testi
 			return err
 		}
 		ticket := entity.AdminIdentityTicket{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, SourceVersion: 1}
-		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: tenant, SourceId: source.Id, SourceVersion: 1, StateHash: identityHash(state), BrowserHash: identityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
+		if err := dbmodel.RequireOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: ticket.Id, TenantId: tenant, SourceId: source.Id, SourceVersion: 1, StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser), ExpiresAt: gtime.New(time.Now().Add(time.Minute))}).Insert()); err != nil {
 			return err
 		}
 		user := directory.User{ID: "subject-private", Username: "sam-user", Active: true}

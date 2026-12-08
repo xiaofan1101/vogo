@@ -22,6 +22,7 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -364,4 +365,4 @@ func generateLocalKey(ctx context.Context, product bool) (GeneratedLocalKey, err
 }
 
 // VerifyOperator 核对当前账号的密码和两步验证码；测试里替换。
-var VerifyOperator = systemservice.VerifyCurrentAdmin
+var VerifyOperator = systemcredential.VerifyCurrentAdmin

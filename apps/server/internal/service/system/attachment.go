@@ -34,6 +34,7 @@ import (
 	"vogo/internal/relations"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
+	systemcsvio "vogo/internal/service/system/csvio"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
@@ -606,14 +607,14 @@ func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadI
 }
 
 // StoreGeneratedCSV 将服务端生成的 CSV 保存到统一附件存储，避免把大文件写进业务表。
-func (s *sAttachment) StoreGeneratedCSV(ctx context.Context, download *CSVDownload, size int64, fileName string) (int64, error) {
+func (s *sAttachment) StoreGeneratedCSV(ctx context.Context, download *systemcsvio.CSVDownload, size int64, fileName string) (int64, error) {
 	if download == nil || size < 0 || strings.TrimSpace(fileName) == "" {
 		return 0, inputerror.New(consts.CodeParamInvalid, "export.file_invalid")
 	}
 	source := attachmentUploadSource{
 		name: fileName, size: size, mimeType: "text/csv; charset=utf-8", generatedByServer: true,
 		open: func() (io.ReadCloser, error) {
-			return os.Open(download.path)
+			return os.Open(download.Path)
 		},
 	}
 	return s.storeAttachmentSource(ctx, source)

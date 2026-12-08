@@ -17,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -83,10 +84,10 @@ func TestExpiredManualLockDoesNotResetLoginFailuresPostgres(t *testing.T) {
 }
 
 // busyPasswordSlots 换上一个名额已被占满的池，测试结束后恢复。
-func busyPasswordSlots(t *testing.T, pool **passwordVerifySlots) {
+func busyPasswordSlots(t *testing.T, pool **systemcredential.PasswordVerifySlots) {
 	t.Helper()
-	busy := newPasswordVerifySlots(1, 10*time.Millisecond)
-	release, err := busy.acquire(context.Background())
+	busy := systemcredential.NewPasswordVerifySlots(1, 10*time.Millisecond)
+	release, err := busy.Acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +102,7 @@ func busyPasswordSlots(t *testing.T, pool **passwordVerifySlots) {
 // 管理员为他人设置密码（重置密码、新建账号）用单独的名额池：登录名额占满时照常进行，管理名额占满时不再哈希，
 // 管理操作再多也不会占用登录的名额。
 func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
-	busyPasswordSlots(t, &loginPasswordSlots)
+	busyPasswordSlots(t, &systemcredential.LoginPasswordSlots)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		if err := User().ResetPassword(ctx, []int64{f.User}, "Managed-Slot-9274!"); err != nil {
 			return fmt.Errorf("busy login slots must not block an administrator's password reset, got %v", err)
@@ -125,9 +126,9 @@ func TestManagedPasswordHashingUsesItsOwnSlotsPostgres(t *testing.T) {
 // useManagedPasswordSlots 换上一个容量确定、等待很短的管理密码名额池，测试结束后恢复。
 func useManagedPasswordSlots(t *testing.T, total, perTenant int) {
 	t.Helper()
-	previous := managedPasswordSlots
-	managedPasswordSlots = newTenantPasswordSlots(total, perTenant, 20*time.Millisecond)
-	t.Cleanup(func() { managedPasswordSlots = previous })
+	previous := systemcredential.ManagedPasswordSlots
+	systemcredential.ManagedPasswordSlots = systemcredential.NewTenantPasswordSlots(total, perTenant, 20*time.Millisecond)
+	t.Cleanup(func() { systemcredential.ManagedPasswordSlots = previous })
 }
 
 // occupyManagedPasswordSlots 以指定租户的身份领取管理密码名额，直到被拒绝为止，测试结束后归还。
@@ -135,7 +136,7 @@ func occupyManagedPasswordSlots(t *testing.T, tenant string) {
 	t.Helper()
 	var releases []func()
 	for {
-		release, err := managedPasswordSlots.acquire(context.Background(), tenant)
+		release, err := systemcredential.ManagedPasswordSlots.Acquire(context.Background(), tenant)
 		if err != nil {
 			break
 		}

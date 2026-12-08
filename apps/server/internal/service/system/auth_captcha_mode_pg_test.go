@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -23,7 +24,7 @@ func TestAdminLoginCaptchaModePostgres(t *testing.T) {
 	stubLoginCaptcha(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		const password = "Captcha-Mode-Pass-4!"
-		hash, err := HashPassword(password)
+		hash, err := systemcredential.HashPassword(password)
 		if err != nil {
 			return err
 		}

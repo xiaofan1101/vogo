@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -599,10 +600,10 @@ func AccountGuard(r *ghttp.Request) {
 		}
 		ipAllowed = systemservice.AdminIPAllowedTx(ctx, tx, tenantId, bizctx.ClientIP(ctx))
 		if row.Id != 0 && !isMfaSetupExemptRoute(r.Method, r.URL.Path) {
-			mfaSetupRequired = systemservice.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt)
+			mfaSetupRequired = systemcredential.AccountMfaSetupRequiredTx(ctx, tx, tenantId, row.IdentitySourceId, row.MfaEnabledAt)
 		}
 		if row.Id != 0 && !row.MustChangePassword && !isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
-			passwordExpired = systemservice.AdminPasswordExpiredTx(ctx, tx, tenantId, row.PasswordChangedAt, row.LocalLoginEnabled, row.IdentitySourceId)
+			passwordExpired = systemcredential.AdminPasswordExpiredTx(ctx, tx, tenantId, row.PasswordChangedAt, row.LocalLoginEnabled, row.IdentitySourceId)
 		}
 		return systemservice.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {

@@ -16,6 +16,7 @@ import (
 	"vogo/internal/security/accountmfa"
 	"vogo/internal/security/passwordcheck"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -36,16 +37,16 @@ func (s *sAccountMfa) Status(ctx context.Context) (*model.AccountMfaStatus, erro
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	var out model.AccountMfaStatus
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
 		}
-		out.Available = state.localAccount()
-		out.Enabled = state.enabled()
-		out.Required = out.Available && AdminMfaRequiredTx(ctx, tx, tenantId)
+		out.Available = state.LocalAccount()
+		out.Enabled = state.Enabled()
+		out.Required = out.Available && systemcredential.AdminMfaRequiredTx(ctx, tx, tenantId)
 		if out.Enabled {
 			out.EnabledAt = state.MfaEnabledAt
-			out.RecoveryCodesRemaining = len(state.recoveryHashes())
+			out.RecoveryCodesRemaining = len(state.RecoveryHashes())
 		}
 		return nil
 	})
@@ -61,23 +62,23 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	var out model.AccountMfaSetup
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
 		}
 		if err := ensureAccountMfaManageable(state); err != nil {
 			return err
 		}
-		if state.enabled() {
+		if state.Enabled() {
 			return inputerror.Invalid("auth.mfa_already_enabled_rebind")
 		}
-		secret, sealed, err := NewMfaSecret(ctx, tenantId, userId)
+		secret, sealed, err := systemcredential.NewMfaSecret(ctx, tenantId, userId)
 		if err != nil {
 			return err
 		}
-		data := clearedAccountMfaColumns()
+		data := systemcredential.ClearedAccountMfaColumns()
 		data[dao.AdminUser.Columns().MfaSecret] = sealed
-		if err := updateAccountMfaTx(ctx, tx, state, data); err != nil {
+		if err := systemcredential.UpdateAccountMfaTx(ctx, tx, state, data); err != nil {
 			return err
 		}
 		issuer := strings.TrimSpace(systemconfig.Config().RuntimeStringForTenantTx(ctx, tx, tenantId, systemconfig.BrandSystemNameKey, defaultMfaIssuer))
@@ -102,42 +103,42 @@ func (s *sAccountMfa) Setup(ctx context.Context) (*model.AccountMfaSetup, error)
 // Enable 用一次动态码确认待绑定的密钥并开启二次验证，返回 10 个恢复码（只显示这一次，服务端只存哈希）。
 func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	attempt, err := accountMfaRate(ctx, tenantId, userId)
+	attempt, err := systemcredential.AccountMfaRate(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
-	defer attempt.settle()
+	defer attempt.Settle()
 	var codes []string
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
 		}
 		if err := ensureAccountMfaManageable(state); err != nil {
 			return err
 		}
-		if state.enabled() {
+		if state.Enabled() {
 			return inputerror.Invalid("auth.mfa_already_enabled")
 		}
 		if state.MfaSecret == "" {
 			return inputerror.Invalid("auth.mfa_setup_first")
 		}
-		data, ok, err := matchAccountTotp(ctx, state, strings.TrimSpace(code))
+		data, ok, err := systemcredential.MatchAccountTotp(ctx, state, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
-			attempt.fail()
-			return accountMfaCodeError()
+			attempt.Fail()
+			return systemcredential.AccountMfaCodeError()
 		}
-		plain, hashes, err := hashRecoveryCodes(ctx, state)
+		plain, hashes, err := systemcredential.HashRecoveryCodes(ctx, state)
 		if err != nil {
 			return err
 		}
 		columns := dao.AdminUser.Columns()
 		data[columns.MfaEnabledAt] = gtime.Now()
-		data[columns.MfaRecoveryCodes] = recoveryCodesJSON(hashes)
-		if err := updateAccountMfaTx(ctx, tx, state, data); err != nil {
+		data[columns.MfaRecoveryCodes] = systemcredential.RecoveryCodesJSON(hashes)
+		if err := systemcredential.UpdateAccountMfaTx(ctx, tx, state, data); err != nil {
 			return err
 		}
 		codes = plain
@@ -154,37 +155,37 @@ func (s *sAccountMfa) Enable(ctx context.Context, code string) ([]string, error)
 func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInput) error {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
 	// 与修改密码共用核对当前密码的限流和校验名额；只有密码、动态码或恢复码输错才占次数。
-	attempt, err := currentPasswordRate(ctx, tenantId, userId)
+	attempt, err := systemcredential.CurrentPasswordRate(ctx, tenantId, userId)
 	if err != nil {
 		return err
 	}
-	defer attempt.settle()
-	release, err := loginPasswordSlots.acquire(ctx)
+	defer attempt.Settle()
+	release, err := systemcredential.LoginPasswordSlots.Acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
 		}
-		if !state.enabled() {
+		if !state.Enabled() {
 			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
 		if !passwordcheck.Matches(state.Password, in.Password) {
-			attempt.fail()
+			attempt.Fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.current_password_incorrect")
 		}
-		_, ok, err := verifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
+		_, ok, err := systemcredential.VerifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			attempt.fail()
+			attempt.Fail()
 			return inputerror.Invalid("auth.mfa_code_or_recovery_incorrect")
 		}
-		return updateAccountMfaTx(ctx, tx, state, clearedAccountMfaColumns())
+		return systemcredential.UpdateAccountMfaTx(ctx, tx, state, systemcredential.ClearedAccountMfaColumns())
 	})
 	if err != nil {
 		return err
@@ -196,34 +197,34 @@ func (s *sAccountMfa) Disable(ctx context.Context, in model.AccountMfaDisableInp
 // RegenerateRecoveryCodes 用动态码确认后作废全部旧恢复码，返回新的 10 个（只显示这一次）。
 func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) ([]string, error) {
 	tenantId, userId := bizctx.TenantID(ctx), bizctx.UserID(ctx)
-	attempt, err := accountMfaRate(ctx, tenantId, userId)
+	attempt, err := systemcredential.AccountMfaRate(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
-	defer attempt.settle()
+	defer attempt.Settle()
 	var codes []string
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		state, err := loadAccountMfaStateTx(ctx, tx, tenantId, userId)
+		state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, tenantId, userId)
 		if err != nil {
 			return err
 		}
-		if !state.enabled() {
+		if !state.Enabled() {
 			return inputerror.Invalid("auth.mfa_not_enabled")
 		}
-		data, ok, err := matchAccountTotp(ctx, state, strings.TrimSpace(code))
+		data, ok, err := systemcredential.MatchAccountTotp(ctx, state, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
-			attempt.fail()
-			return accountMfaCodeError()
+			attempt.Fail()
+			return systemcredential.AccountMfaCodeError()
 		}
-		plain, hashes, err := hashRecoveryCodes(ctx, state)
+		plain, hashes, err := systemcredential.HashRecoveryCodes(ctx, state)
 		if err != nil {
 			return err
 		}
-		data[dao.AdminUser.Columns().MfaRecoveryCodes] = recoveryCodesJSON(hashes)
-		if err := updateAccountMfaTx(ctx, tx, state, data); err != nil {
+		data[dao.AdminUser.Columns().MfaRecoveryCodes] = systemcredential.RecoveryCodesJSON(hashes)
+		if err := systemcredential.UpdateAccountMfaTx(ctx, tx, state, data); err != nil {
 			return err
 		}
 		codes = plain
@@ -237,8 +238,8 @@ func (s *sAccountMfa) RegenerateRecoveryCodes(ctx context.Context, code string) 
 }
 
 // ensureAccountMfaManageable 企业身份源账号的登录安全由身份源负责，不能在本系统绑定二次验证。
-func ensureAccountMfaManageable(state accountMfaState) error {
-	if !state.localAccount() {
+func ensureAccountMfaManageable(state systemcredential.AccountMfaState) error {
+	if !state.LocalAccount() {
 		return inputerror.Invalid("auth.mfa_managed_by_identity_source")
 	}
 	return nil

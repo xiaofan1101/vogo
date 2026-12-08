@@ -32,6 +32,7 @@ import (
 	notificationinbox "vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/utility/batchids"
 	"vogo/internal/viewtime"
@@ -988,7 +989,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
 		return memberSessionExpiredError()
 	}
-	if err := systemservice.ValidatePassword(ctx, input.NewPassword); err != nil {
+	if err := systemcredential.ValidatePassword(ctx, input.NewPassword); err != nil {
 		return err
 	}
 	// 计数在领取密码名额和 bcrypt 之前：被拒绝的尝试不再占用名额。
@@ -996,7 +997,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		return err
 	}
 	// 原密码核对通过后才哈希新密码；核对和哈希都在领取会员门户的密码名额之后进行，不占后台登录的名额。
-	release, err := systemservice.AcquireMemberPortalPasswordSlot(ctx)
+	release, err := systemcredential.AcquireMemberPortalPasswordSlot(ctx)
 	if err != nil {
 		return err
 	}
@@ -1009,7 +1010,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		if bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.OldPassword)) != nil {
 			return inputerror.New(consts.CodePasswordWrong, "member.old_password_incorrect")
 		}
-		hash, err := systemservice.HashPassword(input.NewPassword)
+		hash, err := systemcredential.HashPassword(input.NewPassword)
 		if err != nil {
 			return err
 		}

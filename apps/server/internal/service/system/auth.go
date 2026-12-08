@@ -21,6 +21,7 @@ import (
 	"vogo/internal/security/passwordcheck"
 	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/utility"
 )
@@ -68,12 +69,12 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 	tenantId := bizctx.NormalizeTenantID(in.TenantID)
 	// 限流在查库和写登录日志之前：被拒绝的尝试不再消耗数据库和 bcrypt。
 	if in.ExternalIdentityID == 0 {
-		if err := localLoginRate(ctx, tenantId, strings.ToLower(strings.TrimSpace(in.Username))); err != nil {
+		if err := systemcredential.LocalLoginRate(ctx, tenantId, strings.ToLower(strings.TrimSpace(in.Username))); err != nil {
 			g.Log().Warningf(ctx, "后台本地登录被限流 tenant=%s ip=%s", tenantId, bizctx.ClientIP(ctx))
 			return nil, err
 		}
 		// 密码校验在持有账号行锁的事务里执行，开事务之前领取校验名额，限制同时占用的数据库连接和 CPU。
-		release, slotErr := loginPasswordSlots.acquire(ctx)
+		release, slotErr := systemcredential.LoginPasswordSlots.Acquire(ctx)
 		if slotErr != nil {
 			g.Log().Warningf(ctx, "后台本地登录等待密码校验名额超时 tenant=%s ip=%s", tenantId, bizctx.ClientIP(ctx))
 			return nil, slotErr
@@ -220,7 +221,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		return nil, gerror.Wrap(err, "生成 AccessToken 失败")
 	}
 	singleSessionOnly := systemconfig.Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", false)
-	passwordExpired := AdminPasswordExpiredTx(ctx, tx, user.TenantId, user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId)
+	passwordExpired := systemcredential.AdminPasswordExpiredTx(ctx, tx, user.TenantId, user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId)
 	roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
 	if err != nil {
 		return nil, err
@@ -241,7 +242,7 @@ func (s *sAuth) issueAdminLoginTx(ctx context.Context, tx gdb.TX, user adminLogi
 		SingleSessionOnly:  singleSessionOnly,
 		MustChangePassword: user.MustChangePassword || passwordExpired,
 		PasswordExpired:    passwordExpired,
-		MfaSetupRequired:   AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt),
+		MfaSetupRequired:   systemcredential.AccountMfaSetupRequiredTx(ctx, tx, user.TenantId, user.IdentitySourceId, user.MfaEnabledAt),
 		SessionID:          sessionId,
 		SessionVersion:     sessionVersion,
 	}, nil

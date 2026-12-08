@@ -20,6 +20,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	tenantvalidation "vogo/internal/tenancy/validation"
 	"vogo/utility"
@@ -132,15 +133,15 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	}
 	// 临时密码按目标租户的密码规则生成，bcrypt 在租户的管理名额内、事务之外执行。
 	targetCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID})
-	password, err := systemservice.GenerateTemporaryPassword(targetCtx)
+	password, err := systemcredential.GenerateTemporaryPassword(targetCtx)
 	if err != nil {
 		return nil, err
 	}
-	release, err := systemservice.AcquireManagedPasswordSlot(ctx, tenantID)
+	release, err := systemcredential.AcquireManagedPasswordSlot(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
-	hash, err := systemservice.HashPassword(password)
+	hash, err := systemcredential.HashPassword(password)
 	release()
 	if err != nil {
 		return nil, err
@@ -154,7 +155,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 			return err
 		}
 		now := gtime.Now()
-		if err := systemservice.SetAdminPasswordTx(ctx, tx, tenantID, target.Id, "", hash, false,
+		if err := systemcredential.SetAdminPasswordTx(ctx, tx, tenantID, target.Id, "", hash, false,
 			do.AdminUser{MustChangePassword: true, LockedUntil: now, LoginFailureResetAt: now}); err != nil {
 			return err
 		}

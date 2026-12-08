@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
 	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 )
 
 // 会员登录第二步的票据：与后台相同，密码（或短信、第三方授权）通过后 5 分钟内输入动态码，最多试 5 次，用完或成功即作废。
@@ -163,7 +164,7 @@ func (s *sMemberAuth) VerifyMfaLogin(ctx context.Context, in model.MemberMfaVeri
 		if !systemservice.SessionVersionsMatch(version, pending.Version) {
 			return memberAuthError("member_auth.mfa_ticket_invalid")
 		}
-		data, _, ok, err := systemservice.MatchMfaCode(ctx, memberMfaSubject(member), in.Code, true)
+		data, _, ok, err := systemcredential.MatchMfaCode(ctx, memberMfaSubject(member), in.Code, true)
 		if err != nil {
 			return err
 		}

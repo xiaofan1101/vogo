@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -71,7 +72,7 @@ func TestChangePasswordIsRateLimitedPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("192.0.2.%d", utility.GenID()%250)})
 		var err error
-		for attempt := 0; attempt < currentPasswordAccountLimit; attempt++ {
+		for attempt := 0; attempt < systemcredential.CurrentPasswordAccountLimit; attempt++ {
 			if err = User().ChangePassword(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt), "Changed-Pass-9274!"); err == nil || !strings.Contains(err.Error(), "旧密码不正确") {
 				return fmt.Errorf("attempt %d must fail as a wrong old password, got %v", attempt, err)
 			}
@@ -126,12 +127,12 @@ func TestLoginIPQuotaIsSharedAcrossTenantsPostgres(t *testing.T) {
 	}
 	id := utility.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
-	for attempt := 0; attempt < localLoginIPLimit; attempt++ {
-		if err := localLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("ip_quota_%d_%d", id, attempt)); err != nil {
+	for attempt := 0; attempt < systemcredential.LocalLoginIPLimit; attempt++ {
+		if err := systemcredential.LocalLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("ip_quota_%d_%d", id, attempt)); err != nil {
 			t.Fatalf("attempt %d within the IP limit must pass, got %v", attempt, err)
 		}
 	}
-	if err := localLoginRate(ctx, fmt.Sprintf("tenant_%d", id), fmt.Sprintf("ip_quota_%d_other", id)); err == nil || !strings.Contains(err.Error(), "频繁") {
+	if err := systemcredential.LocalLoginRate(ctx, fmt.Sprintf("tenant_%d", id), fmt.Sprintf("ip_quota_%d_other", id)); err == nil || !strings.Contains(err.Error(), "频繁") {
 		t.Fatalf("another tenant from the same IP must share the IP quota, got %v", err)
 	}
 }
@@ -143,18 +144,18 @@ func TestLoginIPQuotaAggregatesIPv6By64Postgres(t *testing.T) {
 	}
 	id := utility.GenID()
 	a, b := id%0xfff0, id/0xfff0%0xfff0
-	for attempt := 0; attempt < localLoginIPLimit; attempt++ {
+	for attempt := 0; attempt < systemcredential.LocalLoginIPLimit; attempt++ {
 		ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x::%x", a, b, attempt+1)})
-		if err := localLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_%d", id, attempt)); err != nil {
+		if err := systemcredential.LocalLoginRate(ctx, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_%d", id, attempt)); err != nil {
 			t.Fatalf("attempt %d within the IP limit must pass, got %v", attempt, err)
 		}
 	}
 	sameNetwork := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x:ffff:ffff:ffff:fffe", a, b)})
-	if err := localLoginRate(sameNetwork, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_final", id)); err == nil || !strings.Contains(err.Error(), "频繁") {
+	if err := systemcredential.LocalLoginRate(sameNetwork, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_final", id)); err == nil || !strings.Contains(err.Error(), "频繁") {
 		t.Fatalf("another address in the same /64 must share the IP quota, got %v", err)
 	}
 	otherNetwork := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("2001:db8:%x:%x::1", a, b+1)})
-	if err := localLoginRate(otherNetwork, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_other", id)); err != nil {
+	if err := systemcredential.LocalLoginRate(otherNetwork, consts.DefaultTenantId, fmt.Sprintf("v6_quota_%d_other", id)); err != nil {
 		t.Fatalf("a different /64 must keep its own quota, got %v", err)
 	}
 }
@@ -162,7 +163,7 @@ func TestLoginIPQuotaAggregatesIPv6By64Postgres(t *testing.T) {
 // 账号计数里的 IP 同样按 /64 聚合，IPv4 保持原样。
 func TestAccountAtClientIPAggregatesIPv6By64(t *testing.T) {
 	at := func(ip string) string {
-		return accountAtClientIP(bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip}), "alice")
+		return systemcredential.AccountAtClientIP(bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: ip}), "alice")
 	}
 	if at("2001:db8:1:2::1") != at("2001:db8:1:2:ffff::9") {
 		t.Fatal("addresses in the same /64 must share the account counter")

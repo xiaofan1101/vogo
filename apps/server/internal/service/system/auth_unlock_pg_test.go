@@ -12,6 +12,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/utility"
 )
@@ -22,7 +23,7 @@ func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
 		const password = "Unlock-Pass-8841!"
-		hash, err := HashPassword(password)
+		hash, err := systemcredential.HashPassword(password)
 		if err != nil {
 			return err
 		}
@@ -50,7 +51,7 @@ func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 			return err
 		}
 		// 只有输错的密码占次数：上面成功解锁和企业账号被拒的那两次不算，前面已经错了 1 次。
-		for attempt := 2; attempt <= currentPasswordAccountLimit; attempt++ {
+		for attempt := 2; attempt <= systemcredential.CurrentPasswordAccountLimit; attempt++ {
 			if err := Auth().UnlockScreen(ctx, fmt.Sprintf("Wrong-Guess-%d!", attempt)); err == nil || !strings.Contains(err.Error(), "登录密码不正确") {
 				return fmt.Errorf("attempt %d must fail as a wrong password, got %v", attempt, err)
 			}

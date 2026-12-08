@@ -23,6 +23,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -108,7 +109,7 @@ func claimLoginMfaTicket(ctx context.Context, ticket string) (loginMfaClaim, err
 // VerifyLoginMfa 是登录第二步：凭第一步的票据和 6 位动态码或一个恢复码签发令牌。
 // 票据最多尝试 LoginMfaMaxAttempts 次、成功即作废；动态码错误写入登录日志并计入账号 + IP 的登录失败锁定。
 func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res *model.LoginOutput, err error) {
-	if err = loginRate(ctx, "", "mfa", "", localLoginIPLimit, 0); err != nil {
+	if err = systemcredential.LoginRate(ctx, "", "mfa", "", systemcredential.LocalLoginIPLimit, 0); err != nil {
 		return nil, err
 	}
 	claim, err := claimLoginMfaTicket(ctx, in.Ticket)
@@ -147,7 +148,7 @@ func (s *sAuth) VerifyLoginMfa(ctx context.Context, in model.LoginMfaInput) (res
 		if err := checkAdminLoginAccountTx(ctx, tx, claim.tenantId, user, 0); err != nil {
 			return err
 		}
-		recovery, ok, err := verifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
+		recovery, ok, err := systemcredential.VerifyAccountMfaCodeTx(ctx, tx, state, in.Code, true)
 		if err != nil {
 			return err
 		}
@@ -201,21 +202,21 @@ func recordLoginMfaFailure(ctx context.Context, claim loginMfaClaim) error {
 }
 
 // loadLoginMfaAccountTx 锁定票据绑定的账号；账号已删除、改名或二次验证已被关闭、重置时票据失效。
-func loadLoginMfaAccountTx(ctx context.Context, tx gdb.TX, claim loginMfaClaim) (adminLoginAccount, accountMfaState, error) {
+func loadLoginMfaAccountTx(ctx context.Context, tx gdb.TX, claim loginMfaClaim) (adminLoginAccount, systemcredential.AccountMfaState, error) {
 	var user adminLoginAccount
 	err := dao.AdminUser.Ctx(ctx).TX(tx).Fields(adminLoginAccountFields).
 		Where(do.AdminUser{TenantId: claim.tenantId, Id: claim.userId}).LockUpdate().Scan(&user)
 	if err != nil && !dbmodel.IsNoRows(err) {
-		return user, accountMfaState{}, err
+		return user, systemcredential.AccountMfaState{}, err
 	}
 	if user.Id == 0 || user.Username != claim.username || user.MfaEnabledAt == nil {
-		return user, accountMfaState{}, loginMfaTicketInvalidError()
+		return user, systemcredential.AccountMfaState{}, loginMfaTicketInvalidError()
 	}
-	state, err := loadAccountMfaStateTx(ctx, tx, claim.tenantId, claim.userId)
+	state, err := systemcredential.LoadAccountMfaStateTx(ctx, tx, claim.tenantId, claim.userId)
 	if err != nil {
 		return user, state, err
 	}
-	if !state.enabled() {
+	if !state.Enabled() {
 		return user, state, loginMfaTicketInvalidError()
 	}
 	return user, state, nil

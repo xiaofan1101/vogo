@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -79,8 +80,8 @@ func TestAdminLoginLockLifecyclePostgres(t *testing.T) {
 	})
 
 	maxAttempts := systemconfig.Config().RuntimeIntForTenant(ctx, tenantID, "security.login.maxFailedAttempts", 5)
-	if maxAttempts < 2 || maxAttempts+3 > localLoginAccountLimit {
-		t.Fatalf("integration test requires 2 <= security.login.maxFailedAttempts <= %d, got %d", localLoginAccountLimit-3, maxAttempts)
+	if maxAttempts < 2 || maxAttempts+3 > systemcredential.LocalLoginAccountLimit {
+		t.Fatalf("integration test requires 2 <= security.login.maxFailedAttempts <= %d, got %d", systemcredential.LocalLoginAccountLimit-3, maxAttempts)
 	}
 	attacker := bizfixture.LoginContextFromIP(tenantID)
 	owner := bizfixture.LoginContextFromIP(tenantID)

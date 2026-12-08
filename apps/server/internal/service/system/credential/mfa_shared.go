@@ -1,4 +1,4 @@
-package system
+package credential
 
 import (
 	"context"
@@ -94,7 +94,7 @@ func MatchMfaCode(ctx context.Context, subject MfaSubject, code string, allowRec
 		return nil, false, false, err
 	}
 	remaining := slices.Delete(slices.Clone(hashes), index, index+1)
-	return g.Map{dao.AdminUser.Columns().MfaRecoveryCodes: recoveryCodesJSON(remaining)}, true, true, nil
+	return g.Map{dao.AdminUser.Columns().MfaRecoveryCodes: RecoveryCodesJSON(remaining)}, true, true, nil
 }
 
 // NewMfaSecret 生成新的 TOTP 密钥，返回明文（只用于生成扫码链接）和要保存的信封。
@@ -117,7 +117,7 @@ func NewMfaRecoveryCodes(ctx context.Context, aadTenant string, id int64) ([]str
 	if err != nil {
 		return nil, "", err
 	}
-	return codes, recoveryCodesJSON(hashes), nil
+	return codes, RecoveryCodesJSON(hashes), nil
 }
 
 // newMfaRecoveryCodes 生成一组新的恢复码，返回明文和每个码的哈希。
@@ -139,5 +139,5 @@ func newMfaRecoveryCodes(ctx context.Context, aadTenant string, id int64) ([]str
 
 // ClearedMfaColumns 是关闭或重置二次验证时写入的值：清空密钥、开启时间、恢复码和防重放记录。
 func ClearedMfaColumns() g.Map {
-	return clearedAccountMfaColumns()
+	return ClearedAccountMfaColumns()
 }

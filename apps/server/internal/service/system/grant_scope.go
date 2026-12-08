@@ -320,7 +320,7 @@ func fieldModeWider(left, right fieldPermissionSet, resource, field string) bool
 
 // firstField 按字段目录顺序返回第一个满足条件的字段。
 func firstField(match func(resource, field string) bool) string {
-	for _, resource := range fieldPermissionCatalog {
+	for _, resource := range FieldPermissionResources {
 		for _, field := range resource.Fields {
 			if match(resource.Code, field.Code) {
 				return resource.Code + "." + field.Code

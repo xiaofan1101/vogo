@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/directory"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
@@ -180,10 +181,10 @@ func TestEnterpriseLoginErrorsAreClientErrors(t *testing.T) {
 // bcrypt 只接受 72 字节以内的密码，超出时在校验阶段给出提示。
 func TestPasswordPolicyRejectsPasswordsLongerThanBcryptAccepts(t *testing.T) {
 	long := strings.Repeat("密", 24) + "Aa1!"
-	if err := validatePasswordPolicy(long, passwordPolicy{MinLength: 8}); err == nil {
+	if err := systemcredential.ValidatePasswordPolicy(long, systemcredential.PasswordPolicy{MinLength: 8}); err == nil {
 		t.Fatal("a password longer than 72 bytes must be rejected by the policy")
 	}
-	if err := validatePasswordPolicy(strings.Repeat("a", 68)+"Aa1!", passwordPolicy{MinLength: 8}); err != nil {
+	if err := systemcredential.ValidatePasswordPolicy(strings.Repeat("a", 68)+"Aa1!", systemcredential.PasswordPolicy{MinLength: 8}); err != nil {
 		t.Fatalf("a 72-byte password must be accepted, got %v", err)
 	}
 }

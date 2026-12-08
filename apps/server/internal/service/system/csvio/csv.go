@@ -1,4 +1,4 @@
-package system
+package csvio
 
 import (
 	"bytes"
@@ -39,7 +39,7 @@ var csvExportSlots = make(chan struct{}, maxConcurrentCSVExports)
 type CSVDownload struct {
 	FieldRefs []string
 	file      *os.File
-	path      string
+	Path      string
 	release   func()
 	closeOnce sync.Once
 	closeErr  error
@@ -79,7 +79,7 @@ func (d *CSVDownload) Close() error {
 			defer d.release()
 		}
 		closeErr := d.file.Close()
-		removeErr := os.Remove(d.path)
+		removeErr := os.Remove(d.Path)
 		if os.IsNotExist(removeErr) {
 			removeErr = nil
 		}
@@ -105,8 +105,8 @@ func (w *boundedCSVExportWriter) Write(content []byte) (int, error) {
 }
 
 type CsvDownloadWriter struct {
-	selectRow      func([]string) ([]string, error)
-	validateFields func() error
+	SelectRow      func([]string) ([]string, error)
+	ValidateFields func() error
 	output         io.Writer
 	writer         *csv.Writer
 	// lang 是导出文件的语言：内置数据编码（内置角色、部门名等）按它换成译文。
@@ -124,9 +124,9 @@ func newCSVDownloadWriter(output io.Writer, lang i18n.Lang) (*CsvDownloadWriter,
 }
 
 func (w *CsvDownloadWriter) Write(row []string) error {
-	if w.selectRow != nil {
+	if w.SelectRow != nil {
 		var err error
-		row, err = w.selectRow(row)
+		row, err = w.SelectRow(row)
 		if err != nil {
 			return err
 		}
@@ -139,8 +139,8 @@ func (w *CsvDownloadWriter) Write(row []string) error {
 }
 
 func (w *CsvDownloadWriter) Flush() error {
-	if w.validateFields != nil {
-		if err := w.validateFields(); err != nil {
+	if w.ValidateFields != nil {
+		if err := w.ValidateFields(); err != nil {
 			return err
 		}
 	}
@@ -172,7 +172,7 @@ func acquireCSVExportSlot(ctx context.Context) (func(), error) {
 	}
 }
 
-func prepareCSVDownload(ctx context.Context, build func(*CsvDownloadWriter) error) (*CSVDownload, int64, error) {
+func PrepareCSVDownload(ctx context.Context, build func(*CsvDownloadWriter) error) (*CSVDownload, int64, error) {
 	if build == nil {
 		return nil, 0, gerror.New("CSV 导出构建器不能为空")
 	}
@@ -190,7 +190,7 @@ func prepareCSVDownload(ctx context.Context, build func(*CsvDownloadWriter) erro
 		release()
 		return nil, 0, gerror.Wrap(err, "创建 CSV 导出临时文件失败")
 	}
-	download := &CSVDownload{file: file, path: file.Name(), release: release}
+	download := &CSVDownload{file: file, Path: file.Name(), release: release}
 	prepared := false
 	defer func() {
 		if !prepared {
@@ -279,7 +279,7 @@ func ParseCSVStatus(value string, fallback int) (int, error) {
 	return status, nil
 }
 
-func parseCSVOptionalTime(value string) (*gtime.Time, error) {
+func ParseCSVOptionalTime(value string) (*gtime.Time, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return nil, nil

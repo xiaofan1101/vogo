@@ -21,6 +21,7 @@ import (
 	"vogo/internal/service/notification/inbox"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/tenancy"
 )
 
@@ -31,9 +32,9 @@ const (
 )
 
 // memberMfaSubject 返回会员的二次验证主体：密文绑定加了前缀的租户和会员 ID，不能与后台账号的密文互换。
-func memberMfaSubject(member entity.TenantMember) systemservice.MfaSubject {
-	return systemservice.MfaSubject{
-		AADTenant:        systemservice.MemberMfaTenant(member.TenantId),
+func memberMfaSubject(member entity.TenantMember) systemcredential.MfaSubject {
+	return systemcredential.MfaSubject{
+		AADTenant:        systemcredential.MemberMfaTenant(member.TenantId),
 		Id:               member.Id,
 		MfaSecret:        member.MfaSecret,
 		MfaEnabledAt:     member.MfaEnabledAt,
@@ -76,11 +77,11 @@ func (s *sMemberAuth) MfaSetup(ctx context.Context, auth model.MemberPortalAuthe
 		if memberMfaSubject(member).Enabled() {
 			return memberAuthError("member_auth.mfa_already_enabled")
 		}
-		secret, sealed, err := systemservice.NewMfaSecret(ctx, systemservice.MemberMfaTenant(member.TenantId), member.Id)
+		secret, sealed, err := systemcredential.NewMfaSecret(ctx, systemcredential.MemberMfaTenant(member.TenantId), member.Id)
 		if err != nil {
 			return err
 		}
-		data := systemservice.ClearedMfaColumns()
+		data := systemcredential.ClearedMfaColumns()
 		data[dao.TenantMember.Columns().MfaSecret] = sealed
 		if err := updateMemberMfaTx(ctx, tx, member.TenantId, member.Id, data); err != nil {
 			return err
@@ -113,14 +114,14 @@ func (s *sMemberAuth) MfaEnable(ctx context.Context, auth model.MemberPortalAuth
 		if subject.MfaSecret == "" {
 			return memberAuthError("member_auth.mfa_setup_required")
 		}
-		data, ok, err := systemservice.MatchMfaTotp(ctx, subject, strings.TrimSpace(code))
+		data, ok, err := systemcredential.MatchMfaTotp(ctx, subject, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return memberAuthError("member_auth.mfa_code_invalid")
 		}
-		plain, hashes, err := systemservice.NewMfaRecoveryCodes(ctx, subject.AADTenant, member.Id)
+		plain, hashes, err := systemcredential.NewMfaRecoveryCodes(ctx, subject.AADTenant, member.Id)
 		if err != nil {
 			return err
 		}
@@ -146,14 +147,14 @@ func (s *sMemberAuth) MfaDisable(ctx context.Context, auth model.MemberPortalAut
 		if !subject.Enabled() {
 			return memberAuthError("member_auth.mfa_not_enabled")
 		}
-		_, _, ok, err := systemservice.MatchMfaCode(ctx, subject, code, true)
+		_, _, ok, err := systemcredential.MatchMfaCode(ctx, subject, code, true)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return memberAuthError("member_auth.mfa_code_invalid")
 		}
-		if err := updateMemberMfaTx(ctx, tx, member.TenantId, member.Id, systemservice.ClearedMfaColumns()); err != nil {
+		if err := updateMemberMfaTx(ctx, tx, member.TenantId, member.Id, systemcredential.ClearedMfaColumns()); err != nil {
 			return err
 		}
 		if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, member.TenantId, member.Id); err != nil {
@@ -178,14 +179,14 @@ func (s *sMemberAuth) MfaRegenerateRecoveryCodes(ctx context.Context, auth model
 		if !subject.Enabled() {
 			return memberAuthError("member_auth.mfa_not_enabled")
 		}
-		data, ok, err := systemservice.MatchMfaTotp(ctx, subject, strings.TrimSpace(code))
+		data, ok, err := systemcredential.MatchMfaTotp(ctx, subject, strings.TrimSpace(code))
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return memberAuthError("member_auth.mfa_code_invalid")
 		}
-		plain, hashes, err := systemservice.NewMfaRecoveryCodes(ctx, subject.AADTenant, member.Id)
+		plain, hashes, err := systemcredential.NewMfaRecoveryCodes(ctx, subject.AADTenant, member.Id)
 		if err != nil {
 			return err
 		}
@@ -222,7 +223,7 @@ func (s *sMember) ResetMfa(ctx context.Context, id int64) error {
 		if subject.MfaSecret == "" && subject.MfaEnabledAt == nil && len(subject.RecoveryHashes()) == 0 {
 			return nil
 		}
-		if err := updateMemberMfaTx(ctx, tx, tenantId, id, systemservice.ClearedMfaColumns()); err != nil {
+		if err := updateMemberMfaTx(ctx, tx, tenantId, id, systemcredential.ClearedMfaColumns()); err != nil {
 			return err
 		}
 		if err := systemservice.BumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {

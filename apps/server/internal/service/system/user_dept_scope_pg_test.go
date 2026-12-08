@@ -126,7 +126,7 @@ func TestUnassignedAndNegativeDepartmentsNeedTheWholeDataScopePostgres(t *testin
 
 func setActorUserFieldsEditable(ctx context.Context, tx gdb.TX, actor int64) error {
 	permissions := []string{}
-	for _, resource := range fieldPermissionCatalog {
+	for _, resource := range FieldPermissionResources {
 		if resource.Code != "system:user" {
 			continue
 		}

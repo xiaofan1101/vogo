@@ -15,7 +15,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/model"
-	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
 )
@@ -28,7 +28,7 @@ func TestPortalLoginWaitsForAPasswordSlotPostgres(t *testing.T) {
 	}
 	id := utility.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", id%250, id/250%250)})
-	releaseAll := exhaustPasswordSlots(t, systemservice.AcquireMemberPortalPasswordSlot)
+	releaseAll := exhaustPasswordSlots(t, systemcredential.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
 	_, err := Member().PortalLogin(short, &model.MemberPortalLoginInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_login_%d", id), Password: "wrong"})

@@ -15,7 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	systemservice "vogo/internal/service/system"
+	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/testutil/bizfixture"
 	"vogo/internal/testutil/pgtest"
 	"vogo/utility"
@@ -57,7 +57,7 @@ func TestMemberManagedPasswordHashingWaitsForASlotPostgres(t *testing.T) {
 			return fmt.Errorf("the created member must exist, id=%v err=%v", memberId, err)
 		}
 		releaseAll := exhaustPasswordSlots(t, func(ctx context.Context) (func(), error) {
-			return systemservice.AcquireManagedPasswordSlot(ctx, consts.DefaultTenantId)
+			return systemcredential.AcquireManagedPasswordSlot(ctx, consts.DefaultTenantId)
 		})
 		defer releaseAll()
 		if err := Member().ResetPassword(ctx, utility.GenID(), "Member-Slot-9274!"); err == nil || !strings.Contains(err.Error(), "会员不存在") {
@@ -85,7 +85,7 @@ func TestPortalRegisterIsRateLimitedAndWaitsForASlotPostgres(t *testing.T) {
 	}
 	id := utility.GenID()
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", id%250, id/250%250)})
-	releaseAll := exhaustPasswordSlots(t, systemservice.AcquireMemberPortalPasswordSlot)
+	releaseAll := exhaustPasswordSlots(t, systemcredential.AcquireMemberPortalPasswordSlot)
 	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
 	defer cancel()
 	register := agreedPortalRegisterInput(t, ctx, model.MemberPortalRegisterInput{TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("slot_portal_%d", id), Password: "Portal-Slot-9274!"})

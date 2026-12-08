@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	systemcredential "vogo/internal/service/system/credential"
 )
 
 func TestNormalizeTenantId(t *testing.T) {
@@ -28,11 +29,11 @@ func TestLoginLogStatus(t *testing.T) {
 
 func TestVerifyPassword(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		hash, err := HashPassword("old-password")
+		hash, err := systemcredential.HashPassword("old-password")
 		t.AssertNil(err)
 
-		t.AssertNil(VerifyPassword(hash, "old-password"))
-		t.AssertNE(VerifyPassword(hash, "wrong-password"), nil)
+		t.AssertNil(systemcredential.VerifyPassword(hash, "old-password"))
+		t.AssertNE(systemcredential.VerifyPassword(hash, "wrong-password"), nil)
 	})
 }
 

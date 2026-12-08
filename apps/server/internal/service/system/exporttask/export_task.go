@@ -30,6 +30,7 @@ import (
 	memberservice "vogo/internal/service/member"
 	systemservice "vogo/internal/service/system"
 	systemconfig "vogo/internal/service/system/config"
+	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/tenancy"
 	"vogo/internal/viewtime"
 	"vogo/utility"
@@ -625,7 +626,7 @@ func storedTextParams(params *gjson.Json) string {
 }
 
 type exportTaskArtifact struct {
-	Download *systemservice.CSVDownload
+	Download *systemcsvio.CSVDownload
 	Size     int64
 	RowCount int
 	FileName string
@@ -677,14 +678,14 @@ func memberExportInput(envelope exportTaskEnvelope) model.MemberCSVExportInput {
 		Keyword: gconv.String(filters["keyword"]), Status: status, LevelId: gconv.Int64(filters["levelId"]), GroupId: gconv.Int64(filters["groupId"])}
 }
 
-func preparedExportTaskArtifact(download *systemservice.CSVDownload, size int64, err error, rowCount int, fileName string) (*exportTaskArtifact, error) {
+func preparedExportTaskArtifact(download *systemcsvio.CSVDownload, size int64, err error, rowCount int, fileName string) (*exportTaskArtifact, error) {
 	if err != nil {
 		if download != nil {
 			err = errors.Join(err, download.Close())
 		}
 		return nil, err
 	}
-	if download == nil || size < 0 || size > systemservice.MaxCSVExportBytes {
+	if download == nil || size < 0 || size > systemcsvio.MaxCSVExportBytes {
 		if download != nil {
 			_ = download.Close()
 		}
@@ -702,7 +703,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 	filters := envelope.Filters
 	snapshotEnd := exportSnapshotEnd(time.Now())
 	var total, written int
-	download, size, err := systemservice.PrepareFieldCSVDownload(ctx, systemservice.ExportFieldResources[exportType], func(writer *systemservice.CsvDownloadWriter) error {
+	download, size, err := systemservice.PrepareFieldCSVDownload(ctx, systemservice.ExportFieldResources[exportType], func(writer *systemcsvio.CsvDownloadWriter) error {
 		if exportType == "oper_log" {
 			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
 				return err

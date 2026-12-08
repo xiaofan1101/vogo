@@ -1,4 +1,4 @@
-package system
+package csvio
 
 import (
 	"bytes"
@@ -84,7 +84,7 @@ func TestPrepareCSVDownloadDoesNotPublishPartialFileOnBuildFailure(t *testing.T)
 	t.Setenv("TMPDIR", tempDir)
 	expectedErr := errors.New("database page failed")
 
-	download, size, err := prepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
+	download, size, err := PrepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
 		if err := writer.Write([]string{"username"}); err != nil {
 			return err
 		}
@@ -117,7 +117,7 @@ func TestPrepareCSVDownloadPanicStillRemovesTemporaryFile(t *testing.T) {
 				t.Fatal("expected export builder panic")
 			}
 		}()
-		_, _, _ = prepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
+		_, _, _ = PrepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
 			if err := writer.Write([]string{"username"}); err != nil {
 				return err
 			}
@@ -137,7 +137,7 @@ func TestPrepareCSVDownloadUsesPrivateBoundedTemporaryFile(t *testing.T) {
 	tempDir := t.TempDir()
 	t.Setenv("TMPDIR", tempDir)
 
-	download, size, err := prepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
+	download, size, err := PrepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
 		return writer.Write([]string{"username", "alice"})
 	})
 	if err != nil {
@@ -186,7 +186,7 @@ func TestBoundedCSVExportWriterRejectsContentAboveLimit(t *testing.T) {
 
 func TestCSVDownloadWriteFailureStillRemovesTemporaryFile(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
-	download, _, err := prepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
+	download, _, err := PrepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
 		return writer.Write([]string{"username", "alice"})
 	})
 	if err != nil {
@@ -206,7 +206,7 @@ func TestCSVExportConcurrencyStaysBoundedUntilDownloadsClose(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	downloads := make([]*CSVDownload, 0, maxConcurrentCSVExports)
 	for range maxConcurrentCSVExports {
-		download, _, err := prepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
+		download, _, err := PrepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
 			return writer.Write([]string{"username"})
 		})
 		if err != nil {
@@ -222,7 +222,7 @@ func TestCSVExportConcurrencyStaysBoundedUntilDownloadsClose(t *testing.T) {
 
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	blocked, _, err := prepareCSVDownload(canceled, func(writer *CsvDownloadWriter) error {
+	blocked, _, err := PrepareCSVDownload(canceled, func(writer *CsvDownloadWriter) error {
 		return writer.Write([]string{"blocked"})
 	})
 	if !errors.Is(err, context.Canceled) || blocked != nil {
@@ -231,7 +231,7 @@ func TestCSVExportConcurrencyStaysBoundedUntilDownloadsClose(t *testing.T) {
 	if err := downloads[0].Close(); err != nil {
 		t.Fatal(err)
 	}
-	replacement, _, err := prepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
+	replacement, _, err := PrepareCSVDownload(context.Background(), func(writer *CsvDownloadWriter) error {
 		return writer.Write([]string{"replacement"})
 	})
 	if err != nil {
@@ -324,18 +324,18 @@ func TestCSVImportScalarParsing(t *testing.T) {
 }
 
 func TestParseCSVOptionalTime(t *testing.T) {
-	value, err := parseCSVOptionalTime("2026-08-12 09:30:00")
+	value, err := ParseCSVOptionalTime("2026-08-12 09:30:00")
 	if err != nil {
 		t.Fatalf("valid timestamp should pass: %v", err)
 	}
 	if value == nil || value.Time.Year() != 2026 || value.Time.Month() != time.August || value.Time.Day() != 12 {
 		t.Fatalf("unexpected parsed timestamp: %v", value)
 	}
-	value, err = parseCSVOptionalTime("")
+	value, err = ParseCSVOptionalTime("")
 	if err != nil || value != nil {
 		t.Fatalf("empty timestamp should be treated as unlimited: %v, %v", value, err)
 	}
-	if _, err = parseCSVOptionalTime("not-a-time"); err == nil {
+	if _, err = ParseCSVOptionalTime("not-a-time"); err == nil {
 		t.Fatal("invalid timestamp must be rejected")
 	}
 }

@@ -427,7 +427,7 @@ func roleEditMayLoosenMembers(before *model.RolePermissionSnapshot, req *model.R
 // fieldModesLoosened 判断字段权限是否有任何一项变宽。
 func fieldModesLoosened(before, after []string) bool {
 	previous, next := newFieldPermissionSet(before), newFieldPermissionSet(after)
-	for _, resource := range fieldPermissionCatalog {
+	for _, resource := range FieldPermissionResources {
 		for _, field := range resource.Fields {
 			if fieldModeRank[next.Mode(resource.Code, field.Code)] > fieldModeRank[previous.Mode(resource.Code, field.Code)] {
 				return true

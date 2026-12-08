@@ -7,6 +7,11 @@ export default defineConfig(async () => {
       license: false,
     },
     vite: {
+      build: {
+        // 共享配置的目标是 es2015，但页面用了 ES2020 的 BigInt 字面量（如 9223372036854775807n），
+        // 它无法降级，构建时会逐处提示。.browserslistrc 覆盖的浏览器都支持 ES2020，这里只抬高主应用的目标。
+        target: 'es2020',
+      },
       preview: {
         proxy: {
           '/api': {

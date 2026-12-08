@@ -245,7 +245,7 @@ system 以外的改动（3.5）：
 apps/server/internal/
 ├── dbmodel/                 + DeleteInBatchesWithinBudget、RequireAffected（原 requireAllRowsAffected）
 ├── utility/tree/            新建：buildTreeByParent
-├── utility/batchids/        + sameInt64Set、stringifyInt64Slice
+├── utility/batchids/        + SameSet、Strings、Contains（原 sameInt64Set、stringifyInt64Slice、containsInt64）
 └── testutil/bizfixture/     + 8 个共用测试夹具（4.6）
 ```
 
@@ -490,7 +490,7 @@ graph BT
 | `account_remark.go` | 19 | 整文件搬入 |
 | `id_string.go` | 13 | 拆出到 batchids（包外）：stringifyInt64Slice<br>文件删除 |
 | `list_filter.go` | 32 | 整文件搬入 |
-| `user.go` | 1714 | 其余搬入；拆出到 batchids（包外）：sameInt64Set<br>就地改写（包外）：containsInt64<br>拆出到 access：platformSuperAdminRoleId, platformSuperAdminRoleIdTx, userHasPlatformSuperAdminRoleTx<br>拆出到 guard：EnsureUserQuotaAvailableTx, LockPlatformSuperAdminRoleTx, ValidatePlatformSuperAdminMutationActor, countEffectivePlatformSuperAdmins, countPermanentPlatformSuperAdmins, effectivePlatformSuperAdminModel, ensureTenantRoleIdsAssignable, isPermanentPlatformSuperAdminAccount, loadUserProtectionState, loadUserRoleIds, lockPlatformSuperAdminRole, platformSuperAdminUserModel, type userProtectionState, userIsEffectivePlatformSuperAdmin, userIsEffectivePlatformSuperAdminTx, validateLastPlatformSuperAdmin, validatePlatformSuperAdminMutationActorTx |
+| `user.go` | 1714 | 其余搬入；拆出到 batchids（包外）：sameInt64Set、containsInt64<br>拆出到 access：platformSuperAdminRoleId, platformSuperAdminRoleIdTx, userHasPlatformSuperAdminRoleTx<br>拆出到 guard：EnsureUserQuotaAvailableTx, LockPlatformSuperAdminRoleTx, ValidatePlatformSuperAdminMutationActor, countEffectivePlatformSuperAdmins, countPermanentPlatformSuperAdmins, effectivePlatformSuperAdminModel, ensureTenantRoleIdsAssignable, isPermanentPlatformSuperAdminAccount, loadUserProtectionState, loadUserRoleIds, lockPlatformSuperAdminRole, platformSuperAdminUserModel, type userProtectionState, userIsEffectivePlatformSuperAdmin, userIsEffectivePlatformSuperAdminTx, validateLastPlatformSuperAdmin, validatePlatformSuperAdminMutationActorTx |
 | `user_avatar.go` | 198 | 整文件搬入 |
 | `user_import.go` | 367 | 整文件搬入 |
 | `user_preferences.go` | 72 | 整文件搬入 |
@@ -548,7 +548,7 @@ graph BT
 | `requireAllRowsAffected` | `dict_builtin.go` | `internal/dbmodel`，与已有的 `RequireOne`、`RequireSingleRow` 并列 | `dict`、`gallery`、`org` 三个子包都用 |
 | `buildTreeByParent` | `tree_build.go` | 新建 `internal/utility/tree` | `menu`、`org` 都用；泛型函数，无业务 |
 | `sameInt64Set`、`stringifyInt64Slice` | `user.go`、`id_string.go` | `internal/utility/batchids`（已有，放 ID 列表工具） | `user`、`role`、`identity` 都用 |
-| `containsInt64` | `user.go` | 标准库 `slices.Contains` | 等价 |
+| `containsInt64` | `user.go` | `internal/utility/batchids`，改名 `Contains` | 它对 0 返回 false（ID 0 表示没有），和标准库 `slices.Contains` 不等价，不能直接替换 |
 | `identityError(key)` | `identity_source.go` | 调用处直接写 `inputerror.Invalid(key)` | 它的函数体就是这一行；`org`、`auth`、`credential`、`guard` 都在用，留着会让它们依赖 `identity` |
 | `StrconvIdentity(id)` | `identity_source.go` | `strconv.FormatInt(id, 10)` | 同上；tenant/backup 也有一处 |
 
@@ -725,7 +725,7 @@ go test ./internal/service/system/... ./internal/middleware/... ./internal/contr
 
 | 步 | 内容 | 本步完成后的状态 | 受影响的包外服务（`go test` 要加上） |
 | --- | --- | --- | --- |
-| 0a | 通用小函数离开根包（3.5）：新建 `internal/utility/tree`；`dbmodel`、`batchids` 加函数；`identityError`、`StrconvIdentity`、`containsInt64` 就地改写 | 根包少 8 个工具函数 | `./internal/dbmodel/... ./internal/utility/... ./internal/service/agentmanager/... ./internal/service/configcenter/... ./internal/service/jobcenter/... ./internal/service/tenant/backup/...` |
+| 0a | 通用小函数离开根包（3.5）：新建 `internal/utility/tree`；`dbmodel`、`batchids` 加函数；`identityError`、`StrconvIdentity` 就地改写 | 根包少 8 个工具函数 | `./internal/dbmodel/... ./internal/utility/... ./internal/service/agentmanager/... ./internal/service/configcenter/... ./internal/service/jobcenter/... ./internal/service/tenant/backup/...` |
 | 0b | 改挂 14 个方法（3.4），先在根包里变成包级函数，包外调用方同步改（第 2 步搬出 `access` 时这些调用方只再改一次导入前缀） | `Role()`、`Menu()`、`Auth()` 只剩各自业务方法 | 3.4 表里列的全部包外调用方 |
 | 0c | 按 3.3 拆其余标了「拆出」的 14 个文件（`id_string.go`、`tree_build.go` 在 0a 已删，`field_permission_sources.go` 在 0d 处理）：把列出的声明挪到目标子包对应的文件（新文件名我拟，例如 `access_status.go`、`field_permission_set.go`、`super_admin_protection.go`、`directory_guard.go`、`login_rate.go`、`storage_store.go`），重命名 `fieldPermissionCatalog` | 复跑脚本：每个文件只属于一个子包 | 无（只在根包内） |
 | 0d | 拆 `field_permission_sources.go` 的三条登记（3.7） | 登记跟着资源所在文件 | `./internal/cmd/...` |

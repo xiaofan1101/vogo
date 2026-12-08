@@ -15,6 +15,7 @@ import (
 	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/base/pgmodel"
+	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -39,11 +40,20 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
 	// 平台租户不能导出备份，用一个带账号的普通租户。
 	tenant := pgtest.NewTenant(t)
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.admin_user (id,tenant_id,username,status,local_login_enabled) VALUES ($1,$2,'backup_admin',1,FALSE)`, snowflake.GenID(), tenant); err != nil {
+	// admin_user 有租户行级安全策略，应用角色必须在该租户上下文里写入和清理。
+	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.Exec(`INSERT INTO shared.admin_user (id,tenant_id,username,status,local_login_enabled) VALUES ($1,$2,'backup_admin',1,FALSE)`, snowflake.GenID(), tenant)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.admin_user WHERE tenant_id=$1", tenant)
+		if err := tenancy.Service().WithTenantContext(context.Background(), tenant, func(ctx context.Context, tx gdb.TX) error {
+			_, err := tx.Exec("DELETE FROM shared.admin_user WHERE tenant_id=$1", tenant)
+			return err
+		}); err != nil {
+			t.Errorf("cleanup backup fixture account: %v", err)
+		}
 	})
 	return ctx, func(kind string) tenantBackupExportJob {
 		t.Helper()

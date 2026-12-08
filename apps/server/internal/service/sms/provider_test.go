@@ -6,57 +6,13 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	smsprovider "vogo/internal/library/sms"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
 )
-
-// 云短信要求带国家区号的号码：带 + 的按原样，00 开头视为国际冠码，11 位 1 开头视为中国大陆手机号，其他写法不发送。
-func TestSmsE164PhoneConversion(t *testing.T) {
-	for input, want := range map[string]string{
-		"13800000000":       "+8613800000000",
-		"+86 138-0000-0000": "+8613800000000",
-		"008613800000000":   "+8613800000000",
-		"+60 12-345 6789":   "+60123456789",
-		"+852 1234 5678":    "+85212345678",
-	} {
-		got, err := smsE164Phone(input)
-		if err != nil || got != want {
-			t.Errorf("smsE164Phone(%q) = (%q, %v), want %q", input, got, err, want)
-		}
-	}
-	for _, input := range []string{"(010) 1234567", "8613800000000", "12345", "+0123456789", "+86138000000001234", ""} {
-		if got, err := smsE164Phone(input); err == nil {
-			t.Errorf("smsE164Phone(%q) = %q, want an error", input, got)
-		}
-	}
-}
-
-// 写发送记录前按服务商检查模板：阿里云要模板 CODE 和签名，腾讯云要模板 ID，通用网关不额外要求；未选服务商不发送。
-func TestValidateSmsProviderSend(t *testing.T) {
-	for _, test := range []struct {
-		provider, templateID, signature, phone string
-		valid                                  bool
-	}{
-		{"http", "", "", "(010) 1234567", true},
-		{"aliyun", "SMS_1", "Vogo", "13800000000", true},
-		{"aliyun", "", "Vogo", "13800000000", false},
-		{"aliyun", "SMS_1", " ", "13800000000", false},
-		{"aliyun", "SMS_1", "Vogo", "(010) 1234567", false},
-		{"tencent", "449739", "", "+60123456789", true},
-		{"tencent", "", "Vogo", "+8613800000000", false},
-		{"", "SMS_1", "Vogo", "13800000000", false},
-		{"other", "SMS_1", "Vogo", "13800000000", false},
-	} {
-		err := ValidateSmsProviderSend(test.provider, test.templateID, test.signature, test.phone)
-		if (err == nil) != test.valid {
-			t.Errorf("ValidateSmsProviderSend(%+v) = %v, want valid=%v", test, err, test.valid)
-		}
-	}
-}
 
 // 腾讯云按位置引用变量：按模板内容里首次出现的顺序返回、去重；原有的排序结果不变。
 func TestSmsTemplateVariablesInOrderFollowsFirstOccurrence(t *testing.T) {
@@ -82,20 +38,8 @@ func TestSendSMSWithChannelRejectsIncompleteConfiguration(t *testing.T) {
 		{Provider: "tencent", AccessKeyId: "AKIDfixture", AccessKeySecret: "secret", Region: "ap-guangzhou"},
 	} {
 		_, err := SendSMSWithChannel(context.Background(), prepared, "+8613800000000", channel, time.Second)
-		if err == nil || SmsDeliveryOutcomeUnknown(err) {
+		if err == nil || smsprovider.DeliveryOutcomeUnknown(err) {
 			t.Errorf("channel %+v: err = %v, want a definite failure", channel, err)
-		}
-	}
-}
-
-// 服务商错误码只保留字母、数字和 ._-，其他内容不写进发送记录。
-func TestSmsProviderCodeKeepsOnlySafeCodes(t *testing.T) {
-	if got := smsProviderCode(" isv.BUSINESS_LIMIT_CONTROL "); got != "isv.BUSINESS_LIMIT_CONTROL" {
-		t.Fatalf("code = %q", got)
-	}
-	for _, code := range []string{"", "bad code", "13800000000:secret=abc", strings.Repeat("a", 65)} {
-		if got, ok := smsProviderCode(code).(i18n.Message); !ok || got.Key != "sms.provider_code_unrecognized" {
-			t.Fatalf("code %q was kept as %v", code, smsProviderCode(code))
 		}
 	}
 }
@@ -106,19 +50,13 @@ func smsRecordedErrorText(message i18n.Message, lang i18n.Lang) string {
 	return smsLogErrorText(bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)}), row)
 }
 
-// 同一条发送记录的报错按查看人的语言显示：服务商名称、错误码、HTTP 状态都随记录保存。
+// 同一条发送记录的报错写进表再读出时按查看人的语言显示；服务商报错的译文由 library/sms 的测试检查。
 func TestSmsRecordedErrorFollowsViewerLanguage(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		err    error
 		zh, en string
 	}{
-		{"provider-code", smsSendFailed(smsProviderNameTencent, smsProviderCode("LimitExceeded.PhoneNumberDailyLimit")),
-			"腾讯云短信发送失败：LimitExceeded.PhoneNumberDailyLimit", "Sending through Tencent Cloud SMS failed: LimitExceeded.PhoneNumberDailyLimit."},
-		{"unrecognized-code", smsSendFailed(smsProviderNameAliyun, smsProviderCode("bad code")),
-			"阿里云短信发送失败：无法识别的错误码", "Sending through Alibaba Cloud SMS failed: unrecognized error code."},
-		{"unknown-http-status", smsUnknownDelivery(smsProviderHTTPStatus(smsProviderNameHTTP, 503)),
-			"短信 HTTP 网关服务返回 HTTP 503", "The SMS HTTP gateway service returned HTTP 503."},
 		{"missing-variable", inputerror.Internal("sms.variable_missing", i18n.Params{"name": "code"}),
 			"缺少短信模板变量：code", "The SMS template variable code is missing."},
 		{"third-party-text", errors.New("dial tcp: i/o timeout"), "dial tcp: i/o timeout", "dial tcp: i/o timeout"},

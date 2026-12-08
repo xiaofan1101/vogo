@@ -11,8 +11,9 @@ import (
 	"vogo/internal/library/inputerror"
 )
 
-// SendSMSHTTPWithConfig 通过通用 HTTP 网关发送短信，协议见 docs/design/notification-center.md。
-func SendSMSHTTPWithConfig(ctx context.Context, prepared SmsPreparedSend, phone, endpoint, token string, timeout time.Duration) (string, error) {
+// sendHTTP 通过通用 HTTP 网关发送短信，协议见 docs/design/notification-center.md。
+func sendHTTP(ctx context.Context, config Config, prepared Message, phone string, timeout time.Duration) (string, error) {
+	endpoint, token := config.Endpoint, config.Token
 	if endpoint == "" || token == "" {
 		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameHTTP)
 	}
@@ -23,7 +24,7 @@ func SendSMSHTTPWithConfig(ctx context.Context, prepared SmsPreparedSend, phone,
 	return sendSMSHTTPRequest(ctx, client, prepared, phone, endpoint, token)
 }
 
-func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared SmsPreparedSend, phone, endpoint, token string) (string, error) {
+func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared Message, phone, endpoint, token string) (string, error) {
 	payload, err := json.Marshal(map[string]any{"phone": phone, "templateCode": prepared.TemplateCode,
 		"providerTemplateId": prepared.ProviderTemplateID, "signature": prepared.Signature,
 		"content": prepared.Content, "variables": prepared.Variables})

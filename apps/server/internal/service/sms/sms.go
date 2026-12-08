@@ -26,6 +26,7 @@ import (
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/logforward"
 	"vogo/internal/library/pgmodel"
+	smsprovider "vogo/internal/library/sms"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -39,7 +40,6 @@ import (
 )
 
 const (
-	smsResponseMaxSize    = 64 * 1024
 	SmsSendingRecoveryAge = 15 * time.Minute
 	// smsProviderTimeout 是调用短信服务商的超时时间。
 	smsProviderTimeout = 10 * time.Second
@@ -431,7 +431,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 			channel = &config
 		}
 		// 服务商要求的模板编号、签名和号码格式在写发送记录前检查，不满足时明确失败、不调用服务商。
-		if err := ValidateSmsProviderSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone); err != nil {
+		if err := smsprovider.ValidateSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone); err != nil {
 			return err
 		}
 		prepared.Provider = channel.Provider
@@ -478,7 +478,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 	status := "sent"
 	if sendErr != nil {
 		status = "failed"
-		if SmsDeliveryOutcomeUnknown(sendErr) {
+		if smsprovider.DeliveryOutcomeUnknown(sendErr) {
 			status = "unknown"
 		}
 	}
@@ -645,18 +645,8 @@ func smsVariablesFromJSON(value *gjson.Json) map[string]string {
 	return result
 }
 
-func normalizeSMSPhone(phone string) string {
-	var builder strings.Builder
-	for _, char := range strings.TrimSpace(phone) {
-		if char >= '0' && char <= '9' || char == '+' {
-			builder.WriteRune(char)
-		}
-	}
-	return builder.String()
-}
-
 func MaskSMSPhone(phone string) string {
-	runes := []rune(normalizeSMSPhone(phone))
+	runes := []rune(smsprovider.NormalizePhone(phone))
 	if len(runes) <= 4 {
 		return strings.Repeat("*", len(runes))
 	}
@@ -674,5 +664,5 @@ const smsPhoneHashPurpose = "sms.phone_hash"
 // HashSMSPhone 返回手机号的指纹（十六进制 HMAC-SHA256）：按号码查发送记录、统计发送额度用，不存号码原文。
 // 只保留数字和加号后计算，同一号码的不同写法得到同一个值。没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
 func HashSMSPhone(ctx context.Context, phone string) (string, error) {
-	return envelope.MAC(ctx, smsPhoneHashPurpose, normalizeSMSPhone(phone))
+	return envelope.MAC(ctx, smsPhoneHashPurpose, smsprovider.NormalizePhone(phone))
 }

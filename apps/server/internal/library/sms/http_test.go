@@ -47,7 +47,7 @@ func TestNotificationSMSGatewayProtocolAndOutcomes(t *testing.T) {
 				}
 				return &http.Response{StatusCode: test.status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(test.body)), Request: r}, nil
 			})}
-			id, err := sendSMSHTTPRequest(context.Background(), client, SmsPreparedSend{RequestID: "notification-123-1", TemplateCode: "notice", Content: "fixture content"}, "13800000000", "https://gateway.example.invalid/send", "fixture-secret")
+			id, err := sendSMSHTTPRequest(context.Background(), client, Message{RequestID: "notification-123-1", TemplateCode: "notice", Content: "fixture content"}, "13800000000", "https://gateway.example.invalid/send", "fixture-secret")
 			if called != 1 {
 				t.Fatal("gateway was not called exactly once")
 			}
@@ -58,7 +58,7 @@ func TestNotificationSMSGatewayProtocolAndOutcomes(t *testing.T) {
 			} else if err == nil {
 				t.Fatal("failure reported as success")
 			}
-			if SmsDeliveryOutcomeUnknown(err) != test.unknown {
+			if DeliveryOutcomeUnknown(err) != test.unknown {
 				t.Fatalf("wrong outcome: %v", err)
 			}
 		})

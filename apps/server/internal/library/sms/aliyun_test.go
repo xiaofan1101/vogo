@@ -9,17 +9,75 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/safelog"
 )
+
+// 阿里云 V3 签名对照官方文档「固定参数示例」：
+// https://help.aliyun.com/zh/sdk/product-overview/v3-request-structure-and-signature
+func TestACS3SignatureMatchesAliyunOfficialExample(t *testing.T) {
+	request := acs3Request{
+		Method: "POST",
+		Host:   "ecs.cn-shanghai.aliyuncs.com",
+		Path:   "/",
+		Query: map[string]string{
+			"ImageId":  "win2019_1809_x64_dtc_zh-cn_40G_alibase_20230811.vhd",
+			"RegionId": "cn-shanghai",
+		},
+		Headers: map[string]string{
+			"x-acs-action":          "RunInstances",
+			"x-acs-version":         "2014-05-26",
+			"x-acs-date":            "2023-10-26T10:22:32Z",
+			"x-acs-signature-nonce": "3156853299f313e23d1673dc12e1703d",
+		},
+	}.withContentHash()
+
+	canonical, signedHeaders := acs3CanonicalRequest(request)
+	wantCanonical := "POST\n" +
+		"/\n" +
+		"ImageId=win2019_1809_x64_dtc_zh-cn_40G_alibase_20230811.vhd&RegionId=cn-shanghai\n" +
+		"host:ecs.cn-shanghai.aliyuncs.com\n" +
+		"x-acs-action:RunInstances\n" +
+		"x-acs-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n" +
+		"x-acs-date:2023-10-26T10:22:32Z\n" +
+		"x-acs-signature-nonce:3156853299f313e23d1673dc12e1703d\n" +
+		"x-acs-version:2014-05-26\n" +
+		"\n" +
+		"host;x-acs-action;x-acs-content-sha256;x-acs-date;x-acs-signature-nonce;x-acs-version\n" +
+		"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	if canonical != wantCanonical {
+		t.Fatalf("canonical request = %q, want %q", canonical, wantCanonical)
+	}
+	if signedHeaders != "host;x-acs-action;x-acs-content-sha256;x-acs-date;x-acs-signature-nonce;x-acs-version" {
+		t.Fatalf("signed headers = %q", signedHeaders)
+	}
+	if hashed := sha256Hex([]byte(canonical)); hashed != "7ea06492da5221eba5297e897ce16e55f964061054b7695beedaac1145b1e259" {
+		t.Fatalf("hashed canonical request = %s", hashed)
+	}
+	want := "ACS3-HMAC-SHA256 Credential=YourAccessKeyId," +
+		"SignedHeaders=host;x-acs-action;x-acs-content-sha256;x-acs-date;x-acs-signature-nonce;x-acs-version," +
+		"Signature=06563a9e1b43f5dfe96b81484da74bceab24a1d853912eee15083a6f0f3283c0"
+	if got := acs3Authorization("YourAccessKeyId", "YourAccessKeySecret", request); got != want {
+		t.Fatalf("authorization = %q, want %q", got, want)
+	}
+}
+
+// 规范查询串按 RFC 3986 编码：空格为 %20、星号为 %2A、波浪号不编码，中文按 UTF-8 字节编码；参数按名称升序。
+func TestACS3CanonicalQueryEncodingAndOrder(t *testing.T) {
+	got := acs3CanonicalQuery(map[string]string{"b": "a b*c~d", "A": "中/+", "a": ""})
+	want := "A=%E4%B8%AD%2F%2B&a=&b=a%20b%2Ac~d"
+	if got != want {
+		t.Fatalf("canonical query = %q, want %q", got, want)
+	}
+}
 
 const (
 	aliyunTestAccessKeyID     = "LTAIfixtureAccessKey"
 	aliyunTestAccessKeySecret = "fixture-aliyun-secret-never-sent"
 )
 
-func aliyunTestPrepared() SmsPreparedSend {
-	return SmsPreparedSend{RequestID: "sys:notification:42:1", TemplateCode: "notice", ProviderTemplateID: "SMS_154950909",
+func aliyunTestPrepared() Message {
+	return Message{RequestID: "sys:notification:42:1", TemplateCode: "notice", ProviderTemplateID: "SMS_154950909",
 		Signature: "Vogo", Content: "您好 张三，验证码 123456", Variables: map[string]string{"name": "张三", "code": "123456"},
 		VariableOrder: []string{"name", "code"}}
 }
@@ -113,10 +171,10 @@ func TestAliyunSendSmsOutcomes(t *testing.T) {
 			if err == nil {
 				t.Fatal("failure reported as success")
 			}
-			if SmsDeliveryOutcomeUnknown(err) != test.unknown {
-				t.Fatalf("unknown = %v, want %v (%v)", SmsDeliveryOutcomeUnknown(err), test.unknown, err)
+			if DeliveryOutcomeUnknown(err) != test.unknown {
+				t.Fatalf("unknown = %v, want %v (%v)", DeliveryOutcomeUnknown(err), test.unknown, err)
 			}
-			public := smsRecordedErrorText(SmsPublicMessage(err), i18n.ZhCN)
+			public := renderedText(safelog.PublicMessage(err, 500), i18n.ZhCN)
 			if !strings.Contains(public, test.wantError) {
 				t.Fatalf("recorded error %q does not contain %q", public, test.wantError)
 			}
@@ -134,7 +192,7 @@ func TestAliyunSendSmsOutcomes(t *testing.T) {
 		baseURL := server.URL + "/"
 		server.Close()
 		if _, err := sendAliyunSMSRequest(context.Background(), client, baseURL, aliyunTestAccessKeyID, aliyunTestAccessKeySecret,
-			aliyunTestPrepared(), "13800000000"); !SmsDeliveryOutcomeUnknown(err) {
+			aliyunTestPrepared(), "13800000000"); !DeliveryOutcomeUnknown(err) {
 			t.Fatalf("connection failure = %v, want unknown outcome", err)
 		}
 	})
@@ -146,7 +204,7 @@ func TestAliyunSendSmsOutcomes(t *testing.T) {
 		client := server.Client()
 		client.Timeout = 50 * time.Millisecond
 		if _, err := sendAliyunSMSRequest(context.Background(), client, server.URL+"/", aliyunTestAccessKeyID, aliyunTestAccessKeySecret,
-			aliyunTestPrepared(), "13800000000"); !SmsDeliveryOutcomeUnknown(err) {
+			aliyunTestPrepared(), "13800000000"); !DeliveryOutcomeUnknown(err) {
 			t.Fatalf("timeout = %v, want unknown outcome", err)
 		}
 	})

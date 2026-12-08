@@ -7,14 +7,8 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/notification"
+	smsprovider "vogo/internal/library/sms"
 	"vogo/internal/model"
-)
-
-// 短信渠道的服务商。
-const (
-	SMSProviderHTTP    = "http"
-	SMSProviderAliyun  = "aliyun"
-	SMSProviderTencent = "tencent"
 )
 
 // 阿里云短信默认接入地址、腾讯云短信默认地域。保存时把留空的值补成默认值，发送时只用保存的值。
@@ -45,14 +39,14 @@ func NormalizeSMSProviderFields(in model.NotificationChannelInput) model.Notific
 	in.SdkAppId = strings.TrimSpace(in.SdkAppId)
 	in.Region = strings.ToLower(strings.TrimSpace(in.Region))
 	switch in.Provider {
-	case SMSProviderHTTP:
+	case smsprovider.ProviderHTTP:
 		in.AccessKeyId, in.AccessKeySecret, in.ApiHost, in.SdkAppId, in.Region = "", "", "", "", ""
-	case SMSProviderAliyun:
+	case smsprovider.ProviderAliyun:
 		in.Endpoint, in.Token, in.SdkAppId, in.Region = "", "", "", ""
 		if in.ApiHost == "" {
 			in.ApiHost = AliyunSMSDefaultHost
 		}
-	case SMSProviderTencent:
+	case smsprovider.ProviderTencent:
 		in.Endpoint, in.Token, in.ApiHost = "", "", ""
 		if in.Region == "" {
 			in.Region = TencentSMSDefaultRegion
@@ -64,9 +58,9 @@ func NormalizeSMSProviderFields(in model.NotificationChannelInput) model.Notific
 // SMSCredentialsComplete 判断启用短信渠道所需的密钥是否已填写。
 func SMSCredentialsComplete(in model.NotificationChannelInput) bool {
 	switch in.Provider {
-	case SMSProviderHTTP:
+	case smsprovider.ProviderHTTP:
 		return in.Token != ""
-	case SMSProviderAliyun, SMSProviderTencent:
+	case smsprovider.ProviderAliyun, smsprovider.ProviderTencent:
 		return in.AccessKeySecret != ""
 	}
 	return false
@@ -78,16 +72,16 @@ func validateSMSChannel(in model.NotificationChannelInput) error {
 		return inputerror.Invalid("notification.sms_secret_invalid")
 	}
 	switch in.Provider {
-	case SMSProviderHTTP:
+	case smsprovider.ProviderHTTP:
 		return notification.ValidateHTTPSAddress(in.Endpoint)
-	case SMSProviderAliyun:
+	case smsprovider.ProviderAliyun:
 		if !cloudAccessKeyIDPattern.MatchString(in.AccessKeyId) {
 			return inputerror.Invalid("notification.aliyun_access_key_invalid")
 		}
 		if len(in.ApiHost) > 255 || !aliyunSMSHostPattern.MatchString(in.ApiHost) {
 			return inputerror.Invalid("notification.aliyun_host_invalid", i18n.Params{"example": AliyunSMSDefaultHost})
 		}
-	case SMSProviderTencent:
+	case smsprovider.ProviderTencent:
 		if !cloudAccessKeyIDPattern.MatchString(in.AccessKeyId) {
 			return inputerror.Invalid("notification.tencent_secret_id_invalid")
 		}

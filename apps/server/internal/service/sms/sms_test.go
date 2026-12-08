@@ -8,12 +8,11 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/gogf/gf/v2/encoding/gjson"
-
 	"vogo/internal/library/envelope"
 	"vogo/internal/model/entity"
 	"vogo/internal/test/sourcecheck"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
 )
 
 func TestSmsTemplateVariablesAreStrictUniqueAndSorted(t *testing.T) {
@@ -121,13 +120,6 @@ func TestSmsSendUsesTenantScopedIdempotencyAndConditionalFinalize(t *testing.T) 
 			t.Fatalf("SMS send must enforce idempotent state transitions; missing %q", expected)
 		}
 	}
-	gateway, err := os.ReadFile("provider_http.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(gateway), `Idempotency-Key", "sms-"+prepared.RequestID`) {
-		t.Fatal("SMS provider request must use the stable caller request id as idempotency key")
-	}
 }
 
 func TestSmsSendPayloadMatchRejectsIdempotencyKeyReuse(t *testing.T) {
@@ -154,20 +146,6 @@ func TestSmsSendPayloadMatchRejectsIdempotencyKeyReuse(t *testing.T) {
 		}
 	}
 }
-
-func TestSmsDeliveryUnknownErrorClassification(t *testing.T) {
-	uncertain := smsUnknownDelivery(assertiveSmsTestError("transport failed"))
-	if !SmsDeliveryOutcomeUnknown(uncertain) {
-		t.Fatal("ambiguous provider result must be classified as unknown")
-	}
-	if SmsDeliveryOutcomeUnknown(assertiveSmsTestError("configuration failed")) {
-		t.Fatal("pre-flight provider failure must stay failed")
-	}
-}
-
-type assertiveSmsTestError string
-
-func (e assertiveSmsTestError) Error() string { return string(e) }
 
 // 变量值不能带换行、控制字符、格式控制符（含改变文字方向的字符）和链接：模板正文由模板管理员审定，
 // 只有发送权限的人不能借变量值发出任意正文或冒充第二个签名。

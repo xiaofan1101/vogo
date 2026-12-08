@@ -13,7 +13,6 @@ import (
 
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
-	"vogo/internal/model"
 )
 
 // 腾讯云短信 SendSms（Version 2021-01-11），使用签名方法 v3 TC3-HMAC-SHA256。
@@ -67,8 +66,8 @@ func tc3Authorization(secretID, secretKey string, req tc3Request) string {
 		", Signature=" + signature
 }
 
-func sendTencentSMSWithConfig(ctx context.Context, prepared SmsPreparedSend, phone string, channel model.NotificationChannelInput, timeout time.Duration) (string, error) {
-	if channel.AccessKeyId == "" || channel.AccessKeySecret == "" || channel.SdkAppId == "" || channel.Region == "" {
+func sendTencentSMSWithConfig(ctx context.Context, prepared Message, phone string, channel Config, timeout time.Duration) (string, error) {
+	if channel.AccessKeyID == "" || channel.AccessKeySecret == "" || channel.SdkAppID == "" || channel.Region == "" {
 		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameTencent)
 	}
 	baseURL := "https://" + tencentSMSHost + "/"
@@ -80,7 +79,7 @@ func sendTencentSMSWithConfig(ctx context.Context, prepared SmsPreparedSend, pho
 }
 
 // tencentSendSmsPayload 组装 SendSms 请求体：号码用 E.164 格式，模板参数按模板内容里变量首次出现的顺序排列。
-func tencentSendSmsPayload(prepared SmsPreparedSend, phone, sdkAppID string) ([]byte, error) {
+func tencentSendSmsPayload(prepared Message, phone, sdkAppID string) ([]byte, error) {
 	e164, err := smsE164Phone(phone)
 	if err != nil {
 		return nil, err
@@ -111,8 +110,8 @@ func tencentSendSmsPayload(prepared SmsPreparedSend, phone, sdkAppID string) ([]
 	return payload, nil
 }
 
-func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL string, channel model.NotificationChannelInput, prepared SmsPreparedSend, phone string) (string, error) {
-	payload, err := tencentSendSmsPayload(prepared, phone, channel.SdkAppId)
+func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL string, channel Config, prepared Message, phone string) (string, error) {
+	payload, err := tencentSendSmsPayload(prepared, phone, channel.SdkAppID)
 	if err != nil {
 		return "", err
 	}
@@ -131,7 +130,7 @@ func sendTencentSMSRequest(ctx context.Context, client *http.Client, baseURL str
 	request.Header.Set("X-TC-Version", tencentSMSVersion)
 	request.Header.Set("X-TC-Timestamp", strconv.FormatInt(signed.Timestamp, 10))
 	request.Header.Set("X-TC-Region", channel.Region)
-	request.Header.Set("Authorization", tc3Authorization(channel.AccessKeyId, channel.AccessKeySecret, signed))
+	request.Header.Set("Authorization", tc3Authorization(channel.AccessKeyID, channel.AccessKeySecret, signed))
 	response, err := client.Do(request)
 	if err != nil {
 		return "", smsUnknownDelivery(smsProviderError("sms.provider_request_failed", smsProviderNameTencent))

@@ -13,6 +13,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/logforward"
 	"vogo/internal/library/pgmodel"
+	smsprovider "vogo/internal/library/sms"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -90,7 +91,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 		if err != nil {
 			return err
 		}
-		if err := ValidateSmsProviderSend(config.channel.Provider, config.template.ProviderTemplateId, config.template.Signature, phone); err != nil {
+		if err := smsprovider.ValidateSend(config.channel.Provider, config.template.ProviderTemplateId, config.template.Signature, phone); err != nil {
 			return err
 		}
 		rendered, _, err := RenderSmsTemplate(config.template.Content, map[string]string{"code": code})
@@ -116,7 +117,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 	status := "sent"
 	if sendErr != nil {
 		status = "failed"
-		if SmsDeliveryOutcomeUnknown(sendErr) {
+		if smsprovider.DeliveryOutcomeUnknown(sendErr) {
 			status = "unknown"
 		}
 	}

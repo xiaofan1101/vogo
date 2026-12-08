@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/logforward"
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/pgmodel"
+	smsprovider "vogo/internal/library/sms"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -195,7 +196,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 			return memberAuthError("member_auth.sms_channel_unavailable")
 		}
 		// 会员号码已是 E.164 格式，这里不通过只会是模板缺少服务商要求的模板编号或签名。
-		if smsservice.ValidateSmsProviderSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone) != nil {
+		if smsprovider.ValidateSend(channel.Provider, template.ProviderTemplateId, template.Signature, phone) != nil {
 			return memberAuthError("member_auth.invalid_sms_template")
 		}
 		now := time.Now().UTC()
@@ -266,7 +267,7 @@ func (s *sMemberAuth) smsSend(ctx context.Context, in model.MemberSMSSendInput, 
 	status := "sent"
 	if sendErr != nil {
 		status = "failed"
-		if smsservice.SmsDeliveryOutcomeUnknown(sendErr) {
+		if smsprovider.DeliveryOutcomeUnknown(sendErr) {
 			status = "unknown"
 		}
 	}

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"vogo/internal/library/inputerror"
-	"vogo/internal/model"
 )
 
 // 阿里云短信 SendSms（API 版本 2017-05-25），使用 V3 签名 ACS3-HMAC-SHA256。
@@ -108,20 +107,20 @@ func acs3Authorization(accessKeyID, accessKeySecret string, req acs3Request) str
 	return acs3SignatureAlgorithm + " Credential=" + accessKeyID + ",SignedHeaders=" + signedHeaders + ",Signature=" + signature
 }
 
-func sendAliyunSMSWithConfig(ctx context.Context, prepared SmsPreparedSend, phone string, channel model.NotificationChannelInput, timeout time.Duration) (string, error) {
-	if channel.AccessKeyId == "" || channel.AccessKeySecret == "" || channel.ApiHost == "" {
+func sendAliyunSMSWithConfig(ctx context.Context, prepared Message, phone string, channel Config, timeout time.Duration) (string, error) {
+	if channel.AccessKeyID == "" || channel.AccessKeySecret == "" || channel.APIHost == "" {
 		return "", smsProviderError("sms.provider_config_incomplete", smsProviderNameAliyun)
 	}
-	baseURL := "https://" + channel.ApiHost + "/"
+	baseURL := "https://" + channel.APIHost + "/"
 	client, err := smsOutboundClient(ctx, baseURL, timeout)
 	if err != nil {
 		return "", err
 	}
-	return sendAliyunSMSRequest(ctx, client, baseURL, channel.AccessKeyId, channel.AccessKeySecret, prepared, phone)
+	return sendAliyunSMSRequest(ctx, client, baseURL, channel.AccessKeyID, channel.AccessKeySecret, prepared, phone)
 }
 
 // aliyunSendSmsQuery 组装 SendSms 参数：按官方示例放在查询串中，请求体为空。
-func aliyunSendSmsQuery(prepared SmsPreparedSend, phone string) (map[string]string, error) {
+func aliyunSendSmsQuery(prepared Message, phone string) (map[string]string, error) {
 	e164, err := smsE164Phone(phone)
 	if err != nil {
 		return nil, err
@@ -143,7 +142,7 @@ func aliyunSendSmsQuery(prepared SmsPreparedSend, phone string) (map[string]stri
 	return query, nil
 }
 
-func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, accessKeyID, accessKeySecret string, prepared SmsPreparedSend, phone string) (string, error) {
+func sendAliyunSMSRequest(ctx context.Context, client *http.Client, baseURL, accessKeyID, accessKeySecret string, prepared Message, phone string) (string, error) {
 	query, err := aliyunSendSmsQuery(prepared, phone)
 	if err != nil {
 		return "", err

@@ -2,6 +2,7 @@ package sms
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,21 +11,75 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"vogo/internal/library/i18n"
-	"vogo/internal/model"
+	"vogo/internal/library/safelog"
 )
+
+// 腾讯云签名方法 v3 对照官方文档示例（文档把 SecretKey 写成 32 个星号，示例结果就是用它算出的）：
+// https://cloud.tencent.com/document/api/382/52072
+func TestTC3SignatureMatchesTencentOfficialExample(t *testing.T) {
+	const secretID = "AKID********************************"
+	const secretKey = "********************************"
+	request := tc3Request{
+		Service:     "cvm",
+		Host:        "cvm.tencentcloudapi.com",
+		Action:      "DescribeInstances",
+		ContentType: "application/json; charset=utf-8",
+		// 请求体与文档逐字节一致：中文以 JSON 转义形式出现，反引号字符串不解释转义。
+		Payload:   []byte(`{"Limit": 1, "Filters": [{"Values": ["\u672a\u547d\u540d"], "Name": "instance-name"}]}`),
+		Timestamp: 1551113065,
+	}
+
+	canonical := tc3CanonicalRequest(request)
+	wantCanonical := "POST\n" +
+		"/\n" +
+		"\n" +
+		"content-type:application/json; charset=utf-8\n" +
+		"host:cvm.tencentcloudapi.com\n" +
+		"x-tc-action:describeinstances\n" +
+		"\n" +
+		"content-type;host;x-tc-action\n" +
+		"35e9c5b0e3ae67532d3c9f17ead6c90222632e5b1ff7f6e89887f1398934f064"
+	if canonical != wantCanonical {
+		t.Fatalf("canonical request = %q, want %q", canonical, wantCanonical)
+	}
+	if hashed := sha256Hex([]byte(canonical)); hashed != "7019a55be8395899b900fb5564e4200d984910f34794a27cb3fb7d10ff6a1e84" {
+		t.Fatalf("hashed canonical request = %s", hashed)
+	}
+	want := "TC3-HMAC-SHA256 Credential=" + secretID + "/2019-02-25/cvm/tc3_request, " +
+		"SignedHeaders=content-type;host;x-tc-action, " +
+		"Signature=10b1a37a7301a02ca19a647ad722d5e43b4b3cff309d421d85b46093f6ab6c4f"
+	if got := tc3Authorization(secretID, secretKey, request); got != want {
+		t.Fatalf("authorization = %q, want %q", got, want)
+	}
+}
+
+// 派生密钥对照官方文档给出的 SecretDate、SecretService、SecretSigning；日期按 UTC 计算。
+func TestTC3DerivedKeysMatchTencentOfficialExample(t *testing.T) {
+	secretDate := hmacSHA256([]byte("TC3********************************"), "2019-02-25")
+	secretService := hmacSHA256(secretDate, "cvm")
+	secretSigning := hmacSHA256(secretService, "tc3_request")
+	for name, pair := range map[string][2]string{
+		"SecretDate":    {hex.EncodeToString(secretDate), "da98fb70dcf6b112dc21038d1eeeb3a95c74b4dcb12c1131f864f6066bd02be0"},
+		"SecretService": {hex.EncodeToString(secretService), "8d70cbefb03939f929db64d32dc2ba89b1095620119fe3e050e2b18c5bd2752f"},
+		"SecretSigning": {hex.EncodeToString(secretSigning), "b596b923aad85185e2d1f6659d2a062e0a86731226e021e61bfe06f7ed05f5af"},
+	} {
+		if pair[0] != pair[1] {
+			t.Fatalf("%s = %s, want %s", name, pair[0], pair[1])
+		}
+	}
+}
 
 const tencentTestSecretKey = "fixture-tencent-secret-never-sent"
 
-func tencentTestChannel() model.NotificationChannelInput {
-	return model.NotificationChannelInput{Channel: "sms", Provider: "tencent", AccessKeyId: "AKIDfixtureSecretId",
-		AccessKeySecret: tencentTestSecretKey, SdkAppId: "1400006666", Region: "ap-guangzhou"}
+func tencentTestChannel() Config {
+	return Config{Provider: "tencent", AccessKeyID: "AKIDfixtureSecretId",
+		AccessKeySecret: tencentTestSecretKey, SdkAppID: "1400006666", Region: "ap-guangzhou"}
 }
 
-func tencentTestPrepared() SmsPreparedSend {
+func tencentTestPrepared() Message {
 	// 模板内容是“您好 {{name}}，验证码 {{code}}，{{name}} 请勿泄露”：TemplateParamSet 按首次出现的顺序为 name、code。
-	return SmsPreparedSend{RequestID: "sys:auth:7", TemplateCode: "login", ProviderTemplateID: "449739", Signature: "Vogo",
+	return Message{RequestID: "sys:auth:7", TemplateCode: "login", ProviderTemplateID: "449739", Signature: "Vogo",
 		Variables: map[string]string{"code": "123456", "name": "张三"}, VariableOrder: []string{"name", "code"}}
 }
 
@@ -106,10 +161,10 @@ func TestTencentSendSmsOutcomes(t *testing.T) {
 			if err == nil {
 				t.Fatal("failure reported as success")
 			}
-			if SmsDeliveryOutcomeUnknown(err) != test.unknown {
-				t.Fatalf("unknown = %v, want %v (%v)", SmsDeliveryOutcomeUnknown(err), test.unknown, err)
+			if DeliveryOutcomeUnknown(err) != test.unknown {
+				t.Fatalf("unknown = %v, want %v (%v)", DeliveryOutcomeUnknown(err), test.unknown, err)
 			}
-			public := smsRecordedErrorText(SmsPublicMessage(err), i18n.ZhCN)
+			public := renderedText(safelog.PublicMessage(err, 500), i18n.ZhCN)
 			if !strings.Contains(public, test.wantError) {
 				t.Fatalf("recorded error %q does not contain %q", public, test.wantError)
 			}
@@ -126,7 +181,7 @@ func TestTencentSendSmsOutcomes(t *testing.T) {
 		client := server.Client()
 		baseURL := server.URL + "/"
 		server.Close()
-		if _, err := sendTencentSMSRequest(context.Background(), client, baseURL, tencentTestChannel(), tencentTestPrepared(), "+8613800000000"); !SmsDeliveryOutcomeUnknown(err) {
+		if _, err := sendTencentSMSRequest(context.Background(), client, baseURL, tencentTestChannel(), tencentTestPrepared(), "+8613800000000"); !DeliveryOutcomeUnknown(err) {
 			t.Fatalf("connection failure = %v, want unknown outcome", err)
 		}
 	})

@@ -20,7 +20,7 @@
 | `service/commerce` | 套餐购买、支付、退款和供应商实现 |
 | `service/tenant` | 租户管理、套餐授权和生命周期编排 |
 | `service/tenant/runtime`、`backup`、`renewal` | 配额与公开租户查询、备份恢复、续期计算 |
-| `service/notification`、`service/sms` | 通知任务与投递、短信模板与发送；通知不再调用短信私有结果校验 |
+| `service/notification`、`service/sms` | 通知任务与投递、短信模板与发送；通知不再调用短信私有结果校验；短信服务商的签名和调用在 `library/sms` |
 | `service/notification/channel`、`inbox`、`receiver` | 多个调用域共享的通知通道、收件人写入和收件地址校验 |
 | `service/monitor`、`cron` | 观测与告警、定时任务编排 |
 | `service/dashboard`、`service/devtool` | 业务概览、开发工具与代码生成 |
@@ -36,7 +36,7 @@
 - `tenancy` 持有租户事务、schema 白名单及受控建库。管理编排和备份恢复共同调用；已有 RLS、事务传播、回滚和 PostgreSQL 受控 DDL 语义保持一致。表白名单和 schema 校验规则保持私有，对外只提供查询函数及表名副本。
 - `pgmodel.RequireOne`、`RequireSingleRow` 检查数据库错误和影响行数。原身份源、短信中的重复实现已移除；业务错误码、提示与底层错误传播保持一致。
 - `relations` 持有关系元数据及完整性检查。备份值的还原函数只有备份恢复在用，放在 `service/tenant/backup`；Redis 分页扫描删除只有会员会话在用，放在 `service/member/sessioncache`。日期显示、手机号、ID 去重分别在 `utility/viewtime`、`utility/phone`、`utility/batchids`。
-- 对接外部系统的包（对象存储、日志外发、机器人通知、指标与链路追踪、性能剖析、表格文件）、进程运行环境（版本、运行模式、数据目录、环境变量配置）和安全能力（访问令牌与签名密钥在 `internal/library/token`）也都平铺在 `internal/library/`；不读配置、不连数据库的通用工具（雪花 ID、ID 去重、树、时间格式、手机号、链接地址、租户并发名额）在与 `internal` 同级的 `utility/`。放置规则见 [后端规则](../apps/server/AGENTS.md)。
+- 对接外部系统的包（云厂商按能力分包、包内一家一个文件：KMS、对象存储、短信服务商；以及日志外发、机器人通知、指标与链路追踪、性能剖析）、进程运行环境（版本、数据目录、环境变量配置）和安全能力（访问令牌与签名密钥在 `internal/library/token`）也都平铺在 `internal/library/`；不读配置、不连数据库的通用工具（雪花 ID、ID 去重、树、时间格式、手机号、链接地址、租户并发名额、表格文件、运行模式判断、登录密码校验）在与 `internal` 同级的 `utility/`。放置规则见 [后端规则](../apps/server/AGENTS.md)。
 
 业务私有函数仍留在所属模块。跨域真正需要的操作显式导出；不存在为维持根包调用方式而保留的包装函数。`internal/library/` 下的包都不反向依赖业务 Service，由结构测试检查。
 

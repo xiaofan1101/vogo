@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/security/directory"
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/directory"
+	"vogo/internal/library/envelope"
 	systemidentity "vogo/internal/service/system/identity"
 )
 

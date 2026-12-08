@@ -19,10 +19,10 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"

@@ -7,8 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/test/pgtest"
 )

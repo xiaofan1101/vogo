@@ -14,8 +14,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
 
-	"vogo/internal/base/tenancy"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 	"vogo/utility/snowflake"
 )
 

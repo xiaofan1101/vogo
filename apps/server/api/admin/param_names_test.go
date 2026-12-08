@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/library/fieldpolicy"
 )
 
 const adminAPIImportPrefix = "vogo/api/admin"

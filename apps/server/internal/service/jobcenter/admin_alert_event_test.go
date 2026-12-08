@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 )
 
 func TestAlertEventReceiverIsDecryptedWithEventAADAndMasked(t *testing.T) {

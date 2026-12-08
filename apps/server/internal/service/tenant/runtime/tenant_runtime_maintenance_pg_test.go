@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/test/pgtest"

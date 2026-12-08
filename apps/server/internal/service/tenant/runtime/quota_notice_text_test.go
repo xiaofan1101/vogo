@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 )
 
 // 配额提醒写进 admin_notice 的是编码和参数，同一条记录按中文、英文读出各是什么；配额名称也随查看人的语言翻译。

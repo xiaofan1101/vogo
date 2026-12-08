@@ -4,8 +4,6 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/os/gcmd"
-
-	"vogo/internal/boot"
 )
 
 var (
@@ -14,7 +12,7 @@ var (
 		Usage: "main",
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
-			return boot.Run(ctx)
+			return run(ctx)
 		},
 	}
 )

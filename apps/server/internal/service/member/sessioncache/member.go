@@ -6,7 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/safelog"
 )
 
 func Key(tenantId string, memberId int64, sessionId string) string {

@@ -55,7 +55,7 @@ var inputBoundExemptions = mergeInputBoundExemptions(
 	map[string]string{},
 	// ---- api/admin/common ----
 	map[string]string{
-		"api/admin/common.TableExportFileReq.Rows": "标签 max-length:5001 限制行数；服务层 tablefile.Validate（internal/infra/tablefile/tablefile.go，控制器 TableExport.File 调用）" +
+		"api/admin/common.TableExportFileReq.Rows": "标签 max-length:5001 限制行数；服务层 tablefile.Validate（internal/library/tablefile/tablefile.go，控制器 TableExport.File 调用）" +
 			"要求有表头，限制每行最多 200 列、每格最多 32767 个字符",
 	},
 	// ---- api/admin/configcenter ----

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 // 任务中心存数据库的密文绑定的用途：同一份密文换了用途、租户或对象编号就解不开。

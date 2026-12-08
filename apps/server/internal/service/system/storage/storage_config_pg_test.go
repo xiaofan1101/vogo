@@ -11,10 +11,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/env/datadir"
+	"vogo/internal/library/datadir"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/test/bizfixture"

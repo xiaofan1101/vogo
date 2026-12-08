@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/entity"
 )
 

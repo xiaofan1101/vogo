@@ -7,11 +7,11 @@ import (
 
 	"github.com/lib/pq"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 )
 
 var (

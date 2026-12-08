@@ -14,10 +14,10 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemauditlog "vogo/internal/service/system/auditlog"

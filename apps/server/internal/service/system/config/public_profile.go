@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/safelog"
 )
 
 const (

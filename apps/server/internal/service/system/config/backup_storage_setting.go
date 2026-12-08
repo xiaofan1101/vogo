@@ -7,9 +7,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 )

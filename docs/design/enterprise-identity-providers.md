@@ -58,7 +58,7 @@ OIDC 发现的认证端点必须与 Issuer 同源，Google 仅额外接受其公
 
 自动测试覆盖 OIDC 校验、浏览器绑定、五家目录快照与实时身份查询、HR 签名和滚动分页、停用状态、员工加密、备份密文重绑定及 PostgreSQL 不建号/不改权限边界。模拟供应商接口的通过不等同企业现场联调完成；上线还需各家真实应用凭据、同意的读取权限、回调白名单，以及在职/离职/组织移动样本。
 
-本次本地验收：后端 `go test ./...` 通过（55 个有测试的包）；新增目录凭据流程另经 `go test ./internal/security/directory -run TestEnterprise -count=1` 验证。`TestIdentity*` 在专用 PostgreSQL 库的所有者及受限 `vogo_app` 角色下通过。相关模型由 `gf gen dao` 生成，API 契约同步生成。
+本次本地验收：后端 `go test ./...` 通过（55 个有测试的包）；新增目录凭据流程另经 `go test ./internal/library/directory -run TestEnterprise -count=1` 验证。`TestIdentity*` 在专用 PostgreSQL 库的所有者及受限 `vogo_app` 角色下通过。相关模型由 `gf gen dao` 生成，API 契约同步生成。
 
 前端 `pnpm -F @vben/web-antd-vogo run typecheck`、登录布局 3 项 Vitest 回归、变更文件 oxfmt 格式检查通过。浏览器在 `http://127.0.0.1:5666/admin/system/identity-source` 验证新增类型选择、Okta 登录/目录凭据、Moka 人事字段、北森根组织和连接器字段、HR 同步设置与按需展开的接入帮助，未保存模拟来源。页面无 JavaScript 错误，仍有项目既有的 Vben / Vue 开发提示。本地后端已更新并通过健康检查；前端使用开发服务，本轮未做整套发布打包。
 

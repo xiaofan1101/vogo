@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 	systemaccess "vogo/internal/service/system/access"
 )
 

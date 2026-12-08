@@ -10,9 +10,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"

@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"time"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/antivirus"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model"
-	"vogo/internal/security/antivirus"
-	"vogo/internal/security/safelog"
 )
 
 // 上传文件病毒扫描的配置（「系统配置 → 上传配置」，平台级）。每次上传时读取，改了立即生效。

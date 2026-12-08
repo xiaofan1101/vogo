@@ -23,10 +23,10 @@ import (
 	"github.com/gorilla/websocket"
 	"golang.org/x/net/netutil"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/safelog"
 	systemaccess "vogo/internal/service/system/access"
 )
 

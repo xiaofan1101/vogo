@@ -9,11 +9,11 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 )
 
 // PrepareFieldParams checks actual submitted changes and restores omitted,

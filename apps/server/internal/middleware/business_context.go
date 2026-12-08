@@ -6,9 +6,9 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 )
 
 // maxUserAgentChars 是业务上下文保留的 User-Agent 字符数，与 sys_log.user_agent 的 varchar(512) 一致；

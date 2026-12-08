@@ -16,11 +16,11 @@ import (
 	gnet "github.com/shirou/gopsutil/v4/net"
 	"github.com/shirou/gopsutil/v4/process"
 
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/safelog"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility/snowflake"
 )

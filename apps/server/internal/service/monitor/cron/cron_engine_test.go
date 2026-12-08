@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 )
 
 func TestValidateCronTaskRejectsInvalidScheduleAndUnknownHandler(t *testing.T) {

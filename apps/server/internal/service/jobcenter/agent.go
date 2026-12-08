@@ -15,14 +15,14 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/envelope"
 	systemopenapi "vogo/internal/service/system/openapi"
 	"vogo/utility/snowflake"
 )

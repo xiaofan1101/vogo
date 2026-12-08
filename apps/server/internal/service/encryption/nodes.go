@@ -11,7 +11,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 const (

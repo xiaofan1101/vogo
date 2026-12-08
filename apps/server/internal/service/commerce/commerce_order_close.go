@@ -12,16 +12,16 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/operlog"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/operlog"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/safelog"
 )
 
 // 关闭订单：待支付订单可能已经把付款信息（订单号）交给了客户。只把本地订单标为关闭不够，客户仍能在渠道付款，

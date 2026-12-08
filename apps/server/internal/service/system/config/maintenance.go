@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 )
 
 const (

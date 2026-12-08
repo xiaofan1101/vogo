@@ -22,11 +22,11 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/glog"
 
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/env/datadir"
-	forward "vogo/internal/infra/logforward"
+	"vogo/internal/library/datadir"
+	forward "vogo/internal/library/logforward"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )

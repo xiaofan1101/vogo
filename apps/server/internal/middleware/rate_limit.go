@@ -7,10 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/ratelimit"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/ratelimit"
 	systemopenapi "vogo/internal/service/system/openapi"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )

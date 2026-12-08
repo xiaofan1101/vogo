@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 // 同一目录账号的全角半角、兼容字符、组合附加符和大小写写法规范化成同一个名字；看不见的字符、超长名字直接拒绝。

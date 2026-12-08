@@ -19,12 +19,12 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	agentbundle "vogo-agent-bundle"
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/envelope"
 )
 
 const maxAgentTemplateBytes = 512 * 1024 * 1024

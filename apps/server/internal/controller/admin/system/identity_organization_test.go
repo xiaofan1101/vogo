@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	api "vogo/api/admin/system"
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 func TestIdentityOrganizationConfigurationDTO(t *testing.T) {

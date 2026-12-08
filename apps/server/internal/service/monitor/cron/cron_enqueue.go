@@ -7,10 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 )
 
 func (s *sCron) RunNow(ctx context.Context, id int64, requestID string) error {

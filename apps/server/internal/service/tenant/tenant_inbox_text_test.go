@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/service/notification/inbox"
 )
 

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model"
 )
 

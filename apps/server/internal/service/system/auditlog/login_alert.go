@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/security/iplocation"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/iplocation"
 	"vogo/internal/service/notification/inbox"
 )
 

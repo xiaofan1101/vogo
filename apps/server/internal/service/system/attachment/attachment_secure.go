@@ -21,17 +21,17 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/infra/objectstore"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/objectstore"
+	"vogo/internal/library/outboundhttp"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/outboundhttp"
-	"vogo/internal/security/token"
 )
 
 const (

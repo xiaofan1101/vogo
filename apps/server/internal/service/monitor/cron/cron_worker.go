@@ -9,13 +9,13 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/infra/logforward"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/logforward"
+	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 )
 
 func (s *sCronEngine) schedulerLoop(ctx context.Context) {

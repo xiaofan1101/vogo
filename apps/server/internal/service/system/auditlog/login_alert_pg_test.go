@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 	"vogo/internal/test/bizfixture"
 )
 

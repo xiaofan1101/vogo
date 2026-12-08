@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 // 未配置加密主密钥时，找回密码的各步骤都原样返回「未配置主密钥」，提示去配置，不报笼统的「不可用」，也不碰 Redis。

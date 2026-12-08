@@ -7,9 +7,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/tenancy"
 	systemcsvio "vogo/internal/service/system/csvio"
 )
 

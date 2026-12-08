@@ -7,8 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/security/ipallowlist"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/ipallowlist"
+	"vogo/internal/library/safelog"
 )
 
 // ipBlocklistRefreshInterval 是每台服务重新读取全局 IP 黑名单的间隔：别的服务器上保存的名单最迟这么久后生效。

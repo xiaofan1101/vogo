@@ -2,7 +2,7 @@ package model
 
 import (
 	"github.com/gogf/gf/v2/os/gtime"
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 type IdentityMapping struct {

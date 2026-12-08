@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/library/agentsecret"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/agentsecret"
 )
 
 func TestTaskAgentConfigurationValidationAndManagedSettingIsolation(t *testing.T) {

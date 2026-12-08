@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"time"
 
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
 	"vogo/utility/tenantslots"
 )
 

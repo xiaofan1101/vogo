@@ -5,10 +5,10 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/token"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/token"
 	systemsession "vogo/internal/service/system/session"
 )
 

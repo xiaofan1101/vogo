@@ -15,9 +15,9 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
-	"vogo/internal/security/ratelimit"
+	"vogo/internal/library/ratelimit"
+	"vogo/internal/library/tenancy"
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 

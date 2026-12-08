@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"

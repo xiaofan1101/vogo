@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 	"vogo/internal/service/agentmanager"
 	"vogo/internal/service/configcenter"
 	"vogo/internal/service/jobcenter"

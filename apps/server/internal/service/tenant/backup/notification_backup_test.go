@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 	notificationchannel "vogo/internal/service/notification/channel"
 )
 

@@ -10,10 +10,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
-	forward "vogo/internal/infra/logforward"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	forward "vogo/internal/library/logforward"
 )
 
 // jobContentLimit 是任务执行日志单条内容外发时保留的最大字节数：脚本打印大量输出时不把目标塞满。

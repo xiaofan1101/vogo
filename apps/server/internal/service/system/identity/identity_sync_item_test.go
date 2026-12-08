@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/directory"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/directory"
 )
 
 func identityTestContexts() (context.Context, context.Context) {

@@ -3,6 +3,8 @@
 本文对照 GoFrame 官方模板、HotGo 和几个知名 Go 项目，评估 `apps/server` 当前的目录结构，给出目标结构和分阶段的迁移步骤。
 文中的方案、名字和分阶段是本文拟的，用户 2026-12-08 确认按建议执行，决定见第八节。
 
+> 当天后来又按 GoFrame 社区案例修订了一次：`boot` 并回 `cmd`，`base`、`env`、`infra`、`security` 合并为平铺的 `internal/library`。第二至八节是修订前的记录，现行结构以第九节为准。
+
 ## 一、参照对象
 
 | 项目 | 和本项目的关系 | 它怎么组织 |
@@ -47,7 +49,7 @@ apps/server/
 | # | 问题 | 依据 |
 | --- | --- | --- |
 | 1 | **`cmd` 职责过多**：一个 800 行的函数同时做启动检查、注册约 590 处路由和中间件、启动 14 个后台任务；还混着启动安全检查、节点号租约、前端静态文件服务 | HotGo 把路由拆到 `router`、启动初始化拆到 `global`；Gitea、Grafana、Kratos 也都把路由和启动编排分开 |
-| 2 | **翻译文案放在代码包里**：124 个 JSON 在 `internal/base/i18n/locales`，`manifest/i18n` 却是空的（实施时发现不能移，见 4.2） | GoFrame 约定 `manifest` 放交付用的数据（配置、SQL、i18n），HotGo 也把 i18n 放在 `manifest/i18n` |
+| 2 | **翻译文案放在代码包里**：124 个 JSON 在 `internal/library/i18n/locales`，`manifest/i18n` 却是空的（实施时发现不能移，见 4.2） | GoFrame 约定 `manifest` 放交付用的数据（配置、SQL、i18n），HotGo 也把 i18n 放在 `manifest/i18n` |
 | 3 | **本机遗留**：14 个空目录（`hack` 下 10 个一次性迁移和临时工具目录，`manifest`、`resource` 下 4 个迁移和上传目录）、根目录的二进制、`manifest/config` 里的本机证书和注册表文件、两个没用到的模板占位 | 这些不在 git 里，但在 IDE 里显示，让人误以为还有迁移工具 |
 | 4 | **`hack` 根目录混放**：两个 `//go:build ignore` 的 go 程序和 python 脚本、json 和子目录工具放在一起 | 小问题；每个工具一个子目录更好找 |
 | 5 | **`model` 平铺 465 个类型**：靠文件名前缀区分模块，只有 3 个模块有子包 | GoFrame 模板本身就是平铺；HotGo 按区域拆成约 7 个包（不是每个模块一个）。属于可选优化，见第五节 |
@@ -102,16 +104,16 @@ apps/server/
 
 依赖方向：`cmd → boot → router → controller → service`；`boot` 不被业务代码引用。结构测试加一条：`service`、`controller` 不能引用 `cmd`、`boot`、`router`。
 
-### 4.2 翻译文案留在 `internal/base/i18n/locales`（原计划移到 `manifest/i18n`，已取消）
+### 4.2 翻译文案留在 `internal/library/i18n/locales`（原计划移到 `manifest/i18n`，已取消）
 
 实施时做实验发现：GoFrame 的参数校验器会把每条自定义报错交给框架自带的 i18n 翻译，而框架自带的 i18n 会自动加载
 `manifest/i18n`、`manifest/config/i18n`、`i18n` 三个目录。翻译文件放进 `manifest/i18n` 后，校验报错的编码
 `common.batch_limit` 直接变成了固定的中文「单次批量操作最多支持 100 项」，不再按请求语言翻译，后端「编码加按语言翻译」
 的设计会被破坏。用户 2026-12-08 选择不移动：
 
-- 翻译表留在 `internal/base/i18n/locales/<语言>/`，由同一个包用 `go:embed` 读取；
+- 翻译表留在 `internal/library/i18n/locales/<语言>/`，由同一个包用 `go:embed` 读取；
 - 删掉空的 `manifest/i18n/.gitkeep`；
-- 后端规则写明不要建这三个目录，`internal/base/i18n` 加测试检查它们不存在。
+- 后端规则写明不要建这三个目录，`internal/library/i18n` 加测试检查它们不存在。
 
 ### 4.3 清理本机遗留（不进 git）
 
@@ -155,3 +157,36 @@ apps/server/
 2. `model` 选方案 A，保持平铺。
 3. 新目录名用 `boot`、`router`。
 4. `manifest/config` 里的 `agent_ca.crt`、`agent_ca.key`、`agent_registry.json` 删除；`.gitignore` 里对应的三条一并删除。
+
+## 九、修订：参照 GoFrame 社区案例（2026-12-08）
+
+用户指出 `env`、`infra`、`boot`、`security` 在其他项目里没见过，要求把 [GoFrame 社区案例](https://goframe.org/showcase) 列出的项目全部查一遍。
+
+### 9.1 调研范围
+
+案例页共 60 个仓库（GitHub 56 个、Gitee 4 个；PasteLayer 没有给仓库地址），逐个拉取完整文件树。其中 23 个是 GoFrame 标准布局的应用，其余是库、IDE 插件或自有布局的工具（crawlergo、skywalking-go、magma、KubeCube 等），不作参考。
+
+### 9.2 23 个应用在 GoFrame 自带目录之外加的目录
+
+| 目录 | 个数 | 使用的项目（GitHub 星数，2026-12-08） | 放什么 |
+| --- | --- | --- | --- |
+| `internal/router` | 6 | hotgo（2077）、gfast（1968）、EasyGoAdmin、devinggo、gf_cms、goframe-vue-element-admin | 路由注册 |
+| `internal/library` | 4，另有 gfast 放在根目录 | hotgo（22 个包）、xygo-admin（14 个）、gmanager、goframe-vue-element-admin | token、captcha、storager、sms/ems、location、contexts、hgorm、security、fieldperm 等，平铺 |
+| `internal/global` | 4 | hotgo、xygo-admin、letga、web-firewall | 全局初始化、运行模式 |
+| `boot` / `bootstrap` | 3 / 1 | golershop（340）、letga（28）在根目录，gfast 在 `internal/app/boot`；FssAdmin（2）用 `bootstrap` | `init()` 里初始化 casbin、token、nacos，或挂载模块 |
+| `infrastructure` | 0 | 只有 AppKernia、hummingbird 这类 DDD 分层项目 | 数据库适配 |
+| `env`、顶层 `security` | 0 | `security` 只在 xygo-admin 的 `library/security` 里出现 | — |
+
+启动编排在官方模板、hotgo、xygo-admin 里都写在 `internal/cmd`。
+
+### 9.3 决定和结果
+
+用户选择（原话「按 B 改」）：
+
+- `base`（11 个包）、`env`（4 个）、`infra`（6 个）、`security`（18 个）原名平铺移到 `internal/library/`，共 39 个包，没有重名；`library` 下的包不依赖 `service`，由结构测试检查。
+- `boot` 的 5 个文件并回 `internal/cmd`，启动函数改为包内的 `run`；启动链从 `cmd → boot → router` 变为 `cmd → router`。
+- `router`、`utility`、`test` 不动。
+
+`internal` 根目录现为：`cmd`、`consts`、`controller`、`dao`、`library`、`middleware`、`model`、`packed`、`router`、`service`、`test`。
+
+已知弱点：39 个包平铺后，从目录上看不出哪些属于安全能力、哪些是业务公共约定。

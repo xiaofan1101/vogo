@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 )
 
 func languageContext(lang i18n.Lang) context.Context {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 // 新设备：回看期内成功登录过的设备里没有它；新地点：回看期内登录过的地区里没有它，按「国家 + 省」比较，

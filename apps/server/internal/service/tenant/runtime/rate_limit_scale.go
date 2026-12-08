@@ -7,10 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/security/ratelimit"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/ratelimit"
+	"vogo/internal/library/safelog"
 )
 
 // RateLimitScaleQuotaKey 是租户后台限流倍率的配额项：租户每类后台请求的租户额度 = 每账号额度 × 倍率（见 ratelimit.TenantLimit）。

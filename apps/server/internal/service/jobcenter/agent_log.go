@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
-	"vogo/internal/infra/logforward"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/logforward"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"

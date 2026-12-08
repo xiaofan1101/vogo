@@ -7,8 +7,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -16,10 +16,10 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/envelope"
 	"vogo/internal/service/audituser"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"

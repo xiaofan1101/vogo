@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/envelope"
 	systemaccess "vogo/internal/service/system/access"
 	recycleservice "vogo/internal/service/system/recycle"
 )

@@ -28,7 +28,7 @@
 
 - 路由统一在 `apps/server/internal/router/routes.go` 注册，后台管理入口为 `/admin/*`。
 - 认证链路：`AdminAuth -> TenantResolver -> MaintenanceGuard -> AccountGuard -> Permission -> OperLog`。
-- JWT claims 位于 `apps/server/internal/security/token/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
+- JWT claims 位于 `apps/server/internal/library/token/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
 - 租户解析位于 `apps/server/internal/middleware/tenant.go`：
   - private 模式使用默认租户；
   - SaaS 模式下，已登录请求以 token 中 `tenantId` 为准；
@@ -46,7 +46,7 @@
 - `public.tenant` 记录租户元数据。
 - 只支持共享模式：所有租户业务表都在 `shared` schema，表级 RLS 通过 `tenant_id = current_setting('app.tenant_id', true)` 隔离；不再为租户创建独立 schema。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
-- 单租户配额覆盖存在 `public.tenant` 的三列上：`quota_max_users`、`quota_max_storage`（0 表示不限，为空用套餐的值），以及后台限流倍率 `quota_rate_limit_scale`。全站请求限流（`internal/security/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
+- 单租户配额覆盖存在 `public.tenant` 的三列上：`quota_max_users`、`quota_max_storage`（0 表示不限，为空用套餐的值），以及后台限流倍率 `quota_rate_limit_scale`。全站请求限流（`internal/library/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
 - `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
 - Server 配置里没有数据库超级用户连接；初始化数据库由运维用超级用户手工执行，不经过 Server。
@@ -228,7 +228,7 @@ flowchart LR
 - 备份文件：备份导出改为 `queued/running/success/failed` 异步任务，备份文件可同步到 `local/s3/minio/oss`，下载统一走平台权限保护接口。
 - 附件下载：新增附件临时访问地址接口，local 返回受租户权限保护的访问地址，S3/MinIO/OSS 返回带过期时间的预签名下载 URL。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
-- 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`、`cos`（腾讯云 COS）、`us3`（UCloud US3）；对象存储一律经各厂商官方 SDK 访问（`internal/infra/objectstore`）：AWS S3 用 aws-sdk-go-v2，MinIO 用 minio-go，阿里云 OSS 用 alibabacloud-oss-go-sdk-v2，腾讯云 COS 用 cos-go-sdk-v5，UCloud US3 用它的 S3 兼容网关加 aws-sdk-go-v2（UCloud 自己的 ufile-gosdk 的分片上传不能跨请求继续）；业务只调用读写、删除、签名下载和分片上传，所有请求走受出站地址策略保护的客户端；OSS、COS 必须填地域，US3 一次上传最大 1 GB；远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
+- 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`、`cos`（腾讯云 COS）、`us3`（UCloud US3）；对象存储一律经各厂商官方 SDK 访问（`internal/library/objectstore`）：AWS S3 用 aws-sdk-go-v2，MinIO 用 minio-go，阿里云 OSS 用 alibabacloud-oss-go-sdk-v2，腾讯云 COS 用 cos-go-sdk-v5，UCloud US3 用它的 S3 兼容网关加 aws-sdk-go-v2（UCloud 自己的 ufile-gosdk 的分片上传不能跨请求继续）；业务只调用读写、删除、签名下载和分片上传，所有请求走受出站地址策略保护的客户端；OSS、COS 必须填地域，US3 一次上传最大 1 GB；远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
 - 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；操作日志补变更前后详情查看（平台审计已并入操作日志）。
 - CI：新增当前项目可执行的前端 typecheck、后端 Go 测试、PostgreSQL RLS 集成测试、权限矩阵一致性检查和接口契约生成文件一致性检查。
 - API 文档：新增 `docs/generated/admin-api-contract.md` 和 `docs/generated/admin-openapi.json`，由 `apps/server/hack/tools/gen-api-contract/main.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。

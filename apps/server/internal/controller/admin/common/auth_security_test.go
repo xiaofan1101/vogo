@@ -17,8 +17,8 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 	"github.com/gogf/gf/v2/util/guid"
 
+	"vogo/internal/library/token"
 	"vogo/internal/middleware"
-	"vogo/internal/security/token"
 )
 
 // 退出只按请求里的访问令牌撤销会话：没有刷新令牌，也不再从 Cookie 里找会话；撤销失败返回错误，不假装成功。

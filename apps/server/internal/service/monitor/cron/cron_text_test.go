@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model"
-	"vogo/internal/security/safelog"
 )
 
 // 执行日志的失败原因存编码和参数：同一条记录按查看人的语言分别读出中文、英文。

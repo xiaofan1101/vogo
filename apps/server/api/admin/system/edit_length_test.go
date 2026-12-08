@@ -7,7 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/util/gvalid"
 
-	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/library/fieldpolicy"
 )
 
 // 编辑表单的长度限制与数据库列一致，超长时提示具体字段，而不是写库失败返回系统内部错误。

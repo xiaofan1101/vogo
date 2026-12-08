@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 // renderDataExportReadme 按导出语言（发起导出的人的界面语言）生成导出包里的说明：租户、导出时间、各表行数、

@@ -10,11 +10,11 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/safelog"
 )
 
 func refundQueryDelay(createdAt, now time.Time) time.Duration {

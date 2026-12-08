@@ -7,7 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/os/gcmd"
 
-	"vogo/internal/env/buildinfo"
+	"vogo/internal/library/buildinfo"
 )
 
 // NewVersionCommand 返回 vogo-server version：只打印构建注入的版本信息，不读配置、不连数据库。

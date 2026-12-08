@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/consts"
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
-// Agent 中心存数据库的密钥都用信封加密（internal/security/envelope），密文绑定租户、对象编号和下面的用途。
+// Agent 中心存数据库的密钥都用信封加密（internal/library/envelope），密文绑定租户、对象编号和下面的用途。
 const (
 	// PurposeCAPrivateKey 是运行环境 CA 私钥的用途，绑定租户和 CA 记录编号；
 	// agent_certificate_authority.private_key_ciphertext 存 {"$vogoEncrypted": 信封}。

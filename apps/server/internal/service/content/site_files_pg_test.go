@@ -13,10 +13,10 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	contentschema "vogo/internal/base/contentschema"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	contentschema "vogo/internal/library/contentschema"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/pgtest"

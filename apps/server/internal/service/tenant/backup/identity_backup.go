@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 // identityRestoreSyncRunMessage 是恢复后同步记录的错误说明（编码，同步记录列表按查看人的语言渲染）。

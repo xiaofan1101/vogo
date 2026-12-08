@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	systemconfig "vogo/internal/service/system/config"
 )

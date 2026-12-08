@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 )
 

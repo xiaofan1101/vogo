@@ -9,11 +9,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/infra/objectstore"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/objectstore"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"

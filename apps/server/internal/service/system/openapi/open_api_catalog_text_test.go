@@ -3,7 +3,7 @@ package openapi
 import (
 	"testing"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 // 内置开放 API 的默认名称和所属服务名都登记在翻译表里。

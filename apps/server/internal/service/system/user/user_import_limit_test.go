@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 )
 
 // 导入逐行做密码哈希：全站同时最多两个导入，名额用完时立即提示稍后再试，释放后可以继续导入。

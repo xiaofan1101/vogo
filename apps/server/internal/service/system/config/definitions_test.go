@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/security/ipallowlist"
+	"vogo/internal/library/ipallowlist"
 )
 
 func TestConfigDefinitionsAreConsistent(t *testing.T) {

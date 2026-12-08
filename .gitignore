@@ -35,7 +35,7 @@ logs
 *.log
 /.vogo/
 /.dev/
-# 开发环境的数据目录（日志、附件、租户备份、本地主密钥等，见 apps/server/internal/env/datadir）
+# 开发环境的数据目录（日志、附件、租户备份、本地主密钥等，见 apps/server/internal/library/datadir）
 /apps/server/vogo/
 npm-debug.log*
 yarn-debug.log*

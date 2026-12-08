@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 )
 
 func TestQueueActionCapabilitiesFollowSourceStateMachines(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 )

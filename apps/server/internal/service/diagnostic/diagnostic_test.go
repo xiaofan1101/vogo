@@ -10,10 +10,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/infra/diagnostics"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"

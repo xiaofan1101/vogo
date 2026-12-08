@@ -395,7 +395,7 @@ Apple server-to-server 通知采用独立入口，校验 JWT 签名、issuer/aud
 
 下列路径均位于 `/api/v1`，为新增设计。API 定义放 `api/api/member/v1`；管理接口放 `api/admin/member`，平台接口按现有平台模块结构落位。
 
-建议将供应商 HTTP 协议适配放 `internal/security/memberoauth/`，只提供授权 URL 构造、换码验签、标准化身份和适用的撤销操作，不访问会员数据库。会员建号、绑定、状态机、来源配置与会话编排放 `internal/service/member/member_auth*.go`，controller 保持入口校验和结果映射。标准化身份包含 provider、应用范围、subject、可选 UnionID、可选展示资料及验证来源；接口不能仅返回一个未经校验的邮箱。标准 OAuth/OIDC 和 JWT 验证优先使用维护中的协议库，不手写签名验证或凭空共享后台目录适配器。
+建议将供应商 HTTP 协议适配放 `internal/library/memberoauth/`，只提供授权 URL 构造、换码验签、标准化身份和适用的撤销操作，不访问会员数据库。会员建号、绑定、状态机、来源配置与会话编排放 `internal/service/member/member_auth*.go`，controller 保持入口校验和结果映射。标准化身份包含 provider、应用范围、subject、可选 UnionID、可选展示资料及验证来源；接口不能仅返回一个未经校验的邮箱。标准 OAuth/OIDC 和 JWT 验证优先使用维护中的协议库，不手写签名验证或凭空共享后台目录适配器。
 
 短信挑战与手机号归属放 `internal/service/member/member_sms.go`、`member_sms_credentials.go`，底层复用经过敏感变量改造的短信传输；QR 编排放 `internal/service/member/member_qr.go`。三者复用统一的会员身份解析、凭据变更锁、注册确认和会话签发，不各写一套忽略会员状态的登录逻辑。
 

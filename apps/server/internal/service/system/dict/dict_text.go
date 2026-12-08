@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
 )
 
 // 内置字典（初始化 SQL 写入）的名称、备注和标签存内置数据编码（dict.seed.*），由统一响应按请求语言换成译文；

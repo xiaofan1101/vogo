@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 )
 

@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 )
 
 func AuthSessionExpiredError() error {

@@ -80,8 +80,8 @@ func currentTestDir(t *testing.T) string {
 	return filepath.Dir(filepath.Dir(file))
 }
 
-// startupLayers 是启动链路的三个包及其先后：cmd 调 boot，boot 调 router。
-var startupLayers = map[string]int{"vogo/internal/cmd": 0, "vogo/internal/boot": 1, "vogo/internal/router": 2}
+// startupLayers 是启动链路的两个包及其先后：cmd 负责启动编排并调 router 注册路由。
+var startupLayers = map[string]int{"vogo/internal/cmd": 0, "vogo/internal/router": 1}
 
 func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 	serviceDir := currentTestDir(t)
@@ -111,7 +111,7 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 			return err
 		}
 		component := strings.Split(filepath.ToSlash(relative), "/")[0]
-		foundation := component == "base" || component == "infra" || component == "env"
+		foundation := component == "library"
 		for _, spec := range file.Imports {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
@@ -121,12 +121,12 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 				t.Errorf("%s 仍依赖旧根 Service", relative)
 			}
 			if foundation && strings.HasPrefix(dependency, "vogo/internal/service/") {
-				t.Errorf("基础能力 %s 不能反向依赖业务 Service %s", relative, dependency)
+				t.Errorf("library 组件 %s 不能反向依赖业务 Service %s", relative, dependency)
 			}
-			// 启动链路单向依赖 cmd → boot → router；业务、控制器、中间件等都不能引用这三个包。
+			// 启动链路单向依赖 cmd → router；业务、控制器、中间件等都不能引用这两个包。
 			if layer, ok := startupLayers[dependency]; ok {
 				if own, isStartup := startupLayers["vogo/internal/"+component]; !isStartup || own >= layer {
-					t.Errorf("%s 不能引用启动链路包 %s（只允许 cmd → boot → router）", relative, dependency)
+					t.Errorf("%s 不能引用启动链路包 %s（只允许 cmd → router）", relative, dependency)
 				}
 			}
 		}
@@ -178,7 +178,7 @@ func TestUtilityHoldsOnlyGeneralTools(t *testing.T) {
 			t.Errorf("utility 根目录不放代码，%s 应放进对应的工具子包", entry.Name())
 		}
 	}
-	allowed := map[string]bool{"vogo/internal/base/inputerror": true, "vogo/internal/consts": true}
+	allowed := map[string]bool{"vogo/internal/library/inputerror": true, "vogo/internal/consts": true}
 	err = filepath.WalkDir(utilityDir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr

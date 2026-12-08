@@ -11,8 +11,8 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
+	"vogo/internal/library/envelope"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/envelope"
 	"vogo/internal/test/sourcecheck"
 )
 

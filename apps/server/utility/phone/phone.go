@@ -3,8 +3,8 @@ package phone
 import (
 	"strings"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 )
 
 func ValidateOptionalPhone(phone string) error {

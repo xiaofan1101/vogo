@@ -7,7 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 func TestPaymentConfigEncryptDecrypt(t *testing.T) {

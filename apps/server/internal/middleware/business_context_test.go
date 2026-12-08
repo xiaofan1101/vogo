@@ -8,8 +8,8 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
 )
 
 func TestBusinessContextValuesCaptureRequestMetadata(t *testing.T) {

@@ -16,12 +16,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
-	"vogo/internal/env/datadir"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/datadir"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/utility/batchids"
 	"vogo/utility/tenantslots"

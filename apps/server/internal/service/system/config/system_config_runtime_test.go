@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 	"vogo/internal/test/sourcecheck"
 )
 
@@ -70,7 +70,7 @@ func TestProcessRuntimeConfigIsReappliedOnEveryNode(t *testing.T) {
 			t.Fatalf("process-wide config must be reapplied periodically on every node, missing %q", expected)
 		}
 	}
-	cmd, err := os.ReadFile("../../../boot/boot.go")
+	cmd, err := os.ReadFile("../../../cmd/boot.go")
 	if err != nil {
 		t.Fatal(err)
 	}

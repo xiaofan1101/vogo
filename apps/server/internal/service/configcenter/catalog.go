@@ -7,9 +7,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/relations"
 	"vogo/internal/dao"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/relations"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 	"vogo/internal/service/configcenter"
 	logforwardservice "vogo/internal/service/logforward"
 	systemconfig "vogo/internal/service/system/config"

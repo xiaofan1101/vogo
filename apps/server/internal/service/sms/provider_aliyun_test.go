@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 const (

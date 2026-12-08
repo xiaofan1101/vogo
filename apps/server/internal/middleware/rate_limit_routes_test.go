@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"vogo/hack/contract"
-	"vogo/internal/security/ratelimit"
+	"vogo/internal/library/ratelimit"
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 

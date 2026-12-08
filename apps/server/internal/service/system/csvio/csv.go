@@ -17,12 +17,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/env/datadir"
+	"vogo/internal/library/datadir"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model"
-	"vogo/internal/security/safelog"
 )
 
 const (

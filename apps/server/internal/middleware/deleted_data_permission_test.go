@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"vogo/api/admin/system"
-	recyclecatalog "vogo/internal/base/recyclecatalog"
+	recyclecatalog "vogo/internal/library/recyclecatalog"
 )
 
 func TestDeletedDataRoutePermissionCatalogMatchesResources(t *testing.T) {

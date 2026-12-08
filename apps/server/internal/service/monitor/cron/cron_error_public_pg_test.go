@@ -10,7 +10,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/safelog"
 )
 
 // 修复前执行失败的错误按 DiagnosticError（%+v）原样入库，再经列表和日志详情返回前端：

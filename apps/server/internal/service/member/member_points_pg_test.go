@@ -10,10 +10,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/lib/pq"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemorg "vogo/internal/service/system/org"

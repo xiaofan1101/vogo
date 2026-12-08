@@ -7,7 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/test/pgtest"

@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	commonApi "vogo/api/admin/common"
-	"vogo/internal/infra/diagnostics"
+	"vogo/internal/library/diagnostics"
 	diagnosticservice "vogo/internal/service/diagnostic"
 )
 

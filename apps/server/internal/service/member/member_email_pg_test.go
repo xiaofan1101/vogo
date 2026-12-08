@@ -13,10 +13,10 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/memberoauth"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/memberoauth"
 	membersessions "vogo/internal/service/member/sessioncache"
 	"vogo/internal/service/passwordreset"
 	systemsession "vogo/internal/service/system/session"

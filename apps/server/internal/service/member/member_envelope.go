@@ -8,8 +8,8 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/safelog"
 )
 
 // 会员认证的签名用途：每个用途从平台签名密钥派生各自的子密钥，一个用途的校验值不能拿到别的用途上用。

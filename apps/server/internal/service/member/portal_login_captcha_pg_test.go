@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/captcha"
 	"vogo/internal/model"
-	"vogo/internal/security/captcha"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -25,7 +25,7 @@ func skipPortalLoginCaptcha(t *testing.T) {
 }
 
 // 会员门户与后台相同：同一 IP 输错 3 次后，不带验证码返回 captcha_required，错的返回 captcha_invalid，
-// 正确的验证码加正确密码可以登录；换一个 IP 不需要验证码。验证码本身由 internal/security/captcha 的测试覆盖，这里用固定的替身。
+// 正确的验证码加正确密码可以登录；换一个 IP 不需要验证码。验证码本身由 internal/library/captcha 的测试覆盖，这里用固定的替身。
 func TestPortalLoginRequiresCaptchaAfterThreeFailuresPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	t.Cleanup(func() {

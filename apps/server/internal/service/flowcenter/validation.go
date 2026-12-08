@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	fm "vogo/internal/model/flowcenter"
 )
 

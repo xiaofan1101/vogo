@@ -5,12 +5,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	contentschema "vogo/internal/base/contentschema"
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	contentschema "vogo/internal/library/contentschema"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 )

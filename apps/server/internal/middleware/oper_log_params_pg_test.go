@@ -14,7 +14,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/test/pgtest"
 )
 

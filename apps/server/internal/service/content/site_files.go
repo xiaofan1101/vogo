@@ -9,10 +9,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	contentschema "vogo/internal/base/contentschema"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
+	contentschema "vogo/internal/library/contentschema"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
 	tenantruntime "vogo/internal/service/tenant/runtime"

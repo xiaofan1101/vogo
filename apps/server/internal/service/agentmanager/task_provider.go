@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/jobcenter"

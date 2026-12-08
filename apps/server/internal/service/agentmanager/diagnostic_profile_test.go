@@ -14,7 +14,7 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/infra/diagnostics"
+	"vogo/internal/library/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"

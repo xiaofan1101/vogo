@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/common"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/requestorigin"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
-	"vogo/internal/security/requestorigin"
-	"vogo/internal/security/token"
 	systemauth "vogo/internal/service/system/auth"
 	systemsession "vogo/internal/service/system/session"
 )

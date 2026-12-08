@@ -9,10 +9,10 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
-	"vogo/internal/security/token"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )

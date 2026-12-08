@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/test/bizfixture"

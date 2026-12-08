@@ -6,12 +6,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/identityaccess"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
-	"vogo/internal/security/identityaccess"
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	systemsession "vogo/internal/service/system/session"

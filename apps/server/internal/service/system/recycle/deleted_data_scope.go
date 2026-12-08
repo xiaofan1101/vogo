@@ -6,7 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/batchids"
 )

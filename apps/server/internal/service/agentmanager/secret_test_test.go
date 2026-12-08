@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/kms"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/kms"
 )
 
 func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T) {

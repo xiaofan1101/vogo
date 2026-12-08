@@ -11,9 +11,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/kms"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/kms"
 )
 
 func TestSecretSettingsAreEncryptedAtRestMaskedForAdminAndResolvedForAgent(t *testing.T) {

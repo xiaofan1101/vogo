@@ -54,7 +54,7 @@ func TestGeneratorExecuteKeepsProcessAndFilesystemIOOutsideTenantTransactions(t 
 			t.Fatalf("generation finalizer is missing %s", expected)
 		}
 	}
-	ScopeInfo := sourcecheck.Read(t, "../../base/tenancy/tenant_scope.go")
+	ScopeInfo := sourcecheck.Read(t, "../../library/tenancy/tenant_scope.go")
 	newTenantTransaction := sourcecheck.MethodBody(t, ScopeInfo, "WithNewTenantContext")
 	for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew", "SetTenantScopeTx"} {
 		if !strings.Contains(newTenantTransaction, expected) {

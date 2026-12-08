@@ -22,16 +22,16 @@
 ## 主动补充的逻辑与复核点
 
 1. **显式接口事务归属。** 防止继续依靠路径清单漏配外部副作用入口。影响 44 个接口的事务选择，已用真实绑定处理器、声明清单及短信 HTTP 回归验证；属于租户与持久化边界，需重点复核。
-2. **GoFrame PostgreSQL 元数据修复。** 真实退款测试发现当前 GoFrame 2.10 会把跨 schema 元数据标识裁成 `public"."tenant_refund`。在 `internal/base/pgmodel/pgsql_metadata.go` 的单一驱动边界规范化标识，不切换数据库、不改业务 SQL、不忽略错误。删除已被替代的会员认证缓存别名补丁。影响共用驱动，已验证 public/shared/租户同名表准确写入、事务回滚及会员公共应用/Apple 授权回归；这是框架缺陷修正，不是历史数据兼容。
+2. **GoFrame PostgreSQL 元数据修复。** 真实退款测试发现当前 GoFrame 2.10 会把跨 schema 元数据标识裁成 `public"."tenant_refund`。在 `internal/library/pgmodel/pgsql_metadata.go` 的单一驱动边界规范化标识，不切换数据库、不改业务 SQL、不忽略错误。删除已被替代的会员认证缓存别名补丁。影响共用驱动，已验证 public/shared/租户同名表准确写入、事务回滚及会员公共应用/Apple 授权回归；这是框架缺陷修正，不是历史数据兼容。
 3. **队列生命周期完整性。** Cron 仅清理终态，保留活动队列；无效备份路径提交失败状态，防止阻塞后续任务。备份文件不自动删除，避免在提交结果不确定时误删有效归档。
-4. **回归入口补齐。** CI 数据库任务增加 `internal/base/pgmodel` 和 `internal/middleware`，防止新增 PG 回归被默认跳过。修正之前移除 `it` 账号后遗留的种子测试断言，未改账号初始化行为。
+4. **回归入口补齐。** CI 数据库任务增加 `internal/library/pgmodel` 和 `internal/middleware`，防止新增 PG 回归被默认跳过。修正之前移除 `it` 账号后遗留的种子测试断言，未改账号初始化行为。
 
 ## 验证结果
 
 - `go test ./...`：通过，56 个有测试的包。
-- 使用本轮临时 PostgreSQL 容器、专用库执行 `VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/test/integration ./internal/base/pgmodel ./internal/middleware ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter ./internal/service/flowcenter -count=1`：8 个包通过；数据库重置仅作用于本轮创建的临时测试库。
+- 使用本轮临时 PostgreSQL 容器、专用库执行 `VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/test/integration ./internal/library/pgmodel ./internal/middleware ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter ./internal/service/flowcenter -count=1`：8 个包通过；数据库重置仅作用于本轮创建的临时测试库。
 - Cron、备份专项另以 `vogo_app` 执行，校验真实 RLS；多实例行为使用独立并发领取者测试。
-- `go test -race -p=1`：`internal/base/pgmodel`、`internal/middleware`、`internal/service` 的本轮关键用例通过，包含真实 PostgreSQL 并发领取、租约失效、事务边界及退款状态回归。
+- `go test -race -p=1`：`internal/library/pgmodel`、`internal/middleware`、`internal/service` 的本轮关键用例通过，包含真实 PostgreSQL 并发领取、租约失效、事务边界及退款状态回归。
 - `pnpm -F @vben/web-antd-vogo run typecheck`：通过。
 - `pnpm exec vitest run --dom apps/web-antd-vogo/src`：67 文件、297 项通过。
 - 使用实际 Vue 页面和模拟 API 数据完成 1920×1080 浏览器检查：备份四种状态、退款五种状态、Cron 六种状态及未知结果提示正确；未知执行无重试入口，失败执行保留重试入口。没有浏览器运行错误；此项为界面验证，不代替真实后端联调。

@@ -7,9 +7,9 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/infra/notification"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/notification"
+	"vogo/internal/library/safelog"
 	smsservice "vogo/internal/service/sms"
 )
 

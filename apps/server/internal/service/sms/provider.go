@@ -15,11 +15,11 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/outboundhttp"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model"
-	"vogo/internal/security/outboundhttp"
-	"vogo/internal/security/safelog"
 	notificationchannel "vogo/internal/service/notification/channel"
 )
 

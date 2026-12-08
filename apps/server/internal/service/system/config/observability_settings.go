@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strconv"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/infra/observability"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/observability"
 	"vogo/internal/model"
 )
 

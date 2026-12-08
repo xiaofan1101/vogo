@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 // 敏感配置的密文绑定租户和配置键：复制到其他租户或其他配置键的密文无法解密。

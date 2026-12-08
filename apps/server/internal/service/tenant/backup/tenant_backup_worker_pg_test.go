@@ -14,9 +14,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/base/pgmodel"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/test/pgtest"

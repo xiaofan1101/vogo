@@ -8,12 +8,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
-	"vogo/internal/security/envelope"
 )
 
 const (

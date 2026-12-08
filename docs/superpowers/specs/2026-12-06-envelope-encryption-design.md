@@ -42,7 +42,7 @@
 | `VOGO_CONFIG_CENTER_AES_KEY`    | 配置中心密文配置项                                                                                                                                                    |
 | `VOGO_MEMBER_IDENTITY_HASH_KEY` | 会员手机号哈希（按手机号查人）                                                                                                                                        |
 
-前五把都是主密钥直接加密业务数据，格式各不相同。Agent 模块已有对接 AWS、阿里云、腾讯云、华为云、Azure、Google 六家 KMS 的解密代码（`internal/security/kms/kms.go`），用于替租户解开他们自己提供的密文。
+前五把都是主密钥直接加密业务数据，格式各不相同。Agent 模块已有对接 AWS、阿里云、腾讯云、华为云、Azure、Google 六家 KMS 的解密代码（`internal/library/kms/kms.go`），用于替租户解开他们自己提供的密文。
 
 ## 主密钥配置
 
@@ -202,7 +202,7 @@ KMS 调用量：加密每个进程每天约 1 次；解密每个进程每天约�
 
 ## KMS 对接
 
-- 把 Agent 模块的六家 KMS 客户端抽到共享包（拟 `internal/security/kms`），补上加密；Agent「替租户用他自己的 KMS 解密」改为调用共享包，功能保留。
+- 把 Agent 模块的六家 KMS 客户端抽到共享包（拟 `internal/library/kms`），补上加密；Agent「替租户用他自己的 KMS 解密」改为调用共享包，功能保留。
 - 平台主密钥用云厂商角色或 SDK 标准环境变量取凭据（SDK 默认凭据链）；租户 KMS 仍按 Agent 现有规则（显式凭据、不允许自定义地址）。
 - 单次调用超时 10 秒（拟，与日志外发一致）；失败时报错，后台任务按各自的重试规则重试。
 

@@ -10,8 +10,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/lib/pq"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )

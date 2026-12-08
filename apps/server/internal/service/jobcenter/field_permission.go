@@ -6,7 +6,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 	"strconv"
 	"strings"
-	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/library/fieldpolicy"
 )
 
 func init() {

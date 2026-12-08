@@ -13,7 +13,7 @@ type CatalogResource = CatalogItem &
     fields: CatalogField[];
   };
 const catalog: CatalogResource[] = JSON.parse(
-  readFileSync('apps/server/internal/base/fieldpolicy/catalog.json', 'utf8'),
+  readFileSync('apps/server/internal/library/fieldpolicy/catalog.json', 'utf8'),
 ).resources;
 /** 服务端按界面语言选好资源和字段的名称后返回（目录里存了中英文两份）。 */
 function served(lang: string): RoleApi.FieldPermissionResource[] {
@@ -30,7 +30,7 @@ function served(lang: string): RoleApi.FieldPermissionResource[] {
 /** 服务端按界面语言翻译好内置菜单标题后返回（翻译表 menu.seed.<菜单名>）。 */
 function menuTitles(lang: string): Record<string, string> {
   return JSON.parse(
-    readFileSync(`apps/server/internal/base/i18n/locales/${lang}/menu.json`, 'utf8'),
+    readFileSync(`apps/server/internal/library/i18n/locales/${lang}/menu.json`, 'utf8'),
   );
 }
 function servedMenus(lang: string): RoleApi.PermissionMenu[] {

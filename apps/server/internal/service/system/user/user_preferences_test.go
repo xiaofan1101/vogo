@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 )
 
 func TestSavePreferencesRejectsOversizedContentBeforeWriting(t *testing.T) {

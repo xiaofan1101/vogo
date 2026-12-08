@@ -2,7 +2,7 @@ package config
 
 import (
 	"testing"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 // 租户设了自动锁屏时间时，用户只能选不超过它的时间且不能关闭；租户不自动锁屏时用户可以任选；选项之外的值一律拒绝。

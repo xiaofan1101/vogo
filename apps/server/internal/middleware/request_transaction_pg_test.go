@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )

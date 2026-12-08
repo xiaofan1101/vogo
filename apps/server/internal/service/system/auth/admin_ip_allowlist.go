@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/ipallowlist"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/ipallowlist"
+	"vogo/internal/library/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
 

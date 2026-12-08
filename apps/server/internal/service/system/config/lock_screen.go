@@ -3,7 +3,7 @@ package config
 import (
 	"context"
 	"strconv"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 // 锁屏设置：租户管理员在系统配置页统一设定，平台的设置是租户的默认值。

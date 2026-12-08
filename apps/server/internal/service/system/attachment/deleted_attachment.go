@@ -6,11 +6,11 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
-	"vogo/internal/base/relations"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/model/do"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 )

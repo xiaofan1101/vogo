@@ -11,12 +11,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/kms"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/kms"
 )
 
 const (

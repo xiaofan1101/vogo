@@ -7,7 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"

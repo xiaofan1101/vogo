@@ -7,7 +7,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	api "vogo/api/admin/common"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model"
 	systemidentity "vogo/internal/service/system/identity"
 )

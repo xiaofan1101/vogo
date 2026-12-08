@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model/do"
 	"vogo/utility/snowflake"
 )

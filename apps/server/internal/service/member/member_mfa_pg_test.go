@@ -10,14 +10,14 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/accountmfa"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/accountmfa"
-	"vogo/internal/security/token"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"

@@ -22,8 +22,8 @@ import (
 	commonAPI "vogo/api/admin/common"
 	configCenterAPI "vogo/api/admin/configcenter"
 	systemAPI "vogo/api/admin/system"
-	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/consts"
+	"vogo/internal/library/fieldpolicy"
 	systemaccess "vogo/internal/service/system/access"
 )
 

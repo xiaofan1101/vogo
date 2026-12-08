@@ -5,7 +5,7 @@ import (
 	"io"
 	"mime"
 
-	"vogo/internal/infra/objectstore"
+	"vogo/internal/library/objectstore"
 	systemattachment "vogo/internal/service/system/attachment"
 )
 

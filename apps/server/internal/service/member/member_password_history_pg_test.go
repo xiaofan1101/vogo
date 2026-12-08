@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
-	"vogo/internal/security/token"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"

@@ -6,13 +6,13 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/ipallowlist"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/ipallowlist"
 )
 
 // checkIPAllowlistSetting 保存后台登录 IP 白名单时，名单必须包含保存人当前的 IP，否则保存后自己马上就用不了后台。

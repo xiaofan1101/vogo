@@ -7,12 +7,12 @@ import (
 
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
-	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
+	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	commerceservice "vogo/internal/service/commerce"

@@ -3,7 +3,7 @@ package configcenter
 import (
 	"context"
 	"strings"
-	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/library/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"

@@ -12,17 +12,17 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 )
 
 // internalErrorKey 是内部错误给调用方的通用提示；原始错误只写服务器日志。
 const internalErrorKey = "common.internal_error"
 
-// JsonResponse 统一响应结构。出错时 Message 是按请求语言渲染的提示，Reason 是提示的编码（见 internal/base/i18n），
+// JsonResponse 统一响应结构。出错时 Message 是按请求语言渲染的提示，Reason 是提示的编码（见 internal/library/i18n），
 // 调用方需要按错误分支处理时认 Reason；提示是数据（如管理员填写的维护提示）时 Reason 为空。
 type JsonResponse struct {
 	Code      int         `json:"code"`

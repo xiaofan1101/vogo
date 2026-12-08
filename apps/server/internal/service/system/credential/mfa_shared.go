@@ -11,9 +11,9 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
-	"vogo/internal/security/accountmfa"
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/accountmfa"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/safelog"
 )
 
 func init() {

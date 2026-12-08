@@ -235,7 +235,7 @@ FILTER_OWNERS = {
  'taskEnvironment':'agent-manager:environment','taskConfiguration':'agent-manager:configuration','taskNode':'agent-manager:node','taskCA':'agent-manager:ca','taskEnrollment':'agent-manager:enrollment','taskCertificate':'agent-manager:certificate','taskDiagnostic':'agent-manager:diagnostic','job':'job-center:job','jobExecution':'job-center:execution','jobAlert':'job-center:alert','jobAlertEvent':'job-center:alert-event',
  'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen',
 }
-filter_catalog=json.loads((SERVER/'internal/base/listfilter/catalog.json').read_text())
+filter_catalog=json.loads((SERVER/'internal/library/listfilter/catalog.json').read_text())
 for alias,config in filter_catalog.items():
  if alias not in FILTER_OWNERS: raise ValueError('unclassified list filter '+alias)
  owner=FILTER_OWNERS[alias]
@@ -381,7 +381,7 @@ encoded=json.dumps(result,ensure_ascii=False,sort_keys=True,indent=2)+'\n'
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--check',action='store_true',help='fail if the committed field contract is stale')
 args=parser.parse_args()
-target=SERVER/'internal/base/fieldpolicy/catalog.json'
+target=SERVER/'internal/library/fieldpolicy/catalog.json'
 if args.check:
  # Formatters may change whitespace; compare the complete contract structure.
  if not target.exists() or json.loads(target.read_text())!=result:raise SystemExit('Field contract is stale: run python3 apps/server/hack/tools/field-catalog/field_catalog.py')

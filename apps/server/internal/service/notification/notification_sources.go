@@ -5,9 +5,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	notificationinbox "vogo/internal/service/notification/inbox"
 )

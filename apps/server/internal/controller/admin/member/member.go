@@ -4,8 +4,8 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/member"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 	memberservice "vogo/internal/service/member"
 )
 

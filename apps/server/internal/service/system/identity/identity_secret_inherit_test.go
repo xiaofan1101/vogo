@@ -3,7 +3,7 @@ package identity
 import (
 	"testing"
 
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 // 未填写的密钥沿用已保存的值；密钥发往的地址（授权服务、目录服务、LDAP 地址及加密方式）变化后必须重新填写，

@@ -10,8 +10,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/dao"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model/do"
 )
 

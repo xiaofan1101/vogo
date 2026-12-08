@@ -7,9 +7,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	contentschema "vogo/internal/base/contentschema"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	contentschema "vogo/internal/library/contentschema"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"

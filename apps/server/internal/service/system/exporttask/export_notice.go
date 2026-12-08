@@ -6,9 +6,9 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/safelog"
 	notificationservice "vogo/internal/service/notification"
 	notificationinbox "vogo/internal/service/notification/inbox"
 )

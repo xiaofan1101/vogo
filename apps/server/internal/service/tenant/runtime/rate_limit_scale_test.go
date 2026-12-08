@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/ratelimit"
+	"vogo/internal/library/ratelimit"
 )
 
 // stubScaleLoader 按租户返回预设的倍率覆盖值，并记录查询次数。

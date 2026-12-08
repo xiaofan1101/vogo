@@ -1,5 +1,5 @@
 // Package encryption 是后台「加密主密钥」：保存主密钥配置、自检、给各节点提供配置，以及换主密钥后的重新加密任务。
-// 加解密本身在 internal/security/envelope。
+// 加解密本身在 internal/library/envelope。
 package encryption
 
 import (
@@ -9,12 +9,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/pgmodel"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
-	"vogo/internal/security/envelope"
 	"vogo/utility/snowflake"
 )
 

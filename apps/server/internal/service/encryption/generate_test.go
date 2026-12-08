@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 func heldLocalKey(ctx context.Context, fingerprint string) (envelope.LocalKey, bool) {

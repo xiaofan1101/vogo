@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
 )
 
 // SendSMSHTTPWithConfig 通过通用 HTTP 网关发送短信，协议见 docs/design/notification-center.md。

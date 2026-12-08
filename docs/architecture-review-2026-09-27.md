@@ -84,7 +84,7 @@ flowchart TD
 
 HTTP API 外层前缀是 `/api/v1`，后台接口实际位于 `/api/v1/admin/...`。权限代码中的 `/admin/...` 是归一化路径，不能据此认为服务有两个相同入口。参见 [routes.go](../apps/server/internal/router/routes.go)。
 
-Worker 与 HTTP 同进程本身不构成错误；[boot.go](../apps/server/internal/boot/boot.go) 明确集中启动这些组件。需要先补齐任务的持久状态、领取与停机恢复，再根据负载决定是否支持独立 Worker 进程。
+Worker 与 HTTP 同进程本身不构成错误；[boot.go](../apps/server/internal/cmd/boot.go) 明确集中启动这些组件。需要先补齐任务的持久状态、领取与停机恢复，再根据负载决定是否支持独立 Worker 进程。
 
 ### 2.2 已有的良好设计
 
@@ -108,7 +108,7 @@ Worker 与 HTTP 同进程本身不构成错误；[boot.go](../apps/server/intern
 
 - [TenantResolver](../apps/server/internal/middleware/tenant.go#L112) 用数据库事务包住请求处理，回调返回 `r.GetError()`；路径例外列表没有实际接口 `POST /api/v1/admin/sms/send`。
 - [短信控制器](../apps/server/internal/controller/admin/sms/sms.go#L80) 原样传递上下文与 Service 错误。
-- [WithTenantContext](../apps/server/internal/base/tenancy/tenant_scope.go#L232) 使用 `PropagationRequired`。已核对安装的 GoFrame v2.10.0：存在事务时复用当前事务，内层回调退出不会独立提交。
+- [WithTenantContext](../apps/server/internal/library/tenancy/tenant_scope.go#L232) 使用 `PropagationRequired`。已核对安装的 GoFrame v2.10.0：存在事务时复用当前事务，内层回调退出不会独立提交。
 - [sms.go](../apps/server/internal/service/sms/sms.go#L505) 先准备发送记录，在 [607 行](../apps/server/internal/service/sms/sms.go#L607) 调网关，再更新状态；[633 行](../apps/server/internal/service/sms/sms.go#L633) 在失败或结果未知时返回 error。
 
 **后果：**看似分成“准备、发送、收尾”的三个阶段，实际上仍处在一个请求事务中。网关可能已经发送短信，本地 `sending/unknown/failed` 记录与幂等键却被回滚。重复请求可能再次触发外部发送；HTTP 等待也持续占用数据库事务。已有 `Idempotency-Key` 会发给网关，但是否阻止重复取决于网关契约，不能代替本地记录。
@@ -242,7 +242,7 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 **依据：**[ci.yml](../.github/workflows/ci.yml#L36) 前端只检查主应用类型与四个指定测试文件；后端先执行普通 `go test ./...`，数据库步骤只列出部分包，[数据库命令](../.github/workflows/ci.yml#L75) 未包含 `flowcenter`。
 
 - [flowcenter/postgres_test.go](../apps/server/internal/service/flowcenter/postgres_test.go#L41) 在未开启数据库开关时跳过，现有 CI 中没有重新执行这些用例，涉及投票、权限变化、并发与 RLS。
-- [database_security_pg_test.go](../apps/server/internal/boot/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
+- [database_security_pg_test.go](../apps/server/internal/cmd/database_security_pg_test.go#L15) 需要另外的角色安全断言开关，CI 未开启。
 - 门户类型检查、构建及其他前端关键测试未纳入当前 CI；`.github/workflows/build.yml`（已删除，产品构建改由[产品 CI](product-ci.md)执行）的构建任务只对上游 `vbenjs/vue-vben-admin` 执行，不能当作 Vogo 的构建保障。
 
 **建议：**以实际产品清单定义 CI：后台、门户、共享包受影响行为、Server、Agent，以及专用空测试库中的全部关键 PostgreSQL 测试。权限与字段矩阵检查应保留。源码结构测试适合约束 import/目录，不应代替事务、并发、恢复的行为测试。
@@ -274,7 +274,7 @@ XFF="198.51.100.8, 192.0.2.10" -> 198.51.100.8
 - 文档首页写清 Server、主后台、Portal、Agent 的启动、依赖、构建和部署关系。
 - `web-antd/web-antdv-next/web-ele/web-naive/web-tdesign` 等示例如果仍用于上游同步或 UI 参考，应明确用途，并与实际产品构建范围区分；如果已确认无用途，可以删除。不能仅因目录多就认定架构错误。
 - 根 `internal/` 是前端工程工具，Server 的 `internal/` 是 Go 包可见性边界，命名相同不需要强行统一。
-- Server 的 `utility/` 与 `internal/utility/` 应按具体能力归属判断，避免继续形成杂物目录；不要求一次性搬动所有工具代码。（2026-12-08 已落实：`internal/utility` 并入与 `internal` 同级的 `utility/<名称>`，根 `utility` 包按能力拆开，令牌在 `internal/security/token`，启动检查和雪花节点租约在 `internal/cmd`。）
+- Server 的 `utility/` 与 `internal/utility/` 应按具体能力归属判断，避免继续形成杂物目录；不要求一次性搬动所有工具代码。（2026-12-08 已落实：`internal/utility` 并入与 `internal` 同级的 `utility/<名称>`，根 `utility` 包按能力拆开，令牌在 `internal/library/token`，启动检查和雪花节点租约在 `internal/cmd`。）
 
 ### 4.2 Server 建议组织
 

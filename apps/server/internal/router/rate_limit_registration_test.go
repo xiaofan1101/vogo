@@ -8,7 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/security/ratelimit"
+	"vogo/internal/library/ratelimit"
 )
 
 // 统一兜底在 router 注册：语句超时标记和全局限流位于统一响应之后、开放接口门禁之前（限流在凭据查库之前）；

@@ -7,8 +7,8 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/system"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	systemuser "vogo/internal/service/system/user"
 )

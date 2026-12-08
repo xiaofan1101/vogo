@@ -7,10 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
 )

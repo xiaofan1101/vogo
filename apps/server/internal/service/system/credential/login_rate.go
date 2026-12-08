@@ -7,9 +7,9 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/security/clientip"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/clientip"
+	"vogo/internal/library/inputerror"
 )
 
 const (

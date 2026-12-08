@@ -11,10 +11,10 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/envelope"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )

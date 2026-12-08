@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
-	"vogo/internal/security/clientip"
+	"vogo/internal/library/clientip"
 )
 
 var clientIPResolver atomic.Pointer[clientip.Resolver]

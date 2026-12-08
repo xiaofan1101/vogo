@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/tenancy"
 )
 
 func TestDeletedParentSnapshotsAreRewrittenDuringTenantRestore(t *testing.T) {

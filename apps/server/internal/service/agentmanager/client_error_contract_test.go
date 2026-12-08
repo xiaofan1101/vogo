@@ -13,10 +13,10 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 )
 
 func TestClientSafeHelpersNeverExposeRawErrorMessages(t *testing.T) {

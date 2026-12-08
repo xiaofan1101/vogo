@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 )
 
 // seedKeysWrittenByCode 是代码运行时写入的内置数据编码（不在初始化 SQL 里），如创建租户时建的管理员角色。

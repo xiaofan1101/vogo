@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/token"
+	"vogo/internal/library/token"
 )
 
 func TestManagedAPITokenSecretAndRotation(t *testing.T) {

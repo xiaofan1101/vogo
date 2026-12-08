@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	recyclecatalog "vogo/internal/base/recyclecatalog"
+	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/service/system/menuseed"
 )
 

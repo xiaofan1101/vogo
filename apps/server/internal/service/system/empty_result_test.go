@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/pgmodel"
+	"vogo/internal/library/pgmodel"
 )
 
 func TestNoRowsErrorRequiresSentinel(t *testing.T) {

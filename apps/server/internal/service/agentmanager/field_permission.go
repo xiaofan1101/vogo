@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/fieldpolicy"
+	"vogo/internal/library/fieldpolicy"
 )
 
 // Agent 管理的写操作都要求全部数据范围（requireAllDataScope）。字段守卫比对这些资源的字段前先做同一检查，

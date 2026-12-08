@@ -10,12 +10,12 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/operlog"
 	"vogo/internal/model"
-	"vogo/internal/security/envelope"
 	"vogo/utility/snowflake"
 )
 

@@ -1,6 +1,6 @@
 // Package diagnostic 是后台的「性能诊断」：按需采集性能剖析（pprof），列出、解析、下载和删除。
 // 系统监控 → 性能诊断只采 Server 实例（仅平台）；Agent 中心 → 性能诊断只采本租户的 Agent。两边按对象类型分开，
-// 互相看不到对方的采集。采集、存储和解析在 internal/infra/diagnostics；这里负责权限、对象校验和接口数据。
+// 互相看不到对方的采集。采集、存储和解析在 internal/library/diagnostics；这里负责权限、对象校验和接口数据。
 package diagnostic
 
 import (
@@ -13,12 +13,12 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
-	"vogo/internal/infra/diagnostics"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/diagnostics"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy/validation"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
 )

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/infra/objectstore"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/objectstore"
+	"vogo/internal/library/safelog"
 )
 
 // 对象存储的业务调用：按存储配置用各厂商官方 SDK 建立客户端（见 objectstore 包），业务只调用读写、删除、签名下载

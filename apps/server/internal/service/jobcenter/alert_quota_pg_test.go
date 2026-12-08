@@ -12,11 +12,11 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/envelope"
 	"vogo/internal/service/alertmail"
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/test/bizfixture"

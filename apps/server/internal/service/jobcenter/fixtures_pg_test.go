@@ -9,8 +9,8 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
 	"vogo/internal/model/do"
-	"vogo/internal/security/envelope"
 	"vogo/utility/snowflake"
 )
 

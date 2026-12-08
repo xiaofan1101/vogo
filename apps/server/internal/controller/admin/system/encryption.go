@@ -5,7 +5,7 @@ import (
 	"time"
 
 	v1 "vogo/api/admin/system"
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 	encryptionservice "vogo/internal/service/encryption"
 )
 

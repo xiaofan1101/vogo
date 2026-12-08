@@ -13,10 +13,10 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/robfig/cron/v3"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/consts"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/safelog"
 	"vogo/utility/snowflake"
 )
 

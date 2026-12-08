@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	smsservice "vogo/internal/service/sms"
 	"vogo/utility/batchids"

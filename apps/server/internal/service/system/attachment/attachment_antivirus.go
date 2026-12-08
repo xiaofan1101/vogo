@@ -8,10 +8,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/security/antivirus"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/antivirus"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
 

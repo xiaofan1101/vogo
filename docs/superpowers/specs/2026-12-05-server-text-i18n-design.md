@@ -26,10 +26,10 @@
 
 ## 翻译表
 
-- 位置：`apps/server/internal/base/i18n/locales/<语言>/<领域>.json`，用 `go:embed` 编进程序（部署不带 `manifest`）。
+- 位置：`apps/server/internal/library/i18n/locales/<语言>/<领域>.json`，用 `go:embed` 编进程序（部署不带 `manifest`）。
 - 每个文件是扁平的「编码 → 文案」对象。编码形如 `<领域>.<名称>`，领域与文件名相同，名称用小写下划线；内嵌已有标识（配置键、渠道编码等）时保持原样，例如 `config.items.site.adminEntryEnabled.name`。
 - 文案里的参数写成 `{name}`。参数值是 `i18n.Message`（编码 + 参数）时按同一语言翻译后代入，其余按原样代入。
-- 测试（`internal/base/i18n`）：
+- 测试（`internal/library/i18n`）：
   - 中英文编码集合相同，同一编码的参数名相同；英文里没有中文。
   - 编码前缀与文件名一致。
   - 代码里用到的编码都在表里；表里的编码都被代码用到（按编码族登记的除外，见各节）。
@@ -77,7 +77,7 @@
 
 ## 交付步骤
 
-1. 翻译机制：`internal/base/i18n`、语言判定、`inputerror` 新构造、响应中间件、覆盖测试；前端 `request.ts` 和官网改用 `message`/`reason`。
+1. 翻译机制：`internal/library/i18n`、语言判定、`inputerror` 新构造、响应中间件、覆盖测试；前端 `request.ts` 和官网改用 `message`/`reason`。
 2. 登录和账号相关报错、登录日志。
 3. 之前按前端翻译做的四处和后端定义的名称、说明。
 4. 其余模块的报错和校验标签，按模块逐个迁移。

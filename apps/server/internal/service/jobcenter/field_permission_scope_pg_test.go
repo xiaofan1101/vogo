@@ -9,8 +9,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/base/fieldpolicy"
 	"vogo/internal/consts"
+	"vogo/internal/library/fieldpolicy"
 	jobmodel "vogo/internal/model/jobcenter"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"

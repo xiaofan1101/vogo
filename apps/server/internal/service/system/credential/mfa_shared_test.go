@@ -11,8 +11,8 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
-	"vogo/internal/security/accountmfa"
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/accountmfa"
+	"vogo/internal/library/envelope"
 )
 
 // 二次验证密钥存成信封并绑定主体：本主体能核对动态码，搬到别的账号或会员主体上解不开。

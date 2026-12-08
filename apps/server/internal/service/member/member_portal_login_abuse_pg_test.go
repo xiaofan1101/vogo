@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/test/pgtest"

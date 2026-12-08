@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
-	"vogo/internal/security/token"
 )
 
 type managedAPIGate struct {

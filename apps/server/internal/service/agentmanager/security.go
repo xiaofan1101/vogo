@@ -12,9 +12,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 )
 

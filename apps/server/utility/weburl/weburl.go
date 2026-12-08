@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
 )
 
 // Validate 只接受 http 或 https 开头、带主机名的完整地址，空值放行。javascript:、data: 等协议和

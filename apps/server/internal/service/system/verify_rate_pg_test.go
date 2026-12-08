@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/security/accountmfa"
+	"vogo/internal/library/accountmfa"
+	"vogo/internal/library/bizctx"
 	systemauth "vogo/internal/service/system/auth"
 	systemcredential "vogo/internal/service/system/credential"
 	systemuser "vogo/internal/service/system/user"

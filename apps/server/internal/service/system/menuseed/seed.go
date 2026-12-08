@@ -3,7 +3,7 @@ package menuseed
 import (
 	"strings"
 
-	recyclecatalog "vogo/internal/base/recyclecatalog"
+	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/service/system/platformmenu"
 )
 

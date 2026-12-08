@@ -1,7 +1,7 @@
 // Package profiling collects on-demand pprof profiles of the Agent process and
 // streams them back to the Server over the diagnostic channel.
 //
-// The collector mirrors the Server's own (apps/server/internal/infra/diagnostics):
+// The collector mirrors the Server's own (apps/server/internal/library/diagnostics):
 // one command may select several profile types and the result is a zip with
 // one <type>.pb.gz per type. CPU, mutex and block profiles share one window of
 // Seconds; heap (after a GC) and goroutine snapshots are taken when the window

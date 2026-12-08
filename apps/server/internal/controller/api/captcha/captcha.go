@@ -6,7 +6,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/api/captcha/v1"
-	captchaservice "vogo/internal/security/captcha"
+	captchaservice "vogo/internal/library/captcha"
 )
 
 var Captcha = cCaptcha{}

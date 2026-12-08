@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/captcha"
 	"vogo/internal/model/do"
-	"vogo/internal/security/captcha"
 	systemauditlog "vogo/internal/service/system/auditlog"
 	systemauth "vogo/internal/service/system/auth"
 )

@@ -11,9 +11,9 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/base/tenancy"
-	"vogo/internal/security/agentsecret"
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/agentsecret"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/service/agentmanager"
 	"vogo/internal/service/jobcenter"
 )

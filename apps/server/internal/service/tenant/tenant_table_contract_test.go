@@ -6,7 +6,7 @@ import (
 	"sort"
 	"testing"
 
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/tenancy"
 )
 
 func TestTenantScopedTablesMatchSharedRLSTables(t *testing.T) {

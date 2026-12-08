@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"vogo/internal/library/envelope"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/envelope"
 )
 
 // 第三方凭据、手机号等密文绑定租户、记录编号和用途：搬到别的记录或别的用途上解不开。

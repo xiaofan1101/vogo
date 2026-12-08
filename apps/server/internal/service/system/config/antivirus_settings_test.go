@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/security/antivirus"
+	"vogo/internal/library/antivirus"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 )
 
 // 连不上 clamd 的提示按请求语言显示：失败原因也按编码翻译，系统报错原文原样带出，英文界面不出现中文。

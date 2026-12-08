@@ -9,11 +9,11 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/safelog"
 )
 
 // 写进表里的系统文字存编码和参数：同一条记录按查看人的语言分别读出中文、英文。

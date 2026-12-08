@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model/entity"
 	notificationinbox "vogo/internal/service/notification/inbox"
 )

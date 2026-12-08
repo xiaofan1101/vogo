@@ -11,9 +11,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gcfg"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/operlog"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/operlog"
 	"vogo/internal/model"
 	systemstorage "vogo/internal/service/system/storage"
 	"vogo/internal/test/pgtest"

@@ -8,9 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
 	systemconfig "vogo/internal/service/system/config"
 )
 

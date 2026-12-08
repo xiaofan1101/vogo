@@ -3,8 +3,8 @@ package config
 import (
 	"strings"
 
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 )
 
 // IsPlatformConfigKey 判断配置项是否影响整个服务进程，只能由平台租户维护；所有租户运行时都读取平台值。

@@ -7,9 +7,9 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/internal/base/operlog"
-	tenantvalidation "vogo/internal/base/tenancy/validation"
 	"vogo/internal/consts"
+	"vogo/internal/library/operlog"
+	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 )

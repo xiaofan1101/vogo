@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/safelog"
 )
 
 func TestAlertReceiverFingerprintIsStableTenantScopedAndOpaque(t *testing.T) {

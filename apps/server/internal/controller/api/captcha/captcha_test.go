@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	captchaservice "vogo/internal/security/captcha"
+	captchaservice "vogo/internal/library/captcha"
 )
 
 func TestIssueMapsChallengeToResponse(t *testing.T) {

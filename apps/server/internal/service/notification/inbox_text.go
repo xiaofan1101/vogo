@@ -6,8 +6,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
 	"vogo/internal/model"
 	notificationinbox "vogo/internal/service/notification/inbox"
 )

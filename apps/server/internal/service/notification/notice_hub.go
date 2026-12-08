@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
 )
 
 const (

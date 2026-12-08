@@ -10,8 +10,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemmaintenance "vogo/internal/service/system/maintenance"
 	"vogo/internal/test/pgtest"

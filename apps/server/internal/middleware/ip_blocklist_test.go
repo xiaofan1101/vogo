@@ -15,9 +15,9 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/security/clientip"
-	"vogo/internal/security/ipallowlist"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/clientip"
+	"vogo/internal/library/ipallowlist"
 )
 
 // serveIPBlocklist 启动一个只挂黑名单中间件的服务；客户端 IP 由测试通过请求头指定（生产环境由 BusinessContext 按可信代理识别）。

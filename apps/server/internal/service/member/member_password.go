@@ -6,8 +6,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	systemcredential "vogo/internal/service/system/credential"
 )

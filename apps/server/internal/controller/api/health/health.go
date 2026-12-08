@@ -16,7 +16,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/api/health/v1"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/safelog"
 )
 
 const (

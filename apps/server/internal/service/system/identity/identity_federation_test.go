@@ -3,7 +3,7 @@ package identity
 import (
 	"testing"
 
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 func TestSAMLSigningCertChangeIsDetected(t *testing.T) {

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
-	"vogo/internal/infra/observability"
-	"vogo/internal/security/antivirus"
-	"vogo/internal/security/ipallowlist"
+	"vogo/internal/library/antivirus"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/ipallowlist"
+	"vogo/internal/library/observability"
 )
 
 // Kind 是配置值的类型，决定页面控件和保存时的校验。

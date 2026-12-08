@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/inputerror"
 )
 
 func ParseTenantTime(value string) (time.Time, error) {

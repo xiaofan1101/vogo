@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/inputerror"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/directory"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/directory"
-	"vogo/internal/security/envelope"
 )
 
 const IdentityEmployeePurpose = "identity_source.employee"

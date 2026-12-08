@@ -11,7 +11,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/api/api/member/v1"
-	"vogo/internal/security/memberoauth"
+	"vogo/internal/library/memberoauth"
 	memberservice "vogo/internal/service/member"
 )
 

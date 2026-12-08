@@ -7,10 +7,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/operlog"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/operlog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
 )

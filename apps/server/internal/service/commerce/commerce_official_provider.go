@@ -22,10 +22,10 @@ import (
 	"strings"
 	"time"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/outboundhttp"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/outboundhttp"
 )
 
 const (

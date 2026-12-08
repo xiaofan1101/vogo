@@ -8,11 +8,11 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
-	contentschema "vogo/internal/base/contentschema"
-	"vogo/internal/base/fieldpolicy"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	contentschema "vogo/internal/library/contentschema"
+	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/pgmodel"
 )
 
 func fieldRecordModel(ctx context.Context, tx gdb.TX, resource string) *gdb.Model {

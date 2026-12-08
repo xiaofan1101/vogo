@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 	systemconfig "vogo/internal/service/system/config"
 )
 

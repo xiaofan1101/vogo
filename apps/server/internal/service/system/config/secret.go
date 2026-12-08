@@ -3,7 +3,7 @@ package config
 import (
 	"context"
 
-	"vogo/internal/security/envelope"
+	"vogo/internal/library/envelope"
 )
 
 // 密文配置（KindSecret）用信封加密后存进 sys_config.value；

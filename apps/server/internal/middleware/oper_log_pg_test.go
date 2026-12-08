@@ -16,9 +16,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/operlog"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/operlog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/test/pgtest"
 )
 

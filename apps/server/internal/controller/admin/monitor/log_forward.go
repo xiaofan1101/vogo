@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/monitor"
-	forward "vogo/internal/infra/logforward"
+	forward "vogo/internal/library/logforward"
 	"vogo/internal/model"
 	logforwardservice "vogo/internal/service/logforward"
 )

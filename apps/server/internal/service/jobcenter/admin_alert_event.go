@@ -9,12 +9,12 @@ import (
 
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/i18n"
 	"vogo/internal/dao"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/safelog"
 )
 
 func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {

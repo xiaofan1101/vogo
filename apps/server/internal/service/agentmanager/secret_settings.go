@@ -10,10 +10,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"vogo/internal/library/agentsecret"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/kms"
 	agentmodel "vogo/internal/model/agentmanager"
-	"vogo/internal/security/agentsecret"
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/kms"
 )
 
 const (

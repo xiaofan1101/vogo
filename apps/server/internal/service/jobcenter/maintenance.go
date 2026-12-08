@@ -9,9 +9,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/security/safelog"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/safelog"
 	systemconfig "vogo/internal/service/system/config"
 )
 

@@ -5,7 +5,7 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	tenantvalidation "vogo/internal/base/tenancy/validation"
+	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/service/system/menuseed"
 )
 

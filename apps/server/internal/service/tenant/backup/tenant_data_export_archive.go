@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode"
 
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/tenancy"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/tenancy"
 	systemattachment "vogo/internal/service/system/attachment"
 )
 

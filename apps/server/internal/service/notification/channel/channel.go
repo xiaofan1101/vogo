@@ -7,14 +7,14 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/internal/base/inputerror"
-	"vogo/internal/base/pgmodel"
 	"vogo/internal/dao"
-	"vogo/internal/infra/notification"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/notification"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/envelope"
 )
 
 func ValidateNotificationChannel(in model.NotificationChannelInput) error {

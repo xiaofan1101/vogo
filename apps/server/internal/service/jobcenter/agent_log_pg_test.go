@@ -11,8 +11,8 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/library/envelope"
 	jobmodel "vogo/internal/model/jobcenter"
-	"vogo/internal/security/envelope"
 )
 
 type leasedLogAttempt struct {

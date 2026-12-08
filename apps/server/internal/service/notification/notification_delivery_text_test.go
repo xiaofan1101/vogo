@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
 )
 
 // 投递记录的原因存编码：每个编码都登记了，同一条记录按查看人的语言读出；没登记的值原样返回。

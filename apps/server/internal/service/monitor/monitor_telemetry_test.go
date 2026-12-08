@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"vogo/internal/base/i18n"
+	"vogo/internal/library/i18n"
 	notificationreceiver "vogo/internal/service/notification/receiver"
 )
 

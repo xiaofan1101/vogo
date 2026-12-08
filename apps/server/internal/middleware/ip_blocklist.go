@@ -8,11 +8,11 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
-	"vogo/internal/security/ipallowlist"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/ipallowlist"
 )
 
 // 全局 IP 黑名单分两层拦截，用同一份名单（systemconfig.Config().IPBlocklist，进程内缓存）和同一个客户端 IP

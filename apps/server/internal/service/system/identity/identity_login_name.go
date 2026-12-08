@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"vogo/internal/security/directory"
+	"vogo/internal/library/directory"
 )
 
 // identityLoginNameMaxRunes 企业目录登录名规范化后的最大长度，与登录日志 username 列（varchar(64)）一致：

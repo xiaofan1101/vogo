@@ -11,16 +11,16 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/base/pgmodel"
-	"vogo/internal/base/tenancy"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	forward "vogo/internal/infra/logforward"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/i18n"
+	forward "vogo/internal/library/logforward"
+	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	"vogo/internal/security/safelog"
 	"vogo/utility/snowflake"
 )
 

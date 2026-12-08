@@ -14,8 +14,8 @@ import (
 	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/ratelimit"
 	"vogo/internal/model"
-	"vogo/internal/security/ratelimit"
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 

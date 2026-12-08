@@ -11,11 +11,11 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/base/bizctx"
-	"vogo/internal/base/i18n"
-	"vogo/internal/security/clientip"
-	"vogo/internal/security/envelope"
-	"vogo/internal/security/memberoauth"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/clientip"
+	"vogo/internal/library/envelope"
+	"vogo/internal/library/i18n"
+	"vogo/internal/library/memberoauth"
 )
 
 // 验证码规则：后台用户和会员一致。

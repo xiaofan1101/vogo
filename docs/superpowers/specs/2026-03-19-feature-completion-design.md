@@ -169,7 +169,7 @@ type CronFunc func(ctx context.Context) error
 
 | 事件           | 动作                                                                  |
 | -------------- | --------------------------------------------------------------------- |
-| 服务启动       | `internal/boot/boot.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
+| 服务启动       | `internal/cmd/boot.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
 | SetStatus 启用 | 调用 `AddTask()` 添加调度                                             |
 | SetStatus 禁用 | 调用 `RemoveTask()` 移除调度                                          |
 | Edit 保存      | 如果任务启用中，先 RemoveTask 再 AddTask                              |

@@ -8,10 +8,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/base/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/ratelimit"
 	"vogo/internal/model"
-	"vogo/internal/security/ratelimit"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/internal/test/bizfixture"
 )

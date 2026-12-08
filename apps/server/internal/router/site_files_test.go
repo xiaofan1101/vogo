@@ -10,7 +10,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/guid"
 
-	"vogo/internal/security/ratelimit"
+	"vogo/internal/library/ratelimit"
 )
 
 func stubSiteFile(status int, body string) ghttp.HandlerFunc {

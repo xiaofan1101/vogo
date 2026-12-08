@@ -8,9 +8,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/captcha"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	"vogo/internal/security/captcha"
 	systemauth "vogo/internal/service/system/auth"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
@@ -28,7 +28,7 @@ func skipLoginCaptcha(t *testing.T) {
 }
 
 // stubLoginCaptcha 用固定的验证码代替 Redis 中的验证码：没有提交返回 captcha_required，只有 testCaptchaID/testCaptchaAnswer 能通过。
-// 验证码本身的生成、哈希存储、一次性和过期由 internal/security/captcha 的测试覆盖。
+// 验证码本身的生成、哈希存储、一次性和过期由 internal/library/captcha 的测试覆盖。
 func stubLoginCaptcha(t *testing.T) {
 	t.Helper()
 	replaceLoginCaptcha(t, func(_ context.Context, id, answer string) error {

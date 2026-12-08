@@ -8,7 +8,7 @@ BASE = Path(__file__).resolve().parent
 ROOT = BASE.parents[2]
 source = (ROOT / 'apps/server/manifest/sql/shared.sql').read_text()
 # Built-in menu titles are stored as menu.seed.<name>; the Chinese text lives in the server catalog.
-titles = json.loads((ROOT / 'apps/server/internal/base/i18n/locales/zh-CN/menu.json').read_text())
+titles = json.loads((ROOT / 'apps/server/internal/library/i18n/locales/zh-CN/menu.json').read_text())
 
 
 def split_sql(text, rows=False):

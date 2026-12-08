@@ -7,10 +7,10 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/api/api/member/v1"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
-	"vogo/internal/security/token"
 	memberservice "vogo/internal/service/member"
 )
 

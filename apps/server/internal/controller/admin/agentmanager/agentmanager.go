@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	adminapi "vogo/api/admin/agentmanager"
-	"vogo/internal/base/inputerror"
 	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )

@@ -108,7 +108,7 @@ func authorizeDataExport(ctx context.Context, code string, needAllFields bool) (
 	if !needAllFields {
 		return tenantId, nil
 	}
-	policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+	policy, err := systemservice.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return "", err
 	}

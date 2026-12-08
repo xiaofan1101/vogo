@@ -454,7 +454,7 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 	if len(input.BizNo) > 128 {
 		return membermenu.MemberOperationInputError("member.biz_no_too_long")
 	}
-	permissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+	permissions, err := systemservice.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
@@ -503,7 +503,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberBalanceLogListOutput{Items: []model.MemberBalanceLogItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -549,7 +549,7 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberCheckinListOutput{Items: []model.MemberCheckinItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -746,7 +746,7 @@ func (s *sMember) NoticeSave(ctx context.Context, input *model.MemberNoticeSaveI
 // validateMemberNoticeTargetsTx 检查公告目标存在、启用，并且在操作人的会员数据范围内：“全部会员”“按分组”会发给范围外的会员，
 // 只允许全部数据范围的账号；“指定会员”要求每个会员都在范围内。保存和发布都调用。
 func validateMemberNoticeTargetsTx(ctx context.Context, tx gdb.TX, tenantId, targetType string, targetIds []int64) error {
-	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -890,7 +890,7 @@ func (s *sMember) NoticeRecipientList(ctx context.Context, input *model.MemberNo
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MemberNoticeRecipientOutput{Items: []model.MemberNoticeRecipientItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -988,7 +988,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 	if input == nil || !s.matchPortalMemberSession(ctx, input.TenantId, input.MemberId, input.SessionId) {
 		return memberSessionExpiredError()
 	}
-	if err := systemservice.Auth().ValidatePassword(ctx, input.NewPassword); err != nil {
+	if err := systemservice.ValidatePassword(ctx, input.NewPassword); err != nil {
 		return err
 	}
 	// 计数在领取密码名额和 bcrypt 之前：被拒绝的尝试不再占用名额。
@@ -1009,7 +1009,7 @@ func (s *sMember) PortalChangePassword(ctx context.Context, input *model.MemberP
 		if bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.OldPassword)) != nil {
 			return inputerror.New(consts.CodePasswordWrong, "member.old_password_incorrect")
 		}
-		hash, err := systemservice.Auth().HashPassword(input.NewPassword)
+		hash, err := systemservice.HashPassword(input.NewPassword)
 		if err != nil {
 			return err
 		}

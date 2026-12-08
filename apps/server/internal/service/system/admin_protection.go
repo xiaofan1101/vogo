@@ -174,7 +174,7 @@ func ensureOwnDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, targetId int64
 	if targetId != bizctx.UserID(ctx) {
 		return nil
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil || scope.Scope == DataScopeAll {
 		return err
 	}

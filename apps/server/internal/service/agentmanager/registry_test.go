@@ -46,7 +46,7 @@ func TestConnectionSnapshotsRequireAllDataScope(t *testing.T) {
 	section := string(raw)
 	for _, expected := range []string{
 		"func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string)",
-		"systemservice.Role().CurrentDataScope(ctx)",
+		"systemservice.CurrentDataScope(ctx)",
 		"scope.Scope != systemservice.DataScopeAll",
 	} {
 		if !strings.Contains(section, expected) {

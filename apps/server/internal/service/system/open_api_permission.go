@@ -150,7 +150,7 @@ func ensureOpenAPIBusinessPermissionsHeld(ctx context.Context, codes []string, b
 		}
 	}
 	for _, business := range required {
-		allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{business})
+		allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{business})
 		if err != nil {
 			return err
 		}

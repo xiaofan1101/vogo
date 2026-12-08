@@ -336,7 +336,7 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 }
 
 func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, error) {
-	dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+	dataScope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, 0, err
 	}

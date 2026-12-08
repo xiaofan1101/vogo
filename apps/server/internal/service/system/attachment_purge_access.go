@@ -35,7 +35,7 @@ func AttachmentPurgeAccessTx(ctx context.Context, tx gdb.TX, tenantId string, id
 	if err != nil {
 		return nil, err
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

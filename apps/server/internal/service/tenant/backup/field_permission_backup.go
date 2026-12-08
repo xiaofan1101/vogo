@@ -11,7 +11,7 @@ import (
 // redact individual columns and still be restorable. Require complete field
 // visibility on export/download, and edit authority before a manual restore.
 func ensureBackupFieldAccess(ctx context.Context, restore bool) error {
-	policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+	policy, err := systemservice.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return err
 	}

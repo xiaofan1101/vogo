@@ -33,7 +33,7 @@ func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategor
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	var output model.CmsCategoryListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

@@ -36,7 +36,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 	output := &model.RoleScopePreview{UserId: strconv.FormatInt(input.UserId, 10), ProposedScope: input.DataScope, SelfIncluded: input.DataScope == DataScopeSelf}
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		// 预览只用于展示，不按授予规则拒绝；但只返回操作人自己数据范围内的部门。
-		operator, err := s.CurrentDataScopeTx(ctx, tx)
+		operator, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -65,7 +65,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 		}
 		values := bizctx.Current(ctx)
 		values.UserID, values.Username = input.UserId, user.Username
-		current, err := s.CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)
+		current, err := CurrentDataScopeTx(bizctx.WithValues(ctx, values), tx)
 		if err != nil {
 			return err
 		}
@@ -78,13 +78,13 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			ids = append(ids, user.DeptId)
 		}
 		if input.DataScope == DataScopeDeptAndChildren && deptVisible && user.DeptId > 0 {
-			ids, err = s.deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), user.DeptId)
+			ids, err = deptAndChildrenIds(ctx, tx, bizctx.TenantID(ctx), user.DeptId)
 			if err != nil {
 				return err
 			}
 		}
 		if input.DataScope != DataScopeAll {
-			extra, err := s.expandDeptIdsWithChildren(ctx, tx, bizctx.TenantID(ctx), input.DeptIds)
+			extra, err := expandDeptIdsWithChildren(ctx, tx, bizctx.TenantID(ctx), input.DeptIds)
 			if err != nil {
 				return err
 			}

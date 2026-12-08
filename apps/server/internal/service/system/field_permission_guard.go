@@ -225,7 +225,7 @@ func emptyNewField(submitted, stored any, create bool) bool {
 // ValidateFieldServiceInput is also called by imports and the bounded user/member
 // write transaction. It does not rely on response middleware to protect writes.
 func ValidateFieldServiceInput(ctx context.Context, resource string, input any) error {
-	policy, err := Role().CurrentFieldPolicy(ctx)
+	policy, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return err
 	}

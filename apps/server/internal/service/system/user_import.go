@@ -143,7 +143,7 @@ func (l *userImportLookup) addDepts(depts []userImportDept, lang i18n.Lang) {
 func loadUserImportLookup(ctx context.Context, tenantId string) (*userImportLookup, error) {
 	lookup := newUserImportLookup()
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

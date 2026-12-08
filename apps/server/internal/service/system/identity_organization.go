@@ -24,7 +24,7 @@ func requireOrganizationManager(ctx context.Context, tx gdb.TX) error {
 	if err := identityPermission(ctx, "mapping"); err != nil {
 		return err
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}

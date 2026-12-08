@@ -673,7 +673,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 		}
 	}
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+		policy, err := systemservice.CurrentFieldPolicy(ctx)
 		if err != nil {
 			return err
 		}

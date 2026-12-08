@@ -18,11 +18,11 @@ import (
 func TestCurrentPermissionsAreReadOutsideATransactionPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1, Username: "admin"})
-	fields, err := Role().CurrentFieldPermissions(ctx)
+	fields, err := CurrentFieldPermissions(ctx)
 	if err != nil || !fields.CanView("system:user", "email") {
 		t.Fatalf("the platform administrator's field permissions must be readable without a request transaction, got %v %v", fields, err)
 	}
-	scope, err := Role().CurrentDataScope(ctx)
+	scope, err := CurrentDataScope(ctx)
 	if err != nil || scope.Scope != DataScopeAll {
 		t.Fatalf("the platform administrator's data scope must be readable without a request transaction, got %+v %v", scope, err)
 	}

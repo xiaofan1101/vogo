@@ -701,7 +701,7 @@ func (s *sMenu) Sort(ctx context.Context, pid int64, ids []int64) error {
 }
 
 // GetAccessCodes 获取用户权限码（按钮权限）
-func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
+func GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
 	tenantId := bizctx.TenantID(ctx)
 
 	// 获取用户角色ID
@@ -746,7 +746,7 @@ func normalizeMenuEditInput(input *model.MenuEditInput) *model.MenuEditInput {
 }
 
 // HasAnyAccessCode 判断用户是否真正拥有任一权限码（见 menu_effective.go）。
-func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string) (bool, error) {
+func HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string) (bool, error) {
 	if len(requiredCodes) == 0 {
 		return true, nil
 	}
@@ -764,7 +764,7 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 // RequireAccessCode 要求当前操作人持有 code，否则返回提示编码为 key 的无权限错误。保存接口能顺带改变发布、启停状态时，
 // 用它补上状态接口单独要求的权限码，不能让只有新增或编辑权限的账号借保存绕过。
 func RequireAccessCode(ctx context.Context, code, key string) error {
-	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}

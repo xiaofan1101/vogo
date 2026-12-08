@@ -27,7 +27,7 @@ func currentExportDataScope(ctx context.Context, exportType string) (systemservi
 	if !ok {
 		return systemservice.DataScopeCoverage{}, exportTaskInputError("export.task_type_invalid")
 	}
-	scope, err := systemservice.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.CurrentDataScope(ctx)
 	if err != nil {
 		return systemservice.DataScopeCoverage{}, err
 	}

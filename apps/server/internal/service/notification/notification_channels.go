@@ -30,7 +30,7 @@ var notificationCenterService = &sNotificationCenter{}
 func NotificationCenter() *sNotificationCenter { return notificationCenterService }
 
 func requireNotificationPermission(ctx context.Context, code string) error {
-	ok, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	ok, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}

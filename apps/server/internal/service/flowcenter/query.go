@@ -20,7 +20,7 @@ func related(q *gdb.Model, ctx context.Context) *gdb.Model {
 	return q.Where(`(i.initiator_id=? OR EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND (ft.assignee_id=? OR ft.original_user_id=?)) OR EXISTS(SELECT 1 FROM flow_event fe WHERE fe.tenant_id=i.tenant_id AND fe.instance_id=i.id AND fe.actor_id=?))`, bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx))
 }
 func managementScope(ctx context.Context, m *gdb.Model) (*gdb.Model, error) {
-	scope, e := systemservice.Role().CurrentDataScope(ctx)
+	scope, e := systemservice.CurrentDataScope(ctx)
 	if e != nil {
 		return nil, e
 	}
@@ -155,7 +155,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		if e != nil {
 			return e
 		}
-		manage, e := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"flow:instance:manage"})
+		manage, e := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"flow:instance:manage"})
 		if e != nil {
 			return e
 		}

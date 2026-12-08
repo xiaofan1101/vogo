@@ -144,7 +144,7 @@ func (s *sExportTask) Create(ctx context.Context, input *model.ExportTaskCreateI
 	if input.ActorUserId <= 0 || input.ActorUserId != bizctx.UserID(ctx) || input.ActorSessionVersion <= 0 {
 		return 0, inputerror.New(consts.CodeNotLoggedIn, "export.login_expired")
 	}
-	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
+	allowed, err := systemservice.HasAnyAccessCode(ctx, input.ActorUserId, []string{permission})
 	if err != nil {
 		return 0, err
 	}
@@ -227,7 +227,7 @@ func exportTaskItem(ctx context.Context, row exportTaskRow) (model.ExportTaskIte
 
 // canAuditExports 判断当前用户能否查看全部用户的导出任务（只看记录，下载、取消、重试仍限提交人）。
 func canAuditExports(ctx context.Context) (bool, error) {
-	return systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{exportAuditPermission})
+	return systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{exportAuditPermission})
 }
 
 func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput) (*model.ExportTaskListOutput, error) {
@@ -341,7 +341,7 @@ func (s *sExportTask) Retry(ctx context.Context, id, sessionVersion int64) error
 		if !ok {
 			return exportTaskInputError("export.task_type_invalid")
 		}
-		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userID, []string{permission})
+		allowed, err := systemservice.HasAnyAccessCode(ctx, userID, []string{permission})
 		if err != nil {
 			return err
 		}
@@ -416,7 +416,7 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	if !ok {
 		return nil, exportTaskInputError("export.task_type_invalid")
 	}
-	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
+	allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{permission})
 	if err != nil {
 		return nil, err
 	}
@@ -510,7 +510,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 	if err = systemservice.ValidateAdminCSVExportActor(workerCtx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 		return err
 	}
-	allowed, err := systemservice.Menu().HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
+	allowed, err := systemservice.HasAnyAccessCode(workerCtx, envelope.ActorUserId, []string{permission})
 	if err != nil {
 		return err
 	}

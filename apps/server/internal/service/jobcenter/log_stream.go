@@ -130,7 +130,7 @@ func (s *Service) SubscribeExecutionLogs(ctx context.Context, executionId int64)
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	err := s.withTenant(ctx, tenantId, func(txCtx context.Context, _ gdb.TX) error {
-		allowed, permissionErr := systemservice.Menu().HasAnyAccessCode(
+		allowed, permissionErr := systemservice.HasAnyAccessCode(
 			txCtx,
 			userId,
 			[]string{"job-center:execution:list"},

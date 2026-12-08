@@ -38,7 +38,7 @@ func (openAPIJobAuthorizer) JobTriggerOptionsTx(ctx context.Context, tx gdb.TX, 
 	if err != nil {
 		return nil, err
 	}
-	canTriggerScripts, err := systemservice.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+	canTriggerScripts, err := systemservice.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
 	if err != nil {
 		return nil, err
 	}

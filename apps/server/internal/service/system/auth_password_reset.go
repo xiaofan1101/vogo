@@ -178,7 +178,7 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 	}
 	// 按目标租户的密码规则校验；规则不满足时不核对验证码，也不计输错次数。
 	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant})
-	if err := Auth().ValidatePassword(tenantCtx, in.NewPassword); err != nil {
+	if err := ValidatePassword(tenantCtx, in.NewPassword); err != nil {
 		return err
 	}
 	subject := adminPasswordResetSubject(tenant, username)
@@ -195,7 +195,7 @@ func (s *sAuth) ResetPasswordByCode(ctx context.Context, in model.AdminPasswordR
 		return err
 	}
 	defer release()
-	hash, err := Auth().HashPassword(in.NewPassword)
+	hash, err := HashPassword(in.NewPassword)
 	if err != nil {
 		return err
 	}

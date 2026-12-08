@@ -69,7 +69,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		return nil, err
 	}
 	items := make([]jobmodel.AlertRuleItem, 0, len(rows))
-	canManageReceivers, err := systemservice.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:alert:manage"})
+	canManageReceivers, err := systemservice.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:alert:manage"})
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +181,7 @@ func alertRuleReceiversTx(ctx context.Context, tx gdb.TX, tenantID string, rule 
 }
 
 func requireAllDataScope(ctx context.Context) error {
-	scope, err := systemservice.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.CurrentDataScope(ctx)
 	if err != nil {
 		return err
 	}

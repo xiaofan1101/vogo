@@ -48,7 +48,7 @@ func GenerateTemporaryPassword(ctx context.Context) (string, error) {
 		chars[i], chars[j] = chars[j], chars[i]
 	}
 	password := string(chars)
-	if err := Auth().ValidatePassword(ctx, password); err != nil {
+	if err := ValidatePassword(ctx, password); err != nil {
 		return "", err
 	}
 	return password, nil

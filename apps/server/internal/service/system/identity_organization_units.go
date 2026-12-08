@@ -22,7 +22,7 @@ func (s *sIdentitySource) OrganizationUnits(ctx context.Context, id int64) ([]mo
 		if _, err := sourceTx(ctx, tx, id, false); err != nil {
 			return err
 		}
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

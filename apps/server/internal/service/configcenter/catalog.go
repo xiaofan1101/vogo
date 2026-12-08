@@ -322,7 +322,7 @@ func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model
 		}
 		// 关闭审批后发布直接生效：有发布权限的人能先关掉审批、发布、再打开，绕过双人审批，因此关闭审批要求审批权限。
 		if current.RequireApproval && !in.RequireApproval {
-			allowed, accessErr := systemservice.Menu().HasAnyAccessCode(ctx, userID, []string{configReleaseReviewPermission})
+			allowed, accessErr := systemservice.HasAnyAccessCode(ctx, userID, []string{configReleaseReviewPermission})
 			if accessErr != nil {
 				return 0, accessErr
 			}

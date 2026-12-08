@@ -140,7 +140,7 @@ func (s *sTenant) ResetAdminPassword(ctx context.Context, tenantID string, userI
 	if err != nil {
 		return nil, err
 	}
-	hash, err := systemservice.Auth().HashPassword(password)
+	hash, err := systemservice.HashPassword(password)
 	release()
 	if err != nil {
 		return nil, err

@@ -167,7 +167,7 @@ func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*mo
 }
 
 func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
-	dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+	dataScope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +241,7 @@ func (s *sLoginLog) deleteInScope(ctx context.Context, ids []int64) (*model.Logi
 	tenantId := bizctx.TenantID(ctx)
 	output := &model.LoginLogDeleteOutput{}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

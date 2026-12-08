@@ -263,7 +263,7 @@ func (s *Service) Snapshots(tenantID string) []agentmodel.ConnectionSnapshot {
 }
 
 func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]agentmodel.ConnectionSnapshot, error) {
-	scope, err := systemservice.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}

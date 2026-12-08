@@ -25,7 +25,7 @@ func TestAdminPasswordExpiresAfterTheConfiguredDaysPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.%d.%d", utility.GenID()%250, utility.GenID()/250%250)})
 		const password = "Expiry-Pass-8812!"
-		hash, err := Auth().HashPassword(password)
+		hash, err := HashPassword(password)
 		if err != nil {
 			return err
 		}

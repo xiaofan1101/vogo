@@ -40,7 +40,7 @@ func ensureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, tenantId stri
 
 // EnsureMappedRolesExpandableTx 回收站恢复角色或角色的菜单、部门关联同样会扩大角色，按当前操作人的数据范围检查。
 func EnsureMappedRolesExpandableTx(ctx context.Context, tx gdb.TX, roleIds []int64) error {
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}

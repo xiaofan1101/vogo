@@ -32,7 +32,7 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjus
 	tenantID, actor := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
 	var output model.MemberPointsAdjustOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		permissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+		permissions, err := systemservice.CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}

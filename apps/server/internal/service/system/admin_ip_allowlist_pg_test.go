@@ -25,7 +25,7 @@ func TestAdminIPAllowlistGuardsLoginAndSavingPostgres(t *testing.T) {
 		at := func(ip string) context.Context {
 			return bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor, ClientIP: ip})
 		}
-		hash, err := Auth().HashPassword(password)
+		hash, err := HashPassword(password)
 		if err != nil {
 			return err
 		}

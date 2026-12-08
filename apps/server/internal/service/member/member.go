@@ -340,7 +340,7 @@ func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) 
 }
 
 func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput) (*model.MemberListOutput, error) {
-	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +349,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	if policyErr != nil {
 		return nil, policyErr
 	}
-	fieldPermissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+	fieldPermissions, err := systemservice.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -583,7 +583,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	if err := systemservice.ValidateAccountRemark(req.Remark); err != nil {
 		return err
 	}
-	fieldPermissions, err := systemservice.Role().CurrentFieldPermissions(ctx)
+	fieldPermissions, err := systemservice.CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
@@ -635,7 +635,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	// 名额只包住 bcrypt，各项检查和写入不占名额，也不在事务里做 bcrypt。
 	var passwordHash string
 	if req.Id == 0 {
-		if err := systemservice.Auth().ValidatePassword(ctx, req.Password); err != nil {
+		if err := systemservice.ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
 		if passwordHash, err = hashManagedMemberPassword(ctx, tenantId, req.Password); err != nil {
@@ -921,13 +921,13 @@ func hashManagedMemberPassword(ctx context.Context, tenantId, password string) (
 		return "", err
 	}
 	defer release()
-	return systemservice.Auth().HashPassword(password)
+	return systemservice.HashPassword(password)
 }
 
 // ResetPassword 管理员重置会员密码：先在短事务里做数据范围和目标检查，通过后才在本租户的管理名额内哈希新密码
 // （名额只包住 bcrypt，不在事务里，不占登录的名额）；哈希期间会员可能被移出范围或删除，写入事务里重新检查。
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
-	if err := systemservice.Auth().ValidatePassword(ctx, password); err != nil {
+	if err := systemservice.ValidatePassword(ctx, password); err != nil {
 		return err
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
@@ -1134,7 +1134,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 	if err != nil {
 		return nil, err
 	}
-	dataScope, err := systemservice.Role().CurrentDataScope(ctx)
+	dataScope, err := systemservice.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1183,7 +1183,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 	if err != nil {
 		return nil, err
 	}
-	dataScope, err := systemservice.Role().CurrentDataScope(ctx)
+	dataScope, err := systemservice.CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1238,7 +1238,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 	if !isValidMemberIdentity(username) {
 		return inputerror.New(consts.CodeParamInvalid, "member.account_required")
 	}
-	if err := systemservice.Auth().ValidatePassword(ctx, input.Password); err != nil {
+	if err := systemservice.ValidatePassword(ctx, input.Password); err != nil {
 		return err
 	}
 	birthday, err := parseMemberBirthday(input.Birthday)
@@ -1254,7 +1254,7 @@ func (s *sMember) PortalRegister(ctx context.Context, input *model.MemberPortalR
 		return err
 	}
 	defer release()
-	hash, err := systemservice.Auth().HashPassword(input.Password)
+	hash, err := systemservice.HashPassword(input.Password)
 	if err != nil {
 		return err
 	}

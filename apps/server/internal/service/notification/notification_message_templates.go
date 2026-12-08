@@ -90,7 +90,7 @@ func renderedNotificationRunes(text string, values map[string]string) int {
 }
 
 func requireMessageTemplateRead(ctx context.Context) error {
-	ok, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"notification:template:list", "notification:send"})
+	ok, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"notification:template:list", "notification:send"})
 	if err != nil {
 		return err
 	}

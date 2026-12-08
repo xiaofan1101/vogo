@@ -37,7 +37,7 @@ func deletedTargetContext(ctx context.Context, key, action, target string) (cont
 		if scope.Scope != systemservice.DataScopeAll {
 			return systemservice.NewProtectedPlatformPermissionError()
 		}
-		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"agent-manager:environment:list"})
+		allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"agent-manager:environment:list"})
 		if err != nil {
 			return err
 		}

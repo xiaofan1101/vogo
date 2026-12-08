@@ -311,7 +311,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 		}
 
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这个角色的成员。
-		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		actorScope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -467,7 +467,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 // CurrentFieldPermissions merges the current operator's effective role field rules.
 // CurrentFieldPermissions 读取操作人的字段权限。自己开事务的接口会在进入事务前调用，
 // 这里加入调用方的租户事务，没有时开启一个，保证读到当前租户的角色。
-func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet, error) {
+func CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result fieldPermissionSet
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -532,7 +532,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再删除：删掉前一个角色可能改变操作人自己的权限。
-		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		actorScope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -598,7 +598,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 		}
 		// 操作人的数据范围和字段上限在写入前读取：操作人自己也可能是这些角色的成员。
 		// 先检查全部角色再修改：改掉前一个角色可能改变操作人自己的权限。
-		actorScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		actorScope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

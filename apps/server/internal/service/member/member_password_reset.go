@@ -245,7 +245,7 @@ func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswo
 	}
 	// 按会员所属租户的密码规则校验；规则不满足时不核对验证码，也不计输错次数。
 	tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant})
-	if err := systemservice.Auth().ValidatePassword(tenantCtx, in.NewPassword); err != nil {
+	if err := systemservice.ValidatePassword(tenantCtx, in.NewPassword); err != nil {
 		return err
 	}
 	subject := target.subject()
@@ -262,7 +262,7 @@ func (s *sMember) ResetPasswordByCode(ctx context.Context, in model.MemberPasswo
 		return err
 	}
 	defer release()
-	hash, err := systemservice.Auth().HashPassword(in.NewPassword)
+	hash, err := systemservice.HashPassword(in.NewPassword)
 	if err != nil {
 		return err
 	}

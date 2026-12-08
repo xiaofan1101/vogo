@@ -47,7 +47,7 @@ func identityPermission(ctx context.Context, code string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return inputerror.Invalid("identity.manage_forbidden")
 	}
-	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
+	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:identity-source:" + code})
 	if err != nil {
 		return err
 	}
@@ -148,7 +148,7 @@ func ensureIdentityMappingRolesGrantableTx(ctx context.Context, tx gdb.TX, tenan
 	if err != nil || len(roles) == 0 {
 		return err
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -165,7 +165,7 @@ func ensureMappedSourceSaveScopeTx(ctx context.Context, tx gdb.TX, mappings []mo
 	if len(mappings) == 0 || status != consts.StatusEnabled {
 		return nil
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}

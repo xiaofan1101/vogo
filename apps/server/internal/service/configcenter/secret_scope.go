@@ -25,7 +25,7 @@ const (
 )
 
 func requireConfigSecretRead(ctx context.Context, key string) error {
-	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{systemservice.ConfigSecretReadPermission})
+	allowed, err := systemservice.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{systemservice.ConfigSecretReadPermission})
 	if err != nil {
 		return err
 	}

@@ -29,7 +29,7 @@ var openAPIManagement = &sOpenAPIManagement{}
 func OpenAPIManagement() *sOpenAPIManagement { return openAPIManagement }
 
 func requireManagedAPIPermission(ctx context.Context, code string) error {
-	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}

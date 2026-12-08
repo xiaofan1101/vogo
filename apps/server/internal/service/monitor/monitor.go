@@ -215,7 +215,7 @@ func buildRedisInfo(ctx context.Context) model.RedisInfo {
 // 只能看本人或本部门数据的角色，看不到范围外用户的用户名和访问路径。
 func buildSlowRequestInfoTx(ctx context.Context, tx gdb.TX, tenantId string, threshold int) (model.SlowRequestInfo, bool) {
 	info := model.SlowRequestInfo{ThresholdMs: threshold, Items: []model.SlowRequestItem{}}
-	dataScope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+	dataScope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		info.Message = i18n.T(ctx, "monitor.slow_request_stats_unavailable", nil)
 		return info, false

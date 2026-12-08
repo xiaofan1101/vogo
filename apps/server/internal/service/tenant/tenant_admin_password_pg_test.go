@@ -86,7 +86,7 @@ func TestPlatformResetsTenantAdminPasswordPostgres(t *testing.T) {
 		if len(out.TemporaryPassword) != systemservice.TemporaryPasswordLength || out.UserID != users[0] {
 			return fmt.Errorf("unexpected reset result for user %d, password length %d", out.UserID, len(out.TemporaryPassword))
 		}
-		if err := systemservice.Auth().ValidatePassword(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID}), out.TemporaryPassword); err != nil {
+		if err := systemservice.ValidatePassword(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID}), out.TemporaryPassword); err != nil {
 			return fmt.Errorf("temporary password must satisfy the policy: %w", err)
 		}
 		return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {

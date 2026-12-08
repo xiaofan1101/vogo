@@ -47,7 +47,7 @@ func FieldColumnRef(resource, column string) string {
 	return resource + "." + key
 }
 func CheckExportFieldRefs(ctx context.Context, refs []string) error {
-	p, err := Role().CurrentFieldPolicy(ctx)
+	p, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func CheckExportFieldRefs(ctx context.Context, refs []string) error {
 	return nil
 }
 func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*CsvDownloadWriter) error) (*CSVDownload, int64, error) {
-	policy, err := Role().CurrentFieldPolicy(ctx)
+	policy, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -100,7 +100,7 @@ func PrepareFieldCSVDownload(ctx context.Context, resource string, build func(*C
 }
 
 func PrepareExportReadContext(ctx context.Context, resource string, params any) (context.Context, error) {
-	policy, err := Role().CurrentFieldPolicy(ctx)
+	policy, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return ctx, err
 	}
@@ -129,7 +129,7 @@ func PrepareExportReadContext(ctx context.Context, resource string, params any) 
 func currentFieldPolicyInTenant(ctx context.Context) (fieldpolicy.Policy, error) {
 	var result fieldpolicy.Policy
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		rules, err := Role().CurrentFieldPermissions(ctx)
+		rules, err := CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}

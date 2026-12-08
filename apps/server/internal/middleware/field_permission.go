@@ -19,7 +19,7 @@ func FieldPermission(r *ghttp.Request) {
 		return
 	}
 	ctx := r.GetCtx()
-	policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+	policy, err := systemservice.CurrentFieldPolicy(ctx)
 	if err != nil {
 		r.SetError(err)
 		return

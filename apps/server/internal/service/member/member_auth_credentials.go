@@ -218,7 +218,7 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 	if !Member().matchPortalMemberSession(ctx, a.TenantId, a.MemberId, a.SessionId) {
 		return memberSessionExpiredError()
 	}
-	if err := systemservice.Auth().ValidatePassword(ctx, in.NewPassword); err != nil {
+	if err := systemservice.ValidatePassword(ctx, in.NewPassword); err != nil {
 		return err
 	}
 	// 账号状态和一次性授权核对通过后才哈希新密码；名额在开事务之前领取。
@@ -238,7 +238,7 @@ func (s *sMemberAuth) SetPassword(ctx context.Context, in model.MemberCredential
 		if _, err = memberConsumeOperationTx(ctx, tx, a, in.Grant, "set_password"); err != nil {
 			return err
 		}
-		hash, err := systemservice.Auth().HashPassword(in.NewPassword)
+		hash, err := systemservice.HashPassword(in.NewPassword)
 		if err != nil {
 			return err
 		}

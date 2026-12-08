@@ -86,7 +86,7 @@ func passwordPolicyError(key string, params ...i18n.Params) error {
 	return inputerror.Invalid(key, params...)
 }
 
-func (s *sAuth) ValidatePassword(ctx context.Context, password string) error {
+func ValidatePassword(ctx context.Context, password string) error {
 	return validatePasswordPolicy(password, passwordPolicyFromContext(ctx))
 }
 

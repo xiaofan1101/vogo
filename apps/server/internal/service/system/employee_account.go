@@ -69,7 +69,7 @@ func ensureLocalEmployeeDeptTx(ctx context.Context, tx gdb.TX, tenant string, de
 // 字段权限允许修改账号部门；账号是内置管理员时，操作人也必须有权管理该级别的管理员。
 // 数据范围已由人员管理要求的全部部门范围覆盖。
 func ensureAccountDeptChangeAllowedTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
-	permissions, err := Role().CurrentFieldPermissions(ctx)
+	permissions, err := CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}

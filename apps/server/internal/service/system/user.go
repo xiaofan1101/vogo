@@ -218,7 +218,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	if err != nil {
 		return nil, err
 	}
-	dataScope, err := Role().CurrentDataScope(ctx)
+	dataScope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +227,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	if policyErr != nil {
 		return nil, policyErr
 	}
-	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	fieldPermissions, err := CurrentFieldPermissions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -546,7 +546,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	if err := ValidateAccountRemark(req.Remark); err != nil {
 		return err
 	}
-	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	fieldPermissions, err := CurrentFieldPermissions(ctx)
 	if err != nil {
 		return err
 	}
@@ -583,7 +583,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	// 也不在持锁的事务里做 bcrypt。检查不通过时这次哈希作废，代价受本租户名额和接口限流约束。
 	var passwordHash string
 	if req.Id == 0 {
-		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
+		if err := ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
 		if passwordHash, err = hashManagedPassword(ctx, tenantId, req.Password); err != nil {
@@ -1339,7 +1339,7 @@ func (s *sUser) ResetPassword(ctx context.Context, ids []int64, password string)
 	if slices.Contains(ids, userId) {
 		return inputerror.Invalid("user.reset_password_self")
 	}
-	if err := Auth().ValidatePassword(ctx, password); err != nil {
+	if err := ValidatePassword(ctx, password); err != nil {
 		return err
 	}
 	checkTargets := func(ctx context.Context, tx gdb.TX) error {
@@ -1412,7 +1412,7 @@ func ensureAccountDeptAssignableTx(ctx context.Context, tx gdb.TX, tenantId stri
 		return inputerror.Invalid("user.account_dept_invalid")
 	}
 	if deptId == unassignedDeptId {
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil || scope.Scope == DataScopeAll {
 			return err
 		}
@@ -1510,7 +1510,7 @@ func ensureLockNotShortenedTx(ctx context.Context, tx gdb.TX, tenantId string, a
 	if !adminUserLockedAt(time.Now(), current.LockedUntil) || !lockedUntil.Time.Before(current.LockedUntil.Time) {
 		return nil
 	}
-	allowed, err := Menu().HasAnyAccessCode(ctx, actorId, []string{"system:user:unlock"})
+	allowed, err := HasAnyAccessCode(ctx, actorId, []string{"system:user:unlock"})
 	if err != nil {
 		return err
 	}
@@ -1629,10 +1629,10 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		return err
 	}
 	defer release()
-	if err := Auth().ValidatePassword(ctx, newPassword); err != nil {
+	if err := ValidatePassword(ctx, newPassword); err != nil {
 		return err
 	}
-	hash, err := Auth().HashPassword(newPassword)
+	hash, err := HashPassword(newPassword)
 	if err != nil {
 		return err
 	}
@@ -1654,7 +1654,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		if user.Id == 0 {
 			return inputerror.New(consts.CodeUserNotFound, "user.not_found")
 		}
-		if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
+		if err := VerifyPassword(user.Password, oldPassword); err != nil {
 			attempt.fail()
 			return err
 		}

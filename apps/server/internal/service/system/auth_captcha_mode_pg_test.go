@@ -23,7 +23,7 @@ func TestAdminLoginCaptchaModePostgres(t *testing.T) {
 	stubLoginCaptcha(t)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		const password = "Captcha-Mode-Pass-4!"
-		hash, err := Auth().HashPassword(password)
+		hash, err := HashPassword(password)
 		if err != nil {
 			return err
 		}

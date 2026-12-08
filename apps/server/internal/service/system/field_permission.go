@@ -29,7 +29,7 @@ var fieldPermissionCatalog = func() []model.FieldPermissionResource {
 	return result
 }()
 
-func (s *sRole) FieldPermissionCatalog() *model.FieldPermissionCatalogOutput {
+func FieldPermissionCatalog() *model.FieldPermissionCatalogOutput {
 	resources := make([]model.FieldPermissionResource, len(fieldPermissionCatalog))
 	for index, resource := range fieldPermissionCatalog {
 		resources[index] = resource
@@ -95,7 +95,7 @@ func fieldPermissionInputError(key string, params ...i18n.Params) error {
 
 // CurrentFieldPolicy resolves effective roles again for every request/background
 // export. It never trusts client supplied field modes or stale frontend state.
-func (s *sRole) CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
+func CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
 	return currentFieldPolicyInTenant(ctx)
 }
 

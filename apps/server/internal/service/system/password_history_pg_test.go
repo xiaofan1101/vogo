@@ -26,7 +26,7 @@ func TestAdminChangePasswordRejectsRecentlyUsedPasswordsPostgres(t *testing.T) {
 			return err
 		}
 		first := "History-Pass-1!"
-		hash, err := Auth().HashPassword(first)
+		hash, err := HashPassword(first)
 		if err != nil {
 			return err
 		}

@@ -366,11 +366,11 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		if err != nil {
 			return err
 		}
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
-		fields, err := Role().CurrentFieldPermissions(ctx)
+		fields, err := CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}
@@ -566,7 +566,7 @@ func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]m
 		if err != nil {
 			return err
 		}
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

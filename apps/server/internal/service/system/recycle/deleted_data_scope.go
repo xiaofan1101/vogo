@@ -15,7 +15,7 @@ func currentDeletedDataScopeTx(ctx context.Context, tx gdb.TX) (systemservice.Da
 	if grant, ok := ctx.Value(deletedTargetKey{}).(deletedTargetAuthorization); ok && deletedTargetGrant(ctx, grant.resource, grant.action) {
 		return systemservice.DataScopeContext{Scope: systemservice.DataScopeAll, UserId: grant.actor}, nil
 	}
-	scope, err := systemservice.Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := systemservice.CurrentDataScopeTx(ctx, tx)
 	if err != nil || scope.Scope == systemservice.DataScopeAll {
 		return scope, err
 	}
@@ -23,7 +23,7 @@ func currentDeletedDataScopeTx(ctx context.Context, tx gdb.TX) (systemservice.Da
 	if err != nil {
 		return scope, err
 	}
-	roots, err := systemservice.Role().ExtraDeptScopeIds(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx), roles)
+	roots, err := systemservice.ExtraDeptScopeIds(ctx, tx, bizctx.TenantID(ctx), bizctx.UserID(ctx), roles)
 	if err != nil {
 		return scope, err
 	}

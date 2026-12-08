@@ -33,7 +33,7 @@ func (s *sOperLog) TenantActivities(ctx context.Context, targetTenantId string) 
 	tenantId := bizctx.TenantID(ctx)
 	var rows []tenantActivityRow
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

@@ -269,9 +269,9 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	if !publicOnly {
 		var err error
 		if tx != nil {
-			dataScope, err = systemservice.Role().CurrentDataScopeTx(ctx, tx)
+			dataScope, err = systemservice.CurrentDataScopeTx(ctx, tx)
 		} else {
-			dataScope, err = systemservice.Role().CurrentDataScope(ctx)
+			dataScope, err = systemservice.CurrentDataScope(ctx)
 		}
 		if err != nil {
 			return nil, err

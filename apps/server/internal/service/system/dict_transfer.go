@@ -110,11 +110,11 @@ func (s *sDictType) Import(ctx context.Context, data *model.DictTransfer) (model
 
 func loadDictImportEditAccess(ctx context.Context) (dictImportEditAccess, error) {
 	userID := bizctx.UserID(ctx)
-	canEditTypes, err := Menu().HasAnyAccessCode(ctx, userID, []string{dictTypeEditPermission})
+	canEditTypes, err := HasAnyAccessCode(ctx, userID, []string{dictTypeEditPermission})
 	if err != nil {
 		return dictImportEditAccess{}, err
 	}
-	canEditItems, err := Menu().HasAnyAccessCode(ctx, userID, []string{dictDataEditPermission})
+	canEditItems, err := HasAnyAccessCode(ctx, userID, []string{dictDataEditPermission})
 	if err != nil {
 		return dictImportEditAccess{}, err
 	}

@@ -42,7 +42,7 @@ func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*mode
 }
 
 func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
-	dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+	dataScope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (s *sOperLog) Clean(ctx context.Context) error {
 func (s *sOperLog) deleteInScope(ctx context.Context, ids []int64) error {
 	tenantId := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := Role().CurrentDataScopeTx(ctx, tx)
+		dataScope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}

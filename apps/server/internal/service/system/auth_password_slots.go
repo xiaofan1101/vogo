@@ -48,7 +48,7 @@ func hashManagedPassword(ctx context.Context, tenantId, password string) (string
 		return "", err
 	}
 	defer release()
-	return Auth().HashPassword(password)
+	return HashPassword(password)
 }
 
 // AcquireMemberPortalPasswordSlot 会员门户自助设置或核对密码前领取名额，返回的函数归还名额。

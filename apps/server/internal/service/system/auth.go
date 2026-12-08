@@ -309,17 +309,17 @@ func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) in
 
 // GetAccessCodes 获取权限码（从数据库查询真实权限）
 func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
-	return Menu().GetAccessCodes(ctx, bizctx.UserID(ctx))
+	return GetAccessCodes(ctx, bizctx.UserID(ctx))
 }
 
 // HashPassword 对密码进行 bcrypt 哈希
-func (s *sAuth) HashPassword(password string) (string, error) {
+func HashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	return string(hash), err
 }
 
 // VerifyPassword 校验明文密码与 bcrypt 哈希是否匹配。
-func (s *sAuth) VerifyPassword(hash, password string) error {
+func VerifyPassword(hash, password string) error {
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
 		return inputerror.New(consts.CodePasswordWrong, "auth.old_password_incorrect")
 	}

@@ -43,7 +43,7 @@ func memberAuthPermission(ctx context.Context, code string, platform bool) error
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 || (platform && bizctx.TenantID(ctx) != consts.DefaultTenantId) {
 		return systemservice.NewProtectedPlatformPermissionError()
 	}
-	allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
+	allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{code})
 	if err != nil {
 		return err
 	}

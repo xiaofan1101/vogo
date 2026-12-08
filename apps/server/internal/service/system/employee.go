@@ -26,7 +26,7 @@ func employeePermission(ctx context.Context, action string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return inputerror.Invalid("employee.context_missing")
 	}
-	allowed, err := Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:dept:" + action})
+	allowed, err := HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"system:dept:" + action})
 	if err != nil {
 		return err
 	}
@@ -39,7 +39,7 @@ func requireEmployeeManager(ctx context.Context, tx gdb.TX) error {
 	if err := employeePermission(ctx, "member-edit"); err != nil {
 		return err
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -86,11 +86,11 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 	canManage := false
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
 		tenant := bizctx.TenantID(ctx)
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
 		}
-		fields, err := Role().CurrentFieldPermissions(ctx)
+		fields, err := CurrentFieldPermissions(ctx)
 		if err != nil {
 			return err
 		}

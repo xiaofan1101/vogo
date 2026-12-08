@@ -35,7 +35,7 @@ func Dept() *sDept {
 func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
 	query := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
-	dataScope, err := Role().CurrentDataScope(ctx)
+	dataScope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId str
 			return nil
 		}
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func ensureTopLevelDeptManageableTx(ctx context.Context, tx gdb.TX, tenantId str
 // ensureDeptSubtreeManageable 移动部门会带上全部下级，下级都要在操作人范围内；
 // 否则把部门移到补充部门下，就会把范围外的下级带进自己的数据范围。
 func ensureDeptSubtreeManageable(ctx context.Context, deptId int64) error {
-	scope, err := Role().CurrentDataScope(ctx)
+	scope, err := CurrentDataScope(ctx)
 	if err != nil || scope.Scope == DataScopeAll {
 		return err
 	}

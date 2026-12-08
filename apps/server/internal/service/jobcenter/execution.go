@@ -494,7 +494,7 @@ func (s *Service) triggerOriginAllowsScripts(ctx context.Context, tx gdb.TX, ten
 		if requestedBy <= 0 {
 			return false, nil
 		}
-		return systemservice.Menu().HasAnyAccessCode(ctx, requestedBy, []string{"job-center:job:script"})
+		return systemservice.HasAnyAccessCode(ctx, requestedBy, []string{"job-center:job:script"})
 	case "parent":
 		if parentExecutionID <= 0 {
 			return false, nil

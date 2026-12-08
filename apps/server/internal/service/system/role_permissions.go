@@ -195,7 +195,7 @@ var roleReadActions = map[string]bool{
 }
 
 func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*model.RolePermissionWorkspace, error) {
-	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: localizeFieldResources(ctx, Role().FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
+	output := &model.RolePermissionWorkspace{Menus: []model.RolePermissionMenu{}, Departments: []model.RolePermissionDept{}, Fields: localizeFieldResources(ctx, FieldPermissionCatalog().Resources), APIs: []model.OpenAPIPermission{}}
 	apis, apiErr := managedRoleAPIsTx(ctx, tx, tenantID)
 	if apiErr != nil {
 		return nil, apiErr
@@ -253,7 +253,7 @@ func rolePermissionCatalogTx(ctx context.Context, tx gdb.TX, tenantID string) (*
 		}
 		output.APIs = apis
 	}
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

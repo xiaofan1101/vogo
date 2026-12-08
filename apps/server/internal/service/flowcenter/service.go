@@ -56,7 +56,7 @@ func require(ctx context.Context, codes ...string) error {
 	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
 		return forbidden()
 	}
-	ok, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
+	ok, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
 	if err != nil {
 		return err
 	}

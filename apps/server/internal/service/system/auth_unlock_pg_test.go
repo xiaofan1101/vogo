@@ -22,7 +22,7 @@ func TestUnlockScreenVerifiesCurrentLoginPasswordPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.51.100.%d", utility.GenID()%250)})
 		const password = "Unlock-Pass-8841!"
-		hash, err := Auth().HashPassword(password)
+		hash, err := HashPassword(password)
 		if err != nil {
 			return err
 		}

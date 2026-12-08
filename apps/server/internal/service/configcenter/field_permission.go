@@ -15,7 +15,7 @@ var configItemImportFields = []string{"key", "value", "valueType", "isSecret", "
 var configItemSyncFields = append(slices.Clone(configItemImportFields), "sort")
 
 func configFieldContext(ctx context.Context) (context.Context, error) {
-	policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+	policy, err := systemservice.CurrentFieldPolicy(ctx)
 	if err != nil {
 		return ctx, err
 	}

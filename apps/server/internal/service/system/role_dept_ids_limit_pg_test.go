@@ -113,7 +113,7 @@ func TestDeptExpansionUsesOneQueryAndKeepsSemanticsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		expanded, err := Role().expandDeptIdsWithChildren(ctx, tx, consts.DefaultTenantId, append(slices.Clone(roots), missing, roots[0], 0))
+		expanded, err := expandDeptIdsWithChildren(ctx, tx, consts.DefaultTenantId, append(slices.Clone(roots), missing, roots[0], 0))
 		if err != nil {
 			return err
 		}

@@ -45,7 +45,7 @@ func (s *sAuth) UnlockScreen(ctx context.Context, password string) error {
 		if user.IdentitySourceId != 0 || !user.LocalLoginEnabled {
 			return inputerror.Invalid("auth.unlock_no_local_password")
 		}
-		if err := s.VerifyPassword(user.Password, password); err != nil {
+		if err := VerifyPassword(user.Password, password); err != nil {
 			attempt.fail()
 			return inputerror.New(consts.CodePasswordWrong, "auth.password_incorrect")
 		}

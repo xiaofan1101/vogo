@@ -51,7 +51,7 @@ func authorizeDeletedData(ctx context.Context, key, action string) (recyclecatal
 		return resource, nil
 	}
 	for _, required := range deletedDataRequiredCodes(key, action) {
-		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{required})
+		allowed, err := systemservice.HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{required})
 		if err != nil {
 			return recyclecatalog.DeletedDataResource{}, err
 		}
@@ -121,7 +121,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if err != nil {
 			return err
 		}
-		policy, err := systemservice.Role().CurrentFieldPolicy(ctx)
+		policy, err := systemservice.CurrentFieldPolicy(ctx)
 		if err != nil {
 			return err
 		}

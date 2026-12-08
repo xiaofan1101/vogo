@@ -437,7 +437,7 @@ func onlineTenantMemberMatches(member string, session onlineSession) bool {
 
 // visibleOnlineItems 只保留操作人数据范围内账号的会话，用户名、姓名按用户字段权限返回。
 func visibleOnlineItems(ctx context.Context, tenantId string, items []model.OnlineItem) ([]model.OnlineItem, error) {
-	policy, err := Role().CurrentFieldPolicy(ctx)
+	policy, err := CurrentFieldPolicy(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +448,7 @@ func visibleOnlineItems(ctx context.Context, tenantId string, items []model.Onli
 	userIds = batchids.UniqueInt64s(userIds)
 	visible := userIds
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		scope, err := Role().CurrentDataScopeTx(ctx, tx)
+		scope, err := CurrentDataScopeTx(ctx, tx)
 		if err != nil || scope.Scope == DataScopeAll || len(userIds) == 0 {
 			return err
 		}

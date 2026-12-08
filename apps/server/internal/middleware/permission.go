@@ -509,7 +509,7 @@ func Permission(r *ghttp.Request) {
 	}
 
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	allowed, err := systemservice.Menu().HasAnyAccessCode(r.GetCtx(), userId, codes)
+	allowed, err := systemservice.HasAnyAccessCode(r.GetCtx(), userId, codes)
 	if err != nil {
 		r.SetError(inputerror.New(consts.CodeDbError, "access.permission_check_failed"))
 		return

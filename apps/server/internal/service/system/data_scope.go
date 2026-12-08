@@ -47,21 +47,21 @@ type DataScopeColumns struct {
 }
 
 // CurrentDataScope 读取操作人的数据范围；加入调用方的租户事务，没有时开启一个。
-func (s *sRole) CurrentDataScope(ctx context.Context) (DataScopeContext, error) {
+func CurrentDataScope(ctx context.Context) (DataScopeContext, error) {
 	var scope DataScopeContext
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		scope, err = s.currentDataScope(ctx, tx)
+		scope, err = currentDataScope(ctx, tx)
 		return err
 	})
 	return scope, err
 }
 
-func (s *sRole) CurrentDataScopeTx(ctx context.Context, tx gdb.TX) (DataScopeContext, error) {
-	return s.currentDataScope(ctx, tx)
+func CurrentDataScopeTx(ctx context.Context, tx gdb.TX) (DataScopeContext, error) {
+	return currentDataScope(ctx, tx)
 }
 
-func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) {
+func currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeContext, error) {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -117,7 +117,7 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeConte
 		return scope, nil
 	case DataScopeDeptAndChildren:
 		if scope.DeptId > 0 {
-			deptIds, err = s.deptAndChildrenIds(ctx, tx, tenantId, scope.DeptId)
+			deptIds, err = deptAndChildrenIds(ctx, tx, tenantId, scope.DeptId)
 			if err != nil {
 				return scope, err
 			}
@@ -128,12 +128,12 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (DataScopeConte
 		}
 	}
 
-	extraDeptIds, err := s.ExtraDeptScopeIds(ctx, tx, tenantId, userId, roleIds)
+	extraDeptIds, err := ExtraDeptScopeIds(ctx, tx, tenantId, userId, roleIds)
 	if err != nil {
 		return scope, err
 	}
 	if len(extraDeptIds) > 0 {
-		expandedExtraDeptIds, err := s.expandDeptIdsWithChildren(ctx, tx, tenantId, extraDeptIds)
+		expandedExtraDeptIds, err := expandDeptIdsWithChildren(ctx, tx, tenantId, extraDeptIds)
 		if err != nil {
 			return scope, err
 		}
@@ -167,7 +167,7 @@ func reduceDataScope(scopes []int) int {
 	return result
 }
 
-func (s *sRole) deptAndChildrenIds(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) ([]int64, error) {
+func deptAndChildrenIds(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) ([]int64, error) {
 	deptVals, err := bindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
 		Fields("id").
 		Where(do.AdminDept{TenantId: tenantId}).
@@ -187,7 +187,7 @@ func (s *sRole) deptAndChildrenIds(ctx context.Context, tx gdb.TX, tenantId stri
 	return ids, nil
 }
 
-func (s *sRole) ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId int64, roleIds []int64) ([]int64, error) {
+func ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId int64, roleIds []int64) ([]int64, error) {
 	deptIds := []int64{}
 	if len(roleIds) > 0 {
 		roleIds = batchids.UniqueInt64s(roleIds)
@@ -218,7 +218,7 @@ func (s *sRole) ExtraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId strin
 
 // expandDeptIdsWithChildren 返回部门连同全部下级：提交的部门本身（不存在的也保留）加上 tree_path 经过它们的部门。
 // 一条查询完成、按集合合并，查询次数与部门数无关。
-func (s *sRole) expandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
+func expandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
 	roots := MergeDataScopeDeptIds(deptIds)
 	if len(roots) == 0 {
 		return roots, nil
@@ -317,7 +317,7 @@ func buildPlatformAwareCreatorDataScopeCondition(recordAlias, creatorAlias strin
 }
 
 func CheckCreatorDataScopeAccess(ctx context.Context, tableName, recordAlias string, id int64) error {
-	scope, err := Role().CurrentDataScope(ctx)
+	scope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return err
 	}
@@ -336,7 +336,7 @@ func CheckCreatorDataScopeAccess(ctx context.Context, tableName, recordAlias str
 }
 
 func CheckCreatorDataScopeAccessTx(ctx context.Context, tx gdb.TX, tableName, recordAlias string, id int64) error {
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -373,7 +373,7 @@ func creatorDataScopeAccessQuery(scope DataScopeContext, tenantId, tableName, re
 }
 
 func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {
-	scope, err := Role().CurrentDataScope(ctx)
+	scope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return err
 	}
@@ -387,12 +387,12 @@ func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {
 }
 
 func checkUserDataScopeAccess(ctx context.Context, targetUserId int64) error {
-	scope, err := Role().CurrentDataScope(ctx)
+	scope, err := CurrentDataScope(ctx)
 	return checkUserDataScopeAccessWithScope(ctx, nil, scope, err, targetUserId)
 }
 
 func checkUserDataScopeAccessTx(ctx context.Context, tx gdb.TX, targetUserId int64) error {
-	scope, err := Role().CurrentDataScopeTx(ctx, tx)
+	scope, err := CurrentDataScopeTx(ctx, tx)
 	return checkUserDataScopeAccessWithScope(ctx, tx, scope, err, targetUserId)
 }
 
@@ -630,7 +630,7 @@ func EnsureDeptScopeGrantAssignable(ctx context.Context, deptIds []int64) error 
 	if len(deptIds) == 0 {
 		return nil
 	}
-	scope, err := Role().CurrentDataScope(ctx)
+	scope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return err
 	}
@@ -643,7 +643,7 @@ func EnsureDeptScopeGrantAssignable(ctx context.Context, deptIds []int64) error 
 // EnsureRoleDataScopeAssignable 授出的数据范围不能比操作人自己的宽：“本部门”“本部门及以下”是相对范围，
 // 同样按宽窄比较；自定义部门连同下级部门都要在操作人范围内。
 func EnsureRoleDataScopeAssignable(ctx context.Context, dataScope int, deptIds []int64) error {
-	currentScope, err := Role().CurrentDataScope(ctx)
+	currentScope, err := CurrentDataScope(ctx)
 	if err != nil {
 		return err
 	}
@@ -678,7 +678,7 @@ func ensureDeptTreesInScope(ctx context.Context, scope DataScopeContext, deptIds
 		return nil
 	}
 	// 展开结果已包含提交的部门本身。
-	expanded, err := Role().expandDeptIdsWithChildren(ctx, nil, bizctx.TenantIDOrDefault(ctx), deptIds)
+	expanded, err := expandDeptIdsWithChildren(ctx, nil, bizctx.TenantIDOrDefault(ctx), deptIds)
 	if err != nil {
 		return err
 	}

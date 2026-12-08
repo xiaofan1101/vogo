@@ -65,16 +65,16 @@ func TestDisablingAPageRevokesItsButtonsPostgres(t *testing.T) {
 				return err
 			}
 		}
-		if allowed, err := Menu().HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || !allowed {
+		if allowed, err := HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || !allowed {
 			return fmt.Errorf("an enabled page must grant its button, got %v %v", allowed, err)
 		}
 		if err := Menu().SetStatus(ctx, []int64{page.Int64()}, consts.StatusDisabled); err != nil {
 			return err
 		}
-		if allowed, err := Menu().HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || allowed {
+		if allowed, err := HasAnyAccessCode(ctx, f.Actor, []string{code}); err != nil || allowed {
 			return fmt.Errorf("a disabled page must no longer grant its button, got %v %v", allowed, err)
 		}
-		codes, err := Menu().GetAccessCodes(ctx, f.Actor)
+		codes, err := GetAccessCodes(ctx, f.Actor)
 		if err != nil || slices.Contains(codes, code) {
 			return fmt.Errorf("the button under a disabled page must not be listed, got %v %v", codes, err)
 		}

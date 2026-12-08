@@ -116,7 +116,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 		return err
 	}
 	if input.TrustedExecution {
-		allowed, err := systemservice.Menu().HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
+		allowed, err := systemservice.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
 		if err != nil {
 			return err
 		}

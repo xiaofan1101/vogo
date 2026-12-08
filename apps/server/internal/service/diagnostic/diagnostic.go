@@ -56,7 +56,7 @@ func requireAccess(ctx context.Context, targetType diagnostics.TargetType) (stri
 	if targetType != diagnostics.TargetServer && targetType != diagnostics.TargetAgent {
 		return "", inputerror.Invalid("diagnostics.target_type_invalid")
 	}
-	scope, err := systemservice.Role().CurrentDataScope(ctx)
+	scope, err := systemservice.CurrentDataScope(ctx)
 	if err != nil {
 		return "", err
 	}

@@ -70,7 +70,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 		}},
 
 		{"data scope actor", "会话已过期", func(ctx context.Context, tx gdb.TX) error {
-			_, err := Role().CurrentDataScopeTx(ctx, tx)
+			_, err := CurrentDataScopeTx(ctx, tx)
 			return err
 		}},
 	} {

@@ -28,11 +28,11 @@ func TestLoginLogStatus(t *testing.T) {
 
 func TestVerifyPassword(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		hash, err := Auth().HashPassword("old-password")
+		hash, err := HashPassword("old-password")
 		t.AssertNil(err)
 
-		t.AssertNil(Auth().VerifyPassword(hash, "old-password"))
-		t.AssertNE(Auth().VerifyPassword(hash, "wrong-password"), nil)
+		t.AssertNil(VerifyPassword(hash, "old-password"))
+		t.AssertNE(VerifyPassword(hash, "wrong-password"), nil)
 	})
 }
 

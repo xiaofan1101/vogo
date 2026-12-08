@@ -72,7 +72,7 @@
 
 ### 3.0 拆分后的目录结构
 
-文件名先保持不变，便于和 3.3 逐行对照；带 `*` 的是第 0 步新建的文件，装从别的文件挪来的声明（来源见 3.3）。行数是估算，测试文件数按附录 B。
+文件名先保持不变，便于和 3.3 逐行对照；带 `*` 的是第 0 步新建的文件，装从别的文件挪来的声明（来源见 3.3）。`auth_security.go`、`id_string.go`、`tree_build.go` 三个文件的内容全部挪走，文件删除。行数是估算，测试文件数按附录 B。
 
 ```text
 apps/server/internal/service/system/
@@ -184,13 +184,12 @@ apps/server/internal/service/system/
 │   ├── session_version.go
 │   └── *_test.go
 │   ── 第 5 层 ──
-├── auth/                 后台登录，约 950 行，7 个文件，8 个测试文件
+├── auth/                 后台登录，约 950 行，6 个文件，8 个测试文件
 │   ├── admin_ip_allowlist.go
 │   ├── auth.go
 │   ├── auth_captcha.go
 │   ├── auth_mfa.go
 │   ├── auth_password_reset.go
-│   ├── auth_security.go
 │   ├── auth_unlock.go
 │   └── *_test.go
 ├── org/                  部门、岗位、员工，约 1,169 行，5 个文件，5 个测试文件
@@ -252,27 +251,27 @@ apps/server/internal/
 
 ### 3.1 总览
 
-层次从下往上编号，0 层不依赖任何子包；每个子包只依赖层号比它小的子包。「约行数」是把每个文件的行数按其中声明的行数比例分摊到各子包后的估算，合计等于 25,873。
+层次从下往上编号，0 层不依赖任何子包；每个子包只依赖层号比它小的子包。「文件」是拆分后的非测试文件数，与 3.0 的目录树一致。「约行数」是把每个文件的行数按其中声明的行数比例分摊到各子包后的估算，合计等于 25,873。
 
 | 层 | 子包 | 管什么 | 文件 | 约行数 | 直接依赖的子包 | 包外主要调用方 |
 | ---: | --- | --- | ---: | ---: | --- | --- |
 | 0 | `csvio` | CSV 导入解析、导出下载写出、并发槽 | 1 | 447 | — | member、exporttask |
-| 0 | `credential` | 密码策略、哈希、历史、过期，临时密码，密码校验并发槽与限流，二次验证密钥与恢复码，敏感操作复核 | 8 | 851 | — | member、tenant、encryption、middleware |
-| 1 | `access` | 当前操作人的权限读取：数据范围、字段权限、权限码、平台权限保护，账号与角色是否生效 | 8 | 2,104 | csvio | 中间件和十几个业务服务 |
+| 0 | `credential` | 密码策略、哈希、历史、过期，临时密码，密码校验并发槽与限流，二次验证密钥与恢复码，敏感操作复核 | 10 | 851 | — | member、tenant、encryption、middleware |
+| 1 | `access` | 当前操作人的权限读取：数据范围、字段权限、权限码、平台权限保护，账号与角色是否生效 | 11 | 2,104 | csvio | 中间件和十几个业务服务 |
 | 2 | `openapi` | 开放 API 管理、调用鉴权、权限码目录 | 5 | 1,111 | access | configcenter、jobcenter、middleware、tenant/backup |
-| 2 | `auditlog` | 登录日志（含登录失败计数、异地登录提醒）、操作日志 | 6 | 857 | access | monitor controller、middleware、member、exporttask |
+| 2 | `auditlog` | 登录日志（含登录失败计数、异地登录提醒）、操作日志 | 7 | 857 | access | monitor controller、middleware、member、exporttask |
 | 2 | `dict` | 字典类型与字典数据 | 6 | 1,064 | access | system controller、recycle、tenant/backup |
-| 2 | `attachment` | 附件上传下载、分片、归档、删除队列，对象存储客户端，存储配置的读取 | 12 | 4,256 | access、csvio | common controller、member、cron、exporttask、recycle、backup |
-| 3 | `guard` | 账号与授权变更的守卫：操作人授权上限、内置管理员保护、平台超管保护、目录托管账号保护、角色可分配性、账号配额 | 4 | 1,644 | access、openapi | recycle、encryption、logforward |
+| 2 | `attachment` | 附件上传下载、分片、归档、删除队列，对象存储客户端，存储配置的读取 | 13 | 4,256 | access、csvio | common controller、member、cron、exporttask、recycle、backup |
+| 3 | `guard` | 账号与授权变更的守卫：操作人授权上限、内置管理员保护、平台超管保护、目录托管账号保护、角色可分配性、账号配额 | 7 | 1,644 | access、openapi | recycle、encryption、logforward |
 | 3 | `storage` | 存储配置管理、存储迁移、连通性探测、备份存储目标 | 5 | 1,150 | access、attachment | system controller、cron、tenant/backup |
 | 3 | `gallery` | 图库与锁屏背景 | 2 | 497 | attachment | system controller |
 | 3 | `maintenance` | 数据保留清理、孤儿数据扫描、租户清除等定时维护 | 1 | 722 | attachment、openapi | cron、exporttask |
 | 4 | `session` | 后台会话版本号、在线会话缓存、在线列表与踢下线 | 3 | 776 | access、guard | middleware、monitor/common/jobcenter controller、member、notification、tenant |
-| 4 | `menu` | 菜单管理 | 4 | 956 | access、guard | system controller |
+| 4 | `menu` | 菜单管理 | 3 | 956 | access、guard | system controller |
 | 5 | `org` | 部门、岗位、员工档案 | 5 | 1,169 | access、guard、session | system controller、recycle、tenant |
-| 5 | `auth` | 后台登录、登录验证码、登录二次验证、找回密码、解锁屏、后台 IP 白名单 | 7 | 950 | access、auditlog、credential、session | common controller、middleware、member |
+| 5 | `auth` | 后台登录、登录验证码、登录二次验证、找回密码、解锁屏、后台 IP 白名单 | 6 | 950 | access、auditlog、credential、session | common controller、middleware、member |
 | 6 | `role` | 角色管理、成员、权限工作台、范围预览 | 5 | 1,365 | access、guard、openapi、org、session | system controller、recycle |
-| 6 | `user` | 用户管理、个人资料、头像、导入导出、偏好、本人二次验证 | 9 | 2,542 | access、attachment、auditlog、credential、csvio、guard、org、session | system controller、member、tenant、notification、exporttask |
+| 6 | `user` | 用户管理、个人资料、头像、导入导出、偏好、本人二次验证 | 8 | 2,542 | access、attachment、auditlog、credential、csvio、guard、org、session | system controller、member、tenant、notification、exporttask |
 | 6 | `identity` | 企业身份源：配置、登录、联邦、组织与员工同步、同步工作器 | 15 | 3,293 | access、auditlog、auth、credential、guard、org、session | cmd、common/system controller、tenant/backup |
 
 最大的两个子包是 `attachment`（约 4,256 行）和 `identity`（约 3,293 行），都只管一个业务；拆分前根包是 25,873 行。
@@ -469,7 +468,7 @@ graph BT
 | `auth_captcha.go` | 75 | 整文件搬入 |
 | `auth_mfa.go` | 225 | 其余搬入；拆出到 auditlog：loginMfaFailureKey, loginMfaPendingKey |
 | `auth_password_reset.go` | 259 | 整文件搬入 |
-| `auth_security.go` | 258 | 其余搬入；拆出到 access：AccountEffectiveStatusActive, AccountEffectiveStatusAt, AccountEffectiveStatusDisabled, AccountEffectiveStatusExpired, AccountEffectiveStatusKey, AccountEffectiveStatusNotStarted, RoleEffectiveStatusAt, ValidateRoleValidityWindow, activeAt, effectiveStatusAt, fieldPermissionSet.Allows, fieldPermissionSet.CanEdit, fieldPermissionSet.CanView, fieldPermissionSet.Mode, fieldPermissionSet.policy, fieldPermissionSet.policyFor, newFieldPermissionSet, requestedIDsAllowed, roleValidAt, type fieldPermissionSet, validateAccountValidityWindow<br>拆出到 credential：maxPasswordBytes, passwordPolicyError, passwordPolicyFromContext, sAuth.ValidatePassword, type passwordPolicy, validatePasswordPolicy |
+| `auth_security.go` | 258 | 全部拆出，文件删除；拆出到 access：AccountEffectiveStatusActive, AccountEffectiveStatusAt, AccountEffectiveStatusDisabled, AccountEffectiveStatusExpired, AccountEffectiveStatusKey, AccountEffectiveStatusNotStarted, RoleEffectiveStatusAt, ValidateRoleValidityWindow, activeAt, effectiveStatusAt, fieldPermissionSet.Allows, fieldPermissionSet.CanEdit, fieldPermissionSet.CanView, fieldPermissionSet.Mode, fieldPermissionSet.policy, fieldPermissionSet.policyFor, newFieldPermissionSet, requestedIDsAllowed, roleValidAt, type fieldPermissionSet, validateAccountValidityWindow<br>拆出到 credential：maxPasswordBytes, passwordPolicyError, passwordPolicyFromContext, sAuth.ValidatePassword, type passwordPolicy, validatePasswordPolicy |
 | `auth_unlock.go` | 54 | 整文件搬入 |
 
 #### role

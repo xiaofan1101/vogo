@@ -45,6 +45,8 @@ type JobExecutionColumns struct {
 	FinishedAt              string //
 	TimeoutAt               string //
 	RequestedBy             string //
+	ScriptDependentsAllowed string //
+	CancelRequestedAt       string //
 	TraceId                 string //
 	CreatedBy               string //
 	UpdatedBy               string //
@@ -52,8 +54,6 @@ type JobExecutionColumns struct {
 	CreatedAt               string //
 	UpdatedAt               string //
 	DeletedAt               string //
-	ScriptDependentsAllowed string //
-	CancelRequestedAt       string //
 }
 
 // jobExecutionColumns holds the columns for the table job_execution.
@@ -82,6 +82,8 @@ var jobExecutionColumns = JobExecutionColumns{
 	FinishedAt:              "finished_at",
 	TimeoutAt:               "timeout_at",
 	RequestedBy:             "requested_by",
+	ScriptDependentsAllowed: "script_dependents_allowed",
+	CancelRequestedAt:       "cancel_requested_at",
 	TraceId:                 "trace_id",
 	CreatedBy:               "created_by",
 	UpdatedBy:               "updated_by",
@@ -89,8 +91,6 @@ var jobExecutionColumns = JobExecutionColumns{
 	CreatedAt:               "created_at",
 	UpdatedAt:               "updated_at",
 	DeletedAt:               "deleted_at",
-	ScriptDependentsAllowed: "script_dependents_allowed",
-	CancelRequestedAt:       "cancel_requested_at",
 }
 
 // NewJobExecutionDao creates and returns a new DAO object for table data access.

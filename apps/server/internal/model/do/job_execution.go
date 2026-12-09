@@ -37,6 +37,8 @@ type JobExecution struct {
 	FinishedAt              *gtime.Time //
 	TimeoutAt               *gtime.Time //
 	RequestedBy             any         //
+	ScriptDependentsAllowed any         //
+	CancelRequestedAt       *gtime.Time //
 	TraceId                 any         //
 	CreatedBy               any         //
 	UpdatedBy               any         //
@@ -44,6 +46,4 @@ type JobExecution struct {
 	CreatedAt               *gtime.Time //
 	UpdatedAt               *gtime.Time //
 	DeletedAt               *gtime.Time //
-	ScriptDependentsAllowed any         //
-	CancelRequestedAt       *gtime.Time //
 }

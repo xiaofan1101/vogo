@@ -21,7 +21,7 @@ type LogForwardTarget struct {
 	ScopeTenantIds   *gjson.Json `json:"scope_tenant_ids"  orm:"scope_tenant_ids"  description:"include、exclude 时的租户编号列表"`
 	IncludeBodies    bool        `json:"include_bodies"    orm:"include_bodies"    description:"是否带请求参数、响应和变更前后"`
 	Settings         *gjson.Json `json:"settings"          orm:"settings"          description:"连接设置（不含密钥）：地址、topic、索引、认证方式等"`
-	SecretCiphertext string      `json:"secret_ciphertext" orm:"secret_ciphertext" description:"密码、令牌、API Key 的密文，用任务中心配置根密钥加密，绑定租户和目标编号"`
+	SecretCiphertext string      `json:"secret_ciphertext" orm:"secret_ciphertext" description:"密码、令牌、API Key 的密文，用平台加密主密钥信封加密，绑定租户和目标编号"`
 	Revision         int         `json:"revision"          orm:"revision"          description:"外发设置版本：日志种类、租户范围、类型、名称、启停变化时加 1，用于给租户管理员发通知"`
 	EffectiveFrom    *gtime.Time `json:"effective_from"    orm:"effective_from"    description:"从这个时间之后的日志开始外发；启用、重新发送时更新"`
 	LastSuccessAt    *gtime.Time `json:"last_success_at"   orm:"last_success_at"   description:""`

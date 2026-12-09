@@ -34,7 +34,7 @@ type TenantBackupRecordColumns struct {
 	UpdatedBy       string //
 	CreatedAt       string //
 	UpdatedAt       string //
-	Driver          string // 备份文件存储驱动: local/s3/minio/oss，非 local 时与 storage_config_id 对应的存储配置一致
+	Driver          string // 备份文件存储驱动: local/s3/minio/oss/cos/us3，非 local 时与 storage_config_id 对应的存储配置一致
 	ObjectKey       string // 对象存储 Key，本地存储时为本地路径
 	Attempts        string // 已领取执行次数，恢复重试也计入
 	LeaseToken      string // 当前执行租约标识，防止过期执行者覆盖结果

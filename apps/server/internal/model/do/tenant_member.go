@@ -48,7 +48,7 @@ type TenantMember struct {
 	AnonymizedAt        *gtime.Time // 删除满保留年数后清除个人数据的时间；为空表示资料完整，本人注销的会员可以用原登录方式恢复
 	LoginFailureResetAt *gtime.Time // 登录失败计数重置点，由找回密码和管理员重置密码写入；之前各 IP 的密码登录失败不再计入，为空表示从未重置
 	PasswordHistory     *gjson.Json // 之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数
-	MfaSecret           any         // 二次验证（TOTP）密钥密文，使用二次验证专用 AES Key 加密并绑定租户和会员；NULL 表示没有密钥
+	MfaSecret           any         // 二次验证（TOTP）密钥密文，用平台加密主密钥信封加密并绑定租户和会员；NULL 表示没有密钥
 	MfaEnabledAt        *gtime.Time // 二次验证开启时间；NULL 表示未开启（有密钥时为待确认的绑定）
 	MfaLastUsedStep     any         // 最近一次被接受的 TOTP 时间步，同一时间步及更早的动态码不能再用（防重放）
 	MfaRecoveryCodes    *gjson.Json // 尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文

@@ -36,11 +36,6 @@ func TestRateLimitAndStatementTimeoutMiddlewareOrder(t *testing.T) {
 		"s.Use(middleware.RejectNonCanonicalPath)",
 		"s.Use(middleware.PublicRateLimit)",
 	)
-	// 拒绝改写路由的请求头在请求体上限之前拦截，所有路由分组都经过它。
-	assertOrder(
-		"s.Use(middleware.RejectRoutingOverride)",
-		"s.Use(middleware.RequestBodyLimit(",
-	)
 	assertOrder(
 		"s.Use(middleware.ResponseHandler)",
 		"s.Use(middleware.RequestStatementTimeout)",

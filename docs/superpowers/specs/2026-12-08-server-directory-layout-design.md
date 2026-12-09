@@ -9,7 +9,7 @@
 
 | 项目 | 和本项目的关系 | 它怎么组织 |
 | --- | --- | --- |
-| GoFrame 官方模板（`gf init`，仓库技能 `框架设计/工程开发设计/工程目录设计.md`） | 本项目用的框架，`gf gen dao`、`gf gen ctrl`、`gf pack` 都按它的目录工作 | 根目录 `api`、`hack`、`internal`、`manifest`、`resource`、`utility`、`main.go`；`internal` 下 `cmd`、`consts`、`controller`、`dao`、`model/{do,entity}`、`service/<模块>`、`packed`。路由在 `cmd` 里注册 |
+| GoFrame 官方模板（`gf init`，仓库技能 `框架设计/工程开发设计/工程目录设计.md`） | 本项目用的框架，`gf gen dao`、`gf pack` 按它的目录工作（不用 `gf gen ctrl`：控制器按模块分包，和它生成的结构不符） | 根目录 `api`、`hack`、`internal`、`manifest`、`resource`、`utility`、`main.go`；`internal` 下 `cmd`、`consts`、`controller`、`dao`、`model/{do,entity}`、`service/<模块>`、`packed`。路由在 `cmd` 里注册 |
 | HotGo（`bufanyun/hotgo/server`） | 同样基于 GoFrame 的后台系统 | 在官方模板上加了：`internal/router`（`admin.go`、`api.go`、`home.go`、`websocket.go`，路由从 `cmd` 拆出）、`internal/global`（启动初始化）、`internal/crons`、`internal/queues`、`internal/library`（缓存、验证码、令牌、存储、支付等项目公共能力，20 个包）、`internal/model/input/<区域>in`（按区域拆输入模型）；`utility` 只放通用工具 |
 | Go 官方《Organizing a Go module》 | 通用约定 | 服务端项目的业务代码放 `internal`，命令放 `cmd`；包名短而有意义，避免 `util`、`common` 这类空泛名字 |
 | Kratos 模板、Gitea、Grafana | 规模更大的 Go 服务端项目 | 共同点：路由注册单独成层（Gitea `routers/`、Grafana `pkg/api`），启动编排单独成层（Kratos `internal/server`），通用基础能力集中放（Gitea `modules/`、Grafana `pkg/infra`），业务按领域分包（Gitea `services/<领域>`、Grafana `pkg/services/<领域>`） |

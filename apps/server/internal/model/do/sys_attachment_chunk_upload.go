@@ -26,7 +26,7 @@ type SysAttachmentChunkUpload struct {
 	StorageConfigId any         // 分片和合并后文件所在的平台存储配置 sys_storage_config.id；开始上传时标为已使用，不能删除或改位置
 	AttachmentId    any         // 合并成功后登记的附件 ID，开始上传时预先生成并用于对象路径；合并完成前附件不存在（弱关系）
 	Locator         any         // 合并后文件的对象定位（与附件删除队列相同的格式）
-	RemoteUploadId  any         // S3、MinIO、OSS 分片上传的 UploadId；本地存储为空，收到第 0 片时创建
+	RemoteUploadId  any         // 对象存储分片上传的 UploadId；本地存储为空，收到第 0 片时创建
 	QueueId         any         // 合并时登记的附件上传补偿记录 sys_attachment_delete_queue.id，0 表示还没开始合并（弱关系）
 	Status          any         // uploading 上传中，merging 合并中，done 已登记为附件，failed 合并失败
 	Error           any         //

@@ -23,13 +23,13 @@ type SysStorageConfigDao struct {
 type SysStorageConfigColumns struct {
 	Id            string //
 	Name          string //
-	Driver        string //
+	Driver        string // local 本地目录；s3、minio、cos（腾讯云 COS）、us3（UCloud US3）走 S3 协议，oss（阿里云 OSS）走 OSS 协议
 	LocalPath     string //
 	Endpoint      string //
 	Bucket        string //
 	Region        string //
 	PublicBaseUrl string //
-	AccessKey     string // AccessKey ID；S3 / MinIO 为空时使用环境变量或云上角色凭据
+	AccessKey     string // AccessKey ID；S3 / MinIO 为空时使用环境变量或云上角色凭据，OSS、COS、US3 必填
 	SecretCipher  string // 加密后的 SecretKey，接口不回传
 	IsDefault     string //
 	Status        string //

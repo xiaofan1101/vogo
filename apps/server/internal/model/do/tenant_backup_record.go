@@ -25,7 +25,7 @@ type TenantBackupRecord struct {
 	UpdatedBy       any         //
 	CreatedAt       *gtime.Time //
 	UpdatedAt       *gtime.Time //
-	Driver          any         // 备份文件存储驱动: local/s3/minio/oss，非 local 时与 storage_config_id 对应的存储配置一致
+	Driver          any         // 备份文件存储驱动: local/s3/minio/oss/cos/us3，非 local 时与 storage_config_id 对应的存储配置一致
 	ObjectKey       any         // 对象存储 Key，本地存储时为本地路径
 	Attempts        any         // 已领取执行次数，恢复重试也计入
 	LeaseToken      any         // 当前执行租约标识，防止过期执行者覆盖结果

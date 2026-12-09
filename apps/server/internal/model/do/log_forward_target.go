@@ -23,7 +23,7 @@ type LogForwardTarget struct {
 	ScopeTenantIds   *gjson.Json // include、exclude 时的租户编号列表
 	IncludeBodies    any         // 是否带请求参数、响应和变更前后
 	Settings         *gjson.Json // 连接设置（不含密钥）：地址、topic、索引、认证方式等
-	SecretCiphertext any         // 密码、令牌、API Key 的密文，用任务中心配置根密钥加密，绑定租户和目标编号
+	SecretCiphertext any         // 密码、令牌、API Key 的密文，用平台加密主密钥信封加密，绑定租户和目标编号
 	Revision         any         // 外发设置版本：日志种类、租户范围、类型、名称、启停变化时加 1，用于给租户管理员发通知
 	EffectiveFrom    *gtime.Time // 从这个时间之后的日志开始外发；启用、重新发送时更新
 	LastSuccessAt    *gtime.Time //

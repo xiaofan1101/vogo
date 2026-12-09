@@ -25,7 +25,6 @@ func Bind(s *ghttp.Server) {
 	// 页面和静态文件不经过中间件，在服务器最外层拦截。
 	s.Use(middleware.IPBlocklist(systemconfig.Config().IPBlocklist))
 	s.SetHandler(middleware.BlockListedPages(s.ServeHTTP, systemconfig.Config().IPBlocklist))
-	s.Use(middleware.RejectRoutingOverride)
 	s.Use(middleware.RequestBodyLimit(systemconfig.Config().RequestBodyLimits))
 	s.Use(middleware.RequestStatementTimeout)
 	s.Use(middleware.PublicRateLimit)

@@ -8,6 +8,5 @@
   "validation.query_param_duplicate": "Query parameter {name} is duplicated. Put array parameters in the JSON request body.",
   "validation.query_param_invalid": "Query parameter {name} is not written correctly. Put array parameters in the JSON request body.",
   "validation.role_permissions_incomplete": "Submit all four types of permission settings.",
-  "validation.role_versions_required": "Load the role and catalog versions first.",
-  "validation.url_path_header_unsupported": "The X-Url-Path header is not supported."
+  "validation.role_versions_required": "Load the role and catalog versions first."
 }

@@ -30,13 +30,13 @@
 
 - 先查看同类模块和关键行为测试；局部逻辑、注释、文档修改不自动触发改表或代码生成。
 - 表结构变化：遵守根规则中的数据库细则，同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试；应用到本地数据库并确认结构一致后再运行 `gf gen dao`。
-- 接口定义变化：更新 API `Req/Res`、校验和文档，运行 `gf gen ctrl` 或按现有模式补齐 controller。
+- 接口定义变化：更新 API `Req/Res`、校验和文档，按现有模式在 `controller/<admin|api>/<模块>` 补齐 controller 并在 `internal/router` 绑定。不要运行 `gf gen ctrl`：它按 GoFrame 默认目录生成，和本项目按模块分包的控制器结构不符，会生成几百个无用文件。
 - 路由、权限或前端接口变化：同步路由注册、权限中间件、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
 - 根据影响覆盖参数校验、租户隔离、权限、事务失败、唯一约束及关键 SQL/ORM 行为。
 
 ## 运行与验证
 
-命令在 `apps/server/` 下执行。开发启动用 `gf run main.go`；`gf gen dao`、`gf gen ctrl` 仅在上面的对应场景运行。
+命令在 `apps/server/` 下执行。开发启动用 `gf run main.go`；`gf gen dao` 仅在上面的对应场景运行；升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码），Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
 
 - 局部代码改动先运行受影响包的 `go test`；根据回归范围选择包路径或 `-run`，不要把示例占位符当作命令执行。
 - 跨模块、公共基础设施、认证授权、租户隔离、依赖或构建配置改动，运行 `go test ./...`；无法确定影响范围时也运行全量测试。CI 保留后端全量检查。

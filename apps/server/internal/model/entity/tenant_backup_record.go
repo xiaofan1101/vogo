@@ -23,7 +23,7 @@ type TenantBackupRecord struct {
 	UpdatedBy       int64       `json:"updated_by"        orm:"updated_by"        description:""`
 	CreatedAt       *gtime.Time `json:"created_at"        orm:"created_at"        description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
-	Driver          string      `json:"driver"            orm:"driver"            description:"备份文件存储驱动: local/s3/minio/oss，非 local 时与 storage_config_id 对应的存储配置一致"`
+	Driver          string      `json:"driver"            orm:"driver"            description:"备份文件存储驱动: local/s3/minio/oss/cos/us3，非 local 时与 storage_config_id 对应的存储配置一致"`
 	ObjectKey       string      `json:"object_key"        orm:"object_key"        description:"对象存储 Key，本地存储时为本地路径"`
 	Attempts        int         `json:"attempts"          orm:"attempts"          description:"已领取执行次数，恢复重试也计入"`
 	LeaseToken      string      `json:"lease_token"       orm:"lease_token"       description:"当前执行租约标识，防止过期执行者覆盖结果"`

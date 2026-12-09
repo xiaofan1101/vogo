@@ -36,7 +36,7 @@ type SmsSendLogColumns struct {
 	Error             string //
 	TextParams        string // error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染
 	SentAt            string //
-	FinishedAt        string //
+	FinishedAt        string // 发送有结果（成功、失败或结果未知）的时间；为空表示还在排队或发送中。日志外发按它推进进度
 	CreatedBy         string //
 	CreatedAt         string //
 }

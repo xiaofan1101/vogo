@@ -8,6 +8,5 @@
   "validation.query_param_duplicate": "查询参数 {name} 重复，数组参数请放在 JSON 请求体中",
   "validation.query_param_invalid": "查询参数 {name} 写法无效，数组参数请放在 JSON 请求体中",
   "validation.role_permissions_incomplete": "请提交完整的四类权限配置",
-  "validation.role_versions_required": "请先读取角色及目录版本",
-  "validation.url_path_header_unsupported": "不支持 X-Url-Path 请求头"
+  "validation.role_versions_required": "请先读取角色及目录版本"
 }

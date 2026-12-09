@@ -39,7 +39,7 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 			return err
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{
-			"job-center:job:list", "job-center:job:edit", "job-center:job:status", "job-center:job:trigger",
+			"job-center:job:list", "job-center:job:edit", "job-center:job:trigger",
 			"job-center:job:delete", "job-center:execution:list",
 		}); err != nil {
 			return err

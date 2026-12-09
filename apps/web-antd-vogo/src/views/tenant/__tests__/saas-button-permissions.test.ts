@@ -8,7 +8,6 @@ const expectations = [
     codes: [
       'tenant:package:edit',
       'tenant:package:delete',
-      'tenant:package:status',
       'tenant:package:sync-preview',
       'tenant:package:sync',
     ],

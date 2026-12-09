@@ -144,14 +144,17 @@ func TestGenerateAssignsUniqueOperationIDs(t *testing.T) {
 	})
 }
 
-func TestGenerateExportsEveryStaticControllerBinding(t *testing.T) {
+// 契约导出路由源码里的每个 group.Bind，以及代码生成的模块在控制器里登记的每个处理方法。
+func TestGenerateExportsEveryControllerBinding(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		root := projectRoot(t)
-		bindings, err := parseRouteBindings(filepath.Join(root, "internal", "router"))
+		bindings, generatedPrefix, err := scanRouteSource(filepath.Join(root, "internal", "router"))
+		t.AssertNil(err)
+		generated, _, err := parseGeneratedModules(filepath.Join(root, "internal", "controller", "admin"), generatedPrefix)
 		t.AssertNil(err)
 		spec, err := Generate(root)
 		t.AssertNil(err)
-		t.Assert(len(spec.Endpoints), len(bindings))
+		t.Assert(len(spec.Endpoints), len(bindings)+len(generated))
 	})
 }
 

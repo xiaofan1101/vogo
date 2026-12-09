@@ -76,6 +76,9 @@ vi.mock('#/api/notification-center', () => ({
   ],
   smsProviders: ['http', 'aliyun', 'tencent'],
 }));
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn(async () => ({ items: {} })),
+}));
 const cleanup: (() => void)[] = [];
 async function flush() {
   for (let i = 0; i < 3; i++) {

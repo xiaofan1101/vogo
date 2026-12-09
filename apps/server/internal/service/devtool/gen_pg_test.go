@@ -65,7 +65,8 @@ func newGenProbe(t *testing.T) genProbe {
 		}
 	})
 	if _, err := g.DB().Exec(context.Background(), "CREATE TABLE shared."+probe.table+
-		" (id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL DEFAULT 'default', name varchar(64) NOT NULL DEFAULT '')"); err != nil {
+		" (id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL DEFAULT 'default', name varchar(64) NOT NULL DEFAULT '',"+
+		" created_by bigint, updated_by bigint, deleted_by bigint, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), deleted_at timestamptz)"); err != nil {
 		t.Fatal(err)
 	}
 	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
@@ -145,7 +146,7 @@ func TestGeneratorRunsGfGenDaoOutsideDatabaseTransactionsPostgres(t *testing.T) 
 // 防的是收尾跟着调用方的事务回滚，留下已经生成的文件却没有菜单、状态还是未生成。
 func TestGenerationFinalizationCommitsIndependentlyOfTheCallerPostgres(t *testing.T) {
 	probe := newGenProbe(t)
-	data := generator.TplData{EntityName: "GenProbe", ModulePath: "genprobe", ShortTable: probe.table, Options: map[string]interface{}{}}
+	data := generator.TplData{EntityName: "GenProbe", ModulePath: "genprobe", ShortTable: probe.table, Resource: generator.ResourceCode("genprobe", probe.table), Options: map[string]interface{}{}}
 	rollback := errors.New("roll back the caller's transaction")
 
 	err := g.DB().Transaction(probe.ctx, func(ctx context.Context, _ gdb.TX) error {

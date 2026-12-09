@@ -13,6 +13,7 @@ import {
   sortMenuApi,
 } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -231,15 +232,13 @@ function handleListReset() {
           />
         </a-form-item>
         <a-form-item :label="$t('listFilter.status')">
-          <a-select
+          <DictSelect
             v-model:value="listSearch.status"
             :placeholder="$t('listFilter.all')"
             allow-clear
             style="width: 120px"
-            :options="[
-              { label: $t('listFilter.enabled'), value: 1 },
-              { label: $t('listFilter.disabled'), value: 2 },
-            ]"
+            type="sys_common_status"
+            value-type="number"
           />
         </a-form-item>
         <a-form-item :label="$t('listFilter.type')">

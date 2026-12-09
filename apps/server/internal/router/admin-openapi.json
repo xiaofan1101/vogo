@@ -38471,7 +38471,7 @@
         "tags": [
           "定时任务管理"
         ],
-        "x-permission": "system:cron:status",
+        "x-permission": "system:cron:edit",
         "x-request-type": "CronStatusReq",
         "x-response-type": "CronStatusRes"
       }
@@ -40471,7 +40471,7 @@
         "tags": [
           "字典数据管理"
         ],
-        "x-permission": "system:dict-data:status",
+        "x-permission": "system:dict-data:edit",
         "x-request-type": "DictDataStatusReq",
         "x-response-type": "DictDataStatusRes"
       }
@@ -41087,7 +41087,7 @@
         "tags": [
           "字典类型管理"
         ],
-        "x-permission": "system:dict-type:status",
+        "x-permission": "system:dict-type:edit",
         "x-request-type": "DictTypeStatusReq",
         "x-response-type": "DictTypeStatusRes"
       }
@@ -48128,7 +48128,7 @@
         "tags": [
           "任务中心"
         ],
-        "x-permission": "job-center:job:status",
+        "x-permission": "job-center:job:edit",
         "x-request-type": "JobStatusReq",
         "x-response-type": "JobStatusRes"
       }
@@ -54024,7 +54024,7 @@
         "tags": [
           "会员管理"
         ],
-        "x-permission": "member:tenant-member:status",
+        "x-permission": "member:tenant-member:edit",
         "x-request-type": "TenantMemberStatusReq",
         "x-response-type": "TenantMemberStatusRes"
       }
@@ -64024,7 +64024,7 @@
         "tags": [
           "套餐管理"
         ],
-        "x-permission": "tenant:package:status",
+        "x-permission": "tenant:package:edit",
         "x-request-type": "TenantPackageStatusReq",
         "x-response-type": "TenantPackageStatusRes"
       }

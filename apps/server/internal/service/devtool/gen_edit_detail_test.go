@@ -60,7 +60,7 @@ func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 	}
 	controller := contents["controller.go"]
 	if !strings.Contains(controller, "generatedAdminSample.Detail,") ||
-		!strings.Contains(controller, `middleware.RegisterPermissionRule("GET", basePath+"/detail", []string{"system:admin_sample:edit"}, "", "")`) {
+		!strings.Contains(controller, `middleware.RegisterPermissionRule("GET", "/admin/system/admin_sample/detail", []string{"system:admin-sample:edit"}, "", "")`) {
 		t.Errorf("the detail route must be registered behind the edit permission:\n%s", controller)
 	}
 	if !strings.Contains(contents["service.go"], "Where(do.AdminSample{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).\n\t\tScan(&detail)") {
@@ -69,7 +69,8 @@ func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 }
 
 // 生成的 Go 代码（接口、model、service、controller）放进项目一起编译：状态接口按 integer、bigint、boolean 三种 status 列的类型
-// 传值，详情接口的 Req、Res、service 返回值互相对得上。用已有的 admin_post 表的 dao、do（字段是 any），
+// 传值，详情接口的 Req、Res、service 返回值互相对得上；搜索栏的每一类查询（区间、IN、NOT IN、比较、布尔、日期）生成的
+// 请求参数和查询条件类型对得上。用已有的 admin_post、admin_role 表的 dao、do（字段是 any），
 // 生成文件经 go build -overlay 加进一个不存在的模块 gencheck，不写进工作区。
 func TestGeneratedGoCodeCompiles(t *testing.T) {
 	if testing.Short() {
@@ -85,18 +86,28 @@ func TestGeneratedGoCodeCompiles(t *testing.T) {
 		{"status", "boolean", int64(0), "boolean", "true", false, "状态", false, ""},
 	} {
 		t.Run(status[1].(string), func(t *testing.T) {
-			overlayFile, packages := generationOverlay(t, renderSampleSpecs(t, status))
-			cmd := exec.Command(goTool, append([]string{"build", "-overlay", overlayFile}, packages...)...)
-			cmd.Dir = generatorServerRoot()
-			if output, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("generated Go code does not compile: %v\n%s", err, output)
-			}
+			buildGeneratedGo(t, goTool, renderSampleSpecs(t, status))
 		})
+	}
+	t.Run("queries", func(t *testing.T) {
+		buildGeneratedGo(t, goTool, renderQuerySampleSpecs(t, true))
+	})
+}
+
+// buildGeneratedGo 把生成的 Go 文件经 overlay 放进项目编译。
+func buildGeneratedGo(t *testing.T, goTool string, artifacts []renderedGenerationArtifact) {
+	t.Helper()
+	overlayFile, packages := generationOverlay(t, artifacts)
+	cmd := exec.Command(goTool, append([]string{"build", "-overlay", overlayFile}, packages...)...)
+	cmd.Dir = generatorServerRoot()
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("generated Go code does not compile: %v\n%s", err, output)
 	}
 }
 
-// generationOverlay 把生成的 Go 文件和后端翻译表写进临时目录，返回 go build/test 的 -overlay 文件和生成的 Go 包；
-// 不写进工作区，也不能遮住工作区里已有的源码文件。翻译表是合并后的内容，可以遮住已有文件。前端文件与 Go 无关，不放进去。
+// generationOverlay 把生成的 Go 文件、后端翻译表和「更多筛选」目录（都嵌进后端程序）写进临时目录，返回 go build/test 的
+// -overlay 文件和生成的 Go 包；不写进工作区，也不能遮住工作区里已有的源码文件。翻译表和目录是合并后的内容，可以遮住已有文件。
+// 前端文件和字段权限目录脚本读的清单与 Go 程序无关，不放进去。
 func generationOverlay(t *testing.T, artifacts []renderedGenerationArtifact) (string, []string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -104,7 +115,8 @@ func generationOverlay(t *testing.T, artifacts []renderedGenerationArtifact) (st
 	var packages []string
 	for index, artifact := range artifacts {
 		isGo := filepath.Ext(artifact.spec.OutputPath) == ".go"
-		if !isGo && (artifact.spec.Language == "" || artifact.spec.Web) {
+		embedded := (artifact.spec.Language != "" && !artifact.spec.Web) || artifact.spec.Registry == listFilterRegistry
+		if !isGo && !embedded {
 			continue
 		}
 		if _, err := os.Stat(artifact.spec.OutputPath); isGo && !os.IsNotExist(err) {

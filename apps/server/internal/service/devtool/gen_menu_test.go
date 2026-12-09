@@ -21,12 +21,14 @@ func genMenuTitleData(menuName, comment string) generator.TplData {
 		EntityName: "DemoItem",
 		ModulePath: "demo",
 		ShortTable: "item",
+		Resource:   "demo:item",
 		Options:    map[string]interface{}{"menu": map[string]interface{}{"name": menuName}},
 	}
 }
 
 // 按钮名按生成人的请求语言写进 admin_menu.title（varchar(64)，按字符计）：菜单名称加上最长的按钮文字不能超过 64 个字符。
-// 中文最长是「新增{title}」等（多 2 个字），英文最长是「Delete {title}」（多 7 个字符）。改状态用编辑按钮的权限码，没有单独的按钮。
+// 中文最长是回收站的「查询已删除{title}」（多 5 个字），英文最长是「Permanently delete {title}」（多 19 个字符）。
+// 改状态用编辑按钮的权限码，没有单独的按钮。
 func TestValidateGeneratedMenuTitlesBoundaryByLanguage(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -34,8 +36,8 @@ func TestValidateGeneratedMenuTitlesBoundaryByLanguage(t *testing.T) {
 		char     string
 		maxTitle int
 	}{
-		{name: "zh", lang: i18n.ZhCN, char: "字", maxTitle: 62},
-		{name: "en", lang: i18n.EnUS, char: "a", maxTitle: 57},
+		{name: "zh", lang: i18n.ZhCN, char: "字", maxTitle: 59},
+		{name: "en", lang: i18n.EnUS, char: "a", maxTitle: 45},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,7 +69,7 @@ func TestValidateGeneratedMenuTitlesBoundaryByLanguage(t *testing.T) {
 // 没填菜单名称时用表注释当菜单名称，表注释同样要放得下按钮文字；填了菜单名称就不看表注释。
 func TestValidateGeneratedMenuTitlesUsesTableCommentWhenMenuNameEmpty(t *testing.T) {
 	ctx := genMenuTitleContext(i18n.ZhCN)
-	longComment := strings.Repeat("注", 63)
+	longComment := strings.Repeat("注", 60)
 	if err := validateGeneratedMenuTitles(ctx, genMenuTitleData("", longComment)); err == nil {
 		t.Fatal("a 63-character table comment used as the menu name was accepted")
 	}
@@ -79,21 +81,21 @@ func TestValidateGeneratedMenuTitlesUsesTableCommentWhenMenuNameEmpty(t *testing
 // 报错按请求语言渲染，告诉生成人菜单名称最多能写几个字符。
 func TestValidateGeneratedMenuTitlesMessageNamesTheLimit(t *testing.T) {
 	ctx := genMenuTitleContext(i18n.EnUS)
-	err := validateGeneratedMenuTitles(ctx, genMenuTitleData(strings.Repeat("a", 58), ""))
+	err := validateGeneratedMenuTitles(ctx, genMenuTitleData(strings.Repeat("a", 46), ""))
 	message, ok := inputerror.Message(err)
 	if !ok {
 		t.Fatalf("error = %v, want keyed error", err)
 	}
 	rendered := i18n.Render(ctx, message)
-	if !strings.Contains(rendered, "57") || !strings.Contains(rendered, "64") {
+	if !strings.Contains(rendered, "45") || !strings.Contains(rendered, "64") {
 		t.Fatalf("rendered message %q does not name the limits", rendered)
 	}
 }
 
 // 页面菜单和按钮的 admin_menu.name（varchar(64)）由表名拼出：实体名（表名去掉下划线、首字母大写）加上 Management、
-// List 等后缀，最长是「实体名+Management」，所以实体名最多 54 个字符；与请求语言无关。
+// List、DeletedRestore 等后缀，最长是回收站恢复按钮的「实体名+DeletedRestore」，所以实体名最多 50 个字符；与请求语言无关。
 func TestValidateGeneratedMenuNamesBoundary(t *testing.T) {
-	const maxEntityName = 54
+	const maxEntityName = 50
 	for _, lang := range i18n.Languages {
 		ctx := genMenuTitleContext(lang)
 		fits := genMenuTitleData("演示", "")
@@ -112,8 +114,8 @@ func TestValidateGeneratedMenuNamesBoundary(t *testing.T) {
 		if got := message.Params["max"]; got != maxEntityName {
 			t.Fatalf("%s: max = %v, want %d", lang, got, maxEntityName)
 		}
-		if got := message.Params["name"]; got != tooLong.EntityName+"Management" {
-			t.Fatalf("%s: name = %v, want the page menu name", lang, got)
+		if got := message.Params["name"]; got != tooLong.EntityName+"DeletedRestore" {
+			t.Fatalf("%s: name = %v, want the longest button name", lang, got)
 		}
 	}
 }
@@ -125,11 +127,11 @@ func TestValidateGeneratedMenuChecksNamesAndTitles(t *testing.T) {
 		t.Fatalf("a plain menu was rejected: %v", err)
 	}
 	longName := genMenuTitleData("Demo", "")
-	longName.EntityName = strings.Repeat("A", 55)
+	longName.EntityName = strings.Repeat("A", 51)
 	if err := validateGeneratedMenu(ctx, longName); err == nil {
-		t.Fatal("a 65-character menu name was accepted")
+		t.Fatal("a 65-character button name was accepted")
 	}
-	if err := validateGeneratedMenu(ctx, genMenuTitleData(strings.Repeat("a", 58), "")); err == nil {
+	if err := validateGeneratedMenu(ctx, genMenuTitleData(strings.Repeat("a", 46), "")); err == nil {
 		t.Fatal("a 65-character button title was accepted")
 	}
 }

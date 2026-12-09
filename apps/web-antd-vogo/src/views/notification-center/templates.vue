@@ -13,12 +13,16 @@ import {
   saveMessageTemplateApi,
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
+import DictTag from '#/components/dict-tag.vue';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import TemplatePreview from './template-preview.vue';
 defineOptions({ name: 'NotificationTemplates' });
 const t = (key: string) => $t(`notification-center.${key}`);
+const statusOptions = useDictOptions(() => 'sys_common_status');
 const { hasAccessByCodes } = useAccess();
 const canManage = computed(() => hasAccessByCodes(['notification:template:manage']));
 const items = ref<MessageTemplate[]>([]);
@@ -110,15 +114,13 @@ onMounted(load);
           />
         </a-form-item>
         <a-form-item :label="t('status')">
-          <a-select
+          <DictSelect
             v-model:value="filters.status"
             allow-clear
             :placeholder="t('status')"
             style="width: 120px"
-            :options="[
-              { label: t('enabled'), value: 1 },
-              { label: t('disabled'), value: 2 },
-            ]"
+            type="sys_common_status"
+            value-type="number"
           />
         </a-form-item>
         <a-form-item>
@@ -160,9 +162,7 @@ onMounted(load);
           </a-tag>
         </template>
         <template v-else-if="column.key === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : 'default'">
-            {{ t(record.status === 1 ? 'enabled' : 'disabled') }}
-          </a-tag>
+          <DictTag type="sys_common_status" :value="record.status" />
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space>
@@ -219,8 +219,9 @@ onMounted(load);
         </a-form-item>
         <a-form-item :label="t('status')">
           <a-radio-group v-model:value="form.status">
-            <a-radio :value="1">{{ t('enabled') }}</a-radio>
-            <a-radio :value="2">{{ t('disabled') }}</a-radio>
+            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
           </a-radio-group>
         </a-form-item>
         <a-form-item :label="t('remark')">

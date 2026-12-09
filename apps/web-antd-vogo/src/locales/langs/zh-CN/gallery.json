@@ -13,8 +13,6 @@
   "uploadHint": "支持 JPG、PNG、WebP、GIF 格式（动图会在锁屏上播放），单张不超过 {size} MB。",
   "upload": "上传图片",
   "editImage": "编辑图片",
-  "enabled": "启用",
-  "disabled": "停用",
   "sortValue": "排序 {sort}",
   "uploadedBy": "{name} 上传于 {time}",
   "fileTooLarge": "{name} 超过 {size} MB，请压缩后再上传",

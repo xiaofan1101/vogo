@@ -317,7 +317,6 @@
     "accountValidity": "账号有效期",
     "lockUntil": "锁定截止时间",
     "lockUntilMustBeFuture": "请选择晚于当前时间的锁定截止时间",
-    "active": "正常",
     "execute": "执行",
     "executionPolicy": "执行策略",
     "runOnce": "执行一次",

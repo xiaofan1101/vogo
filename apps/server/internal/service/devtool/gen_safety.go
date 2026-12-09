@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -165,6 +166,46 @@ func validateGenPrimaryKey(tableName string, columns []parser.Column) error {
 		i18n.Params{"table": tableName, "primaryKey": strings.Join(described, ", ")})
 }
 
+// genStandardColumns 是生成的模块要求表里有的标准列（数据库规范的标准建表模板）：租户条件用 tenant_id；新增、编辑、删除
+// 写 created_by、updated_by、deleted_by；列表的审计信息和创建时间区间用 created_at、updated_at；deleted_at 让删除成为
+// 软删除，回收站按 deleted_at、deleted_by 列出、恢复和永久删除。生成的删除不级联别的表，不需要 delete_batch_id。
+var genStandardColumns = []string{"tenant_id", "created_by", "updated_by", "deleted_by", "created_at", "updated_at", "deleted_at"}
+
+// validateGenStandardColumns 在生成前按真实表结构检查标准列，缺任何一列都拒绝生成（不生成不完整的模块，也不悄悄去掉回收站），
+// 报错列出缺的列。
+func validateGenStandardColumns(tableName string, columns []parser.Column) error {
+	present := make(map[string]bool, len(columns))
+	for _, column := range columns {
+		present[column.Name] = true
+	}
+	var missing []string
+	for _, name := range genStandardColumns {
+		if !present[name] {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return newGenParamError("devtool.standard_columns_missing", i18n.Params{"table": tableName, "columns": strings.Join(missing, ", ")})
+}
+
+// validateGenQueryModes 检查每个查询字段的查询方式能否用于它的类型（对照表见 generator/query.go）：保存配置时按提交的
+// 字段类型、生成时按真实表结构各查一次，不支持的组合拒绝并列出这一列支持的方式，不生成不起作用或编译不过的查询。
+// 审计列不进搜索栏（创建时间区间在「更多筛选」里），不检查。
+func validateGenQueryModes(data generator.TplData) error {
+	for _, col := range data.QueryColumns {
+		modes := generator.SupportedQueryModes(col)
+		if len(modes) == 0 {
+			return newGenParamError("devtool.query_column_unsupported", i18n.Params{"name": col.Name})
+		}
+		if mode := generator.QueryModeOf(col); !slices.Contains(modes, mode) {
+			return newGenParamError("devtool.query_mode_unsupported", i18n.Params{"name": col.Name, "mode": mode, "modes": strings.Join(modes, ", ")})
+		}
+	}
+	return nil
+}
+
 // genTableColumns 用应用的数据库连接池读表结构，与请求使用同一个库和连接配置。
 func genTableColumns(ctx context.Context, schema, table string) (*parser.TableInfo, error) {
 	db, err := g.DB().Master()
@@ -188,7 +229,15 @@ func validateArtifactPaths(artifacts []generationArtifact) error {
 		generatorLocaleRoot(serverRoot),
 		generatorWebLocaleRoot(serverRoot),
 	}
+	// 共用登记表只允许这两个文件本身，不放开它们所在的目录。
+	registries := map[string]bool{
+		filepath.Clean(listFilterCatalogPath(serverRoot)):    true,
+		filepath.Clean(fieldCatalogRegistryPath(serverRoot)): true,
+	}
 	for _, artifact := range artifacts {
+		if artifact.Registry != "" && registries[filepath.Clean(artifact.OutputPath)] {
+			continue
+		}
 		contained := false
 		for _, root := range roots {
 			relative, err := filepath.Rel(root, artifact.OutputPath)

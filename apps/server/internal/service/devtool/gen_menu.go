@@ -49,16 +49,20 @@ func generatedMenuButtons(ctx context.Context, data generator.TplData, title str
 		return generatedMenuButton{
 			Name:  data.EntityName + suffix,
 			Title: i18n.T(ctx, titleKey, i18n.Params{"title": title}),
-			Code:  data.ModulePath + ":" + data.ShortTable + ":" + action,
+			Code:  data.Resource + ":" + action,
 			Sort:  sort,
 		}
 	}
-	// 改状态是编辑的一种，用编辑按钮的权限码，不单独登记按钮。
+	// 改状态是编辑的一种，用编辑按钮的权限码，不单独登记按钮。回收站的查看、恢复、永久删除三个按钮与初始化 SQL 给手写模块
+	// 登记的回收站按钮一样：同在页面下、排在业务按钮之后，权限码 <资源>:deleted:<动作>。
 	return []generatedMenuButton{
 		button("List", "devtool.menu_button_list", "list", 0),
 		button("Add", "devtool.menu_button_add", "add", 1),
 		button("Edit", "devtool.menu_button_edit", "edit", 2),
 		button("Delete", "devtool.menu_button_delete", "delete", 3),
+		button("DeletedList", "devtool.menu_button_deleted_list", "deleted:list", 91),
+		button("DeletedRestore", "devtool.menu_button_deleted_restore", "deleted:restore", 92),
+		button("DeletedPurge", "devtool.menu_button_deleted_purge", "deleted:purge", 93),
 	}
 }
 

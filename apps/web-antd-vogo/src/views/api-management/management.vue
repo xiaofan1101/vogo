@@ -3,8 +3,7 @@ import type { Dayjs } from 'dayjs';
 
 import type { APIOption, APIRegistration, APIScope, APIToken } from '#/api/open-api';
 
-import { computed, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, onDeactivated, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
@@ -22,18 +21,21 @@ import {
   saveManagedAPIApi,
 } from '#/api/open-api';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictTag from '#/components/dict-tag.vue';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import ScopeFields from './scope-fields.vue';
+// 「接口」「令牌」两个菜单共用的页面内容；菜单各自的页面组件（apis/index.vue、tokens/index.vue）传入 mode，
+// 标签页缓存按菜单名分别缓存两个页面。
 defineOptions({ name: 'OpenAPIManagement' });
-const route = useRoute();
+const props = defineProps<{ mode: 'apis' | 'tokens' }>();
 const { hasAccessByCodes } = useAccess();
-const mode = computed<'apis' | 'tokens'>(() =>
-  route.path.endsWith('/tokens') ? 'tokens' : 'apis',
-);
+const mode = computed(() => props.mode);
 const t = (key: string) => $t(`api-management.${key}`);
+const statusOptions = useDictOptions(() => 'sys_common_status');
 const canManage = computed(() =>
   hasAccessByCodes([`open-api:${mode.value === 'apis' ? 'api' : 'token'}:manage`]),
 );
@@ -269,13 +271,6 @@ function reset() {
   statusFilter.value = undefined;
   search();
 }
-watch(mode, () => {
-  keyword.value = '';
-  statusFilter.value = undefined;
-  open.value = false;
-  pagination.current = 1;
-  void load();
-});
 onDeactivated(() => {
   secret.value = '';
 });
@@ -360,17 +355,8 @@ onMounted(load);
 </a-tag><span v-else>—</span>
         </template>
         <template v-else-if="column.key === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : undefined">
-            {{
-              t(
-                mode === 'apis' && !record.registered
-                  ? 'unregistered'
-                  : record.status === 1
-                    ? 'enabled'
-                    : 'disabled',
-              )
-            }}
-          </a-tag>
+          <a-tag v-if="mode === 'apis' && !record.registered">{{ t('unregistered') }}</a-tag>
+          <DictTag v-else type="sys_common_status" :value="record.status" />
         </template>
         <template v-else-if="column.key === 'expiresAt'">
           {{ formatDateTime(record.expiresAt) || t('neverExpires') }}
@@ -456,7 +442,9 @@ onMounted(load);
         />
         <a-form-item :label="t('status')">
           <a-radio-group v-model:value="apiForm.status">
-            <a-radio :value="2">{{ t('disabled') }}</a-radio><a-radio :value="1">{{ t('enabled') }}</a-radio>
+            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
           </a-radio-group>
         </a-form-item>
         <a-form-item :label="t('remark')">
@@ -507,7 +495,9 @@ onMounted(load);
         </a-form-item>
         <a-form-item :label="t('status')">
           <a-radio-group v-model:value="tokenForm.status">
-            <a-radio :value="1">{{ t('enabled') }}</a-radio><a-radio :value="2">{{ t('disabled') }}</a-radio>
+            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
           </a-radio-group>
         </a-form-item>
         <a-form-item :label="t('remark')">

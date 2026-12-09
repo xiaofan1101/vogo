@@ -39,7 +39,7 @@ func TestPermissionCodesForRoute(t *testing.T) {
 
 		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/package/status", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"tenant:package:status"})
+		t.Assert(codes, []string{"tenant:package:edit"})
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/user/list", false)
 		t.Assert(ok, true)

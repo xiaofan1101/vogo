@@ -254,6 +254,9 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if err := validateGeneratedMenu(ctx, menuData); err != nil {
 		return nil, err
 	}
+	if err := validateGenQueryModes(menuData); err != nil {
+		return nil, err
+	}
 
 	if in.Id > 0 {
 		_, err := dao.GenCodes.Ctx(ctx).
@@ -406,6 +409,13 @@ type generationArtifact struct {
 	// （生成的接口用到的字段提示），为 true 时是前端语言包（生成的页面用到的表名和字段名）。
 	Language i18n.Lang
 	Web      bool
+	// Registry 不为空时是多个模块共用的登记表（见 gen_registries.go），同样合并写入、只替换这个模块的那一项。
+	Registry generationRegistry
+}
+
+// merged 报告这个文件是否合并写入已有文件：翻译表、前端语言包和共用登记表都只替换本模块的内容，不整个覆盖，也不带生成标记。
+func (a generationArtifact) merged() bool {
+	return a.Language != "" || a.Registry != ""
 }
 
 type renderedGenerationArtifact struct {
@@ -475,6 +485,9 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	if err := validateGenPrimaryKey(cfg.TableName, tableInfo.Columns); err != nil {
 		return generator.TplData{}, err
 	}
+	if err := validateGenStandardColumns(cfg.TableName, tableInfo.Columns); err != nil {
+		return generator.TplData{}, err
+	}
 	reconciled, err := reconcileGenColumns(configured, tableInfo.Columns)
 	if err != nil {
 		return generator.TplData{}, err
@@ -483,7 +496,7 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	if err != nil {
 		return generator.TplData{}, err
 	}
-	return generator.BuildTplData(
+	data, err := generator.BuildTplData(
 		cfg.TableName,
 		cfg.ModuleName,
 		cfg.TableComment,
@@ -492,6 +505,13 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 		parsedOptions.String(),
 		string(columns),
 	)
+	if err != nil {
+		return generator.TplData{}, err
+	}
+	if err := validateGenQueryModes(data); err != nil {
+		return generator.TplData{}, err
+	}
+	return data, nil
 }
 
 func parseGenOptions(raw string) (*gjson.Json, error) {
@@ -563,7 +583,7 @@ func generationArtifacts(data generator.TplData) []generationArtifact {
 			Web:         true,
 		})
 	}
-	return artifacts
+	return append(artifacts, registryArtifacts(serverRoot)...)
 }
 
 // generatorLocaleRoot 是后端翻译表目录，生成的模块在这里登记字段提示的中英文文案。
@@ -583,7 +603,7 @@ func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArti
 	}
 	result := make([]renderedGenerationArtifact, 0, len(specs))
 	for _, spec := range specs {
-		if spec.Language != "" {
+		if spec.merged() {
 			merged, err := mergeGeneratedCatalog(spec, data)
 			if err != nil {
 				return nil, err
@@ -609,8 +629,11 @@ func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArti
 	return result, nil
 }
 
-// mergeGeneratedCatalog 返回合并了这张表文字的翻译表或前端语言包；文件不存在且没有要登记的文字时返回 nil。
+// mergeGeneratedCatalog 返回合并了这张表内容的翻译表、前端语言包或共用登记表；文件不存在且没有要登记的内容时返回 nil。
 func mergeGeneratedCatalog(spec generationArtifact, data generator.TplData) ([]byte, error) {
+	if spec.Registry != "" {
+		return mergeGeneratedRegistry(spec, data)
+	}
 	if spec.Web {
 		return mergeGeneratedWebTexts(spec.OutputPath, generator.WebTextPrefix(data.ShortTable), generator.WebTexts(data)[spec.Language])
 	}
@@ -652,8 +675,8 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	}
 	forcedCover := generationOptionEnabled(data.Options, "forcedCover")
 	for _, artifact := range artifacts {
-		if artifact.spec.Language != "" {
-			// 翻译表和前端语言包是合并写入，已有文件里其他表、手写的编码都保留。
+		if artifact.spec.merged() {
+			// 翻译表、前端语言包和共用登记表是合并写入，已有文件里其他表、手写的内容都保留。
 			continue
 		}
 		if _, err := os.Stat(artifact.spec.OutputPath); err == nil {

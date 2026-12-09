@@ -18,6 +18,7 @@ import {
   setCmsDocumentStatusApi,
 } from '#/api/cms/document';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -481,12 +482,11 @@ useFieldAccess('cms:doc');
             <a-input-number v-model:value="categoryForm.sort" />
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')">
-            <a-select v-model:value="categoryForm.status">
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
-              <a-select-option :value="2">
-                {{ $t('operations.common.disabled') }}
-              </a-select-option>
-            </a-select>
+            <DictSelect
+              v-model:value="categoryForm.status"
+              type="sys_common_status"
+              value-type="number"
+            />
           </a-form-item>
           <a-form-item :label="$t('operations.common.remark')">
             <a-textarea v-model:value="categoryForm.remark" />

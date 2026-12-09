@@ -5,6 +5,7 @@ import { computed } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
+import DictTag from '#/components/dict-tag.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
@@ -56,9 +57,12 @@ const uploadedText = computed(() =>
         <a-tag v-if="item.source === 'platform'" class="m-0" color="blue">
           {{ $t('gallery.builtIn') }}
         </a-tag>
-        <a-tag v-if="canView('status')" class="m-0" :color="isEnabled ? 'green' : 'default'">
-          {{ isEnabled ? $t('gallery.enabled') : $t('gallery.disabled') }}
-        </a-tag>
+        <DictTag
+          v-if="canView('status')"
+          class="m-0"
+          type="sys_common_status"
+          :value="item.status"
+        />
         <span v-if="canView('sort')">{{ $t('gallery.sortValue', { sort: item.sort }) }}</span>
       </div>
       <div

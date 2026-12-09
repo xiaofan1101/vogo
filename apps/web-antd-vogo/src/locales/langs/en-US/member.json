@@ -4,9 +4,7 @@
     "actions": "Actions",
     "createdAt": "Created At",
     "delete": "Delete",
-    "disabled": "Disabled",
     "edit": "Edit",
-    "enabled": "Active",
     "failed": "Failed",
     "operationSuccess": "Operation completed",
     "reset": "Reset",
@@ -15,11 +13,6 @@
     "sort": "Sort",
     "status": "Status",
     "success": "Success"
-  },
-  "gender": {
-    "female": "Female",
-    "male": "Male",
-    "unknown": "Unknown"
   },
   "level": {
     "add": "Add Level",

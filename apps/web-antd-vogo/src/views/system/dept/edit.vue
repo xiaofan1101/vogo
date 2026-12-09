@@ -6,6 +6,7 @@ import { useAccess } from '@vben/access';
 import { message, type TreeSelectProps } from 'ant-design-vue';
 
 import { type DeptApi, editDeptApi, getDeptListApi } from '#/api/system/dept';
+import DictSelect from '#/components/dict-select.vue';
 import UserSelect, { type UserOption } from '#/components/user-select.vue';
 import { $t } from '#/locales';
 
@@ -188,10 +189,12 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
-          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-        </a-select>
+        <DictSelect
+          v-model:value="formState.status"
+          :placeholder="$t('system.texts.selectAStatus')"
+          type="sys_common_status"
+          value-type="number"
+        />
       </a-form-item>
       <a-form-item :label="$t('system.texts.remarks')" name="remark">
         <a-textarea

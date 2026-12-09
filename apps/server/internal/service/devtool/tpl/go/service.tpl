@@ -10,7 +10,9 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -28,37 +30,52 @@ func {{.EntityName}}() *s{{.EntityName}} {
 	return {{.VarName}}Service
 }
 
+// init 把这张表登记为回收站资源：删除的记录在页面的回收站入口里查看、恢复、永久删除。删除不级联别的表，
+// 不按删除批次恢复；列表显示、按关键字搜索的列是 Fields。
+func init() {
+	recyclecatalog.RegisterGeneratedResource("{{.Resource}}", recyclecatalog.DeletedDataResource{
+		Table: "{{.Table}}",
+		Fields: []string{ {{- range $index, $col := .RecycleList}}{{if $index}}, {{end}}"{{$col.Name}}"{{end -}} },
+		Query: dao.{{.EntityName}}.Ctx,
+		ClearAudit: func(ctx context.Context) any {
+			return do.{{.EntityName}}{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
+		},
+	})
+}
+
+// List 分页查询：搜索栏的字段、「更多筛选」（listfilter/catalog.json 的 {{.Resource}} 项）和创建时间区间
+// （createdFrom 包含、createdTo 不包含）。数字和布尔条件没传时不加；数字区间两端都包含，时间、日期区间终点不包含。
 func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
+	tenantID := bizctx.TenantIDOrDefault(ctx)
+	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	filters, err := listfilter.Prepare(ctx, nil, tenantID, "{{.Resource}}", input.Filters, nil)
+	if err != nil {
+		return nil, err
+	}{{range .QueryFields}}{{if and .Range (eq .Kind "time")}}
+	// {{.Col.Name}} 的区间与创建时间区间同样解析：带时区偏移的 RFC 3339，起点包含、终点不包含。
+	{{.Col.TsName}}Range, err := listfilter.ParseListCreatedRange(input.{{.FromGoName}}, input.{{.ToGoName}})
+	if err != nil {
+		return nil, err
+	}{{end}}{{end}}
 	buildQuery := func() *gdb.Model {
-		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: bizctx.TenantIDOrDefault(ctx)})
-{{range .QueryColumns}}{{if eq .QueryWhere "LIKE %...%"}}		if input.{{.GoName}} != "" {
-			query = query.Where("{{.Name}} ILIKE ?", "%"+input.{{.GoName}}+"%")
+		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: tenantID})
+{{range .QueryFields}}{{if .List}}		if len(input.{{.GoName}}) > 0 {
+			query = query.Where{{if eq .Mode "IN"}}In{{else}}NotIn{{end}}("{{.Col.Name}}", input.{{.GoName}})
 		}
-{{else if eq .QueryWhere "LIKE"}}		if input.{{.GoName}} != "" {
-			query = query.Where("{{.Name}} ILIKE ?", input.{{.GoName}}+"%")
+{{else if and .Range (eq .Kind "time")}}		query = {{.Col.TsName}}Range.Apply(query, "{{.Col.Name}}")
+{{else if .Range}}		if input.{{.FromGoName}} != {{if eq .Kind "date"}}""{{else}}nil{{end}} {
+			query = query.WhereGTE("{{.Col.Name}}", {{if ne .Kind "date"}}*{{end}}input.{{.FromGoName}})
 		}
-{{else if eq .QueryWhere "!="}}		if input.{{.GoName}} != {{if eq .GoType "string"}}""{{else}}0{{end}} {
-			query = query.Where("{{.Name}} != ?", input.{{.GoName}})
+		if input.{{.ToGoName}} != {{if eq .Kind "date"}}""{{else}}nil{{end}} {
+			query = query.{{if eq .Kind "date"}}WhereLT{{else}}WhereLTE{{end}}("{{.Col.Name}}", {{if ne .Kind "date"}}*{{end}}input.{{.ToGoName}})
 		}
-{{else if eq .QueryWhere ">"}}		if input.{{.GoName}} != 0 {
-			query = query.Where("{{.Name}} > ?", input.{{.GoName}})
+{{else}}		if input.{{.GoName}} != {{if eq .Kind "text"}}""{{else}}nil{{end}} {
+			query = query.Where("{{.Col.Name}} {{.Operator}} ?", {{.Value}})
 		}
-{{else if eq .QueryWhere ">="}}		if input.{{.GoName}} != 0 {
-			query = query.Where("{{.Name}} >= ?", input.{{.GoName}})
-		}
-{{else if eq .QueryWhere "<"}}		if input.{{.GoName}} != 0 {
-			query = query.Where("{{.Name}} < ?", input.{{.GoName}})
-		}
-{{else if eq .QueryWhere "<="}}		if input.{{.GoName}} != 0 {
-			query = query.Where("{{.Name}} <= ?", input.{{.GoName}})
-		}
-{{else if eq .GoType "string"}}		if input.{{.GoName}} != "" {
-			query = query.Where("{{.Name}}", input.{{.GoName}})
-		}
-{{else if or (eq .GoType "int") (eq .GoType "int64") (eq .GoType "float64")}}		if input.{{.GoName}} != 0 {
-			query = query.Where("{{.Name}}", input.{{.GoName}})
-		}
-{{end}}{{end}}		return query
+{{end}}{{end}}		return filters.Apply(createdRange.Apply(query, "created_at"))
 	}
 
 	total, err := buildQuery().Count()
@@ -70,7 +87,7 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 	if err := query.Page(input.Page, input.PageSize).Scan(&items); err != nil {
 		return nil, err
 	}
-	if err := audituser.Fill(ctx, bizctx.TenantIDOrDefault(ctx), items, func(item *model.{{.EntityName}}Item) *model.AuditInfo {
+	if err := audituser.Fill(ctx, tenantID, items, func(item *model.{{.EntityName}}Item) *model.AuditInfo {
 		return &item.AuditInfo
 	}); err != nil {
 		return nil, err

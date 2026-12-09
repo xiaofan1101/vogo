@@ -314,7 +314,7 @@ useFieldAccess('job-center:job');
         delete-access-code="job-center:job:delete"
         :loading-action="batchLoadingAction"
         :selected-count="batchSelectedRowKeys.length"
-        status-access-code="job-center:job:status"
+        status-access-code="job-center:job:edit"
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
         @disable="handleBatchStatus(false)"
@@ -365,7 +365,7 @@ useFieldAccess('job-center:job');
         <template v-else-if="column.dataIndex === 'status'">
           <TableStatusSwitch
             v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
-            v-access:code="'job-center:job:status'"
+            v-access:code="'job-center:job:edit'"
             :checked="record.status === 'enabled'"
             :request="(checked: boolean) => changeStatus(record, checked)"
           />

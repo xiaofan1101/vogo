@@ -204,6 +204,19 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	}},
 }
 
+// RegisterGeneratedResource 登记代码生成器生成的模块的回收站资源，由生成的 service 在 init 里调用（之后只读，不加锁）。
+// 不能覆盖已有的资源（含手写模块）：生成的模块不能借同名资源改掉别的表的恢复和永久删除。资源的 :deleted:list|restore|purge
+// 权限码由生成的控制器经 middleware.RegisterDeletedDataResource 交给回收站接口。
+func RegisterGeneratedResource(key string, resource DeletedDataResource) {
+	if key == "" || resource.Table == "" || resource.Query == nil || resource.ClearAudit == nil {
+		panic("incomplete generated recycle bin resource " + key)
+	}
+	if _, exists := DeletedDataResources[key]; exists {
+		panic("duplicate recycle bin resource " + key)
+	}
+	DeletedDataResources[key] = resource
+}
+
 // DeletedDataPermissionCodes is also consumed by route permission registration.
 // The service always checks the selected resource again, using AND semantics
 // for view + mutation permissions.

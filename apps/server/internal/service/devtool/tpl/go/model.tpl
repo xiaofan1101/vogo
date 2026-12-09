@@ -9,8 +9,13 @@ import ({{if .HasGJSON}}
 {{end}}
 type {{.EntityName}}ListInput struct {
 	Page int
-	PageSize int{{range .QueryColumns}}
-	{{.GoName}} {{.GoType}}{{end}}
+	PageSize int{{range .QueryFields}}{{if .Range}}
+	{{.FromGoName}} {{.BoundGoType}}
+	{{.ToGoName}} {{.BoundGoType}}{{else}}
+	{{.GoName}} {{.GoType}}{{end}}{{end}}
+	Filters     string
+	CreatedFrom string
+	CreatedTo   string
 }
 
 type {{.EntityName}}ListOutput struct {

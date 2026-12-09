@@ -9,6 +9,7 @@ import {
   getDictDataListApi,
   setDictDataStatusApi,
 } from '#/api/system/dict-data';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -219,15 +220,14 @@ onMounted(() => {
             />
           </a-form-item>
           <a-form-item :label="$t('system.texts.status')">
-            <a-select
+            <DictSelect
               v-model:value="searchForm.status"
               allow-clear
               class="dict-data-status-select"
               :placeholder="$t('system.texts.select')"
-            >
-              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-              <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-            </a-select>
+              type="sys_common_status"
+              value-type="number"
+            />
           </a-form-item>
           <a-form-item>
             <ListMoreFilters
@@ -251,7 +251,7 @@ onMounted(() => {
           delete-access-code="system:dict-data:delete"
           :loading-action="batchLoadingAction"
           :selected-count="batchSelectedRowKeys.length"
-          status-access-code="system:dict-data:status"
+          status-access-code="system:dict-data:edit"
           @clear="clearBatchSelection"
           @delete="handleBatchDelete"
           @disable="handleBatchStatus(false)"
@@ -299,7 +299,7 @@ onMounted(() => {
         </template>
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch
-            v-access:code="'system:dict-data:status'"
+            v-access:code="'system:dict-data:edit'"
             :checked="record.status === 1"
             :disabled="!actions.toggle"
             :request="(checked: boolean) => handleStatusChange(record, checked)"

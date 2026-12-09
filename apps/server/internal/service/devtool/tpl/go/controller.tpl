@@ -16,6 +16,16 @@ type cGenerated{{.EntityName}} struct{}
 
 var generated{{.EntityName}} = cGenerated{{.EntityName}}{}
 
+// init 登记这个生成模块：路由、各接口的权限码和回收站接口要认的权限码。路由前缀和权限规则的路径写成字面量，
+// 接口契约（hack/contract）按这里的写法读出生成模块的接口。
+//
+// 生成后还要更新接口契约和字段权限目录（生成器不代跑，CI 会检查），在 apps/server 下依次运行：
+//
+//	go run ./hack/tools/gen-api-contract
+//	python3 hack/tools/field-catalog/field_catalog.py
+//
+// 再在仓库根目录运行 pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json，然后重新编译启动后端。
+// 字段权限目录要求表 {{.Table}} 写在 manifest/sql/shared.sql 里。详见 docs/backend-development.md 第 4 节。
 func init() {
 	RegisterGeneratedRoute("/{{.ModulePath}}/{{.ShortTable}}",
 		generated{{.EntityName}}.List,
@@ -24,21 +34,27 @@ func init() {
 		generated{{.EntityName}}.Delete,{{if .HasStatus}}
 		generated{{.EntityName}}.SetStatus,{{end}}
 	)
-	basePath := "/admin/{{.ModulePath}}/{{.ShortTable}}"
-	middleware.RegisterPermissionRule("GET", basePath+"/list", []string{"{{.ModulePath}}:{{.ShortTable}}:list"}, "", "")
+	middleware.RegisterPermissionRule("GET", "/admin/{{.ModulePath}}/{{.ShortTable}}/list", []string{"{{.Resource}}:list"}, "", "")
 	// 详情只给编辑弹窗作初值，含不进列表的字段，按编辑权限码放行。
-	middleware.RegisterPermissionRule("GET", basePath+"/detail", []string{"{{.ModulePath}}:{{.ShortTable}}:edit"}, "", "")
-	middleware.RegisterPermissionRule("POST", basePath+"/edit", nil, "{{.ModulePath}}:{{.ShortTable}}:add", "{{.ModulePath}}:{{.ShortTable}}:edit")
-	middleware.RegisterPermissionRule("POST", basePath+"/delete", []string{"{{.ModulePath}}:{{.ShortTable}}:delete"}, "", ""){{if .HasStatus}}
+	middleware.RegisterPermissionRule("GET", "/admin/{{.ModulePath}}/{{.ShortTable}}/detail", []string{"{{.Resource}}:edit"}, "", "")
+	middleware.RegisterPermissionRule("POST", "/admin/{{.ModulePath}}/{{.ShortTable}}/edit", nil, "{{.Resource}}:add", "{{.Resource}}:edit")
+	middleware.RegisterPermissionRule("POST", "/admin/{{.ModulePath}}/{{.ShortTable}}/delete", []string{"{{.Resource}}:delete"}, "", ""){{if .HasStatus}}
 	// 改状态是编辑的一种，按编辑权限码放行。
-	middleware.RegisterPermissionRule("POST", basePath+"/status", []string{"{{.ModulePath}}:{{.ShortTable}}:edit"}, "", ""){{end}}
+	middleware.RegisterPermissionRule("POST", "/admin/{{.ModulePath}}/{{.ShortTable}}/status", []string{"{{.Resource}}:edit"}, "", ""){{end}}
+	// 回收站资源由 service 在 init 里登记（service 先于本包初始化），这里让回收站接口认这个资源的 :deleted:list|restore|purge。
+	middleware.RegisterDeletedDataResource("{{.Resource}}")
 }
 
 func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityName}}ListReq) (*v1.{{.EntityName}}ListRes, error) {
 	output, err := service.{{.EntityName}}().List(ctx, model.{{.EntityName}}ListInput{
 		Page: req.Page,
-		PageSize: req.PageSize,{{range .QueryColumns}}
-		{{.GoName}}: req.{{.GoName}},{{end}}
+		PageSize: req.PageSize,{{range .QueryFields}}{{if .Range}}
+		{{.FromGoName}}: req.{{.FromGoName}},
+		{{.ToGoName}}: req.{{.ToGoName}},{{else}}
+		{{.GoName}}: req.{{.GoName}},{{end}}{{end}}
+		Filters: req.Filters,
+		CreatedFrom: req.CreatedFrom,
+		CreatedTo: req.CreatedTo,
 	})
 	if err != nil {
 		return nil, err

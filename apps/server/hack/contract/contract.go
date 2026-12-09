@@ -99,7 +99,7 @@ func Generate(serverRoot string) (Spec, error) {
 			controllerMethods[name] = method
 		}
 	}
-	bindings, err := parseRouteBindings(filepath.Join(serverRoot, "internal", "router"))
+	bindings, generatedPrefix, err := scanRouteSource(filepath.Join(serverRoot, "internal", "router"))
 	if err != nil {
 		return Spec{}, err
 	}
@@ -107,6 +107,14 @@ func Generate(serverRoot string) (Spec, error) {
 	permissions, err := parsePermissionRules(permissionFile)
 	if err != nil {
 		return Spec{}, err
+	}
+	generatedBindings, generatedPermissions, err := parseGeneratedModules(filepath.Join(serverRoot, "internal", "controller", "admin"), generatedPrefix)
+	if err != nil {
+		return Spec{}, err
+	}
+	bindings = append(bindings, generatedBindings...)
+	for key, permission := range generatedPermissions {
+		permissions[key] = permission
 	}
 	exemptRoutes, err := parsePermissionExemptRoutes(permissionFile)
 	if err != nil {
@@ -722,10 +730,18 @@ func goFiles(dir string) ([]string, error) {
 
 // parseRouteBindings 从 internal/router 展开后的路由源码里取出每个 group.Bind 及其所在分组的前缀。
 func parseRouteBindings(routerDir string) ([]routeBinding, error) {
+	bindings, _, err := scanRouteSource(routerDir)
+	return bindings, err
+}
+
+// scanRouteSource 同 parseRouteBindings，另外返回代码生成的模块挂载的分组前缀：路由源码里遍历
+// admin.GeneratedRoutes() 的那一行所在的分组；没有这一行时为空串。
+func scanRouteSource(routerDir string) ([]routeBinding, string, error) {
 	lines, err := expandRouterSource(routerDir)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	generatedPrefix := ""
 	var bindings []routeBinding
 	var groups []struct {
 		depth  int
@@ -749,12 +765,15 @@ func parseRouteBindings(routerDir string) ([]routeBinding, error) {
 				Method:     match[2],
 			})
 		}
+		if generatedRoutesPattern.MatchString(trimmed) {
+			generatedPrefix = currentPrefix(groups)
+		}
 		depth = lineDepth
 		for len(groups) > 0 && groups[len(groups)-1].depth > depth {
 			groups = groups[:len(groups)-1]
 		}
 	}
-	return bindings, nil
+	return bindings, generatedPrefix, nil
 }
 
 func parsePermissionRules(file string) (map[string]string, error) {

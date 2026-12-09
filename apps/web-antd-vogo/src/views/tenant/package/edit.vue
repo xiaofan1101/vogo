@@ -9,6 +9,7 @@ import {
   getTenantPackageDetailApi,
   type TenantPackageApi,
 } from '#/api/tenant/package';
+import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 
 import { buildPackageMenuTree, tenantBaselineMenuKeys } from './menu-tree';
@@ -207,10 +208,12 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('tenant.common.status')" name="status">
-        <a-select v-model:value="formState.status" :placeholder="$t('tenant.list.validateStatus')">
-          <a-select-option :value="1">{{ $t('tenant.package.active') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
-        </a-select>
+        <DictSelect
+          v-model:value="formState.status"
+          :placeholder="$t('tenant.list.validateStatus')"
+          type="sys_common_status"
+          value-type="number"
+        />
       </a-form-item>
       <a-form-item :label="$t('tenant.common.remark')" name="remark">
         <a-textarea

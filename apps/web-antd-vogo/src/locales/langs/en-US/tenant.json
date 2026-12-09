@@ -280,7 +280,6 @@
     "copiedPassword": "Temporary password copied"
   },
   "package": {
-    "active": "Active",
     "code": "Package Code",
     "confirmDelete": "Confirm Delete",
     "deleteConfirm": "Delete package \"{name}\"?",

@@ -23,6 +23,11 @@ type Keys struct {
 	BatchLimit        string
 	StatusRequired    string
 	StatusInvalid     string
+
+	// 列表的「更多筛选」和创建时间区间，与手写列表（如岗位）同样的参数和提示。
+	FiltersTooLong     string
+	CreatedFromInvalid string
+	CreatedToInvalid   string
 }
 
 var commonKeys = Keys{
@@ -35,6 +40,10 @@ var commonKeys = Keys{
 	BatchLimit:        "common.batch_limit",
 	StatusRequired:    "common.status_required",
 	StatusInvalid:     "common.status_invalid",
+
+	FiltersTooLong:     "common.filters_too_long",
+	CreatedFromInvalid: "common.created_from_invalid",
+	CreatedToInvalid:   "common.created_to_invalid",
 }
 
 // fieldRule 是请求字段上的一条校验规则：规则、提示编码和中英文提示。
@@ -73,8 +82,35 @@ func maxLengthRule(data TplData, col GenColumn) fieldRule {
 	}
 }
 
-// queryRules 是查询字段的校验规则：字符串字段按列宽限长。字段说明在服务端已拒绝引号、反引号等字符。
-func queryRules(data TplData, col GenColumn) []fieldRule {
+// tooManyValuesRule 是 IN、NOT IN 参数的条数上限。
+func tooManyValuesRule(data TplData, col GenColumn) fieldRule {
+	return fieldRule{
+		rule: fmt.Sprintf("max-length:%d", maxQueryListValues),
+		key:  fieldTextKey(data, col, "too_many"),
+		zh:   fmt.Sprintf("%s最多填写%d个值", chineseLabel(col), maxQueryListValues),
+		en:   fmt.Sprintf("%s can contain at most %d values.", englishLabel(col), maxQueryListValues),
+	}
+}
+
+// eachLengthRule 是文字 IN、NOT IN 参数里每个值的长度上限：同一个标签里已有条数的 max-length，GoFrame 的提示按规则名
+// 登记，元素改用 length（见 api/admin 的 input_bounds_test.go），提示与单值的长度上限相同。
+func eachLengthRule(data TplData, col GenColumn) fieldRule {
+	rule := maxLengthRule(data, col)
+	rule.rule = fmt.Sprintf("length:0,%d", stringFieldMaxLength(col))
+	return rule
+}
+
+// queryRules 是查询参数的校验规则：文字按列宽限长；IN、NOT IN 限条数，文字的每个值也按列宽限长（foreach 只作用于
+// 其后一条规则，提示位置留空）。字段说明在服务端已拒绝引号、反引号等字符。区间的起止参数用通用提示，见 queryFieldOf。
+func queryRules(data TplData, field QueryField) []fieldRule {
+	col := field.Col
+	if field.List {
+		rules := []fieldRule{tooManyValuesRule(data, col)}
+		if col.GoType == "string" {
+			rules = append(rules, fieldRule{rule: "foreach"}, eachLengthRule(data, col))
+		}
+		return rules
+	}
 	if col.GoType != "string" {
 		return nil
 	}
@@ -107,27 +143,26 @@ func validationTag(rules []fieldRule) string {
 	return fmt.Sprintf(` v:"%s#%s"`, strings.Join(names, "|"), strings.Join(keys, "|"))
 }
 
-// queryBoundTag 返回查询字段的校验标签。
-func queryBoundTag(data TplData, col GenColumn) string {
-	return validationTag(queryRules(data, col))
-}
-
 // editBoundTag 返回编辑字段的校验标签：必填规则与字符串长度上限合在一个 v 标签里。
 func editBoundTag(data TplData, col GenColumn) string {
 	return validationTag(editRules(data, col))
 }
 
-// FieldTexts 返回生成的接口里字段提示的文案：语言 → 编码 → 文案，与 queryBoundTag、editBoundTag 写进标签的编码一一对应。
+// FieldTexts 返回生成的接口里字段提示的文案：语言 → 编码 → 文案，与查询参数（QueryField.Tag）、editBoundTag 写进标签的
+// 生成编码一一对应；复用的通用编码和 foreach 不在这里。
 func FieldTexts(data TplData) map[i18n.Lang]map[string]string {
 	texts := map[i18n.Lang]map[string]string{i18n.ZhCN: {}, i18n.EnUS: {}}
 	add := func(rules []fieldRule) {
 		for _, rule := range rules {
+			if rule.zh == "" {
+				continue
+			}
 			texts[i18n.ZhCN][rule.key] = rule.zh
 			texts[i18n.EnUS][rule.key] = rule.en
 		}
 	}
-	for _, col := range data.QueryColumns {
-		add(queryRules(data, col))
+	for _, field := range data.QueryFields {
+		add(queryRules(data, field))
 	}
 	for _, col := range data.EditColumns {
 		add(editRules(data, col))

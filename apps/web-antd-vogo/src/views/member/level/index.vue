@@ -11,9 +11,11 @@ import {
   setMemberLevelStatusApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -41,6 +43,7 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 ]);
 
 const searchForm = reactive({ keyword: '', status: undefined as number | undefined });
+const statusOptions = useDictOptions(() => 'sys_common_status');
 const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
@@ -190,14 +193,12 @@ useFieldAccess('member:level');
           <a-input v-model:value="searchForm.keyword" allow-clear />
         </a-form-item>
         <a-form-item :label="$t('listFilter.status')" data-field="status" data-field-query>
-          <a-select
+          <DictSelect
             v-model:value="searchForm.status"
             allow-clear
             style="width: 120px"
-            :options="[
-              { label: $t('listFilter.enabled'), value: 1 },
-              { label: $t('listFilter.disabled'), value: 2 },
-            ]"
+            type="sys_common_status"
+            value-type="number"
           />
         </a-form-item>
         <a-form-item>
@@ -290,8 +291,9 @@ useFieldAccess('member:level');
         </a-form-item>
         <a-form-item :label="$t('member.common.status')" data-field="status">
           <a-radio-group v-model:value="form.status">
-            <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
-            <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
+            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
           </a-radio-group>
         </a-form-item>
       </a-form>

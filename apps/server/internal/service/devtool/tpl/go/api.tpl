@@ -13,8 +13,13 @@ import (
 type {{.EntityName}}ListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"{{.Comment}}" summary:"获取{{.Comment}}列表"`
 	Page     int `json:"page" d:"1" v:"min:1#{{.Keys.PageInvalid}}"`
-	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100#{{.Keys.PageSizeTooSmall}}|{{.Keys.PageSizeTooLarge}}"`{{range .QueryColumns}}
-	{{.GoName}} {{.GoType}} `json:"{{.TsName}}"{{queryBoundTag $ .}}`{{end}}
+	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100#{{.Keys.PageSizeTooSmall}}|{{.Keys.PageSizeTooLarge}}"`{{range .QueryFields}}{{if .Range}}
+	{{.FromGoName}} {{.BoundGoType}} `json:"{{.FromParam}}"{{.BoundTag}}`
+	{{.ToGoName}} {{.BoundGoType}} `json:"{{.ToParam}}"{{.BoundTag}}`{{else}}
+	{{.GoName}} {{.GoType}} `json:"{{.Param}}"{{.Tag}}`{{end}}{{end}}
+	Filters     string `json:"filters" v:"max-length:8192#{{.Keys.FiltersTooLong}}" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40#{{.Keys.CreatedFromInvalid}}"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40#{{.Keys.CreatedToInvalid}}"`
 }
 
 type {{.EntityName}}ListRes struct {

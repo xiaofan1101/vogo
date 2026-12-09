@@ -19,6 +19,8 @@ import { message, Modal, Spin, theme } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
 import { getRoleWorkspaceApi, type RoleApi, saveRolePermissionsApi } from '#/api/system/role';
+import DictSelect from '#/components/dict-select.vue';
+import DictTag from '#/components/dict-tag.vue';
 import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
@@ -334,9 +336,7 @@ function changeValue(change: PermissionChange, value: string) {
               {{ text('title') }}<span>{{ draft.name || text('newRole') }}</span>
             </h1>
             <p>
-              {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code><a-tag :color="draft.status === 1 ? 'success' : 'default'">
-                {{ text(draft.status === 1 ? 'enabled' : 'disabled') }}
-              </a-tag>
+              {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code><DictTag type="sys_common_status" :value="draft.status" />
             </p>
           </div>
           <a-button @click="previewOpen = true">
@@ -392,14 +392,12 @@ function changeValue(change: PermissionChange, value: string) {
                     @update:value="(code: string) => update({ code })"
                   />
 </a-form-item><a-form-item :label="text('basicFields.status')" data-field="status">
-                  <a-select
+                  <DictSelect
                     :value="draft.status"
                     :disabled="lifecycleLocked"
-                    :options="[
-                      { value: 1, label: text('enabled') },
-                      { value: 2, label: text('disabled') },
-                    ]"
-                    @change="(status: number) => update({ status })"
+                    type="sys_common_status"
+                    value-type="number"
+                    @update:value="(status) => update({ status: Number(status) })"
                   />
 </a-form-item><a-form-item :label="text('basicFields.sort')" data-field="sort">
                   <a-input-number

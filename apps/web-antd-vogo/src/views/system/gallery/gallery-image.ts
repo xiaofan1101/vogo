@@ -1,12 +1,9 @@
 import type { GalleryApi } from '#/api/system/gallery';
 
-import { $t } from '#/locales';
-
 /** 平台租户：它的图片就是所有租户可见的平台内置图片。 */
 export const PLATFORM_TENANT_ID = 'default';
 
 export const GALLERY_STATUS_ENABLED = 1;
-export const GALLERY_STATUS_DISABLED = 2;
 
 /** 以下限制与服务端一致：上限按动图需要放宽到 50 MB；锁屏会整张加载，越大的图片锁屏出现得越慢。 */
 export const GALLERY_IMAGE_MAX_MB = 50;
@@ -57,11 +54,4 @@ export function isGalleryListStale(
   const expiries = items.map((item) => item.expiresAt).filter((expiresAt) => expiresAt > 0);
   if (expiries.length === 0) return false;
   return nowMs / 1000 >= Math.min(...expiries) - URL_EXPIRY_MARGIN_SECONDS;
-}
-
-export function galleryStatusOptions(): { label: string; value: number }[] {
-  return [
-    { label: $t('gallery.enabled'), value: GALLERY_STATUS_ENABLED },
-    { label: $t('gallery.disabled'), value: GALLERY_STATUS_DISABLED },
-  ];
 }

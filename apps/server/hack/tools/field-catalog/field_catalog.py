@@ -27,6 +27,13 @@ TABLES = {
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
 INTERNAL = {'log_forward_target','log_forward_cursor','sys_storage_config','sys_storage_migration','sys_config','sys_config_change','admin_employee','admin_employee_department','platform_member_oauth_app','platform_member_oauth_app_tenant','platform_member_oauth_grant','tenant_member_oauth_provider','tenant_member_identity','tenant_member_oauth_flow','tenant_member_identity_event','tenant_member_oauth_revoke_task','tenant_member_qr_session','tenant_member_phone_identity','tenant_member_sms_challenge','tenant_member_operation_grant','admin_identity_source','admin_external_identity','admin_identity_org_unit','admin_identity_mapping','admin_identity_role_grant','admin_identity_sync_run','admin_identity_sync_item','admin_identity_ticket','flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_registration','open_api_token','server_node_lease','agent_identity_locator','auth_session_version','sys_attachment_delete_queue','sys_attachment_chunk_upload','sys_attachment_chunk_part'}
 READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_payment','sms_send_log','tenant_renewal_record'}
+# Modules emitted by the code generator (internal/service/devtool) are registered by the generator itself:
+# resource code -> table and business-facing names. Their list-filter entry uses the resource code as its key.
+GENERATED_FILE=Path(__file__).resolve().parent/'generated-resources.json'
+GENERATED=json.loads(GENERATED_FILE.read_text()) if GENERATED_FILE.exists() else {}
+for code,info in GENERATED.items():
+ if code in TABLES:raise ValueError('generated resource '+code+' duplicates a reviewed resource')
+ TABLES[code]=info['table']
 # Route owners that differ from their operation permission family.
 OVERRIDES = {
  '/admin/agent-manager/nodes':'agent-manager:node','/admin/agent-manager/environments':'agent-manager:environment','/admin/agent-manager/certificate-authorities':'agent-manager:ca',
@@ -67,6 +74,8 @@ for filename in ['public.sql','shared.sql']:
    col=re.match(r'    ([a-z_][a-z_0-9]*) (.+?)(?:,)?$',line)
    if col and col[1] not in {'constraint','check'}:columns[col[1]]={'type':col[2],'name':comments.get(f'{table}.{col[1]}','')}
   TABLEINFO[table]={'schema':schema,'name':names.get(table,table),'columns':columns}
+missing_generated=sorted(code+' ('+info['table']+')' for code,info in GENERATED.items() if info['table'] not in TABLEINFO)
+if missing_generated:raise SystemExit('Generated resources need their table in manifest/sql/shared.sql or public.sql: '+', '.join(missing_generated))
 assert set(TABLEINFO)==set(TABLES.values())|set(ASSOCIATIONS)|INTERNAL, sorted(set(TABLEINFO)-(set(TABLES.values())|set(ASSOCIATIONS)|INTERNAL))
 
 def resolve(schema):
@@ -146,6 +155,7 @@ RESOURCE_LABELS = {
  'tenant:refund': ('退款记录', 'Refunds'),
  'tenant:renew-record': ('续费记录', 'Renewals'),
 }
+for code,info in GENERATED.items():RESOURCE_LABELS[code]=(info['name'],info['nameEn'])
 assert set(RESOURCE_LABELS) == set(RESOURCES), 'Every resource needs a business-facing label'
 for code, names in RESOURCE_LABELS.items():
  RESOURCES[code]['name'], RESOURCES[code]['nameEn'] = names
@@ -217,6 +227,10 @@ for path, methods in SPEC['paths'].items():
    if prop in STRUCTURAL or prop in CONTROL:continue
    if method=='get' or path.endswith(('/list','/search','/options')):
     field={'createdFrom':'createdAt','createdTo':'createdAt','beginTime':'createdAt','endTime':'createdAt','lockedState':'lockedUntil','roleId':'roleIds','deptScopeId':'deptScopeIds'}.get(prop,prop)
+    # Range bounds <column>From/<column>To (generated list queries) restrict the column itself.
+    columns=TABLEINFO[RESOURCES[owner]['table']]['columns']
+    bound=re.fullmatch(r'(.+?)(From|To)',field)
+    if field==prop and bound and snake(prop) not in columns and snake(bound[1]) in columns:field=bound[1]
     # The operation-log module filter narrows the title column (module - action); the target filter matches target ids.
     if key=='GET /admin/oper-log/list' and prop=='module':field='title'
     if key=='GET /admin/oper-log/list' and prop=='target':field='targetIds'
@@ -236,6 +250,8 @@ FILTER_OWNERS = {
  'monitorAlert':'monitor:alert-rule','monitorIncident':'monitor:alert-incident','smsTemplate':'sms:template','smsLog':'sms:log','tenant':'tenant','tenantPackage':'tenant:package','tenantBackup':'tenant:backup','tenantOrder':'tenant:order','tenantPayment':'tenant:payment','tenantRefund':'tenant:refund','tenantInvoice':'tenant:invoice','tenantContract':'tenant:contract','gen':'dev:gen',
 }
 filter_catalog=json.loads((SERVER/'internal/library/listfilter/catalog.json').read_text())
+for code in GENERATED:
+ if code in filter_catalog:FILTER_OWNERS[code]=code
 for alias,config in filter_catalog.items():
  if alias not in FILTER_OWNERS: raise ValueError('unclassified list filter '+alias)
  owner=FILTER_OWNERS[alias]

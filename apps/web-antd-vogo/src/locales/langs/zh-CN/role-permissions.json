@@ -8,8 +8,6 @@
   "data": "数据权限",
   "fields": "字段权限",
   "api": "API 权限",
-  "enabled": "正常",
-  "disabled": "停用",
   "back": "返回",
   "close": "关闭",
   "save": "保存",

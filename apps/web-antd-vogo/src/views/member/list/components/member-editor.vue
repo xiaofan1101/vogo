@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 
 import { editMemberApi, uploadMemberAvatarApi } from '#/api/member/member';
 import { type MemberApi } from '#/api/member/member';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
@@ -19,6 +20,8 @@ const props = defineProps<{
   reload: () => Promise<void>;
 }>();
 const datePickerPresets = computed(() => createDatePickerPresets());
+const statusOptions = useDictOptions(() => 'sys_common_status');
+const genderOptions = useDictOptions(() => 'sys_user_gender');
 
 const saving = ref(false);
 
@@ -270,8 +273,9 @@ defineExpose({ open });
         <a-col :span="12" :xs="24" :sm="12">
           <a-form-item :label="$t('member.common.status')" data-field="status">
             <a-radio-group v-model:value="form.status">
-              <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
-              <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
+              <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
             </a-radio-group>
           </a-form-item>
         </a-col>
@@ -300,9 +304,9 @@ defineExpose({ open });
         <a-col :span="12" :xs="24" :sm="12">
           <a-form-item :label="$t('member.list.gender')" data-field="gender">
             <a-radio-group v-model:value="form.gender">
-              <a-radio :value="0">{{ $t('member.gender.unknown') }}</a-radio>
-              <a-radio :value="1">{{ $t('member.gender.male') }}</a-radio>
-              <a-radio :value="2">{{ $t('member.gender.female') }}</a-radio>
+              <a-radio v-for="item in genderOptions" :key="item.value" :value="Number(item.value)">
+                {{ item.label }}
+              </a-radio>
             </a-radio-group>
           </a-form-item>
         </a-col>

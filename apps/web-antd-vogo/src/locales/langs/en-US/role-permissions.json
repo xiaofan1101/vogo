@@ -8,8 +8,6 @@
   "data": "Data permissions",
   "fields": "Field permissions",
   "api": "API permissions",
-  "enabled": "Enabled",
-  "disabled": "Disabled",
   "back": "Back",
   "close": "Close",
   "save": "Save",

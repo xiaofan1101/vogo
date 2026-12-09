@@ -4,9 +4,7 @@
     "actions": "操作",
     "createdAt": "创建时间",
     "delete": "删除",
-    "disabled": "停用",
     "edit": "编辑",
-    "enabled": "正常",
     "failed": "失败",
     "operationSuccess": "操作成功",
     "reset": "重置",
@@ -15,11 +13,6 @@
     "sort": "排序",
     "status": "状态",
     "success": "成功"
-  },
-  "gender": {
-    "female": "女",
-    "male": "男",
-    "unknown": "未知"
   },
   "level": {
     "add": "新增等级",

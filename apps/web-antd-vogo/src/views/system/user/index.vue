@@ -25,6 +25,7 @@ import {
 } from '#/api/system/user';
 import { resetUserMfaApi } from '#/api/system/user-mfa';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -520,15 +521,14 @@ onMounted(loadSearchOptions);
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.status')" data-field="status" data-field-query>
-          <a-select
+          <DictSelect
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
             :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
+            type="sys_common_status"
+            value-type="number"
+          />
         </a-form-item>
         <a-form-item>
           <ListMoreFilters

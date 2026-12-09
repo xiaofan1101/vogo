@@ -29,7 +29,9 @@ import {
 import { getRoleListApi, type RoleApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictTag from '#/components/dict-tag.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -47,6 +49,7 @@ import {
 
 defineOptions({ name: 'IdentitySourceManagement' });
 const t = (key: string) => $t(`identity.${key}`);
+const statusOptions = useDictOptions(() => 'sys_common_status');
 const { hasAccessByCodes } = useAccess();
 const can = (code: string) => hasAccessByCodes([`system:identity-source:${code}`]);
 const kinds = computed(() =>
@@ -475,9 +478,7 @@ onBeforeUnmount(() => {
           />
         </template>
         <template v-else-if="column.key === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : 'default'">
-            {{ record.status === 1 ? t('enabled') : t('disabled') }}
-          </a-tag>
+          <DictTag type="sys_common_status" :value="record.status" />
         </template>
         <template v-else-if="column.key === 'lastSyncAt' && loginOnly(record.kind)">
           {{ t('loginOnly') }}
@@ -522,8 +523,13 @@ onBeforeUnmount(() => {
             </div>
             <a-form-item :label="t('status')">
               <a-radio-group v-model:value="form.status">
-                <a-radio :value="2">{{ t('disabled') }}</a-radio>
-                <a-radio :value="1">{{ t('enabled') }}</a-radio>
+                <a-radio
+                  v-for="item in statusOptions"
+                  :key="item.value"
+                  :value="Number(item.value)"
+                >
+                  {{ item.label }}
+                </a-radio>
               </a-radio-group>
               <p class="identity-help">
                 {{

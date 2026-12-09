@@ -20,6 +20,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
@@ -180,14 +181,14 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/dict-type/list":    {codes: []string{"system:dict-type:list"}},
 	"POST /admin/dict-type/edit":   {createCode: "system:dict-type:add", updateCode: "system:dict-type:edit"},
 	"POST /admin/dict-type/delete": {codes: []string{"system:dict-type:delete"}},
-	"POST /admin/dict-type/status": {codes: []string{"system:dict-type:status"}},
+	"POST /admin/dict-type/status": {codes: []string{"system:dict-type:edit"}},
 	"POST /admin/dict-type/export": {codes: []string{"system:dict-type:export"}},
 	"POST /admin/dict-type/import": {codes: []string{"system:dict-type:import"}},
 
 	"GET /admin/dict-data/list":    {codes: []string{"system:dict-data:list"}},
 	"POST /admin/dict-data/edit":   {createCode: "system:dict-data:add", updateCode: "system:dict-data:edit"},
 	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
-	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:status"}},
+	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:edit"}},
 
 	"GET /admin/subscription/overview":      {codes: []string{"system:subscription:view"}},
 	"GET /admin/subscription/order/list":    {codes: []string{"system:subscription:view"}},
@@ -244,7 +245,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/job-center/jobs/detail":                  {codes: []string{"job-center:job:edit"}},
 	"POST /admin/job-center/jobs/save":                   {createCode: "job-center:job:add", updateCode: "job-center:job:edit"},
 	"POST /admin/job-center/jobs/delete":                 {codes: []string{"job-center:job:delete"}},
-	"POST /admin/job-center/jobs/status":                 {codes: []string{"job-center:job:status"}},
+	"POST /admin/job-center/jobs/status":                 {codes: []string{"job-center:job:edit"}},
 	"POST /admin/job-center/jobs/trigger":                {codes: []string{"job-center:job:trigger"}},
 	"GET /admin/job-center/executions":                   {codes: []string{"job-center:execution:list"}},
 	"GET /admin/job-center/executions/detail":            {codes: []string{"job-center:execution:list"}},
@@ -292,7 +293,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/cron/list":    {codes: []string{"system:cron:list"}},
 	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},
 	"POST /admin/cron/delete": {codes: []string{"system:cron:delete"}},
-	"POST /admin/cron/status": {codes: []string{"system:cron:status"}},
+	"POST /admin/cron/status": {codes: []string{"system:cron:edit"}},
 	"POST /admin/cron/run":    {codes: []string{"system:cron:run"}},
 
 	"GET /admin/notice/list":    {codes: []string{"system:notice:list"}},
@@ -304,7 +305,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/member/edit":              {createCode: "member:tenant-member:add", updateCode: "member:tenant-member:edit"},
 	"POST /admin/member/avatar/upload":     {codes: []string{"member:tenant-member:add", "member:tenant-member:edit"}},
 	"POST /admin/member/delete":            {codes: []string{"member:tenant-member:delete"}},
-	"POST /admin/member/status":            {codes: []string{"member:tenant-member:status"}},
+	"POST /admin/member/status":            {codes: []string{"member:tenant-member:edit"}},
 	"POST /admin/member/reset-password":    {codes: []string{"member:tenant-member:reset-password"}},
 	"POST /admin/member/reset-mfa":         {codes: []string{"member:tenant-member:reset-mfa"}},
 	"POST /admin/member/import":            {codes: []string{"member:tenant-member:import"}},
@@ -436,7 +437,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/package/sync-preview": {codes: []string{"tenant:package:sync-preview"}},
 	"POST /admin/platform/package/edit":        {codes: []string{"tenant:package:edit"}},
 	"POST /admin/platform/package/delete":      {codes: []string{"tenant:package:delete"}},
-	"POST /admin/platform/package/status":      {codes: []string{"tenant:package:status"}},
+	"POST /admin/platform/package/status":      {codes: []string{"tenant:package:edit"}},
 	"POST /admin/platform/package/sync":        {codes: []string{"tenant:package:sync"}},
 
 	"GET /admin/platform/tenant/list":                  {codes: []string{"tenant:list"}},
@@ -490,6 +491,29 @@ func RegisterPermissionRule(method, path string, codes []string, createCode, upd
 		createCode: createCode,
 		updateCode: updateCode,
 	})
+}
+
+// deletedDataRouteActions 是回收站各接口要认的权限动作：查看和预览认 :deleted:list，恢复、永久删除各认自己的动作；
+// 服务层还会按所选资源再查一遍（查看加动作同时具备）。
+var deletedDataRouteActions = map[string]string{
+	"GET /admin/deleted-data/list":     "list",
+	"POST /admin/deleted-data/preview": "list",
+	"POST /admin/deleted-data/restore": "restore",
+	"POST /admin/deleted-data/purge":   "purge",
+}
+
+// RegisterDeletedDataResource 由生成的控制器在 init 里调用：回收站接口的权限规则加上生成模块的
+// <资源>:deleted:list|restore|purge。资源必须已登记在回收站目录（recyclecatalog.RegisterGeneratedResource），否则启动即失败。
+func RegisterDeletedDataResource(resource string) {
+	if !recyclecatalog.IsDeletedDataPermission(resource + ":deleted:list") {
+		panic("recycle bin resource " + resource + " is not registered")
+	}
+	permissionRulesMu.Lock()
+	defer permissionRulesMu.Unlock()
+	for key, action := range deletedDataRouteActions {
+		rule := permissionRules[key]
+		permissionRules[key] = permissionRule{codes: append(append([]string(nil), rule.codes...), resource+":deleted:"+action)}
+	}
 }
 
 // Permission 按菜单按钮权限码拦截后台写操作。

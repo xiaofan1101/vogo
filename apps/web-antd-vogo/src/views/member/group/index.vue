@@ -12,6 +12,7 @@ import {
   setMemberGroupStatusApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -187,15 +188,14 @@ useFieldAccess('member:group');
           <a-input v-model:value="search.keyword" allow-clear />
         </a-form-item>
         <a-form-item :label="$t('listFilter.status')">
-          <a-select
+          <DictSelect
             v-model:value="search.status"
             allow-clear
             :placeholder="$t('listFilter.all')"
             style="width: 120px"
-          >
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
-          </a-select>
+            type="sys_common_status"
+            value-type="number"
+          />
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
@@ -307,12 +307,7 @@ useFieldAccess('member:group');
             <a-input-number v-model:value="form.sort" :min="0" />
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')" data-field="status">
-            <a-select v-model:value="form.status">
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
-              <a-select-option :value="2">
-                {{ $t('operations.common.disabled') }}
-              </a-select-option>
-            </a-select>
+            <DictSelect v-model:value="form.status" type="sys_common_status" value-type="number" />
           </a-form-item>
           <a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" :rows="3" />

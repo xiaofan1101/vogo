@@ -13,8 +13,6 @@
   "uploadHint": "JPG, PNG, WebP, or GIF (animations play on the lock screen), up to {size} MB each.",
   "upload": "Upload image",
   "editImage": "Edit image",
-  "enabled": "Enabled",
-  "disabled": "Disabled",
   "sortValue": "Sort {sort}",
   "uploadedBy": "Uploaded by {name} at {time}",
   "fileTooLarge": "{name} is larger than {size} MB. Compress it and try again.",

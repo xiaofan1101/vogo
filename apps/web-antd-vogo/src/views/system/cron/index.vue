@@ -13,6 +13,7 @@ import {
   setCronStatusApi,
 } from '#/api/system/cron';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -236,15 +237,14 @@ useFieldAccess('system:cron');
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.status')" data-field="status" data-field-query>
-          <a-select
+          <DictSelect
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
             :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
+            type="sys_common_status"
+            value-type="number"
+          />
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
@@ -268,7 +268,7 @@ useFieldAccess('system:cron');
         delete-access-code="system:cron:delete"
         :loading-action="batchLoadingAction"
         :selected-count="batchSelectedRowKeys.length"
-        status-access-code="system:cron:status"
+        status-access-code="system:cron:edit"
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
         @disable="handleBatchStatus(false)"
@@ -301,7 +301,7 @@ useFieldAccess('system:cron');
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch
-            v-access:code="'system:cron:status'"
+            v-access:code="'system:cron:edit'"
             :checked="record.status === 1"
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />

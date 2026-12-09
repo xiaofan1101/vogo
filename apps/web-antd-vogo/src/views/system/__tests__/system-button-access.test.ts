@@ -20,7 +20,7 @@ function buttonsFor(source: string, handler: string) {
 // 每个页面里会修改数据的按钮及其后端要求的权限码。
 const expectations: Record<string, Record<string, string>> = {
   'cron/index.vue': {
-    TableStatusSwitch: 'system:cron:status',
+    TableStatusSwitch: 'system:cron:edit',
     handleAdd: 'system:cron:add',
     handleDelete: 'system:cron:delete',
     handleEdit: 'system:cron:edit',
@@ -34,13 +34,13 @@ const expectations: Record<string, Record<string, string>> = {
     handleEdit: 'system:dept:edit',
   },
   'dict/data.vue': {
-    TableStatusSwitch: 'system:dict-data:status',
+    TableStatusSwitch: 'system:dict-data:edit',
     handleAdd: 'system:dict-data:add',
     handleDelete: 'system:dict-data:delete',
     handleEdit: 'system:dict-data:edit',
   },
   'dict/index.vue': {
-    TableStatusSwitch: 'system:dict-type:status',
+    TableStatusSwitch: 'system:dict-type:edit',
     handleAdd: 'system:dict-type:add',
     handleDelete: 'system:dict-type:delete',
     handleEdit: 'system:dict-type:edit',

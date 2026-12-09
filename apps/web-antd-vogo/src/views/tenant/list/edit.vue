@@ -17,6 +17,7 @@ import {
   TENANT_RATE_LIMIT_SCALE,
   type TenantApi,
 } from '#/api/tenant/tenant';
+import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow } from '#/utils/interface-time';
@@ -413,13 +414,12 @@ async function handleOk() {
             </a-col>
             <a-col v-if="!isEditing" :sm="12" :xs="24">
               <a-form-item :label="$t('tenant.common.status')" name="status">
-                <a-select
+                <DictSelect
                   v-model:value="formState.status"
                   :placeholder="$t('tenant.list.validateStatus')"
-                >
-                  <a-select-option :value="1">{{ $t('tenant.common.enabled') }}</a-select-option>
-                  <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
-                </a-select>
+                  type="sys_common_status"
+                  value-type="number"
+                />
               </a-form-item>
             </a-col>
             <a-col :sm="12" :xs="24">

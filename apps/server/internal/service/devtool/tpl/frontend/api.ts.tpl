@@ -5,9 +5,14 @@ import { requestClient } from '#/api/request';
 
 export namespace {{.EntityName}}Api {
   export interface ListParams {
+    createdFrom?: string;
+    createdTo?: string;
+    filters?: string;
     page?: number;
-    pageSize?: number;{{range .QueryColumns}}
-    {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
+    pageSize?: number;{{range .QueryFields}}{{if .Range}}
+    {{.FromParam}}?: {{.TsType}};
+    {{.ToParam}}?: {{.TsType}};{{else}}
+    {{.Param}}?: {{.TsType}};{{end}}{{end}}
   }
 
   export interface Item extends AuditInfo {

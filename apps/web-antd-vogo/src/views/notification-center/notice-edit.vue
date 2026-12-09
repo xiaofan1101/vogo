@@ -15,6 +15,7 @@ import {
 } from '#/api/notification-center';
 import { editNoticeApi, type NoticeApi } from '#/api/notification-center/notice';
 import { getUserListApi, type UserApi } from '#/api/system/user';
+import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
 
@@ -287,14 +288,13 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select
+        <DictSelect
           v-model:value="formState.status"
           :disabled="!canChangeStatus"
           :placeholder="$t('system.texts.selectAStatus')"
-        >
-          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-        </a-select>
+          type="sys_common_status"
+          value-type="number"
+        />
       </a-form-item>
       <a-form-item :label="$t('system.texts.remarks')" name="remark">
         <a-textarea

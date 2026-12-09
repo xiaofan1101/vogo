@@ -18,6 +18,7 @@ import {
 } from '#/api/member/member';
 import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
@@ -259,15 +260,14 @@ async function reloadAfterGroup() {
           />
         </a-form-item>
         <a-form-item :label="$t('member.common.status')" data-field="status" data-field-query>
-          <a-select
+          <DictSelect
             v-model:value="searchForm.status"
             allow-clear
             :placeholder="$t('member.common.select')"
             style="width: 120px"
-          >
-            <a-select-option :value="1">{{ $t('member.common.enabled') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
-          </a-select>
+            type="sys_common_status"
+            value-type="number"
+          />
         </a-form-item>
         <a-form-item
           :label="$t('operations.member.groupName')"
@@ -307,7 +307,7 @@ async function reloadAfterGroup() {
         delete-access-code="member:tenant-member:delete"
         :loading-action="batchLoadingAction"
         :selected-count="selectedRowKeys.length"
-        status-access-code="member:tenant-member:status"
+        status-access-code="member:tenant-member:edit"
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
         @disable="handleBatchStatus(false)"
@@ -385,7 +385,7 @@ async function reloadAfterGroup() {
         </template>
         <template v-else-if="column.dataIndex === 'status'">
           <TableStatusSwitch
-            v-access:code="'member:tenant-member:status'"
+            v-access:code="'member:tenant-member:edit'"
             :checked="record.status === 1"
             :request="(checked: boolean) => handleStatus(record, checked)"
           />

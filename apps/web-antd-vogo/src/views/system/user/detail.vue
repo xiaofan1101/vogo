@@ -3,6 +3,7 @@ import type { UserApi } from '#/api/system/user';
 
 import { formatDateTime } from '@vben/utils';
 
+import DictTag from '#/components/dict-tag.vue';
 import { $t } from '#/locales';
 import { joinList } from '#/utils/list-text';
 
@@ -46,7 +47,7 @@ function validityText(record: UserApi.Item) {
         {{ record.phone || '—' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.status')">
-        {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
+        <DictTag type="sys_common_status" :value="record.status" />
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.accountValidity')">
         {{ validityText(record) }}

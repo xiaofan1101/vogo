@@ -33,6 +33,11 @@ func webFieldKey(data TplData, col GenColumn) string {
 	return data.ModulePath + "." + webFieldPath(data, col)
 }
 
+// ResourceNames 返回生成模块在字段权限目录里的资源名（中文、英文），与生成页面的标题一致。
+func ResourceNames(data TplData) (string, string) {
+	return chineseText(data.Comment, data.ShortTable), englishText(data.Comment, data.ShortTable)
+}
+
 // WebTexts 返回页面文字：语言 → 语言包里的位置（generated.<表>.…）→ 文字，与模板里 webTitleKey、webFieldKey 写出的编码
 // 一一对应：表名，以及查询、列表、编辑三处用到的字段名。
 func WebTexts(data TplData) map[i18n.Lang]map[string]string {

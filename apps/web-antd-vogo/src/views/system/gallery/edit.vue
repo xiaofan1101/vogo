@@ -10,6 +10,7 @@ import {
   type GalleryApi,
   updateGalleryImageApi,
 } from '#/api/system/gallery';
+import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 
 import {
@@ -19,7 +20,6 @@ import {
   GALLERY_SORT_MAX,
   GALLERY_STATUS_ENABLED,
   galleryNameFromFile,
-  galleryStatusOptions,
   galleryUploadProblem,
   type GalleryUploadProblem,
 } from './gallery-image';
@@ -54,7 +54,6 @@ const formRef = ref();
 const formState = ref<FormState>(emptyForm());
 /** 最近一次按文件名自动填入的名称；用户改过名称后再换文件不覆盖。 */
 const prefilledName = ref('');
-const statusOptions = computed(galleryStatusOptions);
 const fileList = computed<UploadProps['fileList']>(() => {
   const file = formState.value.file;
   return file ? [{ name: file.name, status: 'done', uid: 'gallery-upload' }] : [];
@@ -193,10 +192,11 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select
+        <DictSelect
           v-model:value="formState.status"
-          :options="statusOptions"
           :placeholder="$t('system.texts.selectAStatus')"
+          type="sys_common_status"
+          value-type="number"
         />
       </a-form-item>
     </a-form>

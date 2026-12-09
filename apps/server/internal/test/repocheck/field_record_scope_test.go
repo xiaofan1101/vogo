@@ -1,11 +1,38 @@
 package repocheck
 
 import (
+	"encoding/json"
+	"os"
 	"sort"
 	"testing"
 
 	"vogo/internal/library/fieldpolicy"
 )
+
+// generatedResourcesFile 是代码生成器登记生成模块的清单（字段权限目录脚本也读它）。生成的模块按租户隔离、没有部门或
+// 创建人范围（列表和编辑都只按 tenant_id），字段守卫按记录比对时不需要范围检查。
+const generatedResourcesFile = "../../../hack/tools/field-catalog/generated-resources.json"
+
+// generatedRecordsWithoutRowScope 读出生成模块的资源码；清单不存在时没有生成模块。
+func generatedRecordsWithoutRowScope(t *testing.T) map[string]bool {
+	t.Helper()
+	raw, err := os.ReadFile(generatedResourcesFile)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registry map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &registry); err != nil {
+		t.Fatalf("read %s: %v", generatedResourcesFile, err)
+	}
+	result := make(map[string]bool, len(registry))
+	for resource := range registry {
+		result[resource] = true
+	}
+	return result
+}
 
 // recordsWithoutRowScope 是字段守卫按记录比对、但没有行级数据范围的资源：这些记录对有菜单权限的操作人在租户内
 // 全部可见（或只对平台管理员开放），比对字段不会泄露操作人看不到的值。新增资源时要么注册
@@ -55,9 +82,11 @@ func TestEveryRecordComparedByTheFieldGuardDeclaresItsScope(t *testing.T) {
 		resources = append(resources, resource)
 	}
 	sort.Strings(resources)
+	generated := generatedRecordsWithoutRowScope(t)
 	for _, resource := range resources {
 		registered := fieldpolicy.HasRecordAccess(resource)
 		_, exempt := recordsWithoutRowScope[resource]
+		exempt = exempt || generated[resource]
 		switch {
 		case registered && exempt:
 			t.Errorf("%s registers a data-scope check but is also listed as having no row scope", resource)

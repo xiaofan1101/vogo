@@ -1,0 +1,162 @@
+package devtool
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"vogo/internal/service/devtool/generator"
+)
+
+// generationRegistry 是多个模块共用、由生成器按模块合并写入的登记表。
+type generationRegistry string
+
+const (
+	// listFilterRegistry 是列表「更多筛选」的字段目录 internal/library/listfilter/catalog.json：后端 listfilter 嵌入它校验
+	// filters 参数，前端 utils/complete-list-filter-fields.ts 直接 import 它。生成的模块登记一项，键是资源码。
+	listFilterRegistry generationRegistry = "listfilter"
+	// fieldCatalogRegistry 是字段权限目录脚本（hack/tools/field-catalog/field_catalog.py）读的生成模块清单
+	// hack/tools/field-catalog/generated-resources.json：资源码 → 表名和资源名。脚本据此把生成模块的接口归到它的资源下。
+	fieldCatalogRegistry generationRegistry = "field-catalog"
+)
+
+// listFilterCatalogPath 是「更多筛选」字段目录的路径。
+func listFilterCatalogPath(serverRoot string) string {
+	return filepath.Join(serverRoot, "internal", "library", "listfilter", "catalog.json")
+}
+
+// fieldCatalogRegistryPath 是字段权限目录脚本读的生成模块清单的路径。
+func fieldCatalogRegistryPath(serverRoot string) string {
+	return filepath.Join(serverRoot, "hack", "tools", "field-catalog", "generated-resources.json")
+}
+
+// registryArtifacts 返回生成模块要合并写入的共用登记表。
+func registryArtifacts(serverRoot string) []generationArtifact {
+	return []generationArtifact{
+		{
+			Name:        "listfilter/catalog.json",
+			DisplayPath: filepath.Join("apps", "server", "internal", "library", "listfilter", "catalog.json"),
+			OutputPath:  listFilterCatalogPath(serverRoot),
+			Registry:    listFilterRegistry,
+		},
+		{
+			Name:        "field-catalog/generated-resources.json",
+			DisplayPath: filepath.Join("apps", "server", "hack", "tools", "field-catalog", "generated-resources.json"),
+			OutputPath:  fieldCatalogRegistryPath(serverRoot),
+			Registry:    fieldCatalogRegistry,
+		},
+	}
+}
+
+// mergeGeneratedRegistry 返回合并了这个模块那一项的登记表，其余项和写法原样保留（两格缩进、对象逐键换行）：
+//   - 「更多筛选」目录：没有这一项时追加在末尾，内容是不带别名的单表查询、带审计字段（创建人、修改人、修改时间）、
+//     没有业务字段，创建时间区间由页面的 createdFrom/createdTo 提供；已有这一项时不动，保留开发者后来补的业务字段。
+//   - 生成模块清单：整项替换（表注释可能已经改了），新项按资源码的字典序插入。
+func mergeGeneratedRegistry(spec generationArtifact, data generator.TplData) ([]byte, error) {
+	raw, err := os.ReadFile(spec.OutputPath)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	members, err := readJSONMembers(raw)
+	if err != nil {
+		return nil, fmt.Errorf("读取登记表 %s 失败: %w", spec.DisplayPath, err)
+	}
+	switch spec.Registry {
+	case listFilterRegistry:
+		if findJSONMember(members, data.Resource) >= 0 {
+			return raw, nil
+		}
+		entry, err := jsonObjectMember(data.Resource, []string{"alias", "audit", "fields"}, map[string]any{
+			"alias": "", "audit": true, "fields": []any{},
+		})
+		if err != nil {
+			return nil, err
+		}
+		return appendJSONObjectMember(raw, entry)
+	case fieldCatalogRegistry:
+		name, nameEn := generator.ResourceNames(data)
+		entry, err := jsonObjectMember(data.Resource, []string{"name", "nameEn", "table"}, map[string]any{
+			"name": name, "nameEn": nameEn, "table": data.Table,
+		})
+		if err != nil {
+			return nil, err
+		}
+		members = removeJSONMember(members, []string{data.Resource})
+		position := len(members)
+		for index, member := range members {
+			if member.key > entry.key {
+				position = index
+				break
+			}
+		}
+		result := make([]jsonMember, 0, len(members)+1)
+		result = append(result, members[:position]...)
+		result = append(result, entry)
+		return encodeJSONMembers(append(result, members[position:]...)), nil
+	}
+	return nil, fmt.Errorf("未知的登记表 %s", spec.Registry)
+}
+
+// appendJSONObjectMember 把一项追加到顶层对象的末尾，文件里已有的内容一个字节都不改（目录里有手写的空行分组）；
+// 文件为空时写出只有这一项的对象。
+func appendJSONObjectMember(raw []byte, member jsonMember) ([]byte, error) {
+	trimmed := bytes.TrimRight(raw, " \t\r\n")
+	if len(trimmed) == 0 {
+		return encodeJSONMembers([]jsonMember{member}), nil
+	}
+	if trimmed[len(trimmed)-1] != '}' {
+		return nil, fmt.Errorf("登记表不是 JSON 对象")
+	}
+	body := bytes.TrimRight(trimmed[:len(trimmed)-1], " \t\r\n")
+	key, err := encodeJSONString(member.key)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	out.Write(body)
+	if !bytes.HasSuffix(body, []byte("{")) {
+		out.WriteString(",")
+	}
+	out.WriteString("\n  " + key + ": ")
+	writeJSONObject(&out, member.members, "  ")
+	out.WriteString("\n}\n")
+	if !json.Valid(out.Bytes()) {
+		return nil, fmt.Errorf("登记表追加 %s 后不是合法的 JSON", member.key)
+	}
+	return out.Bytes(), nil
+}
+
+// findJSONMember 返回同一层里键为 key 的项的位置，没有时返回 -1。
+func findJSONMember(members []jsonMember, key string) int {
+	for index, member := range members {
+		if member.key == key {
+			return index
+		}
+	}
+	return -1
+}
+
+// jsonObjectMember 返回键为 key 的对象项，属性按 order 的顺序写出。
+func jsonObjectMember(key string, order []string, values map[string]any) (jsonMember, error) {
+	children := make([]jsonMember, 0, len(order))
+	for _, name := range order {
+		encoded, err := encodeJSONValue(values[name])
+		if err != nil {
+			return jsonMember{}, err
+		}
+		children = append(children, jsonMember{key: name, raw: encoded})
+	}
+	return jsonMember{key: key, members: children, isObject: true}, nil
+}
+
+// encodeJSONValue 按登记表的写法写出一个值：字符串不转义 HTML 字符。
+func encodeJSONValue(value any) (json.RawMessage, error) {
+	if text, ok := value.(string); ok {
+		encoded, err := encodeJSONString(text)
+		return json.RawMessage(encoded), err
+	}
+	encoded, err := json.Marshal(value)
+	return encoded, err
+}

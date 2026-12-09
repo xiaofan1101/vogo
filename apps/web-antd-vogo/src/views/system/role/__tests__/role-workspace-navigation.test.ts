@@ -10,6 +10,10 @@ import RoleEdit from '../edit.vue';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
+// 状态标签和下拉读取字典选项，不计入工作台接口的请求次数。
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn(async () => ({ items: {} })),
+}));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));
 vi.mock('#/composables/use-field-access', () => ({

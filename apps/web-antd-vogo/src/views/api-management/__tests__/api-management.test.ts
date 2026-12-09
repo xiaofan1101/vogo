@@ -4,16 +4,18 @@ import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import labels from '../../../locales/langs/zh-CN/api-management.json';
-import APIManagement from '../index.vue';
+import APIManagement from '../management.vue';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
-  route: { path: '/api-management/apis' },
   preferences: { app: { locale: 'zh-CN' } },
 }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
-vi.mock('vue-router', () => ({ useRoute: () => mocks.route }));
+// 状态标签和单选框读取字典选项，不计入页面接口的请求。
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn(async () => ({ items: {} })),
+}));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/preferences', () => ({ preferences: mocks.preferences }));
@@ -38,12 +40,13 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+// 按菜单路径挂载对应的页面：接口和令牌两个菜单共用 management.vue，传入不同的 mode。
 async function mountPage(path: string) {
-  mocks.route.path = path;
+  const mode = path.endsWith('/tokens') ? 'tokens' : 'apis';
   const errors: unknown[] = [];
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(APIManagement) });
+  const app = createApp({ render: () => h(APIManagement, { mode }) });
   app.config.errorHandler = (error) => errors.push(error);
   app.use(Antd);
   app.mount(host);

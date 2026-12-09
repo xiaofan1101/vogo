@@ -69,8 +69,8 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(artifacts) != 11 {
-		t.Fatalf("expected 7 source files, 2 server text catalogs and 2 frontend catalogs, got %d", len(artifacts))
+	if len(artifacts) != 13 {
+		t.Fatalf("expected 7 source files, 2 server text catalogs, 2 frontend catalogs and 2 shared registries, got %d", len(artifacts))
 	}
 
 	contents := make(map[string]string, len(artifacts))
@@ -88,7 +88,7 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 		!strings.Contains(contents["controller.go"], `"vogo/internal/service/`+data.ModulePath+`"`) {
 		t.Fatal("generated module must use shared context and its own service import")
 	}
-	if !strings.Contains(contents["controller.go"], data.ModulePath+":"+data.ShortTable+":list") {
+	if !strings.Contains(contents["controller.go"], data.Resource+":list") {
 		t.Fatal("generated controller does not register module permissions")
 	}
 	if !strings.Contains(contents["api.ts"], "id?: string") {

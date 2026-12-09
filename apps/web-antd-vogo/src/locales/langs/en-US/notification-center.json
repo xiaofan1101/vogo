@@ -34,7 +34,6 @@
   "queuedAgain": "Added to the delivery queue",
   "deliveryHint": "Provider acceptance does not confirm that the recipient has read the message. Unconfirmed deliveries are not automatically resent. History is retained for 90 days.",
   "channelsHint": "Manage all eight channels. Inbox is built in. Configure and enable external channels before selecting them when publishing.",
-  "enabled": "Enabled",
   "disabled": "Disabled",
   "notConfigured": "Not configured",
   "configure": "Configure",

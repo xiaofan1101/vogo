@@ -333,14 +333,13 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select
+        <DictSelect
           v-model:value="formState.status"
           :disabled="isPlatformSuperAdminLocked"
           :placeholder="$t('system.texts.selectAStatus')"
-        >
-          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-        </a-select>
+          type="sys_common_status"
+          value-type="number"
+        />
       </a-form-item>
       <a-form-item :label="$t('system.texts.accountValidity')" data-field="validityRange">
         <a-space direction="vertical" class="w-full">

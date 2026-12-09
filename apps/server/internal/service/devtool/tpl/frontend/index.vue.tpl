@@ -10,12 +10,26 @@ import {
   get{{.EntityName}}ListApi,{{if .HasStatus}}
   set{{.EntityName}}StatusApi,{{end}}
 } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
-import BusinessDataView from '#/components/business-data-view.vue';
+import BusinessDataView from '#/components/business-data-view.vue';{{if .HasQuery "dict"}}
+import DictSelect from '#/components/dict-select.vue';{{end}}{{if or (.HasQuery "time") (.HasQuery "date")}}
+import HistoryRangePicker from '#/components/history-range-picker.vue';{{end}}
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';{{if .HasStatus}}
 import TableStatusSwitch from '#/components/table-status-switch.vue';{{end}}
+{{if .HasQuery "dictList"}}import { useDictOptions } from '#/composables/use-dict-options';
+{{end}}import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,{{if .HasQuery "date"}}
+  setFilterCalendarRange,{{end}}{{if .HasQuery "time"}}
+  setFilterDateRange,{{end}}
+} from '#/utils/list-filters';
 
 import EditModal from './edit.vue';
 
@@ -25,7 +39,24 @@ defineOptions({ name: '{{.EntityName}}Management' });
 const loading = ref(false);
 const dataSource = ref<{{.EntityName}}Api.Item[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = ref<{{.EntityName}}Api.ListParams>({});
+const searchForm = ref<{{.EntityName}}Api.ListParams>({});{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
+// {{.Col.TsName}} 的区间选择器的值是界面上看到的{{if eq .Kind "date"}}日期{{else}}时间{{end}}，查询时换算成接口的起止参数（见 loadData）。
+const {{.Col.TsName}}Range = ref<[string, string]>();{{end}}{{if and .List (hasDictType .Col.DictType)}}
+const {{.Col.TsName}}DictOptions = useDictOptions(() => '{{dictTypeName .Col.DictType}}');{{end}}{{end}}{{if .HasQuery "bool"}}
+const booleanOptions = computed(() => [
+  { label: $t('listFilter.options.boolean.true'), value: true },
+  { label: $t('listFilter.options.boolean.false'), value: false },
+]);{{end}}
+// 「更多筛选」：创建时间区间，加上后端 listfilter/catalog.json 里 {{.Resource}} 一项的字段（ID、创建人、修改人、修改时间）。
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'createdFrom', toKey: 'createdTo', label: $t('listFilter.createdRange'), kind: 'date-range' },
+]);
+const completeFilterFields = computed(() => completeListFilterFields('{{.Resource}}', extraFilterFields.value));
+// 回收站列表显示的列，与后端回收站资源的 Fields 一致（值按列名返回）。
+const deletedFields = computed(() => [{{range .RecycleList}}
+  { key: '{{.Name}}', title: $t('{{webFieldKey $ .}}') },{{end}}
+]);
 const editOpen = ref(false);
 const editRecordId = ref<null | string>(null);
 
@@ -50,8 +81,14 @@ const {
 async function loadData() {
   loading.value = true;
   try {
-    const res = await get{{.EntityName}}ListApi({
-      ...searchForm.value,
+{{if or (.HasQuery "time") (.HasQuery "date")}}    // 时间区间按界面时区转成 RFC 3339，日期区间是 YYYY-MM-DD；终点都不包含（时间加一秒、日期加一天）。
+    const ranges: ListFilterValues = {};{{range .QueryFields}}{{if and .Range (eq .Kind "time")}}
+    setFilterDateRange(ranges, '{{.FromParam}}', '{{.ToParam}}', {{.Col.TsName}}Range.value);{{else if and .Range (eq .Kind "date")}}
+    setFilterCalendarRange(ranges, '{{.FromParam}}', '{{.ToParam}}', {{.Col.TsName}}Range.value);{{end}}{{end}}
+{{end}}    const res = await get{{.EntityName}}ListApi({
+      ...searchForm.value,{{if or (.HasQuery "time") (.HasQuery "date")}}
+      ...ranges,{{end}}
+      ...buildListFilterParams(extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -76,7 +113,9 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.value = {};
+  searchForm.value = {};{{range .QueryFields}}{{if and .Range (or (eq .Kind "time") (eq .Kind "date"))}}
+  {{.Col.TsName}}Range.value = undefined;{{end}}{{end}}
+  resetListFilters(extraFilters);
   handleSearch();
 }
 
@@ -112,37 +151,53 @@ async function handleStatusChange(record: {{.EntityName}}Api.Item, checked: bool
 }
 {{end}}
 onMounted(loadData);
+
+// 字段权限：搜索项、表格列和编辑弹窗按角色对这个资源的字段设置隐藏或只读。
+useFieldAccess('{{.Resource}}');
 </script>
 
 <template>
-  <BusinessDataView :title="$t('{{webTitleKey .}}')" @change="handleSearch">
+  <BusinessDataView
+    :title="$t('{{webTitleKey .}}')"
+    resource="{{.Resource}}"
+    :fields="deletedFields"
+    @change="handleSearch"
+    @restored="loadData"
+  >
     <template #search>
-      <a-form layout="inline" @submit.prevent="handleSearch">{{range .QueryColumns}}{{if eq .FormMode "Input"}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-input v-model:value="searchForm.{{.TsName}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />
-        </a-form-item>{{else if eq .FormMode "InputNumber"}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-input-number v-model:value="searchForm.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />
-        </a-form-item>{{else if isSelectFormMode .FormMode}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-select v-model:value="searchForm.{{.TsName}}" allow-clear :placeholder="$t('ui.formRules.selectRequired', [$t('{{webFieldKey $ .}}')])" style="width: 150px">
-          </a-select>
-        </a-form-item>{{else if eq .FormMode "TimeRange"}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-range-picker v-model:value="searchForm.{{.TsName}}" show-time />
-        </a-form-item>{{else if eq .FormMode "DateRange"}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-range-picker v-model:value="searchForm.{{.TsName}}" />
-        </a-form-item>{{else if eq .FormMode "Date"}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-date-picker v-model:value="searchForm.{{.TsName}}" />
-        </a-form-item>{{else if eq .FormMode "Time"}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-date-picker v-model:value="searchForm.{{.TsName}}" show-time />
-        </a-form-item>{{else}}
-        <a-form-item :label="$t('{{webFieldKey $ .}}')">
-          <a-input v-model:value="searchForm.{{.TsName}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />
-        </a-form-item>{{end}}{{end}}
+      <a-form layout="inline" @submit.prevent="handleSearch">{{range .QueryFields}}
+        <a-form-item :label="$t('{{webFieldKey $ .Col}}')" data-field="{{.Col.TsName}}" data-field-query>{{if and .Range (eq .Kind "number")}}
+          <a-input-number v-model:value="searchForm.{{.FromParam}}" :placeholder="$t('listFilter.minimum')"{{if eq .TsType "string"}} string-mode{{end}} />
+          <span class="mx-1">–</span>
+          <a-input-number v-model:value="searchForm.{{.ToParam}}" :placeholder="$t('listFilter.maximum')"{{if eq .TsType "string"}} string-mode{{end}} />{{else if .Range}}
+          <HistoryRangePicker v-model:value="{{.Col.TsName}}Range"{{if eq .Kind "date"}} :show-time="false" value-format="YYYY-MM-DD"{{end}} />{{else if and .List (hasDictType .Col.DictType)}}
+          <a-select
+            v-model:value="searchForm.{{.Param}}"
+            mode="multiple"
+            allow-clear
+            :max-tag-count="2"
+            :options="{{.Col.TsName}}DictOptions.map((item) => ({ label: item.label, value: {{if and (eq .Kind "number") (ne .Col.GoType "int64")}}Number(item.value){{else}}item.value{{end}} }))"
+            :placeholder="$t('listFilter.all')"
+            style="min-width: 180px"
+          />{{else if .List}}
+          <a-select
+            v-model:value="searchForm.{{.Param}}"
+            mode="tags"
+            allow-clear
+            :max-tag-count="2"
+            :open="false"
+            :token-separators="[',']"
+            :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])"
+            style="min-width: 180px"
+          />{{else if and (hasDictType .Col.DictType) (ne .Kind "bool")}}
+          <DictSelect v-model:value="searchForm.{{.Param}}" allow-clear type="{{dictTypeName .Col.DictType}}"{{if eq .TsType "number"}} value-type="number"{{end}} :placeholder="$t('listFilter.all')" style="width: 150px" />{{else if eq .Kind "bool"}}
+          <a-select v-model:value="searchForm.{{.Param}}" allow-clear :options="booleanOptions" :placeholder="$t('listFilter.all')" style="width: 120px" />{{else if eq .Kind "number"}}
+          <a-input-number v-model:value="searchForm.{{.Param}}"{{if eq .TsType "string"}} string-mode{{end}} :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{else}}
+          <a-input v-model:value="searchForm.{{.Param}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .Col}}')])" />{{end}}
+        </a-form-item>{{end}}
+        <a-form-item>
+          <ListMoreFilters :model-value="extraFilters" :fields="completeFilterFields" @search="handleSearch" />
+        </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{vueText "common.query"}}</a-button>
           <a-button class="ml-2" @click="handleReset">{{vueText "common.reset"}}</a-button>
@@ -153,16 +208,16 @@ onMounted(loadData);
       <TableBatchActions
         allow-delete{{if .HasStatus}}
         allow-status{{end}}
-        delete-access-code="{{.ModulePath}}:{{.ShortTable}}:delete"
+        delete-access-code="{{.Resource}}:delete"
         :loading-action="batchLoadingAction"
         :selected-count="batchSelectedRowKeys.length"{{if .HasStatus}}
-        status-access-code="{{.ModulePath}}:{{.ShortTable}}:edit"{{end}}
+        status-access-code="{{.Resource}}:edit"{{end}}
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"{{if .HasStatus}}
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"{{end}}
       />
-      <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:add'" type="primary" @click="handleAdd">{{vueText "common.create"}}</a-button>
+      <a-button v-access:code="'{{.Resource}}:add'" type="primary" @click="handleAdd">{{vueText "common.create"}}</a-button>
     </template>
     <a-table
       :scroll="{ x: 'max-content' }"
@@ -178,14 +233,14 @@ onMounted(loadData);
       <template #bodyCell="{ column, record }">{{if .HasStatus}}
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch
-            v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'"
+            v-access:code="'{{.Resource}}:edit'"
             :checked="record.status === {{.Status.On}}"
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />
         </template>{{end}}
         <template v-if="column.key === 'action'">
-          <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'" type="link" size="small" @click="handleEdit(record)">{{vueText "common.edit"}}</a-button>
-          <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:delete'" type="link" size="small" danger @click="handleDelete(record)">{{vueText "common.delete"}}</a-button>
+          <a-button v-access:code="'{{.Resource}}:edit'" type="link" size="small" @click="handleEdit(record)">{{vueText "common.edit"}}</a-button>
+          <a-button v-access:code="'{{.Resource}}:delete'" type="link" size="small" danger @click="handleDelete(record)">{{vueText "common.delete"}}</a-button>
         </template>
       </template>
     </a-table>

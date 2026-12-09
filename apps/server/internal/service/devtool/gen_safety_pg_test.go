@@ -23,7 +23,7 @@ func TestGeneratedMenuNeverRewritesOtherMenusPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	rollback := errors.New("rollback generated-menu fixtures")
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
-		data := generator.TplData{EntityName: "ScanFixture", ModulePath: "tests", ShortTable: "scan_fixture", Options: map[string]interface{}{}}
+		data := generator.TplData{EntityName: "ScanFixture", ModulePath: "tests", ShortTable: "scan_fixture", Resource: "tests:scan-fixture", Options: map[string]interface{}{}}
 		other, button := snowflake.GenID(), snowflake.GenID()
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: other, TenantId: tenantID, Name: "HandwrittenPage", Title: "手写页面", Path: "/tests/scan_fixture", Type: 2, Status: 2}).Insert(); err != nil {
 			return err
@@ -34,7 +34,7 @@ func TestGeneratedMenuNeverRewritesOtherMenusPostgres(t *testing.T) {
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: other, TenantId: tenantID}).Data(do.AdminMenu{Path: "/tests/other"}).Update(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: button, TenantId: tenantID, Pid: other, Name: "HandwrittenList", Title: "手写按钮", Type: 3, AuthCode: "tests:scan_fixture:list", Status: 2}).Insert(); err != nil {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: button, TenantId: tenantID, Pid: other, Name: "HandwrittenList", Title: "手写按钮", Type: 3, AuthCode: "tests:scan-fixture:list", Status: 2}).Insert(); err != nil {
 			return err
 		}
 		if _, err := ensureGeneratedMenuTx(ctx, tx, tenantID, 0, data, 0); err == nil {

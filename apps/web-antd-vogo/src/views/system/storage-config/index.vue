@@ -14,6 +14,8 @@ import {
   testStorageConfigApi,
 } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictTag from '#/components/dict-tag.vue';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { formatFileSize } from '#/utils/format-file-size';
 
@@ -23,6 +25,7 @@ import { canMigrateFrom, migrationTargets } from './storage-migration';
 
 defineOptions({ name: 'StorageConfigManagement' });
 
+const statusOptions = useDictOptions(() => 'sys_common_status');
 const loading = ref(false);
 const items = ref<StorageConfigApi.Item[]>([]);
 const editOpen = ref(false);
@@ -251,9 +254,7 @@ onMounted(loadData);
           }}
         </template>
         <template v-if="column.dataIndex === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : 'default'">
-            {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
-          </a-tag>
+          <DictTag type="sys_common_status" :value="record.status" />
         </template>
         <template v-if="column.key === 'action'">
           <a-button
@@ -405,8 +406,9 @@ onMounted(loadData);
         </template>
         <a-form-item :label="$t('system.texts.status')" name="status">
           <a-radio-group v-model:value="form.status">
-            <a-radio :value="1">{{ $t('system.texts.active') }}</a-radio>
-            <a-radio :value="2">{{ $t('system.texts.disabled') }}</a-radio>
+            <a-radio v-for="item in statusOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
           </a-radio-group>
         </a-form-item>
         <a-form-item :label="$t('system.texts.remarks')" name="remark">

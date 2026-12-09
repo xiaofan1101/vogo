@@ -54,7 +54,6 @@ describe('job center frontend contract', () => {
       'job-center:job:add',
       'job-center:job:edit',
       'job-center:job:delete',
-      'job-center:job:status',
       'job-center:job:trigger',
       'open-api:token:list',
     ]) {

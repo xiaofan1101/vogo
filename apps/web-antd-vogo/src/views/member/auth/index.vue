@@ -25,6 +25,8 @@ import {
 import { getSmsTemplateListApi } from '#/api/notification-center/sms';
 import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
+import DictTag from '#/components/dict-tag.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -256,9 +258,7 @@ onMounted(() => {
           {{ t(record.mode) }}
         </template>
         <template v-else-if="column.key === 'status'">
-          <a-tag :color="record.status === 1 ? 'green' : 'default'">
-            {{ t(record.status === 1 ? 'enabled' : 'disabled') }}
-          </a-tag>
+          <DictTag type="sys_common_status" :value="record.status" />
         </template>
         <template v-else-if="column.key === 'scenes'">
           {{ record.scenes.map((s: string) => t(s)).join(' / ') }}
@@ -496,13 +496,11 @@ onMounted(() => {
           </template>
         </template>
         <a-form-item :label="t('status')">
-          <a-select
+          <DictSelect
             v-model:value="form.status"
             :disabled="!!form.id && !can(platform ? 'disable' : 'switch')"
-            :options="[
-              { value: 1, label: t('enabled') },
-              { value: 2, label: t('disabled') },
-            ]"
+            type="sys_common_status"
+            value-type="number"
           />
         </a-form-item>
         <template v-if="!platform">

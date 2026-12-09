@@ -5795,8 +5795,7 @@
         "system:dict-type:edit",
         "system:dict-type:export",
         "system:dict-type:import",
-        "system:dict-type:list",
-        "system:dict-type:status"
+        "system:dict-type:list"
       ],
       "readOnly": false,
       "schema": "shared",
@@ -6139,8 +6138,7 @@
         "system:dict-data:add",
         "system:dict-data:delete",
         "system:dict-data:edit",
-        "system:dict-data:list",
-        "system:dict-data:status"
+        "system:dict-data:list"
       ],
       "readOnly": false,
       "schema": "shared",
@@ -7473,8 +7471,7 @@
         "system:cron:delete",
         "system:cron:edit",
         "system:cron:list",
-        "system:cron:run",
-        "system:cron:status"
+        "system:cron:run"
       ],
       "readOnly": false,
       "schema": "shared",
@@ -8635,8 +8632,7 @@
         "member:tenant-member:list",
         "member:tenant-member:points",
         "member:tenant-member:reset-mfa",
-        "member:tenant-member:reset-password",
-        "member:tenant-member:status"
+        "member:tenant-member:reset-password"
       ],
       "readOnly": false,
       "schema": "shared",
@@ -18565,7 +18561,6 @@
         "job-center:job:delete",
         "job-center:job:edit",
         "job-center:job:list",
-        "job-center:job:status",
         "job-center:job:trigger"
       ],
       "readOnly": false,
@@ -27962,7 +27957,6 @@
         "tenant:package:detail",
         "tenant:package:edit",
         "tenant:package:list",
-        "tenant:package:status",
         "tenant:package:sync",
         "tenant:package:sync-preview"
       ],

@@ -42,6 +42,9 @@ vi.mock('#/api/system/user', () => ({
 }));
 vi.mock('#/api/system/user-mfa', () => ({ resetUserMfaApi: vi.fn() }));
 vi.mock('#/api/system/dept', () => ({ getDeptListApi: vi.fn() }));
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn(async () => ({ items: {} })),
+}));
 vi.mock('#/api/system/post', () => ({ getPostListApi: vi.fn() }));
 vi.mock('#/api/system/role', () => ({ getRoleListApi: vi.fn() }));
 vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));

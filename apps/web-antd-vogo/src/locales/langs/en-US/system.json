@@ -317,7 +317,6 @@
     "accountValidity": "Account validity",
     "lockUntil": "Lock until",
     "lockUntilMustBeFuture": "Select a lock expiration later than the current time",
-    "active": "Active",
     "execute": "Execute",
     "executionPolicy": "Execution policy",
     "runOnce": "Run once",

@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 
 import { getUserInfoApi } from '#/api';
 import { updateCurrentUserProfileApi } from '#/api/system/user';
+import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileBase' });
@@ -31,11 +32,7 @@ const directoryManaged = computed(() =>
   Boolean(props.profile?.identitySourceId && props.profile.identitySourceId !== '0'),
 );
 
-const genderOptions = computed(() => [
-  { label: $t('core.profile.private'), value: 0 },
-  { label: $t('core.profile.male'), value: 1 },
-  { label: $t('core.profile.female'), value: 2 },
-]);
+const genderOptions = useDictOptions(() => 'sys_user_gender');
 
 const rules = computed(() => ({
   email: [{ message: $t('core.profile.emailInvalid'), trigger: 'blur', type: 'email' as const }],
@@ -108,7 +105,11 @@ async function handleSubmit() {
       </a-col>
       <a-col :xs="24" :xl="12">
         <a-form-item :label="$t('core.profile.gender')" name="gender">
-          <a-radio-group v-model:value="form.gender" :options="genderOptions" />
+          <a-radio-group v-model:value="form.gender">
+            <a-radio v-for="item in genderOptions" :key="item.value" :value="Number(item.value)">
+              {{ item.label }}
+            </a-radio>
+          </a-radio-group>
         </a-form-item>
       </a-col>
       <a-col :xs="24" :xl="12">

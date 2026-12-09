@@ -12,6 +12,7 @@ import {
   type TenantPackageApi,
 } from '#/api/tenant/package';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -202,15 +203,14 @@ useFieldAccess('tenant:package');
           />
         </a-form-item>
         <a-form-item :label="$t('tenant.common.status')" data-field="status" data-field-query>
-          <a-select
+          <DictSelect
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
             :placeholder="$t('tenant.common.select')"
-          >
-            <a-select-option :value="1">{{ $t('tenant.package.active') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
-          </a-select>
+            type="sys_common_status"
+            value-type="number"
+          />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">
@@ -227,7 +227,7 @@ useFieldAccess('tenant:package');
         delete-access-code="tenant:package:delete"
         :loading-action="batchLoadingAction"
         :selected-count="batchSelectedRowKeys.length"
-        status-access-code="tenant:package:status"
+        status-access-code="tenant:package:edit"
         @clear="clearBatchSelection"
         @delete="handleBatchDelete"
         @disable="handleBatchStatus(false)"
@@ -277,7 +277,7 @@ useFieldAccess('tenant:package');
         </template>
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch
-            v-access:code="'tenant:package:status'"
+            v-access:code="'tenant:package:edit'"
             :checked="record.status === 1"
             :request="(checked: boolean) => handleStatusChange(record, checked)"
           />

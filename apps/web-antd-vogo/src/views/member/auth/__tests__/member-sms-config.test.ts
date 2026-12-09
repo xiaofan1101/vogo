@@ -52,6 +52,9 @@ vi.mock('#/api/member/auth', () => ({
   grantMemberAppApi: vi.fn(),
 }));
 vi.mock('#/api/notification-center/sms', () => ({ getSmsTemplateListApi: vi.fn() }));
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn(async () => ({ items: {} })),
+}));
 vi.mock('#/api/tenant/tenant', () => ({ getTenantListApi: vi.fn() }));
 
 const savedConfig = {

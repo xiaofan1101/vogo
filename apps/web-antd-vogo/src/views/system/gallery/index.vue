@@ -7,16 +7,12 @@ import { message, Modal } from 'ant-design-vue';
 
 import { deleteGalleryImagesApi, type GalleryApi, getGalleryListApi } from '#/api/system/gallery';
 import BusinessDataView from '#/components/business-data-view.vue';
+import DictSelect from '#/components/dict-select.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 import GalleryImageEdit from './edit.vue';
-import {
-  GALLERY_NAME_MAX_LENGTH,
-  galleryStatusOptions,
-  isGalleryListStale,
-  PLATFORM_TENANT_ID,
-} from './gallery-image';
+import { GALLERY_NAME_MAX_LENGTH, isGalleryListStale, PLATFORM_TENANT_ID } from './gallery-image';
 import GalleryImageCard from './image-card.vue';
 
 defineOptions({ name: 'GalleryManagement' });
@@ -34,7 +30,6 @@ const sourceOptions = computed(() => [
   { label: $t('gallery.tenantImages'), value: 'tenant' },
   { label: $t('gallery.platformImages'), value: 'platform' },
 ]);
-const statusOptions = computed(galleryStatusOptions);
 
 const loading = ref(false);
 const items = ref<GalleryApi.Item[]>([]);
@@ -156,12 +151,13 @@ useFieldAccess('system:gallery');
           data-field="status"
           data-field-query
         >
-          <a-select
+          <DictSelect
             v-model:value="searchForm.status"
             allow-clear
-            :options="statusOptions"
             :placeholder="$t('system.texts.select')"
             :style="{ width: '120px' }"
+            type="sys_common_status"
+            value-type="number"
           />
         </a-form-item>
         <a-form-item>

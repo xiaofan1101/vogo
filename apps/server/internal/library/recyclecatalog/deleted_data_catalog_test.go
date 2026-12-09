@@ -48,3 +48,18 @@ func TestSeededRecycleBinButtonsMatchTheCatalog(t *testing.T) {
 		}
 	}
 }
+
+// 代码生成的模块按资源码登记回收站资源，不能借同名资源覆盖已有的资源（例如手写的 system:user），否则恢复和永久删除会
+// 落到生成模块的表上、绕过原资源的关联恢复和保护。
+func TestGeneratedResourcesCannotReplaceRegisteredOnes(t *testing.T) {
+	original := DeletedDataResources["system:user"]
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a generated resource replaced system:user")
+		}
+		if DeletedDataResources["system:user"].Table != original.Table {
+			t.Fatal("system:user was changed")
+		}
+	}()
+	RegisterGeneratedResource("system:user", DeletedDataResource{Table: "demo_item", Query: original.Query, ClearAudit: original.ClearAudit})
+}

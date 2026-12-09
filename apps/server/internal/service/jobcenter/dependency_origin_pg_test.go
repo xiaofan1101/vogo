@@ -159,7 +159,7 @@ func TestSchedulingAJobWithScriptDescendantsRequiresScriptPermissionPostgres(t *
 		if err != nil {
 			return err
 		}
-		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"job-center:job:edit", "job-center:job:status"}); err != nil {
+		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"job-center:job:edit"}); err != nil {
 			return err
 		}
 		detail, err := JobCenter().JobDetail(ctx, chain.parent)

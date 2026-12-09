@@ -130,12 +130,13 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["isExport"] = false
 		m["width"] = 100
 
-	// 规则3: 创建时间
+	// 规则3: 创建时间。列表按创建时间区间查询一律走「更多筛选」的 createdFrom/createdTo（生成的接口总带这两个参数），
+	// 不进搜索栏。
 	case name == "created_at":
 		m["formMode"] = consts.FormModeTimeRange
 		m["isEdit"] = false
 		m["isList"] = false
-		m["isQuery"] = true
+		m["isQuery"] = false
 		m["queryWhere"] = consts.WhereModeBetween
 		m["isExport"] = true
 		m["width"] = 180
@@ -279,6 +280,15 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 		m["width"] = 150
 	}
 
+	// 上面的规则按列名选查询方式，没有看类型（例如数字列也落到默认的「包含」）：查询方式不适用于这一列的类型时改用
+	// 这类列的默认方式，不能查询的列（JSON 等）不勾选查询；保存和生成时按同一张表校验（validateGenQueryModes）。
+	typed := generator.GenColumn{GoType: col.GoType, DataType: col.Type}
+	if !generator.QueryModeSupported(typed, m["queryWhere"].(string)) {
+		m["queryWhere"] = generator.DefaultQueryMode(typed)
+		if m["queryWhere"] == "" {
+			m["isQuery"] = false
+		}
+	}
 	return m
 }
 

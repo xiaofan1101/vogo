@@ -24,7 +24,7 @@ apps/server/
 │   ├── router/                 routes.go 放全局中间件和入口；api/ 放开放接口路由；
 │   │                           admin/ 放后台路由：admin.go 是认证与中间件链，<模块>.go 是各模块路由
 │   ├── middleware/             trace、租户事务、认证、权限表 permission.go、字段权限、操作日志、统一响应
-│   ├── controller/admin/<模块>/ 后台控制器；controller/admin 根包只保留代码生成的路由登记
+│   ├── controller/admin/<模块>/ 后台控制器；controller/admin 根包只放代码生成的路由登记和生成的控制器
 │   ├── controller/api/<模块>/   开放接口控制器
 │   ├── service/<模块>/          业务逻辑；service/system 按子域分子包
 │   ├── model/                  service 的 Input/Output 和内部业务模型（大模块用子包，如 model/jobcenter）
@@ -92,6 +92,7 @@ apps/server/
 - 权限码格式 `<领域>:<资源>:<动作>`，全小写，多词用连字符（`system:dict-type:list`）。
 - 按需求裁剪，不强制全部实现；不做后端未实现的假功能。
 - 改状态和删除一律按 `ids` 批量传，单条操作也传一个元素的数组（`api/admin/status_contract_test.go`）。
+- 启用、停用用模块的编辑权限码：有 `:edit` 用 `:edit`，模块只有 `:manage` 一个写权限时用 `:manage`，不另设 `:status`。有单独业务含义的状态变更才用单独的权限码：发布并投递（`system:notice:status`、`member:notice:publish`、`cms:doc:publish`）、停用整个租户（`tenant:status`）、发票和合同状态（`tenant:commerce:invoice`、`tenant:commerce:contract`），以及没有编辑操作的 Agent 节点（`agent-manager:node:status`）。
 
 ### 3.2 API
 
@@ -230,6 +231,51 @@ return err
 | 前端               | API、类型、页面、语言包，见[前端开发规范](frontend-development.md)                                                                                                                                                                        | —                                                      |
 
 普通 CRUD 不用在代码里调用 `operlog`，中间件会按路由自动记录；只有平台级、关键操作才先 `operlog.Require(ctx)` 再 `operlog.Record(...)`，对象类型登记 `operlog.targets.<类型>` 文案。
+
+### 代码生成的模块
+
+后台「代码生成」（`internal/service/devtool`）生成的模块与手写模块接入同样的机制。资源码是 `<模块>:<表名>`，表名去掉模块前缀、下划线换成连字符（如 `demo:order-item`）；权限码、回收站资源、字段权限资源和「更多筛选」目录的键都用它。上表中由生成代码和生成器完成的部分：
+
+| 事项             | 生成后的状态                                                                                                                                                                                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 路由、权限规则   | 生成的控制器在 `init` 里调用 `RegisterGeneratedRoute`、`middleware.RegisterPermissionRule`，路由前缀和规则路径写成字面量                                                                                                                                                            |
+| 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写                                                                       |
+| 回收站           | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列；删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
+| 列表筛选         | 接口带 `filters`、`createdFrom`/`createdTo`，service 按第 3.4 节写；执行生成时在 `listfilter/catalog.json` 末尾追加一项（`audit: true`，没有业务字段），已有这一项时不动，保留后来补的字段                                                                                          |
+| 字段权限         | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
+| 文案             | 字段提示、页面文字合并写进模块的翻译表和前端语言包                                                                                                                                                                                                                                  |
+
+执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent`、`field_catalog.py --check` 会失败：
+
+1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`。
+2. 运行 `python3 hack/tools/field-catalog/field_catalog.py`，再在仓库根目录运行 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`。
+3. 重新编译启动后端：翻译表、「更多筛选」目录和字段权限目录都嵌在程序里。
+
+生成器不代跑这几步：生成在后端进程里执行，这些工具要 Go、Python、pnpm 和整个仓库的源码，还会改写全仓共用的生成文件。
+
+表的要求：
+
+- 主键是名为 `id` 的 `bigint`；有标准列 `tenant_id`、`created_by`、`updated_by`、`deleted_by`、`created_at`、`updated_at`、`deleted_at`。缺任何一列，预览和执行生成都拒绝并列出缺的列：生成的代码按租户查询、写创建人修改人删除人，删除是软删除，回收站按删除人、删除时间列出和恢复。不需要 `delete_batch_id`，生成的删除不级联别的表。
+- 表写在 `manifest/sql/shared.sql`：字段权限目录脚本从这里读表和字段说明，表不在里面时脚本报错。建表本身的登记（RLS 与 `tenantScopedTables`、数据引用元数据等，见上表）照手写模块做。
+- 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。
+
+搜索栏的查询方式按列的类型限定（对照表在 `internal/service/devtool/generator/query.go`）。保存生成配置和预览、执行生成时都检查，类型用不了的查询方式直接拒绝并列出这一列支持的方式；自动推断的字段配置已按类型选好默认方式：
+
+| 列的类型                      | 查询方式                                        | 请求参数                                                                                                | 页面控件                                         |
+| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 文字（varchar、text）         | `=`、`!=`、`LIKE`（前缀）、`LIKE %...%`（包含） | `string`，按列宽限长                                                                                    | 输入框；绑定字典时字典下拉                       |
+|                               | `IN`、`NOT IN`                                  | `[]string`，最多 100 个值，每个值按列宽限长                                                             | 可输入多个值的下拉；绑定字典时字典多选           |
+| 数字（整数、bigint、numeric） | `=`、`!=`、`>`、`>=`、`<`、`<=`                 | 指针（没传不加条件，能按 0 查）                                                                         | 数字输入框；绑定字典时字典下拉                   |
+|                               | `IN`、`NOT IN`                                  | 切片，最多 100 个值                                                                                     | 同文字                                           |
+|                               | `BETWEEN`                                       | `<字段>From`、`<字段>To` 两个指针，两端都包含，可以只填一端                                             | 最小值、最大值两个数字输入框                     |
+| 布尔                          | `=`                                             | `*bool`                                                                                                 | 是、否下拉                                       |
+| 时间（timestamp）             | `BETWEEN`                                       | `<字段>From`、`<字段>To`，带时区偏移的 RFC 3339，用 `listfilter.ParseListCreatedRange` 解析，终点不包含 | `HistoryRangePicker`，按界面时区换算             |
+| 日期（date）                  | `BETWEEN`                                       | `<字段>From`、`<字段>To`，`YYYY-MM-DD`（`date` 校验），终点不包含                                       | `HistoryRangePicker`（只选日期），结束日期加一天 |
+| JSON                          | 不能查询                                        | —                                                                                                       | —                                                |
+
+时间只给区间：只填起点就是 `>=`、只填终点就是 `<`，与创建时间区间一致。审计列（创建人、修改人和时间）不进搜索栏，在「更多筛选」里。字段权限目录脚本把 `<字段>From`、`<字段>To` 归到这一列本身。
+
+目录约定的例外：开头带 `vogo:generated` 标记的生成文件不按手写模块的目录约定放。生成的控制器在 `controller/admin` 根目录（`generated_<模块>_<表>.go`），后台接口在 `api/admin/<模块>`，不另建 controller 目录，模块名也不进业务域白名单；`repocheck/controller_structure_test.go` 的两条目录检查只对带标记的文件、全是生成文件的接口模块放行，手写文件的规则不变（`devtool` 的 `TestGeneratedModulePassesRepositoryChecks` 把生成的模块放进仓库副本核对这一点）。
 
 ## 5. 租户、事务与权限
 

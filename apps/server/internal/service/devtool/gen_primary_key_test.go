@@ -56,7 +56,7 @@ func TestGenerationRequiresBigintIdPrimaryKey(t *testing.T) {
 		})
 	}
 
-	data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, [][]driver.Value{bigintID, tenant, name}))
+	data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, append([][]driver.Value{bigintID, tenant, name}, auditColumnRows()...)))
 	if err != nil {
 		t.Fatalf("a bigint id primary key must be generated: %v", err)
 	}
@@ -69,6 +69,18 @@ func TestGenerationRequiresBigintIdPrimaryKey(t *testing.T) {
 			t.Errorf("the generated service must insert snowflake ids:\n%s", artifact.content)
 		}
 	}
+}
+
+// auditColumnRows 是生成的模块要求的创建人、修改人、删除人和三个时间列（表结构查询的行，格式同 tableStructureConnector）。
+func auditColumnRows() [][]driver.Value {
+	rows := [][]driver.Value{}
+	for _, name := range []string{"created_by", "updated_by", "deleted_by"} {
+		rows = append(rows, []driver.Value{name, "bigint", int64(0), "bigint", "", true, name, false, ""})
+	}
+	for _, name := range []string{"created_at", "updated_at", "deleted_at"} {
+		rows = append(rows, []driver.Value{name, "timestamp with time zone", int64(0), "timestamptz", "", true, name, false, ""})
+	}
+	return rows
 }
 
 // primaryKeyTestConfig 是一份已保存的生成配置：表 admin_sample 的 id、name 两个字段。
@@ -88,5 +100,32 @@ func fakeTableReader(t *testing.T, columns [][]driver.Value) genTableReader {
 	t.Cleanup(func() { _ = db.Close() })
 	return func(_ context.Context, schema, table string) (*parser.TableInfo, error) {
 		return parser.ParseTableWithDB(db, schema, table)
+	}
+}
+
+// 生成的模块按租户条件查询，新增、编辑、删除写创建人、修改人、删除人，删除是软删除、删除的记录进回收站：表缺任何一个标准列
+// （这里缺删除人和删除时间）都在预览和执行生成都经过的 buildGenerationData 里拒绝，报错列出缺的列，不生成编译不过或删除后
+// 无法恢复的模块。
+func TestGenerationRequiresStandardColumns(t *testing.T) {
+	columns := [][]driver.Value{
+		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"name", "character varying", int64(64), "varchar(64)", "''::character varying", false, "名称", false, ""},
+	}
+	for _, row := range auditColumnRows() {
+		if row[0] != "deleted_by" && row[0] != "deleted_at" {
+			columns = append(columns, row)
+		}
+	}
+	data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, columns))
+	message, ok := inputerror.Message(err)
+	if !ok || message.Key != "devtool.standard_columns_missing" {
+		t.Fatalf("generation must be rejected with devtool.standard_columns_missing, got %v", err)
+	}
+	if message.Params["table"] != "admin_sample" || message.Params["columns"] != "deleted_by, deleted_at" {
+		t.Errorf("the error must name the table and the missing columns, got %v", message.Params)
+	}
+	if data.Table != "" {
+		t.Errorf("a rejected table must not produce template data, got %+v", data)
 	}
 }

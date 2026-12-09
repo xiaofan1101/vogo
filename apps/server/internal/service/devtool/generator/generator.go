@@ -52,14 +52,17 @@ type TplData struct {
 	VarName      string
 	ModulePath   string
 	ShortTable   string
+	Resource     string // 资源码，见 ResourceCode
 	GenType      int
 	Options      map[string]interface{}
 	AllColumns   []GenColumn
 	EditColumns  []GenColumn  // isEdit=true 的字段，不含主键 id：主键总在编辑请求里，不随可编辑配置
 	ListColumns  []GenColumn  // isList=true：表格里显示的列
 	ItemColumns  []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
-	QueryColumns []GenColumn  // isQuery=true
+	QueryColumns []GenColumn  // isQuery=true，不含审计列：创建时间区间总走「更多筛选」的 createdFrom/createdTo
+	QueryFields  []QueryField // QueryColumns 各自的请求参数、校验和查询条件，见 queryFieldOf
 	SortColumns  []GenColumn  // isSort=true
+	RecycleList  []GenColumn  // 回收站列表显示、按关键字搜索的列，见 recycleFieldsOf
 	HasStatus    bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
 	Status       StatusSwitch // HasStatus 时 status 列的开关取值和类型
 	HasGTime     bool
@@ -99,17 +102,9 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 	var editColumns, listColumns, itemColumns, queryColumns, sortColumns []GenColumn
 	var status StatusSwitch
 	hasStatus := false
-	hasGTime := false
-	hasGJSON := false
 	for _, col := range allColumns {
 		if col.Name == "status" {
 			status, hasStatus = statusSwitchOf(col)
-		}
-		if strings.Contains(col.GoType, "gtime.Time") {
-			hasGTime = true
-		}
-		if strings.Contains(col.GoType, "gjson.Json") {
-			hasGJSON = true
 		}
 		// 编辑请求、详情和 model 总带主键 Id（新增时为空、编辑时按它更新），主键不再作为可编辑字段，否则会生成两个 Id。
 		if col.IsEdit && col.Name != PrimaryKeyName {
@@ -122,7 +117,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 				itemColumns = append(itemColumns, col)
 			}
 		}
-		if col.IsQuery {
+		if col.IsQuery && !auditColumns[col.Name] {
 			queryColumns = append(queryColumns, col)
 		}
 		if col.IsSort {
@@ -130,7 +125,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		}
 	}
 
-	return TplData{
+	data := TplData{
 		Table:        tableName,
 		Module:       moduleName,
 		Comment:      comment,
@@ -139,6 +134,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		VarName:      PascalToCamel(entityName),
 		ModulePath:   moduleName,
 		ShortTable:   shortTable,
+		Resource:     ResourceCode(moduleName, shortTable),
 		GenType:      genType,
 		Options:      options,
 		AllColumns:   allColumns,
@@ -147,12 +143,67 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		ItemColumns:  itemColumns,
 		QueryColumns: queryColumns,
 		SortColumns:  sortColumns,
+		RecycleList:  recycleFieldsOf(itemColumns),
 		HasStatus:    hasStatus,
 		Status:       status,
-		HasGTime:     hasGTime,
-		HasGJSON:     hasGJSON,
+		HasGTime:     usesGoType("gtime.Time", itemColumns, editColumns),
+		HasGJSON:     usesGoType("gjson.Json", itemColumns, editColumns),
 		Keys:         commonKeys,
-	}, nil
+	}
+	data.QueryFields = queryFieldsOf(data)
+	return data, nil
+}
+
+// usesGoType 报告接口和 model 里写出的字段（列表项、编辑请求和详情）有没有用到某个类型，决定是否导入它的包：
+// 只查询或只在配置里出现的列（审计时间列、时间区间查询的列）不写成这个类型的字段，导入了会编译不过。
+func usesGoType(goType string, groups ...[]GenColumn) bool {
+	for _, columns := range groups {
+		for _, col := range columns {
+			if strings.Contains(col.GoType, goType) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ResourceCode 返回生成模块的资源码：模块名加表名（去掉模块前缀），表名里的下划线换成连字符，与项目权限码「全小写、
+// 多词用连字符」的写法一致（如 demo:order-item）。权限码前缀（<资源码>:list 等）、回收站资源、字段权限资源和
+// 「更多筛选」的资源名都用它。
+func ResourceCode(moduleName, shortTable string) string {
+	return moduleName + ":" + strings.ReplaceAll(shortTable, "_", "-")
+}
+
+// maxRecycleFields 是回收站列表最多显示的业务列数，与手写模块的回收站资源（一般是名称、编码等两三列）一致。
+const maxRecycleFields = 3
+
+// recycleSensitiveColumns 是不进回收站列表的列名（名字里带 password、secret、token 的列另外排除）：回收站按列名原样显示、
+// 按关键字搜索，不能露出凭证和联系方式。与手写资源的回收站目录排除的列一致。
+var recycleSensitiveColumns = map[string]bool{"email": true, "phone": true, "value": true, "field_permissions": true}
+
+// recycleFieldsOf 选出回收站列表显示的列：列表里显示的字符串列（名称、编码、标题这类能认出记录的列），按列表顺序
+// 最多 maxRecycleFields 个，跳过敏感列和名字里带 password、secret、token 的列。没有这样的列时回收站只显示删除人和删除时间。
+func recycleFieldsOf(items []GenColumn) []GenColumn {
+	var fields []GenColumn
+	for _, col := range items {
+		if len(fields) == maxRecycleFields {
+			break
+		}
+		if col.GoType != "string" || recycleSensitiveColumns[col.Name] || containsAnyWord(col.Name, "password", "secret", "token") {
+			continue
+		}
+		fields = append(fields, col)
+	}
+	return fields
+}
+
+func containsAnyWord(name string, words ...string) bool {
+	for _, word := range words {
+		if strings.Contains(name, word) {
+			return true
+		}
+	}
+	return false
 }
 
 // statusAndSortLast 把状态列、排序列依次挪到列表末尾（审计列之前），与其他管理列表的列顺序一致。
@@ -279,7 +330,7 @@ func newFormDefaults(columns []GenColumn) string {
 // newFuncMap 创建模板函数映射
 func newFuncMap() template.FuncMap {
 	return template.FuncMap{
-		"queryBoundTag":   queryBoundTag,
+		"dictTypeName":    dictTypeName,
 		"editBoundTag":    editBoundTag,
 		"newFormDefaults": newFormDefaults,
 		"webTitleKey":     webTitleKey,
@@ -294,29 +345,33 @@ func newFuncMap() template.FuncMap {
 		// vueText 写出 Vue 模板里显示一条文字的插值 {{ $t('编码') }}：Go 模板的分隔符也是 {{ }}，不能直接写在模板里。
 		"vueText":         func(key string) string { return "{{ $t('" + key + "') }}" },
 		"listColumnWidth": listColumnWidth,
-		"hasDictType": func(dt interface{}) bool {
-			if dt == nil {
-				return false
-			}
-			switch v := dt.(type) {
-			case string:
-				return v != "" && v != "0"
-			case float64:
-				return v != 0
-			case int:
-				return v != 0
-			default:
-				return false
-			}
-		},
-		"isSelectFormMode": func(fm string) bool {
-			switch fm {
-			case "Radio", "Checkbox", "Select", "SelectMultiple", "TreeSelect", "Cascader":
-				return true
-			}
-			return false
-		},
+		"hasDictType":     hasDictType,
 	}
+}
+
+// hasDictType 报告字段是否绑定了字典（配置里没选字典时是 0 或空串）。
+func hasDictType(dt interface{}) bool {
+	return dictTypeName(dt) != ""
+}
+
+// dictTypeName 返回字段绑定的字典编码，没有时返回空串。
+func dictTypeName(dt interface{}) string {
+	switch v := dt.(type) {
+	case string:
+		if v == "0" {
+			return ""
+		}
+		return strings.TrimSpace(v)
+	case float64:
+		if v != 0 {
+			return fmt.Sprint(v)
+		}
+	case int:
+		if v != 0 {
+			return fmt.Sprint(v)
+		}
+	}
+	return ""
 }
 
 // RenderTemplateToString 渲染模板为字符串（不写入文件）

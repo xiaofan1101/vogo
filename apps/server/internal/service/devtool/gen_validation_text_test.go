@@ -24,8 +24,27 @@ var hanCharacter = regexp.MustCompile(`\p{Han}`)
 // 这里对生成的模块套用 internal/library/i18n 覆盖测试的规则：引用的编码都已登记、生成的编码都被用到、
 // 编码以模块名开头、中英文编码相同、英文里没有中文。防的是生成的接口在英文界面返回中文提示，或接入后覆盖测试失败。
 func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
+	zh, en := checkGeneratedValidationKeys(t, renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}))
+	for key, want := range map[string][2]string{
+		"gencheck.generated.admin_post.name_required": {"名称不能为空", "Name is required."},
+		"gencheck.generated.admin_post.name_too_long": {"名称不能超过64个字符", "Name cannot exceed 64 characters."},
+	} {
+		if zh[key] != want[0] || en[key] != want[1] {
+			t.Errorf("%s must read %q / %q, got %q / %q", key, want[0], want[1], zh[key], en[key])
+		}
+	}
+	// 搜索栏的 IN、NOT IN 限条数，文字的每个值限长；区间的起止参数复用已登记的时间格式提示。
+	zh, en = checkGeneratedValidationKeys(t, renderQuerySampleSpecs(t, true))
+	if zh["gencheck.generated.admin_role.code_too_many"] != "编码最多填写100个值" || en["gencheck.generated.admin_role.code_too_many"] != "Code can contain at most 100 values." {
+		t.Errorf("IN must register its count limit, got %q / %q", zh["gencheck.generated.admin_role.code_too_many"], en["gencheck.generated.admin_role.code_too_many"])
+	}
+}
+
+// checkGeneratedValidationKeys 对一个生成的模块套用 i18n 覆盖测试的规则，返回生成的中英文翻译表。
+func checkGeneratedValidationKeys(t *testing.T, artifacts []renderedGenerationArtifact) (map[string]string, map[string]string) {
+	t.Helper()
 	contents := map[string]string{}
-	for _, artifact := range renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}) {
+	for _, artifact := range artifacts {
 		contents[artifact.spec.Name] = string(artifact.content)
 	}
 	catalogs := map[i18n.Lang]map[string]string{}
@@ -80,14 +99,7 @@ func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
 			t.Errorf("generated key %s is not used by the generated code", key)
 		}
 	}
-	for key, want := range map[string][2]string{
-		"gencheck.generated.admin_post.name_required": {"名称不能为空", "Name is required."},
-		"gencheck.generated.admin_post.name_too_long": {"名称不能超过64个字符", "Name cannot exceed 64 characters."},
-	} {
-		if zh[key] != want[0] || en[key] != want[1] {
-			t.Errorf("%s must read %q / %q, got %q / %q", key, want[0], want[1], zh[key], en[key])
-		}
-	}
+	return zh, en
 }
 
 // 生成的翻译表放进项目后，i18n 的翻译表一致性测试 TestCatalogFilesAreConsistent（编码以文件名开头、中英文编码和参数相同、
@@ -101,22 +113,26 @@ func TestGeneratedTextsPassTheCatalogConsistencyTest(t *testing.T) {
 	if err != nil {
 		t.Skip("go tool is not on PATH")
 	}
-	artifacts := renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""})
-	catalogs := 0
-	for _, artifact := range artifacts {
-		if artifact.spec.Language != "" && !artifact.spec.Web {
-			catalogs++
+	for _, artifacts := range [][]renderedGenerationArtifact{
+		renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}),
+		renderQuerySampleSpecs(t, true),
+	} {
+		catalogs := 0
+		for _, artifact := range artifacts {
+			if artifact.spec.Language != "" && !artifact.spec.Web {
+				catalogs++
+			}
 		}
-	}
-	if catalogs != len(i18n.Languages) {
-		t.Fatalf("generation must write a text catalog per language, got %d", catalogs)
-	}
-	overlayFile, _ := generationOverlay(t, artifacts)
-	cmd := exec.Command(goTool, "test", "-overlay", overlayFile, "-count=1", "-run", "^TestCatalogFilesAreConsistent$", "./internal/library/i18n")
-	cmd.Dir = generatorServerRoot()
-	output, err := cmd.CombinedOutput()
-	if err != nil || strings.Contains(string(output), "no tests to run") {
-		t.Fatalf("the generated text catalogs fail the i18n catalog test: %v\n%s", err, output)
+		if catalogs != len(i18n.Languages) {
+			t.Fatalf("generation must write a text catalog per language, got %d", catalogs)
+		}
+		overlayFile, _ := generationOverlay(t, artifacts)
+		cmd := exec.Command(goTool, "test", "-overlay", overlayFile, "-count=1", "-run", "^TestCatalogFilesAreConsistent$", "./internal/library/i18n")
+		cmd.Dir = generatorServerRoot()
+		output, err := cmd.CombinedOutput()
+		if err != nil || strings.Contains(string(output), "no tests to run") {
+			t.Fatalf("the generated text catalogs fail the i18n catalog test: %v\n%s", err, output)
+		}
 	}
 }
 
@@ -148,7 +164,8 @@ func goValidationTags(t *testing.T, source string) []string {
 	return tags
 }
 
-// splitValidationTag 把 v 标签拆成规则和提示编码，与 i18n 覆盖测试的拆法一致：bail、ci、foreach 是开关，不需要提示。
+// splitValidationTag 把 v 标签拆成规则和提示编码，与 i18n 覆盖测试的拆法一致：bail、ci、foreach 是开关，不需要提示，
+// 它们在提示里的位置留空（max-length:100|foreach|length:0,64#条数||长度）。
 func splitValidationTag(tag string) (rules, keys []string) {
 	rulePart, messagePart, hasMessages := strings.Cut(tag, "#")
 	for rule := range strings.SplitSeq(rulePart, "|") {
@@ -159,7 +176,9 @@ func splitValidationTag(tag string) (rules, keys []string) {
 	}
 	if hasMessages {
 		for key := range strings.SplitSeq(messagePart, "|") {
-			keys = append(keys, strings.TrimSpace(key))
+			if key = strings.TrimSpace(key); key != "" {
+				keys = append(keys, key)
+			}
 		}
 	}
 	return rules, keys

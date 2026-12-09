@@ -280,7 +280,6 @@
     "copiedPassword": "临时密码已复制"
   },
   "package": {
-    "active": "正常",
     "code": "套餐编码",
     "confirmDelete": "确认删除",
     "deleteConfirm": "确定要删除套餐\"{name}\"吗？",

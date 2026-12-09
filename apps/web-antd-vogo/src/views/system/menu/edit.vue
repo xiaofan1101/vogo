@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { message, type TreeSelectProps } from 'ant-design-vue';
 
 import { editMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
+import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 
 import { isWebAddress, menuEditPayload, type MenuPageMode, menuPageMode } from './menu-page-mode';
@@ -298,10 +299,12 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
-          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-        </a-select>
+        <DictSelect
+          v-model:value="formState.status"
+          :placeholder="$t('system.texts.selectAStatus')"
+          type="sys_common_status"
+          value-type="number"
+        />
       </a-form-item>
       <a-form-item :label="$t('system.texts.remarks')" name="remark">
         <a-textarea

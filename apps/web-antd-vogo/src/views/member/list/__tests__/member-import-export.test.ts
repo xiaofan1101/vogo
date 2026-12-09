@@ -33,6 +33,9 @@ vi.mock('#/api/member/member', () => ({
   resetMemberMfaApi: vi.fn(),
   setMemberStatusApi: vi.fn(),
 }));
+vi.mock('#/api/system/dict-data', () => ({
+  getDictOptionsApi: vi.fn(async () => ({ items: {} })),
+}));
 vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {

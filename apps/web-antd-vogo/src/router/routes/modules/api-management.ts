@@ -8,13 +8,13 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'APIRegistry',
         path: '/api-management/apis',
-        component: () => import('#/views/api-management/index.vue'),
+        component: () => import('#/views/api-management/apis/index.vue'),
         meta: { title: 'navigation.APIRegistry', icon: 'lucide:code-xml' },
       },
       {
         name: 'APITokens',
         path: '/api-management/tokens',
-        component: () => import('#/views/api-management/index.vue'),
+        component: () => import('#/views/api-management/tokens/index.vue'),
         meta: { title: 'navigation.APITokens', icon: 'lucide:key-round' },
       },
     ],

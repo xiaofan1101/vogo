@@ -31,8 +31,9 @@ func {{.EntityName}}() *s{{.EntityName}} {
 }
 
 // init 登记这张表：租户业务表白名单（租户备份、恢复、数据导出和清理按它逐表处理）、软删除表（引用它的关系要求父记录有效），
-// 以及回收站资源（删除的记录在页面的回收站入口里查看、恢复、永久删除；删除不级联别的表，不按删除批次恢复，列表显示、
-// 按关键字搜索的列是 Fields）。表里引用别的表 ID 的列要手写登记到 relations.TenantRestoreReferenceColumns。
+// 回收站资源（删除的记录在页面的回收站入口里查看、恢复、永久删除；删除不级联别的表，不按删除批次恢复，列表显示、
+// 按关键字搜索的列是 Fields），以及生成配置里「引用的表」指定的引用列（跨租户恢复备份时改写 ID，删除前的引用检查、
+// 回收站恢复前的父记录检查和孤儿数据巡检都按它）。
 func init() {
 	tenancy.RegisterGeneratedTable("{{.Table}}")
 	relations.RegisterGeneratedSoftDeleteTable("{{.Table}}")
@@ -43,7 +44,8 @@ func init() {
 		ClearAudit: func(ctx context.Context) any {
 			return do.{{.EntityName}}{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 		},
-	})
+	}){{range .References}}
+	relations.RegisterGeneratedReference("{{$.Table}}", "{{.Col.Name}}", "{{.Parent}}"){{end}}
 }
 
 // List 分页查询：搜索栏的字段、「更多筛选」（listfilter/catalog.json 的 {{.Resource}} 项）和创建时间区间
@@ -113,11 +115,19 @@ func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.Enti
 }
 
 // Edit 只写编辑表单里的字段（EditColumns），其他列不动；编辑时前端用 Detail 的完整数据作初值，提交的就是库里的现值或改后的值。
-// 要编辑的记录已被删除时报错，不能当作保存成功。
+// 要编辑的记录已被删除时报错，不能当作保存成功。{{if .EditReferences}}引用列先锁住父记录、检查它还在（0 表示没有引用），
+// 删除父记录时的引用检查等这次保存提交后再查。{{end}}
 func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		{{- if .EditReferences}}
+		if err := relations.LockReferenceParentsTx(ctx, tx, "{{.Table}}",{{range .EditReferences}}
+			relations.ReferenceValue{Column: "{{.Col.Name}}", Value: input.{{.Col.GoName}}, MissingKey: "{{.MissingKey}}"},{{end}}
+		); err != nil {
+			return err
+		}
+		{{- end}}
 		if input.Id > 0 {
 			result, err := dao.{{.EntityName}}.Ctx(ctx).TX(tx).
 				Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantID}).

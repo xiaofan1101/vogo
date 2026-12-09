@@ -113,6 +113,7 @@ const selects = ref<GenApi.SelectsData>({
   formRoles: [],
   genTypes: [],
   queryWheres: [],
+  refTables: [],
   tableAligns: [],
 });
 
@@ -323,6 +324,7 @@ function masterColumnToField(column: GenApi.MasterColumn): VisualField {
     name: column.name,
     nullable: column.isAllowNull === 'YES',
     queryType: queryWhereToQueryType(column.queryWhere),
+    refTable: column.refTable,
     tsType: column.tsType || config.defaultTsType,
     _formProps: defaultFormProps(designType),
     _tableProps: { ...defaultTableProps(designType), width: column.width || undefined },
@@ -356,6 +358,7 @@ function fieldToMasterColumn(field: VisualField, index: number): GenApi.MasterCo
     length: columnLength > 0 ? columnLength : parseSqlLength(field.dbType),
     name: field.name,
     queryWhere: queryTypeToQueryWhere(field.queryType),
+    refTable: field.refTable ?? '',
     required: field.isRequired === 1,
     sqlType: field.dbType,
     tsName: snakeToCamel(field.name),

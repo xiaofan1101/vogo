@@ -8,18 +8,22 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
-// InferColumns 根据数据库列信息智能推断字段配置
-func InferColumns(columns []parser.Column, genType int) []map[string]interface{} {
+// InferColumns 根据数据库列信息智能推断字段配置；引用候选列的「引用的表」按 inferGenReference 推断（table 是这张表的表名）。
+func InferColumns(table string, columns []parser.Column, genType int) []map[string]interface{} {
+	parents := genReferenceParents()
 	result := make([]map[string]interface{}, 0, len(columns))
 	for i, col := range columns {
 		m := inferColumn(col, genType, i+1)
+		m["refTable"] = genColumnReference(table, col, parents)
 		result = append(result, m)
 	}
 	return result
 }
 
-// SyncColumns 同步表字段：保留用户配置，更新数据库元数据
-func SyncColumns(existing []map[string]interface{}, columns []parser.Column, genType int) []map[string]interface{} {
+// SyncColumns 同步表字段：保留用户配置，更新数据库元数据。「引用的表」随类型和列名变化：不再是引用候选列时清空，
+// 是候选列但还没指定时按推断补上，已指定的保留。
+func SyncColumns(table string, existing []map[string]interface{}, columns []parser.Column, genType int) []map[string]interface{} {
+	parents := genReferenceParents()
 	// 构建已有字段映射（按 name 索引）
 	existMap := make(map[string]map[string]interface{}, len(existing))
 	for _, m := range existing {
@@ -51,10 +55,15 @@ func SyncColumns(existing []map[string]interface{}, columns []parser.Column, gen
 			old["tsType"] = col.TsType
 			old["goName"] = generator.SnakeToPascal(col.Name)
 			old["tsName"] = generator.PascalToCamel(generator.SnakeToPascal(col.Name))
+			refTable, _ := old["refTable"].(string)
+			if refTable == "" || !generator.IsReferenceCandidate(generator.GenColumn{Name: col.Name, GoType: col.GoType}) {
+				old["refTable"] = genColumnReference(table, col, parents)
+			}
 			result = append(result, old)
 		} else {
 			// 新字段，执行推断
 			m := inferColumn(col, genType, i+1)
+			m["refTable"] = genColumnReference(table, col, parents)
 			result = append(result, m)
 		}
 	}

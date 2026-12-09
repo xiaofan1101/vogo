@@ -37,8 +37,8 @@ var tenantSoftDeleteTables = map[string]bool{
 }
 
 // RegisterGeneratedSoftDeleteTable 登记代码生成器生成的模块的表支持软删除（生成的表都有 deleted_at），由生成的 service 在
-// init 里、登记租户表之后调用（之后只读，不加锁）。以后有引用关系指向这张表时，按「父记录必须有效」检查。生成器不知道表里
-// 哪些列引用别的表，引用关系（TenantRestoreReferenceColumns）仍要手写登记。已登记的表不变。
+// init 里、登记租户表之后调用（之后只读，不加锁）。有引用关系指向这张表时，按「父记录必须有效」检查。表里引用别的表的列由
+// RegisterGeneratedReference 登记。已登记的表不变。
 func RegisterGeneratedSoftDeleteTable(table string) {
 	if !tenancy.IsTenantScopedTable(table) {
 		panic("generated soft-delete table " + table + " is not a registered tenant table")

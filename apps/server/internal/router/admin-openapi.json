@@ -6865,6 +6865,13 @@
             },
             "type": "array"
           },
+          "refTables": {
+            "description": "字段配置「引用的表」能选的表：支持回收站的租户业务表，本表和「不是引用」由页面加上",
+            "items": {
+              "$ref": "#/components/schemas/admin.devtool.GenSelectOption"
+            },
+            "type": "array"
+          },
           "tableAligns": {
             "items": {
               "$ref": "#/components/schemas/admin.devtool.GenSelectOption"

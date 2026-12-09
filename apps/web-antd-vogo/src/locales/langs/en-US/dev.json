@@ -6,6 +6,8 @@
     "text3Columns": "3 columns",
     "text4Columns": "4 columns",
     "bindDictionary": "Bind dictionary",
+    "referenceTable": "Referenced table",
+    "notAReference": "Not a reference",
     "contains": "Contains",
     "savedSuccessfully": "Saved successfully",
     "remarks": "Remarks",

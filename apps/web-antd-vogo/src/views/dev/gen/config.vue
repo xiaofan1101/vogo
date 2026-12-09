@@ -61,10 +61,36 @@ const selects = ref<GenApi.SelectsData>({
   queryWheres: [],
   tableAligns: [],
   dictTypes: [],
+  refTables: [],
 });
 
 // Dictionary options use allowClear instead of an explicit unbound entry.
 const dictTypeOptions = computed(() => selects.value.dictTypes);
+
+// 「不是引用」：与后端 generator.RefTableNone 相同，「-」不是合法表名。
+const REF_TABLE_NONE = '-';
+// 名字符合引用列约定、但不是行引用的列，与后端 generator.IsReferenceCandidate 相同。
+const NON_REFERENCE_COLUMNS = new Set(['delete_batch_id', 'id', 'tenant_id']);
+
+// 引用候选列（bigint，名字以 _id 结尾或是 pid）要指定「引用的表」或选「不是引用」；清空表示保存时按推断补上，
+// 推断不出时保存会报出列名。是否候选、父表能不能选都以后端的检查为准。
+function isReferenceCandidate(column: { goType: string; name: string }) {
+  if (column.goType !== 'int64' || NON_REFERENCE_COLUMNS.has(column.name)) {
+    return false;
+  }
+  return column.name === 'pid' || column.name.endsWith('_id');
+}
+
+// 「引用的表」的选项：不是引用、本表（父级等自引用），以及后端给出的支持回收站的租户业务表。
+const refTableOptions = computed(() => {
+  const table = formData.value.tableName;
+  const tables = selects.value.refTables;
+  const self =
+    table && !tables.some((option) => option.value === table)
+      ? [{ label: table, value: table }]
+      : [];
+  return [{ label: $t('dev.texts.notAReference'), value: REF_TABLE_NONE }, ...self, ...tables];
+});
 
 // Main-table field names used by the tree-table title selector.
 const columnNameOptions = computed(() =>
@@ -88,6 +114,7 @@ const masterColumns = computed(() => [
   { dataIndex: 'unique', title: $t('dev.texts.unique'), width: 50 },
   { dataIndex: 'formMode', title: $t('dev.texts.formComponent'), width: 140 },
   { dataIndex: 'dictType', title: $t('dev.texts.bindDictionary'), width: 120 },
+  { dataIndex: 'refTable', title: $t('dev.texts.referenceTable'), width: 180 },
   { dataIndex: 'formRole', title: $t('dev.texts.validationRule'), width: 100 },
   { dataIndex: 'formGridSpan', key: 'formGridSpan', width: 100 },
   { dataIndex: 'isList', title: $t('dev.texts.list'), width: 50 },
@@ -442,6 +469,20 @@ useFieldAccess('dev:gen');
                   size="small"
                   style="width: 100%"
                   @update:value="(val: any) => (record.dictType = val || '')"
+                />
+              </template>
+              <!-- Referenced table -->
+              <template v-else-if="column.dataIndex === 'refTable'">
+                <a-select
+                  v-if="isReferenceCandidate(record)"
+                  :value="record.refTable || undefined"
+                  :options="refTableOptions"
+                  allow-clear
+                  data-test="ref-table"
+                  show-search
+                  size="small"
+                  style="width: 100%"
+                  @update:value="(val: any) => (record.refTable = val || '')"
                 />
               </template>
               <!-- Validation rule -->

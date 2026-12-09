@@ -31,6 +31,7 @@ const selects = ref<GenApi.SelectsData>({
   queryWheres: [],
   tableAligns: [],
   dictTypes: [],
+  refTables: [],
 });
 
 // List state

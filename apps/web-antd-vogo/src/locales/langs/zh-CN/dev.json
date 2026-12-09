@@ -6,6 +6,8 @@
     "text3Columns": "3列",
     "text4Columns": "4列",
     "bindDictionary": "绑定字典",
+    "referenceTable": "引用的表",
+    "notAReference": "不是引用",
     "contains": "包含",
     "savedSuccessfully": "保存成功",
     "remarks": "备注",

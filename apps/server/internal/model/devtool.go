@@ -146,4 +146,5 @@ type GenSelectsOutput struct {
 	QueryWheres []GenSelectOption
 	TableAligns []GenSelectOption
 	DictTypes   []GenSelectOption
+	RefTables   []GenSelectOption // 字段配置「引用的表」能选的表，见 devtool.genReferenceTableOptions
 }

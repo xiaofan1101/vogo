@@ -70,7 +70,7 @@ func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 
 // 生成的 Go 代码（接口、model、service、controller）放进项目一起编译：状态接口按 integer、bigint、boolean 三种 status 列的类型
 // 传值，详情接口的 Req、Res、service 返回值互相对得上；搜索栏的每一类查询（区间、IN、NOT IN、比较、布尔、日期）生成的
-// 请求参数和查询条件类型对得上。用已有的 admin_post、admin_role 表的 dao、do（字段是 any），
+// 请求参数和查询条件类型对得上；引用列的登记和保存前的父记录检查对得上（用 config_namespace 表）。用已有的 admin_post、admin_role 表的 dao、do（字段是 any），
 // 生成文件经 go build -overlay 加进一个不存在的模块 gencheck，不写进工作区。
 func TestGeneratedGoCodeCompiles(t *testing.T) {
 	if testing.Short() {
@@ -91,6 +91,9 @@ func TestGeneratedGoCodeCompiles(t *testing.T) {
 	}
 	t.Run("queries", func(t *testing.T) {
 		buildGeneratedGo(t, goTool, renderQuerySampleSpecs(t, true))
+	})
+	t.Run("references", func(t *testing.T) {
+		buildGeneratedGo(t, goTool, renderReferenceSampleSpecs(t))
 	})
 }
 

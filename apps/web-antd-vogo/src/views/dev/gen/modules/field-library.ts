@@ -51,6 +51,8 @@ export interface VisualField extends FieldPreset {
   index?: string;
   length?: number;
   nullable?: boolean;
+  // 已保存配置里的「引用的表」，可视化模式不改它，保存时原样带回；新字段为空，由后端按推断补上。
+  refTable?: string;
 }
 
 export const renderOptions = computed<PropOption[]>(() => [

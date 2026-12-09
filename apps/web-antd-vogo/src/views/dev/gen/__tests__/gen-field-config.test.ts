@@ -22,6 +22,7 @@ const selects = {
   formRoles: [],
   genTypes: [],
   queryWheres: [],
+  refTables: [],
   tableAligns: [],
 };
 

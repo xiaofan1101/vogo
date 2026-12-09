@@ -59,7 +59,7 @@ func TestGenerationRejectsQueryModesTheColumnTypeCannotUse(t *testing.T) {
 // 自动推断字段配置时按列名选的查询方式不适用于列的类型就换成这类列的默认方式（数字等于、时间区间、文字包含），
 // JSON 列不勾选查询：新建配置不改任何字段就能通过上面的检查。
 func TestInferredQueryModesFitTheColumnType(t *testing.T) {
-	columns := InferColumns([]parser.Column{
+	columns := InferColumns("demo_order", []parser.Column{
 		{Name: "sort", GoType: "int", Type: "integer"},
 		{Name: "amount", GoType: "float64", Type: "numeric"},
 		{Name: "enabled", GoType: "bool", Type: "boolean"},

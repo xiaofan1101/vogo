@@ -25318,6 +25318,34 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "refTables.label",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "标签",
+          "nameEn": "Ref tables.label",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "refTables.value",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "值",
+          "nameEn": "Ref tables.value",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "remark",
           "column": "remark",
@@ -30844,6 +30872,8 @@
         "genTypes[].value": "dev:gen.genTypes.value",
         "queryWheres[].label": "dev:gen.queryWheres.label",
         "queryWheres[].value": "dev:gen.queryWheres.value",
+        "refTables[].label": "dev:gen.refTables.label",
+        "refTables[].value": "dev:gen.refTables.value",
         "tableAligns[].label": "dev:gen.tableAligns.label",
         "tableAligns[].value": "dev:gen.tableAligns.value"
       },

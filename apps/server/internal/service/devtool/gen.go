@@ -220,7 +220,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if in.Id == 0 && (in.MasterColumns == "" || in.MasterColumns == "[]") {
 		tableInfo, err := genTableColumns(ctx, in.SchemaName, in.TableName)
 		if err == nil && len(tableInfo.Columns) > 0 {
-			columns := InferColumns(tableInfo.Columns, in.GenType)
+			columns := InferColumns(in.TableName, tableInfo.Columns, in.GenType)
 			columnsJson, _ := json.Marshal(columns)
 			in.MasterColumns = string(columnsJson)
 		}
@@ -244,6 +244,13 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		return nil, err
 	}
 	if err := validateGenColumnsText(columns); err != nil {
+		return nil, err
+	}
+	// 引用候选列没指定「引用的表」时按推断补上并存进配置，推断不出或父表不允许时拒绝，报出列名。
+	if columns, err = resolveGenReferences(in.TableName, columns, nil); err != nil {
+		return nil, err
+	}
+	if in.MasterColumns, err = withGenReferenceTables(in.MasterColumns, columns); err != nil {
 		return nil, err
 	}
 	// 生成的菜单和按钮要写进 admin_menu：名称由表名拼成，标题是菜单名称（没填时是表注释）加按钮文字，保存时就按请求语言检查长度。
@@ -365,14 +372,14 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 	var newColumns []map[string]interface{}
 	if in.Reset {
 		// 重置模式：全部重新推断
-		newColumns = InferColumns(tableInfo.Columns, cfg.GenType)
+		newColumns = InferColumns(cfg.TableName, tableInfo.Columns, cfg.GenType)
 	} else {
 		// 合并模式：保留用户配置，更新数据库元数据
 		var existing []map[string]interface{}
 		if cfg.MasterColumns != nil {
 			_ = cfg.MasterColumns.Scan(&existing)
 		}
-		newColumns = SyncColumns(existing, tableInfo.Columns, cfg.GenType)
+		newColumns = SyncColumns(cfg.TableName, existing, tableInfo.Columns, cfg.GenType)
 	}
 
 	// 序列化并保存
@@ -497,6 +504,10 @@ func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTab
 	}
 	reconciled, err := reconcileGenColumns(configured, tableInfo.Columns)
 	if err != nil {
+		return generator.TplData{}, err
+	}
+	// 按真实表结构再确定一次引用列：类型或列名可能在保存配置后改过，表里新加的引用候选列不在配置里时也拒绝。
+	if reconciled, err = resolveGenReferences(cfg.TableName, reconciled, tableInfo.Columns); err != nil {
 		return generator.TplData{}, err
 	}
 	columns, err := json.Marshal(reconciled)
@@ -966,6 +977,13 @@ func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
 	if res.DictTypes == nil {
 		res.DictTypes = []model.GenSelectOption{}
 	}
+
+	// 引用的表（字段配置的「引用的表」）
+	refTables, err := genReferenceTableOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res.RefTables = refTables
 
 	return res, nil
 }

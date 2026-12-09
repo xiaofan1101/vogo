@@ -182,6 +182,7 @@ beforeEach(() => {
     formRoles: [],
     genTypes: [{ label: 'CRUD', value: 10 }],
     queryWheres: [],
+    refTables: [],
     tableAligns: [],
   });
   api.tables.mockResolvedValue([{ tableComment: 'Orders', tableName: 'shop_order' }]);
@@ -325,6 +326,81 @@ describe('visual code generator mode', () => {
       'Order',
     );
     expect(host.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:box');
+  });
+
+  it('keeps the referenced tables of a saved configuration when saving it again', async () => {
+    const savedColumn = (name: string, refTable: string) => ({
+      align: 'left',
+      dataType: 'bigint',
+      dc: name,
+      defaultValue: null,
+      dictType: 0,
+      extra: '',
+      formGridSpan: 1,
+      formMode: 'InputNumber',
+      formRole: 'none',
+      goName: name,
+      goType: 'int64',
+      id: 0,
+      index: name === 'id' ? 'PRI' : '',
+      isAllowNull: 'NO',
+      isEdit: name !== 'id',
+      isExport: true,
+      isList: true,
+      isQuery: false,
+      isSort: false,
+      length: 0,
+      name,
+      queryWhere: '=',
+      refTable,
+      required: true,
+      sqlType: 'bigint',
+      tsName: name,
+      tsType: 'string',
+      unique: false,
+      width: 100,
+    });
+    api.list.mockResolvedValue({
+      items: [
+        { genStatus: 0, genType: 10, id: 'gen-3', tableName: 'shop_order', varName: 'Order' },
+      ],
+      total: 1,
+    });
+    api.detail.mockResolvedValue({
+      businessName: 'Orders',
+      genType: 10,
+      id: 'gen-3',
+      masterColumns: [savedColumn('id', ''), savedColumn('dept_id', 'admin_dept')],
+      moduleName: 'shop',
+      options: {
+        autoOps: [],
+        menu: { icon: 'lucide:box', name: 'Orders', pid: 'menu-shop', sort: 1 },
+        presetStep: { formGridCols: 2 },
+        tree: { styleType: 1, titleColumn: '' },
+      },
+      schemaName: 'shared',
+      tableComment: 'Orders',
+      tableName: 'shop_order',
+      varName: 'Order',
+    });
+    const host = await mount(VisualCodeGenerator);
+
+    await click(host.querySelectorAll('.source-card')[2]);
+    await click(buttonIn(host.querySelector('.history-list')!, 'dev.texts.continueConfiguration'));
+    const footer = host.querySelector('.visual-shell .visual-footer')!;
+    await click(buttonIn(footer, 'dev.texts.next'));
+    await click(buttonIn(footer, 'dev.texts.previewCode'));
+
+    // 可视化模式不改「引用的表」，保存时原样带回，不让后端重新推断而丢掉用户的选择。
+    const params = api.edit.mock.lastCall![0] as { masterColumns: string };
+    const columns = JSON.parse(params.masterColumns) as {
+      name: string;
+      refTable: string;
+    }[];
+    expect(Object.fromEntries(columns.map((column) => [column.name, column.refTable]))).toEqual({
+      dept_id: 'admin_dept',
+      id: '',
+    });
   });
 
   it('imports the fields of a table created in the designer', async () => {

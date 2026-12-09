@@ -152,6 +152,7 @@ func (c *cGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (res *v1.GenS
 		GenTypes: toGenSelectOptions(output.GenTypes), FormModes: toGenSelectOptions(output.FormModes),
 		FormRoles: toGenSelectOptions(output.FormRoles), QueryWheres: toGenSelectOptions(output.QueryWheres),
 		TableAligns: toGenSelectOptions(output.TableAligns), DictTypes: toGenSelectOptions(output.DictTypes),
+		RefTables: toGenSelectOptions(output.RefTables),
 	}, nil
 }
 

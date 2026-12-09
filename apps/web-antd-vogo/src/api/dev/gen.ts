@@ -87,6 +87,8 @@ export namespace GenApi {
     formRole: string;
     formGridSpan: number;
     dictType: any;
+    // 引用的表：引用候选列（bigint，名字以 _id 结尾或是 pid）引用的父表，'-' 表示不是引用，空串表示保存时按推断补上。
+    refTable: string;
     isList: boolean;
     isExport: boolean;
     isSort: boolean;
@@ -126,6 +128,8 @@ export namespace GenApi {
     queryWheres: SelectOption[];
     tableAligns: SelectOption[];
     dictTypes: SelectOption[];
+    // 「引用的表」能选的表：支持回收站的租户业务表；本表和「不是引用」由页面加上。
+    refTables: SelectOption[];
   }
 
   // 预览文件

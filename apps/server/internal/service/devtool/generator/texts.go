@@ -149,7 +149,7 @@ func editBoundTag(data TplData, col GenColumn) string {
 }
 
 // FieldTexts 返回生成的接口里字段提示的文案：语言 → 编码 → 文案，与查询参数（QueryField.Tag）、editBoundTag 写进标签的
-// 生成编码一一对应；复用的通用编码和 foreach 不在这里。
+// 生成编码，以及生成的保存检查引用列时报的编码（Reference.MissingKey）一一对应；复用的通用编码和 foreach 不在这里。
 func FieldTexts(data TplData) map[i18n.Lang]map[string]string {
 	texts := map[i18n.Lang]map[string]string{i18n.ZhCN: {}, i18n.EnUS: {}}
 	add := func(rules []fieldRule) {
@@ -166,6 +166,9 @@ func FieldTexts(data TplData) map[i18n.Lang]map[string]string {
 	}
 	for _, col := range data.EditColumns {
 		add(editRules(data, col))
+	}
+	for _, reference := range data.EditReferences() {
+		add([]fieldRule{referenceMissingRule(reference)})
 	}
 	return texts
 }

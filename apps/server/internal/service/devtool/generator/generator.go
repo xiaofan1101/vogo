@@ -32,6 +32,7 @@ type GenColumn struct {
 	FormRole     string      `json:"formRole"`
 	FormGridSpan int         `json:"formGridSpan"`
 	DictType     interface{} `json:"dictType"`
+	RefTable     string      `json:"refTable"` // 引用的表，见 reference.go
 	IsList       bool        `json:"isList"`
 	IsExport     bool        `json:"isExport"`
 	IsSort       bool        `json:"isSort"`
@@ -63,6 +64,7 @@ type TplData struct {
 	QueryFields  []QueryField // QueryColumns 各自的请求参数、校验和查询条件，见 queryFieldOf
 	SortColumns  []GenColumn  // isSort=true
 	RecycleList  []GenColumn  // 回收站列表显示、按关键字搜索的列，见 recycleFieldsOf
+	References   []Reference  // 引用别的表 ID 的列，生成的 service 登记到 relations，见 referencesOf
 	HasStatus    bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
 	Status       StatusSwitch // HasStatus 时 status 列的开关取值和类型
 	HasGTime     bool
@@ -151,6 +153,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		Keys:         commonKeys,
 	}
 	data.QueryFields = queryFieldsOf(data)
+	data.References = referencesOf(data)
 	return data, nil
 }
 

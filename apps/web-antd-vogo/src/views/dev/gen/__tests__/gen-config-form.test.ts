@@ -35,6 +35,7 @@ vi.mock('#/api/dev/gen', () => ({
     formRoles: [],
     genTypes: [],
     queryWheres: [],
+    refTables: [{ label: 'admin_dept (部门)', value: 'admin_dept' }],
     tableAligns: [],
   })),
   previewGenCodeApi: vi.fn(),
@@ -244,6 +245,87 @@ describe('gen config form', () => {
     ].map((row) => row.querySelector<HTMLInputElement>('td .ant-checkbox-input')!);
     expect(editableBoxes[0]!.disabled).toBe(true);
     expect(editableBoxes[1]!.disabled).toBe(false);
+  });
+
+  it('lets reference columns pick a referenced table or mark themselves as not a reference', async () => {
+    const column = (name: string, goType: string, refTable: string) => ({
+      align: 'left',
+      dataType: goType === 'int64' ? 'bigint' : 'character varying',
+      dc: name,
+      defaultValue: null,
+      dictType: null,
+      extra: '',
+      formGridSpan: 1,
+      formMode: 'Input',
+      formRole: 'none',
+      goName: name,
+      goType,
+      id: 0,
+      index: '',
+      isAllowNull: 'NO',
+      isEdit: true,
+      isExport: false,
+      isList: true,
+      isQuery: false,
+      isSort: false,
+      length: 0,
+      name,
+      queryWhere: '=',
+      refTable,
+      required: false,
+      sqlType: goType === 'int64' ? 'bigint' : 'varchar(64)',
+      tsName: name,
+      tsType: 'string',
+      unique: false,
+      width: 100,
+    });
+    api.detail.mockResolvedValue({
+      ...(await api.detail()),
+      masterColumns: [
+        column('id', 'int64', ''),
+        column('dept_id', 'int64', 'admin_dept'),
+        column('vendor_id', 'int64', ''),
+        column('title', 'string', ''),
+        column('tenant_id', 'int64', ''),
+      ],
+    });
+    const host = await mountPage();
+    [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab')]
+      .find((tab) => tab.textContent?.trim() === 'dev.texts.mainTableFields')!
+      .click();
+    await flush();
+
+    // 只有 bigint 且名字以 _id 结尾的列（不含主键和租户）有「引用的表」。
+    const selects = [...host.querySelectorAll<HTMLElement>('[data-test="ref-table"]')];
+    expect(selects).toHaveLength(2);
+    expect(selects[0]!.querySelector('.ant-select-selection-item')?.textContent).toBe(
+      'admin_dept (部门)',
+    );
+    expect(selects[1]!.querySelector('.ant-select-selection-item')).toBeNull();
+
+    selects[1]!
+      .querySelector<HTMLElement>('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const options = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'dev.texts.notAReference',
+      'shop_order',
+      'admin_dept (部门)',
+    ]);
+    options[0]!.click();
+    await flush();
+
+    await save();
+    const params = api.edit.mock.lastCall![0] as { masterColumns: string };
+    const saved = JSON.parse(params.masterColumns) as { name: string; refTable: string }[];
+    expect(Object.fromEntries(saved.map((item) => [item.name, item.refTable]))).toEqual({
+      dept_id: 'admin_dept',
+      id: '',
+      tenant_id: '',
+      title: '',
+      vendor_id: '-',
+    });
   });
 
   it('saves the menu icon chosen in the icon picker', async () => {

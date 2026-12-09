@@ -113,6 +113,9 @@ func renderSample(t *testing.T, table, module string, columns [][]driver.Value, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if reconciled, err = resolveGenReferences(table, reconciled, info.Columns); err != nil {
+		t.Fatal(err)
+	}
 	raw, err := json.Marshal(reconciled)
 	if err != nil {
 		t.Fatal(err)

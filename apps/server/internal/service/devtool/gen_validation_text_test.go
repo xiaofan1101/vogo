@@ -19,6 +19,8 @@ import (
 
 var hanCharacter = regexp.MustCompile(`\p{Han}`)
 
+var missingKeyLiteral = regexp.MustCompile(`MissingKey: "([^"]+)"`)
+
 // 生成的接口校验标签按项目约定每条规则都写编码，不写中文原文，编码登记在中英文翻译表里：通用提示（页码、ID、状态、批量上限）
 // 复用已登记的编码，字段的必填和长度提示由生成器写进模块的翻译表 internal/library/i18n/locales/<语言>/<模块>.json。
 // 这里对生成的模块套用 internal/library/i18n 覆盖测试的规则：引用的编码都已登记、生成的编码都被用到、
@@ -37,6 +39,11 @@ func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
 	zh, en = checkGeneratedValidationKeys(t, renderQuerySampleSpecs(t, true))
 	if zh["gencheck.generated.admin_role.code_too_many"] != "编码最多填写100个值" || en["gencheck.generated.admin_role.code_too_many"] != "Code can contain at most 100 values." {
 		t.Errorf("IN must register its count limit, got %q / %q", zh["gencheck.generated.admin_role.code_too_many"], en["gencheck.generated.admin_role.code_too_many"])
+	}
+	// 引用列的父记录不在时，生成的保存报字段自己的提示。
+	zh, en = checkGeneratedValidationKeys(t, renderReferenceSampleSpecs(t))
+	if key := "gencheck.generated.config_namespace.notification_id_reference_missing"; zh[key] == "" || en[key] != "Notification id: the referenced record does not exist or has been deleted. Choose another one." {
+		t.Errorf("reference columns must register their missing-parent message, got %q / %q", zh[key], en[key])
 	}
 }
 
@@ -63,6 +70,10 @@ func checkGeneratedValidationKeys(t *testing.T, artifacts []renderedGenerationAr
 	}
 
 	used := map[string]bool{}
+	// 生成的保存检查引用列时报的编码写在 service 里（relations.ReferenceValue 的 MissingKey），不在校验标签里。
+	for _, match := range missingKeyLiteral.FindAllStringSubmatch(contents["service.go"], -1) {
+		used[match[1]] = true
+	}
 	for _, tag := range goValidationTags(t, contents["api.go"]) {
 		rules, keys := splitValidationTag(tag)
 		if len(keys) != len(rules) {
@@ -116,6 +127,7 @@ func TestGeneratedTextsPassTheCatalogConsistencyTest(t *testing.T) {
 	for _, artifacts := range [][]renderedGenerationArtifact{
 		renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}),
 		renderQuerySampleSpecs(t, true),
+		renderReferenceSampleSpecs(t),
 	} {
 		catalogs := 0
 		for _, artifact := range artifacts {

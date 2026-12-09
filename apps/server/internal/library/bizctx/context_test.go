@@ -2,9 +2,12 @@ package bizctx
 
 import (
 	"context"
-	"os"
-	"strings"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/gogf/gf/v2/net/ghttp"
+
+	"vogo/internal/consts"
 )
 
 func TestValuesPreferExplicitBusinessContext(t *testing.T) {
@@ -57,15 +60,16 @@ func TestWithValuesMergesExistingBusinessContext(t *testing.T) {
 	}
 }
 
-func TestBusinessContextHasNoHTTPTransportDependency(t *testing.T) {
-	source, err := os.ReadFile("context.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	for _, forbidden := range []string{"ghttp", "RequestFromCtx", "CtxKeyTenantId"} {
-		if strings.Contains(text, forbidden) {
-			t.Fatalf("business context must not depend on HTTP transport: found %q", forbidden)
-		}
+// 业务上下文只认 WithValues 写入的值，不回头读 HTTP 请求：中间件在请求上设置的租户、用户、追踪号等上下文变量，
+// 没有经 WithValues 同步就读不到。服务和后台任务都依赖 bizctx，它一旦读 HTTP 请求，同一段业务代码在请求里和在定时任务、
+// 队列里会从不同来源取身份；依赖方向（bizctx 不引用 ghttp）由 repocheck 检查。
+func TestBusinessContextIgnoresHTTPRequestVariables(t *testing.T) {
+	request := &ghttp.Request{Request: httptest.NewRequest("GET", "http://tenant.example.com/health", nil)}
+	request.SetCtxVar(consts.CtxKeyTenantId, "tenant-a")
+	request.SetCtxVar(consts.CtxKeyUserId, int64(42))
+	request.SetCtxVar(consts.CtxKeyUsername, "alice")
+	request.SetCtxVar(consts.CtxKeyTraceId, "trace-a")
+	if got := Current(request.GetCtx()); got != (Values{}) {
+		t.Fatalf("business context read HTTP request variables: %#v", got)
 	}
 }

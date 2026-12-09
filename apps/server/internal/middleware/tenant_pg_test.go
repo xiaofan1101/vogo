@@ -410,3 +410,33 @@ func waitForSMSTransactionStatus(t *testing.T, tenant, requestID, want string) {
 		}
 	}
 }
+
+// 租户解析确定请求的租户后要同步进业务上下文：没有登录令牌、只靠 X-Tenant-Id 访问的接口（例如登录页的租户配置），
+// 服务也只从 bizctx 读租户，没同步时会落到平台租户。
+func TestTenantResolverSynchronizesTenantIntoBusinessContextPostgres(t *testing.T) {
+	configureAdminAuth(t)
+	tenantID := pgtest.NewTenant(t)
+	url := serveMiddlewares(t, writeBusinessIdentity, ResponseHandler, TenantResolver)
+
+	if got := requestWithIdentity(t, url, "", tenantID); got.status != http.StatusOK || got.body != tenantID+"|0|" {
+		t.Fatalf("business identity after TenantResolver = %d %q, want tenant %s", got.status, got.body, tenantID)
+	}
+}
+
+// 已软删除的租户（在回收站里、还没彻底清除）不能再通过租户解析：请求按租户不存在拒绝，不进入业务处理。
+func TestTenantResolverRejectsSoftDeletedTenantPostgres(t *testing.T) {
+	configureAdminAuth(t)
+	tenantID := pgtest.NewTenant(t)
+	url := serveMiddlewares(t, writeBusinessIdentity, ResponseHandler, TenantResolver)
+	if got := requestWithIdentity(t, url, "", tenantID); got.status != http.StatusOK {
+		t.Fatalf("an active tenant was rejected: %d %q", got.status, got.body)
+	}
+
+	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET deleted_at = NOW() WHERE id = $1", tenantID); err != nil {
+		t.Fatal(err)
+	}
+	got := requestWithIdentity(t, url, "", tenantID)
+	if got.Code != consts.CodeNoPermission || got.Reason != "tenant.not_found" {
+		t.Fatalf("a soft-deleted tenant was resolved: %d %q", got.status, got.body)
+	}
+}

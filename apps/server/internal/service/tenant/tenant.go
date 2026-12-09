@@ -48,11 +48,18 @@ func Tenant() *sTenant {
 	return tenantService
 }
 
+// tenantWithPackageModel 查未删除的租户并连上套餐（套餐已删除时名称为空）。两张表都有 deleted_at，GoFrame 自动加的
+// 软删除条件不带表别名会报列名歧义，所以关掉自动条件，显式按 t.deleted_at 过滤。
+func tenantWithPackageModel(ctx context.Context) *gdb.Model {
+	return pgmodel.Public(ctx, dao.Tenant).As("t").Unscoped().
+		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
+		WhereNull("t.deleted_at")
+}
+
 // List 获取租户分页列表
 func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
 	buildModel := func() *gdb.Model {
-		query := pgmodel.Public(ctx, dao.Tenant).As("t").
-			LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL")
+		query := tenantWithPackageModel(ctx)
 		if req.Name != "" {
 			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.name ILIKE ?"), "%"+req.Name+"%")
 		}
@@ -101,8 +108,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 // Detail 获取租户详情
 func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOutput, error) {
 	var result model.TenantDetailOutput
-	err := pgmodel.Public(ctx, dao.Tenant).As("t").
-		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
+	err := tenantWithPackageModel(ctx).
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,
 			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.expire_at,
 			t.grace_days,t.status,t.sort,t.remark,t.created_at`).

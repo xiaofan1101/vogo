@@ -2,13 +2,22 @@ package content
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
 	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
+	"vogo/utility/snowflake"
 )
 
 const (
@@ -99,5 +108,47 @@ func TestPublicDocumentDetailReadsOnlyPublishedDocumentsOfTheTenantPostgres(t *t
 		if message, ok := inputerror.Message(err); !ok || message.Key != "content.document_not_found" {
 			t.Errorf("document %s detail err = %v, want content.document_not_found", slug, err)
 		}
+	}
+}
+
+// 删除文档分类与往分类里保存文档互斥：删除先拿分类行的排他锁再统计下面的文档和子分类。保存已经校验过分类、写入了文档
+// 但还没提交时发起删除，删除要等保存提交后再统计，看到新文档后拒绝（分类不为空），分类和文档都留着。
+// 先统计后加锁的话，删除读不到未提交的文档，会删掉分类，留下一篇指向已删除分类的文档。
+func TestDocumentCategoryDeleteWaitsForAnInFlightDocumentSavePostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	t.Cleanup(func() {
+		for _, table := range []string{"shared.cms_article", "shared.cms_category"} {
+			if _, err := g.DB().Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id=$1", ct.ID); err != nil {
+				t.Errorf("cleanup %s: %v", table, err)
+			}
+		}
+	})
+	categoryID := snowflake.GenID()
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{Id: categoryID, TenantId: ct.ID, Name: "并发删除分类",
+			Slug: fmt.Sprintf("delete-race-%d", categoryID), Type: consts.CmsDocumentType, Status: consts.StatusEnabled, CreatedBy: ct.Actor}).Insert()
+		return err
+	})
+	ctx := ct.ActorContext()
+	document := &model.CmsArticleEditInput{CategoryId: categoryID, Title: "并发保存的文档", Slug: fmt.Sprintf("in-flight-%d", categoryID)}
+
+	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
+		return Cms().DocumentSave(txCtx, document)
+	}, func() error {
+		return Cms().DocumentCategoryDelete(ctx, []int64{categoryID})
+	})
+	if err != nil {
+		t.Fatalf("save a document into the category: %v", err)
+	}
+	if message, ok := inputerror.Message(deleteErr); !ok || message.Key != "content.category_not_empty" {
+		t.Errorf("deleting the category during a document save got %v, want content.category_not_empty", deleteErr)
+	}
+	categories, err := g.DB().GetCount(context.Background(), "SELECT 1 FROM shared.cms_category WHERE id=$1 AND deleted_at IS NULL", categoryID)
+	if err != nil || categories != 1 {
+		t.Errorf("the category must survive the rejected delete: count=%d err=%v", categories, err)
+	}
+	documents, err := g.DB().GetCount(context.Background(), "SELECT 1 FROM shared.cms_article WHERE tenant_id=$1 AND category_id=$2 AND deleted_at IS NULL", ct.ID, categoryID)
+	if err != nil || documents != 1 {
+		t.Errorf("the saved document must stay in the category: count=%d err=%v", documents, err)
 	}
 }

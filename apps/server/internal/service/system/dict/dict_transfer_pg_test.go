@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -14,7 +15,6 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
-	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 
@@ -84,16 +84,52 @@ func TestDictionariesExportAndImportPostgres(t *testing.T) {
 	})
 }
 
-// 导入在一个事务里保存全部字典，只在提交后清一次字典缓存；不能逐条调用会清缓存的编辑方法。
-func TestDictionaryImportInvalidatesCacheOnceAfterCommit(t *testing.T) {
-	importBody := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "dict_transfer.go"), "importDictTypeTx")
-	for _, forbidden := range []string{"DictType().Edit(", "DictData().Edit(", "invalidateDictOptionsAfter"} {
-		if strings.Contains(importBody, forbidden) {
-			t.Fatalf("importing a dictionary must not call %s inside the transaction", forbidden)
+// 导入在一个事务里保存整个文件，提交后只清一次字典缓存（租户的字典版本号加一）；事务里任一条失败、整个文件回滚时不清缓存。
+// 防的情形：逐条调用会清缓存的编辑方法，一个文件清很多次缓存；在事务里提前清缓存，导入失败回滚了缓存也白白失效。
+// 用已提交的新租户：字典版本号按租户存在共用的 Redis 里，默认租户的版本号会被同时跑的其他测试改动。
+func TestDictionaryImportInvalidatesTheCacheOnceAfterCommitPostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	ctx := ct.ActorContext()
+	versionKey := dictOptionsVersionPrefix + ct.ID
+	t.Cleanup(func() {
+		for _, table := range []string{"sys_dict_data", "sys_dict_type"} {
+			if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared."+table+" WHERE tenant_id = $1", ct.ID); err != nil {
+				t.Errorf("cleanup %s: %v", table, err)
+			}
 		}
+		if _, err := g.Redis().Del(context.Background(), versionKey); err != nil {
+			t.Errorf("cleanup dictionary cache version: %v", err)
+		}
+	})
+	version := func() int64 {
+		t.Helper()
+		value, err := g.Redis().Get(ctx, versionKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value.Int64()
 	}
-	if !strings.Contains(sourcecheck.MethodBody(t, sourcecheck.Read(t, "dict_transfer.go"), "Import"), "invalidateDictOptionsAfter(ctx, tenancy.Service().WithTenantContext(") {
-		t.Fatal("import must invalidate the dictionary cache once after the transaction")
+	dictionary := func(code string) model.DictTransferType {
+		return model.DictTransferType{Type: code, Name: code, Status: consts.StatusEnabled, Items: []model.DictTransferItem{
+			{Label: "甲", Value: "a", Status: consts.StatusEnabled}, {Label: "乙", Value: "b", Status: consts.StatusEnabled},
+		}}
+	}
+
+	before := version()
+	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{dictionary("cache_once_a"), dictionary("cache_once_b")}}); err != nil {
+		t.Fatal(err)
+	}
+	if changes := version() - before; changes != 1 {
+		t.Errorf("importing a file of two dictionaries must invalidate the cache exactly once, got %d invalidations", changes)
+	}
+
+	// 第二个字典用平台保留的前缀，在事务里写完第一个字典之后才被拒绝，整个文件回滚。
+	before = version()
+	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{dictionary("cache_rollback"), dictionary("sys_reserved")}}); err == nil {
+		t.Fatal("a dictionary with the platform prefix must fail the whole import")
+	}
+	if changes := version() - before; changes != 0 {
+		t.Errorf("a rolled back import must not invalidate the cache, got %d invalidations", changes)
 	}
 }
 

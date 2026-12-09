@@ -152,6 +152,20 @@ func TestRefundCannotExceedTheUninvoicedAmountPostgres(t *testing.T) {
 	}
 }
 
+// 退款按原支付渠道原路退回：已支付订单没有成功的收款流水时不知道退到哪个渠道，退款申请被拒绝（提示缺少支付记录），
+// 也不预占退款金额。防的是退款记录带着空渠道写进去，之后查询和回调都对不上任何渠道。
+func TestRefundRequiresASuccessfulPaymentRecordPostgres(t *testing.T) {
+	ctx, _, _, order := commercePaidOrderFixture(t)
+	refund := model.CommerceRefundCreateInput{RequestId: fmt.Sprintf("nopay%d", snowflake.GenID()), OrderId: order, AmountCents: 300, Reason: "没有收款流水"}
+
+	if _, err := prepareCommerceRefund(ctx, &refund); commerceErrorKey(err) != "commerce.refund_payment_missing" {
+		t.Errorf("refunding a paid order without a payment record got %v, want commerce.refund_payment_missing", err)
+	}
+	if n := countRows(t, "SELECT count(*) FROM public.tenant_refund WHERE order_id=$1", order); n != 0 {
+		t.Errorf("a refund without a payment record must not be reserved, got %d refunds", n)
+	}
+}
+
 func commerceErrorKey(err error) string {
 	message, _ := inputerror.Message(err)
 	return message.Key

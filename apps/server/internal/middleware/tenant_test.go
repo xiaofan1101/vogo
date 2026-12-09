@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -31,20 +30,6 @@ import (
 	tenantAPI "vogo/api/admin/tenant"
 	"vogo/internal/consts"
 )
-
-func TestTenantIsolationLookupUsesDAOAndExcludesSoftDeletedTenant(t *testing.T) {
-	source, err := os.ReadFile("tenant.go")
-	if err != nil {
-		t.Fatalf("read tenant middleware: %v", err)
-	}
-	content := string(source)
-	if !strings.Contains(content, `pgmodel.Public(ctx, dao.Tenant)`) {
-		t.Fatal("tenant lookup must use the generated Tenant DAO")
-	}
-	if !strings.Contains(content, "WhereNull(tenantColumns.DeletedAt)") {
-		t.Fatal("tenant lookup must explicitly exclude soft-deleted rows")
-	}
-}
 
 func TestTenantResolverErrorsUseSafeCodesAndMessages(t *testing.T) {
 	internalCause := errors.New("password=database-secret host=database.internal")

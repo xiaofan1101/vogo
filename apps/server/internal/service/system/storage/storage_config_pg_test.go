@@ -10,15 +10,20 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/datadir"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/internal/test/bizfixture"
-	"vogo/internal/test/sourcecheck"
+	"vogo/internal/test/pgtest"
+	"vogo/utility/snowflake"
 )
 
 // newUploadTestDir 在数据目录的 upload/ 下建一个空子目录，返回本地存储配置里要填的相对路径和它的绝对路径。
@@ -296,12 +301,81 @@ func TestMarkingStorageInUseRejectsConfigChangedDuringUploadPostgres(t *testing.
 	})
 }
 
-// 编辑、删除、设默认先锁住配置行，与上传记录「已使用」互相等待，不会各自读到旧状态。
-func TestStorageConfigChangesLockTheConfigRow(t *testing.T) {
-	for file, name := range map[string]string{"storage_config.go": "loadStorageConfigTx", "../attachment/storage_store.go": "MarkStorageConfigInUseTx"} {
-		if body := sourcecheck.FunctionBody(t, sourcecheck.Read(t, file), name); !strings.Contains(body, "LockUpdate()") {
-			t.Fatalf("%s must lock the config row", name)
+// committedLocalStorageConfig 建一套已提交的本地存储配置，测试结束删除；并发的另一方只看得到已提交的数据。
+func committedLocalStorageConfig(t *testing.T, ctx context.Context) int64 {
+	t.Helper()
+	id, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Name: "并发回归", Driver: "local", LocalPath: uploadTestDir(t), Status: consts.StatusEnabled})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.sys_storage_config WHERE id=$1", id); err != nil {
+			t.Errorf("cleanup storage config: %v", err)
 		}
+	})
+	return id
+}
+
+func storageErrorKey(err error) string {
+	message, _ := inputerror.Message(err)
+	return message.Key
+}
+
+// 删除配置先锁住配置行：上传正在记录「已使用」、还没提交时，删除要等它提交，再按已使用拒绝。
+// 防的情形：删除读到提交前的「未使用」，等上传提交后照样删掉，已上传的文件找不到存储配置。
+func TestStorageConfigDeleteWaitsForAnUploadMarkingItInUsePostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	id := committedLocalStorageConfig(t, ctx)
+	snapshot, err := systemattachment.LoadStorageConfig(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(ctx context.Context, tx gdb.TX) error {
+		return systemattachment.MarkStorageConfigInUseTx(ctx, tx, snapshot)
+	}, func() error {
+		return StorageConfig().Delete(ctx, id)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key := storageErrorKey(deleteErr); key != "storage.in_use_cannot_delete" {
+		t.Errorf("deleting must wait for the upload and refuse the config it marked in use, got %v", deleteErr)
+	}
+	if current, err := systemattachment.LoadStorageConfig(ctx, id); err != nil || !current.InUse {
+		t.Errorf("the config used by the upload must stay, got %+v err=%v", current, err)
+	}
+}
+
+// 上传记录「已使用」前先锁住配置行：编辑正在改存储位置、还没提交时，记录要等它提交，再按位置已变拒绝这次上传。
+// 防的情形：记录读到提交前的旧位置，把配置标成已使用，文件却写在已经不属于这套配置的位置。
+func TestUploadMarkingWaitsForAStorageLocationChangePostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	id := committedLocalStorageConfig(t, ctx)
+	snapshot, err := systemattachment.LoadStorageConfig(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := uploadTestDir(t)
+
+	markErr, err := pgtest.ContendWithHeldLocks(ctx, func(ctx context.Context, tx gdb.TX) error {
+		_, err := StorageConfig().Edit(ctx, model.StorageConfigEditInput{Id: id, Name: "并发回归", Driver: "local", LocalPath: moved, Status: consts.StatusEnabled})
+		return err
+	}, func() error {
+		return tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+			return systemattachment.MarkStorageConfigInUseTx(ctx, tx, snapshot)
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key := storageErrorKey(markErr); key != "storage.changed_during_upload" {
+		t.Errorf("recording the upload must wait for the location change and refuse it, got %v", markErr)
+	}
+	if current, err := systemattachment.LoadStorageConfig(ctx, id); err != nil || current.InUse || current.LocalPath == snapshot.LocalPath {
+		t.Errorf("the moved config must not be marked in use by the old upload, got %+v err=%v", current, err)
 	}
 }
 

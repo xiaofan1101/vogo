@@ -1,23 +1,10 @@
 package access
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
-
-	"vogo/internal/test/sourcecheck"
 )
-
-// 附件等业务在自己的短事务里检查上传人的数据范围，检查必须用调用方传入的事务。
-func TestCheckCreatorDataScopeAccessTxUsesTheCallerTransaction(t *testing.T) {
-	txChecker := sourcecheck.FunctionBody(t, sourcecheck.Read(t, "data_scope.go"), "CheckCreatorDataScopeAccessTx")
-	for _, expected := range []string{"CurrentDataScopeTx(ctx, tx)", "tx.Raw("} {
-		if !strings.Contains(txChecker, expected) {
-			t.Fatalf("attachment creator data-scope check must bind to the explicit transaction, missing %s", expected)
-		}
-	}
-}
 
 func TestBuildDataScopeCondition(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {

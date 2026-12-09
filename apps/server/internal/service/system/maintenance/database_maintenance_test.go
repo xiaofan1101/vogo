@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"vogo/internal/library/relations"
-	"vogo/internal/test/sourcecheck"
 )
 
 func TestTenantRetentionDeleteSQLIsBoundedAndTenantScoped(t *testing.T) {
@@ -116,34 +115,6 @@ func TestDatabaseMaintenanceLoopHasHardUpperBound(t *testing.T) {
 	}
 }
 
-func TestExpiredExportCleanupKeepsAttachmentReferenceUntilStorageDeleteIsQueued(t *testing.T) {
-	lower := strings.ToLower(buildExpiredExportUpdateSQL())
-	for _, expected := range []string{
-		"status='expired' and attachment_id>0",
-		"returning target.id,victims.attachment_id",
-		"for update skip locked",
-		"limit $2",
-	} {
-		if !strings.Contains(lower, expected) {
-			t.Fatalf("expired export claim SQL missing %q", expected)
-		}
-	}
-	if strings.Contains(lower, "attachment_id=0") || strings.Contains(lower, "file_data") {
-		t.Fatal("claiming expired exports must preserve the attachment reference until storage cleanup succeeds")
-	}
-
-	source, err := os.ReadFile("../exporttask/export_task.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := sourcecheck.FunctionBody(t, string(source), "clearExpiredExportArtifact")
-	deleteIndex := strings.Index(body, "DeleteGeneratedForTenant")
-	clearIndex := strings.Index(body, "ClearExpiredExportAttachmentTx")
-	if deleteIndex < 0 || clearIndex < 0 || deleteIndex >= clearIndex {
-		t.Fatal("expired export cleanup must queue attachment deletion before clearing attachment_id")
-	}
-}
-
 func TestSmsRecoverySQLIsBoundedAndNeverResends(t *testing.T) {
 	lower := strings.ToLower(buildSmsRecoverySQL())
 	for _, expected := range []string{
@@ -155,18 +126,6 @@ func TestSmsRecoverySQLIsBoundedAndNeverResends(t *testing.T) {
 	}
 	if strings.Contains(lower, "set status='queued'") {
 		t.Fatal("ambiguous SMS sends must never be automatically requeued")
-	}
-}
-
-func TestTenantPurgePublicTablesExistInInitSQL(t *testing.T) {
-	publicSQL, err := os.ReadFile("../../../../manifest/sql/public.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, table := range tenantPurgePublicTables {
-		if !strings.Contains(string(publicSQL), "CREATE TABLE public."+table+" (") {
-			t.Fatalf("tenant purge target public.%s is missing from public.sql", table)
-		}
 	}
 }
 

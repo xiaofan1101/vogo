@@ -35,13 +35,15 @@ const (
 	notificationDispatchConcurrency = 8
 	// notificationDispatchInterval 是扫描租户的间隔；每次只启动空闲的租户，不等上一轮的慢租户结束。
 	notificationDispatchInterval = time.Second
-	// notificationTenantBatch、notificationTenantBudget：一个租户一次最多投递 20 条、最长 30 秒后不再开始新的投递，
-	// 剩余的留到下一轮，一个租户的大量待发消息不会长期占住名额。
-	notificationTenantBatch  = 20
-	notificationTenantBudget = 30 * time.Second
+	// notificationTenantBatch：一个租户一次最多投递 20 条，剩余的留到下一轮（时间预算见 notificationTenantBudget）。
+	notificationTenantBatch = 20
 	// notificationDeliveryTimeout 是单条投递（领取、发送、收尾）的上限。
 	notificationDeliveryTimeout = 30 * time.Second
 )
+
+// notificationTenantBudget 是一个租户一次投递的时间预算：超过后不再开始新的投递，剩余的留到下一轮，
+// 一个租户的大量待发消息或很慢的网关不会长期占住名额。测试改成很短的值来验证预算生效。
+var notificationTenantBudget = 30 * time.Second
 
 // notificationDispatcher 按租户调度外部渠道投递：每个租户同一时间只有一个投递在跑。某个租户把网关配成不响应的地址，
 // 只占住它自己的名额，其他租户照常投递。

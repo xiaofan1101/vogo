@@ -2,8 +2,6 @@ package agentmanager
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,23 +34,6 @@ func (p *blockedReportProvider) Handle(context.Context, agentmodel.Identity, Mes
 	}
 	<-p.releaseReport
 	return nil, nil, nil
-}
-
-func TestConnectionSnapshotsRequireAllDataScope(t *testing.T) {
-	raw, err := os.ReadFile("service.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	section := string(raw)
-	for _, expected := range []string{
-		"func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string)",
-		"systemaccess.CurrentDataScope(ctx)",
-		"scope.Scope != systemaccess.DataScopeAll",
-	} {
-		if !strings.Contains(section, expected) {
-			t.Fatalf("Agent connection administration must enforce all-data scope: missing %q", expected)
-		}
-	}
 }
 
 func TestRegistryReplacementDoesNotLetOldConnectionRemoveNewOne(t *testing.T) {

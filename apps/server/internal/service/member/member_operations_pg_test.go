@@ -6,11 +6,14 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -177,4 +180,144 @@ func TestAdjustBalanceWaitsForInFlightAdjustmentPostgres(t *testing.T) {
 	if second := committedInt(t, "SELECT before_balance FROM shared.tenant_member_balance_log WHERE member_id=$1 AND amount=50", member); second != 100 {
 		t.Fatalf("the later adjustment must start from the committed balance 100, got %d", second)
 	}
+}
+
+// noticeOperatorPermissions 是新增、编辑、发布会员通知要的按钮权限。
+var noticeOperatorPermissions = []string{"member:notice:add", "member:notice:edit", "member:notice:publish"}
+
+// insertNoticeMembersTx 在默认租户建 count 个启用的会员，返回会员编号。
+func insertNoticeMembersTx(ctx context.Context, tx gdb.TX, actor int64, count int) ([]int64, error) {
+	ids := make([]int64, 0, count)
+	for range count {
+		id := snowflake.GenID()
+		userID, err := generateMemberUserID()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(do.TenantMember{Id: id, TenantId: consts.DefaultTenantId, UserId: userID,
+			Username: fmt.Sprintf("notice_member_%d", id), Password: "unused", Status: consts.StatusEnabled, CreatedBy: actor}).Insert(); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// noticeRecipientsTx 读出通知的全部收件记录（含已删除的），按会员编号分组。
+func noticeRecipientsTx(ctx context.Context, tx gdb.TX, noticeID int64) (map[int64][]entity.TenantMemberNoticeRecipient, error) {
+	var rows []entity.TenantMemberNoticeRecipient
+	if err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Unscoped().
+		Where(do.TenantMemberNoticeRecipient{TenantId: consts.DefaultTenantId, NoticeId: noticeID}).Scan(&rows); err != nil {
+		return nil, err
+	}
+	byMember := make(map[int64][]entity.TenantMemberNoticeRecipient, len(rows))
+	for _, row := range rows {
+		byMember[row.MemberId] = append(byMember[row.MemberId], row)
+	}
+	return byMember, nil
+}
+
+// publishNoticeToTx 保存并发布一条只发给 members 的会员通知。id 为 0 时新建。
+func publishNoticeToTx(ctx context.Context, id int64, title string, members ...int64) (int64, error) {
+	return Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: id, Title: title, Content: "通知正文", TargetType: "members",
+		TargetIds: members, Status: memberNoticePublished})
+}
+
+// 已发布的会员通知改接收人再发布时，收件记录按差异同步：留下的会员保留原来那条记录和已读状态、已读时间；
+// 移出的会员那条记录软删除并记下操作人（已读记录也留着）；新加的会员得到一条未读记录。通知列表的收件数、已读数
+// 只算未删除的记录。整批删掉重建的话，会员已读过的通知又变回未读；统计算上已删除的记录，移出的会员仍被计入。
+func TestMemberNoticeRepublishKeepsReadHistoryPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, noticeOperatorPermissions); err != nil {
+			return err
+		}
+		members, err := insertNoticeMembersTx(ctx, tx, f.Actor, 3)
+		if err != nil {
+			return err
+		}
+		kept, removed, added := members[0], members[1], members[2]
+		title := fmt.Sprintf("收件同步_%d", f.User)
+		noticeID, err := publishNoticeToTx(ctx, 0, title, kept, removed)
+		if err != nil {
+			return err
+		}
+		readAt := gtime.NewFromStr("2026-01-02 03:04:05")
+		if _, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: consts.DefaultTenantId, NoticeId: noticeID}).
+			Data(do.TenantMemberNoticeRecipient{IsRead: true, ReadAt: readAt}).Update(); err != nil {
+			return err
+		}
+		before, err := noticeRecipientsTx(ctx, tx, noticeID)
+		if err != nil {
+			return err
+		}
+
+		if _, err := publishNoticeToTx(ctx, noticeID, title, kept, added); err != nil {
+			return err
+		}
+		after, err := noticeRecipientsTx(ctx, tx, noticeID)
+		if err != nil {
+			return err
+		}
+		if rows := after[kept]; len(rows) != 1 || rows[0].Id != before[kept][0].Id || rows[0].DeletedAt != nil || !rows[0].IsRead || !rows[0].ReadAt.Equal(readAt) {
+			t.Errorf("a member who stays a recipient must keep the same read record (read at %s), got %+v", readAt, rows)
+		}
+		if rows := after[removed]; len(rows) != 1 || rows[0].DeletedAt == nil || rows[0].DeletedBy != f.Actor || !rows[0].IsRead {
+			t.Errorf("a removed recipient's read record must be soft-deleted by the operator %d, got %+v", f.Actor, rows)
+		}
+		if rows := after[added]; len(rows) != 1 || rows[0].DeletedAt != nil || rows[0].IsRead {
+			t.Errorf("a new recipient must get one unread record, got %+v", rows)
+		}
+
+		list, err := Member().NoticeList(ctx, &model.MemberNoticeListInput{Page: 1, PageSize: 10, Keyword: title, Status: -1})
+		if err != nil {
+			return err
+		}
+		if len(list.Items) != 1 || list.Items[0].Id != noticeID {
+			return fmt.Errorf("the notice must be listed once by its title, got %+v", list.Items)
+		}
+		if item := list.Items[0]; item.RecipientCount != 2 || item.ReadCount != 1 {
+			t.Errorf("the list must count only current recipients: recipients=%d read=%d, want 2 and 1", item.RecipientCount, item.ReadCount)
+		}
+		return nil
+	})
+}
+
+// 删除会员通知记下操作人：通知本身和它的收件记录都软删除，删除人是当前操作人，收件记录和通知属于同一删除批次
+// （回收站按批次一起恢复）。没记删除人的话，回收站看不出是谁删的。
+func TestMemberNoticeDeleteRecordsTheActorPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, noticeOperatorPermissions); err != nil {
+			return err
+		}
+		members, err := insertNoticeMembersTx(ctx, tx, f.Actor, 2)
+		if err != nil {
+			return err
+		}
+		noticeID, err := publishNoticeToTx(ctx, 0, fmt.Sprintf("删除通知_%d", f.User), members...)
+		if err != nil {
+			return err
+		}
+
+		if err := Member().NoticeDelete(ctx, []int64{noticeID}); err != nil {
+			return err
+		}
+		var notice entity.TenantMemberNotice
+		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMemberNotice{TenantId: consts.DefaultTenantId, Id: noticeID}).Scan(&notice); err != nil {
+			return err
+		}
+		if notice.DeletedAt == nil || notice.DeletedBy != f.Actor || notice.DeleteBatchId == 0 {
+			t.Errorf("the notice must be soft-deleted by the operator %d in a delete batch, got deleted_at=%v deleted_by=%d batch=%d",
+				f.Actor, notice.DeletedAt, notice.DeletedBy, notice.DeleteBatchId)
+		}
+		recipients, err := noticeRecipientsTx(ctx, tx, noticeID)
+		if err != nil {
+			return err
+		}
+		for _, member := range members {
+			if rows := recipients[member]; len(rows) != 1 || rows[0].DeletedAt == nil || rows[0].DeletedBy != f.Actor || rows[0].DeleteBatchId != notice.DeleteBatchId {
+				t.Errorf("member %d's recipient record must be deleted by the operator %d in batch %d, got %+v", member, f.Actor, notice.DeleteBatchId, rows)
+			}
+		}
+		return nil
+	})
 }

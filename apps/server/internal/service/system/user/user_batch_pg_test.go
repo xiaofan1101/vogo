@@ -2,22 +2,28 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
+	systemguard "vogo/internal/service/system/guard"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
-	"vogo/internal/test/sourcecheck"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -119,12 +125,118 @@ func TestBatchPasswordResetPostgres(t *testing.T) {
 	})
 }
 
-// 批量改部门与删除、停用、重置密码一样先锁平台超级管理员角色再改账号，锁顺序一致才不会互相死锁。
-func TestBatchDeptChangeLocksTheSuperAdminRoleFirst(t *testing.T) {
-	body := sourcecheck.MethodBody(t, sourcecheck.Read(t, "user.go"), "SetDept")
-	lock, change := strings.Index(body, "LockPlatformSuperAdminRole("), strings.Index(body, "setUserDeptTx(")
-	if lock < 0 || change < 0 || lock > change {
-		t.Fatal("SetDept must lock the platform super administrator role before touching accounts")
+const (
+	// lockQueueTimeout 是等另一方排到锁后面的最长时间。
+	lockQueueTimeout = 10 * time.Second
+	// lockQueuePollInterval 是查询锁等待情况的间隔。
+	lockQueuePollInterval = 20 * time.Millisecond
+	// seededPlatformAdminId 是初始化脚本建的平台超级管理员账号。
+	seededPlatformAdminId = 1
+	// seededTechnologyDeptId 是初始化脚本在平台建的「技术部」。
+	seededTechnologyDeptId = 2
+)
+
+// waitUntilQueuedBehind 等到有会话排在 holder 会话持有的锁后面（返回 true），或者 done 先结束（返回 false）。
+// 轮询走事务外的连接：在持锁的事务里查 pg_stat_activity 只会反复读到事务开始时的快照。
+func waitUntilQueuedBehind(ctx context.Context, holder int, done <-chan struct{}) (bool, error) {
+	deadline := time.Now().Add(lockQueueTimeout)
+	for time.Now().Before(deadline) {
+		select {
+		case <-done:
+			return false, nil
+		default:
+		}
+		waiters, err := g.DB().GetValue(ctx, "SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))", holder)
+		if err != nil {
+			return false, err
+		}
+		if waiters.Int() > 0 {
+			return true, nil
+		}
+		time.Sleep(lockQueuePollInterval)
+	}
+	return false, errors.New("the contender neither queued behind the held lock nor finished")
+}
+
+// holdSuperAdminRoleThenLockAccount 按删除、停用、重置密码的顺序加锁：在一个平台事务里先锁平台超级管理员角色，
+// 等 contender 排到这把锁后面（或者它没等就做完了），再立即（NOWAIT）锁账号行，然后提交。contender 若先锁了账号
+// 再去等角色锁，NOWAIT 会报错，现实中就是两个事务各拿一把锁互相等待的死锁。
+// 返回 contender 是否排队等过角色锁、contender 的结果和持锁事务的错误。
+func holdSuperAdminRoleThenLockAccount(ctx context.Context, userId int64, contender func() error) (queued bool, contenderErr, err error) {
+	done := make(chan struct{})
+	started := false
+	err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(txCtx context.Context, tx gdb.TX) error {
+		if _, err := systemguard.LockPlatformSuperAdminRoleTx(txCtx, tx, consts.DefaultTenantId); err != nil {
+			return err
+		}
+		holder, err := tx.GetValue("SELECT pg_backend_pid()")
+		if err != nil {
+			return err
+		}
+		started = true
+		go func() {
+			defer close(done)
+			contenderErr = contender()
+		}()
+		if queued, err = waitUntilQueuedBehind(ctx, holder.Int(), done); err != nil {
+			return err
+		}
+		_, err = tx.GetValue("SELECT id FROM admin_user WHERE id = $1 FOR UPDATE NOWAIT", userId)
+		return err
+	})
+	if started {
+		<-done
+	}
+	return queued, contenderErr, err
+}
+
+// committedPlatformAccount 在平台租户建一个已提交的账号，测试结束删除。
+func committedPlatformAccount(t *testing.T) int64 {
+	t.Helper()
+	id := snowflake.GenID()
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM shared.auth_session_version WHERE tenant_id = $1 AND principal_id = $2",
+			"DELETE FROM shared.admin_user WHERE tenant_id = $1 AND id = $2",
+		} {
+			if _, err := g.DB().Exec(context.Background(), query, consts.DefaultTenantId, id); err != nil {
+				t.Errorf("cleanup platform account: %v", err)
+			}
+		}
+	})
+	err := tenancy.Service().WithTenantContext(context.Background(), consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: fmt.Sprintf("lock_order_%d", id),
+			Password: "unusable-test-hash", RealName: "锁顺序回归", Status: consts.StatusEnabled}).Insert()
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// 批量改部门与删除、停用、重置密码一样，先锁平台超级管理员角色再锁账号。删除等操作拿着角色锁正要锁账号时，
+// 批量改部门必须排在角色锁后面、还没碰账号；若先锁了账号再等角色锁，两个事务各拿一把锁互相等待，就会死锁。
+func TestBatchDeptChangeQueuesBehindTheSuperAdminRoleBeforeLockingAccountsPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: seededPlatformAdminId})
+	account := committedPlatformAccount(t)
+
+	queued, setDeptErr, err := holdSuperAdminRoleThenLockAccount(ctx, account, func() error {
+		return User().SetDept(ctx, []int64{account}, seededTechnologyDeptId)
+	})
+	if err != nil {
+		t.Errorf("the account must still be free while the batch dept change waits for the super admin role, got %v", err)
+	}
+	if !queued {
+		t.Errorf("the batch dept change must queue behind the super admin role lock")
+	}
+	if setDeptErr != nil {
+		t.Errorf("the batch dept change must go on once the role lock is released, got %v", setDeptErr)
+	}
+	dept, err := g.DB().GetValue(context.Background(), "SELECT dept_id FROM shared.admin_user WHERE id = $1", account)
+	if err != nil || dept.Int64() != seededTechnologyDeptId {
+		t.Errorf("the account must end up in the new department, got %v err=%v", dept, err)
 	}
 }
 

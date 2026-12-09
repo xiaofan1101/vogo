@@ -1,0 +1,196 @@
+package maintenance
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/library/tenancy"
+	"vogo/internal/test/pgtest"
+	"vogo/utility/snowflake"
+)
+
+// exportTaskTenant 建一个已提交的测试租户，测试结束删掉它的导出任务。领取过期导出是按租户整批领取的，独立租户里只有本测试的任务。
+func exportTaskTenant(t *testing.T) string {
+	t.Helper()
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_export_task WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup export tasks: %v", err)
+		}
+	})
+	return tenantID
+}
+
+// insertExportTask 提交一条导出任务；expiresIn 是相对现在的到期时间。
+func insertExportTask(t *testing.T, tenantID, status string, attachmentID int64, expiresIn time.Duration) int64 {
+	t.Helper()
+	id := snowflake.GenID()
+	if _, err := g.DB().Exec(context.Background(), `INSERT INTO shared.sys_export_task (id,tenant_id,export_type,status,attachment_id,expires_at,created_by)
+		VALUES($1,$2,'user',$3,$4,$5,1)`, id, tenantID, status, attachmentID, time.Now().Add(expiresIn)); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// claimExpiredExports 在租户事务里领取一批过期导出并提交，返回任务编号到文件编号的对应。
+func claimExpiredExports(ctx context.Context, tenantID string, limit int) (map[int64]int64, error) {
+	claimed := map[int64]int64{}
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		artifacts, err := ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, limit)
+		for _, artifact := range artifacts {
+			claimed[artifact.Id] = artifact.AttachmentId
+		}
+		return err
+	})
+	return claimed, err
+}
+
+// exportTaskState 读出导出任务的状态和文件编号。
+func exportTaskState(t *testing.T, id int64) (string, int64) {
+	t.Helper()
+	row, err := g.DB().GetOne(context.Background(), "SELECT status,attachment_id FROM shared.sys_export_task WHERE id=$1", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row["status"].String(), row["attachment_id"].Int64()
+}
+
+// 领取过期导出：到期的成功导出和「已过期但文件还没删掉」（上次删除失败）的导出都要领取并带回文件编号，交给存储删除；
+// 领取时只改状态，不清 attachment_id（文件删除进了队列才清）。已清掉文件的和没到期的不领。
+// 防的是上次删除文件失败的导出再也没人重试，文件永远留在存储里。
+func TestExpiredExportClaimRetriesFilesNotYetDeletedPostgres(t *testing.T) {
+	tenantID := exportTaskTenant(t)
+	due := insertExportTask(t, tenantID, "succeeded", 101, -time.Hour)
+	retry := insertExportTask(t, tenantID, "expired", 102, -48*time.Hour)
+	cleaned := insertExportTask(t, tenantID, "expired", 0, -48*time.Hour)
+	notDue := insertExportTask(t, tenantID, "succeeded", 103, time.Hour)
+
+	claimed, err := claimExpiredExports(context.Background(), tenantID, DatabaseMaintenanceBatchSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[int64]int64{due: 101, retry: 102}; !maps.Equal(claimed, want) {
+		t.Errorf("claimed %v, want the due export and the expired one whose file is not deleted yet %v", claimed, want)
+	}
+	for id, wantFile := range map[int64]int64{due: 101, retry: 102, cleaned: 0} {
+		if status, file := exportTaskState(t, id); status != "expired" || file != wantFile {
+			t.Errorf("export %d: status=%s attachment=%d, want expired with attachment %d kept until the file is deleted", id, status, file, wantFile)
+		}
+	}
+	if status, file := exportTaskState(t, notDue); status != "succeeded" || file != 103 {
+		t.Errorf("an export that has not expired must stay downloadable, got status=%s attachment=%d", status, file)
+	}
+}
+
+// 一次领取最多 limit 条，剩下的留给下一批：防止一次清理把整个租户的过期导出都锁住、处理时间失控。
+func TestExpiredExportClaimTakesAtMostOneBatchPostgres(t *testing.T) {
+	tenantID := exportTaskTenant(t)
+	tasks := []int64{
+		insertExportTask(t, tenantID, "succeeded", 201, -3*time.Hour),
+		insertExportTask(t, tenantID, "succeeded", 202, -2*time.Hour),
+		insertExportTask(t, tenantID, "succeeded", 203, -time.Hour),
+	}
+
+	claimed, err := claimExpiredExports(context.Background(), tenantID, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claimed) != 2 {
+		t.Errorf("one claim must take at most 2 exports, got %v", claimed)
+	}
+	if status, _ := exportTaskState(t, tasks[2]); status != "succeeded" {
+		t.Errorf("the export beyond the batch must wait for the next claim, got status %s", status)
+	}
+}
+
+// 两个清理同时领取：先领的一方还没提交时，后来的一方不等它，也不重复领它锁住的导出，只领其余的。
+// 防的是两边同时删同一个文件、互相等锁。
+func TestConcurrentExpiredExportClaimsSkipEachOthersTasksPostgres(t *testing.T) {
+	tenantID := exportTaskTenant(t)
+	first := insertExportTask(t, tenantID, "succeeded", 301, -2*time.Hour)
+	second := insertExportTask(t, tenantID, "succeeded", 302, -time.Hour)
+
+	var contended map[int64]int64
+	contenderErr, err := pgtest.ContendWithHeldLocks(context.Background(), func(ctx context.Context, tx gdb.TX) error {
+		if err := tenancy.SetTenantScopeTx(ctx, tx, tenantID); err != nil {
+			return err
+		}
+		held, err := ClaimExpiredExportArtifactsTx(ctx, tx, tenantID, 1)
+		if err != nil {
+			return err
+		}
+		if len(held) != 1 || held[0].Id != first {
+			return fmt.Errorf("the first cleaner must claim the earliest expired export %d, got %v", first, held)
+		}
+		return nil
+	}, func() error {
+		var err error
+		contended, err = claimExpiredExports(context.Background(), tenantID, DatabaseMaintenanceBatchSize)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contenderErr != nil {
+		t.Fatal(contenderErr)
+	}
+	if _, ok := contended[second]; len(contended) != 1 || !ok {
+		t.Errorf("the second cleaner must skip the export held by the first one and claim only %d, got %v", second, contended)
+	}
+}
+
+// 删除后的租户进入清除阶段（purging）时，清除任务删掉它在 public 下各表（订单、续费记录、开放接口定位等）的数据并标记 purged。
+// 清单里的每张表都要在初始化脚本建出来的库里存在：清单里有一张不存在的表，清除就会报错，租户永远停在 purging。
+func TestTenantPurgeClearsThePublicTablesOfAPurgingTenantPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1",
+			"DELETE FROM public.open_api_access_locator WHERE tenant_id=$1",
+		} {
+			if _, err := g.DB().Exec(context.Background(), query, tenantID); err != nil {
+				t.Errorf("cleanup purge fixture: %v", err)
+			}
+		}
+	})
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE public.tenant SET deleted_at=NOW(),archive_status='purging',archived_at=NOW(),purge_after=NOW()-INTERVAL '1 minute' WHERE id=$1`, []any{tenantID}},
+		{`INSERT INTO public.tenant_renewal_record (id,tenant_id,months,new_expire_at) VALUES($1,$2,1,NOW())`, []any{fmt.Sprint(snowflake.GenID()), tenantID}},
+		{`INSERT INTO public.open_api_access_locator (key_id,kind,tenant_id,record_id) VALUES($1,'token',$2,$3)`, []any{fmt.Sprint(snowflake.GenID()), tenantID, snowflake.GenID()}},
+	} {
+		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	completed, err := PurgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID})
+	if err != nil || !completed {
+		t.Fatalf("purging the tenant must finish, completed=%v err=%v", completed, err)
+	}
+	for _, table := range []string{"tenant_renewal_record", "open_api_access_locator"} {
+		left, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM public."+table+" WHERE tenant_id=$1", tenantID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if left.Int() != 0 {
+			t.Errorf("public.%s must be cleared for the purged tenant, %d rows left", table, left.Int())
+		}
+	}
+	status, err := g.DB().GetValue(ctx, "SELECT archive_status FROM public.tenant WHERE id=$1", tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.String() != "purged" {
+		t.Errorf("the tenant must be marked purged, got %s", status.String())
+	}
+}

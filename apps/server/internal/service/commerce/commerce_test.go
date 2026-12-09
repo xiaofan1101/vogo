@@ -5,15 +5,12 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/gogf/gf/v2/test/gtest"
-
-	"vogo/internal/test/sourcecheck"
 )
 
 func TestCommerceOrderNoIsDeterministicAndTenantAware(t *testing.T) {
@@ -256,16 +253,5 @@ func TestRefundProviderCallRunsOutsideDatabaseTransaction(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("RefundCreate no longer calls refundPaymentProvider")
-	}
-}
-
-func TestRefundPreparationRequiresSuccessfulPaymentRecord(t *testing.T) {
-	source, err := os.ReadFile("commerce.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := sourcecheck.FunctionBody(t, string(source), "prepareCommerceRefund")
-	if !strings.Contains(body, `if strings.TrimSpace(payment.Provider) == ""`) {
-		t.Fatal("refund preparation must reject paid orders without a successful payment record")
 	}
 }

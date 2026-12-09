@@ -2,8 +2,6 @@ package member
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -12,38 +10,6 @@ import (
 	membersessions "vogo/internal/service/member/sessioncache"
 	systemsession "vogo/internal/service/system/session"
 )
-
-func TestMemberAvatarUploadSignsForTheResolvedTenant(t *testing.T) {
-	source, err := os.ReadFile("member.go")
-	if err != nil {
-		t.Fatalf("read member.go: %v", err)
-	}
-	content := string(source)
-	if !strings.Contains(content, "Attachment().SignUrlForTenant(ctx, bizctx.TenantIDOrDefault(ctx), attachmentId)") {
-		t.Fatal("member avatar upload must sign outside request transactions using the resolved tenant")
-	}
-}
-
-// 后台一侧的检查见 service/system/auth/auth_session_contract_test.go。
-func TestMemberAuthenticationBindsTokensToDatabaseSessionVersion(t *testing.T) {
-	memberSource, err := os.ReadFile("member.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// 会员各种登录方式确认身份后都经 member_session.go 的 issueMemberSession 签发令牌。
-	sessionSource, err := os.ReadFile("member_session.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	memberSource = append(memberSource, sessionSource...)
-	for _, fragment := range []string{
-		"EnsureMemberSessionVersionTx", "SessionVersionsMatch",
-	} {
-		if !strings.Contains(string(memberSource), fragment) {
-			t.Fatalf("member authentication missing session version binding %q", fragment)
-		}
-	}
-}
 
 func TestPortalMemberSessionKeySeparatesTenantMemberAndSession(t *testing.T) {
 	first := membersessions.Key("tenant-a", 11, "session-1")

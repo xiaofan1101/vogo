@@ -66,6 +66,57 @@ func TestAgentPackageReadinessReportsConfigurationCAAndTemplateState(t *testing.
 	}
 }
 
+const (
+	// streamedTemplateBytes 是摘要测试用的模板大小（稀疏文件，不占磁盘）。
+	streamedTemplateBytes = 64 << 20
+	// streamedTemplateAllocationLimit 是算一次摘要允许分配的内存：按流读取只用几十 KiB 的缓冲，整个读进内存至少是模板大小。
+	streamedTemplateAllocationLimit = streamedTemplateBytes / 4
+)
+
+// 就绪检查要列出每个目标模板的 SHA-256。模板最大 512 MiB、最多 6 个，摘要要按流读取计算，不能把模板整个读进内存：
+// 检查一个 64 MiB 的模板，分配的内存远小于模板大小，摘要和整个文件的 SHA-256 一致。
+func TestAgentPackageReadinessHashesTemplatesWithoutLoadingThemIntoMemory(t *testing.T) {
+	directory := t.TempDir()
+	t.Setenv("VOGO_AGENT_TEMPLATE_DIR", directory)
+	name, err := agentTemplateFileName(agentmodel.AgentTypeTask, "linux", "amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, name), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(filepath.Join(directory, name), streamedTemplateBytes); err != nil {
+		t.Fatal(err)
+	}
+	want := zeroFileSHA256(streamedTemplateBytes)
+
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	readiness := buildAgentPackageReadiness(context.Background(), agentPackageReadinessState{ConfigurationExists: true, ConfigurationEnabled: true,
+		EnvironmentEnabled: true, AuthorityConfigured: true, AuthorityAvailable: true, PrivateKeyAvailable: true}, "release-1")
+	runtime.ReadMemStats(&after)
+
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > streamedTemplateAllocationLimit {
+		t.Errorf("hashing a %d-byte template allocated %d bytes; the template must be streamed, not loaded into memory", streamedTemplateBytes, allocated)
+	}
+	for _, target := range readiness.Targets {
+		if target.FileName == name && target.TemplateSHA256 != want {
+			t.Errorf("template digest = %q, want the SHA-256 of the whole file %q", target.TemplateSHA256, want)
+		}
+	}
+}
+
+// zeroFileSHA256 分块计算 size 个零字节的 SHA-256，不一次分配整个文件大小的内存。
+func zeroFileSHA256(size int) string {
+	digest := sha256.New()
+	chunk := make([]byte, 1<<20)
+	for written := 0; written < size; written += len(chunk) {
+		digest.Write(chunk[:min(len(chunk), size-written)])
+	}
+	return fmt.Sprintf("%x", digest.Sum(nil))
+}
+
 func TestAgentPackageDownloadRejectsUnavailableTargetWithActionableError(t *testing.T) {
 	t.Setenv("VOGO_AGENT_TEMPLATE_DIR", t.TempDir())
 	_, err := requireAgentPackageTemplate(context.Background(), "linux", "amd64")

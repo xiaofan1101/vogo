@@ -1,0 +1,168 @@
+package devtool
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/consts"
+	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
+	"vogo/internal/model"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/test/pgtest"
+	"vogo/utility/snowflake"
+)
+
+const (
+	// fakeGfWaitTimeout 是等生成走到 gf gen dao 的最长时间。
+	fakeGfWaitTimeout = 10 * time.Second
+	// probeGenOptions 是能通过校验的生成选项，autoOps 里开着 runDao，生成前要执行 gf gen dao。
+	probeGenOptions = `{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":["runDao"],` +
+		`"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}`
+)
+
+// fakeGfScript 是代替 gf 命令的脚本：启动后创建 $VOGO_FAKE_GF_STARTED，等 $VOGO_FAKE_GF_RELEASE 出现（最多约 20 秒）再退出。
+const fakeGfScript = `#!/bin/sh
+touch "$VOGO_FAKE_GF_STARTED"
+i=0
+while [ ! -f "$VOGO_FAKE_GF_RELEASE" ] && [ $i -lt 400 ]; do
+	sleep 0.05
+	i=$((i+1))
+done
+`
+
+// genProbe 是一份已提交的生成配置：指向一张临时建的表，这张表没有 DAO 文件，所以执行生成会在 gf gen dao 之后、
+// 写任何文件之前以「缺少 DAO」结束，不会往仓库里写生成的代码。
+type genProbe struct {
+	tenant string
+	ctx    context.Context
+	id     int64
+	table  string
+}
+
+func newGenProbe(t *testing.T) genProbe {
+	t.Helper()
+	probe := genProbe{tenant: pgtest.NewTenant(t), table: fmt.Sprintf("genprobe_%d", snowflake.GenID())}
+	probe.ctx = bizctx.WithValues(context.Background(), bizctx.Values{TenantID: probe.tenant, UserID: snowflake.GenID()})
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM shared.admin_menu WHERE tenant_id='" + probe.tenant + "'",
+			"DELETE FROM shared.gen_codes WHERE tenant_id='" + probe.tenant + "'",
+			"DROP TABLE IF EXISTS shared." + probe.table,
+		} {
+			if _, err := g.DB().Exec(context.Background(), query); err != nil {
+				t.Errorf("cleanup generator probe: %v", err)
+			}
+		}
+	})
+	if _, err := g.DB().Exec(context.Background(), "CREATE TABLE shared."+probe.table+
+		" (id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL DEFAULT 'default', name varchar(64) NOT NULL DEFAULT '')"); err != nil {
+		t.Fatal(err)
+	}
+	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
+		output, err := Gen().Edit(ctx, model.GenCodesEditInput{GenType: consts.GenTypeCrud, TableName: probe.table, TableComment: "生成探针",
+			ModuleName: "genprobe", BusinessName: "genprobe", SchemaName: "shared", Options: probeGenOptions})
+		if err == nil {
+			probe.id = output.Id
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return probe
+}
+
+// useFakeGf 让 gf 命令换成 fakeGfScript，返回它启动时创建的文件和放行它退出要创建的文件。
+func useFakeGf(t *testing.T) (started, release string) {
+	t.Helper()
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "gf"), []byte(fakeGfScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	started, release = filepath.Join(directory, "started"), filepath.Join(directory, "release")
+	t.Setenv("PATH", directory+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("VOGO_FAKE_GF_STARTED", started)
+	t.Setenv("VOGO_FAKE_GF_RELEASE", release)
+	return started, release
+}
+
+// waitForFakeGf 等假 gf 启动（started 文件出现）；生成先结束或等待超时都返回错误。
+func waitForFakeGf(started string, done <-chan error) error {
+	for deadline := time.Now().Add(fakeGfWaitTimeout); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(started); err == nil {
+			return nil
+		}
+		select {
+		case err := <-done:
+			return fmt.Errorf("generation finished first: %w", err)
+		default:
+		}
+	}
+	return errors.New("timed out")
+}
+
+// 执行生成时 gf gen dao 子进程在数据库事务之外运行：读生成配置的租户事务已经提交，子进程还没结束时本库没有停在事务中的会话。
+// 防的是把外部进程（以及随后的写文件）放进数据库事务，生成慢的时候一直占着数据库连接和事务。
+func TestGeneratorRunsGfGenDaoOutsideDatabaseTransactionsPostgres(t *testing.T) {
+	probe := newGenProbe(t)
+	started, release := useFakeGf(t)
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := Gen().Execute(probe.ctx, probe.id)
+		done <- err
+	}()
+	if err := waitForFakeGf(started, done); err != nil {
+		t.Fatalf("the generator never ran gf gen dao: %v", err)
+	}
+	sessions, err := g.DB().GetAll(context.Background(), `SELECT pid, left(query, 160) AS query FROM pg_stat_activity
+		WHERE datname = current_database() AND pid <> pg_backend_pid() AND state LIKE 'idle in transaction%'`)
+	if writeErr := os.WriteFile(release, nil, 0o600); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 0 {
+		t.Errorf("no session may wait inside a transaction while gf gen dao runs, got %v", sessions.List())
+	}
+	if message, ok := inputerror.Message(<-done); !ok || message.Key != "devtool.dao_missing" {
+		t.Errorf("the probe table has no DAO, so generation must stop before writing files; got %+v", message)
+	}
+}
+
+// 生成文件写到磁盘之后，登记菜单和改生成状态在一个独立的短事务里提交：即使调用方带着事务、随后回滚，菜单和「已生成」状态也都在。
+// 防的是收尾跟着调用方的事务回滚，留下已经生成的文件却没有菜单、状态还是未生成。
+func TestGenerationFinalizationCommitsIndependentlyOfTheCallerPostgres(t *testing.T) {
+	probe := newGenProbe(t)
+	data := generator.TplData{EntityName: "GenProbe", ModulePath: "genprobe", ShortTable: probe.table, Options: map[string]interface{}{}}
+	rollback := errors.New("roll back the caller's transaction")
+
+	err := g.DB().Transaction(probe.ctx, func(ctx context.Context, _ gdb.TX) error {
+		if err := Gen().finalizeGenerationInNewTenantTransaction(ctx, probe.id, 0, data); err != nil {
+			return err
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatalf("finalize generation: %v", err)
+	}
+	row, err := g.DB().GetOne(context.Background(), `SELECT c.gen_status, c.menu_id, count(m.id) AS menus FROM shared.gen_codes c
+		LEFT JOIN shared.admin_menu m ON m.tenant_id = c.tenant_id AND m.id = c.menu_id WHERE c.id = $1 GROUP BY c.gen_status, c.menu_id`, probe.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row["gen_status"].Int() != 1 || row["menu_id"].Int64() == 0 || row["menus"].Int() != 1 {
+		t.Errorf("the generated menu and status must stay committed after the caller rolls back, got %v", row.Map())
+	}
+}

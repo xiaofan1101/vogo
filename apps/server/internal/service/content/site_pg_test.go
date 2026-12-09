@@ -5,11 +5,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
+	systemaccess "vogo/internal/service/system/access"
+	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -277,5 +280,58 @@ func TestPortalHomeReturnsSavedSeoAndVisibleBlocksInOrderPostgres(t *testing.T) 
 	features, _ := home.Blocks[1].Extra["items"].([]interface{})
 	if home.Blocks[0].Title != "首页主视觉" || len(features) != 1 || home.Blocks[2].Content != "简介" {
 		t.Fatalf("portal home blocks = %+v, want the saved section contents", home.Blocks)
+	}
+}
+
+// 官网是租户单例，只按 cms:site 权限控制，不按创建人数据范围过滤：只能看本人数据的操作人也能读到、改掉别人保存的
+// 首页板块、SEO 和模板。防的是给官网设置套上创建人数据范围后，换了维护人的租户看不到也改不了官网。
+func TestSiteSettingsIgnoreCreatorDataScopePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		creatorCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.User})
+		saveSite(t, creatorCtx, "创建人保存", "midnight")
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeSelf, nil); err != nil {
+			return err
+		}
+
+		assertSite(t, ctx, "创建人保存", "midnight")
+		saveSite(t, ctx, "本人修改", "gradient")
+		assertSite(t, creatorCtx, "本人修改", "gradient")
+		return nil
+	})
+}
+
+// saveSite 以 ctx 的操作人保存首页主视觉板块标题、SEO 标题和模板。
+func saveSite(t *testing.T, ctx context.Context, title, template string) {
+	t.Helper()
+	hero := validSiteSection("hero")
+	hero.Title = title
+	if err := Cms().SiteSectionSave(ctx, hero); err != nil {
+		t.Errorf("save the hero section as user %d: %v", bizctx.UserID(ctx), err)
+	}
+	if err := Cms().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: title}); err != nil {
+		t.Errorf("save the SEO as user %d: %v", bizctx.UserID(ctx), err)
+	}
+	if err := Cms().SiteAppearanceSave(ctx, &model.CmsSiteAppearanceInput{Template: template}); err != nil {
+		t.Errorf("save the template as user %d: %v", bizctx.UserID(ctx), err)
+	}
+}
+
+// assertSite 以 ctx 的操作人读官网设置，断言首页主视觉板块标题、SEO 标题和模板。
+func assertSite(t *testing.T, ctx context.Context, title, template string) {
+	t.Helper()
+	output, err := Cms().SiteGet(ctx)
+	if err != nil {
+		t.Errorf("read the site as user %d: %v", bizctx.UserID(ctx), err)
+		return
+	}
+	// 不用 siteSection：它找不到板块时 t.Fatalf，在夹具事务的回调里会把事务提交。
+	hero := ""
+	for _, section := range output.Sections {
+		if section.Code == "hero" {
+			hero = section.Title
+		}
+	}
+	if hero != title || output.Seo.SeoTitle != title || output.Template != template {
+		t.Errorf("user %d reads hero=%q seo=%q template=%q, want %q, %q, %q", bizctx.UserID(ctx), hero, output.Seo.SeoTitle, output.Template, title, title, template)
 	}
 }

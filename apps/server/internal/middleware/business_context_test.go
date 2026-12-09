@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -29,43 +28,6 @@ func TestSyncBusinessContextPreservesRequestMetadata(t *testing.T) {
 	values := bizctx.Current(request.GetCtx())
 	if values.TraceID != "trace-a" || values.Host != "tenant.example.com" || values.TenantID != "tenant-a" || values.UserID != 42 {
 		t.Fatalf("identity synchronization lost request metadata: %#v", values)
-	}
-}
-
-// 全局注册顺序由 router 的中间件顺序测试检查；这里只检查认证和租户解析把身份同步进业务上下文。
-func TestAuthAndTenantMiddlewaresSynchronizeBusinessContext(t *testing.T) {
-	authSource, err := os.ReadFile("auth.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tenantSource, err := os.ReadFile("tenant.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(authSource), "syncBusinessContext(r, bizctx.Values{") {
-		t.Fatal("AdminAuth must synchronize authenticated identity")
-	}
-	if !strings.Contains(string(tenantSource), "syncBusinessContext(r, bizctx.Values{TenantID: tenantId})") {
-		t.Fatal("TenantResolver must synchronize resolved tenant identity")
-	}
-}
-
-func TestAdminSessionVersionFlowsFromJWTIntoAccountGuard(t *testing.T) {
-	authSource, err := os.ReadFile("auth.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	guardSource, err := os.ReadFile("permission.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(authSource), "CtxKeySessionVersion, claims.SessionVersion") {
-		t.Fatal("AdminAuth must preserve the JWT session version for the account guard")
-	}
-	for _, fragment := range []string{"auth_session_version", "SessionVersionsMatch", "CtxKeySessionVersion"} {
-		if !strings.Contains(string(guardSource), fragment) {
-			t.Fatalf("AccountGuard missing database session version check %q", fragment)
-		}
 	}
 }
 

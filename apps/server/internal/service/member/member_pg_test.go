@@ -4,18 +4,24 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
+	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	membersessions "vogo/internal/service/member/sessioncache"
 	recycleservice "vogo/internal/service/system/recycle"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -233,5 +239,98 @@ func TestLevelDeleteIsAllOrNothingPostgres(t *testing.T) {
 	}
 	if activeLevelCount(t, free) != 1 {
 		t.Fatal("the empty level deleted earlier in the rejected batch must be restored")
+	}
+}
+
+// 后台新建会员时记下注册时间和请求 IP，会员列表原样返回这两项：核对异常注册、批量注册时要看。
+func TestMemberListReturnsRegistrationTimeAndIPPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		const clientIP = "203.0.113.58"
+		ctx = bizctx.WithValues(ctx, bizctx.Values{ClientIP: clientIP})
+		username := fmt.Sprintf("register_info_%d", f.User)
+		before := time.Now().Add(-time.Minute)
+		if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: "Member-Pass-9274!", Status: consts.StatusEnabled}); err != nil {
+			return err
+		}
+
+		list, err := Member().List(ctx, &model.MemberListInput{Page: 1, PageSize: 10, Keyword: username, Status: -1})
+		if err != nil {
+			return err
+		}
+		if len(list.Items) != 1 {
+			return fmt.Errorf("the new member must be listed once, got %d", len(list.Items))
+		}
+		item := list.Items[0]
+		if item.RegisterIp != clientIP {
+			t.Errorf("the list must return the registration IP %s, got %q", clientIP, item.RegisterIp)
+		}
+		registeredAt, err := gtime.StrToTime(item.RegisterAt)
+		if err != nil || registeredAt.Time.Before(before) || registeredAt.Time.After(time.Now().Add(time.Minute)) {
+			t.Errorf("the list must return the registration time of the new member, got %q (%v)", item.RegisterAt, err)
+		}
+		return nil
+	})
+}
+
+// 会员登录签发的令牌带数据库里当时的会话版本，之后每次请求都按数据库复核：版本被递增后（改密、注销、强制下线），
+// 旧令牌即使 Redis 会话还在也按会话失效拒绝；重新登录拿到新的权威版本。
+func TestMemberPortalLoginBindsTheTokenToTheDatabaseSessionVersionPostgres(t *testing.T) {
+	f := newCommittedMemberTenant(t)
+	t.Cleanup(func() {
+		for _, table := range []string{"tenant_member_login_log", "auth_session_version"} {
+			if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared."+table+" WHERE tenant_id=$1", f.tenant); err != nil {
+				t.Errorf("cleanup %s: %v", table, err)
+			}
+		}
+	})
+	ctx := bizctx.WithValues(f.ctx, bizctx.Values{ClientIP: fmt.Sprintf("198.18.%d.%d", snowflake.GenID()%250, snowflake.GenID()/7%250)})
+	username, password := fmt.Sprintf("session_bind_%d", snowflake.GenID()), "Session-Bind-9274!"
+	if err := Member().Edit(ctx, &model.MemberEditInput{Username: username, Password: password, Status: consts.StatusEnabled}); err != nil {
+		t.Fatal(err)
+	}
+	memberID := committedInt(t, "SELECT id FROM shared.tenant_member WHERE tenant_id=$1 AND username=$2", f.tenant, username)
+	revoke := func() {
+		f.commit(t, func(ctx context.Context, tx gdb.TX) error {
+			return systemsession.BumpMemberSessionVersionTx(ctx, tx, f.tenant, memberID)
+		})
+	}
+	login := func() model.MemberPortalAuthenticatedInput {
+		out, err := Member().PortalLogin(ctx, &model.MemberPortalLoginInput{TenantId: f.tenant, Username: username, Password: password})
+		if err != nil {
+			t.Fatal(err)
+		}
+		claims, err := token.ParseMemberAccessToken(ctx, out.AccessToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = g.Redis().Del(context.Background(), membersessions.Key(claims.TenantId, claims.MemberId, claims.SessionId))
+		})
+		return model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
+			SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
+	}
+	profile := func(auth model.MemberPortalAuthenticatedInput) error {
+		_, err := Member().PortalProfile(ctx, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId,
+			Username: auth.Username, SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
+		return err
+	}
+
+	first := login() // 第一次登录建立权威版本 1
+	if first.SessionVersion != 1 {
+		t.Errorf("the first login must carry the new database session version 1, got %d", first.SessionVersion)
+	}
+	if err := profile(first); err != nil {
+		t.Errorf("a token carrying the current session version must be accepted: %v", err)
+	}
+	revoke()
+	if err := profile(first); gerror.Code(err).Code() != consts.CodeNotLoggedIn {
+		t.Errorf("a token issued before the revocation must be rejected as logged out, got %v", err)
+	}
+	second := login()
+	if second.SessionVersion != 2 {
+		t.Errorf("logging in again must carry the new session version 2, got %d", second.SessionVersion)
+	}
+	if err := profile(second); err != nil {
+		t.Errorf("the token from the new login must be accepted: %v", err)
 	}
 }

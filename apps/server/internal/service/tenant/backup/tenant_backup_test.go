@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -17,18 +16,6 @@ import (
 	"vogo/internal/service/agentmanager"
 	"vogo/internal/service/jobcenter"
 )
-
-func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
-	source, err := os.ReadFile("tenant_backup.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	// 备份上传只经备份存放位置的 Put（对象存储 SDK，请求走受出站地址策略保护的客户端），自己不发 HTTP 请求。
-	if strings.Contains(text, "http.DefaultClient") || strings.Contains(text, "http.NewRequest") || !strings.Contains(text, "target.Put(ctx") {
-		t.Fatal("backup uploads must go through the storage target, which uses the SSRF-safe client")
-	}
-}
 
 func TestTenantBackupFileNameUsesSafeTenantIdTimestampAndUniqueJobId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {

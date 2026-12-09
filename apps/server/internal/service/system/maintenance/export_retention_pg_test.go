@@ -3,7 +3,6 @@ package maintenance
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -11,7 +10,6 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/test/bizfixture"
-	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 
@@ -54,22 +52,6 @@ func TestFinishedExportTaskRecordsAreCleanedAfterRetentionPostgres(t *testing.T)
 		}
 		return nil
 	})
-}
-
-func TestOperationsRetentionCleansExportTaskRecords(t *testing.T) {
-	source := sourcecheck.Read(t, "../exporttask/export_task.go")
-	if body := sourcecheck.FunctionBody(t, source, "CleanupOperationsRetentionCron"); !containsAll(body, `"sys_export_task"`, `"updated_at"`) {
-		t.Fatal("the operations retention job must clean finished export task records")
-	}
-}
-
-func containsAll(text string, parts ...string) bool {
-	for _, part := range parts {
-		if !strings.Contains(text, part) {
-			return false
-		}
-	}
-	return true
 }
 
 // 附件仍在（含回收站）时，已完成的队列记录就是文件的存储定位，不能按保留天数清理。

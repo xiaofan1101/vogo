@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -13,7 +12,6 @@ import (
 
 	"vogo/internal/library/tenancy"
 	"vogo/internal/test/pgtest"
-	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 
@@ -54,13 +52,5 @@ func TestDocumentCategoryValidationBlocksConcurrentDeletePostgres(t *testing.T) 
 	})
 	if !errors.Is(err, blocked) {
 		t.Fatal(err)
-	}
-}
-
-func TestDocumentCategoryDeleteLocksBeforeCountingChildren(t *testing.T) {
-	body := sourcecheck.MethodBody(t, sourcecheck.Read(t, "cms_document.go"), "DocumentCategoryDelete")
-	lock, count := strings.Index(body, "lockDocumentCategoryTx(ctx, tx, tenantID, id, true)"), strings.Index(body, "Count()")
-	if lock < 0 || count < 0 || lock > count {
-		t.Fatal("DocumentCategoryDelete must take the exclusive category lock before counting children")
 	}
 }

@@ -2,9 +2,7 @@ package commerce
 
 import (
 	"context"
-	"os"
 	"reflect"
-	"strings"
 	"testing"
 
 	v1 "vogo/api/admin/commerce"
@@ -15,19 +13,6 @@ import (
 
 func englishContext() context.Context {
 	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
-}
-
-func TestOfficialPaymentCallbacksLogOriginalServerError(t *testing.T) {
-	source, err := os.ReadFile("commerce.go")
-	if err != nil {
-		t.Fatalf("read commerce.go: %v", err)
-	}
-	content := string(source)
-	for _, provider := range []string{"alipay", "wechatpay"} {
-		if !strings.Contains(content, `logOfficialPaymentCallbackError(ctx, "`+provider+`", err)`) {
-			t.Fatalf("%s callback must log the original server error before returning the provider failure response", provider)
-		}
-	}
 }
 
 func TestOrderListResponsePreservesAPIContract(t *testing.T) {

@@ -159,6 +159,55 @@ describe('user edit options', () => {
     expect(selected).toEqual(['总部']);
   });
 
+  it('saves the extra departments whose data the account may additionally view', async () => {
+    api.codes = ['system:dept:list'];
+    api.dept.mockResolvedValue([
+      {
+        children: [
+          { id: '2', identitySourceId: '0', name: '研发', status: 1 },
+          { id: '4', identitySourceId: '0', name: '财务', status: 1 },
+        ],
+        id: '1',
+        identitySourceId: '0',
+        name: '总部',
+        status: 1,
+      },
+      { id: '3', identitySourceId: '0', name: '市场', status: 1 },
+    ]);
+    api.edit.mockResolvedValue({});
+    await mountEdit();
+    expect(
+      document.querySelector('[data-test="user-dept-scope"] .ant-select-selection-placeholder')
+        ?.textContent,
+    ).toBe('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments');
+    cleanup.splice(0).forEach((dispose) => dispose());
+
+    await mountEdit({
+      deptId: '0',
+      deptScopeIds: ['2', '3'],
+      id: '5',
+      roleIds: [],
+      status: 1,
+      username: 'alice',
+    });
+    const field = document
+      .querySelector('[data-test="user-dept-scope"]')!
+      .closest('.ant-form-item')!;
+    expect(field.querySelector('.ant-form-item-label')?.textContent?.trim()).toBe(
+      'system.texts.visibleDepartments',
+    );
+    const selected = [...field.querySelectorAll('.ant-select-selection-item')].map((item) =>
+      item.textContent?.trim(),
+    );
+    expect(selected).toEqual(['研发', '市场']);
+
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+    expect(api.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ deptScopeIds: ['2', '3'], id: '5' }),
+    );
+  });
+
   it('shows the opened record even when an option list fails to load', async () => {
     api.codes = ['system:dept:list'];
     api.dept.mockRejectedValue(new Error('offline'));

@@ -1,0 +1,162 @@
+import type { Slots } from 'vue';
+
+import { createApp, defineComponent, h, nextTick } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import MemberList from '../index.vue';
+
+const api = vi.hoisted(() => ({
+  createExport: vi.fn(),
+  import: vi.fn(),
+  list: vi.fn(),
+  push: vi.fn(),
+  success: vi.fn(),
+  warning: vi.fn(),
+}));
+
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}:${JSON.stringify(params)}` : key,
+}));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
+vi.mock('@vben/icons', () => ({ IconifyIcon: defineComponent({ render: () => h('i') }) }));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('#/api/member/member', () => ({
+  deleteMemberApi: vi.fn(),
+  getMemberGroupListApi: vi.fn(async () => ({ items: [], total: 0 })),
+  getMemberLevelListApi: vi.fn(async () => ({ items: [], total: 0 })),
+  getMemberListApi: api.list,
+  importMembersApi: api.import,
+  resetMemberMfaApi: vi.fn(),
+  setMemberStatusApi: vi.fn(),
+}));
+vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    emits: ['change', 'restored'],
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+    },
+  },
+}));
+vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
+// 会员编辑、积分、余额等弹窗另有测试，这里只需要页面能调用它们的 open。
+const dialog = vi.hoisted(() => async () => {
+  const vue = await import('vue');
+  return {
+    default: vue.defineComponent({
+      setup: (_, { expose }) => {
+        expose({ open: () => {} });
+        return () => null;
+      },
+    }),
+  };
+});
+vi.mock('../components/balance-dialog.vue', dialog);
+vi.mock('../components/group-dialog.vue', dialog);
+vi.mock('../components/member-editor.vue', dialog);
+vi.mock('../components/password-dialog.vue', dialog);
+vi.mock('../components/points-dialog.vue', dialog);
+vi.mock('ant-design-vue', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('ant-design-vue')>();
+  return {
+    ...actual,
+    message: { ...actual.message, success: api.success },
+    Modal: { ...actual.Modal, warning: api.warning },
+  };
+});
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountPage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(MemberList) });
+  app.use(Antd);
+  app.directive('access', {});
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  return host;
+}
+
+async function chooseCsv(host: HTMLElement, file: File) {
+  const input = host.querySelector<HTMLInputElement>('.ant-upload input[type="file"]')!;
+  expect(input.accept).toBe('.csv,text/csv');
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+  input.dispatchEvent(new Event('change'));
+  await flush();
+}
+
+function buttonOf(host: HTMLElement, text: string) {
+  return [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === text,
+  )!;
+}
+
+beforeEach(() => {
+  api.list.mockResolvedValue({ items: [], searchableFields: [], total: 0 });
+  api.createExport.mockResolvedValue({});
+});
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
+
+describe('member CSV import and async export', () => {
+  it('imports members from a CSV file and reloads the list', async () => {
+    api.import.mockResolvedValue({ errors: [], failed: 0, imported: 2 });
+    const host = await mountPage();
+    const csv = new File(['username\nalice\nbob\n'], 'members.csv', { type: 'text/csv' });
+
+    await chooseCsv(host, csv);
+
+    expect(api.import).toHaveBeenCalledWith(csv);
+    expect(api.success).toHaveBeenCalledWith('member.list.importSuccess:{"count":2}');
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists the rows that failed to import', async () => {
+    api.import.mockResolvedValue({ errors: ['row 3: duplicate username'], failed: 1, imported: 1 });
+    const host = await mountPage();
+
+    await chooseCsv(host, new File(['username\n'], 'members.csv', { type: 'text/csv' }));
+
+    expect(api.warning).toHaveBeenCalledWith({
+      content: 'row 3: duplicate username',
+      title: 'member.list.importComplete:{"failed":1,"success":1}',
+    });
+  });
+
+  it('exports the filtered members as a background task', async () => {
+    const host = await mountPage();
+    const keyword = host.querySelector<HTMLInputElement>('[data-field="keyword"] input')!;
+    keyword.value = 'alice';
+    keyword.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+
+    buttonOf(host, 'operations.common.exportAll').click();
+    await flush();
+
+    expect(api.createExport).toHaveBeenCalledWith(
+      'member',
+      expect.objectContaining({ keyword: 'alice' }),
+    );
+    expect(api.push).toHaveBeenCalledWith('/system/export-task');
+  });
+});

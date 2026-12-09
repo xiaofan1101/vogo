@@ -10,17 +10,8 @@ function readSource(relativePath: string) {
   return readFileSync(join(appRoot, relativePath), 'utf8');
 }
 
+// 批量操作栏本身的行为见 components/__tests__/table-batch-actions.test.ts。
 describe('table batch operation consistency', () => {
-  it('provides one shared guarded batch action bar', () => {
-    const source = readSource('components/table-batch-actions.vue');
-    expect(source).toContain("defineOptions({ name: 'TableBatchActions' })");
-    expect(source).toContain("$t('operations.common.selectedCount'");
-    expect(source).toContain("$t('operations.common.batchEnable'");
-    expect(source).toContain("$t('operations.common.batchDisable'");
-    expect(source).toContain("$t('operations.common.batchDelete'");
-    expect(source).toContain('<a-popconfirm');
-  });
-
   it('uses real row selection and shared actions on ordinary management tables', () => {
     const expectedViews = [
       'views/agent-manager/configuration/index.vue',
@@ -92,6 +83,8 @@ describe('table batch operation consistency', () => {
     }
   });
   // 单条删除或清空后，已经不存在的行不能留在勾选里，否则之后的批量操作会带上它们整批失败。
+  // 挂载页面的行为测试见 views/system/post/__tests__/post-single-delete-selection.test.ts；
+  // 这里检查其余系统管理列表的单条删除也在重新加载前清空勾选。
   it('clears the batch selection after deleting a single row', () => {
     const views = {
       'views/system/attachment/index.vue': 'deleteAttachmentApi([record.id])',

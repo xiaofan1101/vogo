@@ -1,29 +1,211 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { Slots } from 'vue';
 
-import { describe, expect, it } from 'vitest';
+import { createApp, defineComponent, h, nextTick } from 'vue';
 
-function readSource(relativePath: string) {
-  return readFileSync(
-    join(process.cwd(), 'apps/web-antd-vogo/src/views/dev/gen/__tests__', relativePath),
-    'utf8',
-  );
+import Antd from 'ant-design-vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import GenConfig from '../config.vue';
+
+const api = vi.hoisted(() => ({
+  detail: vi.fn(),
+  edit: vi.fn(),
+  menus: vi.fn(),
+}));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { id: 'gen-1' } }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.extra?.(), slots.default?.()]);
+    },
+  },
+}));
+vi.mock('#/api/dev/gen', () => ({
+  editGenCodesApi: api.edit,
+  executeGenCodeApi: vi.fn(),
+  getGenDetailApi: api.detail,
+  getGenSelectsApi: vi.fn(async () => ({
+    dictTypes: [],
+    formModes: [],
+    formRoles: [],
+    genTypes: [],
+    queryWheres: [],
+    tableAligns: [],
+  })),
+  previewGenCodeApi: vi.fn(),
+  syncGenColumnsApi: vi.fn(),
+}));
+vi.mock('#/api/system/menu', () => ({ getMenuListApi: api.menus }));
+vi.mock('@vben/common-ui', () => ({
+  // 图标选择器按 v-model（modelValue）收发图标名；按钮模拟用户选中一个图标。
+  IconPicker: defineComponent({
+    props: {
+      modelValue: { default: '', type: String },
+      pageSize: { default: 0, type: Number },
+      prefix: { default: '', type: String },
+    },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      return () =>
+        h(
+          'button',
+          {
+            'data-test': 'icon-picker',
+            onClick: () => emit('update:modelValue', 'lucide:users'),
+          },
+          props.modelValue,
+        );
+    },
+  }),
+}));
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
-describe('gen config form', () => {
-  it('left-aligns basic form labels and uses a menu tree selector for parent menu', () => {
-    const source = readSource('../config.vue');
-    const parentMenuFormItem = source.match(
-      /<a-form-item :label="\$t\('dev\.texts\.parentMenu'\)">[\s\S]*?<\/a-form-item>/,
-    )?.[0];
+async function mountPage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(GenConfig) });
+  app.use(Antd);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  return host;
+}
 
-    expect(source).toContain('label-align="left"');
-    expect(source).toContain('getMenuListApi');
-    expect(source).toContain('findFirstMenuId');
-    expect(source).toContain('IconPicker');
-    expect(source).toContain('v-model="formData.options.menu.icon"');
-    expect(parentMenuFormItem).toContain('<a-tree-select');
-    expect(parentMenuFormItem).toContain('v-model:value="formData.options.menu.pid"');
-    expect(parentMenuFormItem).not.toContain('tree-default-expand-all');
+function parentMenuField(host: HTMLElement) {
+  return [...host.querySelectorAll<HTMLElement>('.ant-form-item')].find(
+    (item) =>
+      item.querySelector('.ant-form-item-label')?.textContent?.trim() === 'dev.texts.parentMenu',
+  )!;
+}
+
+async function openParentMenu(host: HTMLElement) {
+  parentMenuField(host)
+    .querySelector<HTMLElement>('.ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+}
+
+function visibleMenuNodes() {
+  // rc-tree 另放一个空的隐藏节点用来量高度，只看有标题的节点。
+  return [...document.querySelectorAll<HTMLElement>('.ant-select-tree-treenode')]
+    .map((node) => node.textContent?.trim())
+    .filter(Boolean);
+}
+
+async function save() {
+  [...document.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent?.trim() === 'dev.texts.saveConfigurationOnly')!
+    .click();
+  await flush();
+}
+
+function savedMenu() {
+  const params = api.edit.mock.lastCall![0] as { options: string };
+  return (JSON.parse(params.options) as { menu: { icon: string; pid: string } }).menu;
+}
+
+beforeEach(() => {
+  api.detail.mockResolvedValue({
+    businessName: 'order',
+    createdAt: '',
+    dbName: 'default',
+    genStatus: 0,
+    genTemplate: 0,
+    genType: 10,
+    id: 'gen-1',
+    masterColumns: [],
+    moduleName: 'shop',
+    options: {
+      autoOps: [],
+      columnOps: [],
+      headOps: [],
+      menu: { icon: '', name: 'Orders', pid: '', sort: 0 },
+      presetStep: { formGridCols: 2 },
+      tree: { styleType: 1, titleColumn: '' },
+    },
+    schemaName: '',
+    tableComment: 'Orders',
+    tableName: 'shop_order',
+    varName: 'Order',
+  });
+  api.menus.mockResolvedValue([
+    {
+      children: [{ children: [], id: 'menu-users', name: 'Users', title: 'Users' }],
+      id: 'menu-system',
+      name: 'System',
+      title: 'System',
+    },
+    { children: [], id: 'menu-shop', name: 'Shop', title: 'Shop' },
+  ]);
+  api.edit.mockResolvedValue({});
+});
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
+
+describe('gen config form', () => {
+  it('left-aligns the basic form labels', async () => {
+    const host = await mountPage();
+
+    const labels = [...host.querySelectorAll('.ant-tabs-tabpane-active .ant-form-item-label')];
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(label.classList.contains('ant-form-item-label-left')).toBe(true);
+    }
+  });
+
+  it('defaults the parent menu to the first menu and picks another from a collapsed menu tree', async () => {
+    const host = await mountPage();
+
+    expect(parentMenuField(host).querySelector('.ant-select-selection-item')?.textContent).toBe(
+      'System',
+    );
+    await save();
+    expect(savedMenu().pid).toBe('menu-system');
+
+    await openParentMenu(host);
+    expect(visibleMenuNodes()).toEqual(['System', 'Shop']);
+
+    const search = parentMenuField(host).querySelector<HTMLInputElement>('input')!;
+    search.value = 'Users';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.ant-select-tree-node-content-wrapper')]
+      .find((node) => node.textContent?.trim() === 'Users')!
+      .click();
+    await flush();
+
+    await save();
+    expect(savedMenu().pid).toBe('menu-users');
+  });
+
+  it('saves the menu icon chosen in the icon picker', async () => {
+    const host = await mountPage();
+
+    host.querySelector<HTMLButtonElement>('[data-test="icon-picker"]')!.click();
+    await flush();
+    expect(host.querySelector('[data-test="icon-picker"]')?.textContent).toBe('lucide:users');
+
+    await save();
+    expect(savedMenu().icon).toBe('lucide:users');
   });
 });

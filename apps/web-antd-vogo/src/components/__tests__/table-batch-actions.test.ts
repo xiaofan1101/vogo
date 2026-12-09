@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- Isolated Ant Design stubs. */
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,27 +9,48 @@ vi.mock('@vben/access', () => ({
     hasAccessByCodes: (codes: string[]) => codes.every((code) => granted.value.includes(code)),
   }),
 }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}:${JSON.stringify(params)}` : key,
+}));
 
 import TableBatchActions from '../table-batch-actions.vue';
 
+type LoadingAction = '' | 'delete' | 'disable' | 'enable';
+
+interface StaticProps {
+  allowDelete?: boolean;
+  allowDisable?: boolean;
+  allowEnable?: boolean;
+  allowStatus?: boolean;
+  deleteAccessCode?: string;
+  statusAccessCode?: string;
+}
+
 const cleanups: (() => void)[] = [];
-function mountActions() {
+function mountActions(
+  staticProps: StaticProps = { allowDelete: true, deleteAccessCode: 'user:delete' },
+) {
   const element = document.createElement('div');
   document.body.append(element);
   const props = reactive({
     selectedCount: 0,
     deleteDisabled: false,
-    loadingAction: '' as '' | 'delete',
+    disableDisabled: false,
+    enableDisabled: false,
+    loadingAction: '' as LoadingAction,
   });
   const remove = vi.fn();
+  const enable = vi.fn();
+  const disable = vi.fn();
   const app = createApp({
     render: () =>
       h(TableBatchActions, {
         ...props,
-        allowDelete: true,
-        deleteAccessCode: 'user:delete',
+        ...staticProps,
         onDelete: remove,
+        onDisable: disable,
+        onEnable: enable,
       }),
   });
   app.component(
@@ -72,11 +94,21 @@ function mountActions() {
     app.unmount();
     element.remove();
   });
-  const button = () =>
-    [...element.querySelectorAll('button')].find(
-      (item) => item.textContent?.trim() === 'operations.common.batchDelete',
-    );
-  return { element, props, remove, button };
+  const buttonOf = (label: string) =>
+    [...element.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
+  // 点确认框本身而不是按钮：按钮禁用时浏览器不派发点击，这里要验证确认框也拦住。
+  const confirm = (label: string) =>
+    buttonOf(label)!.closest<HTMLElement>('.confirmation')!.click();
+  return {
+    button: () => buttonOf('operations.common.batchDelete'),
+    buttonOf,
+    confirm,
+    disable,
+    element,
+    enable,
+    props,
+    remove,
+  };
 }
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
@@ -113,5 +145,64 @@ describe('persistent batch actions', () => {
     await nextTick();
     expect(view.button()).toBeUndefined();
     expect(view.remove).not.toHaveBeenCalled();
+  });
+
+  it('shows how many rows are selected', async () => {
+    granted.value = ['user:delete'];
+    const view = mountActions();
+    expect(view.element.textContent).toContain('operations.common.selectedCount:{"count":0}');
+    view.props.selectedCount = 3;
+    await nextTick();
+    expect(view.element.textContent).toContain('operations.common.selectedCount:{"count":3}');
+  });
+
+  it('confirms batch enable and disable only for a selection the account may change', async () => {
+    granted.value = ['user:edit'];
+    const view = mountActions({ allowStatus: true, statusAccessCode: 'user:edit' });
+    const enableButton = () => view.buttonOf('operations.common.batchEnable');
+    const disableButton = () => view.buttonOf('operations.common.batchDisable');
+    expect(enableButton()!.disabled).toBe(true);
+    expect(disableButton()!.disabled).toBe(true);
+    view.confirm('operations.common.batchEnable');
+    view.confirm('operations.common.batchDisable');
+    expect(view.enable).not.toHaveBeenCalled();
+    expect(view.disable).not.toHaveBeenCalled();
+
+    view.props.selectedCount = 2;
+    await nextTick();
+    view.confirm('operations.common.batchEnable');
+    view.confirm('operations.common.batchDisable');
+    expect(view.enable).toHaveBeenCalledOnce();
+    expect(view.disable).toHaveBeenCalledOnce();
+
+    // 选中的行里有不能启用的：启用按钮禁用，停用不受影响。
+    view.props.enableDisabled = true;
+    await nextTick();
+    expect(enableButton()!.disabled).toBe(true);
+    expect(disableButton()!.disabled).toBe(false);
+    view.confirm('operations.common.batchEnable');
+    expect(view.enable).toHaveBeenCalledOnce();
+
+    // 一个批量操作进行中时，其他批量操作都不能再确认。
+    view.props.enableDisabled = false;
+    view.props.loadingAction = 'enable';
+    await nextTick();
+    expect(enableButton()!.disabled).toBe(true);
+    expect(disableButton()!.disabled).toBe(true);
+    view.confirm('operations.common.batchDisable');
+    expect(view.disable).toHaveBeenCalledOnce();
+
+    granted.value = [];
+    await nextTick();
+    expect(enableButton()).toBeUndefined();
+    expect(disableButton()).toBeUndefined();
+  });
+
+  it('offers only the status direction the page allows', () => {
+    granted.value = ['user:edit'];
+    const view = mountActions({ allowEnable: true, statusAccessCode: 'user:edit' });
+    expect(view.buttonOf('operations.common.batchEnable')).toBeDefined();
+    expect(view.buttonOf('operations.common.batchDisable')).toBeUndefined();
+    expect(view.buttonOf('operations.common.batchDelete')).toBeUndefined();
   });
 });

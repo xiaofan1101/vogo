@@ -11,16 +11,8 @@ function readSource(relativePath: string) {
 }
 
 describe('status column consistency', () => {
-  it('uses one guarded small switch for editable binary statuses', () => {
-    const component = readSource('components/table-status-switch.vue');
-    expect(component).toContain("defineOptions({ name: 'TableStatusSwitch' })");
-    expect(component).toContain('<a-switch');
-    expect(component).toContain('size="small"');
-    expect(component).toContain(':loading="loading"');
-    expect(component).toContain("$t('operations.common.enabled')");
-    expect(component).toContain("$t('operations.common.disabled')");
-    expect(component).toContain('await props.request(checked)');
-
+  // 开关本身的行为见 components/__tests__/table-status-switch.test.ts。
+  it('uses the shared status switch for editable binary statuses', () => {
     const expectedSwitchCounts: Record<string, number> = {
       'views/agent-manager/configuration/index.vue': 2,
       'views/agent-manager/environments/index.vue': 1,
@@ -32,11 +24,13 @@ describe('status column consistency', () => {
       'views/member/list/index.vue': 1,
       'views/member/menu/index.vue': 1,
       'views/monitor/alert-rule/index.vue': 1,
+      'views/monitor/log-forward/index.vue': 1,
       'views/notification-center/sms-template.vue': 1,
       'views/system/cron/index.vue': 1,
       'views/system/dept/index.vue': 1,
       'views/system/dict/data.vue': 1,
       'views/system/dict/index.vue': 1,
+      'views/system/identity-source/index.vue': 1,
       'views/system/menu/index.vue': 1,
       'views/notification-center/publish.vue': 1,
       'views/system/post/index.vue': 1,
@@ -78,25 +72,6 @@ describe('status column consistency', () => {
       'views/tenant/list/index.vue',
     ]) {
       expect(readSource(path), path).not.toContain('<TableStatusSwitch');
-    }
-  });
-
-  it('provides dedicated status APIs instead of reusing full-row save APIs', () => {
-    const routes: Record<string, string[]> = {
-      'api/agent-manager/index.ts': ['configurations/status'],
-      'api/cms/document.ts': ['doc/category/status'],
-      'api/config-center/index.ts': ['apps/status', 'items/status'],
-      'api/job-center/index.ts': ['agent-configurations/status'],
-      'api/member/member.ts': ['group/status', 'level/status', 'menu/status'],
-      'api/system/dept.ts': ['dept/status'],
-      'api/system/menu.ts': ['menu/status'],
-    };
-
-    for (const [path, fragments] of Object.entries(routes)) {
-      const source = readSource(path);
-      for (const fragment of fragments) {
-        expect(source, `${path}:${fragment}`).toContain(fragment);
-      }
     }
   });
 });

@@ -1,27 +1,173 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import type { DirectiveBinding, Slots } from 'vue';
 
-import { describe, expect, it } from 'vitest';
+import { computed, createApp, h, nextTick, reactive } from 'vue';
 
-function readSource(relativePath: string) {
-  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+import Antd, { Modal } from 'ant-design-vue';
+import dayjs from 'dayjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import UserManagement from '../index.vue';
+
+const mocks = vi.hoisted(() => ({ codes: [] as string[], get: vi.fn(), post: vi.fn() }));
+vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: mocks.post } }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? [key, ...Object.values(params)].join(' ') : key,
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => reactive({ name: 'UserManagement', query: {} }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.some((code) => mocks.codes.includes(code)),
+  }),
+}));
+vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { roles: [], userId: '1' } }) }));
+vi.mock('#/composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canEdit: () => true, canView: () => true, ready: computed(() => true) }),
+}));
+// 页面监听 change 事件；不声明时会落到根元素上，被表格勾选框冒泡的原生 change 触发。
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    emits: ['change', 'restored'],
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+    },
+  },
+}));
+vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
+vi.mock('../edit.vue', () => ({ default: { render: () => null } }));
+vi.mock('../detail.vue', () => ({ default: { render: () => null } }));
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
-describe('user account lock integration', () => {
-  it('keeps lock state and unlock action inside user management', () => {
-    const apiSource = readSource('../../../../api/system/user.ts');
-    const pageSource = readSource('../index.vue');
+// 与 v-access:code 的真实行为一致：没有权限码时移除元素。
+function removeWithoutCode(element: HTMLElement, binding: DirectiveBinding<string>) {
+  if (binding.arg === 'code' && !mocks.codes.includes(binding.value)) element.remove();
+}
 
-    expect(apiSource).toContain('lockedUntil?: string');
-    expect(apiSource).toContain("'/admin/user/lock'");
-    expect(apiSource).toContain("'/admin/user/unlock'");
-    expect(pageSource).toContain("dataIndex: 'lockedUntil'");
-    expect(pageSource).toContain('<a-space v-if="record.isLocked"');
-    expect(pageSource).toContain('<span v-else>—</span>');
-    expect(pageSource).toContain('lockUserApi');
-    expect(pageSource).toContain("'system:user:lock'");
-    expect(pageSource).toContain('handleLockSubmit');
-    expect(pageSource).toContain('unlockUserApi');
-    expect(pageSource).toContain("'system:user:unlock'");
+const locked = {
+  deptId: '0',
+  id: '5',
+  isLocked: true,
+  lockedUntil: '2026-12-10 10:00:00',
+  roleIds: [],
+  status: 1,
+  username: 'alice',
+};
+const active = { ...locked, id: '6', isLocked: false, lockedUntil: undefined, username: 'bob' };
+
+async function mountUsers() {
+  mocks.get.mockResolvedValue({ items: [locked, active], searchableFields: [], total: 2 });
+  mocks.post.mockResolvedValue({});
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(UserManagement) });
+  app.use(Antd);
+  app.directive('access', { mounted: removeWithoutCode });
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+}
+
+function rowOf(username: string) {
+  return [...document.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row')].find(
+    (row) => row.textContent?.includes(username),
+  )!;
+}
+
+function cellOf(username: string, title: string) {
+  const header = [...document.querySelectorAll('.ant-table-thead th')].map((cell) =>
+    cell.textContent?.trim(),
+  );
+  return rowOf(username).children[header.indexOf(title)] as HTMLElement;
+}
+
+function buttonsOf(username: string) {
+  return [...rowOf(username).querySelectorAll<HTMLButtonElement>('button')].map((button) =>
+    button.textContent?.trim(),
+  );
+}
+
+function clickRowButton(username: string, label: string) {
+  [...rowOf(username).querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent?.trim() === label)!
+    .click();
+}
+
+function listRequests() {
+  return mocks.get.mock.calls.filter(([url]) => url === '/admin/user/list').length;
+}
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  mocks.codes = [];
+});
+
+describe('user account lock', () => {
+  it('shows until when an account is locked and unlocks it after confirmation', async () => {
+    mocks.codes = ['system:user:unlock'];
+    vi.spyOn(Modal, 'confirm').mockImplementation((config) => {
+      void config.onOk?.();
+      return { destroy: vi.fn(), update: vi.fn() };
+    });
+    await mountUsers();
+
+    expect(cellOf('alice', 'system.texts.accountLock').textContent).toContain(
+      'system.texts.locked',
+    );
+    expect(cellOf('alice', 'system.texts.accountLock').textContent).toContain(
+      '2026-12-10 10:00:00',
+    );
+    expect(cellOf('bob', 'system.texts.accountLock').textContent?.trim()).toBe('—');
+    // 只有解锁权限：锁定中的账号可以解锁，未锁定的账号没有锁定按钮。
+    expect(buttonsOf('bob')).not.toContain('system.texts.lock');
+    expect(buttonsOf('alice')).not.toContain('system.texts.lock');
+
+    const before = listRequests();
+    clickRowButton('alice', 'system.texts.unlock');
+    await flush();
+
+    expect(mocks.post).toHaveBeenCalledWith('/admin/user/unlock', { id: '5' });
+    expect(listRequests()).toBe(before + 1);
+  });
+
+  it('locks an account until the chosen future time', async () => {
+    mocks.codes = ['system:user:lock'];
+    await mountUsers();
+    // 只有锁定权限：锁定中的账号没有解锁按钮。
+    expect(buttonsOf('alice')).not.toContain('system.texts.unlock');
+    expect(buttonsOf('alice')).not.toContain('system.texts.lock');
+
+    clickRowButton('bob', 'system.texts.lock');
+    await flush();
+    const dialog = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((modal) =>
+      modal.textContent?.includes('system.texts.lockAccountArg0 bob'),
+    )!;
+    expect(dialog).toBeDefined();
+    dialog.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+
+    expect(mocks.post).toHaveBeenCalledWith('/admin/user/lock', {
+      id: '6',
+      lockedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
+    });
+    const [, body] = mocks.post.mock.calls.find(([url]) => url === '/admin/user/lock')!;
+    expect(dayjs(body.lockedUntil).isAfter(dayjs())).toBe(true);
   });
 });

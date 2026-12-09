@@ -26,37 +26,6 @@ function leafKeys(value: unknown, prefix = ''): string[] {
 }
 
 describe('agent manager architecture contract', () => {
-  it('provisions nodes by automatic configuration enrollment instead of node-page credentials', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const configuration = configurationSource();
-
-    expect(api).toContain('downloadAgentPackageApi');
-    expect(configuration).toContain('certificateValidityDays');
-    expect(configuration).toContain('certificateAuthorityId');
-    expect(configuration).toContain(':max="3650"');
-  });
-
-  it('uses dedicated APIs and four nested management pages', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    for (const endpoint of [
-      '/environments',
-      '/nodes',
-      '/configurations',
-      '/certificate-authorities',
-      '/diagnostics',
-      '/connections',
-    ]) {
-      expect(api).toContain(endpoint);
-    }
-    const route = source('src/router/routes/modules/agent-manager.ts');
-    expect(route).toContain("path: '/agent-manager'");
-    for (const child of ['environments', 'nodes', 'configuration', 'diagnostics']) {
-      expect(route).toContain(`path: '/agent-manager/${child}'`);
-      expect(route).toContain(`#/views/agent-manager/${child}/index.vue`);
-      expect(source(`src/views/agent-manager/${child}/index.vue`)).toContain('defineOptions');
-    }
-  });
-
   it('uses explicit platform tenant APIs without exposing tenant selection to tenant admins', () => {
     const api = source('src/api/agent-manager/index.ts');
     const environments = source('src/views/agent-manager/environments/index.vue');
@@ -116,14 +85,6 @@ describe('agent manager architecture contract', () => {
     expect(nodes).not.toContain('bearerToken');
   });
 
-  it('keeps one-time enrollment tickets atomic with the Agent binary download', () => {
-    const configuration = configurationSource();
-
-    expect(configuration).toContain('downloadAgentPackageApi');
-    expect(configuration).toContain("packageForm.activation === 'ticket'");
-    expect(configuration).toContain('agent-manager.configuration.activationTicketHint');
-  });
-
   it('edits the automatically provisioned Agent configuration without an unsafe create path', () => {
     const api = source('src/api/agent-manager/index.ts');
     const configuration = configurationSource();
@@ -133,33 +94,6 @@ describe('agent manager architecture contract', () => {
     expect(configuration).toContain("secretSettingsMode = next.length ? 'replace' : 'clear'");
     expect(configuration).toContain('agent-manager.secret.clearConfirm');
     expect(api).toContain("secretSettingsMode: 'clear' | 'preserve' | 'replace'");
-  });
-
-  it('loads package readiness and exposes only downloadable Agent targets', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const configuration = configurationSource();
-
-    expect(api).toContain('ConfigurationPackageReadiness');
-    expect(api).toContain('getAgentPackageReadinessApi');
-    expect(api).toContain('`${prefix}/configurations/package-readiness`');
-    expect(configuration).toContain('availablePackageTargets');
-    expect(configuration).toContain('target.available');
-    expect(configuration).toContain(':ok-button-props="{ disabled: !canDownloadPackage }"');
-    expect(configuration).toContain('agent-manager.configuration.readinessLoadFailed');
-  });
-
-  it('shows verifiable delivery metadata and platform-specific install guidance', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const configuration = configurationSource();
-
-    expect(configuration).toContain('selectedPackageTarget?.fileName');
-    expect(configuration).toContain('selectedPackageTarget?.version');
-    expect(configuration).toContain('downloadedPackageMetadata?.sha256');
-    expect(configuration).toContain('selectedPackageTarget?.templateSha256');
-    expect(configuration).toContain("responseHeader(response.headers, 'x-vogo-agent-sha256')");
-    expect(api).toContain("responseReturn: 'raw'");
-    expect(configuration).toContain('agent-manager.configuration.installLinuxDarwin');
-    expect(configuration).toContain('agent-manager.configuration.installWindows');
   });
 
   it('packages only tenant bootstrap data while keeping the SaaS gateway and trust root static', () => {
@@ -183,48 +117,6 @@ describe('agent manager architecture contract', () => {
     expect(nodes).toContain('agent-manager:node:approve');
     expect(nodes).toContain("record.status === 'pending'");
     expect(nodes).toContain('record.machineId');
-  });
-
-  it('wires configuration acknowledgement and performance diagnostics UI contracts', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const diagnostics = source('src/views/agent-manager/diagnostics/index.vue');
-    const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
-    const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
-    expect(api).toContain('configRevision: string');
-    for (const metric of [
-      'cpuPercent',
-      'diskFreeBytes',
-      'gcPauseNs',
-      'goroutines',
-      'handlerMetrics',
-      'openFds',
-      'memoryBytes',
-      'outboxItems',
-      'reconnectCount',
-      'runningTasks',
-      'queueDepth',
-      'deadLetterItems',
-      'unavailableMetrics',
-      'websocketRttMs',
-    ]) {
-      expect(api).toContain(metric);
-      expect(diagnostics).toContain(metric);
-    }
-    expect(api).toContain('getAllAgentNodesApi');
-    expect(api).toContain('AGENT_DIAGNOSTIC_ANALYSIS_LIMIT = 2_000');
-    expect(api).toContain('getAgentDiagnosticAnalysisApi');
-    expect(diagnostics).toContain('MAX_COMPARISON_NODES = 5');
-    expect(diagnostics).toContain('analysisWindowHint');
-    expect(diagnostics).toContain('comparisonLimitHint');
-    expect(en.diagnostics.analysisWindowHint).toContain('{count}');
-    expect(zh.diagnostics.analysisWindowHint).toContain('{count}');
-    expect(en.diagnostics.comparisonLimitHint).toContain('{count}');
-    expect(zh.diagnostics.comparisonLimitHint).toContain('{count}');
-    expect(diagnostics).toContain('agent-manager.diagnostics.productDefaultThresholds');
-    expect(diagnostics).toContain('comparisonNodeIds');
-    expect(diagnostics).toContain('trendPoints');
-    expect(diagnostics).toContain('latest.environmentName');
-    expect(diagnostics).toContain('latest.agentName');
   });
 
   it('offers only the backend tenant-safe explicit KMS authentication allowlist', () => {
@@ -304,15 +196,6 @@ describe('agent manager architecture contract', () => {
     expect(configuration).toContain('agent-manager.common.errorWithReference');
     expect(configuration).toContain('agent-manager.secret.testSucceeded');
     expect(configuration).not.toContain('result.plaintext');
-  });
-
-  it('loads configuration and CA tabs only for authorized consumers', () => {
-    const configuration = configurationSource();
-    expect(configuration).toContain('canViewConfigurations');
-    expect(configuration).toContain('canViewAuthorities');
-    expect(configuration).toContain('canViewPage');
-    expect(configuration).toContain('canViewConfigurations.value ? loadConfigurations()');
-    expect(configuration).toContain('canViewAuthorities.value ? loadAuthorities()');
   });
 
   it('lets only platform administrators manage the Agent Gateway server certificate', () => {

@@ -69,13 +69,9 @@ function withoutFilterDefinitions(source: string) {
   return source.replace(script, result);
 }
 
+// 用户、角色列表的状态列标题，租户列表的排序列，以及流水、日志和任务列表的记录时间标题，
+// 挂载页面验证：见各页面旁的 __tests__ 和 views/__tests__/operational-timestamp-labels.test.ts。
 describe('list display consistency', () => {
-  it('labels the status column as status in system lists', () => {
-    for (const path of ['views/system/user/index.vue', 'views/system/role/index.vue']) {
-      expect(readSource(path), path).toContain("$t('system.texts.status')");
-    }
-  });
-
   it('shows sort for every sortable business table', () => {
     const expectedSortColumnCount: Record<string, number> = {
       'views/cms/article/index.vue': 1,
@@ -102,13 +98,6 @@ describe('list display consistency', () => {
       const matches = readSource(path).match(/dataIndex:\s*['"]sort['"]/g) ?? [];
       expect(matches.length, path).toBe(expectedCount);
     }
-  });
-
-  it('keeps tenant list sort in its frontend contract', () => {
-    const source = readSource('api/tenant/tenant.ts');
-    const itemContract =
-      source.match(/export interface Item(?: extends \w+)? \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(itemContract).toContain('sort: number;');
   });
 
   it('groups member identity and contact fields in the member list', () => {
@@ -225,23 +214,6 @@ describe('list display consistency', () => {
           `${relativePath}:${definition.name}`,
         ).toEqual([]);
       }
-    }
-  });
-
-  it('uses business event labels for operational timestamps', () => {
-    const expectedLabels: Record<string, string> = {
-      'views/member/balance-log/index.vue': 'operations.member.changedAt',
-      'views/member/checkin/index.vue': 'operations.member.checkinAt',
-      'views/member/notice/index.vue': 'operations.member.sentAt',
-      'views/member/points-log/index.vue': 'operations.member.changedAt',
-      'views/notification-center/sms-log.vue': 'operations.sms.requestedAt',
-      'views/system/data-export/index.vue': 'system.dataExport.submittedAt',
-      'views/system/export-task/index.vue': 'operations.export.submittedAt',
-      'views/tenant/backup/index.vue': 'tenant.backup.submittedAt',
-    };
-
-    for (const [path, translationKey] of Object.entries(expectedLabels)) {
-      expect(readSource(path), path).toContain(`$t('${translationKey}')`);
     }
   });
 

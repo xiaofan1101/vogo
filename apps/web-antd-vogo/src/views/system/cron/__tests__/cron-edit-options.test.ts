@@ -75,6 +75,22 @@ describe('system task editing', () => {
     expect(document.body.textContent).toContain('system.texts.cronHandlers.cleanExpiredLogs');
   });
 
+  it('explains why there is no handler to choose instead of an empty list', async () => {
+    api.handlers.mockResolvedValue({ items: [] });
+    api.preview.mockResolvedValue({ times: [], valid: true });
+    await mountEdit();
+    const target = [...document.querySelectorAll<HTMLElement>('.ant-form-item')].find(
+      (item) =>
+        item.querySelector('label')?.textContent?.trim() === 'system.texts.invocationTarget',
+    )!;
+    target
+      .querySelector('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const dropdown = [...document.querySelectorAll('.ant-select-dropdown')].at(-1)!;
+    expect(dropdown.textContent?.trim()).toBe('system.texts.noCronHandlers');
+  });
+
   it('fills the expression from the generator', async () => {
     api.handlers.mockResolvedValue({ items: ['cleanExpiredLogs'] });
     api.preview.mockResolvedValue({ times: [], valid: true });

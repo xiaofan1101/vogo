@@ -1,0 +1,159 @@
+import type { Slots } from 'vue';
+
+import { computed, createApp, h, nextTick, reactive } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import UserManagement from '../index.vue';
+
+const api = vi.hoisted(() => ({
+  codes: [] as string[],
+  createExport: vi.fn(),
+  import: vi.fn(),
+  list: vi.fn(),
+  push: vi.fn(),
+  success: vi.fn(),
+}));
+
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}:${JSON.stringify(params)}` : key,
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => reactive({ name: 'UserManagement', query: {} }),
+  useRouter: () => ({ push: api.push, replace: vi.fn() }),
+}));
+vi.mock('@vben/access', () => ({
+  useAccess: () => ({
+    hasAccessByCodes: (codes: string[]) => codes.every((code) => api.codes.includes(code)),
+  }),
+}));
+vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { roles: [], userId: '1' } }) }));
+vi.mock('#/api/system/user', () => ({
+  deleteUserApi: vi.fn(),
+  getUserListApi: api.list,
+  importUsersApi: api.import,
+  lockUserApi: vi.fn(),
+  resetUserPasswordApi: vi.fn(),
+  setUserStatusApi: vi.fn(),
+  unlockUserApi: vi.fn(),
+}));
+vi.mock('#/api/system/user-mfa', () => ({ resetUserMfaApi: vi.fn() }));
+vi.mock('#/api/system/dept', () => ({ getDeptListApi: vi.fn() }));
+vi.mock('#/api/system/post', () => ({ getPostListApi: vi.fn() }));
+vi.mock('#/api/system/role', () => ({ getRoleListApi: vi.fn() }));
+vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));
+vi.mock('#/composables/use-field-access', () => ({
+  useFieldAccess: () => ({ canEdit: () => true, canView: () => true, ready: computed(() => true) }),
+}));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    emits: ['change', 'restored'],
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.search?.(), slots.actions?.(), slots.default?.()]);
+    },
+  },
+}));
+vi.mock('#/components/list-more-filters.vue', () => ({ default: { render: () => null } }));
+// 批量操作、详情、编辑弹窗另有测试，这里不渲染。
+vi.mock('../batch-actions.vue', () => ({ default: { render: () => null } }));
+vi.mock('../detail.vue', () => ({ default: { render: () => null } }));
+vi.mock('../edit.vue', () => ({ default: { render: () => null } }));
+vi.mock('ant-design-vue', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('ant-design-vue')>();
+  return { ...actual, message: { ...actual.message, success: api.success } };
+});
+
+const EXPORT_CODES = ['system:export:create', 'system:user:export'];
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountPage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(UserManagement) });
+  app.use(Antd);
+  app.directive('access', {});
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  return host;
+}
+
+function exportButton(host: HTMLElement) {
+  return [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === 'operations.common.exportAll',
+  );
+}
+
+beforeEach(() => {
+  api.codes = [];
+  api.list.mockResolvedValue({ items: [], searchableFields: [], total: 0 });
+  api.createExport.mockResolvedValue({});
+});
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
+
+describe('user CSV import and async export', () => {
+  it('imports users from a CSV file and reloads the list', async () => {
+    api.import.mockResolvedValue({ errors: [], failed: 0, imported: 3 });
+    const host = await mountPage();
+    const input = host.querySelector<HTMLInputElement>('.ant-upload input[type="file"]')!;
+    expect(input.accept).toBe('.csv,text/csv');
+    const csv = new File(['username\nalice\n'], 'users.csv', { type: 'text/csv' });
+
+    Object.defineProperty(input, 'files', { configurable: true, value: [csv] });
+    input.dispatchEvent(new Event('change'));
+    await flush();
+
+    expect(api.import).toHaveBeenCalledWith(csv);
+    expect(api.success).toHaveBeenCalledWith(
+      'system.texts.successfullyImportedArg0Users:{"arg0":3}',
+    );
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  // 导出任务要求同时具备创建导出任务和导出用户两个权限，与服务端校验一致。
+  it.each([[['system:export:create']], [['system:user:export']]])(
+    'hides the export without both export permissions (%j)',
+    async (codes) => {
+      api.codes = codes;
+      const host = await mountPage();
+
+      expect(exportButton(host)).toBeUndefined();
+    },
+  );
+
+  it('exports the filtered users as a background task', async () => {
+    api.codes = EXPORT_CODES;
+    const host = await mountPage();
+    const username = host.querySelector<HTMLInputElement>('[data-field="username"] input')!;
+    username.value = 'alice';
+    username.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+
+    exportButton(host)!.click();
+    await flush();
+
+    expect(api.createExport).toHaveBeenCalledWith(
+      'user',
+      expect.objectContaining({ username: 'alice' }),
+    );
+    expect(api.push).toHaveBeenCalledWith('/system/export-task');
+  });
+});

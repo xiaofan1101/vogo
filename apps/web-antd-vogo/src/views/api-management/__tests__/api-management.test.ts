@@ -118,6 +118,41 @@ describe('API registrations', () => {
     expect(row).toContain('Read configuration');
   });
 
+  it('explains the token header and idempotent request body for the job trigger API', async () => {
+    const jobTrigger = {
+      ...registration,
+      code: 'openapi:job:trigger',
+      method: 'POST',
+      name: '触发任务',
+      path: '/openapi/jobs/trigger',
+    };
+    mocks.get.mockResolvedValue({ items: [registration, jobTrigger] });
+    const { host } = await mountPage('/api-management/apis');
+    const openDetails = async (code: string) => {
+      const row = [...host.querySelectorAll('.ant-table-tbody .ant-table-row')].find((item) =>
+        item.textContent?.includes(code),
+      )!;
+      [...row.querySelectorAll<HTMLButtonElement>('.api-row-actions button')]
+        .find((button) => button.textContent?.includes(labels.details))!
+        .click();
+      await flush();
+      return document.querySelector('.ant-drawer-body')?.textContent ?? '';
+    };
+
+    const readDetails = await openDetails('openapi:config:read');
+    expect(readDetails).toContain('Authorization: Bearer <API Token>');
+    expect(readDetails).not.toContain(labels.requestBody);
+    document.querySelector<HTMLButtonElement>('.ant-drawer-close')!.click();
+    await flush();
+
+    const triggerDetails = await openDetails('openapi:job:trigger');
+    expect(triggerDetails).toContain('/openapi/jobs/trigger');
+    expect(triggerDetails).toContain('Authorization: Bearer <API Token>');
+    expect(triggerDetails).toContain(labels.requestBody);
+    expect(triggerDetails).toContain('"requestId": "external-request-001"');
+    expect(triggerDetails).toContain(labels.requestIdHelp);
+  });
+
   it('saves a registration without choosing a group', async () => {
     mocks.get.mockResolvedValue({ items: [registration] });
     const { errors, host } = await mountPage('/api-management/apis');

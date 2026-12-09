@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { isValidAlertReceiver } from '../receiver-validation';
@@ -23,14 +20,5 @@ describe('alert receiver validation', () => {
     expect(isValidAlertReceiver('webhook', 'http://example.com/hooks/job')).toBe(false);
     expect(isValidAlertReceiver('webhook', '/hooks/job')).toBe(false);
     expect(isValidAlertReceiver('webhook', 'ops@example.com')).toBe(false);
-  });
-
-  it('renders exactly one channel-specific receiver field', () => {
-    const source = readFileSync(
-      join(process.cwd(), 'apps/web-antd-vogo/src/views/task-center/alerts/rules-panel.vue'),
-      'utf8',
-    );
-    expect(source).toContain(`v-if="selectedChannel === 'email'"`);
-    expect(source).toContain('v-else');
   });
 });

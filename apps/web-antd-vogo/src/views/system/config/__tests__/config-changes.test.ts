@@ -1,15 +1,88 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import type { Slots } from 'vue';
 
-import { describe, expect, it, vi } from 'vitest';
+import { createApp, h, nextTick } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { configChangeValue } from '../config-change-value';
+import ConfigPage from '../index.vue';
 
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get, post: vi.fn() } }));
+vi.mock('#/locales', () => ({ $t: (key: string) => key, $te: () => true }));
+vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: vi.fn(),
+  useRoute: () => ({ name: 'ConfigManagement', query: {} }),
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
+vi.mock('@vben/stores', () => ({ useUserStore: () => ({ userInfo: { tenantId: 'acme' } }) }));
+vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
+vi.mock('#/components/business-data-view.vue', () => ({
+  default: {
+    setup(_: unknown, { slots }: { slots: Slots }) {
+      return () => h('main', [slots.default?.()]);
+    },
+  },
+}));
 
-function readSource(relativePath: string) {
-  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+const setting = {
+  defaultValue: '120',
+  group: 'auth',
+  inherit: true,
+  key: 'auth.accessTokenExpireMinutes',
+  kind: 'number',
+  limit: '',
+  locked: false,
+  max: 1440,
+  min: 5,
+  name: '访问令牌有效分钟数',
+  options: [],
+  platformValue: '',
+  remark: '',
+  secretSet: false,
+  source: 'custom',
+  value: '90',
+};
+const responses: Record<string, unknown> = {
+  '/admin/config/changes': {
+    items: [
+      {
+        createdAt: '2026-12-01 10:00:00',
+        createdByName: '管理员',
+        id: '1',
+        key: setting.key,
+        name: setting.name,
+        newValue: '90',
+        oldValue: null,
+        secret: false,
+      },
+    ],
+    total: 1,
+  },
+  '/admin/config/settings': {
+    clientIp: '127.0.0.1',
+    groups: [{ key: 'auth', title: '登录授权' }],
+    items: [setting],
+    observability: null,
+  },
+};
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
 
 describe('config change history', () => {
   it('shows a missing value as the default or platform value', () => {
@@ -23,11 +96,36 @@ describe('config change history', () => {
     expect(configChangeValue(null, true)).toBe('system.texts.secretNotSet');
   });
 
-  it('opens the change history from the settings page', () => {
-    const api = readSource('../../../../api/system/config.ts');
-    const page = readSource('../index.vue');
-    expect(api).toContain("'/admin/config/changes'");
-    expect(page).toContain('<ConfigChanges');
-    expect(page).toContain("$t('system.texts.configChanges')");
+  it('opens the change history from the settings page', async () => {
+    mocks.get.mockImplementation(async (url: string) => responses[url]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp({ render: () => h(ConfigPage) });
+    app.use(Antd);
+    app.directive('access', {});
+    app.mount(host);
+    cleanup.push(() => {
+      app.unmount();
+      host.remove();
+    });
+    await flush();
+    expect(mocks.get).not.toHaveBeenCalledWith('/admin/config/changes', expect.anything());
+
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'system.texts.configChanges')!
+      .click();
+    await flush();
+
+    expect(mocks.get).toHaveBeenCalledWith('/admin/config/changes', {
+      params: { key: undefined, page: 1, pageSize: 20 },
+    });
+    const drawer = document.querySelector<HTMLElement>('.ant-drawer-content')!;
+    expect(drawer.querySelector('.ant-drawer-title')?.textContent).toBe(
+      'system.texts.configChanges',
+    );
+    const row = drawer.querySelector('.ant-table-tbody tr.ant-table-row')!;
+    expect(row.textContent).toContain('访问令牌有效分钟数');
+    expect(row.textContent).toContain('system.texts.configNotCustomized');
+    expect(row.textContent).toContain('管理员');
   });
 });

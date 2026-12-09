@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -151,6 +152,9 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 			if children > 0 || documents > 0 {
 				return cmsDocumentParamError("content.category_not_empty")
 			}
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "cms_category", id, true); err != nil {
+				return err
+			}
 			if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).
 				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).
 				Data(do.CmsCategory{DeletedBy: userID}).Update(); err != nil {
@@ -278,6 +282,9 @@ func (s *sCms) DocumentDelete(ctx context.Context, ids []int64) error {
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
 			if err := validateDocumentArticleTx(ctx, tx, tenantID, id); err != nil {
+				return err
+			}
+			if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "cms_article", id); err != nil {
 				return err
 			}
 			if _, err := dao.CmsArticle.Ctx(ctx).TX(tx).

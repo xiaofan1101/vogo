@@ -28,6 +28,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -1084,6 +1085,9 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 			}
 			if members > 0 {
 				return inputerror.New(consts.CodeParamInvalid, "member.level_in_use")
+			}
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "tenant_member_level", id, true); err != nil {
+				return err
 			}
 			// 回收站里的会员不占用等级，但不会被彻底删除，之后可能由后台或本人恢复：一并改为无等级，
 			// 免得恢复后指向已删除的等级。

@@ -9,6 +9,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -60,7 +61,16 @@ func (s *sMemberAuth) DeleteAccount(ctx context.Context, in model.MemberAccountD
 
 // softDeleteMemberTx 删除会员只打删除标记：作废进行中的验证和未用的许可，资料、积分、登录方式都不动，保留期内可以恢复。
 // deletedBy 为 0 表示本人注销，deleted_by 留空；否则是删除会员的管理员。调用方已锁住会员行，并在同一事务里推进会话版本。
+//
+// 后台删除前检查引用：还有未删除的数据以强关系引用这个会员时不删（积分、余额流水、签到、登录日志、收件记录是历史引用，不拦）。
+// 本人注销不做这项检查：注销是会员本人的权利，不能因为商家后台的数据被拦下，提示里也不能让会员看到后台有哪些数据；
+// 注销只打删除标记，引用它的记录照样保留，本人在保留期内登录即恢复。
 func softDeleteMemberTx(ctx context.Context, tx gdb.TX, tenant string, memberID, deletedBy int64) error {
+	if deletedBy > 0 {
+		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "tenant_member", memberID); err != nil {
+			return err
+		}
+	}
 	if err := voidMemberPendingAuthTx(ctx, tx, tenant, memberID); err != nil {
 		return err
 	}

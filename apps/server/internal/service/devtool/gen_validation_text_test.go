@@ -21,6 +21,8 @@ var hanCharacter = regexp.MustCompile(`\p{Han}`)
 
 var missingKeyLiteral = regexp.MustCompile(`MissingKey: "([^"]+)"`)
 
+var tableNameKeyLiteral = regexp.MustCompile(`relations\.RegisterGeneratedTableName\("[^"]+", "([^"]+)"\)`)
+
 // 生成的接口校验标签按项目约定每条规则都写编码，不写中文原文，编码登记在中英文翻译表里：通用提示（页码、ID、状态、批量上限）
 // 复用已登记的编码，字段的必填和长度提示由生成器写进模块的翻译表 internal/library/i18n/locales/<语言>/<模块>.json。
 // 这里对生成的模块套用 internal/library/i18n 覆盖测试的规则：引用的编码都已登记、生成的编码都被用到、
@@ -44,6 +46,10 @@ func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
 	zh, en = checkGeneratedValidationKeys(t, renderReferenceSampleSpecs(t))
 	if key := "gencheck.generated.config_namespace.notification_id_reference_missing"; zh[key] == "" || en[key] != "Notification id: the referenced record does not exist or has been deleted. Choose another one." {
 		t.Errorf("reference columns must register their missing-parent message, got %q / %q", zh[key], en[key])
+	}
+	// 有引用列的表登记自己在删除被拦的提示里的名称（引用方），中英文都有。
+	if key := "gencheck.generated.config_namespace.table_name"; zh[key] == "" || en[key] == "" {
+		t.Errorf("a table with references must register its name for the dependents message, got %q / %q", zh[key], en[key])
 	}
 }
 
@@ -70,9 +76,12 @@ func checkGeneratedValidationKeys(t *testing.T, artifacts []renderedGenerationAr
 	}
 
 	used := map[string]bool{}
-	// 生成的保存检查引用列时报的编码写在 service 里（relations.ReferenceValue 的 MissingKey），不在校验标签里。
-	for _, match := range missingKeyLiteral.FindAllStringSubmatch(contents["service.go"], -1) {
-		used[match[1]] = true
+	// 生成的保存检查引用列时报的编码写在 service 里（relations.ReferenceValue 的 MissingKey），不在校验标签里；
+	// 删除被拦的提示里这张表的名称编码也在 service 的 init 里登记。
+	for _, pattern := range []*regexp.Regexp{missingKeyLiteral, tableNameKeyLiteral} {
+		for _, match := range pattern.FindAllStringSubmatch(contents["service.go"], -1) {
+			used[match[1]] = true
+		}
 	}
 	for _, tag := range goValidationTags(t, contents["api.go"]) {
 		rules, keys := splitValidationTag(tag)

@@ -21,6 +21,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
@@ -238,6 +239,10 @@ func (s *Service) CertificateAuthorityDelete(ctx context.Context, ids []int64) e
 				return adminBusinessError("agent.ca_not_found")
 			}
 			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
+				return err
+			}
+			// 已撤销的节点证书记下的签发机构是历史引用，不拦；启用中的证书上面已单独提示。
+			if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_certificate_authority", row.Id, true); err != nil {
 				return err
 			}
 			userID := userIDFromContext(ctx)

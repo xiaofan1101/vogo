@@ -3,6 +3,7 @@ package menu
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -542,7 +543,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var menus []menuMutationState
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Fields("id, auth_code, path").
+			Fields("id, pid, auth_code, path").
 			Where(do.AdminMenu{TenantId: tenantId}).
 			WhereIn("id", menuIds).
 			Order("id ASC").
@@ -582,30 +583,64 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 		}
 
 		batchID := snowflake.GenID()
-		for _, id := range menuIds {
+		// 逐个删除，下级先删：删除前的引用检查不把同一批里还没删的下级算作引用（上面已确认有效的下级都在这一批里）。
+		for _, id := range menuIdsChildrenFirst(menus) {
+			if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_menu", id); err != nil {
+				return err
+			}
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_menu", id, userId, batchID); err != nil {
 				return err
 			}
-		}
-		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Where(do.AdminMenu{TenantId: tenantId}).
-			WhereIn("id", menuIds).
-			Data(do.AdminMenu{DeletedBy: userId, DeleteBatchId: batchID}).
-			Update(); err != nil {
-			return err
-		}
-		result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Where(do.AdminMenu{TenantId: tenantId}).
-			WhereIn("id", menuIds).
-			Delete()
-		if err != nil {
-			return err
-		}
-		if affected, _ := result.RowsAffected(); affected != int64(len(menuIds)) {
-			return inputerror.Invalid("menu.changed")
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+				Data(do.AdminMenu{DeletedBy: userId, DeleteBatchId: batchID}).
+				Update(); err != nil {
+				return err
+			}
+			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+				Delete()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return inputerror.Invalid("menu.changed")
+			}
 		}
 		return nil
 	})
+}
+
+// menuIdsChildrenFirst 按在这一批里的层级从深到浅排出要删除的菜单，同一层按 ID 排。
+func menuIdsChildrenFirst(menus []menuMutationState) []int64 {
+	parents := make(map[int64]int64, len(menus))
+	for _, menu := range menus {
+		parents[menu.Id] = menu.Pid
+	}
+	// 上级链里在这一批的个数；数到批量大小为止，数据异常成环时也会停。
+	depth := func(id int64) int {
+		level := 0
+		for pid := parents[id]; level < len(parents); pid = parents[pid] {
+			if _, inBatch := parents[pid]; !inBatch {
+				break
+			}
+			level++
+		}
+		return level
+	}
+	ordered := make([]int64, 0, len(menus))
+	levels := make(map[int64]int, len(menus))
+	for _, menu := range menus {
+		ordered = append(ordered, menu.Id)
+		levels[menu.Id] = depth(menu.Id)
+	}
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if levels[ordered[i]] != levels[ordered[j]] {
+			return levels[ordered[i]] > levels[ordered[j]]
+		}
+		return ordered[i] < ordered[j]
+	})
+	return ordered
 }
 
 // SetStatus 修改菜单状态

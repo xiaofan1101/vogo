@@ -293,12 +293,14 @@ func TestDiagnosticCleanupDrainsEveryExpiredBatchPostgres(t *testing.T) {
 }
 
 // 修复前平台管理员删除租户的运行环境时，关联数据按操作者所在的平台租户删除，目标租户的 Agent 配置留了下来。
+// 删除前的引用检查按目标租户查；用过的接入票据是历史引用，不拦删除。
 func TestPlatformEnvironmentDeleteRemovesTheTargetTenantsConfigurationPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
 	base := time.Now().UnixNano() / 100
-	environmentID, configurationID := base+1, base+2
+	environmentID, configurationID, ticketID := base+1, base+2, base+3
 	t.Cleanup(func() {
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_enrollment_ticket WHERE tenant_id=$1", tenantID)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_configuration WHERE tenant_id=$1", tenantID)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_runtime_environment WHERE tenant_id=$1", tenantID)
 	})
@@ -309,6 +311,12 @@ func TestPlatformEnvironmentDeleteRemovesTheTargetTenantsConfigurationPostgres(t
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_configuration
 		(id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,settings,status)
 		VALUES($1,$2,$3,'task','round_robin','serial',10,'{}'::jsonb,'enabled')`, configurationID, tenantID, environmentID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_enrollment_ticket
+		(id,tenant_id,runtime_environment_id,configuration_id,token_hash,expires_at,status,used_at,used_machine_id,used_agent_id)
+		VALUES($1,$2,$3,$4,repeat('a',64),now()-interval '1 day','consumed',now()-interval '2 days','machine-1','agent-1')`,
+		ticketID, tenantID, environmentID, configurationID); err != nil {
 		t.Fatal(err)
 	}
 	if err := New().PlatformRuntimeEnvironmentDelete(platformAdmin(), tenantID, []int64{environmentID}); err != nil {

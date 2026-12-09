@@ -46,9 +46,14 @@ func RegisterGeneratedSoftDeleteTable(table string) {
 	tenantSoftDeleteTables[table] = true
 }
 
-// tenantHistoricalReferences lists snapshot/history relations whose parent may be soft-deleted.
-// Every relation not listed here is a strong relation and requires an active parent when that
-// parent supports soft deletion. Physical parent loss is still reported for both relation kinds.
+// tenantHistoricalReferences 是历史引用：父记录软删除后子记录照样保留、照样显示。没列在这里的都是强关系：父表支持软删除时
+// 要求父记录有效，删除父记录前的引用检查（RestrictDeletedDataChildrenTx）见到还有未删除的子记录就拦下。两种关系在回收站
+// 永久删除父记录前都要检查（子记录还在就不能物理删除），父记录物理上不在了孤儿巡检都会报出。
+//
+// 怎么选：子记录记录的是已经发生的事（日志、流水、发送和执行记录、收件记录、已撤销的凭证、已用过或过期的票据），或是父记录
+// 删除后自动失效、恢复后重新生效的授权映射，选历史引用；子记录是还在起作用的配置或业务数据（上级、所属分类、负责人、
+// 正在用的等级），父记录删了它就指向一条无效的记录，选强关系。随父记录一起删、一起恢复的从属关系（deletedOwnedRelations）
+// 不在这里，删除前的引用检查跳过它们。
 var tenantHistoricalReferences = map[string]bool{
 	"admin_external_identity.user_id":                true,
 	"admin_employee.primary_dept_id":                 true,
@@ -61,25 +66,32 @@ var tenantHistoricalReferences = map[string]bool{
 	"admin_notice_recipient.user_id":                 true,
 	"agent_diagnostic_sample.node_id":                true,
 	"agent_diagnostic_sample.runtime_environment_id": true,
-	"config_release.namespace_id":                    true,
-	"job_alert_event.execution_id":                   true,
-	"job_alert_event.job_id":                         true,
-	"job_alert_event.rule_id":                        true,
-	"job_execution.job_id":                           true,
-	"job_execution.runtime_environment_id":           true,
-	"job_execution_attempt.agent_id":                 true,
-	"job_execution_shard.assigned_agent_id":          true,
-	"job_execution_shard.preferred_agent_id":         true,
-	"monitor_alert_delivery.incident_id":             true,
-	"monitor_alert_incident.rule_id":                 true,
-	"sms_send_log.template_id":                       true,
-	"sys_attachment_delete_queue.attachment_id":      true,
-	"tenant_member_balance_log.member_id":            true,
-	"tenant_member_checkin.member_id":                true,
-	"sys_login_log.user_id":                          true,
-	"tenant_member_login_log.member_id":              true,
-	"tenant_member_notice_recipient.member_id":       true,
-	"tenant_member_points_log.member_id":             true,
+	// 接入票据没有删除入口，过期、用过或撤销后按状态保留为历史；删除运行环境前由模块拦下还有效的票据
+	// （agent.environment_has_tickets），恢复配置时撤销它没用过的票据。
+	"agent_enrollment_ticket.configuration_id":       true,
+	"agent_enrollment_ticket.runtime_environment_id": true,
+	// 节点重新接入时旧证书只改为「已撤销」并保留，记下的签发机构是历史；启用中的证书由删除证书颁发机构前的模块检查拦下
+	// （agent.ca_has_node_certificates）。
+	"agent_node_certificate.certificate_authority_id": true,
+	"config_release.namespace_id":                     true,
+	"job_alert_event.execution_id":                    true,
+	"job_alert_event.job_id":                          true,
+	"job_alert_event.rule_id":                         true,
+	"job_execution.job_id":                            true,
+	"job_execution.runtime_environment_id":            true,
+	"job_execution_attempt.agent_id":                  true,
+	"job_execution_shard.assigned_agent_id":           true,
+	"job_execution_shard.preferred_agent_id":          true,
+	"monitor_alert_delivery.incident_id":              true,
+	"monitor_alert_incident.rule_id":                  true,
+	"sms_send_log.template_id":                        true,
+	"sys_attachment_delete_queue.attachment_id":       true,
+	"tenant_member_balance_log.member_id":             true,
+	"tenant_member_checkin.member_id":                 true,
+	"sys_login_log.user_id":                           true,
+	"tenant_member_login_log.member_id":               true,
+	"tenant_member_notice_recipient.member_id":        true,
+	"tenant_member_points_log.member_id":              true,
 }
 
 func TenantOrphanParentMustBeActive(childTable, childColumn, parentTable string) bool {

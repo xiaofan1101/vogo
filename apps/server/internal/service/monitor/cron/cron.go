@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -303,6 +304,9 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 			}
 			if task.Id == 0 {
 				return inputerror.Invalid("cron.tasks_partially_missing")
+			}
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sys_cron", id, true); err != nil {
+				return err
 			}
 			if err := cancelCronExecutionsTx(ctx, tx, tenant, id); err != nil {
 				return err

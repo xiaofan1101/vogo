@@ -206,8 +206,31 @@ return err
 - 唯一冲突由数据库唯一索引兜底，按 PostgreSQL 错误码 `23505` 加约束名识别，再转成业务报错（`isPostCodeConflict`）。
 - 编辑和改状态检查影响行数：单条看 `RowsAffected`，批量用 `pgmodel.RequireAffected(result, err, len(ids), "<编码>")`。
 - 批量 ID 先 `batchids.NormalizeInt64`（去重，上限 100）。
-- 删除：`LockUpdate` 锁住记录，`relations.ValidateDeletedDataReferences` 检查引用，先写 `DeletedBy` 再 `.Delete()`（软删除）。
+- 删除：`LockUpdate` 锁住记录，`relations.ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)` 检查引用，先写 `DeletedBy` 再 `.Delete()`（软删除），见第 3.5 节。
 - 内置数据的名称存编码，编辑时用 `i18n.KeepSeedKey` 保留编码（第 6 节）。
+
+### 3.5 删除前的引用检查
+
+项目禁止数据库外键，「哪张表的哪一列指向哪张表」登记在 `internal/library/relations`（`TenantRestoreReferenceColumns`，代码生成的模块由生成的代码登记）。回收站登记的租户资源（`recyclecatalog.DeletedDataResources` 里不带 `NoTenant` 的）被模块删除时，**必须**在删除事务里、软删除之前调用引用检查：
+
+- 还没锁住记录时调用 `relations.RestrictDeletedDataChildrenTx(ctx, tx, "<表>", id)`：先锁住记录，不存在时报 `relations.record_missing`；
+- 已经锁住记录（模块要先报自己的「不存在」提示）时调用 `relations.ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)`。
+
+模块自己的专门提示（如「该用户是部门负责人」「请先删除子菜单」）放在引用检查之前；批量删除逐条检查，有上下级的先删下级（同一批里还没删的下级会被算作引用，见 `system/menu` 的 `menuIdsChildrenFirst`）。平台跨租户删除时，传给检查的上下文要换成被删除记录的租户（`bizctx.WithValues`，见 `agentmanager` 的 `referenceCheckContext`）。还有未删除的子记录以强关系指向它时报 `relations.dependents_exist`，提示按请求语言列出引用方的名称和条数（删除部门时：「仍有数据引用该记录：用户 3 条；任务 1 条。请先处理这些记录」），只数当前租户、未删除、强关系的子记录，不显示表名、ID 和记录内容；名称登记在 `relations` 的 `referenceTableNames`（编码 `relations.tables.<表>`），新增子表时一并登记中英文（`TestReferencingTablesHaveDisplayNames`），代码生成的模块用表注释登记（`RegisterGeneratedTableName`）。回收站永久删除前的检查（`activeOnly` 为 `false`）强关系和历史引用都算，回收站里的子记录也算，报 `relations.purge_dependents_exist`。
+
+代码生成的模块可以引用任何回收站登记的租户资源，所以即使现在没有登记的表引用某个资源，它的删除也要调用检查。
+
+**强关系与历史引用怎么选**（逐条登记在 `relations` 的 `tenantHistoricalReferences`，没列进去的都是强关系）：
+
+| 关系     | 子记录是什么                                                                                                                         | 删除父记录时                   | 例子                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------ |
+| 强关系   | 还在起作用的配置或业务数据，父记录删了它就指向一条无效的记录                                                                         | 拦下，先处理子记录             | 上级部门、所属分类、部门负责人、会员等级和分组、任务的告警规则           |
+| 历史引用 | 已经发生的事：日志、流水、发送和执行记录、收件记录、已撤销的凭证、用过或过期的票据；或父记录删除后自动失效、恢复后重新生效的授权映射 | 照常删除，子记录保留、照样显示 | 登录日志、积分流水、短信发送记录、告警事件、任务执行记录、身份源角色映射 |
+| 从属关系 | 随父记录一起删除、一起恢复（`recyclecatalog.DeletedPermissionRelations`，删除时用 `relations.SoftDeletePermissionRelationsTx`）      | 不算引用                       | 用户角色、角色菜单、公告收件人、任务依赖、运行环境的 Agent 配置          |
+
+拿不准时选强关系：拦下删除不丢数据，以后可以再放开；历史引用的子记录要能在父记录删除后独立显示（保存追溯需要的名称、编码等快照）。流程（`FlowSnapshotReferences`）和开放 API 令牌（`managedAPIRevocableReferences`）引用用户、角色、部门、配置应用、任务的列是可撤销的授权或快照，不进孤儿关系，删除父记录时不拦。
+
+**开发时的检查**：`internal/test/repocheck/delete_reference_check_test.go` 扫描 `internal` 下的非测试代码，找出对每个租户资源表的软删除（`Data(do.<表>{DeletedBy: ...})`、对 `dao.<表>`/`tx.Model(dao.<表>.Table())` 开头的查询或赋过这类查询的局部变量调用不带 `Unscoped` 的 `Delete()`、SQL 里的 `UPDATE <表> SET ... deleted_at = ...`），要求所在函数在这之前以同一张表的字面量调用上面两个检查之一，漏了就失败并写明哪个文件、哪个函数、哪个资源、怎么补。确实不需要检查的软删除写进同文件的 `deleteReferenceCheckExemptions` 并写明理由（理由依赖「没有表引用它」的标 `unreferenced`，以后有表引用它时检查会失败）；没有模块删除入口的资源写进 `tenantResourcesWithoutModuleDelete`。把查询当参数传进来的删除（例如按从属关系级联）认不出来，所以每个资源至少要找到一处删除，或写明没有删除入口的理由。
 
 ## 4. 新模块要同步登记的地方
 
@@ -224,7 +247,7 @@ return err
 | 文案               | `internal/library/i18n/locales/{zh-CN,en-US}/<领域>.json`；菜单标题在 `menu.json`                                                                                                                                                         | `library/i18n` 覆盖测试                                |
 | 操作日志           | `operlog.json` 的 `operlog.modules.<路由第一段>`、`operlog.actions.<动作>`；要记录「查看」时加进 `service/system/config/list_settings.go` 的 `OperationLogModules` 和 `service/system/config/definitions.go` 里 `sys.log.module` 的默认值 | —                                                      |
 | 回收站             | `internal/library/recyclecatalog/deleted_data_catalog.go`；`shared.sql` 的回收站资源行；`permission.go` 的 deleted-data 权限码；`menu.seed.<前缀>_deleted_<动作>` 文案                                                                    | `TestSeededRecycleBinButtonsMatchTheCatalog` 等        |
-| 数据引用           | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`（代码生成的模块由生成的代码登记，见下文）                                                                         | `TestOrphanSoftDeleteMetadataMatchesSharedSchema`      |
+| 数据引用           | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节）                   | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等   |
 | 字段权限           | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由                                                       | CI `field_catalog.py --check`                          |
 | 列表筛选           | `internal/library/listfilter/catalog.json` 加资源（前端共用）                                                                                                                                                                             | —                                                      |
 | 生成文档           | `go run ./hack/tools/gen-api-contract`、`go run ./hack/tools/gen-permission-matrix`（第 14 节）                                                                                                                                           | CI 比对权限矩阵                                        |
@@ -266,7 +289,7 @@ return err
   - 导入表、同步字段时推断默认值，依次看：这张表这一列已有的登记（手写模块的表，只能沿用）；`pid`、`parent_id` 指本表；`<名字>_id` 对应名为 `<名字>` 的表，或与本表同前缀的 `<前缀>_<名字>`（如 `shop_order_item` 的 `order_id` 对应 `shop_order`）；别的表的同名列登记都指向同一张表时沿用（如 `dept_id` 对应 `admin_dept`），指向不止一张（如 `menu_id`）时不猜。
   - 父表只能是本表，或回收站登记的租户资源表（手写模块的和已编进程序的生成模块的，不含平台专用资源）：这些表的记录删除后进回收站，永久删除前做引用检查，被引用的父记录删不掉。日志、会话、队列这类按保留期直接清理的表，和不在租户备份里的平台表不能选：引用它们的记录会变成孤儿，跨租户恢复时找不到父记录而失败。字段配置页的下拉只列这些表（`/admin/platform/gen/selects` 的 `refTables`），本表和「不是引用」由页面加上。
   - 保存配置和预览、执行生成时，没指定的候选列再推断一次并存进配置；推断不出的列一次全部报出（`devtool.reference_unresolved`，表里有、字段配置里没有的候选列也算，要先同步字段），父表不允许的（`devtool.reference_table_invalid`）和与已有登记不同的（`devtool.reference_conflict`）拒绝。
-  - 生成的引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。删除父记录的模块要调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx` 才会被生成模块的引用拦下（生成的模块、部门、岗位、字典类型、附件、配置中心、任务中心是这样）；没调用的手写模块只在回收站永久删除时检查。
+  - 生成的引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。回收站登记的租户资源的删除都在软删除前调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx`（第 3.5 节，`repocheck` 检查），会被生成模块的引用拦下，提示里引用方的名称是生成配置里的表注释（生成的 service 用 `relations.RegisterGeneratedTableName` 登记 `<模块>.generated.<表>.table_name`，文案由生成器写进模块的翻译表）。
   - 引用别的生成模块的表时，那个模块要先生成并编进程序（它在 `init` 里登记回收站资源后才能选）；生成模块之间 `init` 的先后不定，所以登记时不检查父表，父表由生成器在生成前检查。
 - 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。
 
@@ -485,7 +508,7 @@ return err
 
 ### 15.3 仓库规则检查
 
-`internal/test/repocheck` 检查：分层与依赖方向、目录对应、`service/system` 根目录只放测试、ORM 写法（`do` 不写时间列、`Data` 不传 map、`Scan` 不扫标量、`Raw().Value()` 不带 `RETURNING`）、public 表经 `pgmodel`、租户表白名单与 RLS 一致、初始化 SQL 不含破坏性语句、种子文字都已翻译、定时任务种子、字段守卫范围口径、不建框架 i18n 目录等。新增全仓规则时加到这里。
+`internal/test/repocheck` 检查：分层与依赖方向、目录对应、`service/system` 根目录只放测试、ORM 写法（`do` 不写时间列、`Data` 不传 map、`Scan` 不扫标量、`Raw().Value()` 不带 `RETURNING`）、public 表经 `pgmodel`、租户表白名单与 RLS 一致、初始化 SQL 不含破坏性语句、种子文字都已翻译、定时任务种子、字段守卫范围口径、不建框架 i18n 目录、回收站租户资源的删除前都做引用检查（第 3.5 节）等。新增全仓规则时加到这里。
 
 ## 16. 运行与验证
 

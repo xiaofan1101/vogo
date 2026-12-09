@@ -498,6 +498,12 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 			if err = systemguard.EnsureRoleManageableTx(ctx, tx, tenantId, id, actorScope); err != nil {
 				return err
 			}
+			// 用户角色、角色菜单、角色数据范围随角色一起删除、一起恢复，不算引用；身份源映射和目录派生授权是历史引用，
+			// 流程发起角色和开放 API 令牌的角色是可撤销授权（都只对未删除的角色生效，角色恢复后重新生效），也不拦。
+			// 拦的是代码生成的模块等以强关系引用角色的数据。
+			if err = relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_role", id); err != nil {
+				return err
+			}
 		}
 		// 删除角色会放宽成员的字段权限，放宽后的字段不能超出操作人自己的。
 		if err := systemguard.EnsureRolesRetirementWithinActorTx(ctx, tx, tenantId, ids); err != nil {

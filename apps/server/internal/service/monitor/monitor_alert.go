@@ -23,6 +23,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/notification"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -275,14 +276,20 @@ func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
 	now := gtime.Now()
 	return tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).
-				Data(do.MonitorAlertRule{DeletedBy: bizctx.UserID(ctx)}).Update()
+			row, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
+			if row.IsEmpty() {
 				return monitorAlertInputError("monitor.rule_not_found")
+			}
+			// 告警事件是历史引用，不拦；进行中的事件在下面改为已解决。
+			if err = relations.ValidateDeletedDataReferences(ctx, tx, "monitor_alert_rule", id, true); err != nil {
+				return err
+			}
+			if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).
+				Data(do.MonitorAlertRule{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
+				return err
 			}
 			if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).Delete(); err != nil {
 				return err

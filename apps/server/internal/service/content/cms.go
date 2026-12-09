@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -373,6 +374,9 @@ func cmsArticleListFields(includeContent bool) string {
 }
 
 func softDeleteCmsArticleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id int64) error {
+	if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "cms_article", id); err != nil {
+		return err
+	}
 	if _, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 		Where(do.CmsArticle{Id: id, TenantId: tenantId}).
 		Data(do.CmsArticle{DeletedBy: userId}).

@@ -199,6 +199,10 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 			if root.IsEmpty() {
 				return noticeNotFoundError()
 			}
+			// 收件记录随公告一起删除、一起恢复，投递记录是历史，都不算引用；拦的是代码生成的模块等以强关系引用公告的数据。
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_notice", id, true); err != nil {
+				return err
+			}
 			if err := cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id}); err != nil {
 				return err
 			}

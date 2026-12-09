@@ -207,8 +207,8 @@ func TestInferAndSyncColumnsFillReferenceTables(t *testing.T) {
 	}
 }
 
-// 生成的 service 在 init 里按「引用的表」登记引用（不登记「不是引用」和普通列），保存前锁住编辑表单里引用列的父记录，
-// 父记录不在时的提示按字段登记进模块的翻译表；没有引用列的模块不调用这两个入口。
+// 生成的 service 在 init 里按「引用的表」登记引用（不登记「不是引用」和普通列）和这张表在删除被拦的提示里的名称，保存前锁住
+// 编辑表单里引用列的父记录，父记录不在时的提示按字段登记进模块的翻译表；没有引用列的模块不调用这几个入口。
 func TestGeneratedServiceRegistersAndChecksReferences(t *testing.T) {
 	contents := map[string]string{}
 	for _, artifact := range renderReferenceSampleSpecs(t) {
@@ -220,6 +220,7 @@ func TestGeneratedServiceRegistersAndChecksReferences(t *testing.T) {
 		`relations.RegisterGeneratedReference("config_namespace", "cluster_id", "config_cluster")`,
 		`relations.RegisterGeneratedReference("config_namespace", "notification_id", "admin_notice")`,
 		`relations.ReferenceValue{Column: "notification_id", Value: input.NotificationId, MissingKey: "gencheck.generated.config_namespace.notification_id_reference_missing"}`,
+		`relations.RegisterGeneratedTableName("config_namespace", "gencheck.generated.config_namespace.table_name")`,
 	} {
 		if !strings.Contains(service, want) {
 			t.Errorf("the generated service must contain %s:\n%s", want, service)
@@ -240,7 +241,7 @@ func TestGeneratedServiceRegistersAndChecksReferences(t *testing.T) {
 	}
 
 	for _, artifact := range renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}) {
-		if artifact.spec.Name == "service.go" && (strings.Contains(string(artifact.content), "RegisterGeneratedReference") || strings.Contains(string(artifact.content), "LockReferenceParentsTx")) {
+		if artifact.spec.Name == "service.go" && (strings.Contains(string(artifact.content), "RegisterGeneratedReference") || strings.Contains(string(artifact.content), "LockReferenceParentsTx") || strings.Contains(string(artifact.content), "RegisterGeneratedTableName")) {
 			t.Errorf("a module without reference columns must not register or check references:\n%s", artifact.content)
 		}
 	}

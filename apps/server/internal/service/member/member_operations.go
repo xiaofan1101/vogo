@@ -224,6 +224,9 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 			if grants > 0 {
 				return membermenu.MemberOperationInputError("member.group_has_menus")
 			}
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "tenant_member_group", id, true); err != nil {
+				return err
+			}
 			if _, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).
 				Data(do.TenantMemberGroup{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
 				return err
@@ -411,6 +414,10 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 			}
 			if children > 0 {
 				return membermenu.MemberOperationInputError("member.menu_has_children")
+			}
+			// 分组的菜单授权随菜单一起删除、一起恢复，不算引用。
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "tenant_member_menu", id, true); err != nil {
+				return err
 			}
 			batch := snowflake.GenID()
 			if err = relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_menu", id, bizctx.UserID(ctx), batch); err != nil {
@@ -840,6 +847,10 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 			}
 			if root.IsEmpty() {
 				return inputerror.Invalid("member.portal_notice_not_found")
+			}
+			// 收件记录随通知一起删除、一起恢复，不算引用。
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "tenant_member_notice", id, true); err != nil {
+				return err
 			}
 			batch := snowflake.GenID()
 			if err := relations.SoftDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_notice", id, bizctx.UserID(ctx), batch); err != nil {

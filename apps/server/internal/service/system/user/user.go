@@ -1003,6 +1003,11 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err := systemorg.EnsureNotDeptLeaderTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
+			// 还有未删除的数据以强关系引用这个用户时不删（部门负责人上面已单独提示）。登录日志、公告收件记录、员工档案、外部身份
+			// 和目录派生授权是历史引用，不拦：外部身份由下面的 RevokeUserIdentitiesTx 改为已撤销并保留追溯。
+			if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_user", id); err != nil {
+				return err
+			}
 			hasSuperRole, err := systemguard.EnsureAccountManageableTx(ctx, tx, tenantId, userId, superRoleId, id)
 			if err != nil {
 				return err

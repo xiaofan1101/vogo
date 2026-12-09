@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/operlog"
+	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
@@ -411,6 +412,11 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 				}
 				if !ticket.IsEmpty() {
 					return adminBusinessError("agent.environment_has_tickets")
+				}
+				// Agent 配置随运行环境一起删除、一起恢复，不算引用；诊断样本、执行记录和用过、过期的接入票据是历史引用。
+				// 节点、证书颁发机构和任务上面已单独提示，这里拦的是其余以强关系引用运行环境的数据。
+				if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_runtime_environment", id, true); err != nil {
+					return err
 				}
 
 				environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).

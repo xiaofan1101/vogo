@@ -107,6 +107,11 @@ func loadTenantRoute(ctx context.Context, tenantID string, includeDeleted bool) 
 	return route, err
 }
 
+// referenceCheckContext 是删除前引用检查用的上下文：检查按上下文里的租户查子记录，平台跨租户删除时换成被删除记录的租户。
+func referenceCheckContext(ctx context.Context, tenantID string) context.Context {
+	return bizctx.WithValues(ctx, bizctx.Values{TenantID: tenantID})
+}
+
 func requireAllDataScope(ctx context.Context) error {
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)

@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -332,15 +333,22 @@ func (s *Service) AlertRuleDelete(ctx context.Context, ids []int64) error {
 	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			model := tx.Model(dao.JobAlertRule.Table()).Ctx(txCtx).Where(do.JobAlertRule{Id: id, TenantId: tenantID})
-			result, err := model.Data(do.JobAlertRule{
-				Status: jobmodel.StatusDisabled, DeletedBy: userID, UpdatedBy: userID,
-			}).Update()
+			row, err := tx.Model(dao.JobAlertRule.Table()).Ctx(txCtx).Where(do.JobAlertRule{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
 			if err != nil {
 				return err
 			}
-			if affected, _ := result.RowsAffected(); affected == 0 {
+			if row.IsEmpty() {
 				return businessError("job.alert_rule_not_found")
+			}
+			// 告警事件是历史引用，不拦；排队中的事件在下面取消。
+			if err = relations.ValidateDeletedDataReferences(txCtx, tx, "job_alert_rule", id, true); err != nil {
+				return err
+			}
+			model := tx.Model(dao.JobAlertRule.Table()).Ctx(txCtx).Where(do.JobAlertRule{Id: id, TenantId: tenantID})
+			if _, err = model.Data(do.JobAlertRule{
+				Status: jobmodel.StatusDisabled, DeletedBy: userID, UpdatedBy: userID,
+			}).Update(); err != nil {
+				return err
 			}
 			if _, err = model.Delete(); err != nil {
 				return err

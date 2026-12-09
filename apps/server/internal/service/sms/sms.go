@@ -26,6 +26,7 @@ import (
 	"vogo/internal/library/listfilter"
 	"vogo/internal/library/logforward"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	smsprovider "vogo/internal/library/sms"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -184,6 +185,17 @@ func (s *sSMS) TemplateDelete(ctx context.Context, ids []int64) error {
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range batchids.UniqueInt64s(ids) {
+			row, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				continue
+			}
+			// 发送记录是历史引用，不拦。
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "sms_template", id, true); err != nil {
+				return err
+			}
 			if _, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: id, TenantId: tenantID}).
 				Data(do.SmsTemplate{DeletedBy: bizctx.UserID(ctx)}).Update(); err != nil {
 				return err

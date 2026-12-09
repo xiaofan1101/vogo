@@ -17,6 +17,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/relations"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -220,6 +221,19 @@ func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64
 		userID   = userIDFromContext(ctx)
 	)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		// 逐条锁住要删的配置项再检查引用；不在这个命名空间里的 ID 跳过，与下面按影响行数判断一致。
+		for _, id := range ids {
+			row, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Id: id}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				continue
+			}
+			if err := relations.ValidateDeletedDataReferences(ctx, tx, "config_item", id, true); err != nil {
+				return err
+			}
+		}
 		query := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).WhereIn("id", ids)
 		result, err := query.Data(do.ConfigItem{DeletedBy: userID}).Update()
 		if err != nil {

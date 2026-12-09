@@ -803,6 +803,9 @@ func (s *Service) NamespaceLinkDelete(ctx context.Context, id int64) error {
 		if count == 0 {
 			return configCenterError("config_center.link_not_found")
 		}
+		if err = relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_namespace_link", id); err != nil {
+			return err
+		}
 		if err = deleteLinkedNamespaceInstancesTx(ctx, tx, tenantID, "l.id = ?", id); err != nil {
 			return err
 		}

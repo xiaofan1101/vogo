@@ -33,7 +33,7 @@ func {{.EntityName}}() *s{{.EntityName}} {
 // init 登记这张表：租户业务表白名单（租户备份、恢复、数据导出和清理按它逐表处理）、软删除表（引用它的关系要求父记录有效），
 // 回收站资源（删除的记录在页面的回收站入口里查看、恢复、永久删除；删除不级联别的表，不按删除批次恢复，列表显示、
 // 按关键字搜索的列是 Fields），以及生成配置里「引用的表」指定的引用列（跨租户恢复备份时改写 ID，删除前的引用检查、
-// 回收站恢复前的父记录检查和孤儿数据巡检都按它）。
+// 回收站恢复前的父记录检查和孤儿数据巡检都按它）和这张表在删除被拦的提示里的名称。
 func init() {
 	tenancy.RegisterGeneratedTable("{{.Table}}")
 	relations.RegisterGeneratedSoftDeleteTable("{{.Table}}")
@@ -45,7 +45,8 @@ func init() {
 			return do.{{.EntityName}}{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 		},
 	}){{range .References}}
-	relations.RegisterGeneratedReference("{{$.Table}}", "{{.Col.Name}}", "{{.Parent}}"){{end}}
+	relations.RegisterGeneratedReference("{{$.Table}}", "{{.Col.Name}}", "{{.Parent}}"){{end}}{{if .References}}
+	relations.RegisterGeneratedTableName("{{.Table}}", "{{.ReferenceTableNameKey}}"){{end}}
 }
 
 // List 分页查询：搜索栏的字段、「更多筛选」（listfilter/catalog.json 的 {{.Resource}} 项）和创建时间区间

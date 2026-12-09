@@ -58,6 +58,12 @@ func (data TplData) EditReferences() []Reference {
 	return references
 }
 
+// ReferenceTableNameKey 是这张表在删除被拦的提示里作为引用方的名称编码（「仍有数据引用该记录：<名称> 3 条」）：表有引用列时
+// 生成的 service 在 init 里用 relations.RegisterGeneratedTableName 登记，文案是表注释（没填时用表名），见 FieldTexts。
+func (data TplData) ReferenceTableNameKey() string {
+	return TextKeyPrefix(data.ModulePath, data.ShortTable) + "table_name"
+}
+
 // referenceMissingRule 是引用列的父记录不在（不存在、已删除或属于别的租户）时的提示，不是校验标签里的规则。
 func referenceMissingRule(reference Reference) fieldRule {
 	return fieldRule{

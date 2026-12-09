@@ -105,7 +105,7 @@ func TestGeneratedReferencesPostgres(t *testing.T) {
 		if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "admin_notice", noticeID); err != nil {
 			return fmt.Errorf("a deleted record must not block deleting the notice: %w", err)
 		}
-		if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_notice", noticeID, false); messageKey(err) != "relations.dependents_exist" {
+		if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_notice", noticeID, false); messageKey(err) != "relations.purge_dependents_exist" {
 			return fmt.Errorf("purging a notice still referenced by a restorable record was not blocked: %v", err)
 		}
 

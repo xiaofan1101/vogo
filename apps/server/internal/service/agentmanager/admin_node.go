@@ -12,6 +12,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
@@ -282,6 +283,10 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if _, err := certificateModel.Delete(); err != nil {
+				return err
+			}
+			// 证书已随节点撤销并删除；诊断样本和执行分片、执行尝试里记下的节点是历史引用。
+			if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_node", node.Id, true); err != nil {
 				return err
 			}
 			nodeModel := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID})

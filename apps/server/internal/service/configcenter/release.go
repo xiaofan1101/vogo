@@ -15,6 +15,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/relations"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -519,6 +520,9 @@ func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string,
 	byKey := make(map[string]entity.ConfigItem, len(existing))
 	for _, item := range existing {
 		if _, wanted := snapshot[item.Key]; !wanted {
+			if err := relations.RestrictDeletedDataChildrenTx(ctx, tx, "config_item", item.Id); err != nil {
+				return err
+			}
 			if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, Id: item.Id}).
 				Data(do.ConfigItem{DeletedBy: userID}).Update(); err != nil {
 				return err

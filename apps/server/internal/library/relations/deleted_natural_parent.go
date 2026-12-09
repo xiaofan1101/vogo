@@ -46,6 +46,10 @@ func SoftDeleteNaturalChildTx(ctx context.Context, tx gdb.TX, table string, id i
 	if locked.IsEmpty() {
 		return inputerror.Invalid("relations.changed")
 	}
+	// 字典项是回收站资源，代码生成的模块可以引用它：还有未删除的记录以强关系引用它时不删。目前只配置了字典项，表名照写。
+	if err := ValidateDeletedDataReferences(ctx, tx, "sys_dict_data", id, true); err != nil {
+		return err
+	}
 	data := do.SysDictData{DeletedBy: bizctx.UserID(ctx), DeleteParentId: owner["id"].Int64()}
 	if _, err := child.Data(data).Update(); err != nil {
 		return err

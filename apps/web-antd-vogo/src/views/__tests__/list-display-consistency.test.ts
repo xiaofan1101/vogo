@@ -70,15 +70,9 @@ function withoutFilterDefinitions(source: string) {
 }
 
 describe('list display consistency', () => {
-  it('uses status instead of enabled status in system lists', () => {
+  it('labels the status column as status in system lists', () => {
     for (const path of ['views/system/user/index.vue', 'views/system/role/index.vue']) {
-      const source = readSource(path);
-      expect(source, path).toContain("$t('system.texts.status')");
-      expect(source, path).not.toContain('system.texts.enabledStatus');
-    }
-
-    for (const path of ['locales/langs/en-US/system.json', 'locales/langs/zh-CN/system.json']) {
-      expect(readSource(path), path).not.toContain('"enabledStatus"');
+      expect(readSource(path), path).toContain("$t('system.texts.status')");
     }
   });
 

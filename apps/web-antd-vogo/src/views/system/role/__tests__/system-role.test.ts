@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+function readSource(relativePath: string) {
+  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+}
+
+describe('system role data scope', () => {
+  it('exposes department data scope in role edit form', () => {
+    const apiSource = readSource('../../../../api/system/role.ts');
+    const editSource = readSource('../edit.vue');
+    const dataSource = readSource('../data-permissions.vue');
+
+    expect(apiSource).toContain('dataScope?: number');
+    expect(editSource).toContain('dataScope');
+    expect(editSource).toContain('<DataPermissions');
+    expect(dataSource).toContain('normalizeDepartments');
+    expect(dataSource).toContain("text('extraDepartmentsRule')");
+    expect(dataSource).toContain("text('allPreservesExtra')");
+    expect(dataSource).toContain('previewRoleScopeApi');
+    expect(dataSource).toContain("text('currentNotDraft')");
+    expect(apiSource).toContain('deptIds?: string[]');
+  });
+
+  it('exposes extra department grants in user edit form', () => {
+    const apiSource = readSource('../../../../api/system/user.ts');
+    const editSource = readSource('../../user/edit.vue');
+
+    expect(apiSource).toContain('deptScopeIds?: string[]');
+    expect(editSource).toContain('deptScopeIds');
+    expect(editSource).toContain("$t('system.texts.visibleDepartments')");
+    expect(editSource).toContain(
+      "$t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')",
+    );
+  });
+});

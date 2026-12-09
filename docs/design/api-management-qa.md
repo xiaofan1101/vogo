@@ -56,7 +56,7 @@ VOGO_RUN_DB_TESTS=1 VOGO_PG_INTEGRATION_DSN='postgres://postgres:<密码>@127.0.
 空列表修复验证：
 
 ```sh
-pnpm exec vitest run apps/web-antd-vogo/src/api/open-api/index.test.ts apps/web-antd-vogo/src/views/__tests__/api-management.test.ts apps/web-antd-vogo/src/views/__tests__/api-permissions.test.ts
+pnpm exec vitest run apps/web-antd-vogo/src/api/open-api/index.test.ts apps/web-antd-vogo/src/views/api-management/__tests__/api-management.test.ts apps/web-antd-vogo/src/views/system/role/__tests__/api-permissions.test.ts
 pnpm -F @vben/web-antd-vogo run typecheck
 cd apps/server
 go test ./internal/controller/admin/system ./internal/service -run 'TestOpenAPI|TestManagedAPI' -count=1

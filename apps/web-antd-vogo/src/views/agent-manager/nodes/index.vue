@@ -194,6 +194,8 @@ function remove(node: AgentManagerApi.AgentNode) {
     title: $t('agent-manager.common.delete'),
     async onOk() {
       await deleteAgentNodeApi([node.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('agent-manager.common.deleted'));
       await loadData();
     },

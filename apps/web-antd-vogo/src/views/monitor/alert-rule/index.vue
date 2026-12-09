@@ -183,6 +183,8 @@ function removeRule(record: MonitorOperationsApi.AlertRuleItem) {
     title: $t('operations.common.confirm'),
     async onOk() {
       await deleteAlertRuleApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       await loadData();
     },
   });

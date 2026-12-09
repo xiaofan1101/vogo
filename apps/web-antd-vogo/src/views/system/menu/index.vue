@@ -74,10 +74,18 @@ const {
   statusRequest: (ids, enabled) => setMenuStatusApi(ids, enabled ? 1 : 2),
 });
 
+// 菜单在挂载后才加载，表格的 default-expand-all-rows 只在创建时生效，所以由页面控制展开：
+// 首次加载和每次筛选后展开全部，之后的重新加载保留用户的展开状态。
+const expandedRowKeys = ref<string[]>([]);
+function menuIds(items: MenuApi.Item[]): string[] {
+  return items.flatMap((item) => [item.id, ...menuIds(item.children ?? [])]);
+}
+
 async function loadData() {
   loading.value = true;
   try {
     dataSource.value = await getMenuListApi();
+    if (!expandedRowKeys.value.length) expandedRowKeys.value = menuIds(dataSource.value);
   } finally {
     loading.value = false;
   }
@@ -190,6 +198,7 @@ function handleListSearch() {
   appliedExtraFilters.value = { ...extraFilters };
   clearBatchSelection();
   appliedListSearch.value = { ...listSearch };
+  expandedRowKeys.value = menuIds(dataSource.value);
 }
 function handleListReset() {
   resetListFilters(extraFilters);
@@ -279,7 +288,7 @@ function handleListReset() {
       type="info"
     />
     <a-table
-      :key="JSON.stringify(appliedListSearch)"
+      v-model:expanded-row-keys="expandedRowKeys"
       :columns="columns"
       :custom-row="menuRowProps"
       :data-source="filteredList"
@@ -288,7 +297,6 @@ function handleListReset() {
       :row-selection="batchRowSelection"
       :scroll="{ x: 'max-content' }"
       children-column-name="children"
-      default-expand-all-rows
       row-key="id"
       size="middle"
     >

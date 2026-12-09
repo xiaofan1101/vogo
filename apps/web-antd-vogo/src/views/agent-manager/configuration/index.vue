@@ -205,6 +205,8 @@ function removeAuthority(item: AgentManagerApi.CertificateAuthority) {
     title: $t('agent-manager.common.delete'),
     async onOk() {
       await deleteCertificateAuthorityApi([item.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearAuthorityBatchSelection();
       message.success($t('agent-manager.common.deleted'));
       await loadAuthorities();
     },
@@ -221,19 +223,23 @@ onMounted(async () => {
     activeTab.value = 'gateway-certificate';
   }
   await loadEnvironments();
-  await Promise.all([
+  await loadPermittedLists();
+});
+
+// 只加载有权限查看的列表，没有权限的列表后端会拒绝。
+function loadPermittedLists() {
+  return Promise.all([
     canViewConfigurations.value ? loadConfigurations() : Promise.resolve(),
     canViewAuthorities.value ? loadAuthorities() : Promise.resolve(),
   ]);
-});
+}
 
 function handleDataViewChange() {
   clearConfigurationBatchSelection();
   clearAuthorityBatchSelection();
   configurationPagination.current = 1;
   authorityPagination.current = 1;
-  void loadConfigurations();
-  void loadAuthorities();
+  void loadPermittedLists();
 }
 
 useFieldAccess('agent-manager:configuration');
@@ -258,10 +264,7 @@ async function reloadConfiguration() {
       'agent-manager:certificate',
       'agent-manager:enrollment',
     ]"
-    @restored="
-      loadConfigurations();
-      loadAuthorities();
-    "
+    @restored="loadPermittedLists"
     @change="handleDataViewChange"
   >
     <div v-if="canViewPage">

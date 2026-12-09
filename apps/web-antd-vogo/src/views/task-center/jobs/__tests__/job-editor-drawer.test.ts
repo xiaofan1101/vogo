@@ -119,6 +119,15 @@ async function save() {
   await flush();
 }
 
+// 收集测试期间没有被处理的 Promise 错误。
+function collectUnhandledRejections() {
+  const reasons: unknown[] = [];
+  const collect = (reason: unknown) => reasons.push(reason);
+  process.on('unhandledRejection', collect);
+  cleanup.push(() => process.off('unhandledRejection', collect));
+  return reasons;
+}
+
 function savedJob() {
   expect(api.save).toHaveBeenCalledTimes(1);
   return api.save.mock.calls[0]![0] as JobCenterApi.JobSaveParams;
@@ -156,6 +165,19 @@ describe('task job editor', () => {
       agentSelector: { region: 'cn-east', tier: 'batch' },
       environmentId: 'env-prod',
     });
+  });
+
+  it('stops at form validation without saving or leaving an unhandled error', async () => {
+    const unhandled = collectUnhandledRejections();
+    await openNewJobEditor();
+
+    await save();
+
+    expect(document.querySelectorAll('.ant-drawer .ant-form-item-explain-error')).not.toHaveLength(
+      0,
+    );
+    expect(unhandled).toEqual([]);
+    expect(api.save).not.toHaveBeenCalled();
   });
 
   it('offers script jobs only trusted runtime environments', async () => {

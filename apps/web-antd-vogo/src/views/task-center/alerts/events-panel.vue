@@ -176,6 +176,7 @@ onMounted(async () => {
             <a-select
               v-model:value="filters.channel"
               :options="[
+                { label: $t('notification-center.inbox'), value: 'inbox' },
                 { label: 'Email', value: 'email' },
                 { label: 'Webhook', value: 'webhook' },
               ]"

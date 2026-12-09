@@ -90,6 +90,44 @@ describe('visual generator field configuration', () => {
     expect(fieldMeta(host)).toEqual(['tenant_id · varchar(32) · string / string']);
   });
 
+  it('types snowflake id fields from the library as TypeScript strings', async () => {
+    const { host } = await mountFieldConfig();
+
+    for (const label of ['dev.texts.primaryKey', 'dev.texts.parentId', 'dev.texts.createdBy']) {
+      libraryChip(host, label).click();
+      await flush();
+    }
+
+    // 雪花 ID 超过 2^53，前端用 number 会丢精度，主键和关联 ID 一律用字符串。
+    expect(fieldMeta(host)).toEqual([
+      'id · bigserial · int64 / string',
+      'parent_id · bigint · int64 / string',
+      'created_by · bigint · int64 / string',
+    ]);
+  });
+
+  it('types a remote multiple select as an array of string ids', async () => {
+    const { host } = await mountFieldConfig();
+    libraryChip(host, 'dev.texts.name').click();
+    await flush();
+
+    const designType = host.querySelector<HTMLElement>('.field-property-panel .ant-select')!;
+    designType
+      .querySelector('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const search = designType.querySelector<HTMLInputElement>('input')!;
+    search.value = 'remoteSelects';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
+      .find((option) => option.textContent?.trim() === 'dev.texts.remoteMultipleSelect')!
+      .click();
+    await flush();
+
+    expect(fieldMeta(host)).toEqual(['name · jsonb · string / string[]']);
+  });
+
   it('drags a relation field from the library into the design area', async () => {
     const { host } = await mountFieldConfig();
     const chip = libraryChip(host, 'dev.texts.deletedBy');

@@ -160,12 +160,17 @@ function edit(record?: JobCenterApi.AlertRule) {
 }
 
 async function submit() {
+  formState.value.receivers = formState.value.receivers
+    .map((receiver) => receiver.trim())
+    .filter(Boolean);
   try {
-    formState.value.receivers = formState.value.receivers
-      .map((receiver) => receiver.trim())
-      .filter(Boolean);
     await formRef.value?.validateFields();
-    saving.value = true;
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
+  }
+  saving.value = true;
+  try {
     await saveAlertRuleApi(formState.value);
     message.success($t('task-center.alertRules.saved'));
     editorOpen.value = false;
@@ -187,6 +192,8 @@ function remove(record: JobCenterApi.AlertRule) {
     title: $t('task-center.alertRules.delete'),
     async onOk() {
       await deleteAlertRuleApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('task-center.alertRules.deleted'));
       await loadData();
     },

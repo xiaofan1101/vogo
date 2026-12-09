@@ -119,7 +119,7 @@ export const designTypes = computed<Record<string, DesignTypeConfig>>(() => ({
     color: 'red',
     defaultDbType: 'bigserial',
     defaultGoType: 'int64',
-    defaultTsType: 'number',
+    defaultTsType: 'string',
     form: commonFormProps.value,
     icon: 'lucide:key-round',
     label: $t('dev.texts.primaryKey'),
@@ -361,7 +361,7 @@ export const designTypes = computed<Record<string, DesignTypeConfig>>(() => ({
     color: 'processing',
     defaultDbType: 'bigint',
     defaultGoType: 'int64',
-    defaultTsType: 'number',
+    defaultTsType: 'string',
     form: [
       ...commonFormProps.value,
       {
@@ -391,7 +391,7 @@ export const designTypes = computed<Record<string, DesignTypeConfig>>(() => ({
     color: 'processing',
     defaultDbType: 'jsonb',
     defaultGoType: 'string',
-    defaultTsType: 'number[]',
+    defaultTsType: 'string[]',
     form: [
       ...commonFormProps.value,
       {

@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +8,53 @@ const appRoot = existsSync(monorepoAppRoot) ? monorepoAppRoot : join(process.cwd
 
 function readSource(relativePath: string) {
   return readFileSync(join(appRoot, relativePath), 'utf8');
+}
+
+function listVueFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : listVueFiles(path);
+    return entry.name.endsWith('.vue') ? [path] : [];
+  });
+}
+
+const BATCH_SELECTION_CALL = /useTableBatchSelection[<(]/;
+const BATCH_SELECTION_BLOCK =
+  /const \{([^}]*)\} = useTableBatchSelection(?:<[^>]*>)?\(\{([\s\S]*?)\n\}\);/g;
+
+function scriptOf(source: string) {
+  return source.slice(0, source.indexOf('</script>'));
+}
+
+// deleteRequest 选项里用到的删除接口，就是这张表批量删除和单条删除共用的接口。
+function deleteApisOf(options: string) {
+  const start = options.indexOf('deleteRequest:');
+  if (start === -1) return [];
+  const value = options.slice(start + 'deleteRequest:'.length);
+  const next = value.search(/\n {2}\w+:/);
+  return [...(next === -1 ? value : value.slice(0, next)).matchAll(/\b(\w+Api)\b/g)].map(
+    (match) => match[1]!,
+  );
+}
+
+function batchTables(source: string) {
+  return [...scriptOf(source).matchAll(BATCH_SELECTION_BLOCK)].map(([, fields, options]) => ({
+    clear: fields!.match(/\bclearSelection(?::\s*(\w+))?/)?.[1] ?? 'clearSelection',
+    deleteApis: deleteApisOf(options!),
+  }));
+}
+
+// 单条删除：在批量勾选的选项之外调用同一张表的删除接口；body 是从这次调用到所在顶层函数结束的代码。
+function singleDeletes(source: string) {
+  const rest = scriptOf(source).replaceAll(BATCH_SELECTION_BLOCK, '');
+  return batchTables(source).flatMap(({ clear, deleteApis }) =>
+    deleteApis.flatMap((api) =>
+      [...rest.matchAll(new RegExp(String.raw`\b${api}\(`, 'g'))].map(({ index }) => {
+        const end = rest.indexOf('\n}', index);
+        return { api, body: rest.slice(index, end === -1 ? undefined : end), clear };
+      }),
+    ),
+  );
 }
 
 // 批量操作栏本身的行为见 components/__tests__/table-batch-actions.test.ts。
@@ -82,29 +129,26 @@ describe('table batch operation consistency', () => {
       expect(readSource(path), path).not.toContain('<TableBatchActions');
     }
   });
-  // 单条删除或清空后，已经不存在的行不能留在勾选里，否则之后的批量操作会带上它们整批失败。
-  // 挂载页面的行为测试见 views/system/post/__tests__/post-single-delete-selection.test.ts；
-  // 这里检查其余系统管理列表的单条删除也在重新加载前清空勾选。
+  // 单条删除后，已经不存在的行不能留在勾选里，否则之后的批量操作会带上它们整批失败。
+  // 挂载页面的行为测试见 views/system/post/__tests__/post-single-delete-selection.test.ts 等；
+  // 这里找出全部用了 useTableBatchSelection 又有单条删除的页面，检查删除成功后都清空了对应表格的勾选。
   it('clears the batch selection after deleting a single row', () => {
-    const views = {
-      'views/system/attachment/index.vue': 'deleteAttachmentApi([record.id])',
-      'views/system/cron/index.vue': 'deleteCronApi([record.id])',
-      'views/system/dict/data.vue': 'deleteDictDataApi([record.id])',
-      'views/system/dict/index.vue': 'deleteDictTypeApi([record.id])',
-      'views/system/login-log/index.vue': 'deleteLoginLogApi([record.id])',
-      'views/system/menu/index.vue': 'deleteMenuApi([record.id])',
-      'views/system/oper-log/index.vue': 'deleteOperLogApi([record.id])',
-      'views/system/post/index.vue': 'deletePostApi([record.id])',
-      'views/system/role/index.vue': 'deleteRoleApi([record.id])',
-      'views/system/user/index.vue': 'deleteUserApi([record.id])',
-    };
-    for (const [path, call] of Object.entries(views)) {
-      const source = readSource(path);
-      const after = source.slice(
-        source.indexOf(call),
-        source.indexOf('loadData()', source.indexOf(call)),
+    const pages = listVueFiles(join(appRoot, 'views'))
+      .map((file) => ({ path: relative(appRoot, file), source: readFileSync(file, 'utf8') }))
+      .filter(({ source }) => BATCH_SELECTION_CALL.test(source));
+    for (const { path, source } of pages) {
+      expect(batchTables(source), `${path}: parsed batch tables`).toHaveLength(
+        source.match(new RegExp(BATCH_SELECTION_CALL, 'g'))!.length,
       );
-      expect(after, path).toContain('clearBatchSelection()');
     }
+    const deletes = pages.flatMap(({ path, source }) =>
+      singleDeletes(source).map((item) => ({ ...item, path })),
+    );
+    expect(new Set(deletes.map(({ path }) => path)).size).toBeGreaterThan(0);
+
+    const missing = deletes
+      .filter(({ body, clear }) => !body.includes(`${clear}()`))
+      .map(({ api, path }) => `${path}: ${api}`);
+    expect(missing).toEqual([]);
   });
 });

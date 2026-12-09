@@ -142,6 +142,8 @@ function handleDelete(record: TenantPackageApi.Item) {
     title: $t('tenant.package.confirmDelete'),
     async onOk() {
       await deleteTenantPackageApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('tenant.common.operationSuccess'));
       await loadData();
     },

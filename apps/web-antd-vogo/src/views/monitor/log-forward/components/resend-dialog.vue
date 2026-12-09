@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 
 import { type LogForwardApi, resendLogForwardApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 import { logTypeLabel } from '../options';
 
@@ -27,6 +28,12 @@ const logTypes = ref<LogForwardApi.LogType[]>([]);
 const logTypeOptions = computed(() =>
   (target.value?.logTypes ?? []).map((type) => ({ label: logTypeLabel(type), value: type })),
 );
+
+// 开始时间不能晚于现在，预设也只保留不晚于现在的选项。
+const pastPresets = computed(() => {
+  const now = dayjs();
+  return createDatePickerPresets(now, $t).filter((preset) => !preset.value.isAfter(now));
+});
 
 function isFutureDay(current: Dayjs) {
   return current.isAfter(dayjs(), 'day');
@@ -84,6 +91,7 @@ defineExpose({ open: openDialog });
           data-test="log-forward-resend-from"
           :disabled-date="isFutureDay"
           format="YYYY-MM-DD HH:mm:ss"
+          :presets="pastPresets"
           show-time
         />
       </a-form-item>

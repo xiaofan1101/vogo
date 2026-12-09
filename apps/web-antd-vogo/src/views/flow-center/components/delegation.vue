@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { FlowDelegation } from '#/api/flow-center';
 
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
 import { getFlowDelegationApi, saveFlowDelegationApi } from '#/api/flow-center';
+import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 
 import { t } from '../helpers';
 import ActorSelect from './actor-select.vue';
@@ -21,6 +22,7 @@ const form = ref<FlowDelegation>({
   revision: 0,
 });
 const range = ref<[string, string]>();
+const futureDateRangePresets = computed(() => createFutureDateRangePresets());
 watch(
   () => open.value,
   async (v) => {
@@ -59,6 +61,7 @@ async function save() {
 </a-form-item><a-form-item :label="t('effectiveTime')" required>
         <a-range-picker
           v-model:value="range"
+          :presets="futureDateRangePresets"
           show-time
           format="YYYY-MM-DD HH:mm:ss"
           value-format="YYYY-MM-DDTHH:mm:ssZ"

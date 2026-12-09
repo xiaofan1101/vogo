@@ -16,6 +16,7 @@ describe('Agent Manager routes', () => {
     expect(router.currentRoute.value.fullPath).toBe('/agent-manager/environments');
 
     const pages: Record<string, string | undefined> = {};
+    const routeNames: Record<string, string | undefined> = {};
     for (const page of ['environments', 'nodes', 'configuration', 'diagnostics']) {
       await router.push(`/agent-manager/${page}`);
       const matched = router.currentRoute.value.matched;
@@ -25,6 +26,7 @@ describe('Agent Manager routes', () => {
       ]);
       const component = matched.at(-1)?.components?.default as Component & { name?: string };
       pages[page] = component?.name;
+      routeNames[page] = router.currentRoute.value.name?.toString();
     }
 
     expect(pages).toEqual({
@@ -33,5 +35,7 @@ describe('Agent Manager routes', () => {
       environments: 'AgentRuntimeEnvironments',
       nodes: 'AgentNodes',
     });
+    // 路由名与页面组件名、后端菜单名一致。
+    expect(routeNames).toEqual(pages);
   });
 });

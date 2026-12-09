@@ -147,6 +147,8 @@ function remove(record: SmsApi.TemplateItem) {
     content: $t('operations.sms.deleteTemplateConfirm', { name: record.name }),
     async onOk() {
       await deleteSmsTemplateApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       await loadData();
     },
   });

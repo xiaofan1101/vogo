@@ -1,0 +1,76 @@
+import { createApp, h, nextTick } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import EventsPanel from '../events-panel.vue';
+
+const api = vi.hoisted(() => ({ events: vi.fn(), rules: vi.fn() }));
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/api/job-center', () => ({
+  cancelAlertEventApi: vi.fn(),
+  getAlertEventsApi: api.events,
+  getAlertRulesApi: api.rules,
+  retryAlertEventApi: vi.fn(),
+}));
+
+const cleanup: (() => void)[] = [];
+
+async function flush() {
+  for (let n = 0; n < 6; n++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function mountPanel() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(EventsPanel, { jobs: [] }) });
+  app.use(Antd);
+  app.directive('access', {});
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  return host;
+}
+
+function formItem(host: HTMLElement, label: string) {
+  return [...host.querySelectorAll<HTMLElement>('.ant-form-item')].find(
+    (item) => item.querySelector('.ant-form-item-label')?.textContent?.trim() === label,
+  )!;
+}
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
+
+describe('task alert delivery channel filter', () => {
+  it('filters delivery records by the in-app inbox channel', async () => {
+    api.rules.mockResolvedValue({ items: [], total: 0 });
+    api.events.mockResolvedValue({ items: [], total: 0 });
+    const host = await mountPanel();
+
+    formItem(host, 'task-center.alertEvents.channel')
+      .querySelector('.ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    const options = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'notification-center.inbox',
+      'Email',
+      'Webhook',
+    ]);
+    options[0]!.click();
+    await flush();
+    host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await flush();
+
+    expect(api.events).toHaveBeenLastCalledWith(expect.objectContaining({ channel: 'inbox' }));
+  });
+});

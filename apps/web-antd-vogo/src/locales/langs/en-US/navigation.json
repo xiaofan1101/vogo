@@ -1,6 +1,6 @@
 {
   "AgentManager": "Agent Center",
-  "AgentEnvironments": "Runtime Environments",
+  "AgentRuntimeEnvironments": "Runtime Environments",
   "AgentNodes": "Agent Management",
   "AgentConfiguration": "Agent Configuration",
   "AgentDiagnostics": "Performance Diagnostics",

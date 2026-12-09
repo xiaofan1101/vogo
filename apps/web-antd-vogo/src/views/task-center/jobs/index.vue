@@ -201,6 +201,8 @@ function remove(record: JobCenterApi.Job) {
     title: $t('task-center.jobs.delete'),
     async onOk() {
       await deleteJobApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('task-center.jobs.deleted'));
       await Promise.all([loadData(), loadReferenceJobs()]);
     },

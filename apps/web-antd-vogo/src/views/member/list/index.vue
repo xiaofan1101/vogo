@@ -134,6 +134,8 @@ function handleDelete(record: MemberApi.MemberItem) {
     title: $t('member.list.confirmDelete'),
     async onOk() {
       await deleteMemberApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('member.common.operationSuccess'));
       await loadData();
     },

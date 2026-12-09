@@ -131,6 +131,8 @@ function remove(record: MemberApi.MenuItem) {
     content: $t('operations.member.deleteMenuConfirm', { name: record.name }),
     async onOk() {
       await deleteMemberMenuApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       await loadData();
     },
   });

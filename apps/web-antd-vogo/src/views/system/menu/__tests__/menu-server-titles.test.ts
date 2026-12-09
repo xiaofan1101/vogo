@@ -114,10 +114,6 @@ describe('menu titles from the server', () => {
       }),
     ]);
     await mountPage();
-    document
-      .querySelector<HTMLButtonElement>('.ant-table-tbody .ant-table-row-expand-icon')!
-      .click();
-    await flush();
     expect(titleCells()).toEqual(['系统管理', '用户管理']);
 
     const userRow = [...document.querySelectorAll('.ant-table-tbody tr.ant-table-row')].find(
@@ -129,5 +125,59 @@ describe('menu titles from the server', () => {
     await flush();
     const parent = document.querySelector('.ant-modal .ant-select-selection-item');
     expect(parent?.textContent).toBe('系统管理');
+  });
+});
+
+describe('menu tree', () => {
+  function menuTree() {
+    return [
+      menu({
+        children: [
+          menu({
+            children: [
+              menu({ id: '20101', name: 'SystemUserAdd', pid: '201', title: '新增用户', type: 3 }),
+            ],
+            id: '201',
+            name: 'SystemUser',
+            pid: '2',
+            title: '用户管理',
+            type: 2,
+          }),
+        ],
+        id: '2',
+        name: 'System',
+        title: '系统管理',
+      }),
+    ];
+  }
+
+  it('shows every level of child menus once the list loads, without clicking expand', async () => {
+    api.list.mockResolvedValue(menuTree());
+    await mountPage();
+
+    expect(titleCells()).toEqual(['系统管理', '用户管理', '新增用户']);
+  });
+
+  it('expands the matching branches again after a search', async () => {
+    api.list.mockResolvedValue(menuTree());
+    await mountPage();
+    document
+      .querySelector<HTMLButtonElement>('.ant-table-tbody .ant-table-row-expand-icon')!
+      .click();
+    await flush();
+    expect(titleCells()).toEqual(['系统管理']);
+
+    const keyword = document.querySelector<HTMLInputElement>(
+      'input[placeholder="translated:listFilter.menuKeyword"]',
+    )!;
+    keyword.value = '新增';
+    keyword.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'translated:common.search')!
+      .click();
+    await flush();
+
+    expect(titleCells()).toEqual(['系统管理', '用户管理', '新增用户']);
   });
 });

@@ -188,6 +188,8 @@ function remove(record: MemberApi.NoticeItem) {
     content: $t('operations.member.deleteNoticeConfirm', { title: record.title }),
     async onOk() {
       await deleteMemberNoticeApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       await loadData();
     },
   });

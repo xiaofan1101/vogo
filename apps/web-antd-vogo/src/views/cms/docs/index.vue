@@ -151,6 +151,8 @@ function removeCategory(record: CmsDocumentApi.CategoryItem) {
     content: $t('operations.docs.deleteCategoryConfirm', { name: record.name }),
     async onOk() {
       await deleteCmsDocumentCategoryApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearCategoryBatchSelection();
       await loadData();
     },
   });
@@ -204,6 +206,8 @@ function removeDocument(record: CmsDocumentApi.DocumentItem) {
     content: $t('operations.docs.deleteDocumentConfirm', { title: record.title }),
     async onOk() {
       await deleteCmsDocumentApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearDocumentBatchSelection();
       await loadData();
     },
   });

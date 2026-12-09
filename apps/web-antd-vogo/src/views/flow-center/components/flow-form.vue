@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import type { FlowField } from '#/api/flow-center';
 
+import { computed } from 'vue';
+
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
+
 import { t } from '../helpers';
 defineOptions({ name: 'FlowForm' });
 defineProps<{ disabled?: boolean; fields: FlowField[] }>();
 const value = defineModel<Record<string, any>>('value', { required: true });
+const datePickerPresets = computed(() => createDatePickerPresets());
 </script>
 <template>
   <a-form layout="vertical" class="grid gap-x-5 sm:grid-cols-2">
@@ -35,6 +40,7 @@ const value = defineModel<Record<string, any>>('value', { required: true });
         v-else-if="field.type === 'datetime'"
         v-model:value="value[field.key]"
         :disabled="disabled"
+        :presets="datePickerPresets"
         show-time
         format="YYYY-MM-DD HH:mm:ss"
         value-format="YYYY-MM-DDTHH:mm:ssZ"

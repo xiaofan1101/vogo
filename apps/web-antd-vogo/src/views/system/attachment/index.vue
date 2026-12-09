@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { Dayjs } from 'dayjs';
-
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { downloadFileFromBlob } from '@vben/utils';
@@ -25,6 +23,7 @@ import {
   uploadChunkApi,
 } from '#/api/system/attachment';
 import BusinessDataView from '#/components/business-data-view.vue';
+import HistoryRangePicker from '#/components/history-range-picker.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -56,7 +55,7 @@ const searchForm = reactive({
   ext: '',
   driver: '',
   uploader: '',
-  uploadedRange: undefined as [Dayjs, Dayjs] | undefined,
+  uploadedRange: undefined as [string, string] | undefined,
 });
 // 引用来源表在界面上的名称；vue-i18n 按点拆分键名，表名里的点换成下划线。
 const REFERENCE_TABLES = [
@@ -413,7 +412,11 @@ useFieldAccess('system:attachment');
           />
         </a-form-item>
         <a-form-item :label="$t('system.texts.uploadedAt')" data-field="uploadedAt">
-          <a-range-picker v-model:value="searchForm.uploadedRange" />
+          <HistoryRangePicker
+            v-model:value="searchForm.uploadedRange"
+            :show-time="false"
+            value-format="YYYY-MM-DD"
+          />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">

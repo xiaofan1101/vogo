@@ -31,10 +31,20 @@ vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true }),
 }));
+// 用两个按钮代替数据视图切换和回收站恢复后发出的事件。
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
-    setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.default?.()]);
+    emits: ['change', 'restored'],
+    setup(
+      _: unknown,
+      { emit, slots }: { emit: (event: 'change' | 'restored') => void; slots: Slots },
+    ) {
+      return () =>
+        h('main', [
+          h('button', { 'data-view-event': 'change', onClick: () => emit('change') }),
+          h('button', { 'data-view-event': 'restored', onClick: () => emit('restored') }),
+          slots.default?.(),
+        ]);
     },
   },
 }));
@@ -64,6 +74,11 @@ async function mountPage(codes: string[]) {
     app.unmount();
     host.remove();
   });
+  await flush();
+}
+
+async function emitDataViewEvent(event: 'change' | 'restored') {
+  document.querySelector<HTMLButtonElement>(`[data-view-event="${event}"]`)!.click();
   await flush();
 }
 
@@ -135,5 +150,28 @@ describe('Agent configuration page access', () => {
     expect(tabs()).toEqual([]);
     expect(state.configurations).not.toHaveBeenCalled();
     expect(state.authorities).not.toHaveBeenCalled();
+  });
+
+  // 切换数据视图、从回收站恢复后重新加载时，也只请求有权限的列表，不发出会被后端拒绝的请求。
+  describe.each(['change', 'restored'] as const)('after the data view emits %s', (event) => {
+    it('reloads only the CA list for CA managers', async () => {
+      await mountPage(['agent-manager:ca:manage']);
+      state.authorities.mockClear();
+
+      await emitDataViewEvent(event);
+
+      expect(state.authorities).toHaveBeenCalledTimes(1);
+      expect(state.configurations).not.toHaveBeenCalled();
+    });
+
+    it('reloads only the configuration list for package operators', async () => {
+      await mountPage(['agent-manager:configuration:package']);
+      state.configurations.mockClear();
+
+      await emitDataViewEvent(event);
+
+      expect(state.configurations).toHaveBeenCalledTimes(1);
+      expect(state.authorities).not.toHaveBeenCalled();
+    });
   });
 });

@@ -214,6 +214,11 @@ watch(open, (value) => {
 async function submit() {
   try {
     await formRef.value?.validateFields();
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
+  }
+  try {
     if (formState.value.triggerType === 'cron' && !formState.value.cronExpression?.trim()) {
       message.warning($t('task-center.validation.cron'));
       activeTab.value = 'schedule';

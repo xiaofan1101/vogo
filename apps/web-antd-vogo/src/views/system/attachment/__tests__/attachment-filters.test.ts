@@ -9,10 +9,7 @@ describe('attachment filters', () => {
   });
 
   it('includes the whole last day of the upload range', () => {
-    const params = uploadedRangeParams([
-      dayjs('2026-10-01T15:00:00'),
-      dayjs('2026-10-03T09:00:00'),
-    ]);
+    const params = uploadedRangeParams(['2026-10-01', '2026-10-03']);
     expect(dayjs(params.createdFrom).format('YYYY-MM-DD HH:mm:ss')).toBe('2026-10-01 00:00:00');
     expect(dayjs(params.createdTo).format('YYYY-MM-DD HH:mm:ss')).toBe('2026-10-04 00:00:00');
     expect(params.createdTo).toMatch(/[+-]\d{2}:\d{2}$|Z$/);

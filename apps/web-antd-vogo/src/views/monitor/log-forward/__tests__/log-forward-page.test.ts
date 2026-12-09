@@ -338,4 +338,30 @@ describe('log forwarding resend', () => {
     expect(from).toMatch(RFC3339_WITH_OFFSET);
     expect(Date.parse(from)).toBeLessThanOrEqual(Date.now());
   });
+
+  it('offers only the shared date shortcuts that are not in the future and sends the chosen one', async () => {
+    await mountPage();
+    await clickButton('operations.logForward.resend');
+
+    openModal()
+      .querySelector<HTMLInputElement>('.ant-picker input')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+
+    expect(document.querySelector('.ant-picker-dropdown .ant-picker-panel')).not.toBeNull();
+    expect(
+      [...document.querySelectorAll('.ant-picker-presets li')].map((item) =>
+        item.textContent?.trim(),
+      ),
+    ).toEqual(['core.datePicker.yesterday', 'core.datePicker.today']);
+
+    [...document.querySelectorAll<HTMLElement>('.ant-picker-presets li')]
+      .find((item) => item.textContent?.trim() === 'core.datePicker.yesterday')!
+      .click();
+    await flush();
+    await confirmModal();
+    const [{ from }] = mocks.resend.mock.calls[0]!;
+    expect(from).toMatch(RFC3339_WITH_OFFSET);
+    expect(Date.now() - Date.parse(from)).toBeGreaterThan(23 * 60 * 60 * 1000);
+  });
 });

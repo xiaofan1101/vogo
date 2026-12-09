@@ -133,6 +133,8 @@ function handleDelete(record: CmsApi.ArticleItem) {
     title: $t('cms.common.confirmDelete'),
     async onOk() {
       await deleteCmsArticleApi([record.id]);
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearBatchSelection();
       message.success($t('cms.common.operationSucceeded'));
       await loadData();
     },

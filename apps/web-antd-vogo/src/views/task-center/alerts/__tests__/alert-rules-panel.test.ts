@@ -41,7 +41,6 @@ function ruleOf(overrides: Partial<JobCenterApi.AlertRule>): JobCenterApi.AlertR
 }
 
 const cleanup: (() => void)[] = [];
-const handledErrors: unknown[] = [];
 
 async function flush() {
   for (let n = 0; n < 6; n++) {
@@ -55,8 +54,6 @@ async function mountPanel(rules: JobCenterApi.AlertRule[], total = rules.length)
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(AlertRulesPanel, { jobs: [] }) });
-  // 表单校验不通过时保存按钮的处理函数以校验错误结束，Vue 把它交给应用的错误处理。
-  app.config.errorHandler = (error) => handledErrors.push(error);
   app.use(Antd);
   app.directive('access', {});
   app.mount(host);
@@ -121,6 +118,15 @@ async function submit() {
   await flush();
 }
 
+// 收集测试期间没有被处理的 Promise 错误。
+function collectUnhandledRejections() {
+  const reasons: unknown[] = [];
+  const collect = (reason: unknown) => reasons.push(reason);
+  process.on('unhandledRejection', collect);
+  cleanup.push(() => process.off('unhandledRejection', collect));
+  return reasons;
+}
+
 function validationErrors() {
   return [...document.querySelectorAll('.ant-modal .ant-form-item-explain-error')].map((error) =>
     error.textContent?.trim(),
@@ -134,7 +140,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
-  handledErrors.splice(0);
   document.body.innerHTML = '';
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -152,6 +157,18 @@ describe('task alert rules', () => {
 
     await chooseChannel('notification-center.inbox');
     expect(receiverField('inbox').querySelectorAll('.ant-select')).toHaveLength(1);
+  });
+
+  it('stops at form validation without saving or leaving an unhandled error', async () => {
+    const unhandled = collectUnhandledRejections();
+    await mountPanel([]);
+    await clickButton('task-center.alertRules.add');
+
+    await submit();
+
+    expect(validationErrors()).not.toEqual([]);
+    expect(unhandled).toEqual([]);
+    expect(api.save).not.toHaveBeenCalled();
   });
 
   it('clears receivers of the previous channel when the channel changes', async () => {

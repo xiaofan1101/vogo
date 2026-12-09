@@ -12,10 +12,10 @@ const routes: RouteRecordRaw[] = [
     },
     children: [
       {
-        name: 'AgentEnvironments',
+        name: 'AgentRuntimeEnvironments',
         path: '/agent-manager/environments',
         component: () => import('#/views/agent-manager/environments/index.vue'),
-        meta: { icon: 'lucide:layers-3', title: 'navigation.AgentEnvironments' },
+        meta: { icon: 'lucide:layers-3', title: 'navigation.AgentRuntimeEnvironments' },
       },
       {
         name: 'AgentNodes',

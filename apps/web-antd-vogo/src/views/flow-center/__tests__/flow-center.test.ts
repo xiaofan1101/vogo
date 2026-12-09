@@ -1,12 +1,15 @@
 import type { Component, Slots } from 'vue';
 
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 
 import Antd from 'ant-design-vue';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import labels from '../../../locales/langs/zh-CN/flow-center.json';
 import ActorSelect from '../components/actor-select.vue';
+import Delegation from '../components/delegation.vue';
+import FlowForm from '../components/flow-form.vue';
 import Instances from '../instances.vue';
 import Launch from '../start.vue';
 const api = vi.hoisted(() => ({
@@ -15,6 +18,8 @@ const api = vi.hoisted(() => ({
   definition: vi.fn(),
   start: vi.fn(),
   detail: vi.fn(),
+  delegation: vi.fn(),
+  saveDelegation: vi.fn(),
   manage: false,
 }));
 // 外框只负责标题和布局，这里换成只渲染标题、说明和各插槽的替身，不拉起回收站接口和路由。
@@ -47,10 +52,11 @@ vi.mock('#/api/flow-center', () => ({
   startFlowApi: api.start,
   getFlowDetailApi: api.detail,
   getFlowOptionsApi: vi.fn(async () => ({ items: [] })),
-  getFlowDelegationApi: vi.fn(),
-  saveFlowDelegationApi: vi.fn(),
+  getFlowDelegationApi: api.delegation,
+  saveFlowDelegationApi: api.saveDelegation,
   actFlowApi: vi.fn(),
 }));
+const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 const clean: (() => void)[] = [];
 async function flush() {
   for (let n = 0; n < 4; n++) {
@@ -70,6 +76,15 @@ async function mount(component: Component, props: Record<string, unknown> = {}) 
   });
   await flush();
   return host;
+}
+// 在输入框上按下鼠标打开日期弹层，返回弹层里的快捷项文字。
+async function openPickerPresets(input: HTMLInputElement) {
+  input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  expect(document.querySelector('.ant-picker-dropdown .ant-picker-panel')).not.toBeNull();
+  return [...document.querySelectorAll('.ant-picker-presets li')].map((item) =>
+    item.textContent?.trim(),
+  );
 }
 function button(host: ParentNode, label: string) {
   const b = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -157,5 +172,59 @@ describe('Flow center', () => {
         formData: {},
       }),
     );
+  });
+  it('offers future range shortcuts for the delegation period and saves the chosen one', async () => {
+    api.delegation.mockResolvedValue({
+      delegateId: '',
+      startsAt: '',
+      endsAt: '',
+      enabled: false,
+      revision: 0,
+    });
+    const open = ref(false);
+    await mount({
+      render: () =>
+        h(Delegation, {
+          open: open.value,
+          'onUpdate:open': (value: boolean) => (open.value = value),
+        }),
+    });
+    open.value = true;
+    await flush();
+    const input = document.querySelector<HTMLInputElement>('.ant-modal .ant-picker input')!;
+    expect(await openPickerPresets(input)).toEqual([
+      'core.datePicker.next7Days',
+      'core.datePicker.next1Month',
+      'core.datePicker.next3Months',
+      'core.datePicker.next6Months',
+      'core.datePicker.next1Year',
+    ]);
+    [...document.querySelectorAll<HTMLElement>('.ant-picker-presets li')]
+      .find((item) => item.textContent?.trim() === 'core.datePicker.next1Month')!
+      .click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+    const { startsAt, endsAt } = api.saveDelegation.mock.calls[0]![0];
+    expect(startsAt).toMatch(RFC3339_WITH_OFFSET);
+    expect(dayjs(endsAt).diff(dayjs(startsAt), 'month')).toBe(1);
+  });
+  it('offers the shared date shortcuts for datetime form fields', async () => {
+    const host = await mount(FlowForm, {
+      fields: [{ key: 'dueAt', label: '截止时间', required: false, type: 'datetime' }],
+      value: {},
+    });
+    expect(
+      await openPickerPresets(host.querySelector<HTMLInputElement>('.ant-picker input')!),
+    ).toEqual([
+      'core.datePicker.yesterday',
+      'core.datePicker.today',
+      'core.datePicker.tomorrow',
+      'core.datePicker.after7Days',
+      'core.datePicker.after1Month',
+      'core.datePicker.after3Months',
+      'core.datePicker.after6Months',
+      'core.datePicker.after1Year',
+    ]);
   });
 });

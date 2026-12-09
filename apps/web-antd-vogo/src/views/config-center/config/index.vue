@@ -170,6 +170,8 @@ function removeApp(record?: ConfigCenterApi.App) {
     $t('config-center.config.deleteApplicationConfirm', { name: app.name }),
     () => deleteConfigAppApi([app.id]),
     async () => {
+      // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
+      clearAppBatchSelection();
       await loadApps();
       if (selectedAppId.value === app.id) showAppList();
     },

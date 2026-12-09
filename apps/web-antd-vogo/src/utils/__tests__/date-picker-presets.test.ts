@@ -39,13 +39,6 @@ const PRESET_PROVIDERS: Record<string, string> = {
   'components/history-range-picker.vue <RangePicker>':
     '共享历史区间选择器本身：快捷项是页脚按钮，来自 createHistoryDateRangePresets，由 components/__tests__/history-range-picker.test.ts 挂载验证',
 };
-// 还没接上共享快捷项的选择器。这是待补的缺口，不是豁免：业务代码补上后从这里删掉。
-const MISSING_PRESETS = [
-  'views/flow-center/components/delegation.vue <a-range-picker>',
-  'views/flow-center/components/flow-form.vue <a-date-picker>',
-  'views/monitor/log-forward/components/resend-dialog.vue <a-date-picker>',
-  'views/system/attachment/index.vue <a-range-picker>',
-];
 
 type TemplateRoot = NonNullable<NonNullable<SFCDescriptor['template']>['ast']>;
 type TemplateChild = TemplateRoot['children'][number];
@@ -240,7 +233,7 @@ describe('date picker presets', () => {
         'views/tenant/list/edit.vue <a-date-picker>',
       ]),
     );
-    expect(violations.toSorted()).toEqual(MISSING_PRESETS);
+    expect(violations).toEqual([]);
   });
 
   it('renders date pickers only from templates the preset scan reads', () => {

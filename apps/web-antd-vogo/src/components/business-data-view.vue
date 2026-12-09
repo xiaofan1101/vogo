@@ -3,9 +3,9 @@ import { computed, onBeforeUnmount, reactive, ref, useSlots, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import {
   type DeletedDataApi,
@@ -391,7 +391,7 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'deletedAt'">
-              {{ record.deletedAt ? dayjs(record.deletedAt).format('YYYY-MM-DD HH:mm:ss') : '—' }}
+              {{ formatDateTime(record.deletedAt) || '—' }}
             </template>
             <template v-else-if="column.key === 'action'">
               <a-space>

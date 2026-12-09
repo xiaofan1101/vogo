@@ -1,4 +1,5 @@
 import { $t } from '#/locales';
+import { withNote } from '#/utils/list-text';
 
 /** 执行状态与日志一致：0 运行中、1 成功、2 失败、3 排队、4 已取消、5 结果未知。 */
 const EXECUTION_STATUSES = [
@@ -17,7 +18,7 @@ export function cronExecutionStatus(status: number): { color: string; labelKey: 
   return { color: found.color, labelKey: found.labelKey };
 }
 
-/** 调用目标的显示名称：「中文名（函数名）」。 */
+/** 调用目标的显示名称：「界面语言的名称（函数名）」，括号按界面语言。 */
 export function cronHandlerLabel(name: string) {
-  return `${$t(`system.texts.cronHandlers.${name}`)}（${name}）`;
+  return withNote($t(`system.texts.cronHandlers.${name}`), name);
 }

@@ -16,12 +16,16 @@ vi.mock('ant-design-vue', async () => {
     }),
     DatePicker: {
       RangePicker: defineComponent({
-        props: { open: Boolean, showTime: { type: [Boolean, Object], default: false } },
+        props: {
+          open: Boolean,
+          placeholder: { type: Array, default: () => [] },
+          showTime: { type: [Boolean, Object], default: false },
+        },
         emits: ['openChange', 'calendarChange', 'change'],
         setup:
           (props, { emit, slots }) =>
           () =>
-            h('div', [
+            h('div', { 'data-placeholder': props.placeholder.join('|') }, [
               h('button', { onClick: () => emit('openChange', true) }, 'open range'),
               props.open &&
                 h('div', [
@@ -132,6 +136,19 @@ describe('history range picker', () => {
     await picker.click('open range');
     await picker.click('core.datePicker.today');
     expect(picker.value.value).toEqual(['2026-09-08 00:00:00', '2026-09-08 23:59:59']);
+  });
+
+  it.each([
+    [{}, 'core.datePicker.startDateTime|core.datePicker.endDateTime'],
+    [
+      { showTime: false, valueFormat: 'YYYY-MM-DD' },
+      'core.datePicker.startDate|core.datePicker.endDate',
+    ],
+  ])('asks for what the mode accepts in the placeholders (%o)', (props, placeholder) => {
+    const picker = mountPicker(props);
+    expect(
+      picker.element.querySelector('[data-placeholder]')?.getAttribute('data-placeholder'),
+    ).toBe(placeholder);
   });
 
   it('supports hours, minutes and seconds by default and submits on native confirmation', async () => {

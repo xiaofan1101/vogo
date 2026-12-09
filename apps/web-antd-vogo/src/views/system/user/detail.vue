@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import type { UserApi } from '#/api/system/user';
 
+import { formatDateTime } from '@vben/utils';
+
 import { $t } from '#/locales';
 import { joinList } from '#/utils/list-text';
 
@@ -12,8 +14,8 @@ const open = defineModel<boolean>('open', { default: false });
 function validityText(record: UserApi.Item) {
   if (!record.validFrom && !record.validUntil) return $t('system.texts.permanent');
   return $t('system.texts.arg0ToArg1', {
-    arg0: record.validFrom || $t('system.texts.unlimited'),
-    arg1: record.validUntil || $t('system.texts.unlimited'),
+    arg0: formatDateTime(record.validFrom) || $t('system.texts.unlimited'),
+    arg1: formatDateTime(record.validUntil) || $t('system.texts.unlimited'),
   });
 }
 </script>
@@ -50,16 +52,16 @@ function validityText(record: UserApi.Item) {
         {{ validityText(record) }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.accountLock')">
-        {{ record.isLocked ? record.lockedUntil : '—' }}
+        {{ record.isLocked ? formatDateTime(record.lockedUntil) : '—' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.lastLoginAt')">
-        {{ record.lastLoginAt || $t('system.texts.neverSignedIn') }}
+        {{ formatDateTime(record.lastLoginAt) || $t('system.texts.neverSignedIn') }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.remarks')">
         {{ record.remark || '—' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('system.texts.createdAt')">
-        {{ record.createdAt || '—' }}
+        {{ formatDateTime(record.createdAt) || '—' }}
       </a-descriptions-item>
     </a-descriptions>
   </a-drawer>

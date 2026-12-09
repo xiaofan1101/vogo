@@ -120,10 +120,10 @@ describe('tenant detail recent activities', () => {
 
     expect(api.activities).toHaveBeenCalledWith('acme');
     expect(activityTexts()).toEqual([
-      'tenant.detail.activityActions.backupExport 2026-12-06 10:00:00 tenant.detail.operator：ops',
-      'tenant.detail.activityActions.resetAdminPassword 2026-12-05 10:00:00 tenant.detail.operator：admin',
+      'tenant.detail.activityActions.backupExport 2026-12-06 10:00:00 core.text.labelValue:tenant.detail.operator,ops',
+      'tenant.detail.activityActions.resetAdminPassword 2026-12-05 10:00:00 core.text.labelValue:tenant.detail.operator,admin',
       // 新出现的动作还没有文字时，原样显示编码，不把记录藏起来。
-      'tenant.merge 2026-12-04 10:00:00 tenant.detail.operator：—',
+      'tenant.merge 2026-12-04 10:00:00 core.text.labelValue:tenant.detail.operator,—',
     ]);
   });
 

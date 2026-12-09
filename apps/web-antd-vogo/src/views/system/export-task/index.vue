@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
-import { downloadFileFromBlob } from '@vben/utils';
+import { downloadFileFromBlob, formatDateTime } from '@vben/utils';
 
 import {
   cancelExportTaskApi,
@@ -45,6 +45,7 @@ const DETAIL_FIELDS = [
   'finishedAt',
   'createdAt',
 ];
+const DETAIL_TIME_FIELDS = new Set(['createdAt', 'expiresAt', 'finishedAt', 'startedAt']);
 
 const { hasAccessByCodes } = useAccess();
 const userStore = useUserStore();
@@ -327,8 +328,12 @@ useFieldAccess('system:export-task');
           >
             <template v-if="key === 'exportType'">{{ typeLabel(detail.exportType) }}</template>
             <template v-else-if="key === 'status'">{{ statusLabel(detail.status) }}</template>
+            <template v-else-if="DETAIL_TIME_FIELDS.has(key)">
+              {{ formatDateTime((detail as any)[key]) || '-' }}
+            </template>
             <template v-else>{{ (detail as any)[key] || '-' }}</template>
-</a-descriptions-item><a-descriptions-item :label="$t('operations.export.queryJson')">
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.export.queryJson')">
             <pre class="whitespace-pre-wrap">{{ JSON.stringify(detail.query, null, 2) }}</pre>
           </a-descriptions-item>
         </a-descriptions>

@@ -69,7 +69,8 @@ function withoutFilterDefinitions(source: string) {
   return source.replace(script, result);
 }
 
-const TIME_FIELD = /(?:At|Time|Until)$/;
+// 以 At、Time、Until 结尾的时间字段，加上监控趋势的 at 和证书有效期的 notBefore、notAfter。
+const TIME_FIELD = /(?:At|Time|Until)$|^(?:at|notAfter|notBefore)$/;
 
 function listSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

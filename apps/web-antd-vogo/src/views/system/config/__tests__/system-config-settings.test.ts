@@ -687,7 +687,10 @@ describe('system config settings', () => {
     const options = [...document.querySelectorAll('.ant-select-item-option')].map((option) =>
       option.textContent?.trim(),
     );
-    expect(options).toEqual(['system.texts.backupStorageLocalDirectory', '备份桶（s3）']);
+    expect(options).toEqual([
+      'system.texts.backupStorageLocalDirectory',
+      'core.text.withNote s3 备份桶',
+    ]);
 
     [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')][1]!.click();
     await flush();

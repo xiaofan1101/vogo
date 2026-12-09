@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from '#/api/system/role';
@@ -88,8 +90,8 @@ function formatValidity(record: RoleApi.Item) {
     return $t('system.texts.permanent');
   }
   return $t('system.texts.arg0ToArg1', {
-    arg0: record.validFrom || $t('system.texts.unlimited'),
-    arg1: record.validUntil || $t('system.texts.unlimited'),
+    arg0: formatDateTime(record.validFrom) || $t('system.texts.unlimited'),
+    arg1: formatDateTime(record.validUntil) || $t('system.texts.unlimited'),
   });
 }
 
@@ -246,7 +248,7 @@ useFieldAccess('system:role');
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleSearch"
           />

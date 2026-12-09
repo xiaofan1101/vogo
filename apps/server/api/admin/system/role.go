@@ -28,19 +28,19 @@ type RoleListRes struct {
 // RoleItem 角色项
 type RoleItem struct {
 	AuditInfo
-	Id               int64       `json:"id,string"`
-	Name             string      `json:"name"`
-	Code             string      `json:"code"`
-	IsBuiltin        bool        `json:"isBuiltin"`
-	DataScope        int         `json:"dataScope"`
-	DeptIds          []string    `json:"deptIds"`
-	FieldPermissions []string    `json:"fieldPermissions"`
-	APIPermissions   []string    `json:"apiPermissions"`
-	ValidFrom        *gtime.Time `json:"validFrom"`
-	ValidUntil       *gtime.Time `json:"validUntil"`
-	Status           int         `json:"status"`
-	Sort             int         `json:"sort"`
-	Remark           string      `json:"remark"`
+	Id               int64    `json:"id,string"`
+	Name             string   `json:"name"`
+	Code             string   `json:"code"`
+	IsBuiltin        bool     `json:"isBuiltin"`
+	DataScope        int      `json:"dataScope"`
+	DeptIds          []string `json:"deptIds"`
+	FieldPermissions []string `json:"fieldPermissions"`
+	APIPermissions   []string `json:"apiPermissions"`
+	ValidFrom        string   `json:"validFrom" dc:"角色生效时间（UTC，RFC3339），空表示不限"`
+	ValidUntil       string   `json:"validUntil" dc:"角色失效时间（UTC，RFC3339），空表示不限"`
+	Status           int      `json:"status"`
+	Sort             int      `json:"sort"`
+	Remark           string   `json:"remark"`
 }
 
 // RoleProfile 角色资料与四类权限，只通过权限工作区原子保存。

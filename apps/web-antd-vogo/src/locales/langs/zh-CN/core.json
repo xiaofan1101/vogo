@@ -50,7 +50,9 @@
     "thisYear": "今年",
     "today": "今天",
     "tomorrow": "明天",
-    "yesterday": "昨天"
+    "yesterday": "昨天",
+    "startDate": "开始日期",
+    "endDate": "结束日期"
   },
   "errors": {
     "apiNotFound": "接口不存在或请求方法错误",
@@ -221,6 +223,11 @@
   },
   "list": {
     "separator": "、"
+  },
+  "text": {
+    "label": "{label}：",
+    "labelValue": "{label}：{value}",
+    "withNote": "{text}（{note}）"
   },
   "avatarUpload": {
     "change": "更换头像",

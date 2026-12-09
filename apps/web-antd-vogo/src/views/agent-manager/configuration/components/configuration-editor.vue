@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -126,7 +128,7 @@ async function testSecret(item: AgentManagerApi.SecretSettingSaveParams) {
     message.success(
       $t('agent-manager.secret.testSucceeded', {
         provider: result.provider || item.provider,
-        time: result.testedAt,
+        time: formatDateTime(result.testedAt),
       }),
     );
   } finally {

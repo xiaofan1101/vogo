@@ -30,7 +30,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
-import { joinList } from '#/utils/list-text';
+import { joinList, labelValue } from '#/utils/list-text';
 
 import { storageDriverLabel } from '../storage-config/storage-drivers';
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
@@ -362,7 +362,7 @@ useFieldAccess('system:attachment');
   >
     <template #summary>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" data-attachment-usage>
-        <span>{{ $t('system.texts.storageUsed') }}：{{ usageText }}</span>
+        <span>{{ labelValue($t('system.texts.storageUsed'), usageText) }}</span>
         <a-progress
           v-if="usage.quotaMb > 0"
           class="!m-0 w-48"
@@ -371,9 +371,9 @@ useFieldAccess('system:attachment');
           :status="usagePercent >= 90 ? 'exception' : 'normal'"
         />
         <span v-else class="text-muted-foreground">
-          {{ $t('system.texts.storageQuota') }}：{{ $t('system.texts.storageUnlimited') }}
+          {{ labelValue($t('system.texts.storageQuota'), $t('system.texts.storageUnlimited')) }}
         </span>
-        <span>{{ $t('system.texts.fileCount') }}：{{ usage.fileCount }}</span>
+        <span>{{ labelValue($t('system.texts.fileCount'), usage.fileCount) }}</span>
       </div>
       <LargeUploadList
         class="mt-2"

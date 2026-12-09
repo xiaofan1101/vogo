@@ -72,18 +72,18 @@ type UserItem struct {
 	RoleNames []string `json:"roleNames"`
 	PostNames []string `json:"postNames"`
 	// LastLoginAt 最近一次登录成功的时间
-	LastLoginAt              *gtime.Time `json:"lastLoginAt"`
-	IsPlatformSuperAdmin     bool        `json:"isPlatformSuperAdmin"`
-	IsLastPlatformSuperAdmin bool        `json:"isLastPlatformSuperAdmin"`
-	DeptScopeIds             []string    `json:"deptScopeIds"`
-	ValidFrom                *gtime.Time `json:"validFrom"`
-	ValidUntil               *gtime.Time `json:"validUntil"`
-	LockedUntil              *gtime.Time `json:"lockedUntil"`
-	IsLocked                 bool        `json:"isLocked"`
-	MfaEnabled               bool        `json:"mfaEnabled" dc:"是否已开启二次验证"`
-	Status                   int         `json:"status"`
-	Sort                     int         `json:"sort"`
-	Remark                   string      `json:"remark"`
+	LastLoginAt              string   `json:"lastLoginAt" dc:"最近一次登录成功的时间（UTC，RFC3339），从未登录为空"`
+	IsPlatformSuperAdmin     bool     `json:"isPlatformSuperAdmin"`
+	IsLastPlatformSuperAdmin bool     `json:"isLastPlatformSuperAdmin"`
+	DeptScopeIds             []string `json:"deptScopeIds"`
+	ValidFrom                string   `json:"validFrom" dc:"账号生效时间（UTC，RFC3339），空表示不限"`
+	ValidUntil               string   `json:"validUntil" dc:"账号失效时间（UTC，RFC3339），空表示不限"`
+	LockedUntil              string   `json:"lockedUntil" dc:"手动锁定截止时间（UTC，RFC3339），空表示未锁定"`
+	IsLocked                 bool     `json:"isLocked"`
+	MfaEnabled               bool     `json:"mfaEnabled" dc:"是否已开启二次验证"`
+	Status                   int      `json:"status"`
+	Sort                     int      `json:"sort"`
+	Remark                   string   `json:"remark"`
 }
 
 // UserEditReq 用户编辑请求（创建/更新）

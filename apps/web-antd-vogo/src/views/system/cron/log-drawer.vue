@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, reactive, ref, watch } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -17,6 +19,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { withNote } from '#/utils/list-text';
 
 import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
 
@@ -334,10 +337,10 @@ watch(
           {{ detail.duration }} ms
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.startTime')">
-          {{ detail.startedAt || '-' }}
+          {{ formatDateTime(detail.startedAt) || '-' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.endTime')">
-          {{ detail.finishedAt || '-' }}
+          {{ formatDateTime(detail.finishedAt) || '-' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.retrySource')">
           {{ detail.retryOf === '0' ? '-' : detail.retryOf }}
@@ -349,7 +352,7 @@ watch(
           v-if="detail.confirmedBy !== '0'"
           :label="$t('system.texts.confirmRemark')"
         >
-          {{ detail.confirmRemark }}（{{ detail.confirmedAt }}）
+          {{ withNote(detail.confirmRemark, formatDateTime(detail.confirmedAt)) }}
         </a-descriptions-item>
       </a-descriptions>
     </a-modal>

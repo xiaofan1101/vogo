@@ -241,6 +241,18 @@ describe('task alert rules', () => {
     expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ cooldownSeconds: 60 }));
   });
 
+  it('names the channel of each rule the same way as the channel select', async () => {
+    await mountPanel([ruleOf({ channel: 'inbox', receivers: ['ops'] })]);
+
+    const headers = [...document.querySelectorAll<HTMLElement>('.ant-table-thead th')].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    const cells = document.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row td');
+    expect(cells[headers.indexOf('task-center.alertRules.channel')]?.textContent?.trim()).toBe(
+      'notification-center.inbox',
+    );
+  });
+
   it('pages through all alert rules instead of showing only the first page', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) =>
       ruleOf({ id: `${index + 1}`, name: `Rule ${index + 1}` }),

@@ -384,7 +384,7 @@ onMounted(async () => {
                   {{ latest.environmentName }} · {{ latest.agentName || latest.agentId }}
                 </div>
                 <div class="font-mono text-xs text-muted-foreground">
-                  {{ latest.agentId }} · {{ latest.collectedAt }}
+                  {{ latest.agentId }} · {{ formatDateTime(latest.collectedAt) }}
                 </div>
               </div>
               <a-tag :color="thresholdColor(thresholdResult.status)">

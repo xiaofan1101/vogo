@@ -50,7 +50,9 @@
     "thisYear": "This year",
     "today": "Today",
     "tomorrow": "Tomorrow",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "startDate": "Start date",
+    "endDate": "End date"
   },
   "errors": {
     "apiNotFound": "The endpoint does not exist or the request method is not supported",
@@ -221,6 +223,11 @@
   },
   "list": {
     "separator": ", "
+  },
+  "text": {
+    "label": "{label}:",
+    "labelValue": "{label}: {value}",
+    "withNote": "{text} ({note})"
   },
   "avatarUpload": {
     "change": "Change avatar",

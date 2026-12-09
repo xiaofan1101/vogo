@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
@@ -17,6 +19,7 @@ import {
 } from '#/utils/complete-list-filter-fields';
 import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
+import { labelValue } from '#/utils/list-text';
 
 import DeptEdit from './edit.vue';
 import DepartmentEmployees from './employees.vue';
@@ -173,7 +176,7 @@ useFieldAccess('system:dept');
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleListSearch"
           />
@@ -246,7 +249,7 @@ useFieldAccess('system:dept');
               }}
             </h3>
             <p v-if="selected?.leaderUserName">
-              {{ $t('system.texts.personInCharge') }}：{{ selected.leaderUserName }}
+              {{ labelValue($t('system.texts.personInCharge'), selected.leaderUserName) }}
             </p>
             <a-tag v-if="selected && !manual(selected)" color="blue">
               {{ $t('identity.sourceOwned') }}
@@ -276,11 +279,11 @@ useFieldAccess('system:dept');
           </a-descriptions-item>
           <a-descriptions-item :label="$t('identity.createdBy')">
             {{ formatAuditActor(selected.createdBy, selected.createdByName) }} ·
-            {{ selected.createdAt }}
+            {{ formatDateTime(selected.createdAt) }}
           </a-descriptions-item>
           <a-descriptions-item :label="$t('identity.updatedBy')">
             {{ formatAuditActor(selected.updatedBy, selected.updatedByName) }} ·
-            {{ selected.updatedAt }}
+            {{ formatDateTime(selected.updatedAt) }}
           </a-descriptions-item>
         </a-descriptions>
         <h4 class="mb-4 font-medium">{{ $t('identity.employees.title') }}</h4>

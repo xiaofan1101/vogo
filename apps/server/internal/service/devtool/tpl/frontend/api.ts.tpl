@@ -8,7 +8,8 @@ export namespace {{.EntityName}}Api {
     {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
   }
 
-  export interface Item { {{range .ListColumns}}
+  export interface Item {
+    id?: string;{{range .ItemColumns}}
     {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
   }
 
@@ -27,6 +28,11 @@ export async function get{{.EntityName}}ListApi(params: {{.EntityName}}Api.ListP
   return requestClient.get<{{.EntityName}}Api.ListResult>('/admin/{{.ModulePath}}/{{.ShortTable}}/list', { params });
 }
 
+/** 按 id 取编辑表单的完整数据（全部可编辑字段），列表行只有进列表的字段。 */
+export async function get{{.EntityName}}DetailApi(id: string) {
+  return requestClient.get<{{.EntityName}}Api.EditParams>('/admin/{{.ModulePath}}/{{.ShortTable}}/detail', { params: { id } });
+}
+
 export async function edit{{.EntityName}}Api(data: {{.EntityName}}Api.EditParams) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/edit', data);
 }
@@ -35,7 +41,7 @@ export async function delete{{.EntityName}}Api(ids: string[]) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/delete', { ids });
 }
 {{if .HasStatus}}
-export async function set{{.EntityName}}StatusApi(id: string, status: number) {
+export async function set{{.EntityName}}StatusApi(id: string, status: {{.Status.TsType}}) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/status', { id, status });
 }
 {{end}}

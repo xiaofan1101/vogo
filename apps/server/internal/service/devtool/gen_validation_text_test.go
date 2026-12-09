@@ -1,0 +1,175 @@
+package devtool
+
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"go/ast"
+	goparser "go/parser"
+	"go/token"
+	"os/exec"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"vogo/internal/library/i18n"
+)
+
+var hanCharacter = regexp.MustCompile(`\p{Han}`)
+
+// 生成的接口校验标签按项目约定每条规则都写编码，不写中文原文，编码登记在中英文翻译表里：通用提示（页码、ID、状态、批量上限）
+// 复用已登记的编码，字段的必填和长度提示由生成器写进模块的翻译表 internal/library/i18n/locales/<语言>/<模块>.json。
+// 这里对生成的模块套用 internal/library/i18n 覆盖测试的规则：引用的编码都已登记、生成的编码都被用到、
+// 编码以模块名开头、中英文编码相同、英文里没有中文。防的是生成的接口在英文界面返回中文提示，或接入后覆盖测试失败。
+func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
+	contents := map[string]string{}
+	for _, artifact := range renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""}) {
+		contents[artifact.spec.Name] = string(artifact.content)
+	}
+	catalogs := map[i18n.Lang]map[string]string{}
+	for _, lang := range i18n.Languages {
+		catalogs[lang] = map[string]string{}
+		raw, ok := contents[string(lang)+"/gencheck.json"]
+		if !ok {
+			t.Errorf("generation must register the module texts in %s/gencheck.json", lang)
+			continue
+		}
+		var messages map[string]string
+		if err := json.Unmarshal([]byte(raw), &messages); err != nil {
+			t.Fatalf("%s/gencheck.json is not a key to text object: %v", lang, err)
+		}
+		catalogs[lang] = messages
+	}
+
+	used := map[string]bool{}
+	for _, tag := range goValidationTags(t, contents["api.go"]) {
+		rules, keys := splitValidationTag(tag)
+		if len(keys) != len(rules) {
+			t.Errorf("every rule needs its own key, got %q", tag)
+		}
+		for _, key := range keys {
+			used[key] = true
+			if hanCharacter.MatchString(key) {
+				t.Errorf("validation messages must be keys, not Chinese text: %q", tag)
+				continue
+			}
+			for _, lang := range i18n.Languages {
+				if _, generated := catalogs[lang][key]; !generated && !i18n.Has(key) {
+					t.Errorf("key %s used by %q is registered neither in the generated %s texts nor in the catalog", key, tag, lang)
+				}
+			}
+		}
+	}
+
+	zh, en := catalogs[i18n.ZhCN], catalogs[i18n.EnUS]
+	if !reflect.DeepEqual(sortedTextKeys(zh), sortedTextKeys(en)) {
+		t.Errorf("zh-CN and en-US must register the same keys, got %v and %v", sortedTextKeys(zh), sortedTextKeys(en))
+	}
+	for key, text := range en {
+		if hanCharacter.MatchString(text) {
+			t.Errorf("en-US text of %s contains Chinese: %q", key, text)
+		}
+	}
+	for key := range zh {
+		if !strings.HasPrefix(key, "gencheck.") {
+			t.Errorf("key %s must start with the module domain gencheck.", key)
+		}
+		if !used[key] {
+			t.Errorf("generated key %s is not used by the generated code", key)
+		}
+	}
+	for key, want := range map[string][2]string{
+		"gencheck.generated.admin_post.name_required": {"名称不能为空", "Name is required."},
+		"gencheck.generated.admin_post.name_too_long": {"名称不能超过64个字符", "Name cannot exceed 64 characters."},
+	} {
+		if zh[key] != want[0] || en[key] != want[1] {
+			t.Errorf("%s must read %q / %q, got %q / %q", key, want[0], want[1], zh[key], en[key])
+		}
+	}
+}
+
+// 生成的翻译表放进项目后，i18n 的翻译表一致性测试 TestCatalogFilesAreConsistent（编码以文件名开头、中英文编码和参数相同、
+// 文案不为空、英文里没有中文）照样通过：翻译表经 go test -overlay 换进翻译表目录，不写进工作区。覆盖测试的另外两条
+// （代码用到的编码都已登记、登记的编码都被用到）运行时读磁盘上的源码，overlay 换不进去，由上面的测试对生成的模块套用。
+func TestGeneratedTextsPassTheCatalogConsistencyTest(t *testing.T) {
+	if testing.Short() {
+		t.Skip("running the i18n catalog test runs go test")
+	}
+	goTool, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("go tool is not on PATH")
+	}
+	artifacts := renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""})
+	catalogs := 0
+	for _, artifact := range artifacts {
+		if artifact.spec.Language != "" {
+			catalogs++
+		}
+	}
+	if catalogs != len(i18n.Languages) {
+		t.Fatalf("generation must write a text catalog per language, got %d", catalogs)
+	}
+	overlayFile, _ := generationOverlay(t, artifacts)
+	cmd := exec.Command(goTool, "test", "-overlay", overlayFile, "-count=1", "-run", "^TestCatalogFilesAreConsistent$", "./internal/library/i18n")
+	cmd.Dir = generatorServerRoot()
+	output, err := cmd.CombinedOutput()
+	if err != nil || strings.Contains(string(output), "no tests to run") {
+		t.Fatalf("the generated text catalogs fail the i18n catalog test: %v\n%s", err, output)
+	}
+}
+
+// goValidationTags 返回生成的 Go 源码里全部 v 校验标签。
+func goValidationTags(t *testing.T, source string) []string {
+	t.Helper()
+	file, err := goparser.ParseFile(token.NewFileSet(), "api.go", source, 0)
+	if err != nil {
+		t.Fatalf("parse generated Go: %v", err)
+	}
+	var tags []string
+	ast.Inspect(file, func(node ast.Node) bool {
+		field, ok := node.(*ast.Field)
+		if !ok || field.Tag == nil {
+			return true
+		}
+		raw, err := strconv.Unquote(field.Tag.Value)
+		if err != nil {
+			t.Fatalf("unquote tag %s: %v", field.Tag.Value, err)
+		}
+		if rules, ok := reflect.StructTag(raw).Lookup("v"); ok {
+			tags = append(tags, rules)
+		}
+		return true
+	})
+	if len(tags) == 0 {
+		t.Fatal("generated API has no validation tags")
+	}
+	return tags
+}
+
+// splitValidationTag 把 v 标签拆成规则和提示编码，与 i18n 覆盖测试的拆法一致：bail、ci、foreach 是开关，不需要提示。
+func splitValidationTag(tag string) (rules, keys []string) {
+	rulePart, messagePart, hasMessages := strings.Cut(tag, "#")
+	for rule := range strings.SplitSeq(rulePart, "|") {
+		name, _, _ := strings.Cut(strings.TrimSpace(rule), ":")
+		if name != "" && name != "bail" && name != "ci" && name != "foreach" {
+			rules = append(rules, rule)
+		}
+	}
+	if hasMessages {
+		for key := range strings.SplitSeq(messagePart, "|") {
+			keys = append(keys, strings.TrimSpace(key))
+		}
+	}
+	return rules, keys
+}
+
+func sortedTextKeys(messages map[string]string) []string {
+	keys := make([]string, 0, len(messages))
+	for key := range messages {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
+}

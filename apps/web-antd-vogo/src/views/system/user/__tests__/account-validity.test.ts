@@ -4,7 +4,10 @@ import type { UserApi } from '#/api/system/user';
 
 import { computed, createApp, h, nextTick, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import Antd, { message } from 'ant-design-vue';
+import dayjs from 'dayjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import UserEdit from '../edit.vue';
@@ -108,10 +111,34 @@ async function chooseValidityMode(label: string) {
   await flush();
 }
 
+// 范围选择器带时间：先点开始日期并确定，再点结束日期并确定。
+async function pickValidity(start: string, end: string) {
+  document
+    .querySelector<HTMLInputElement>('[data-field="validityRange"] .ant-picker input')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  for (const date of [start, end]) {
+    document
+      .querySelector<HTMLElement>(
+        `.ant-picker-cell-in-view[title="${date}"] .ant-picker-cell-inner`,
+      )!
+      .click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
+    await flush();
+  }
+}
+
 async function submitEdit() {
   document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
   await flush();
 }
+
+// 后端按 UTC 的 RFC 3339 返回有效期。
+const VALID_FROM = '2026-12-01T00:00:00Z';
+const VALID_UNTIL = '2026-12-31T15:59:59Z';
+const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
+const local = (value: string) => dayjs(value).format('YYYY-MM-DD HH:mm:ss');
 
 const account = {
   deptId: '0',
@@ -131,12 +158,8 @@ afterEach(() => {
 describe('account validity', () => {
   it('edits the validity period of an account and clears it when made permanent', async () => {
     api.edit.mockResolvedValue({});
-    await mountEdit({
-      ...account,
-      validFrom: '2026-01-01 00:00:00',
-      validUntil: '2026-12-31 23:59:59',
-    });
-    expect(validityInputs()).toEqual(['2026-01-01 00:00:00', '2026-12-31 23:59:59']);
+    await mountEdit({ ...account, validFrom: VALID_FROM, validUntil: VALID_UNTIL });
+    expect(validityInputs()).toEqual([local(VALID_FROM), local(VALID_UNTIL)]);
 
     await chooseValidityMode('system.texts.permanent');
     expect(validityInputs()).toEqual([]);
@@ -146,6 +169,25 @@ describe('account validity', () => {
     const saved = api.edit.mock.calls[0]![0] as UserApi.EditParams;
     expect(saved.validFrom).toBeUndefined();
     expect(saved.validUntil).toBeUndefined();
+  });
+
+  it('saves the picked validity period with its time zone offset', async () => {
+    api.edit.mockResolvedValue({});
+    await mountEdit({ ...account, validFrom: VALID_FROM, validUntil: VALID_UNTIL });
+
+    await pickValidity('2026-12-10', '2026-12-20');
+    const shown = validityInputs();
+    await submitEdit();
+
+    expect(shown[0]!.startsWith('2026-12-10 ')).toBe(true);
+    expect(shown[1]!.startsWith('2026-12-20 ')).toBe(true);
+    const saved = api.edit.mock.calls[0]![0] as UserApi.EditParams;
+    // 后端把不带时区的时间按服务器时区解释，浏览器与服务器时区不同时会差几个小时。
+    expect([saved.validFrom, saved.validUntil]).toEqual([
+      expect.stringMatching(RFC3339_WITH_OFFSET),
+      expect.stringMatching(RFC3339_WITH_OFFSET),
+    ]);
+    expect([local(saved.validFrom!), local(saved.validUntil!)]).toEqual(shown);
   });
 
   it('asks for a start or end time before saving a limited validity period', async () => {
@@ -167,7 +209,7 @@ describe('account validity', () => {
     api.list.mockResolvedValue({
       items: [
         { ...account, id: '5', username: 'alice' },
-        { ...account, id: '6', username: 'bob', validUntil: '2026-12-31 23:59:59' },
+        { ...account, id: '6', username: 'bob', validUntil: VALID_UNTIL },
       ],
       searchableFields: [],
       total: 2,
@@ -185,7 +227,7 @@ describe('account validity', () => {
     );
     expect(validity).toEqual([
       'system.texts.permanent',
-      'system.texts.arg0ToArg1 system.texts.unlimited 2026-12-31 23:59:59',
+      `system.texts.arg0ToArg1 system.texts.unlimited ${formatDateTime(VALID_UNTIL)}`,
     ]);
   });
 });

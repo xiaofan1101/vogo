@@ -1,13 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const separators: Record<string, string> = { 'en-US': ', ', 'zh-CN': '、' };
+import enCore from '../../locales/langs/en-US/core.json';
+import zhCore from '../../locales/langs/zh-CN/core.json';
+
+const catalogs: Record<string, typeof zhCore> = { 'en-US': enCore, 'zh-CN': zhCore };
 let locale = 'zh-CN';
 
+// 按当前语言取 core 语言包里的文案，并代入 {参数}。
 vi.mock('#/locales', () => ({
-  $t: (key: string) => (key === 'core.list.separator' ? separators[locale] : key),
+  $t: (key: string, params: Record<string, unknown> = {}) => {
+    const message = key
+      .replace(/^core\./, '')
+      .split('.')
+      .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], catalogs[locale]);
+    return String(message ?? key).replaceAll(/\{(\w+)\}/g, (_, name: string) =>
+      String(params[name]),
+    );
+  },
 }));
 
-const { joinList } = await import('../list-text');
+const { joinList, labelText, labelValue, withNote } = await import('../list-text');
 
 describe('joinList', () => {
   it('joins items with the separator of the interface language', () => {
@@ -16,5 +28,18 @@ describe('joinList', () => {
     locale = 'en-US';
     expect(joinList(['Sales', 'Support'])).toBe('Sales, Support');
     expect(joinList([])).toBe('');
+  });
+});
+
+describe('label and note text', () => {
+  it('uses Chinese punctuation only in the Chinese interface', () => {
+    locale = 'zh-CN';
+    expect(labelText('下次执行')).toBe('下次执行：');
+    expect(labelValue('负责人', '张三')).toBe('负责人：张三');
+    expect(withNote('王五', 'wangwu')).toBe('王五（wangwu）');
+    locale = 'en-US';
+    expect(labelText('Next runs')).toBe('Next runs:');
+    expect(labelValue('Leader', 'Alice')).toBe('Leader: Alice');
+    expect(withNote('Alice', 'alice')).toBe('Alice (alice)');
   });
 });

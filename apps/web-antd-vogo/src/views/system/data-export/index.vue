@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message } from 'ant-design-vue';
 
 import {
@@ -74,7 +76,7 @@ function formatSize(size: number): string {
 }
 
 function formatTime(value: string): string {
-  return value ? new Date(value).toLocaleString() : '-';
+  return formatDateTime(value) || '-';
 }
 
 function stopRefresh() {

@@ -153,8 +153,9 @@ function resetForm() {
         sort: props.record.sort,
         status: props.record.status,
         username: props.record.username,
-        validFrom: props.record.validFrom,
-        validUntil: props.record.validUntil,
+        // 接口用空字符串表示不限，提交时不带这两项。
+        validFrom: props.record.validFrom || undefined,
+        validUntil: props.record.validUntil || undefined,
       }
     : {
         avatarAttachmentId: '0',
@@ -364,7 +365,7 @@ async function handleOk() {
             ]"
             class="w-full"
             show-time
-            value-format="YYYY-MM-DD HH:mm:ss"
+            value-format="YYYY-MM-DDTHH:mm:ssZ"
           />
         </a-space>
       </a-form-item>

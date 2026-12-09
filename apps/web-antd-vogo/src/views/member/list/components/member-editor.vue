@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 
 import { VCropper } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
+import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
@@ -217,7 +218,7 @@ defineExpose({ open });
   >
     <a-descriptions v-if="selectedMember" :column="3" class="mb-4" size="small" bordered>
       <a-descriptions-item :label="$t('member.list.registerAt')">
-        {{ selectedMember.registerAt || '-' }}
+        {{ formatDateTime(selectedMember.registerAt) || '-' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('member.list.registerIp')">
         {{ selectedMember.registerIp || '-' }}
@@ -232,7 +233,7 @@ defineExpose({ open });
         {{ selectedMember.privacyVersion || '-' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('member.list.legalAcceptedAt')">
-        {{ selectedMember.legalAcceptedAt || '-' }}
+        {{ formatDateTime(selectedMember.legalAcceptedAt) || '-' }}
       </a-descriptions-item>
     </a-descriptions>
     <a-form :model="form" layout="vertical">

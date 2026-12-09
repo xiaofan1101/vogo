@@ -9,6 +9,7 @@ import {
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'MonitorRequestAnalysis' });
 
@@ -19,7 +20,12 @@ const modules = ref<MonitorOperationsApi.ModuleItem[]>([]);
 const slowRoutes = ref<MonitorOperationsApi.SlowRouteItem[]>([]);
 
 const trendColumns = computed(() => [
-  { dataIndex: 'at', title: $t('operations.common.time'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'at',
+    title: $t('operations.common.time'),
+    width: 180,
+  },
   { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
   { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount'), width: 120 },
   { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate'), width: 110 },

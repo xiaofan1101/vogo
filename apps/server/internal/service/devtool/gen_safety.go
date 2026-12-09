@@ -134,6 +134,37 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 	return result, nil
 }
 
+// genPrimaryKeyName 和 genPrimaryKeyTypes 是生成代码要求的主键：模板新增时用 snowflake.GenID() 写主键，前后端按 int64、
+// 字符串传递，只有名为 id 的 bigint 列能用；integer 放不下雪花 ID，插入会失败。
+const genPrimaryKeyName = generator.PrimaryKeyName
+
+var genPrimaryKeyTypes = map[string]bool{"bigint": true, "int8": true, "bigserial": true}
+
+// validateGenPrimaryKey 在生成前按真实表结构检查主键：必须只有一列、名为 id、类型是 bigint，否则拒绝，报错带表名和实际主键。
+func validateGenPrimaryKey(tableName string, columns []parser.Column) error {
+	var primary []parser.Column
+	seen := make(map[string]bool, len(columns))
+	for _, column := range columns {
+		// 读表结构按约束连接，同一列同时有主键和唯一约束时会出现两行，按列名去重。
+		if column.IsPrimary && !seen[column.Name] {
+			seen[column.Name] = true
+			primary = append(primary, column)
+		}
+	}
+	if len(primary) == 0 {
+		return newGenParamError("devtool.primary_key_missing", i18n.Params{"table": tableName})
+	}
+	if len(primary) == 1 && primary[0].Name == genPrimaryKeyName && genPrimaryKeyTypes[strings.ToLower(primary[0].Type)] {
+		return nil
+	}
+	described := make([]string, 0, len(primary))
+	for _, column := range primary {
+		described = append(described, column.Name+" "+column.SqlType)
+	}
+	return newGenParamError("devtool.primary_key_not_bigint_id",
+		i18n.Params{"table": tableName, "primaryKey": strings.Join(described, ", ")})
+}
+
 // genTableColumns 用应用的数据库连接池读表结构，与请求使用同一个库和连接配置。
 func genTableColumns(ctx context.Context, schema, table string) (*parser.TableInfo, error) {
 	db, err := g.DB().Master()
@@ -154,6 +185,7 @@ func validateArtifactPaths(artifacts []generationArtifact) error {
 		filepath.Join(serverRoot, "internal", "controller", "admin"),
 		filepath.Join(frontendBase, "api"),
 		filepath.Join(frontendBase, "views"),
+		generatorLocaleRoot(serverRoot),
 	}
 	for _, artifact := range artifacts {
 		contained := false

@@ -2,6 +2,8 @@ import type { DirectiveBinding, Slots } from 'vue';
 
 import { computed, createApp, h, nextTick, reactive } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import Antd, { Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -55,11 +57,15 @@ function removeWithoutCode(element: HTMLElement, binding: DirectiveBinding<strin
   if (binding.arg === 'code' && !mocks.codes.includes(binding.value)) element.remove();
 }
 
+// 后端按 UTC 的 RFC 3339 返回锁定截止时间。
+const LOCKED_UNTIL = '2026-12-10T02:00:00Z';
+const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
+
 const locked = {
   deptId: '0',
   id: '5',
   isLocked: true,
-  lockedUntil: '2026-12-10 10:00:00',
+  lockedUntil: LOCKED_UNTIL,
   roleIds: [],
   status: 1,
   username: 'alice',
@@ -107,6 +113,16 @@ function clickRowButton(username: string, label: string) {
     .click();
 }
 
+async function openLockDialog(username: string) {
+  clickRowButton(username, 'system.texts.lock');
+  await flush();
+  const dialog = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((modal) =>
+    modal.textContent?.includes(`system.texts.lockAccountArg0 ${username}`),
+  )!;
+  expect(dialog).toBeDefined();
+  return dialog;
+}
+
 function listRequests() {
   return mocks.get.mock.calls.filter(([url]) => url === '/admin/user/list').length;
 }
@@ -116,6 +132,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.useRealTimers();
   mocks.codes = [];
 });
 
@@ -132,7 +149,7 @@ describe('user account lock', () => {
       'system.texts.locked',
     );
     expect(cellOf('alice', 'system.texts.accountLock').textContent).toContain(
-      '2026-12-10 10:00:00',
+      formatDateTime(LOCKED_UNTIL),
     );
     expect(cellOf('bob', 'system.texts.accountLock').textContent?.trim()).toBe('—');
     // 只有解锁权限：锁定中的账号可以解锁，未锁定的账号没有锁定按钮。
@@ -154,20 +171,42 @@ describe('user account lock', () => {
     expect(buttonsOf('alice')).not.toContain('system.texts.unlock');
     expect(buttonsOf('alice')).not.toContain('system.texts.lock');
 
-    clickRowButton('bob', 'system.texts.lock');
-    await flush();
-    const dialog = [...document.querySelectorAll<HTMLElement>('.ant-modal')].find((modal) =>
-      modal.textContent?.includes('system.texts.lockAccountArg0 bob'),
-    )!;
-    expect(dialog).toBeDefined();
+    const dialog = await openLockDialog('bob');
     dialog.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
     await flush();
 
+    // 后端把不带时区的时间按服务器时区解释，浏览器与服务器时区不同时会差几个小时。
     expect(mocks.post).toHaveBeenCalledWith('/admin/user/lock', {
       id: '6',
-      lockedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
+      lockedUntil: expect.stringMatching(RFC3339_WITH_OFFSET),
     });
     const [, body] = mocks.post.mock.calls.find(([url]) => url === '/admin/user/lock')!;
     expect(dayjs(body.lockedUntil).isAfter(dayjs())).toBe(true);
+  });
+
+  it('locks an account until the picked time with its time zone offset', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
+    mocks.codes = ['system:user:lock'];
+    await mountUsers();
+    const dialog = await openLockDialog('bob');
+    const input = dialog.querySelector<HTMLInputElement>('.ant-picker input')!;
+
+    input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    document
+      .querySelector<HTMLElement>('.ant-picker-cell[title="2026-12-20"] .ant-picker-cell-inner')!
+      .click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
+    await flush();
+    const shown = input.value;
+    dialog.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+
+    expect(shown.startsWith('2026-12-20 ')).toBe(true);
+    const [, body] = mocks.post.mock.calls.find(([url]) => url === '/admin/user/lock')!;
+    expect(body.lockedUntil).toMatch(RFC3339_WITH_OFFSET);
+    expect(dayjs(body.lockedUntil).format('YYYY-MM-DD HH:mm:ss')).toBe(shown);
   });
 });

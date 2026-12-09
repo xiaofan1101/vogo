@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue';
 
 import { type CronApi, editCronApi, getCronHandlersApi, previewCronApi } from '#/api/system/cron';
 import { $t } from '#/locales';
+import { labelText } from '#/utils/list-text';
 
 import {
   buildCronExpression,
@@ -242,7 +243,7 @@ async function handleOk() {
             {{ $t('system.texts.cronExpressionInvalid') }}
           </span>
           <template v-else-if="previewTimes.length > 0">
-            <span>{{ $t('system.texts.nextRuns') }}：</span>
+            <span>{{ labelText($t('system.texts.nextRuns')) }}</span>
             <span v-for="time in previewTimes" :key="time" class="cron-preview-time">{{
               time
             }}</span>

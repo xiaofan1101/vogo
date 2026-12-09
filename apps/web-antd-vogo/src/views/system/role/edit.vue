@@ -16,6 +16,7 @@ import { onBeforeRouteLeave } from 'vue-router';
 import { IconifyIcon } from '@vben/icons';
 
 import { message, Modal, Spin, theme } from 'ant-design-vue';
+import dayjs from 'dayjs';
 
 import { getRoleWorkspaceApi, type RoleApi, saveRolePermissionsApi } from '#/api/system/role';
 import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
@@ -224,10 +225,11 @@ async function save() {
     message.warning($t('system.texts.setAtLeastAnEffectiveTimeOrAnExpirationTime'));
     return;
   }
+  // 带时区偏移的时间按文字比较先后，遇到偏移不同（如夏令时切换）会出错，按时刻比较。
   if (
     draft.value.validFrom &&
     draft.value.validUntil &&
-    draft.value.validUntil < draft.value.validFrom
+    dayjs(draft.value.validUntil).isBefore(draft.value.validFrom)
   ) {
     tab.value = 'basic';
     message.warning(text('invalidValidity'));
@@ -425,7 +427,7 @@ function changeValue(change: PermissionChange, value: string) {
                       :allow-empty="[true, true]"
                       :disabled="lifecycleLocked || saving"
                       :presets="futureDateRangePresets"
-                      value-format="YYYY-MM-DD HH:mm:ss"
+                      value-format="YYYY-MM-DDTHH:mm:ssZ"
                       show-time
                       class="w-full"
                     />

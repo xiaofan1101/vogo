@@ -194,11 +194,14 @@ describe('locale completeness', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps localized production UI free of hard-coded Chinese text', () => {
+  it('keeps localized production UI free of hard-coded Chinese text and punctuation', () => {
     const hardCoded: string[] = [];
     for (const file of [...sourceFiles(appViewRoot), ...localizedSharedUiFiles]) {
       const source = withoutCommentsAndStyles(readFileSync(file, 'utf8'));
-      for (const match of source.matchAll(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/gu)) {
+      // 汉字，以及中文标点（、。「」等）和全角符号（（）：，等）：英文界面里也会原样显示。
+      for (const match of source.matchAll(
+        /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]+/gu,
+      )) {
         const line = source.slice(0, match.index).split('\n').length;
         hardCoded.push(`${file}:${line} -> ${match[0]}`);
       }

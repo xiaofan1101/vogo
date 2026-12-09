@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { Modal } from 'ant-design-vue';
 
 import {
@@ -86,7 +88,7 @@ defineExpose({ reload });
               </span>
               <span class="flex items-center gap-2">
                 <span class="text-muted-foreground text-xs">
-                  {{ item.finishedAt || item.createdAt }}
+                  {{ formatDateTime(item.finishedAt || item.createdAt) }}
                 </span>
                 <a-button
                   v-if="item.status === 'running'"

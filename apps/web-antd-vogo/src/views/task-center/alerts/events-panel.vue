@@ -16,7 +16,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
-import { statusColor, statusText } from '../shared';
+import { alertChannelLabel, alertChannelOptions, statusColor, statusText } from '../shared';
 
 defineOptions({ name: 'TaskAlertEventsPanel' });
 
@@ -34,17 +34,6 @@ const filters = reactive({
   ruleId: undefined as string | undefined,
   status: undefined as AlertDeliveryStatus | undefined,
 });
-
-// The filter and the channel column share these names.
-const channelOptions = computed<{ label: string; value: AlertChannel }[]>(() => [
-  { label: $t('notification-center.inbox'), value: 'inbox' },
-  { label: 'Email', value: 'email' },
-  { label: 'Webhook', value: 'webhook' },
-]);
-
-function channelLabel(channel: AlertChannel) {
-  return channelOptions.value.find((option) => option.value === channel)?.label ?? channel;
-}
 
 const columns = computed(() => [
   { dataIndex: 'ruleName', title: $t('task-center.alertEvents.rule'), width: 180 },
@@ -197,7 +186,7 @@ onMounted(async () => {
           <a-form-item :label="$t('task-center.alertEvents.channel')">
             <a-select
               v-model:value="filters.channel"
-              :options="channelOptions"
+              :options="alertChannelOptions()"
               allow-clear
               style="width: 120px"
             />
@@ -246,7 +235,7 @@ onMounted(async () => {
           {{ record.jobName }} ({{ record.jobCode }})
         </template>
         <template v-else-if="column.dataIndex === 'channel'">
-          {{ channelLabel(record.channel) }}
+          {{ alertChannelLabel(record.channel) }}
         </template>
         <template v-else-if="column.dataIndex === 'eventType'">
           {{ $t(`task-center.status.${record.eventType}`) }}

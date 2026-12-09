@@ -7,7 +7,7 @@ import { IconifyIcon } from '@vben/icons';
 import { previewRoleScopeApi, type RoleApi, type RoleScopePreview } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import { $t } from '#/locales';
-import { joinList } from '#/utils/list-text';
+import { joinList, labelValue } from '#/utils/list-text';
 
 import { descendants, normalizeDepartments } from './permission-draft';
 defineOptions({ name: 'RoleDataPermissions' });
@@ -244,7 +244,7 @@ async function findAccounts(username = '') {
           </div>
           <a-divider />
           <p class="muted">
-            {{ text('currentAccountScope') }}：{{ text(`scopes.${preview.currentScope}`) }}
+            {{ labelValue(text('currentAccountScope'), text(`scopes.${preview.currentScope}`)) }}
           </p>
           <p class="muted">{{ text('currentNotDraft') }}</p>
         </template>

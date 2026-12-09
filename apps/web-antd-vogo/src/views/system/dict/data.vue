@@ -231,7 +231,7 @@ onMounted(() => {
           </a-form-item>
           <a-form-item>
             <ListMoreFilters
-              v-model="extraFilters"
+              :model-value="extraFilters"
               :fields="completeFilterFields"
               @search="handleSearch"
             />

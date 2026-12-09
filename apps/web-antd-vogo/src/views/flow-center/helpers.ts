@@ -1,9 +1,8 @@
-import dayjs from 'dayjs';
+import { formatDateTime } from '@vben/utils';
 
 import { $t } from '#/locales';
 export const t = (key: string) => $t(`flow-center.${key}`);
-export const timeText = (value?: string) =>
-  value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : '—';
+export const timeText = (value?: string) => formatDateTime(value) || '—';
 export const statusColor = (s: string) =>
   ({
     approved: 'green',

@@ -74,6 +74,63 @@ func TestGeneratedCodeKeepsIntegerColumnsNumeric(t *testing.T) {
 	}
 }
 
+// 整数列手动设成开关时，生成的表单按项目统一的状态值取值：开 = 1、关 = 2（sys_common_status 的启用、停用），新增时默认开；
+// bigint 在前端按字符串传，取值写成字符串。bool 列仍是 true/false，不带取值属性。
+// 防的是开关按 true/false 取值：整数 1 显示成「关」，切换后提交 true/false。
+func TestGeneratedIntegerSwitchUsesStatusValues(t *testing.T) {
+	db := sql.OpenDB(tableStructureConnector{columns: [][]driver.Value{
+		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
+		{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""},
+		{"recommend", "bigint", int64(0), "bigint", "2", false, "推荐", false, ""},
+		{"enabled", "boolean", int64(0), "boolean", "false", false, "启用", false, ""},
+	}})
+	defer db.Close()
+	table, err := parser.ParseTableWithDB(db, "shared", "admin_sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	configured := []generator.GenColumn{{Name: "id", Dc: "ID", IsList: true, IsPrimary: true}}
+	for _, name := range []string{"status", "recommend", "enabled"} {
+		configured = append(configured, generator.GenColumn{Name: name, Dc: name, IsEdit: true, FormMode: consts.FormModeSwitch})
+	}
+	columns, err := reconcileGenColumns(configured, table.Columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := generator.BuildTplData("admin_sample", "system", "示例管理", "shared", consts.GenTypeCrud, `{"autoOps":[]}`, string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifacts, err := renderGenerationArtifacts(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var edit string
+	for _, artifact := range artifacts {
+		if artifact.spec.Name == "edit.vue" {
+			edit = string(artifact.content)
+		}
+	}
+
+	for field, want := range map[string]string{
+		"status":    ` :checked-value="1" :un-checked-value="2" `,
+		"recommend": ` :checked-value="'1'" :un-checked-value="'2'" `,
+		"enabled":   ` `,
+	} {
+		switchTag := regexp.MustCompile(`<a-switch v-model:checked="formData\.` + field + `"([^/]*)/>`).FindStringSubmatch(edit)
+		if switchTag == nil || switchTag[1] != want {
+			t.Errorf("the %s switch must carry attributes %q, got %v", field, want, switchTag)
+		}
+	}
+	if !strings.Contains(edit, "} else {\n    formData.value = { status: 1, recommend: '1' };") {
+		t.Errorf("a new record must start with the integer switches on (1) and leave the bool switch unset:\n%s", edit)
+	}
+}
+
 // goStructField 解析生成的 Go 源码，返回结构体字段的类型和标签。
 func goStructField(t *testing.T, source, typeName, fieldName string) (string, string) {
 	t.Helper()

@@ -315,8 +315,8 @@ func TestRenderOpenAPIGeneratesFieldLevelSchemasAndParameters(t *testing.T) {
 		t.Assert(nestedMap(t, jobProperties, "page")["default"], float64(1))
 		t.Assert(nestedMap(t, jobProperties, "pageSize")["maximum"], float64(200))
 
-		userItem := nestedMap(t, schemas, "admin.system.UserItem")
-		validFrom := nestedMap(t, nestedMap(t, userItem, "properties"), "validFrom")
+		userEditReq := nestedMap(t, schemas, "admin.system.UserEditReq")
+		validFrom := nestedMap(t, nestedMap(t, userEditReq, "properties"), "validFrom")
 		t.Assert(validFrom["type"], "string")
 		t.Assert(validFrom["format"], "date-time")
 		t.Assert(validFrom["nullable"], true)

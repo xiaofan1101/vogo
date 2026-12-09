@@ -26,6 +26,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -401,6 +402,8 @@ type generationArtifact struct {
 	Template    string
 	DisplayPath string
 	OutputPath  string
+	// Language 不为空时是模块在这种语言下的翻译表：不按模板渲染，把生成代码用到的字段提示合并进已有文件，不整个覆盖。
+	Language i18n.Lang
 }
 
 type renderedGenerationArtifact struct {
@@ -426,25 +429,34 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	if cfg.TableName == "" {
 		return cfg, generator.TplData{}, fmt.Errorf("生成配置不存在")
 	}
+	data, err := buildGenerationData(ctx, cfg, genTableColumns)
+	return cfg, data, err
+}
+
+// genTableReader 读一张表的结构；生成时是 genTableColumns（应用的连接池），测试换成假连接。
+type genTableReader func(ctx context.Context, schema, table string) (*parser.TableInfo, error)
+
+// buildGenerationData 校验生成配置、按真实表结构重算字段，得到渲染模板的数据；预览和执行生成都经过这里，出错时不渲染、不写文件。
+func buildGenerationData(ctx context.Context, cfg genConfigRow, readTable genTableReader) (generator.TplData, error) {
 	if err := validateGenerationType(cfg.GenType); err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
 	if cfg.Options == nil {
-		return cfg, generator.TplData{}, newGenParamError("devtool.options_incomplete")
+		return generator.TplData{}, newGenParamError("devtool.options_incomplete")
 	}
 	parsedOptions, err := parseGenOptions(cfg.Options.String())
 	if err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
 	// 回收站恢复或早期保存的配置也要在生成前按同样的规则校验，再按真实表结构重算字段标识符和类型。
 	if err := validateGenNames(cfg.ModuleName, cfg.TableName); err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
 	if err := validateGenDisplayText("devtool.label_table_comment", cfg.TableComment); err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
 	if err := validateGenOptionsText(parsedOptions); err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
 	rawColumns := "[]"
 	if cfg.MasterColumns != nil {
@@ -452,21 +464,24 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	}
 	configured, err := parseGenColumns(rawColumns)
 	if err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
-	tableInfo, err := genTableColumns(ctx, cfg.SchemaName, cfg.TableName)
+	tableInfo, err := readTable(ctx, cfg.SchemaName, cfg.TableName)
 	if err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
+	}
+	if err := validateGenPrimaryKey(cfg.TableName, tableInfo.Columns); err != nil {
+		return generator.TplData{}, err
 	}
 	reconciled, err := reconcileGenColumns(configured, tableInfo.Columns)
 	if err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
 	columns, err := json.Marshal(reconciled)
 	if err != nil {
-		return cfg, generator.TplData{}, err
+		return generator.TplData{}, err
 	}
-	data, err := generator.BuildTplData(
+	return generator.BuildTplData(
 		cfg.TableName,
 		cfg.ModuleName,
 		cfg.TableComment,
@@ -475,7 +490,6 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		parsedOptions.String(),
 		string(columns),
 	)
-	return cfg, data, err
 }
 
 func parseGenOptions(raw string) (*gjson.Json, error) {
@@ -517,7 +531,7 @@ func generationArtifacts(data generator.TplData) []generationArtifact {
 	tplBase := filepath.Join(serverRoot, "internal", "service", "devtool", "tpl")
 	frontendBase := filepath.Join(serverRoot, "..", "web-antd-vogo", "src")
 	frontendDisplay := filepath.Join("apps", "web-antd-vogo", "src")
-	return []generationArtifact{
+	artifacts := []generationArtifact{
 		{Name: "api.go", Template: filepath.Join(tplBase, "go", "api.tpl"), DisplayPath: filepath.Join("apps", "server", "api", "admin", data.ModulePath, data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "api", "admin", data.ModulePath, data.ShortTable+".go")},
 		{Name: "model.go", Template: filepath.Join(tplBase, "go", "model.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
 		{Name: "service.go", Template: filepath.Join(tplBase, "go", "service.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "service", data.ModulePath, "generated_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "service", data.ModulePath, "generated_"+data.ShortTable+".go")},
@@ -526,6 +540,22 @@ func generationArtifacts(data generator.TplData) []generationArtifact {
 		{Name: "index.vue", Template: filepath.Join(tplBase, "frontend", "index.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "index.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "index.vue")},
 		{Name: "edit.vue", Template: filepath.Join(tplBase, "frontend", "edit.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "edit.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "edit.vue")},
 	}
+	// 生成的接口校验提示写编码，文案登记在模块的翻译表（领域名即模块名）。
+	for _, lang := range i18n.Languages {
+		file := filepath.Join(string(lang), data.ModulePath+".json")
+		artifacts = append(artifacts, generationArtifact{
+			Name:        filepath.ToSlash(file),
+			DisplayPath: filepath.Join("apps", "server", "internal", "library", "i18n", "locales", file),
+			OutputPath:  filepath.Join(generatorLocaleRoot(serverRoot), file),
+			Language:    lang,
+		})
+	}
+	return artifacts
+}
+
+// generatorLocaleRoot 是后端翻译表目录，生成的模块在这里登记字段提示的中英文文案。
+func generatorLocaleRoot(serverRoot string) string {
+	return filepath.Join(serverRoot, "internal", "library", "i18n", "locales")
 }
 
 func generatorServerRoot() string {
@@ -538,8 +568,19 @@ func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArti
 	if err := validateArtifactPaths(specs); err != nil {
 		return nil, err
 	}
+	texts := generator.FieldTexts(data)
 	result := make([]renderedGenerationArtifact, 0, len(specs))
 	for _, spec := range specs {
+		if spec.Language != "" {
+			merged, err := mergeGeneratedTexts(spec.OutputPath, generator.TextKeyPrefix(data.ModulePath, data.ShortTable), texts[spec.Language])
+			if err != nil {
+				return nil, err
+			}
+			if merged != nil {
+				result = append(result, renderedGenerationArtifact{spec: spec, content: merged})
+			}
+			continue
+		}
 		content, err := generator.RenderTemplateToString(spec.Template, data)
 		if err != nil {
 			return nil, err
@@ -591,6 +632,10 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	}
 	forcedCover := generationOptionEnabled(data.Options, "forcedCover")
 	for _, artifact := range artifacts {
+		if artifact.spec.Language != "" {
+			// 翻译表是合并写入，已有文件里其他模块、手写的编码都保留。
+			continue
+		}
 		if _, err := os.Stat(artifact.spec.OutputPath); err == nil {
 			if !forcedCover {
 				return nil, newGenParamError("devtool.target_exists", i18n.Params{"path": artifact.spec.DisplayPath})

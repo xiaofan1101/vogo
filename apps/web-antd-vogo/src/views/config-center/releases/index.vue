@@ -18,6 +18,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'ConfigCenterRelease' });
 
@@ -398,13 +399,15 @@ onMounted(async () => {
         </a-descriptions>
         <div v-if="detail.release.releaseType === 'gray'" class="gray-rule">
           <strong>{{ $t('config-center.releases.grayRule') }}</strong>
-          <div>IP：{{ detail.release.grayRule.ips.join(', ') || '-' }}</div>
+          <div>{{ labelValue('IP', detail.release.grayRule.ips.join(', ') || '-') }}</div>
           <div>
-            {{ $t('config-center.common.labels') }}:
             {{
-              Object.entries(detail.release.grayRule.labels)
-                .map(([key, value]) => `${key}=${value.join('|')}`)
-                .join(', ') || '-'
+              labelValue(
+                $t('config-center.common.labels'),
+                Object.entries(detail.release.grayRule.labels)
+                  .map(([key, value]) => `${key}=${value.join('|')}`)
+                  .join(', ') || '-',
+              )
             }}
           </div>
         </div>

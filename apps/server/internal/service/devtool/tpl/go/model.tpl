@@ -18,11 +18,19 @@ type {{.EntityName}}ListOutput struct {
 	Total int
 }
 
-type {{.EntityName}}Item struct { {{range .ListColumns}}
+// {{.EntityName}}Item 是列表项：总带 id，其余字段按列表显示配置。
+type {{.EntityName}}Item struct {
+	Id int64 `json:"id"`{{range .ItemColumns}}
 	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{end}}
 }
 
 type {{.EntityName}}EditInput struct {
 	Id int64{{range .EditColumns}}
 	{{.GoName}} {{.GoType}}{{end}}
+}
+
+// {{.EntityName}}DetailOutput 是编辑表单的完整数据：主键和全部可编辑字段。
+type {{.EntityName}}DetailOutput struct {
+	Id int64 `json:"id"`{{range .EditColumns}}
+	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{end}}
 }

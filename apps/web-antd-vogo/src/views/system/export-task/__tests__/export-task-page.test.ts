@@ -3,11 +3,12 @@ import type { Slots } from 'vue';
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ExportTaskPage from '../index.vue';
 
-const api = vi.hoisted(() => ({ codes: [] as string[], list: vi.fn() }));
+const api = vi.hoisted(() => ({ codes: [] as string[], detail: vi.fn(), list: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
@@ -27,7 +28,7 @@ vi.mock('#/api/system/operations', () => ({
   cancelExportTaskApi: vi.fn(),
   createExportTaskApi: vi.fn(),
   downloadExportTaskApi: vi.fn(),
-  getExportTaskDetailApi: vi.fn(),
+  getExportTaskDetailApi: api.detail,
   getExportTaskListApi: api.list,
   retryExportTaskApi: vi.fn(),
 }));
@@ -75,6 +76,13 @@ function task(overrides: Record<string, unknown>) {
     updatedAt: '',
     ...overrides,
   };
+}
+
+function descriptionValue(label: string) {
+  const cell = [...document.querySelectorAll('.ant-drawer .ant-descriptions-item-label')].find(
+    (item) => item.textContent?.trim() === label,
+  );
+  return cell?.nextElementSibling?.textContent?.trim() ?? '';
 }
 
 beforeEach(() => {
@@ -165,6 +173,29 @@ describe('export task page', () => {
     );
     expect(actions).not.toContain('operations.common.download');
   });
+  it('shows every time in the detail drawer in local time instead of the raw UTC value', async () => {
+    const times = {
+      createdAt: '2026-12-09T03:30:47Z',
+      expiresAt: '2026-12-16T03:31:02Z',
+      finishedAt: '2026-12-09T03:31:02Z',
+      startedAt: '2026-12-09T03:30:50Z',
+    };
+    api.list.mockResolvedValue({ items: [task(times)], total: 1 });
+    api.detail.mockResolvedValue({ item: task(times) });
+    await mountPage();
+
+    [...document.querySelectorAll<HTMLButtonElement>('.ant-table-tbody button')]
+      .find((button) => button.textContent?.trim() === 'operations.common.detail')!
+      .click();
+    await flush();
+
+    for (const [field, value] of Object.entries(times)) {
+      expect(descriptionValue(`operations.export.fields.${field}`), field).toBe(
+        dayjs(value).format('YYYY-MM-DD HH:mm:ss'),
+      );
+    }
+  });
+
   // 轮询请求晚于切换视图返回时，不能用旧视图的数据覆盖当前表格。
   it('ignores a refresh that returns after the view changed', async () => {
     api.codes = ['system:export:audit'];

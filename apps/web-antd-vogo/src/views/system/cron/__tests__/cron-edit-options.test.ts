@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CronEdit from '../edit.vue';
 
 const api = vi.hoisted(() => ({ edit: vi.fn(), handlers: vi.fn(), preview: vi.fn() }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? [key, ...Object.values(params)].join(' ') : key,
+}));
 vi.mock('#/api/system/cron', () => ({
   editCronApi: api.edit,
   getCronHandlersApi: api.handlers,

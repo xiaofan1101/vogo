@@ -1,4 +1,9 @@
-import type { AlertDeliveryStatus, ExecutionStatus, JobStatus } from '#/api/job-center';
+import type {
+  AlertChannel,
+  AlertDeliveryStatus,
+  ExecutionStatus,
+  JobStatus,
+} from '#/api/job-center';
 
 import { $t } from '#/locales';
 
@@ -52,4 +57,17 @@ export function statusColor(status: TaskCenterStatus) {
 
 export function statusText(status: TaskCenterStatus) {
   return $t(`task-center.status.${status}`);
+}
+
+/** 告警渠道的选项和名称：规则表单、规则列表、投递记录的筛选和列表共用这一份。 */
+export function alertChannelOptions(): { label: string; value: AlertChannel }[] {
+  return [
+    { label: $t('notification-center.inbox'), value: 'inbox' },
+    { label: 'Email', value: 'email' },
+    { label: 'Webhook', value: 'webhook' },
+  ];
+}
+
+export function alertChannelLabel(channel: AlertChannel) {
+  return alertChannelOptions().find((option) => option.value === channel)?.label ?? channel;
 }

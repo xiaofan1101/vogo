@@ -195,8 +195,8 @@ function formatValidity(record: UserApi.Item) {
     return $t('system.texts.permanent');
   }
   return $t('system.texts.arg0ToArg1', {
-    arg0: record.validFrom || $t('system.texts.unlimited'),
-    arg1: record.validUntil || $t('system.texts.unlimited'),
+    arg0: formatDateTime(record.validFrom) || $t('system.texts.unlimited'),
+    arg1: formatDateTime(record.validUntil) || $t('system.texts.unlimited'),
   });
 }
 
@@ -326,7 +326,8 @@ async function handleResetPasswordSubmit() {
 
 function handleLock(record: UserApi.Item) {
   lockTarget.value = record;
-  lockUntil.value = dayjs().add(30, 'minute').format('YYYY-MM-DD HH:mm:ss');
+  // 带时区偏移发送，后端按偏移换算，不受服务器时区影响。
+  lockUntil.value = dayjs().add(30, 'minute').format('YYYY-MM-DDTHH:mm:ssZ');
   lockOpen.value = true;
 }
 
@@ -527,7 +528,7 @@ onMounted(loadSearchOptions);
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleSearch"
           />
@@ -730,7 +731,7 @@ onMounted(loadSearchOptions);
             :presets="datePickerPresets"
             class="w-full"
             show-time
-            value-format="YYYY-MM-DD HH:mm:ss"
+            value-format="YYYY-MM-DDTHH:mm:ssZ"
           />
         </a-form-item>
       </a-form>

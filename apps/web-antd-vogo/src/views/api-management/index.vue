@@ -5,6 +5,7 @@ import { computed, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useAccess } from '@vben/access';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
@@ -369,14 +370,10 @@ onMounted(load);
           </a-tag>
         </template>
         <template v-else-if="column.key === 'expiresAt'">
-          {{
-            record.expiresAt
-              ? dayjs(record.expiresAt).format('YYYY-MM-DD HH:mm:ss')
-              : t('neverExpires')
-          }}
+          {{ formatDateTime(record.expiresAt) || t('neverExpires') }}
         </template>
         <template v-else-if="column.key === 'lastUsedAt'">
-          {{ record.lastUsedAt ? dayjs(record.lastUsedAt).format('YYYY-MM-DD HH:mm:ss') : '—' }}
+          {{ formatDateTime(record.lastUsedAt) || '—' }}
         </template>
         <template v-else-if="column.key === 'action'">
           <div class="api-row-actions">

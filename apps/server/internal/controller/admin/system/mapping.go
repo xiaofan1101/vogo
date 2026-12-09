@@ -5,6 +5,7 @@ import (
 	v1 "vogo/api/admin/system"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
@@ -118,7 +119,7 @@ func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
 func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
 	items := make([]v1.RoleItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, APIPermissions: item.APIPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, APIPermissions: item.APIPermissions, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.RoleListRes{Items: items, Total: output.Total}
 }
@@ -138,7 +139,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: item.LastLoginAt, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, MfaEnabled: item.MfaEnabled, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: viewtime.Format(item.LastLoginAt), IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), LockedUntil: viewtime.Format(item.LockedUntil), IsLocked: item.IsLocked, MfaEnabled: item.MfaEnabled, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }

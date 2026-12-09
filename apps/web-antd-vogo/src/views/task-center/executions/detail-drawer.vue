@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import {
   getExecutionDetailApi,
   getExecutionLogsApi,
@@ -332,7 +334,7 @@ onUnmounted(() => {
           <a-tag :color="statusColor(execution.status)">{{ statusText(execution.status) }}</a-tag>
         </a-descriptions-item>
         <a-descriptions-item :label="$t('task-center.executions.startedAt')">
-          {{ execution.startedAt || '-' }}
+          {{ formatDateTime(execution.startedAt) || '-' }}
         </a-descriptions-item>
         <a-descriptions-item :label="$t('task-center.executions.duration')">
           {{ formatDuration(execution.durationMs) }}
@@ -469,7 +471,7 @@ onUnmounted(() => {
       <div ref="logContainer" class="log-viewer mt-2">
         <template v-if="logs.length">
           <div v-for="item in logs" :key="executionLogKey(item)" class="log-line">
-            <span class="log-time">{{ item.loggedAt }}</span>
+            <span class="log-time">{{ formatDateTime(item.loggedAt) }}</span>
             <span class="log-shard">[{{ item.shardIndex }}:{{ item.attemptNo }}]</span>
             <span :class="`log-${item.level}`">{{ item.content }}</span>
           </div>

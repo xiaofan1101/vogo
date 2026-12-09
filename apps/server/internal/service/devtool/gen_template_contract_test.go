@@ -65,8 +65,8 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(artifacts) != 7 {
-		t.Fatalf("expected 7 generated artifacts, got %d", len(artifacts))
+	if len(artifacts) != 9 {
+		t.Fatalf("expected 7 source files and 2 text catalogs, got %d", len(artifacts))
 	}
 
 	contents := make(map[string]string, len(artifacts))

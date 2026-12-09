@@ -244,7 +244,7 @@ useFieldAccess('sms:template');
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleListSearch"
           />

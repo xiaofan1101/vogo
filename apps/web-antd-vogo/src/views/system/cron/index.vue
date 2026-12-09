@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -246,7 +248,7 @@ useFieldAccess('system:cron');
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleSearch"
           />
@@ -312,7 +314,9 @@ useFieldAccess('system:cron');
             <a-tag :color="cronExecutionStatus(record.lastRunStatus).color">
               {{ $t(cronExecutionStatus(record.lastRunStatus).labelKey) }}
             </a-tag>
-            <span class="text-muted-foreground text-xs">{{ record.lastRunAt }}</span>
+            <span class="text-muted-foreground text-xs">{{
+              formatDateTime(record.lastRunAt)
+            }}</span>
           </a-tooltip>
         </template>
         <template v-if="column.key === 'action'">

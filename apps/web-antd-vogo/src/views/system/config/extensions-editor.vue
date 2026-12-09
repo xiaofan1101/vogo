@@ -27,7 +27,8 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{ 'update:value': [value: string] }>();
 
-const SEPARATORS = /[\s,，、]+/;
+// 也接受中文输入法的逗号（U+FF0C）和顿号（U+3001）。
+const SEPARATORS = /[\s,\uFF0C\u3001]+/;
 
 const search = ref('');
 const selected = computed(() => splitExtensions(props.value ?? ''));

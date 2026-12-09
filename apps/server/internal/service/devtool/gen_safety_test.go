@@ -78,7 +78,8 @@ func TestForcedCoverOnlyOverwritesGeneratedFiles(t *testing.T) {
 	}
 }
 
-// 渲染出的每个文件都带生成标记，输出路径都落在各自的生成目录内；生成的接口带输入上限和批量 ID 上限。
+// 渲染出的每个源码文件都带生成标记（翻译表是合并写入、不整个覆盖，不带标记），输出路径都落在各自的生成目录内；
+// 生成的接口带输入上限和批量 ID 上限。
 func TestRenderedArtifactsAreMarkedBoundedAndContained(t *testing.T) {
 	data, err := generator.BuildTplData("admin_sample", "system", "示例管理", "shared", 10, `{"autoOps":[]}`,
 		`[{"name":"id","goName":"Id","goType":"int64","tsName":"id","tsType":"string","isList":true,"isPrimary":true,"dc":"ID"},
@@ -93,7 +94,7 @@ func TestRenderedArtifactsAreMarkedBoundedAndContained(t *testing.T) {
 	contents := map[string]string{}
 	for _, artifact := range artifacts {
 		contents[artifact.spec.Name] = string(artifact.content)
-		if !strings.Contains(string(artifact.content), "vogo:generated") {
+		if artifact.spec.Language == "" && !strings.Contains(string(artifact.content), "vogo:generated") {
 			t.Errorf("%s does not carry the generator marker", artifact.spec.Name)
 		}
 	}

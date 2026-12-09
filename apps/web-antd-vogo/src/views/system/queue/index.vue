@@ -13,6 +13,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { labelValue } from '#/utils/list-text';
 
 import { queueItemActions, queueStatusOptions } from '../operation-actions';
 
@@ -198,8 +199,11 @@ onMounted(loadData);
               </a-col>
             </a-row>
             <div v-if="item.oldestPendingSeconds > 0" class="mt-3 text-sm text-orange-600">
-              {{ $t('operations.queue.oldestBacklog') }}：{{
-                backlogText(item.oldestPendingSeconds)
+              {{
+                labelValue(
+                  $t('operations.queue.oldestBacklog'),
+                  backlogText(item.oldestPendingSeconds),
+                )
               }}
             </div>
             <a-alert

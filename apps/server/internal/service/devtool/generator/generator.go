@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"text/template"
 	"unicode"
@@ -54,14 +55,20 @@ type TplData struct {
 	GenType      int
 	Options      map[string]interface{}
 	AllColumns   []GenColumn
-	EditColumns  []GenColumn // isEdit=true
-	ListColumns  []GenColumn // isList=true
-	QueryColumns []GenColumn // isQuery=true
-	SortColumns  []GenColumn // isSort=true
-	HasStatus    bool        // 是否有 status 字段
+	EditColumns  []GenColumn  // isEdit=true
+	ListColumns  []GenColumn  // isList=true：表格里显示的列
+	ItemColumns  []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
+	QueryColumns []GenColumn  // isQuery=true
+	SortColumns  []GenColumn  // isSort=true
+	HasStatus    bool         // 是否生成状态开关、状态接口和状态按钮：有名为 status 的整数或布尔列
+	Status       StatusSwitch // HasStatus 时 status 列的开关取值和类型
 	HasGTime     bool
 	HasGJSON     bool
+	Keys         Keys // 生成的接口复用的通用提示编码
 }
+
+// PrimaryKeyName 是生成代码要求的主键列名：列表项、详情和编辑都按它传记录，主键检查也按它。
+const PrimaryKeyName = "id"
 
 // BuildTplData 构建模板数据（基于 masterColumns JSON）
 func BuildTplData(tableName, moduleName, comment, schemaName string, genType int, optionsJson string, masterColumnsJson string) (TplData, error) {
@@ -89,13 +96,14 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 	}
 
 	// 按条件过滤列
-	var editColumns, listColumns, queryColumns, sortColumns []GenColumn
+	var editColumns, listColumns, itemColumns, queryColumns, sortColumns []GenColumn
+	var status StatusSwitch
 	hasStatus := false
 	hasGTime := false
 	hasGJSON := false
 	for _, col := range allColumns {
 		if col.Name == "status" {
-			hasStatus = true
+			status, hasStatus = statusSwitchOf(col)
 		}
 		if strings.Contains(col.GoType, "gtime.Time") {
 			hasGTime = true
@@ -108,6 +116,9 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		}
 		if col.IsList {
 			listColumns = append(listColumns, col)
+			if col.Name != PrimaryKeyName {
+				itemColumns = append(itemColumns, col)
+			}
 		}
 		if col.IsQuery {
 			queryColumns = append(queryColumns, col)
@@ -131,11 +142,14 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		AllColumns:   allColumns,
 		EditColumns:  editColumns,
 		ListColumns:  listColumns,
+		ItemColumns:  itemColumns,
 		QueryColumns: queryColumns,
 		SortColumns:  sortColumns,
 		HasStatus:    hasStatus,
+		Status:       status,
 		HasGTime:     hasGTime,
 		HasGJSON:     hasGJSON,
+		Keys:         commonKeys,
 	}, nil
 }
 
@@ -150,41 +164,92 @@ func stringFieldMaxLength(col GenColumn) int64 {
 	return textFieldMaxLength
 }
 
-// queryBoundTag 返回查询字段的校验标签：字符串字段按列宽限长。字段说明在服务端已拒绝引号、反引号等字符。
-func queryBoundTag(col GenColumn) string {
-	if col.GoType != "string" {
-		return ""
+// 整数列的开关按项目统一的状态值取值（与 sys_common_status 一致）：开 = 1（启用）、关 = 2（停用）；bool 列的开关仍是 true/false。
+const (
+	switchOnValue  = 1
+	switchOffValue = 2
+)
+
+// intSwitchLiteral 返回整数列开关的某个取值在生成的 TS 里的写法：int 写成数字；int64 在前端按字符串传（与雪花 ID 一致），
+// 写成字符串字面量。不是整数列返回空串，模板据此不给开关加取值属性。
+func intSwitchLiteral(col GenColumn, value int) string {
+	switch col.GoType {
+	case "int":
+		return strconv.Itoa(value)
+	case "int64":
+		return "'" + strconv.Itoa(value) + "'"
 	}
-	limit := stringFieldMaxLength(col)
-	return fmt.Sprintf(` v:"max-length:%d#%s不能超过%d个字符"`, limit, col.Dc, limit)
+	return ""
 }
 
-// editBoundTag 返回编辑字段的校验标签：必填规则与字符串长度上限合在一个 v 标签里。
-func editBoundTag(col GenColumn) string {
-	var rules, messages []string
-	if col.Required {
-		rules, messages = append(rules, "required"), append(messages, col.Dc+"不能为空")
+// StatusSwitch 是列表页状态开关和状态接口（StatusReq、service 的 SetStatus、前端的 set…StatusApi）按 status 列类型取的值，
+// 前后端都用这一份：开关比较、切换后提交的值和各层参数的类型一致。
+type StatusSwitch struct {
+	GoType string // 状态接口参数的 Go 类型，与列一致
+	TsType string // 前端状态参数的类型：int64 在前端按字符串传
+	On     string // 开的取值在生成的 TS 里的写法
+	Off    string // 关的取值在生成的 TS 里的写法
+	Rule   string // 状态接口参数的校验标签
+}
+
+// statusSwitchOf 按 status 列的类型给出开关取值：整数列开 = 1、关 = 2（int64 写成字符串），布尔列开 = true、关 = false。
+// 其他类型没有开、关两个值，返回 false：不生成状态开关、状态接口和状态按钮。
+func statusSwitchOf(col GenColumn) (StatusSwitch, bool) {
+	switch col.GoType {
+	case "bool":
+		return StatusSwitch{GoType: "bool", TsType: "boolean", On: "true", Off: "false", Rule: statusRule("boolean")}, true
+	case "int", "int64":
+		tsType := "number"
+		if col.GoType == "int64" {
+			tsType = "string"
+		}
+		return StatusSwitch{
+			GoType: col.GoType,
+			TsType: tsType,
+			On:     intSwitchLiteral(col, switchOnValue),
+			Off:    intSwitchLiteral(col, switchOffValue),
+			Rule:   statusRule(fmt.Sprintf("in:%d,%d", switchOnValue, switchOffValue)),
+		}, true
 	}
-	if col.GoType == "string" {
-		limit := stringFieldMaxLength(col)
-		rules, messages = append(rules, fmt.Sprintf("max-length:%d", limit)), append(messages, fmt.Sprintf("%s不能超过%d个字符", col.Dc, limit))
+	return StatusSwitch{}, false
+}
+
+// statusRule 返回状态接口参数的校验标签：必填，取值按 valueRule 校验。
+func statusRule(valueRule string) string {
+	return "required|" + valueRule + "#" + commonKeys.StatusRequired + "|" + commonKeys.StatusInvalid
+}
+
+// newFormDefaults 返回新增表单的初值：整数开关默认开（1，sys_common_status 的默认项是启用），否则开关显示「关」、
+// 提交的却是空值，后端整数字段收到 0。没有整数开关时是空对象。
+func newFormDefaults(columns []GenColumn) string {
+	var fields []string
+	for _, col := range columns {
+		if col.FormMode != "Switch" {
+			continue
+		}
+		if value := intSwitchLiteral(col, switchOnValue); value != "" {
+			fields = append(fields, col.TsName+": "+value)
+		}
 	}
-	if len(rules) == 0 {
-		return ""
+	if len(fields) == 0 {
+		return "{}"
 	}
-	return fmt.Sprintf(` v:"%s#%s"`, strings.Join(rules, "|"), strings.Join(messages, "|"))
+	return "{ " + strings.Join(fields, ", ") + " }"
 }
 
 // newFuncMap 创建模板函数映射
 func newFuncMap() template.FuncMap {
 	return template.FuncMap{
-		"queryBoundTag": queryBoundTag,
-		"editBoundTag":  editBoundTag,
-		"toPascal":      SnakeToPascal,
-		"toCamel":       func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
-		"toSnake":       func(s string) string { return s },
-		"lower":         strings.ToLower,
-		"upper":         strings.ToUpper,
+		"queryBoundTag":   queryBoundTag,
+		"editBoundTag":    editBoundTag,
+		"newFormDefaults": newFormDefaults,
+		"switchOn":        func(col GenColumn) string { return intSwitchLiteral(col, switchOnValue) },
+		"switchOff":       func(col GenColumn) string { return intSwitchLiteral(col, switchOffValue) },
+		"toPascal":        SnakeToPascal,
+		"toCamel":         func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
+		"toSnake":         func(s string) string { return s },
+		"lower":           strings.ToLower,
+		"upper":           strings.ToUpper,
 		"hasDictType": func(dt interface{}) bool {
 			if dt == nil {
 				return false

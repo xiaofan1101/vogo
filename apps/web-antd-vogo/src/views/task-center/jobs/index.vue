@@ -287,7 +287,11 @@ useFieldAccess('job-center:job');
           />
         </a-form-item>
         <a-form-item>
-          <ListMoreFilters v-model="extraFilters" :fields="completeFilterFields" @search="search" />
+          <ListMoreFilters
+            :model-value="extraFilters"
+            :fields="completeFilterFields"
+            @search="search"
+          />
         </a-form-item>
         <a-form-item>
           <a-space>

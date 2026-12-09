@@ -422,10 +422,10 @@ useFieldAccess('agent-manager:node');
                 </span>
               </a-descriptions-item>
               <a-descriptions-item :label="$t('agent-manager.nodes.credentialExpiresAt')">
-                {{ record.credentialExpiresAt || '-' }}
+                {{ formatDateTime(record.credentialExpiresAt) || '-' }}
               </a-descriptions-item>
               <a-descriptions-item :label="$t('agent-manager.nodes.registeredAt')">
-                {{ record.registeredAt || '-' }}
+                {{ formatDateTime(record.registeredAt) || '-' }}
               </a-descriptions-item>
               <a-descriptions-item :label="$t('agent-manager.nodes.capabilities')" :span="3">
                 <a-space :size="[4, 4]" wrap>

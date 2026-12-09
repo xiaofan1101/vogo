@@ -19,6 +19,7 @@ import {
 defineOptions({ name: 'ListMoreFilters' });
 const props = defineProps<{ fields: ListFilterField[] }>();
 const emit = defineEmits<{ search: [] }>();
+// 只改对象里的字段，从不替换整个对象；页面用 :model-value 传入自己的 reactive 对象。
 const values = defineModel<ListFilterValues>({ required: true });
 const open = ref(false);
 const fieldAccess = useFieldAccess();

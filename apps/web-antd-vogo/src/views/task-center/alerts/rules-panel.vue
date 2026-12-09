@@ -19,7 +19,13 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 
-import { GLOBAL_ALERT_JOB_ID, MAX_ALERT_RECEIVERS, MIN_ALERT_COOLDOWN_SECONDS } from '../shared';
+import {
+  alertChannelLabel,
+  alertChannelOptions,
+  GLOBAL_ALERT_JOB_ID,
+  MAX_ALERT_RECEIVERS,
+  MIN_ALERT_COOLDOWN_SECONDS,
+} from '../shared';
 import { isValidAlertReceiver } from './receiver-validation';
 
 defineOptions({ name: 'TaskAlertRulesPanel' });
@@ -268,7 +274,7 @@ useFieldAccess('job-center:alert');
           }}
         </template>
         <template v-else-if="column.dataIndex === 'channel'">
-          <a-tag>{{ record.channel }}</a-tag>
+          <a-tag>{{ alertChannelLabel(record.channel) }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'status'">
           <TableStatusSwitch
@@ -345,14 +351,7 @@ useFieldAccess('job-center:alert');
           name="channel"
           :rules="[{ required: true, message: $t('task-center.validation.alertChannel') }]"
         >
-          <a-select
-            v-model:value="selectedChannel"
-            :options="[
-              { label: $t('notification-center.inbox'), value: 'inbox' },
-              { label: 'Email', value: 'email' },
-              { label: 'Webhook', value: 'webhook' },
-            ]"
-          />
+          <a-select v-model:value="selectedChannel" :options="alertChannelOptions()" />
         </a-form-item>
         <a-form-item
           :extra="

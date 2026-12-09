@@ -92,6 +92,8 @@
   "devtool.parent_menu_is_button": "生成菜单的上级菜单不能是按钮",
   "devtool.parent_menu_not_found": "生成菜单的上级菜单不存在",
   "devtool.permission_conflict": "权限码 {code} 已被其他菜单使用",
+  "devtool.primary_key_missing": "表 {table} 没有主键，代码生成要求主键是名为 id 的 bigint 列（生成的代码用雪花 ID 作主键）",
+  "devtool.primary_key_not_bigint_id": "表 {table} 的主键是 {primaryKey}，代码生成要求主键只有一列、名为 id、类型是 bigint（生成的代码用雪花 ID 作主键）",
   "devtool.primary_key_too_many": "最多只能配置一个主键字段",
   "devtool.production_disabled": "生产环境不提供代码生成，请在开发环境生成代码后随版本发布",
   "devtool.record_not_found": "配置记录不存在",

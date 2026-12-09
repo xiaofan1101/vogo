@@ -3,6 +3,8 @@ import type { GalleryApi } from '#/api/system/gallery';
 
 import { computed } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { formatAuditActor } from '#/utils/audit-columns';
@@ -26,7 +28,7 @@ const isEnabled = computed(() => props.item.status === GALLERY_STATUS_ENABLED);
 const uploadedText = computed(() =>
   $t('gallery.uploadedBy', {
     name: formatAuditActor(props.item.createdBy, props.item.createdByName),
-    time: props.item.createdAt,
+    time: formatDateTime(props.item.createdAt),
   }),
 );
 </script>

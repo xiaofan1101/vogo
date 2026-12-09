@@ -2,27 +2,57 @@
 <script lang="ts" setup>
 import { ref, watch, reactive } from 'vue';
 import { message } from 'ant-design-vue';
-import { edit{{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
+import { edit{{.EntityName}}Api, get{{.EntityName}}DetailApi } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 import type { {{$.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 
 defineOptions({ name: '{{.EntityName}}Edit' });
 
-const props = defineProps<{ visible: boolean; record: {{$.EntityName}}Api.Item | null }>();
+const props = defineProps<{ visible: boolean; recordId: string | null }>();
 const emit = defineEmits<{ 'update:visible': [value: boolean]; success: [] }>();
 
 const loading = ref(false);
 const formData = ref<{{$.EntityName}}Api.EditParams>({});
 const formRef = ref();
+// 每次打开弹窗加一：取数回来时弹窗已经换成别的记录，就丢弃这次结果，不能把上一条的数据和 id 填进来。
+let openCount = 0;
 
 const rules = reactive({ {{range .EditColumns}}{{if .Required}}
   {{.TsName}}: [{ required: true, message: '请输入{{.Dc}}' }],{{end}}{{end}}
 });
 
 watch(() => props.visible, (val) => {
-  if (val) {
-    formData.value = props.record ? { ...props.record } : {};
+  if (!val) {
+    return;
+  }
+  openCount += 1;
+  loading.value = false;
+  if (props.recordId) {
+    loadRecord(props.recordId, openCount);
+  } else {
+    formData.value = {{newFormDefaults .EditColumns}};
   }
 });
+
+// 编辑时按 id 取完整数据作初值：列表行只有进列表的字段，不在列表里的字段会是空的，保存时被提交成空值。
+// 取数期间确定按钮处于加载状态；取不到就关闭弹窗，不能拿空表单提交（没有 id 会新增一条）。
+async function loadRecord(id: string, opened: number) {
+  formData.value = {};
+  loading.value = true;
+  try {
+    const record = await get{{.EntityName}}DetailApi(id);
+    if (opened === openCount) {
+      formData.value = record;
+    }
+  } catch {
+    if (opened === openCount) {
+      emit('update:visible', false);
+    }
+  } finally {
+    if (opened === openCount) {
+      loading.value = false;
+    }
+  }
+}
 
 async function handleSubmit() {
   loading.value = true;
@@ -31,7 +61,7 @@ async function handleSubmit() {
       await formRef.value.validate();
     }
     await edit{{.EntityName}}Api(formData.value);
-    message.success(props.record ? '编辑成功' : '新增成功');
+    message.success(props.recordId ? '编辑成功' : '新增成功');
     emit('update:visible', false);
     emit('success');
   } finally {
@@ -41,7 +71,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <a-modal :open="visible" :title="record ? '编辑{{.Comment}}' : '新增{{.Comment}}'" :confirm-loading="loading" @ok="handleSubmit" @cancel="emit('update:visible', false)">
+  <a-modal :open="visible" :title="recordId ? '编辑{{.Comment}}' : '新增{{.Comment}}'" :confirm-loading="loading" @ok="handleSubmit" @cancel="emit('update:visible', false)">
     <a-form ref="formRef" :model="formData" :rules="rules" layout="vertical">
       <a-row :gutter="16">{{range .EditColumns}}
         <a-col :span="{{if eq .FormGridSpan 2}}24{{else}}12{{end}}">
@@ -58,7 +88,7 @@ async function handleSubmit() {
             </a-radio-group>{{else if eq .FormMode "Checkbox"}}
             <a-checkbox-group v-model:value="formData.{{.TsName}}">
             </a-checkbox-group>{{else if eq .FormMode "Switch"}}
-            <a-switch v-model:checked="formData.{{.TsName}}" />{{else if eq .FormMode "Date"}}
+            <a-switch v-model:checked="formData.{{.TsName}}"{{if switchOn .}} :checked-value="{{switchOn .}}" :un-checked-value="{{switchOff .}}"{{end}} />{{else if eq .FormMode "Date"}}
             <a-date-picker v-model:value="formData.{{.TsName}}" style="width: 100%" />{{else if eq .FormMode "DateRange"}}
             <a-range-picker v-model:value="formData.{{.TsName}}" style="width: 100%" />{{else if eq .FormMode "Time"}}
             <a-date-picker v-model:value="formData.{{.TsName}}" show-time style="width: 100%" />{{else if eq .FormMode "TimeRange"}}

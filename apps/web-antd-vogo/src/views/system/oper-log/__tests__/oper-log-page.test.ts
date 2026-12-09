@@ -3,6 +3,7 @@ import type { Slots } from 'vue';
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OperLogPage from '../index.vue';
@@ -192,6 +193,13 @@ async function openDetail() {
   return document.querySelector<HTMLElement>('.ant-modal')!;
 }
 
+function descriptionValue(container: HTMLElement, label: string) {
+  const cell = [...container.querySelectorAll('.ant-descriptions-item-label')].find(
+    (item) => item.textContent?.trim() === label,
+  );
+  return cell?.nextElementSibling?.textContent?.trim() ?? '';
+}
+
 describe('operation log details', () => {
   it('shows the states before and after the change, formatted for reading', async () => {
     api.list.mockResolvedValue({
@@ -220,9 +228,21 @@ describe('operation log details', () => {
     const modal = await openDetail();
 
     expect(modal.querySelector('[data-test="oper-log-target"]')?.textContent?.trim()).toBe(
-      '租户：acme, globex',
+      'core.text.labelValue:{"label":"租户","value":"acme, globex"}',
     );
     expect(modal.textContent).toContain('trace-1');
+  });
+
+  it('shows the operation time in local time instead of the raw UTC value', async () => {
+    const createdAt = '2026-12-09T03:30:47Z';
+    api.list.mockResolvedValue({ items: [logItem({ createdAt })], total: 1 });
+    await mountPage();
+
+    const modal = await openDetail();
+
+    expect(descriptionValue(modal, 'system.texts.operationTime')).toBe(
+      dayjs(createdAt).format('YYYY-MM-DD HH:mm:ss'),
+    );
   });
 
   it('leaves the section out when the request recorded no change', async () => {

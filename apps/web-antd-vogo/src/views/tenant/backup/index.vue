@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message } from 'ant-design-vue';
 
 import {
@@ -215,7 +217,7 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleSearch"
           />
@@ -276,16 +278,16 @@ onMounted(async () => {
         <template v-else-if="column.key === 'attempt'">
           <div>{{ record.attempts }}</div>
           <div v-if="record.finishedAt" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.finishedAt') }} {{ record.finishedAt }}
+            {{ $t('tenant.backup.finishedAt') }} {{ formatDateTime(record.finishedAt) }}
           </div>
           <div
             v-else-if="record.status === 'queued' && record.attempts > 0"
             class="text-xs text-muted-foreground"
           >
-            {{ $t('tenant.backup.nextAttemptAt') }} {{ record.nextAttemptAt }}
+            {{ $t('tenant.backup.nextAttemptAt') }} {{ formatDateTime(record.nextAttemptAt) }}
           </div>
           <div v-else-if="record.startedAt" class="text-xs text-muted-foreground">
-            {{ $t('tenant.backup.startedAt') }} {{ record.startedAt }}
+            {{ $t('tenant.backup.startedAt') }} {{ formatDateTime(record.startedAt) }}
           </div>
         </template>
         <template v-else-if="column.dataIndex === 'driver'">

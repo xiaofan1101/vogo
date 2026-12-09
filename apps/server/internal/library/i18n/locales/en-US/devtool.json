@@ -92,6 +92,8 @@
   "devtool.parent_menu_is_button": "The parent menu of the generated menu cannot be a button.",
   "devtool.parent_menu_not_found": "The parent menu of the generated menu does not exist.",
   "devtool.permission_conflict": "The permission code {code} is already used by another menu.",
+  "devtool.primary_key_missing": "Table {table} has no primary key. Code generation requires the primary key to be a bigint column named id, because the generated code uses snowflake IDs as primary keys.",
+  "devtool.primary_key_not_bigint_id": "The primary key of table {table} is {primaryKey}. Code generation requires the primary key to be a single bigint column named id, because the generated code uses snowflake IDs as primary keys.",
   "devtool.primary_key_too_many": "Only one primary key field can be configured.",
   "devtool.production_disabled": "Code generation is not available in production. Generate code in a development environment and ship it with a release.",
   "devtool.record_not_found": "The config record does not exist.",

@@ -2,9 +2,12 @@ package system
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
@@ -29,6 +32,52 @@ func TestUserMappingPreservesPublicContract(t *testing.T) {
 	item := response.Items[0]
 	if item.Id != 9 || item.Username != "alice" || item.DeptName != "Ops" || len(item.RoleIds) != 1 || item.RoleIds[0] != "3" || len(item.DeptScopeIds) != 1 || !item.IsPlatformSuperAdmin {
 		t.Fatalf("user output mapping lost fields: %+v", item)
+	}
+}
+
+// 数据库按会话时区返回 timestamptz；*gtime.Time 序列化成不带时区的 "2006-01-02 15:04:05"，
+// 浏览器与数据库时区不同时，有效期和锁定截止的回显会差几个小时。接口统一返回 UTC 的 RFC 3339。
+func TestUserAndRoleTimesAreUTCRFC3339(t *testing.T) {
+	at := gtime.NewFromTime(time.Date(2026, 12, 9, 11, 30, 47, 0, time.FixedZone("", 8*3600)))
+	const want = "2026-12-09T03:30:47Z"
+	users := mapUserListOutput(&model.UserListOutput{Items: []model.UserItem{
+		{Id: 9, LastLoginAt: at, ValidFrom: at, ValidUntil: at, LockedUntil: at},
+		{Id: 10},
+	}})
+	roles := mapRoleListOutput(&model.RoleListOutput{Items: []model.RoleItem{{Id: 3, ValidFrom: at, ValidUntil: at}, {Id: 4}}})
+	workspace, err := roleWorkspaceResponse(&model.RolePermissionWorkspace{
+		Snapshot: model.RolePermissionSnapshot{Role: model.RoleItem{Id: 3, ValidFrom: at, ValidUntil: at}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	userKeys := []string{"lastLoginAt", "validFrom", "validUntil", "lockedUntil"}
+	roleKeys := []string{"validFrom", "validUntil"}
+	for _, check := range []struct {
+		name  string
+		item  any
+		keys  []string
+		value string
+	}{
+		{"user", users.Items[0], userKeys, want},
+		{"user without times", users.Items[1], userKeys, ""},
+		{"role", roles.Items[0], roleKeys, want},
+		{"role without times", roles.Items[1], roleKeys, ""},
+		{"workspace role", workspace.Role, roleKeys, want},
+	} {
+		raw, err := json.Marshal(check.item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var document map[string]any
+		if err := json.Unmarshal(raw, &document); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range check.keys {
+			if document[key] != check.value {
+				t.Errorf("%s %s = %#v, want %q", check.name, key, document[key], check.value)
+			}
+		}
 	}
 }
 

@@ -67,7 +67,11 @@ function confirm() {
 
 <template>
   <RangePicker
-    :placeholder="[$t('core.datePicker.startDateTime'), $t('core.datePicker.endDateTime')]"
+    :placeholder="
+      showTime
+        ? [$t('core.datePicker.startDateTime'), $t('core.datePicker.endDateTime')]
+        : [$t('core.datePicker.startDate'), $t('core.datePicker.endDate')]
+    "
     v-bind="$attrs"
     :value="pickerValue"
     :open="open"

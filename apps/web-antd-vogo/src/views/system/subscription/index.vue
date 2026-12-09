@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -12,6 +14,7 @@ import {
 } from '#/api/system/subscription';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { labelText, labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'MySubscription' });
 
@@ -80,7 +83,7 @@ function money(cents: number): string {
 }
 
 function formatTime(value: string): string {
-  return value ? new Date(value).toLocaleString() : '-';
+  return formatDateTime(value) || '-';
 }
 
 function quotaValue(quota: SubscriptionApi.Quota): string {
@@ -271,8 +274,11 @@ onMounted(reload);
                   {{ $t(`system.subscription.lifecycle.${overview.lifecycle}`) }}
                 </a-tag>
                 <div v-if="overview.graceEndsAt" class="mt-2 text-xs text-gray-500">
-                  {{ $t('system.subscription.graceEndsAt') }}：{{
-                    formatTime(overview.graceEndsAt)
+                  {{
+                    labelValue(
+                      $t('system.subscription.graceEndsAt'),
+                      formatTime(overview.graceEndsAt),
+                    )
                   }}
                 </div>
               </a-card>
@@ -288,7 +294,7 @@ onMounted(reload);
                   }}
                 </div>
                 <div v-if="overview.remainingDays !== null" class="mt-1 text-xs">
-                  {{ $t('system.subscription.remainingDays') }}：
+                  {{ labelText($t('system.subscription.remainingDays')) }}
                   <span :class="overview.remainingDays <= 7 ? 'text-orange-500' : 'text-green-600'">
                     {{ $t('system.subscription.daysValue', { days: overview.remainingDays }) }}
                   </span>

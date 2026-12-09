@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message } from 'ant-design-vue';
 
 import {
@@ -230,11 +232,11 @@ onMounted(loadGatewayCertificate);
         {{ gatewayCertificateTrustRequirementText(gatewayCertificate?.trustRequirement || '') }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('agent-manager.gatewayCertificate.validity')">
-        {{ gatewayCertificate?.notBefore || '-' }} —
-        {{ gatewayCertificate?.notAfter || '-' }}
+        {{ formatDateTime(gatewayCertificate?.notBefore) || '-' }} —
+        {{ formatDateTime(gatewayCertificate?.notAfter) || '-' }}
       </a-descriptions-item>
       <a-descriptions-item :label="$t('agent-manager.common.updatedAt')">
-        {{ gatewayCertificate?.updatedAt || '-' }}
+        {{ formatDateTime(gatewayCertificate?.updatedAt) || '-' }}
       </a-descriptions-item>
     </a-descriptions>
     <a-alert

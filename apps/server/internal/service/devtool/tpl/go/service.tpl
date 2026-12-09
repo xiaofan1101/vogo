@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -68,6 +69,21 @@ func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}
 	return &model.{{.EntityName}}ListOutput{Items: items, Total: total}, nil
 }
 
+// Detail 按 id 取当前租户的一条记录，作编辑表单的初值；列表只返回进列表的字段，不能拿列表行当初值。
+func (s *s{{.EntityName}}) Detail(ctx context.Context, id int64) (*model.{{.EntityName}}DetailOutput, error) {
+	var detail *model.{{.EntityName}}DetailOutput
+	if err := dao.{{.EntityName}}.Ctx(ctx).
+		Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
+		Scan(&detail); err != nil {
+		return nil, err
+	}
+	if detail == nil {
+		return nil, inputerror.Invalid("relations.record_missing")
+	}
+	return detail, nil
+}
+
+// Edit 只写编辑表单里的字段（EditColumns），其他列不动；编辑时前端用 Detail 的完整数据作初值，提交的就是库里的现值或改后的值。
 func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
 	if input.Id > 0 {
 		_, err := dao.{{.EntityName}}.Ctx(ctx).
@@ -108,7 +124,7 @@ func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
 	return nil
 }
 {{if .HasStatus}}
-func (s *s{{.EntityName}}) SetStatus(ctx context.Context, id int64, status int) error {
+func (s *s{{.EntityName}}) SetStatus(ctx context.Context, id int64, status {{.Status.GoType}}) error {
 	_, err := dao.{{.EntityName}}.Ctx(ctx).
 		Where(do.{{.EntityName}}{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx)}).
 		Data(do.{{.EntityName}}{Status: status, UpdatedBy: bizctx.UserID(ctx)}).

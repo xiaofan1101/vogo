@@ -9,6 +9,7 @@ import {
   type TenantApi,
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
+import { withNote } from '#/utils/list-text';
 
 interface Props {
   open: boolean;
@@ -99,7 +100,7 @@ async function handleCopy() {
 }
 
 function candidateLabel(item: TenantApi.AdminCandidate) {
-  return item.realName ? `${item.realName}（${item.username}）` : item.username;
+  return item.realName ? withNote(item.realName, item.username) : item.username;
 }
 </script>
 

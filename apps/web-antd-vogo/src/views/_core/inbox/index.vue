@@ -13,6 +13,8 @@ import {
 } from 'vue';
 import { useRoute } from 'vue-router';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -272,7 +274,7 @@ onBeforeUnmount(() => {
       <template v-if="detail">
         <div class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <a-tag>{{ t(detail.sourceKind || 'announcement') }}</a-tag>
-          <span>{{ detail.createdAt }}</span>
+          <span>{{ formatDateTime(detail.createdAt) }}</span>
         </div>
         <p class="whitespace-pre-wrap break-words text-sm leading-7">
           {{ detail.content }}

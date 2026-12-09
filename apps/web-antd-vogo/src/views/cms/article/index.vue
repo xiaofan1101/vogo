@@ -205,7 +205,7 @@ useFieldAccess('cms:article');
         </a-form-item>
         <a-form-item>
           <ListMoreFilters
-            v-model="extraFilters"
+            :model-value="extraFilters"
             :fields="completeFilterFields"
             @search="handleListSearch"
           />

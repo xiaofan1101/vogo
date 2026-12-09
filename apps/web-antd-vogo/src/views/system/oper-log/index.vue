@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -21,6 +22,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
+import { labelValue } from '#/utils/list-text';
 
 defineOptions({ name: 'OperLogManagement' });
 
@@ -350,7 +352,7 @@ onMounted(() => {
           {{ detailRecord.duration }}ms
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.operationTime')" :span="2">
-          {{ detailRecord.createdAt }}
+          {{ formatDateTime(detailRecord.createdAt) }}
         </a-descriptions-item>
         <a-descriptions-item
           v-if="detailRecord.targetIds.length > 0"
@@ -358,7 +360,7 @@ onMounted(() => {
           :span="2"
         >
           <span data-test="oper-log-target">
-            {{ detailRecord.targetType }}：{{ detailRecord.targetIds.join(', ') }}
+            {{ labelValue(detailRecord.targetType, detailRecord.targetIds.join(', ')) }}
           </span>
         </a-descriptions-item>
         <a-descriptions-item :label="$t('system.texts.traceId')" :span="2">

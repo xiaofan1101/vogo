@@ -444,12 +444,13 @@ const fieldAccess = useFieldAccess('monitor:alert-rule');
             />
           </a-form-item>
           <a-form-item :label="$t('operations.alert.silencedUntil')" data-field="silencedUntil">
+            <!-- 带时区偏移收发：后端返回 UTC 的 RFC 3339，不带时区的时间会按服务器时区解释。 -->
             <a-date-picker
               v-model:value="form.silencedUntil"
               :presets="datePickerPresets"
               class="w-full"
               show-time
-              value-format="YYYY-MM-DD HH:mm:ss"
+              value-format="YYYY-MM-DDTHH:mm:ssZ"
             />
           </a-form-item>
           <a-form-item :label="$t('operations.common.status')" data-field="status">

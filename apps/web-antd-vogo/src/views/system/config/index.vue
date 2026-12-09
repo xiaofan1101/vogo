@@ -9,6 +9,7 @@ import { getStorageConfigListApi, type StorageConfigApi } from '#/api/system/sto
 import BusinessDataView from '#/components/business-data-view.vue';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
 import { $t } from '#/locales';
+import { withNote } from '#/utils/list-text';
 import { matchesTimezone, timezoneOptions, withTimezone } from '#/utils/timezone-options';
 
 import { isPreviewableImage } from '../../cms/site/section-schema';
@@ -81,7 +82,7 @@ const timezoneChoices = timezoneOptions();
 function storageConfigOptions(current: string) {
   const options = storageConfigs.value
     .filter((item) => item.driver !== 'local' && (item.status === 1 || item.id === current))
-    .map((item) => ({ label: `${item.name}（${item.driver}）`, value: item.id }));
+    .map((item) => ({ label: withNote(item.name, item.driver), value: item.id }));
   if (current && !options.some((option) => option.value === current)) {
     options.push({ label: current, value: current });
   }

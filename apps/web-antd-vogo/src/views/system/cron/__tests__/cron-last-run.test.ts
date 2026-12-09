@@ -9,7 +9,10 @@ import { cronExecutionStatus } from '../cron-status';
 import CronPage from '../index.vue';
 
 const api = vi.hoisted(() => ({ handlers: vi.fn(), list: vi.fn(), logs: vi.fn() }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('#/locales', () => ({
+  $t: (key: string, params?: Record<string, unknown>) =>
+    params ? [key, ...Object.values(params)].join(' ') : key,
+}));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/api/system/cron', () => ({
   clearCronLogApi: vi.fn(),

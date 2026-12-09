@@ -4,7 +4,10 @@ import type { RoleApi } from '#/api/system/role';
 
 import { createApp, h, nextTick } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import Antd from 'ant-design-vue';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import RoleEdit from '../edit.vue';
@@ -57,6 +60,12 @@ function mount(render: () => ReturnType<typeof h>) {
     host.remove();
   });
 }
+
+// 后端按 UTC 的 RFC 3339 返回有效期。
+const VALID_FROM = '2026-12-01T00:00:00Z';
+const VALID_UNTIL = '2026-12-31T15:59:59Z';
+const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
+const local = (value: string) => dayjs(value).format('YYYY-MM-DD HH:mm:ss');
 
 const operator: RoleApi.Item = {
   code: 'operator',
@@ -112,6 +121,32 @@ function validityInputs() {
   );
 }
 
+// 范围选择器带时间：先点开始日期并确定，再点结束日期并确定。
+async function pickValidity(start: string, end: string) {
+  field('validityRange')
+    .querySelector<HTMLInputElement>('.ant-picker input')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  for (const date of [start, end]) {
+    document
+      .querySelector<HTMLElement>(
+        `.ant-picker-cell-in-view[title="${date}"] .ant-picker-cell-inner`,
+      )!
+      .click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
+    await flush();
+  }
+}
+
+async function saveWorkspace() {
+  [...document.querySelectorAll<HTMLButtonElement>('.workspace-footer button')]
+    .find((button) => button.textContent?.trim() === 'role-permissions.save')!
+    .click();
+  await flush();
+  return mocks.post.mock.calls.find(([url]) => url === '/admin/role/permissions')?.[1];
+}
+
 function rowOf(name: string) {
   return [...document.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row')].find(
     (row) => row.textContent?.includes(name),
@@ -141,12 +176,8 @@ afterEach(() => {
 
 describe('role validity', () => {
   it('edits the validity period of a role and clears it when made permanent', async () => {
-    await mountWorkspace({
-      ...operator,
-      validFrom: '2026-01-01 00:00:00',
-      validUntil: '2026-12-31 23:59:59',
-    });
-    expect(validityInputs()).toEqual(['2026-01-01 00:00:00', '2026-12-31 23:59:59']);
+    await mountWorkspace({ ...operator, validFrom: VALID_FROM, validUntil: VALID_UNTIL });
+    expect(validityInputs()).toEqual([local(VALID_FROM), local(VALID_UNTIL)]);
 
     [...field('validityRange').querySelectorAll<HTMLElement>('.ant-segmented-item')]
       .find((item) => item.textContent?.trim() === 'system.texts.permanent')!
@@ -168,14 +199,28 @@ describe('role validity', () => {
     expect(saved.validUntil).toBeUndefined();
   });
 
-  it('lists each role as permanent or with its validity period', async () => {
-    await mountRoles([
-      operator,
-      { ...operator, id: '4', name: '审计', validFrom: '2026-01-01 00:00:00' },
+  it('saves the picked validity period with its time zone offset', async () => {
+    await mountWorkspace({ ...operator, validFrom: VALID_FROM, validUntil: VALID_UNTIL });
+
+    await pickValidity('2026-12-10', '2026-12-20');
+    const shown = validityInputs();
+    const saved = await saveWorkspace();
+
+    expect(shown[0]!.startsWith('2026-12-10 ')).toBe(true);
+    expect(shown[1]!.startsWith('2026-12-20 ')).toBe(true);
+    // 后端把不带时区的时间按服务器时区解释，浏览器与服务器时区不同时会差几个小时。
+    expect([saved.validFrom, saved.validUntil]).toEqual([
+      expect.stringMatching(RFC3339_WITH_OFFSET),
+      expect.stringMatching(RFC3339_WITH_OFFSET),
     ]);
+    expect([local(saved.validFrom), local(saved.validUntil)]).toEqual(shown);
+  });
+
+  it('lists each role as permanent or with its validity period', async () => {
+    await mountRoles([operator, { ...operator, id: '4', name: '审计', validFrom: VALID_FROM }]);
     expect(cellOf('运营', 'system.texts.roleValidity')).toBe('system.texts.permanent');
     expect(cellOf('审计', 'system.texts.roleValidity')).toBe(
-      'system.texts.arg0ToArg1 2026-01-01 00:00:00 system.texts.unlimited',
+      `system.texts.arg0ToArg1 ${formatDateTime(VALID_FROM)} system.texts.unlimited`,
     );
   });
 

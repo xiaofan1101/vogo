@@ -21182,13 +21182,11 @@
             "type": "string"
           },
           "validFrom": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "角色生效时间（UTC，RFC3339），空表示不限",
             "type": "string"
           },
           "validUntil": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "角色失效时间（UTC，RFC3339），空表示不限",
             "type": "string"
           }
         },
@@ -22352,13 +22350,11 @@
             "type": "boolean"
           },
           "lastLoginAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "最近一次登录成功的时间（UTC，RFC3339），从未登录为空",
             "type": "string"
           },
           "lockedUntil": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "手动锁定截止时间（UTC，RFC3339），空表示未锁定",
             "type": "string"
           },
           "mfaEnabled": {
@@ -22416,13 +22412,11 @@
             "type": "string"
           },
           "validFrom": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "账号生效时间（UTC，RFC3339），空表示不限",
             "type": "string"
           },
           "validUntil": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "账号失效时间（UTC，RFC3339），空表示不限",
             "type": "string"
           }
         },

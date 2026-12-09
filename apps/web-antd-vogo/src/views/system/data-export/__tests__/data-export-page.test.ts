@@ -2,6 +2,8 @@ import type { DirectiveBinding, Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +20,10 @@ vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
-vi.mock('@vben/utils', () => ({ downloadFileFromBlob: api.saveBlob }));
+vi.mock('@vben/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vben/utils')>()),
+  downloadFileFromBlob: api.saveBlob,
+}));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
@@ -117,6 +122,9 @@ describe('tenant data export page', () => {
     expect(text).toContain('system.dataExport.statuses.failed');
     expect(text).toContain('2.00 KB');
     expect(text).toContain('管理员');
+    // 与其他页面一样按界面时区显示为 YYYY-MM-DD HH:mm:ss。
+    expect(text).toContain(formatDateTime('2026-12-01T08:00:00Z'));
+    expect(text).toContain(formatDateTime('2026-12-08T08:00:00Z'));
     const notice = document.querySelector('[data-test="data-export-notice"]')?.textContent ?? '';
     expect(notice).toContain('system.dataExport.includes');
     expect(notice).toContain('system.dataExport.stripped');

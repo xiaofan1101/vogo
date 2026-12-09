@@ -9,6 +9,7 @@ import { getFlowInstancesApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
+import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 import { statusColor, t, timeText } from '../helpers';
 import Delegation from './delegation.vue';
@@ -43,11 +44,13 @@ const tabs = computed(() =>
 async function load() {
   loading.value = true;
   try {
+    // 服务端上限含（<=），按带时区的 UTC 时间发送，补到所选最后一秒的末尾。
+    const [createdFrom, createdTo] = getInclusiveFilterRange(range.value) || [];
     const d = await getFlowInstancesApi({
       view: view.value,
       ...filters,
-      createdFrom: range.value?.[0],
-      createdTo: range.value?.[1],
+      createdFrom,
+      createdTo,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });

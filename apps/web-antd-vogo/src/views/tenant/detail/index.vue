@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
@@ -13,6 +14,7 @@ import {
   type TenantApi,
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
+import { labelValue, withNote } from '#/utils/list-text';
 
 defineOptions({ name: 'TenantDetail' });
 
@@ -101,7 +103,7 @@ const basicItems = computed<BasicItem[]>(() => {
     {
       key: 'expireAt',
       label: $t('tenant.list.expireAt'),
-      value: value.expireAt || $t('tenant.detail.noExpiry'),
+      value: value.expireAt ? formatDateTime(value.expireAt) : $t('tenant.detail.noExpiry'),
       ...expiryHint(remainingDays.value),
     },
     {
@@ -220,7 +222,9 @@ watch(open, (val) => {
               </a-tag>
             </div>
             <div class="mt-1 text-xs text-gray-500">
-              {{ $t('tenant.common.createdAt') }}：{{ detail.createdAt || EMPTY }}
+              {{
+                labelValue($t('tenant.common.createdAt'), formatDateTime(detail.createdAt) || EMPTY)
+              }}
             </div>
           </div>
           <div class="flex flex-none gap-2">
@@ -279,7 +283,7 @@ watch(open, (val) => {
                     size="small"
                   />
                   <div class="mt-1 text-xs text-gray-500">
-                    {{ getQuotaText(quota) }}（{{ getQuotaPercent(quota) }}%）
+                    {{ withNote(getQuotaText(quota), `${getQuotaPercent(quota)}%`) }}
                   </div>
                 </template>
               </div>
@@ -295,10 +299,10 @@ watch(open, (val) => {
                 <div data-test="tenant-activity">
                   <div class="flex flex-wrap items-baseline justify-between gap-x-4">
                     <span class="font-medium">{{ activityLabel(item) }}</span>
-                    <span class="text-xs text-gray-500">{{ item.createdAt }}</span>
+                    <span class="text-xs text-gray-500">{{ formatDateTime(item.createdAt) }}</span>
                   </div>
                   <div class="mt-0.5 text-xs text-gray-500">
-                    {{ $t('tenant.detail.operator') }}：{{ item.username || EMPTY }}
+                    {{ labelValue($t('tenant.detail.operator'), item.username || EMPTY) }}
                   </div>
                 </div>
               </a-timeline-item>

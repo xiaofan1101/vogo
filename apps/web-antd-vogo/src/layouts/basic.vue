@@ -9,6 +9,7 @@ import { useWatermark } from '@vben/hooks';
 import { BasicLayout, LockScreen, Notification, UserDropdown } from '@vben/layouts';
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
+import { formatDateTime } from '@vben/utils';
 
 import { unlockScreenApi } from '#/api/core/auth';
 import { getLockScreenPreferencesApi } from '#/api/core/lock-screen';
@@ -64,7 +65,7 @@ async function loadInbox() {
   notifications.value = data.items.map((item) => ({
     id: item.id,
     avatar: avatar.value,
-    date: item.createdAt,
+    date: formatDateTime(item.createdAt),
     isRead: item.isRead,
     message: item.content,
     title: item.title,

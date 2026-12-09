@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { getHostTrendApi, type MonitorOperationsApi } from '#/api/monitor/operations';
 import { getServerInfoApi, type ServerApi } from '#/api/monitor/server';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -8,6 +10,9 @@ import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'ServerMonitor' });
+
+// 构建时间是 UTC 的 RFC 3339；开发构建未注入时后端返回 dev，原样显示。
+const UNINJECTED_BUILD_TIME = 'dev';
 
 const loading = ref(false);
 const serverInfo = ref<ServerApi.ServerInfo>();
@@ -21,6 +26,11 @@ const diskPercent = computed(() => {
     ? Number(((disk.used / disk.total) * 100).toFixed(1))
     : 0;
 });
+
+function formatBuildTime(value?: string): string {
+  if (!value) return '-';
+  return value === UNINJECTED_BUILD_TIME ? value : formatDateTime(value);
+}
 
 function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
@@ -50,7 +60,12 @@ const slowRequestColumns = computed(() => [
 ]);
 
 const hostTrendColumns = computed(() => [
-  { dataIndex: 'at', title: $t('operations.common.time'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'at',
+    title: $t('operations.common.time'),
+    width: 180,
+  },
   { dataIndex: 'instanceId', title: $t('operations.monitor.instance'), width: 220 },
   { dataIndex: 'available', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'cpuPercent', title: 'CPU', width: 100 },
@@ -183,7 +198,7 @@ onUnmounted(() => timer && clearInterval(timer));
                 </span>
               </a-descriptions-item>
               <a-descriptions-item :label="$t('monitor.server.buildTime')">
-                {{ serverInfo?.runtime.buildTime || '-' }}
+                {{ formatBuildTime(serverInfo?.runtime.buildTime) }}
               </a-descriptions-item>
               <a-descriptions-item :label="$t('monitor.server.operatingSystem')">
                 {{ serverInfo?.os.os }} / {{ serverInfo?.os.arch }}

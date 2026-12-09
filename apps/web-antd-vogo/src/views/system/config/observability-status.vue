@@ -3,6 +3,8 @@ import type { ConfigApi } from '#/api/system/config';
 
 import { computed } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ObservabilityStatus' });
@@ -44,7 +46,7 @@ const lines = computed<StatusLine[]>(() => {
     tracingProblems.push(
       $t('system.texts.tracingLastExportFailed', {
         error: tracing.lastExportError,
-        time: tracing.lastExportErrorAt ?? '',
+        time: tracing.lastExportErrorAt ? formatDateTime(tracing.lastExportErrorAt) : '',
       }),
     );
   }

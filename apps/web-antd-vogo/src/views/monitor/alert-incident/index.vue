@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import {
   acknowledgeAlertIncidentApi,
   getAlertIncidentDetailApi,
@@ -238,10 +240,10 @@ useFieldAccess('monitor:alert-incident');
               {{ detail.summary }}
             </a-descriptions-item>
             <a-descriptions-item :label="$t('operations.alert.startedAt')">
-              {{ detail.startedAt }}
+              {{ formatDateTime(detail.startedAt) }}
             </a-descriptions-item>
             <a-descriptions-item :label="$t('operations.alert.lastSeenAt')">
-              {{ detail.lastSeenAt }}
+              {{ formatDateTime(detail.lastSeenAt) }}
             </a-descriptions-item>
           </a-descriptions>
           <a-divider>{{ $t('operations.alert.deliveryRecords') }}</a-divider>

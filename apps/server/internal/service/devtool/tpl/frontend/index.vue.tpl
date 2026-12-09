@@ -17,7 +17,7 @@ const dataSource = ref<{{$.EntityName}}Api.Item[]>([]);
 const total = ref(0);
 const queryParams = ref<{{$.EntityName}}Api.ListParams>({ page: 1, pageSize: 10 });
 const editModalVisible = ref(false);
-const editRecord = ref<{{$.EntityName}}Api.Item | null>(null);
+const editRecordId = ref<string | null>(null);
 
 async function loadData() {
   loading.value = true;
@@ -41,12 +41,13 @@ function handleReset() {
 }
 
 function handleAdd() {
-  editRecord.value = null;
+  editRecordId.value = null;
   editModalVisible.value = true;
 }
 
-function handleEdit(record: {{$.EntityName}}Api.Item) {
-  editRecord.value = record;
+// 编辑弹窗按 id 取完整数据，不用列表行：列表行只有进列表的字段。
+function handleEdit(id: string) {
+  editRecordId.value = id;
   editModalVisible.value = true;
 }
 
@@ -61,7 +62,7 @@ function handleDelete(ids: string[]) {
   });
 }
 {{if .HasStatus}}
-async function handleStatusChange(id: string, status: number) {
+async function handleStatusChange(id: string, status: {{.Status.TsType}}) {
   await set{{.EntityName}}StatusApi(id, status);
   message.success('状态变更成功');
   loadData();
@@ -120,21 +121,21 @@ onMounted(loadData);
       <div class="mb-4">
         <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:add'" type="primary" @click="handleAdd">新增</a-button>
       </div>
-      <a-table :data-source="dataSource" :loading="loading" :pagination="{ current: queryParams.page, pageSize: queryParams.pageSize, total, onChange: handlePageChange }" row-key="id">{{range .ListColumns}}{{if eq .Name "status"}}
+      <a-table :data-source="dataSource" :loading="loading" :pagination="{ current: queryParams.page, pageSize: queryParams.pageSize, total, onChange: handlePageChange }" row-key="id">{{range .ListColumns}}{{if and $.HasStatus (eq .Name "status")}}
         <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}}>
           <template #default="{ record }">
-            <a-switch v-access:code="'{{$.ModulePath}}:{{$.ShortTable}}:status'" :checked="record.status === 1" @change="handleStatusChange(record.id, record.status === 1 ? 2 : 1)" />
+            <a-switch v-access:code="'{{$.ModulePath}}:{{$.ShortTable}}:status'" :checked="record.status === {{$.Status.On}}" @change="handleStatusChange(record.id, record.status === {{$.Status.On}} ? {{$.Status.Off}} : {{$.Status.On}})" />
           </template>
         </a-table-column>{{else}}
         <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}} />{{end}}{{end}}
         <a-table-column title="操作" width="150">
           <template #default="{ record }">
-            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'" type="link" size="small" @click="handleEdit(record)">编辑</a-button>
+            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'" type="link" size="small" @click="handleEdit(record.id)">编辑</a-button>
             <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:delete'" type="link" size="small" danger @click="handleDelete([record.id])">删除</a-button>
           </template>
         </a-table-column>
       </a-table>
     </a-card>
-    <EditModal v-model:visible="editModalVisible" :record="editRecord" @success="handleEditSuccess" />
+    <EditModal v-model:visible="editModalVisible" :record-id="editRecordId" @success="handleEditSuccess" />
   </div>
 </template>

@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
+import dayjs from 'dayjs';
 
 import {
   getTenantPackageDetailApi,
@@ -36,6 +37,8 @@ const { hasAccessByCodes } = useAccess();
 const canEditQuota = computed(() => hasAccessByCodes(['tenant:quota']));
 
 const datePickerPresets = computed(() => createDatePickerPresets());
+// 到期时间是一个时刻：只点日期时取当天最后一秒，即这一天仍可使用。
+const expireTimeOptions = { defaultValue: dayjs().endOf('day') };
 const confirmLoading = ref(false);
 const formRef = ref();
 const activeTab = ref('basic');
@@ -388,8 +391,9 @@ async function handleOk() {
                   v-model:value="formState.expireAt"
                   :presets="datePickerPresets"
                   :placeholder="$t('tenant.list.validateExpireAt')"
+                  :show-time="expireTimeOptions"
                   style="width: 100%"
-                  value-format="YYYY-MM-DD"
+                  value-format="YYYY-MM-DDTHH:mm:ssZ"
                 />
               </a-form-item>
             </a-col>

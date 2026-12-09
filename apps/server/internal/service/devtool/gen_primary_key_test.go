@@ -1,0 +1,92 @@
+package devtool
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
+
+	"vogo/internal/consts"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/service/devtool/parser"
+)
+
+// primaryKeyTestOptions 是能通过校验的生成选项（不运行 gf gen dao）。
+const primaryKeyTestOptions = `{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],` +
+	`"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}`
+
+// 生成的代码按雪花 ID 写主键（service 新增时 snowflake.GenID()），前后端把主键当 int64、字符串传：表的主键必须是名为 id 的 bigint，
+// 否则在预览和执行生成都经过的 buildGenerationData 里拒绝，报错带表名和实际主键，不产出可渲染的数据，也就不会写文件。
+// 防的是 integer 主键的表生成出插入必失败（雪花 ID 超出 integer 范围）、前端类型对不上的代码。
+func TestGenerationRequiresBigintIdPrimaryKey(t *testing.T) {
+	tenant := []driver.Value{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""}
+	name := []driver.Value{"name", "character varying", int64(64), "varchar(64)", "''::character varying", false, "名称", false, ""}
+	bigintID := []driver.Value{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"}
+	for _, tc := range []struct {
+		name           string
+		keyColumns     [][]driver.Value
+		wantKey        string
+		wantPrimaryKey string
+	}{
+		{"integer id", [][]driver.Value{{"id", "integer", int64(0), "integer", "nextval('admin_sample_id_seq'::regclass)", false, "ID", true, "PRIMARY KEY"}},
+			"devtool.primary_key_not_bigint_id", "id integer"},
+		{"bigint key not named id", [][]driver.Value{{"id", "bigint", int64(0), "bigint", "", false, "ID", false, ""}, {"sample_id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"}},
+			"devtool.primary_key_not_bigint_id", "sample_id bigint"},
+		{"composite key", [][]driver.Value{bigintID, {"code", "character varying", int64(32), "varchar(32)", "", false, "编码", true, "PRIMARY KEY"}},
+			"devtool.primary_key_not_bigint_id", "id bigint, code varchar(32)"},
+		{"no primary key", [][]driver.Value{{"id", "bigint", int64(0), "bigint", "", false, "ID", false, ""}},
+			"devtool.primary_key_missing", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			columns := append(append([][]driver.Value{}, tc.keyColumns...), tenant, name)
+			data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, columns))
+			message, ok := inputerror.Message(err)
+			if !ok || message.Key != tc.wantKey {
+				t.Fatalf("generation must be rejected with %s, got %v", tc.wantKey, err)
+			}
+			if message.Params["table"] != "admin_sample" || (tc.wantPrimaryKey != "" && message.Params["primaryKey"] != tc.wantPrimaryKey) {
+				t.Errorf("the error must name the table and its actual primary key %q, got %v", tc.wantPrimaryKey, message.Params)
+			}
+			if data.Table != "" || len(data.AllColumns) != 0 {
+				t.Errorf("a rejected table must not produce template data, got %+v", data)
+			}
+		})
+	}
+
+	data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, [][]driver.Value{bigintID, tenant, name}))
+	if err != nil {
+		t.Fatalf("a bigint id primary key must be generated: %v", err)
+	}
+	artifacts, err := renderGenerationArtifacts(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, artifact := range artifacts {
+		if artifact.spec.Name == "service.go" && !strings.Contains(string(artifact.content), "snowflake.GenID()") {
+			t.Errorf("the generated service must insert snowflake ids:\n%s", artifact.content)
+		}
+	}
+}
+
+// primaryKeyTestConfig 是一份已保存的生成配置：表 admin_sample 的 id、name 两个字段。
+func primaryKeyTestConfig() genConfigRow {
+	return genConfigRow{
+		TableName: "admin_sample", TableComment: "示例管理", ModuleName: "system", SchemaName: "shared",
+		GenType: consts.GenTypeCrud, Options: gjson.New(primaryKeyTestOptions),
+		MasterColumns: gjson.New(`[{"name":"id","dc":"ID","isList":true,"isPrimary":true},` +
+			`{"name":"name","dc":"名称","isEdit":true,"isList":true,"formMode":"Input"}]`),
+	}
+}
+
+// fakeTableReader 用只回答表结构查询的假连接读表，行的格式同 tableStructureConnector。
+func fakeTableReader(t *testing.T, columns [][]driver.Value) genTableReader {
+	t.Helper()
+	db := sql.OpenDB(tableStructureConnector{columns: columns})
+	t.Cleanup(func() { _ = db.Close() })
+	return func(_ context.Context, schema, table string) (*parser.TableInfo, error) {
+		return parser.ParseTableWithDB(db, schema, table)
+	}
+}

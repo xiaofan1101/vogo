@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -459,8 +460,8 @@ async function reloadConfiguration() {
                 <span class="font-mono text-xs">{{ record.fingerprint }}</span>
               </template>
               <template v-else-if="column.dataIndex === 'validity'">
-                <div>{{ record.notBefore }}</div>
-                <div>{{ record.notAfter }}</div>
+                <div>{{ formatDateTime(record.notBefore) }}</div>
+                <div>{{ formatDateTime(record.notAfter) }}</div>
               </template>
               <template v-else-if="column.dataIndex === 'privateKeyConfigured'">
                 <a-tag :color="record.privateKeyConfigured ? 'green' : 'red'">

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 
 import { useUserStore } from '@vben/stores';
+import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
@@ -133,7 +134,7 @@ onMounted(loadStatus);
               <a-tag color="success">{{ $t('core.mfa.statusEnabled') }}</a-tag>
             </a-descriptions-item>
             <a-descriptions-item :label="$t('core.mfa.enabledAt')">
-              {{ status.enabledAt || '—' }}
+              {{ status.enabledAt ? formatDateTime(status.enabledAt) : '—' }}
             </a-descriptions-item>
             <a-descriptions-item :label="$t('core.mfa.recoveryRemaining')">
               <span data-testid="mfa-recovery-remaining">

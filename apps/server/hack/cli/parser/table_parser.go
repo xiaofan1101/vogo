@@ -4,8 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
-
-	_ "github.com/lib/pq"
 )
 
 // Column 数据库列信息
@@ -29,16 +27,6 @@ type TableInfo struct {
 	Name    string
 	Comment string
 	Columns []Column
-}
-
-// ParseTable 解析数据库表结构
-func ParseTable(dsn, schema, tableName string) (*TableInfo, error) {
-	db, err := sql.Open("postgres", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("连接数据库失败: %w", err)
-	}
-	defer db.Close()
-	return ParseTableWithDB(db, schema, tableName)
 }
 
 // ParseTableWithDB 用已有的数据库连接解析表结构，服务端复用应用连接池，不另建连接。

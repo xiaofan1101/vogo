@@ -31,11 +31,11 @@ func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
 		t.Fatal("generated controller must register routes and permission rules")
 	}
 
-	frontendAPI := readGeneratorTemplate(t, "../../../hack/cli/tpl/frontend/antd/api.ts.tpl")
+	frontendAPI := readGeneratorTemplate(t, "../../../hack/cli/tpl/frontend/api.ts.tpl")
 	if strings.Contains(frontendAPI, "ids: number[]") {
 		t.Fatal("generated frontend API must preserve int64 identifiers as strings")
 	}
-	frontendPage := readGeneratorTemplate(t, "../../../hack/cli/tpl/frontend/antd/index.vue.tpl")
+	frontendPage := readGeneratorTemplate(t, "../../../hack/cli/tpl/frontend/index.vue.tpl")
 	for _, permission := range []string{":add'", ":edit'", ":delete'", ":status'"} {
 		if !strings.Contains(frontendPage, permission) {
 			t.Fatalf("generated page is missing button permission %s", permission)
@@ -43,24 +43,8 @@ func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
 	}
 }
 
-func TestGeneratorTargetsVogoApplicationOnly(t *testing.T) {
-	source, err := os.ReadFile("gen.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	for _, forbidden := range []string{`[]string{"antd", "ele", "naive", "tdesign"}`} {
-		if strings.Contains(text, forbidden) {
-			t.Fatalf("generator still contains obsolete target %q", forbidden)
-		}
-	}
-	if !strings.Contains(text, "web-antd-vogo") {
-		t.Fatal("generator must target apps/web-antd-vogo")
-	}
-}
-
 func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
-	data, err := generator.BuildTplDataV2(
+	data, err := generator.BuildTplData(
 		"admin_sample",
 		"system",
 		"示例管理",

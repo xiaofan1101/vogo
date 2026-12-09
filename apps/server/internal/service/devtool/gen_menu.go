@@ -26,12 +26,12 @@ type generatedMenuButton struct {
 }
 
 // generatedMenuName 返回页面菜单的 admin_menu.name：实体名加 Management。
-func generatedMenuName(data generator.TplDataV2) string {
+func generatedMenuName(data generator.TplData) string {
 	return data.EntityName + "Management"
 }
 
 // generatedMenuTitle 返回页面菜单的 admin_menu.title：生成选项里填的菜单名称，没填时用表注释，再没有用实体名。
-func generatedMenuTitle(data generator.TplDataV2) string {
+func generatedMenuTitle(data generator.TplData) string {
 	menuOptions, _ := data.Options["menu"].(map[string]interface{})
 	if title := strings.TrimSpace(gconv.String(menuOptions["name"])); title != "" {
 		return title
@@ -44,7 +44,7 @@ func generatedMenuTitle(data generator.TplDataV2) string {
 
 // generatedMenuButtons 返回页面下的按钮权限。按钮名是写进菜单的数据：按生成人的请求语言生成，之后可以在菜单管理里修改，
 // 读出不再翻译。
-func generatedMenuButtons(ctx context.Context, data generator.TplDataV2, title string) []generatedMenuButton {
+func generatedMenuButtons(ctx context.Context, data generator.TplData, title string) []generatedMenuButton {
 	button := func(suffix, titleKey, action string, sort int) generatedMenuButton {
 		return generatedMenuButton{
 			Name:  data.EntityName + suffix,
@@ -66,7 +66,7 @@ func generatedMenuButtons(ctx context.Context, data generator.TplDataV2, title s
 }
 
 // validateGeneratedMenu 确认生成的页面菜单和按钮放得进 admin_menu；保存配置和生成代码（写文件、登记菜单之前）都要检查。
-func validateGeneratedMenu(ctx context.Context, data generator.TplDataV2) error {
+func validateGeneratedMenu(ctx context.Context, data generator.TplData) error {
 	if err := validateGeneratedMenuNames(ctx, data); err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func validateGeneratedMenu(ctx context.Context, data generator.TplDataV2) error 
 
 // validateGeneratedMenuNames 确认页面菜单和每个按钮的 admin_menu.name 都放得进 64 个字符。名字由实体名加固定后缀拼成，
 // 实体名来自表名，超长时报出实体名（表名去掉下划线）最多能有几个字符。
-func validateGeneratedMenuNames(ctx context.Context, data generator.TplDataV2) error {
+func validateGeneratedMenuNames(ctx context.Context, data generator.TplData) error {
 	longestName := generatedMenuName(data)
 	for _, button := range generatedMenuButtons(ctx, data, generatedMenuTitle(data)) {
 		if utf8.RuneCountInString(button.Name) > utf8.RuneCountInString(longestName) {
@@ -95,7 +95,7 @@ func validateGeneratedMenuNames(ctx context.Context, data generator.TplDataV2) e
 
 // validateGeneratedMenuTitles 确认页面菜单标题和按请求语言生成的每个按钮标题都放得进 admin_menu.title，
 // 超长时报出生成配置里的菜单名称最多能写几个字符。
-func validateGeneratedMenuTitles(ctx context.Context, data generator.TplDataV2) error {
+func validateGeneratedMenuTitles(ctx context.Context, data generator.TplData) error {
 	title := generatedMenuTitle(data)
 	titleChars := utf8.RuneCountInString(title)
 	longest := titleChars

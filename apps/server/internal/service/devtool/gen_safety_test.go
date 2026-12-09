@@ -80,7 +80,7 @@ func TestForcedCoverOnlyOverwritesGeneratedFiles(t *testing.T) {
 
 // 渲染出的每个文件都带生成标记，输出路径都落在各自的生成目录内；生成的接口带输入上限和批量 ID 上限。
 func TestRenderedArtifactsAreMarkedBoundedAndContained(t *testing.T) {
-	data, err := generator.BuildTplDataV2("admin_sample", "system", "示例管理", "shared", 10, `{"autoOps":[]}`,
+	data, err := generator.BuildTplData("admin_sample", "system", "示例管理", "shared", 10, `{"autoOps":[]}`,
 		`[{"name":"id","goName":"Id","goType":"int64","tsName":"id","tsType":"string","isList":true,"isPrimary":true,"dc":"ID"},
 		  {"name":"name","goName":"Name","goType":"string","tsName":"name","tsType":"string","sqlType":"varchar(64)","length":64,"isEdit":true,"isList":true,"isQuery":true,"queryWhere":"LIKE %...%","formMode":"Input","required":true,"dc":"名称"}]`)
 	if err != nil {

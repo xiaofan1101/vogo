@@ -246,7 +246,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		return nil, err
 	}
 	// 生成的菜单和按钮要写进 admin_menu：名称由表名拼成，标题是菜单名称（没填时是表注释）加按钮文字，保存时就按请求语言检查长度。
-	menuData, err := generator.BuildTplDataV2(in.TableName, in.ModuleName, in.TableComment, in.SchemaName, in.GenType, options.String(), in.MasterColumns)
+	menuData, err := generator.BuildTplData(in.TableName, in.ModuleName, in.TableComment, in.SchemaName, in.GenType, options.String(), in.MasterColumns)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +408,7 @@ type renderedGenerationArtifact struct {
 	content []byte
 }
 
-func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplDataV2, error) {
+func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplData, error) {
 	var cfg genConfigRow
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -421,30 +421,30 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		return nil
 	})
 	if err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	if cfg.TableName == "" {
-		return cfg, generator.TplDataV2{}, fmt.Errorf("生成配置不存在")
+		return cfg, generator.TplData{}, fmt.Errorf("生成配置不存在")
 	}
 	if err := validateGenerationType(cfg.GenType); err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	if cfg.Options == nil {
-		return cfg, generator.TplDataV2{}, newGenParamError("devtool.options_incomplete")
+		return cfg, generator.TplData{}, newGenParamError("devtool.options_incomplete")
 	}
 	parsedOptions, err := parseGenOptions(cfg.Options.String())
 	if err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	// 回收站恢复或早期保存的配置也要在生成前按同样的规则校验，再按真实表结构重算字段标识符和类型。
 	if err := validateGenNames(cfg.ModuleName, cfg.TableName); err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	if err := validateGenDisplayText("devtool.label_table_comment", cfg.TableComment); err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	if err := validateGenOptionsText(parsedOptions); err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	rawColumns := "[]"
 	if cfg.MasterColumns != nil {
@@ -452,21 +452,21 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	}
 	configured, err := parseGenColumns(rawColumns)
 	if err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	tableInfo, err := genTableColumns(ctx, cfg.SchemaName, cfg.TableName)
 	if err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	reconciled, err := reconcileGenColumns(configured, tableInfo.Columns)
 	if err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
 	columns, err := json.Marshal(reconciled)
 	if err != nil {
-		return cfg, generator.TplDataV2{}, err
+		return cfg, generator.TplData{}, err
 	}
-	data, err := generator.BuildTplDataV2(
+	data, err := generator.BuildTplData(
 		cfg.TableName,
 		cfg.ModuleName,
 		cfg.TableComment,
@@ -512,7 +512,7 @@ func validateGenerationType(genType int) error {
 	return nil
 }
 
-func generationArtifacts(data generator.TplDataV2) []generationArtifact {
+func generationArtifacts(data generator.TplData) []generationArtifact {
 	serverRoot := generatorServerRoot()
 	tplBase := filepath.Join(serverRoot, "hack", "cli", "tpl")
 	frontendBase := filepath.Join(serverRoot, "..", "web-antd-vogo", "src")
@@ -522,9 +522,9 @@ func generationArtifacts(data generator.TplDataV2) []generationArtifact {
 		{Name: "model.go", Template: filepath.Join(tplBase, "go", "model.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
 		{Name: "service.go", Template: filepath.Join(tplBase, "go", "service.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "service", data.ModulePath, "generated_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "service", data.ModulePath, "generated_"+data.ShortTable+".go")},
 		{Name: "controller.go", Template: filepath.Join(tplBase, "go", "controller.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "controller", "admin", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "controller", "admin", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
-		{Name: "api.ts", Template: filepath.Join(tplBase, "frontend", "antd", "api.ts.tpl"), DisplayPath: filepath.Join(frontendDisplay, "api", data.ModulePath, data.ShortTable+".ts"), OutputPath: filepath.Join(frontendBase, "api", data.ModulePath, data.ShortTable+".ts")},
-		{Name: "index.vue", Template: filepath.Join(tplBase, "frontend", "antd", "index.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "index.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "index.vue")},
-		{Name: "edit.vue", Template: filepath.Join(tplBase, "frontend", "antd", "edit.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "edit.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "edit.vue")},
+		{Name: "api.ts", Template: filepath.Join(tplBase, "frontend", "api.ts.tpl"), DisplayPath: filepath.Join(frontendDisplay, "api", data.ModulePath, data.ShortTable+".ts"), OutputPath: filepath.Join(frontendBase, "api", data.ModulePath, data.ShortTable+".ts")},
+		{Name: "index.vue", Template: filepath.Join(tplBase, "frontend", "index.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "index.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "index.vue")},
+		{Name: "edit.vue", Template: filepath.Join(tplBase, "frontend", "edit.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "edit.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "edit.vue")},
 	}
 }
 
@@ -533,7 +533,7 @@ func generatorServerRoot() string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
-func renderGenerationArtifacts(data generator.TplDataV2) ([]renderedGenerationArtifact, error) {
+func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArtifact, error) {
 	specs := generationArtifacts(data)
 	if err := validateArtifactPaths(specs); err != nil {
 		return nil, err
@@ -634,7 +634,7 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	return &model.GenExecuteOutput{Files: generatedFiles}, nil
 }
 
-func (s *sGen) finalizeGenerationInNewTenantTransaction(ctx context.Context, id, menuId int64, data generator.TplDataV2) error {
+func (s *sGen) finalizeGenerationInNewTenantTransaction(ctx context.Context, id, menuId int64, data generator.TplData) error {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
 	return tenancy.Service().WithNewTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -676,7 +676,7 @@ const generatedMenuTypeButton = 3
 // ensureGeneratedMenuTx 登记生成的页面菜单和按钮，返回页面菜单 ID。只更新这份配置以前登记的菜单（menuId）和它下面的按钮：
 // 名称、路由或权限码已被其他菜单占用时拒绝，不能借生成改写、移动或重新启用别的菜单和权限码；上级菜单不能是按钮，
 // 也不能是本菜单或它的下级。
-func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplDataV2, menuId int64) (int64, error) {
+func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplData, menuId int64) (int64, error) {
 	menuOptions, _ := data.Options["menu"].(map[string]interface{})
 	pid := gconv.Int64(menuOptions["pid"])
 	title := generatedMenuTitle(data)

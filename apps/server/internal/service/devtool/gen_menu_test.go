@@ -15,8 +15,8 @@ func genMenuTitleContext(lang i18n.Lang) context.Context {
 	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)})
 }
 
-func genMenuTitleData(menuName, comment string, hasStatus bool) generator.TplDataV2 {
-	return generator.TplDataV2{
+func genMenuTitleData(menuName, comment string, hasStatus bool) generator.TplData {
+	return generator.TplData{
 		Comment:    comment,
 		EntityName: "DemoItem",
 		ModulePath: "demo",

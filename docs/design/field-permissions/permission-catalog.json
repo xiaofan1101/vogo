@@ -78,6 +78,12 @@
           "sensitive": true
         },
         {
+          "code": "system:user:resetMfa",
+          "name": "重置二次验证",
+          "read": false,
+          "sensitive": false
+        },
+        {
           "code": "system:user:deleted:list",
           "name": "查询已删除用户",
           "read": true,
@@ -333,12 +339,6 @@
           "sensitive": true
         },
         {
-          "code": "system:dict-type:status",
-          "name": "启停字典类型",
-          "read": false,
-          "sensitive": false
-        },
-        {
           "code": "system:dict-data:add",
           "name": "新增字典数据",
           "read": false,
@@ -357,15 +357,21 @@
           "sensitive": true
         },
         {
-          "code": "system:dict-data:status",
-          "name": "启停字典数据",
+          "code": "system:dict-data:list",
+          "name": "查看字典数据",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-type:import",
+          "name": "导入字典",
           "read": false,
           "sensitive": false
         },
         {
-          "code": "system:dict-data:list",
-          "name": "查看字典数据",
-          "read": true,
+          "code": "system:dict-type:export",
+          "name": "导出字典",
+          "read": false,
           "sensitive": false
         },
         {
@@ -426,22 +432,16 @@
           "sensitive": false
         },
         {
-          "code": "system:config:deleted:list",
-          "name": "查询已删除系统配置",
+          "code": "system:encryption:list",
+          "name": "查看加密主密钥",
           "read": true,
           "sensitive": false
         },
         {
-          "code": "system:config:deleted:restore",
-          "name": "恢复系统配置",
+          "code": "system:encryption:manage",
+          "name": "管理加密主密钥",
           "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "system:config:deleted:purge",
-          "name": "永久删除系统配置",
-          "read": false,
-          "sensitive": true
+          "sensitive": false
         }
       ],
       "platformOnly": false
@@ -471,6 +471,12 @@
           "sensitive": true
         },
         {
+          "code": "system:attachment:rename",
+          "name": "重命名文件",
+          "read": false,
+          "sensitive": false
+        },
+        {
           "code": "system:attachment:deleted:list",
           "name": "查询已删除附件",
           "read": true,
@@ -493,39 +499,33 @@
     },
     {
       "id": "209",
-      "name": "定时任务",
+      "name": "系统任务",
       "module": "系统管理",
       "path": "/system/cron",
       "actions": [
         {
           "code": "system:cron:list",
-          "name": "查看定时任务",
+          "name": "查看系统任务",
           "read": true,
           "sensitive": false
         },
         {
           "code": "system:cron:add",
-          "name": "新增定时任务",
+          "name": "新增系统任务",
           "read": false,
           "sensitive": false
         },
         {
           "code": "system:cron:edit",
-          "name": "编辑定时任务",
+          "name": "编辑系统任务",
           "read": false,
           "sensitive": false
         },
         {
           "code": "system:cron:delete",
-          "name": "删除定时任务",
+          "name": "删除系统任务",
           "read": false,
           "sensitive": true
-        },
-        {
-          "code": "system:cron:status",
-          "name": "启停定时任务",
-          "read": false,
-          "sensitive": false
         },
         {
           "code": "system:cron:run",
@@ -535,37 +535,37 @@
         },
         {
           "code": "system:cron:log-list",
-          "name": "查看定时任务日志",
+          "name": "查看系统任务日志",
           "read": true,
           "sensitive": false
         },
         {
           "code": "system:cron:log-retry",
-          "name": "重试失败定时任务",
+          "name": "重试失败系统任务",
           "read": false,
           "sensitive": false
         },
         {
           "code": "system:cron:log-clear",
-          "name": "清理定时任务日志",
+          "name": "清理系统任务日志",
           "read": false,
           "sensitive": true
         },
         {
           "code": "system:cron:deleted:list",
-          "name": "查询已删除定时任务",
+          "name": "查询已删除系统任务",
           "read": true,
           "sensitive": false
         },
         {
           "code": "system:cron:deleted:restore",
-          "name": "恢复定时任务",
+          "name": "恢复系统任务",
           "read": false,
           "sensitive": true
         },
         {
           "code": "system:cron:deleted:purge",
-          "name": "永久删除定时任务",
+          "name": "永久删除系统任务",
           "read": false,
           "sensitive": true
         }
@@ -574,9 +574,9 @@
     },
     {
       "id": "210",
-      "name": "通知公告",
-      "module": "系统管理",
-      "path": "/system/notice",
+      "name": "发布通知",
+      "module": "发布通知",
+      "path": "/notification-center/publish",
       "actions": [
         {
           "code": "system:notice:list",
@@ -666,22 +666,103 @@
           "sensitive": false
         },
         {
-          "code": "system:export-task:deleted:list",
-          "name": "查询已删除导出任务",
+          "code": "system:export:audit",
+          "name": "查看全部导出任务",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "215",
+      "name": "存储配置",
+      "module": "系统管理",
+      "path": "/system/storage-config",
+      "actions": [
+        {
+          "code": "system:storage-config:list",
+          "name": "查看存储配置",
           "read": true,
           "sensitive": false
         },
         {
-          "code": "system:export-task:deleted:restore",
-          "name": "恢复导出任务",
+          "code": "system:storage-config:edit",
+          "name": "维护存储配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:storage-config:delete",
+          "name": "删除存储配置",
           "read": false,
           "sensitive": true
         },
         {
-          "code": "system:export-task:deleted:purge",
-          "name": "永久删除导出任务",
+          "code": "system:storage-config:test",
+          "name": "测试存储连通性",
           "read": false,
-          "sensitive": true
+          "sensitive": false
+        },
+        {
+          "code": "system:storage-config:migrate",
+          "name": "迁移存储文件",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "216",
+      "name": "我的套餐",
+      "module": "系统管理",
+      "path": "/system/subscription",
+      "actions": [
+        {
+          "code": "system:subscription:view",
+          "name": "查看套餐与订单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:subscription:renew",
+          "name": "申请续费",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:subscription:cancel",
+          "name": "取消续费订单",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "217",
+      "name": "数据导出",
+      "module": "系统管理",
+      "path": "/system/data-export",
+      "actions": [
+        {
+          "code": "system:data-export:list",
+          "name": "查看数据导出",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:data-export:create",
+          "name": "导出全部数据",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:data-export:download",
+          "name": "下载数据导出文件",
+          "read": false,
+          "sensitive": false
         }
       ],
       "platformOnly": false
@@ -925,45 +1006,15 @@
     },
     {
       "id": "1303",
-      "name": "接入管理",
+      "name": "客户端实例",
       "module": "配置中心",
-      "path": "/config-center/access",
+      "path": "/config-center/instances",
       "actions": [
-        {
-          "code": "config-center:access:list",
-          "name": "查看接入密钥",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "config-center:access:manage",
-          "name": "管理接入密钥",
-          "read": false,
-          "sensitive": false
-        },
         {
           "code": "config-center:instance:list",
           "name": "查看客户端实例",
           "read": true,
           "sensitive": false
-        },
-        {
-          "code": "config-center:access:deleted:list",
-          "name": "查询已删除配置接入密钥",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "config-center:access:deleted:restore",
-          "name": "恢复配置接入密钥",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "config-center:access:deleted:purge",
-          "name": "永久删除配置接入密钥",
-          "read": false,
-          "sensitive": true
         }
       ],
       "platformOnly": false
@@ -1014,22 +1065,10 @@
           "sensitive": true
         },
         {
-          "code": "job-center:job:status",
-          "name": "启停任务",
-          "read": false,
-          "sensitive": false
-        },
-        {
           "code": "job-center:job:trigger",
           "name": "触发任务",
           "read": false,
           "sensitive": false
-        },
-        {
-          "code": "job-center:job:credential",
-          "name": "管理 API 触发凭证",
-          "read": false,
-          "sensitive": true
         },
         {
           "code": "job-center:job:script",
@@ -1471,6 +1510,24 @@
           "name": "查看性能诊断",
           "read": true,
           "sensitive": false
+        },
+        {
+          "code": "agent-manager:profiling:list",
+          "name": "查看性能剖析",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:profiling:collect",
+          "name": "采集性能剖析",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:profiling:delete",
+          "name": "删除性能剖析",
+          "read": false,
+          "sensitive": true
         }
       ],
       "platformOnly": false
@@ -1478,8 +1535,8 @@
     {
       "id": "1601",
       "name": "短信模板",
-      "module": "短信中心",
-      "path": "/sms/template",
+      "module": "短信模板",
+      "path": "/notification-center/templates/sms",
       "actions": [
         {
           "code": "sms:template:list",
@@ -1516,9 +1573,9 @@
     },
     {
       "id": "1603",
-      "name": "发送日志",
-      "module": "短信中心",
-      "path": "/sms/log",
+      "name": "短信明细",
+      "module": "短信明细",
+      "path": "/notification-center/deliveries/sms",
       "actions": [
         {
           "code": "sms:log:list",
@@ -1746,6 +1803,54 @@
       "platformOnly": false
     },
     {
+      "id": "309",
+      "name": "日志外发",
+      "module": "系统监控",
+      "path": "/monitor/log-forward",
+      "actions": [
+        {
+          "code": "monitor:log-forward:list",
+          "name": "查看日志外发",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:log-forward:manage",
+          "name": "管理日志外发",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "310",
+      "name": "性能诊断",
+      "module": "系统监控",
+      "path": "/monitor/profiling",
+      "actions": [
+        {
+          "code": "monitor:profiling:list",
+          "name": "查看性能剖析",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:profiling:collect",
+          "name": "采集性能剖析",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:profiling:delete",
+          "name": "删除性能剖析",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
       "id": "401",
       "name": "套餐管理",
       "module": "租户管理",
@@ -1768,12 +1873,6 @@
           "name": "删除套餐",
           "read": false,
           "sensitive": true
-        },
-        {
-          "code": "tenant:package:status",
-          "name": "启停套餐",
-          "read": false,
-          "sensitive": false
         },
         {
           "code": "tenant:package:detail",
@@ -1859,6 +1958,24 @@
         {
           "code": "tenant:stats",
           "name": "查看租户统计",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:renew",
+          "name": "续费租户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:renew-record:list",
+          "name": "查看续费记录",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:admin-password:reset",
+          "name": "重置管理员密码",
           "read": false,
           "sensitive": false
         },
@@ -2148,12 +2265,6 @@
           "sensitive": true
         },
         {
-          "code": "member:tenant-member:status",
-          "name": "启停会员",
-          "read": false,
-          "sensitive": false
-        },
-        {
           "code": "member:tenant-member:reset-password",
           "name": "重置会员密码",
           "read": false,
@@ -2174,6 +2285,12 @@
         {
           "code": "member:tenant-member:export",
           "name": "导出会员",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:reset-mfa",
+          "name": "重置会员二次验证",
           "read": false,
           "sensitive": false
         },
@@ -2266,7 +2383,7 @@
     },
     {
       "id": "604",
-      "name": "会员登录日志",
+      "name": "登录日志",
       "module": "会员管理",
       "path": "/member/login-log",
       "actions": [
@@ -2514,27 +2631,6 @@
       "platformOnly": false
     },
     {
-      "id": "706",
-      "name": "官网设置",
-      "module": "内容管理",
-      "path": "/cms/site",
-      "actions": [
-        {
-          "code": "cms:site:view",
-          "name": "查看官网设置",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "cms:site:edit",
-          "name": "修改官网设置",
-          "read": false,
-          "sensitive": false
-        }
-      ],
-      "platformOnly": false
-    },
-    {
       "id": "704",
       "name": "文档中心",
       "module": "内容管理",
@@ -2605,6 +2701,27 @@
           "name": "永久删除文档分类",
           "read": false,
           "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "706",
+      "name": "官网设置",
+      "module": "内容管理",
+      "path": "/cms/site",
+      "actions": [
+        {
+          "code": "cms:site:view",
+          "name": "查看官网设置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:site:edit",
+          "name": "修改官网设置",
+          "read": false,
+          "sensitive": false
         }
       ],
       "platformOnly": false

@@ -7,7 +7,7 @@
 - [角色权限工作区方案](role-permissions.md)：功能、数据、开放 API 的交互、现有能力、拟定策略和接入边界。
 - [字段权限完整方案](design.md)：全资源覆盖、权限语义、后端执行、兼容方式和完成条件。
 - [全表清单](inventory.md)与[完整列定义](inventory.json)：92 张表、1,401 个列定义，仅有结构元数据。
-- [功能与 API 目录](permission-catalog.json)：63 个页面、392 项操作、4 个外部集成入口，来源见[只读生成脚本](build-permission-catalog.py)。
+- [功能与 API 目录](permission-catalog.json)：61 个页面、363 项操作、4 个外部集成入口，来源见[只读生成脚本](build-permission-catalog.py)。
 - [本次设计检查](role-design-qa.md)与[上一版字段检查](design-qa.md)：交互结果、视觉对照、截图和未验证项。
 
 ## 打开原型

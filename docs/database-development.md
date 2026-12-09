@@ -98,7 +98,7 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 
 - 命名：主键 `<表>_pkey`，普通索引 `idx_<表>_<列>`，唯一索引 `uk_<表>_<列>`（软删除表带 `WHERE deleted_at IS NULL`），检查约束 `chk_<表>_<含义>`，RLS 策略 `tenant_isolation_<表>`。
 - `CHECK` 写成表尾的命名约束，不写在列定义上。
-- 新租户表同时加进 `internal/library/tenancy` 的 `tenantScopedTables` 白名单（`repocheck/tenant_table_contract_test.go` 要求它与启用 RLS 的表一致）。
+- 新租户表同时加进 `internal/library/tenancy` 的 `tenantScopedTables` 白名单（`repocheck/tenant_table_contract_test.go` 要求它与启用 RLS 的表一致）。代码生成的模块由生成的代码在 `init` 里登记，生成器在生成前按本节核对表（初始化 SQL 里的建表语句和 RLS、数据库里的 RLS、租户隔离策略、`tenant_id` 非空和索引、没有外键），不合规就拒绝生成；后台「可视化建表」按本节建表并把建表语句追加进 `shared.sql`，见[后端开发规范](backend-development.md)第 4 节「代码生成的模块」。
 - 树表加 `pid bigint DEFAULT 0 NOT NULL`；需要级联删除恢复的表加 `delete_batch_id`。
 - public 平台表（如 `tenant`）不带 RLS，经 `pgmodel.Public` 访问。
 

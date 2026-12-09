@@ -30,9 +30,12 @@ func {{.EntityName}}() *s{{.EntityName}} {
 	return {{.VarName}}Service
 }
 
-// init 把这张表登记为回收站资源：删除的记录在页面的回收站入口里查看、恢复、永久删除。删除不级联别的表，
-// 不按删除批次恢复；列表显示、按关键字搜索的列是 Fields。
+// init 登记这张表：租户业务表白名单（租户备份、恢复、数据导出和清理按它逐表处理）、软删除表（引用它的关系要求父记录有效），
+// 以及回收站资源（删除的记录在页面的回收站入口里查看、恢复、永久删除；删除不级联别的表，不按删除批次恢复，列表显示、
+// 按关键字搜索的列是 Fields）。表里引用别的表 ID 的列要手写登记到 relations.TenantRestoreReferenceColumns。
 func init() {
+	tenancy.RegisterGeneratedTable("{{.Table}}")
+	relations.RegisterGeneratedSoftDeleteTable("{{.Table}}")
 	recyclecatalog.RegisterGeneratedResource("{{.Resource}}", recyclecatalog.DeletedDataResource{
 		Table: "{{.Table}}",
 		Fields: []string{ {{- range $index, $col := .RecycleList}}{{if $index}}, {{end}}"{{$col.Name}}"{{end -}} },

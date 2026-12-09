@@ -557,6 +557,9 @@ func validationRequired(value string) bool {
 	return false
 }
 
+// applyFieldTags 把字段的说明、默认值和校验规则写进 schema。校验规则按 GoFrame 的写法：foreach 让紧跟它的下一条规则
+// 逐个校验切片元素（bail、ci 这类开关不算规则），其余规则校验整个字段。所以 max-length:100|foreach|length:0,32 是
+// 最多 100 条（maxItems）、每条 0～32 个字符（items 的 minLength、maxLength）。
 func applyFieldTags(schema map[string]interface{}, tag reflect.StructTag) {
 	if description := tag.Get("dc"); description != "" {
 		schema["description"] = description
@@ -565,38 +568,63 @@ func applyFieldTags(schema map[string]interface{}, tag reflect.StructTag) {
 		schema["default"] = typedTagValue(value, schema)
 	}
 	validation := strings.SplitN(tag.Get("v"), "#", 2)[0]
+	pendingForeach := false
 	for _, rule := range strings.Split(validation, "|") {
-		name, value, found := strings.Cut(rule, ":")
-		if !found {
-			if rule == "email" {
-				schema["format"] = "email"
-			}
+		name, _, _ := strings.Cut(rule, ":")
+		if validationFlags[name] {
+			pendingForeach = pendingForeach || name == "foreach"
 			continue
 		}
-		switch name {
-		case "in":
-			parts := strings.Split(value, ",")
-			enum := make([]interface{}, 0, len(parts))
-			for _, part := range parts {
-				enum = append(enum, typedTagValue(part, schema))
+		target := schema
+		if pendingForeach {
+			pendingForeach = false
+			items, ok := schema["items"].(map[string]interface{})
+			if schema["type"] != "array" || !ok || items["$ref"] != nil {
+				continue
 			}
-			schema["enum"] = enum
-		case "min":
-			schema["minimum"] = typedNumber(value)
-		case "max":
-			schema["maximum"] = typedNumber(value)
-		case "length":
-			parts := strings.SplitN(value, ",", 2)
-			if len(parts) == 2 {
-				applyLength(schema, parts[0], parts[1])
-			}
-		case "min-length":
-			applyLength(schema, value, "")
-		case "max-length":
-			applyLength(schema, "", value)
-		case "regex":
-			schema["pattern"] = value
+			items = cloneSchema(items)
+			schema["items"] = items
+			target = items
 		}
+		applyValidationRule(target, rule)
+	}
+}
+
+// validationFlags 是 GoFrame 校验标签里的开关，不是规则。
+var validationFlags = map[string]bool{"foreach": true, "bail": true, "ci": true}
+
+// applyValidationRule 把一条校验规则写进 schema。
+func applyValidationRule(schema map[string]interface{}, rule string) {
+	name, value, found := strings.Cut(rule, ":")
+	if !found {
+		if rule == "email" {
+			schema["format"] = "email"
+		}
+		return
+	}
+	switch name {
+	case "in":
+		parts := strings.Split(value, ",")
+		enum := make([]interface{}, 0, len(parts))
+		for _, part := range parts {
+			enum = append(enum, typedTagValue(part, schema))
+		}
+		schema["enum"] = enum
+	case "min":
+		schema["minimum"] = typedNumber(value)
+	case "max":
+		schema["maximum"] = typedNumber(value)
+	case "length":
+		parts := strings.SplitN(value, ",", 2)
+		if len(parts) == 2 {
+			applyLength(schema, parts[0], parts[1])
+		}
+	case "min-length":
+		applyLength(schema, value, "")
+	case "max-length":
+		applyLength(schema, "", value)
+	case "regex":
+		schema["pattern"] = value
 	}
 }
 

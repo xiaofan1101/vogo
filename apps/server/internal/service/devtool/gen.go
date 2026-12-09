@@ -442,7 +442,14 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		return cfg, generator.TplData{}, fmt.Errorf("生成配置不存在")
 	}
 	data, err := buildGenerationData(ctx, cfg, genTableColumns)
-	return cfg, data, err
+	if err != nil {
+		return cfg, generator.TplData{}, err
+	}
+	// 表本身（建表语句、RLS、租户隔离策略、索引）生成器写不了，按初始化 SQL 和数据库目录核对，不合规就不预览、不生成。
+	if err := validateGenTableSetup(ctx, cfg.SchemaName, cfg.TableName); err != nil {
+		return cfg, generator.TplData{}, err
+	}
+	return cfg, data, nil
 }
 
 // genTableReader 读一张表的结构；生成时是 genTableColumns（应用的连接池），测试换成假连接。

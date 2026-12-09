@@ -36,6 +36,16 @@ var tenantSoftDeleteTables = map[string]bool{
 	"tenant_member_notice_recipient": true,
 }
 
+// RegisterGeneratedSoftDeleteTable 登记代码生成器生成的模块的表支持软删除（生成的表都有 deleted_at），由生成的 service 在
+// init 里、登记租户表之后调用（之后只读，不加锁）。以后有引用关系指向这张表时，按「父记录必须有效」检查。生成器不知道表里
+// 哪些列引用别的表，引用关系（TenantRestoreReferenceColumns）仍要手写登记。已登记的表不变。
+func RegisterGeneratedSoftDeleteTable(table string) {
+	if !tenancy.IsTenantScopedTable(table) {
+		panic("generated soft-delete table " + table + " is not a registered tenant table")
+	}
+	tenantSoftDeleteTables[table] = true
+}
+
 // tenantHistoricalReferences lists snapshot/history relations whose parent may be soft-deleted.
 // Every relation not listed here is a strong relation and requires an active parent when that
 // parent supports soft deletion. Physical parent loss is still reported for both relation kinds.

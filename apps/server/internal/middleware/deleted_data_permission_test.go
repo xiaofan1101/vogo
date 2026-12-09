@@ -10,6 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/hack/contract"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 )
 
@@ -61,5 +62,12 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s route permissions differ from the recycle bin catalog", test.path)
 		}
+	}
+}
+
+// 接口契约和权限矩阵按 hack/contract 的同一张表给回收站接口加上生成模块的权限码，两边的接口和动作要一致。
+func TestDeletedDataRouteActionsMatchTheAPIContract(t *testing.T) {
+	if !reflect.DeepEqual(deletedDataRouteActions, contract.DeletedDataRouteActions) {
+		t.Fatalf("middleware %v and contract %v disagree", deletedDataRouteActions, contract.DeletedDataRouteActions)
 	}
 }

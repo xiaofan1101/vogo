@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,18 +58,13 @@ func newGenProbe(t *testing.T) genProbe {
 		for _, query := range []string{
 			"DELETE FROM shared.admin_menu WHERE tenant_id='" + probe.tenant + "'",
 			"DELETE FROM shared.gen_codes WHERE tenant_id='" + probe.tenant + "'",
-			"DROP TABLE IF EXISTS shared." + probe.table,
 		} {
 			if _, err := g.DB().Exec(context.Background(), query); err != nil {
 				t.Errorf("cleanup generator probe: %v", err)
 			}
 		}
 	})
-	if _, err := g.DB().Exec(context.Background(), "CREATE TABLE shared."+probe.table+
-		" (id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL DEFAULT 'default', name varchar(64) NOT NULL DEFAULT '',"+
-		" created_by bigint, updated_by bigint, deleted_by bigint, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), deleted_at timestamptz)"); err != nil {
-		t.Fatal(err)
-	}
+	createStandardTenantTable(t, probe.table)
 	err := tenancy.Service().WithTenantContext(probe.ctx, probe.tenant, func(ctx context.Context, _ gdb.TX) error {
 		output, err := Gen().Edit(ctx, model.GenCodesEditInput{GenType: consts.GenTypeCrud, TableName: probe.table, TableComment: "生成探针",
 			ModuleName: "genprobe", BusinessName: "genprobe", SchemaName: "shared", Options: probeGenOptions})
@@ -81,6 +77,51 @@ func newGenProbe(t *testing.T) genProbe {
 		t.Fatal(err)
 	}
 	return probe
+}
+
+// standardTenantTableSQL 按数据库规范的标准建表模板建一张租户业务表（标准列、tenant_id 索引、启用并强制 RLS、
+// 租户隔离策略），语句的写法与初始化 SQL 一致，生成前的表检查（validateGenTableSetup）在库里和初始化 SQL 里都能认出来。
+func standardTenantTableSQL(table string) []string {
+	return []string{
+		"CREATE TABLE shared." + table + " (\n    id bigint NOT NULL,\n    tenant_id character varying(32) DEFAULT 'default' NOT NULL,\n" +
+			"    name character varying(64) DEFAULT '' NOT NULL,\n    created_by bigint,\n    updated_by bigint,\n    deleted_by bigint,\n" +
+			"    created_at timestamp with time zone DEFAULT now(),\n    updated_at timestamp with time zone DEFAULT now(),\n" +
+			"    deleted_at timestamp with time zone,\n    CONSTRAINT " + table + "_pkey PRIMARY KEY (id)\n);",
+		"CREATE INDEX idx_" + table + "_tenant ON shared." + table + " USING btree (tenant_id);",
+		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
+		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table +
+			" USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));",
+		"ALTER TABLE shared." + table + " FORCE ROW LEVEL SECURITY;",
+	}
+}
+
+// createStandardTenantTable 在测试库里建一张标准租户表，并让生成器读的初始化 SQL 换成只含这张表的临时文件；测试结束删表。
+func createStandardTenantTable(t *testing.T, table string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DROP TABLE IF EXISTS shared."+table); err != nil {
+			t.Errorf("drop %s: %v", table, err)
+		}
+	})
+	statements := standardTenantTableSQL(table)
+	for _, statement := range statements {
+		if _, err := g.DB().Exec(context.Background(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	useInitSQL(t, strings.Join(statements, "\n")+"\n")
+}
+
+// useInitSQL 让生成器读的初始化 SQL 换成内容为 sql 的临时文件，测试结束还原。
+func useInitSQL(t *testing.T, sql string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "shared.sql")
+	if err := os.WriteFile(path, []byte(sql), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	previous := genInitSQLPath
+	genInitSQLPath = func() string { return path }
+	t.Cleanup(func() { genInitSQLPath = previous })
 }
 
 // useFakeGf 让 gf 命令换成 fakeGfScript，返回它启动时创建的文件和放行它退出要创建的文件。

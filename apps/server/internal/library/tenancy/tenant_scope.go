@@ -3,6 +3,7 @@ package tenancy
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -139,6 +140,23 @@ var tenantScopedTableSet = func() map[string]struct{} {
 	}
 	return result
 }()
+
+// generatedTablePattern 是代码生成器接受的表名（与生成器的表名校验一致），登记的表名会拼进备份、导出和清理的 SQL。
+var generatedTablePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+
+// RegisterGeneratedTable 把代码生成器生成的模块的表加进租户业务表白名单，由生成的 service 在 init 里调用（之后只读，不加锁）。
+// 租户备份、恢复、数据导出和租户数据清理都按白名单逐表处理，不登记的表这些操作会漏掉它的数据。已在白名单里的表（手写模块的表、
+// 别的生成模块登记过的表）不重复加，名单原有的表和顺序不变。表是否真的是带 RLS 的租户表由生成器在生成前按数据库检查。
+func RegisterGeneratedTable(table string) {
+	if !generatedTablePattern.MatchString(table) {
+		panic("invalid generated tenant table " + table)
+	}
+	if IsTenantScopedTable(table) {
+		return
+	}
+	tenantScopedTables = append(tenantScopedTables, table)
+	tenantScopedTableSet[table] = struct{}{}
+}
 
 // IsTenantScopedTable queries the whitelist without exposing its mutable storage.
 func IsTenantScopedTable(table string) bool {

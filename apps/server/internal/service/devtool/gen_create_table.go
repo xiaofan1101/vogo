@@ -7,9 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
@@ -43,7 +41,9 @@ type genVisualTableColumnSpec struct {
 	DefaultValue string `json:"defaultValue"`
 }
 
-// CreateTable 根据可视化字段配置在共享 schema 中创建租户业务表。
+// CreateTable 根据可视化字段配置在共享 schema 中创建租户业务表：按数据库规范的标准建表模板建表（tenant_id 默认 'default'、
+// tenant_id 索引、启用并强制 RLS、租户隔离策略），并把建表语句追加进初始化 SQL，建出的表直接通过生成前的表检查。
+// 只在开发环境可用（路由挂了 DevToolsOutsideProduction），与代码生成写源码文件的限制一致。
 func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*model.GenCreateTableOutput, error) {
 	if err := validateGenCreateTableAccess(bizctx.TenantID(ctx)); err != nil {
 		return nil, err
@@ -60,24 +60,10 @@ func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*
 		return nil, gerror.Wrap(err, "序列化可视化建表字段失败")
 	}
 
-	if err := g.DB("ddl").Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO pg_catalog, pg_temp"); err != nil {
-			return gerror.Wrap(err, "收紧可视化建表 search_path 失败")
-		}
-		if _, err := tx.ExecContext(
-			ctx,
-			"SELECT public.vogo_create_visual_table($1, $2::jsonb, $3)",
-			tableName,
-			string(columnsJSON),
-			in.TableComment,
-		); err != nil {
-			return gerror.Wrap(err, "执行受控可视化建表失败")
-		}
-		return nil
-	}); err != nil {
+	// 建表并把建表语句追加进初始化 SQL（见 gen_visual_table_sql.go），两者一起成功或一起不做。
+	if err := createVisualTableWithInitSQL(ctx, tableName, string(columnsJSON), in.TableComment); err != nil {
 		return nil, err
 	}
-
 	return &model.GenCreateTableOutput{TableName: tableName}, nil
 }
 

@@ -19,7 +19,8 @@ pre-commit:
       stage_fixed: true
     - name: stylelint
       glob: '*.{vue,css,less,scss}'
-      run: pnpm exec stylelint --fix {staged_files}
+      # 暂存的只有 .stylelintignore 忽略的文件（如 __tests__ 里的 golden 页面）时不算错误。
+      run: pnpm exec stylelint --fix --allow-empty-input {staged_files}
       stage_fixed: true
     - name: checkType
       # 仅排除资料；混合代码、依赖或配置提交仍检查。默认 glob 引擎需兼顾根目录与子目录。

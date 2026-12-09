@@ -104,18 +104,19 @@ func Generate(serverRoot string) (Spec, error) {
 		return Spec{}, err
 	}
 	permissionFile := filepath.Join(serverRoot, "internal", "middleware", "permission.go")
-	permissions, err := parsePermissionRules(permissionFile)
+	modules, err := readGeneratedModules(filepath.Join(serverRoot, "internal", "controller", "admin"))
 	if err != nil {
 		return Spec{}, err
 	}
-	generatedBindings, generatedPermissions, err := parseGeneratedModules(filepath.Join(serverRoot, "internal", "controller", "admin"), generatedPrefix)
+	permissions, err := permissionRules(permissionFile, modules)
+	if err != nil {
+		return Spec{}, err
+	}
+	generatedBindings, err := generatedRouteBindings(modules, generatedPrefix)
 	if err != nil {
 		return Spec{}, err
 	}
 	bindings = append(bindings, generatedBindings...)
-	for key, permission := range generatedPermissions {
-		permissions[key] = permission
-	}
 	exemptRoutes, err := parsePermissionExemptRoutes(permissionFile)
 	if err != nil {
 		return Spec{}, err

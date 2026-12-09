@@ -341,7 +341,6 @@ const labels = {
   order_id: '订单',
   attachment_id: '附件',
   attachment_url: '附件地址',
-  reviewed_by: '审核人',
   tax_no: '税号',
   amount_cents: '金额',
   invoice_no: '发票号码',
@@ -439,8 +438,6 @@ const labels = {
   duration_max_ms: '最大响应时间',
   duration_buckets: '耗时分布',
   acknowledged_by: '确认人',
-  finished_at: '完成时间',
-  started_at: '开始时间',
 };
 const modeLabels = { hidden: '隐藏', readonly: '只读', editable: '可编辑' };
 const primary = inventory.tables.filter((resource) =>
@@ -901,7 +898,7 @@ $('#rules').addEventListener('click', () =>
 $('#scope-info').addEventListener('click', () =>
   showDialog(
     '覆盖范围与设计边界',
-    `<p>功能目录包含 <strong>63 个页面、392 项操作</strong>；API 目录纳入 <strong>4 个已有外部集成接口</strong>，不包含后台管理页面使用的接口。</p><p>基于项目初始化结构，已逐表整理 <strong>92 张表、1,401 个列定义</strong>的业务归属。此原型演示新的配置方式，字段能力仍需逐项对齐实际 API；不能将原型目录直接当成已经生效的权限。</p><div class="coverage-grid"><div><strong>51</strong><span>业务资源表</span></div><div><strong>24</strong><span>只读业务记录表</span></div><div><strong>6</strong><span>关联关系表</span></div><div><strong>2</strong><span>从属记录表</span></div><div><strong>9</strong><span>系统内部表</span></div></div><p>左侧按模块展示 75 个主要资源示例。关联和从属记录归属主资源；系统内部表不提供普通字段编辑。文章 / 文档等共用表的业务资源将在真实目录中进一步拆分。</p><div class="note">当前正式后台仍使用原有授权实现；字段目录为 2 个资源、12 个字段。新的界面及开放 API 角色绑定均为设计，本页面所有修改仅影响浏览器内的演示草稿。</div>`,
+    `<p>功能目录包含 <strong>61 个页面、363 项操作</strong>；API 目录纳入 <strong>4 个已有外部集成接口</strong>，不包含后台管理页面使用的接口。</p><p>基于项目初始化结构，已逐表整理 <strong>92 张表、1,401 个列定义</strong>的业务归属。此原型演示新的配置方式，字段能力仍需逐项对齐实际 API；不能将原型目录直接当成已经生效的权限。</p><div class="coverage-grid"><div><strong>51</strong><span>业务资源表</span></div><div><strong>24</strong><span>只读业务记录表</span></div><div><strong>6</strong><span>关联关系表</span></div><div><strong>2</strong><span>从属记录表</span></div><div><strong>9</strong><span>系统内部表</span></div></div><p>左侧按模块展示 75 个主要资源示例。关联和从属记录归属主资源；系统内部表不提供普通字段编辑。文章 / 文档等共用表的业务资源将在真实目录中进一步拆分。</p><div class="note">当前正式后台仍使用原有授权实现；字段目录为 2 个资源、12 个字段。新的界面及开放 API 角色绑定均为设计，本页面所有修改仅影响浏览器内的演示草稿。</div>`,
   ),
 );
 function setTab(tab) {

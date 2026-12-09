@@ -13,7 +13,11 @@ import { withNotificationCenterLanding } from '#/utils/notification-center-route
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
 
 async function generateAccess(options: GenerateMenuAndRoutesOptions) {
-  const pageMap: ComponentRecordType = import.meta.glob('../views/**/*.vue');
+  // __tests__ 里的页面是测试夹具（如生成的列表页 golden），不能作为路由页面打包。
+  const pageMap: ComponentRecordType = import.meta.glob([
+    '../views/**/*.vue',
+    '!../views/**/__tests__/**',
+  ]);
 
   const layoutMap: ComponentRecordType = {
     BasicLayout,

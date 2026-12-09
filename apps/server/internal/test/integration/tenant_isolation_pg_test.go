@@ -294,7 +294,27 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		INSERT INTO shared.it_visual_order (tenant_id, name)
 		VALUES ('tenant_visual_b', 'cross tenant')
 	`)
+	// 不带 tenant_id 时取默认值 'default'，在别的租户里被租户隔离策略的 WITH CHECK 拒绝，不会写进平台租户。
+	execAsRoleInTenantExpectError(t, db, "vogo_app", "tenant_visual_a", `
+		INSERT INTO shared.it_visual_order (name) VALUES ('implicit tenant')
+	`)
 	execAsRoleExpectError(t, db, "vogo_app", `DROP TABLE shared.it_visual_order`)
+
+	// 按标准建表模板：tenant_id 默认 'default'，有 idx_<表>_tenant 索引。
+	var tenantDefault string
+	var tenantIndexed bool
+	if err := db.QueryRow(`
+		SELECT pg_catalog.pg_get_expr(def.adbin, def.adrelid),
+		       to_regclass('shared.idx_it_visual_order_tenant') IS NOT NULL
+		  FROM pg_catalog.pg_attrdef def
+		  JOIN pg_catalog.pg_attribute attribute ON attribute.attrelid = def.adrelid AND attribute.attnum = def.adnum
+		 WHERE def.adrelid = 'shared.it_visual_order'::regclass AND attribute.attname = 'tenant_id'
+	`).Scan(&tenantDefault, &tenantIndexed); err != nil {
+		t.Fatalf("inspect visual tenant column failed: %v", err)
+	}
+	if tenantDefault != "'default'::character varying" || !tenantIndexed {
+		t.Fatalf("visual table must follow the standard template, tenant default=%s index=%t", tenantDefault, tenantIndexed)
+	}
 }
 
 func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
@@ -760,11 +780,12 @@ func insertVisualOrder(t *testing.T, db *sql.DB, tenantId, name string) {
 		t.Fatalf("set visual tenant failed: %v", err)
 	}
 	var insertedTenantId string
-	if err = tx.QueryRow(`INSERT INTO shared.it_visual_order (name) VALUES ($1) RETURNING tenant_id`, name).Scan(&insertedTenantId); err != nil {
+	// 业务代码写入时总带 tenant_id；按标准建表模板默认值是 'default'，只对平台租户成立。
+	if err = tx.QueryRow(`INSERT INTO shared.it_visual_order (tenant_id, name) VALUES ($1, $2) RETURNING tenant_id`, tenantId, name).Scan(&insertedTenantId); err != nil {
 		t.Fatalf("insert visual order failed: %v", err)
 	}
 	if insertedTenantId != tenantId {
-		t.Fatalf("visual tenant default expected %s, got %s", tenantId, insertedTenantId)
+		t.Fatalf("visual tenant expected %s, got %s", tenantId, insertedTenantId)
 	}
 	if err = tx.Commit(); err != nil {
 		t.Fatalf("commit visual insert failed: %v", err)

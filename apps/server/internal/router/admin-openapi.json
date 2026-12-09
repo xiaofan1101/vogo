@@ -1442,9 +1442,10 @@
           "profileTypes": {
             "description": "cpu、heap、goroutine、mutex、block，可多选；取值由服务层校验（foreach 只作用于紧跟的一条规则）",
             "items": {
+              "maxLength": 16,
               "type": "string"
             },
-            "maxItems": 16,
+            "maxItems": 5,
             "type": "array"
           },
           "seconds": {
@@ -1469,9 +1470,10 @@
           "ids": {
             "description": "编号格式由服务层校验",
             "items": {
+              "maxLength": 20,
               "type": "string"
             },
-            "maxItems": 20,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -4442,10 +4444,11 @@
         "properties": {
           "ips": {
             "items": {
+              "maxLength": 64,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 64,
-            "minItems": 0,
+            "maxItems": 200,
             "type": "array"
           },
           "labels": {
@@ -7066,10 +7069,11 @@
           },
           "roleIds": {
             "items": {
+              "maxLength": 20,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 20,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -7189,10 +7193,11 @@
           },
           "options": {
             "items": {
+              "maxLength": 100,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 100,
-            "minItems": 0,
+            "maxItems": 50,
             "type": "array"
           },
           "required": {
@@ -7683,10 +7688,11 @@
           },
           "roleIds": {
             "items": {
+              "maxLength": 20,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 20,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -7983,18 +7989,20 @@
           },
           "roleIds": {
             "items": {
+              "maxLength": 20,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 20,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "userIds": {
             "items": {
+              "maxLength": 20,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 20,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -8348,10 +8356,11 @@
           },
           "eventTypes": {
             "items": {
+              "maxLength": 16,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 16,
-            "minItems": 0,
+            "maxItems": 2,
             "type": "array"
           },
           "id": {
@@ -8368,10 +8377,11 @@
           "receivers": {
             "description": "最多 20 个，每个不超过 2048 个字符；邮件接收人必须是本租户启用用户的邮箱",
             "items": {
+              "maxLength": 2048,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 2048,
-            "minItems": 0,
+            "maxItems": 20,
             "type": "array"
           }
         },
@@ -10120,10 +10130,11 @@
           },
           "allowedPrefixes": {
             "items": {
+              "maxLength": 5,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 5,
-            "minItems": 0,
+            "maxItems": 50,
             "type": "array"
           },
           "codeExpireMinutes": {
@@ -10191,10 +10202,11 @@
           },
           "allowedPrefixes": {
             "items": {
+              "maxLength": 5,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 5,
-            "minItems": 0,
+            "maxItems": 50,
             "type": "array"
           },
           "codeExpireMinutes": {
@@ -12313,10 +12325,11 @@
         "properties": {
           "channels": {
             "items": {
+              "maxLength": 16,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 16,
-            "minItems": 0,
+            "maxItems": 3,
             "type": "array"
           },
           "comparator": {
@@ -12349,10 +12362,11 @@
           },
           "receivers": {
             "items": {
+              "maxLength": 2048,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 2048,
-            "minItems": 0,
+            "maxItems": 20,
             "type": "array"
           },
           "remark": {
@@ -13238,9 +13252,10 @@
           },
           "logTypes": {
             "items": {
+              "maxLength": 32,
               "type": "string"
             },
-            "maxItems": 32,
+            "maxItems": 7,
             "type": "array"
           }
         },
@@ -13279,9 +13294,10 @@
           },
           "logTypes": {
             "items": {
+              "maxLength": 32,
               "type": "string"
             },
-            "maxItems": 32,
+            "maxItems": 7,
             "type": "array"
           },
           "name": {
@@ -13290,9 +13306,10 @@
           },
           "scopeTenantIds": {
             "items": {
+              "maxLength": 32,
               "type": "string"
             },
-            "maxItems": 32,
+            "maxItems": 500,
             "type": "array"
           },
           "secret": {
@@ -13333,9 +13350,10 @@
           "brokers": {
             "description": "Kafka 地址（host:port）",
             "items": {
+              "maxLength": 255,
               "type": "string"
             },
-            "maxItems": 255,
+            "maxItems": 20,
             "type": "array"
           },
           "headerName": {
@@ -14579,9 +14597,10 @@
           "profileTypes": {
             "description": "cpu、heap、goroutine、mutex、block，可多选；取值由服务层校验（foreach 只作用于紧跟的一条规则）",
             "items": {
+              "maxLength": 16,
               "type": "string"
             },
-            "maxItems": 16,
+            "maxItems": 5,
             "type": "array"
           },
           "seconds": {
@@ -14606,9 +14625,10 @@
           "ids": {
             "description": "编号格式由服务层校验",
             "items": {
+              "maxLength": 20,
               "type": "string"
             },
-            "maxItems": 20,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -15224,9 +15244,10 @@
         "properties": {
           "reset": {
             "items": {
+              "maxLength": 128,
               "type": "string"
             },
-            "maxItems": 128,
+            "maxItems": 100,
             "type": "array"
           },
           "values": {
@@ -15421,10 +15442,11 @@
           },
           "ids": {
             "items": {
+              "maxLength": 64,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 64,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "resource": {
@@ -15465,10 +15487,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 64,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 64,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "resource": {
@@ -15495,10 +15518,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 64,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 64,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "resource": {
@@ -17559,9 +17583,10 @@
           },
           "allowedGroups": {
             "items": {
+              "maxLength": 512,
               "type": "string"
             },
-            "maxItems": 512,
+            "maxItems": 2000,
             "type": "array"
           },
           "appId": {
@@ -17678,9 +17703,10 @@
           },
           "rootIds": {
             "items": {
+              "maxLength": 512,
               "type": "string"
             },
-            "maxItems": 512,
+            "maxItems": 100,
             "type": "array"
           },
           "secret": {
@@ -17823,9 +17849,10 @@
           },
           "scopes": {
             "items": {
+              "maxLength": 256,
               "type": "string"
             },
-            "maxItems": 256,
+            "maxItems": 32,
             "type": "array"
           },
           "tokenAuthMethod": {
@@ -19079,9 +19106,10 @@
           "channels": {
             "description": "可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项",
             "items": {
+              "maxLength": 16,
               "type": "string"
             },
-            "maxItems": 16,
+            "maxItems": 8,
             "type": "array"
           },
           "smsTemplateId": {
@@ -19906,9 +19934,10 @@
         "properties": {
           "channels": {
             "items": {
+              "maxLength": 16,
               "type": "string"
             },
-            "maxItems": 16,
+            "maxItems": 8,
             "type": "array"
           },
           "code": {
@@ -20428,10 +20457,11 @@
           },
           "namespaceScopes": {
             "items": {
+              "maxLength": 128,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 128,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "remark": {
@@ -20502,10 +20532,11 @@
           },
           "namespaceScopes": {
             "items": {
+              "maxLength": 128,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 128,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -20667,10 +20698,11 @@
           },
           "namespaceScopes": {
             "items": {
+              "maxLength": 128,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 128,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "remark": {
@@ -21366,9 +21398,10 @@
         "properties": {
           "apiPermissions": {
             "items": {
+              "maxLength": 64,
               "type": "string"
             },
-            "maxItems": 64,
+            "maxItems": 100,
             "type": "array"
           },
           "catalogVersion": {
@@ -21400,9 +21433,10 @@
           },
           "fieldPermissions": {
             "items": {
+              "maxLength": 128,
               "type": "string"
             },
-            "maxItems": 128,
+            "maxItems": 4000,
             "type": "array"
           },
           "id": {
@@ -21468,9 +21502,10 @@
         "properties": {
           "apiPermissions": {
             "items": {
+              "maxLength": 64,
               "type": "string"
             },
-            "maxItems": 64,
+            "maxItems": 100,
             "type": "array"
           },
           "catalogVersion": {
@@ -21502,9 +21537,10 @@
           },
           "fieldPermissions": {
             "items": {
+              "maxLength": 128,
               "type": "string"
             },
-            "maxItems": 128,
+            "maxItems": 4000,
             "type": "array"
           },
           "id": {
@@ -23579,10 +23615,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 32,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 32,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -23846,10 +23883,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 32,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 32,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -24107,10 +24145,11 @@
         "properties": {
           "ids": {
             "items": {
+              "maxLength": 32,
+              "minLength": 0,
               "type": "string"
             },
-            "maxItems": 32,
-            "minItems": 0,
+            "maxItems": 100,
             "type": "array"
           },
           "status": {

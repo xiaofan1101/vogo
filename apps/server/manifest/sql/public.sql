@@ -444,6 +444,7 @@ VALUES
 
 -- 可视化建表只接受结构化列定义。登录角色 vogo_ddl 没有任何业务 schema CREATE，
 -- 新表天然归属 NOLOGIN 的 vogo_schema_owner，不能由 DDL 登录凭据 ALTER/DROP 或绕过 RLS。
+-- 建出的表按数据库规范的标准建表模板：tenant_id 默认 'default'，有 idx_<表>_tenant 索引，启用并强制 RLS、带租户隔离策略。
 CREATE OR REPLACE FUNCTION public.vogo_create_visual_table(
     target_table text,
     column_specs jsonb,
@@ -568,7 +569,7 @@ BEGIN
             column_definition := column_definition || ' NOT NULL';
         END IF;
         IF column_name = 'tenant_id' THEN
-            column_definition := column_definition || ' DEFAULT current_setting(''app.tenant_id''::text, true)';
+            column_definition := column_definition || ' DEFAULT ''default''::character varying';
         ELSIF default_value <> '' THEN
             IF lower(default_value) IN ('null', 'true', 'false', 'now()') THEN
                 column_definition := column_definition || ' DEFAULT ' || lower(default_value);
@@ -623,6 +624,7 @@ BEGIN
         target_schema,
         target_table
     );
+    EXECUTE format('CREATE INDEX %I ON %I.%I USING btree (tenant_id)', 'idx_' || target_table || '_tenant', target_schema, target_table);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %I.%I TO vogo_app', target_schema, target_table);
 
     FOR sequence_info IN

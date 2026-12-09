@@ -80,3 +80,36 @@ func TestTenantMetadataQueriesDoNotExposeMutableRules(t *testing.T) {
 		t.Fatal("mutating the returned names must not change the whitelist")
 	}
 }
+
+// 代码生成的模块在 init 里登记自己的表：新表加进白名单（备份、导出、清理才会带上它的数据），已有的表不重复加，名单原有的
+// 表和顺序不变；不是合法表名的值拒绝，免得拼进 SQL。
+func TestGeneratedTablesJoinTheWhitelistWithoutDuplicates(t *testing.T) {
+	before := TenantScopedTableNames()
+	t.Cleanup(func() {
+		tenantScopedTables = before
+		delete(tenantScopedTableSet, "demo_generated_item")
+	})
+
+	RegisterGeneratedTable("admin_post")
+	RegisterGeneratedTable("demo_generated_item")
+	RegisterGeneratedTable("demo_generated_item")
+	after := TenantScopedTableNames()
+	if len(after) != len(before)+1 || after[len(after)-1] != "demo_generated_item" || !IsTenantScopedTable("demo_generated_item") {
+		t.Fatalf("whitelist after registration = %v", after[len(before)-1:])
+	}
+	for index, table := range before {
+		if after[index] != table {
+			t.Fatalf("registration changed the existing whitelist at %d: %s -> %s", index, table, after[index])
+		}
+	}
+	for _, invalid := range []string{"", "public.tenant", "Demo", "demo;drop"} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("invalid table name %q was registered", invalid)
+				}
+			}()
+			RegisterGeneratedTable(invalid)
+		}()
+	}
+}

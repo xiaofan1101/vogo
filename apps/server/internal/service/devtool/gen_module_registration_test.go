@@ -9,8 +9,8 @@ import (
 	"vogo/internal/library/i18n"
 )
 
-// 生成的模块不写进 internal/router，接口契约（进而字段权限目录）从生成的控制器里读路由和权限：控制器登记的每个处理方法都要
-// 读得出来，每个接口都有权限规则，权限码是资源码（表名里的下划线换成连字符）加动作。模板改了写法而契约读不出时，生成模块会
+// 生成的模块不写进 internal/router，接口契约、权限矩阵（进而字段权限目录）从生成的控制器里读路由和权限：控制器登记的每个
+// 处理方法都要读得出来，每个接口都有权限规则，权限码是资源码（表名里的下划线换成连字符）加动作，回收站资源也读得出来。模板改了写法而契约读不出时，生成模块会
 // 从接口文档和字段权限目录里消失，这里先失败。
 func TestGeneratedControllerIsReadByTheAPIContract(t *testing.T) {
 	var controller string
@@ -40,6 +40,10 @@ func TestGeneratedControllerIsReadByTheAPIContract(t *testing.T) {
 	}
 	if !reflect.DeepEqual(module.Permissions, want) {
 		t.Errorf("permissions = %v, want %v", module.Permissions, want)
+	}
+	// 回收站接口认的 :deleted:list|restore|purge 也进接口契约和权限矩阵。
+	if !reflect.DeepEqual(module.DeletedDataResources, []string{"gencheck:admin-post"}) {
+		t.Errorf("recycle bin resources = %v", module.DeletedDataResources)
 	}
 }
 

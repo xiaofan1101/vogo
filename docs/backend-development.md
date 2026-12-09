@@ -238,16 +238,17 @@ return err
 
 | 事项             | 生成后的状态                                                                                                                                                                                                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 路由、权限规则   | 生成的控制器在 `init` 里调用 `RegisterGeneratedRoute`、`middleware.RegisterPermissionRule`，路由前缀和规则路径写成字面量                                                                                                                                                            |
+| 路由、权限规则   | 生成的控制器在 `init` 里调用 `RegisterGeneratedRoute`、`middleware.RegisterPermissionRule`，路由前缀和规则路径写成字面量；接口契约和权限矩阵（`hack/contract`）从生成的控制器读出接口、权限和回收站权限码                                                                           |
+| 租户表、软删除表 | 生成的 service 在 `init` 里调用 `tenancy.RegisterGeneratedTable`（租户备份、恢复、数据导出和租户数据清理按这份白名单逐表处理，不登记就漏掉这张表的数据）和 `relations.RegisterGeneratedSoftDeleteTable`（引用这张表的强关系要求父记录有效）；已登记的表不变                         |
 | 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写                                                                       |
 | 回收站           | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列；删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
 | 列表筛选         | 接口带 `filters`、`createdFrom`/`createdTo`，service 按第 3.4 节写；执行生成时在 `listfilter/catalog.json` 末尾追加一项（`audit: true`，没有业务字段），已有这一项时不动，保留后来补的字段                                                                                          |
 | 字段权限         | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
 | 文案             | 字段提示、页面文字合并写进模块的翻译表和前端语言包                                                                                                                                                                                                                                  |
 
-执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent`、`field_catalog.py --check` 会失败：
+执行生成后还要更新接口契约、权限矩阵和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent`、权限矩阵比对和 `field_catalog.py --check` 会失败：
 
-1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`。
+1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract` 和 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录运行 `pnpm exec oxfmt docs/generated/admin-permission-matrix.md`。
 2. 运行 `python3 hack/tools/field-catalog/field_catalog.py`，再在仓库根目录运行 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`。
 3. 重新编译启动后端：翻译表、「更多筛选」目录和字段权限目录都嵌在程序里。
 
@@ -256,7 +257,10 @@ return err
 表的要求：
 
 - 主键是名为 `id` 的 `bigint`；有标准列 `tenant_id`、`created_by`、`updated_by`、`deleted_by`、`created_at`、`updated_at`、`deleted_at`。缺任何一列，预览和执行生成都拒绝并列出缺的列：生成的代码按租户查询、写创建人修改人删除人，删除是软删除，回收站按删除人、删除时间列出和恢复。不需要 `delete_batch_id`，生成的删除不级联别的表。
-- 表写在 `manifest/sql/shared.sql`：字段权限目录脚本从这里读表和字段说明，表不在里面时脚本报错。建表本身的登记（RLS 与 `tenantScopedTables`、数据引用元数据等，见上表）照手写模块做。
+- 表按[数据库开发规范](database-development.md)的标准建表模板建在 shared schema，并写进 `manifest/sql/shared.sql`。生成器写不了建表语句、RLS 和索引，预览和执行生成前按初始化 SQL 和数据库目录核对，缺的项一次列出并拒绝（`devtool.table_setup_incomplete`）：初始化 SQL 里有建表语句、`ENABLE`/`FORCE ROW LEVEL SECURITY` 和租户隔离策略；数据库里启用并强制了行级安全，有 `FOR ALL`、按 `current_setting('app.tenant_id', true)` 比较 `tenant_id` 的策略（`WITH CHECK` 不写时 PostgreSQL 用 `USING` 检查写入）；`tenant_id` 不能为空，有以 `tenant_id` 开头的索引；没有数据库外键。这些条件也是生成的模块把表登记进租户表白名单的前提：白名单要与初始化 SQL 里启用 RLS 的表一致（`repocheck/tenant_table_contract_test.go`）。
+- 后台「可视化建表」建出的表直接满足上面的条件：受控建表函数 `public.vogo_create_visual_table` 按模板建表（`tenant_id` 默认 `'default'`、`idx_<表>_tenant` 索引、启用并强制 RLS、租户隔离策略），建好后从数据库目录读出建表语句（列、约束、注释、索引、RLS 和策略，写法同 shared.sql 现有的表），追加到 `shared.sql` 最后的 `COMMIT;` 之前。建表和写文件在同一个 DDL 事务里：写不进文件（`devtool.init_sql_write_failed`）就不建表，文件先写临时文件再改名替换，不留半截内容；`shared.sql` 里已有的同名表拒绝重复建（`devtool.table_in_init_sql`）。和代码生成一样只在开发环境可用。
+- 全新表的端到端（生成模块用一张新表，`repocheck` 的白名单与 RLS 一致检查随之通过）没有自动测试：需要 `gf gen dao` 生成的 dao 才能编译生成的代码。现有覆盖是三部分：白名单登记入口的单元测试（`tenancy`、`relations`）、生成代码的编译测试（`TestGeneratedGoCodeCompiles`，含登记调用）、生成前的表检查和可视化建表的连库测试（保证初始化 SQL 里有这张表的 `ENABLE ROW LEVEL SECURITY`）。
+- 表里引用别的表 ID 的列（如 `category_id`），生成器不知道引用关系，要手写登记到 `relations.TenantRestoreReferenceColumns`：跨租户恢复备份时按它改写 ID，孤儿数据巡检和删除前的引用检查也按它；没登记时跨租户恢复会留下原租户的 ID。
 - 生成的列表、编辑没有部门数据范围；回收站按创建人的数据范围列出，与岗位相同。
 
 搜索栏的查询方式按列的类型限定（对照表在 `internal/service/devtool/generator/query.go`）。保存生成配置和预览、执行生成时都检查，类型用不了的查询方式直接拒绝并列出这一列支持的方式；自动推断的字段配置已按类型选好默认方式：
@@ -274,6 +278,8 @@ return err
 | JSON                          | 不能查询                                        | —                                                                                                       | —                                                |
 
 时间只给区间：只填起点就是 `>=`、只填终点就是 `<`，与创建时间区间一致。审计列（创建人、修改人和时间）不进搜索栏，在「更多筛选」里。字段权限目录脚本把 `<字段>From`、`<字段>To` 归到这一列本身。
+
+生成的列表页有一份 golden（`apps/web-antd-vogo/src/views/dev/gen/__tests__/generated-list/`，查询示例模块的 `index.vue`、`edit.vue`、`api.ts`；只把接口文件的引用换成同目录的 `./api`，把 `completeListFilterFields` 的引用换成同目录的测试垫片 `complete-list-filter-fields.ts`——golden 的资源键只在执行生成时才合并进 listfilter 目录，真实函数的类型不接受它），前端测试 `generated-list-page.test.ts` 挂载它，断言搜索栏每一类查询、「更多筛选」、分页和批量操作发出的请求。`devtool` 的 `TestGeneratedListPageGoldenIsCurrent` 检查 golden 与模板一致（忽略空白、末尾逗号和 import 顺序，提交时 lefthook 会格式化）；改了前端模板后在 `apps/server` 运行 `VOGO_UPDATE_GOLDEN=1 go test ./internal/service/devtool -run TestGeneratedListPageGoldenIsCurrent` 重写再提交。前端类型检查覆盖 golden；golden 不进路由表（`router/access.ts` 排除 `__tests__`）。
 
 目录约定的例外：开头带 `vogo:generated` 标记的生成文件不按手写模块的目录约定放。生成的控制器在 `controller/admin` 根目录（`generated_<模块>_<表>.go`），后台接口在 `api/admin/<模块>`，不另建 controller 目录，模块名也不进业务域白名单；`repocheck/controller_structure_test.go` 的两条目录检查只对带标记的文件、全是生成文件的接口模块放行，手写文件的规则不变（`devtool` 的 `TestGeneratedModulePassesRepositoryChecks` 把生成的模块放进仓库副本核对这一点）。
 

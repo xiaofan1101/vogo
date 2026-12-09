@@ -237,59 +237,65 @@ func IsDeletedDataPermission(code string) bool {
 	return ok
 }
 
+// deletedOwnedRelation 是随父记录一起删除、一起恢复的从属记录（关联表里的一列指向父记录）。删除父记录时
+// relations.SoftDeletePermissionRelationsTx 按这份登记连带软删除（Stamp 是写入的删除人和删除批次），回收站按删除批次一起恢复
+// （ClearAudit）、一起永久删除；删除前的引用检查不把它们算作引用父记录的数据，但会检查有没有别的数据以强关系引用这些从属记录。
 type deletedOwnedRelation struct {
 	Table      string
 	Column     string
 	Query      func(context.Context) *gdb.Model
 	ClearAudit func() any
+	Stamp      func(actor, batch int64) any
 }
 
 func DeletedPermissionRelations(parent string) []deletedOwnedRelation {
 	memberMenu := func(column string) deletedOwnedRelation {
 		return deletedOwnedRelation{"tenant_member_group_menu", column, dao.TenantMemberGroupMenu.Ctx, func() any {
 			return do.TenantMemberGroupMenu{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-		}}
+		}, func(actor, batch int64) any { return do.TenantMemberGroupMenu{DeletedBy: actor, DeleteBatchId: batch} }}
 	}
 	userRole := func(column string) deletedOwnedRelation {
 		return deletedOwnedRelation{"admin_user_role", column, dao.AdminUserRole.Ctx, func() any {
 			return do.AdminUserRole{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-		}}
+		}, func(actor, batch int64) any { return do.AdminUserRole{DeletedBy: actor, DeleteBatchId: batch} }}
 	}
 	userDept := func(column string) deletedOwnedRelation {
 		return deletedOwnedRelation{"admin_user_data_scope", column, dao.AdminUserDataScope.Ctx, func() any {
 			return do.AdminUserDataScope{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-		}}
+		}, func(actor, batch int64) any { return do.AdminUserDataScope{DeletedBy: actor, DeleteBatchId: batch} }}
 	}
 	roleMenu := func(column string) deletedOwnedRelation {
 		return deletedOwnedRelation{"admin_role_menu", column, dao.AdminRoleMenu.Ctx, func() any {
 			return do.AdminRoleMenu{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-		}}
+		}, func(actor, batch int64) any { return do.AdminRoleMenu{DeletedBy: actor, DeleteBatchId: batch} }}
 	}
 	roleDept := func(column string) deletedOwnedRelation {
 		return deletedOwnedRelation{"admin_role_dept", column, dao.AdminRoleDept.Ctx, func() any {
 			return do.AdminRoleDept{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-		}}
+		}, func(actor, batch int64) any { return do.AdminRoleDept{DeletedBy: actor, DeleteBatchId: batch} }}
+	}
+	jobDependency := func(column string) deletedOwnedRelation {
+		return deletedOwnedRelation{"job_dependency", column, dao.JobDependency.Ctx, func() any {
+			return do.JobDependency{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
+		}, func(actor, batch int64) any { return do.JobDependency{DeletedBy: actor, DeleteBatchId: batch} }}
 	}
 	switch parent {
 	case "admin_notice":
-		return []deletedOwnedRelation{{"admin_notice_recipient", "notice_id", dao.AdminNoticeRecipient.Ctx, func() any { return do.AdminNoticeRecipient{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")} }}}
+		return []deletedOwnedRelation{{"admin_notice_recipient", "notice_id", dao.AdminNoticeRecipient.Ctx, func() any {
+			return do.AdminNoticeRecipient{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
+		}, func(actor, batch int64) any { return do.AdminNoticeRecipient{DeletedBy: actor, DeleteBatchId: batch} }}}
 	case "tenant_member_notice":
 		return []deletedOwnedRelation{{"tenant_member_notice_recipient", "notice_id", dao.TenantMemberNoticeRecipient.Ctx, func() any {
 			return do.TenantMemberNoticeRecipient{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
+		}, func(actor, batch int64) any {
+			return do.TenantMemberNoticeRecipient{DeletedBy: actor, DeleteBatchId: batch}
 		}}}
 	case "agent_runtime_environment":
 		return []deletedOwnedRelation{{"agent_configuration", "runtime_environment_id", dao.AgentConfiguration.Ctx, func() any {
 			return do.AgentConfiguration{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled", TrustedExecution: false}
-		}}}
+		}, func(actor, batch int64) any { return do.AgentConfiguration{DeletedBy: actor, DeleteBatchId: batch} }}}
 	case "job_definition":
-		return []deletedOwnedRelation{
-			{"job_dependency", "parent_job_id", dao.JobDependency.Ctx, func() any {
-				return do.JobDependency{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-			}},
-			{"job_dependency", "child_job_id", dao.JobDependency.Ctx, func() any {
-				return do.JobDependency{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL")}
-			}},
-		}
+		return []deletedOwnedRelation{jobDependency("parent_job_id"), jobDependency("child_job_id")}
 	case "admin_user":
 		return []deletedOwnedRelation{userRole("user_id"), userDept("user_id")}
 	case "admin_role":

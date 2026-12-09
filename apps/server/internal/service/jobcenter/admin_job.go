@@ -426,6 +426,16 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 				return err
 			}
 		}
+		// 保存时整体替换这个任务的依赖：替换掉的依赖要先确认没有别的数据以强关系引用它们。
+		dependencyIDs, err := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where(do.JobDependency{TenantId: tenantId, ChildJobId: input.Id}).Fields("id").Array()
+		if err != nil {
+			return err
+		}
+		for _, dependencyID := range dependencyIDs {
+			if err = relations.RestrictDeletedDataChildrenTx(txCtx, tx, "job_dependency", dependencyID.Int64()); err != nil {
+				return err
+			}
+		}
 		dependencyModel := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where(do.JobDependency{TenantId: tenantId, ChildJobId: input.Id})
 		if _, err = dependencyModel.Data(do.JobDependency{DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
 			return err

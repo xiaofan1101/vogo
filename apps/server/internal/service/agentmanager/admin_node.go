@@ -274,6 +274,17 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 				Data(do.AgentEnrollmentTicket{Status: "revoked"}).Update(); err != nil {
 				return err
 			}
+			// 节点证书随节点一起撤销并删除：连带删除之前检查有没有别的数据以强关系引用这些证书。
+			certificateIDs, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
+				Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: node.Id}).Fields("id").LockUpdate().Array()
+			if err != nil {
+				return err
+			}
+			for _, certificateID := range certificateIDs {
+				if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_node_certificate", certificateID.Int64(), true); err != nil {
+					return err
+				}
+			}
 			now, userID := gtime.Now(), userIDFromContext(ctx)
 			certificateModel := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
 				Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: node.Id})
@@ -285,7 +296,7 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 			if _, err := certificateModel.Delete(); err != nil {
 				return err
 			}
-			// 证书已随节点撤销并删除；诊断样本和执行分片、执行尝试里记下的节点是历史引用。
+			// 证书已随节点撤销并删除（引用节点的证书不算）；诊断样本和执行分片、执行尝试里记下的节点是历史引用。
 			if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_node", node.Id, true); err != nil {
 				return err
 			}

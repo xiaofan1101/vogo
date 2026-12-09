@@ -397,6 +397,11 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 						return adminBusinessError(key)
 					}
 				}
+				// 节点、证书颁发机构和任务上面已单独提示；诊断样本、执行记录和用过、过期的接入票据是历史引用。这里拦的是其余以
+				// 强关系引用运行环境的数据，以及引用随它一起删除的 Agent 配置的数据：要在连带删除配置之前检查。
+				if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_runtime_environment", id, true); err != nil {
+					return err
+				}
 				userID := userIDFromContext(ctx)
 				batch := snowflake.GenID()
 				if err := recycleservice.SoftDeleteOwnedRelationsTx(txCtx, tx, tenantID, "agent_runtime_environment", id, userID, batch); err != nil {
@@ -412,11 +417,6 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 				}
 				if !ticket.IsEmpty() {
 					return adminBusinessError("agent.environment_has_tickets")
-				}
-				// Agent 配置随运行环境一起删除、一起恢复，不算引用；诊断样本、执行记录和用过、过期的接入票据是历史引用。
-				// 节点、证书颁发机构和任务上面已单独提示，这里拦的是其余以强关系引用运行环境的数据。
-				if err := relations.ValidateDeletedDataReferences(referenceCheckContext(txCtx, tenantID), tx, "agent_runtime_environment", id, true); err != nil {
-					return err
 				}
 
 				environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).

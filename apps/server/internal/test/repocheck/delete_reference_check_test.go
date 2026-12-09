@@ -25,18 +25,21 @@ import (
 // 表引用它的资源也要检查。
 //
 // 用静态检查而不是逐个模块连库删一遍：资源有四十多个，各模块删除前的权限、数据范围、状态和配额条件都不同，逐个造数据既慢又
-// 容易漏掉新加的删除入口；扫源码能覆盖每一处删除写法，不连库也能跑。连库的行为测试在 service/system/recycle 的
-// delete_reference_check_pg_test.go（用户、角色、菜单、公告）。
+// 容易漏掉新加的删除入口；扫源码能覆盖每一处删除写法，不连库也能跑。连库的行为测试在 devtool 的
+// TestGeneratedReferencesBlockDeletingTheirParentsPostgres（代码生成的模块引用用户、角色、菜单、公告和从属的 Agent 配置）。
 //
 // 认定为「软删除这张表」的写法（Unscoped 之后的 Delete 是物理删除，属于回收站永久删除和保留期清理，不算）：
 //   - Data(do.<表>{DeletedBy: ...})，或 Data 的参数是赋过这种 do 对象的局部变量（项目约定软删除先写删除人再 Delete；
 //     gdb.Raw("NULL") 是恢复时清空，不算）；
 //   - 对 dao.<表>、tx.Model(dao.<表>.Table())、tx.Model("<表>") 开头的查询，以及赋过这类查询的局部变量调用 Delete()；
-//   - SQL 里 UPDATE <表> SET ... deleted_at = NOW()/参数。
+//   - SQL 里 UPDATE <表> SET ... deleted_at = NOW()/参数；
+//   - 连带删除从属记录：relations.SoftDeletePermissionRelationsTx、recycle.SoftDeleteOwnedRelationsTx 的父表参数（字面量）
+//     算作删除这张父表。删除前的引用检查要看到还没删除的从属记录，才能查出引用它们的数据，所以检查要在连带删除之前。
 //
-// 要求所在的函数（含其中的回调）在这一处之前调用引用检查，表名参数是同一张表的字面量。把查询当参数传进来的删除（例如
-// relations.SoftDeletePermissionRelationsTx 按 deletedOwnedRelations 级联删除从属记录）认不出来，所以还要求每个租户资源
-// 至少找到一处删除，或写进 tenantResourcesWithoutModuleDelete 并写明理由。
+// 要求所在的函数（含其中的回调）在这一处之前调用引用检查，表名参数是同一张表的字面量。模块自己连带删除别的资源表（没登记成
+// 从属关系的）也是一处软删除，要对被连带删除的记录做引用检查（例如删除节点前检查它的证书）。连带删除从属记录只能经
+// SoftDeletePermissionRelationsTx，它按回收站目录的从属关系登记删除，引用检查按同一份登记查从属记录有没有被引用。
+// 把查询当参数传进来的删除认不出来，所以还要求每个租户资源至少找到一处删除，或写进 tenantResourcesWithoutModuleDelete 并写明理由。
 
 // deleteReferenceCheckExemption 是不在删除前做引用检查的一处软删除的理由。unreferenced 为 true 时理由依赖「没有登记的表引用
 // 这张表」：一旦有引用登记（手写的或代码生成的模块的），检查失败，要改为做引用检查。
@@ -55,13 +58,6 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 		reason: "系统生成的导出文件（deleted_by 为 0）：不属于文件管理、不进回收站，导出任务到期、失败或成为孤儿时直接申请永久删除；" +
 			"引用它的只有导出任务自己（sys_export_task.attachment_id），清理时随后清掉",
 	},
-	"agent_node_certificate service/agentmanager.Service.NodeDelete": {
-		reason: "节点证书随节点一起撤销并删除，是凭证，回收站不能恢复也不能永久删除；删除节点前对节点做引用检查", unreferenced: true,
-	},
-	"job_dependency service/jobcenter.Service.JobSave": {
-		reason:       "保存任务时整体替换它的依赖：依赖从属于任务（deletedOwnedRelations），每次保存换成新记录，不是单独删除的业务记录",
-		unreferenced: true,
-	},
 	"gen_codes service/devtool.sGen.Delete": {
 		reason:       "平台专用的代码生成配置：代码生成器不允许引用平台专用资源（devtool 的 genReferenceParents），也没有手写的引用",
 		unreferenced: true,
@@ -71,7 +67,7 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 // tenantResourcesWithoutModuleDelete 是没有模块删除入口的租户资源：键是表名，值是理由。
 var tenantResourcesWithoutModuleDelete = map[string]string{
 	"agent_configuration": "从属于运行环境（deletedOwnedRelations）：只随运行环境一起删除、一起恢复（relations.SoftDeletePermissionRelationsTx），" +
-		"删除运行环境前已做引用检查",
+		"删除运行环境前的引用检查会查引用这些配置的数据",
 	"agent_enrollment_ticket": "接入票据不删除：过期、用过或撤销后按状态保留为历史",
 	"job_execution":           "执行记录只由保留期清理物理删除（jobcenter/maintenance.go），没有模块删除入口",
 	"job_execution_shard":     "执行分片随执行记录由保留期清理物理删除，没有模块删除入口",
@@ -256,7 +252,7 @@ func functionLabel(function *ast.FuncDecl) string {
 	return function.Name.Name
 }
 
-// fileImportNames 返回 dao、do、relations 三个包在文件里的导入名；文件就在 relations 包里时，relations 的函数不带包名调用。
+// fileImportNames 返回 dao、do、relations、recycle 几个包在文件里的导入名；文件就在 relations 包里时，relations 的函数不带包名调用。
 func fileImportNames(file *ast.File) map[string]string {
 	names := map[string]string{}
 	for _, spec := range file.Imports {
@@ -272,6 +268,8 @@ func fileImportNames(file *ast.File) map[string]string {
 			names["do"] = name
 		case "vogo/internal/library/relations":
 			names["relations"] = name
+		case "vogo/internal/service/system/recycle":
+			names["recycle"] = name
 		}
 	}
 	if file.Name.Name == "relations" {
@@ -339,6 +337,10 @@ func (f *deleteReferenceFunctionScan) visit(node ast.Node) bool {
 func (f *deleteReferenceFunctionScan) visitCall(call *ast.CallExpr) {
 	if check, ok := referenceCheckCall(f.names, call); ok {
 		f.checks = append(f.checks, check)
+		return
+	}
+	if table, ok := ownedCascadeCall(f.names, call); ok {
+		f.addSite(table, call.Pos())
 		return
 	}
 	selector, ok := call.Fun.(*ast.SelectorExpr)
@@ -474,24 +476,49 @@ func (s *deleteReferenceScanner) modelArgumentTable(names map[string]string, arg
 	return ""
 }
 
+// ownedCascadeCall 认出连带删除从属记录的调用：relations.SoftDeletePermissionRelationsTx 或
+// recycle.SoftDeleteOwnedRelationsTx(ctx, tx, tenantID, "<父表>", ...)，返回父表。
+func ownedCascadeCall(names map[string]string, call *ast.CallExpr) (string, bool) {
+	name := calledFunction(names, call, "relations")
+	if name != "SoftDeletePermissionRelationsTx" {
+		if name = calledFunction(names, call, "recycle"); name != "SoftDeleteOwnedRelationsTx" {
+			return "", false
+		}
+	}
+	if len(call.Args) < 4 {
+		return "", false
+	}
+	literal, ok := call.Args[3].(*ast.BasicLit)
+	if !ok || literal.Kind != token.STRING {
+		return "", false
+	}
+	table, err := strconv.Unquote(literal.Value)
+	return table, err == nil
+}
+
+// calledFunction 返回调用的函数名，调用的不是 pkg 包（导入名见 fileImportNames，包内调用不带包名）时返回空串。
+func calledFunction(names map[string]string, call *ast.CallExpr, pkg string) string {
+	pkgName, imported := names[pkg]
+	if !imported {
+		return ""
+	}
+	switch fn := call.Fun.(type) {
+	case *ast.Ident:
+		if pkgName == "" {
+			return fn.Name
+		}
+	case *ast.SelectorExpr:
+		if ident, ok := fn.X.(*ast.Ident); ok && pkgName != "" && ident.Name == pkgName {
+			return fn.Sel.Name
+		}
+	}
+	return ""
+}
+
 // referenceCheckCall 认出删除前的引用检查：RestrictDeletedDataChildrenTx(ctx, tx, "<表>", id) 或
 // ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)，表名要写成字面量。
 func referenceCheckCall(names map[string]string, call *ast.CallExpr) (deleteReferenceCheck, bool) {
-	relationsName, imported := names["relations"]
-	if !imported {
-		return deleteReferenceCheck{}, false
-	}
-	name := ""
-	switch fn := call.Fun.(type) {
-	case *ast.Ident:
-		if relationsName == "" {
-			name = fn.Name
-		}
-	case *ast.SelectorExpr:
-		if pkg, ok := fn.X.(*ast.Ident); ok && relationsName != "" && pkg.Name == relationsName {
-			name = fn.Sel.Name
-		}
-	}
+	name := calledFunction(names, call, "relations")
 	switch name {
 	case "RestrictDeletedDataChildrenTx":
 		if len(call.Args) != 4 {

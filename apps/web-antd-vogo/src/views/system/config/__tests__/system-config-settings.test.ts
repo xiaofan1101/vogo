@@ -386,7 +386,7 @@ describe('system config settings', () => {
           collector: 'http://127.0.0.1:4318',
           error: '',
           lastExportError: 'connection refused',
-          lastExportErrorAt: '2026-12-04 10:00:00',
+          lastExportErrorAt: '2026-12-04T02:00:00Z',
           running: true,
           samplePercent: 10,
         },

@@ -478,7 +478,7 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 					item.UserId, item.Username, "", item.Phone, item.Email, item.Nickname, item.RealName,
 					item.Birthday, strconv.Itoa(item.Gender),
 					strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
-					strconv.Itoa(item.Status), item.RegisterAt, item.RegisterIp, item.Remark, item.CreatedAt,
+					strconv.Itoa(item.Status), item.RegisterAt.String(), item.RegisterIp, item.Remark, item.CreatedAt.String(),
 				}); err != nil {
 					return err
 				}

@@ -9,6 +9,7 @@ import (
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
 	notificationinbox "vogo/internal/service/notification/inbox"
+	"vogo/utility/viewtime"
 )
 
 // 流程写进表里的系统文字（站内信标题和正文、阻塞原因）存 flow 领域的编码，读出时按查看人的语言渲染；
@@ -56,7 +57,7 @@ func eventOutput(ctx context.Context, v entity.FlowEvent) fm.Event {
 	if systemCommentActions[v.Action] {
 		comment = i18n.Stored(ctx, v.Comment, storedParams(v.TextParams))
 	}
-	return fm.Event{ID: v.Id, ActorName: actor, Action: v.Action, Comment: comment, CreatedAt: stamp(v.CreatedAt)}
+	return fm.Event{ID: v.Id, ActorName: actor, Action: v.Action, Comment: comment, CreatedAt: viewtime.Format(v.CreatedAt)}
 }
 
 func storedParams(params *gjson.Json) string {

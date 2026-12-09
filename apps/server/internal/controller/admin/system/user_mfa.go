@@ -14,10 +14,7 @@ func (c *cUser) MfaStatus(ctx context.Context, _ *v1.UserMfaStatusReq) (*v1.User
 	if err != nil {
 		return nil, err
 	}
-	return &v1.UserMfaStatusRes{
-		Enabled: status.Enabled, Available: status.Available, Required: status.Required,
-		EnabledAt: status.EnabledAt, RecoveryCodesRemaining: status.RecoveryCodesRemaining,
-	}, nil
+	return mapMfaStatus(status), nil
 }
 
 // MfaSetup 开始绑定二次验证。

@@ -29,6 +29,7 @@ import (
 	"vogo/internal/model/entity"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 const (
@@ -240,7 +241,7 @@ func (s *sStorageConfig) Migrations(ctx context.Context) ([]model.StorageMigrati
 		items = append(items, model.StorageMigrationItem{
 			Id: row.Id, SourceConfigId: row.SourceConfigId, TargetConfigId: row.TargetConfigId, Status: row.Status,
 			TotalCount: row.TotalCount, MigratedCount: row.MigratedCount, FailedCount: row.FailedCount,
-			LastError: i18n.Stored(ctx, row.LastError, systemattachment.StorageMigrationTextParams(row.TextParams)), CreatedAt: formatOptionalTime(row.CreatedAt), FinishedAt: formatOptionalTime(row.FinishedAt),
+			LastError: i18n.Stored(ctx, row.LastError, systemattachment.StorageMigrationTextParams(row.TextParams)), CreatedAt: viewtime.Format(row.CreatedAt), FinishedAt: viewtime.Format(row.FinishedAt),
 		})
 	}
 	return items, nil
@@ -261,13 +262,6 @@ func (s *sStorageConfig) StopMigration(ctx context.Context, id int64) error {
 		return inputerror.Invalid("storage.migration_not_running")
 	}
 	return nil
-}
-
-func formatOptionalTime(value *gtime.Time) string {
-	if value == nil {
-		return ""
-	}
-	return value.String()
 }
 
 const storageMigrationLockKey = "storage-migration-batch"

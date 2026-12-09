@@ -1,6 +1,9 @@
 package model
 
-import "github.com/gogf/gf/v2/encoding/gjson"
+import (
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
+)
 
 type GenTableListInput struct {
 	TableName string
@@ -67,7 +70,7 @@ type GenCodesItem struct {
 	ModuleName   string
 	BusinessName string
 	GenStatus    int
-	CreatedAt    string
+	CreatedAt    *gtime.Time
 }
 
 type GenCodesListOutput struct {
@@ -89,7 +92,7 @@ type GenDetailOutput struct {
 	SchemaName    string
 	MasterColumns *gjson.Json
 	GenStatus     int
-	CreatedAt     string
+	CreatedAt     *gtime.Time
 }
 
 type GenCodesEditInput struct {

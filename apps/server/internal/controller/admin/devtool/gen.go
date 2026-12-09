@@ -6,6 +6,7 @@ import (
 	v1 "vogo/api/admin/devtool"
 	"vogo/internal/model"
 	devtoolservice "vogo/internal/service/devtool"
+	"vogo/utility/viewtime"
 )
 
 var Gen = cGen{}
@@ -73,7 +74,7 @@ func (c *cGen) List(ctx context.Context, req *v1.GenCodesListReq) (res *v1.GenCo
 		items = append(items, v1.GenCodesItem{
 			Id: item.Id, GenType: item.GenType, GenTemplate: item.GenTemplate, VarName: item.VarName,
 			DbName: item.DbName, TableName: item.TableName, TableComment: item.TableComment,
-			ModuleName: item.ModuleName, BusinessName: item.BusinessName, GenStatus: item.GenStatus, CreatedAt: item.CreatedAt,
+			ModuleName: item.ModuleName, BusinessName: item.BusinessName, GenStatus: item.GenStatus, CreatedAt: viewtime.Format(item.CreatedAt),
 		})
 	}
 	return &v1.GenCodesListRes{Items: items, Total: output.Total}, nil
@@ -89,7 +90,7 @@ func (c *cGen) Detail(ctx context.Context, req *v1.GenDetailReq) (res *v1.GenDet
 		Id: output.Id, GenType: output.GenType, GenTemplate: output.GenTemplate, VarName: output.VarName,
 		Options: output.Options, DbName: output.DbName, TableName: output.TableName, TableComment: output.TableComment,
 		ModuleName: output.ModuleName, BusinessName: output.BusinessName, SchemaName: output.SchemaName,
-		MasterColumns: output.MasterColumns, GenStatus: output.GenStatus, CreatedAt: output.CreatedAt,
+		MasterColumns: output.MasterColumns, GenStatus: output.GenStatus, CreatedAt: viewtime.Format(output.CreatedAt),
 	}, nil
 }
 

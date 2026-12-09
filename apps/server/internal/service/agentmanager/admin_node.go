@@ -68,7 +68,7 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		}
 		items = append(items, agentmodel.NodeItem{
 			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
+				CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
 			AgentType: row.AgentType, MachineId: row.MachineId, AgentId: row.AgentId, Name: row.Name, Hostname: row.Hostname,

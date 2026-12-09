@@ -95,8 +95,8 @@ func TestGeneratedGoCodeCompiles(t *testing.T) {
 	}
 }
 
-// generationOverlay 把生成的 Go 文件和翻译表写进临时目录，返回 go build/test 的 -overlay 文件和生成的 Go 包；
-// 不写进工作区，也不能遮住工作区里已有的源码文件。翻译表是合并后的内容，可以遮住已有文件。
+// generationOverlay 把生成的 Go 文件和后端翻译表写进临时目录，返回 go build/test 的 -overlay 文件和生成的 Go 包；
+// 不写进工作区，也不能遮住工作区里已有的源码文件。翻译表是合并后的内容，可以遮住已有文件。前端文件与 Go 无关，不放进去。
 func generationOverlay(t *testing.T, artifacts []renderedGenerationArtifact) (string, []string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -104,7 +104,7 @@ func generationOverlay(t *testing.T, artifacts []renderedGenerationArtifact) (st
 	var packages []string
 	for index, artifact := range artifacts {
 		isGo := filepath.Ext(artifact.spec.OutputPath) == ".go"
-		if !isGo && artifact.spec.Language == "" {
+		if !isGo && (artifact.spec.Language == "" || artifact.spec.Web) {
 			continue
 		}
 		if _, err := os.Stat(artifact.spec.OutputPath); isGo && !os.IsNotExist(err) {

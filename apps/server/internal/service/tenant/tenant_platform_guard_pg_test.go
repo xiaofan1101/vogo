@@ -57,7 +57,7 @@ func TestPlatformTenantCannotBeBoundToAPackagePostgres(t *testing.T) {
 			return err
 		}
 		_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: consts.DefaultTenantId, Name: "平台", ContactName: "平台",
-			PackageId: pkg, ExpireAt: "2020-01-01 00:00:00", GraceDays: 0, Status: consts.TenantStatusDisabled})
+			PackageId: pkg, ExpireAt: "2020-01-01T00:00:00Z", GraceDays: 0, Status: consts.TenantStatusDisabled})
 		if err == nil {
 			return errors.New("binding the platform tenant to a package must be rejected")
 		}
@@ -101,7 +101,7 @@ func TestTenantEditDoesNotWriteExpiryOrStatusPostgres(t *testing.T) {
 			return err
 		}
 		if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenant, Name: "改名", ContactName: "联系人", PackageId: pkg,
-			ExpireAt: "2020-01-01 00:00:00", GraceDays: 7, Status: consts.TenantStatusDisabled}); err != nil {
+			ExpireAt: "2020-01-01T00:00:00Z", GraceDays: 7, Status: consts.TenantStatusDisabled}); err != nil {
 			return err
 		}
 		row, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("name,expire_at,status").Where(do.Tenant{Id: tenant}).One()

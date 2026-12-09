@@ -106,20 +106,7 @@ func (c *cUser) GetProfile(ctx context.Context, req *v1.UserProfileReq) (*v1.Use
 	if err != nil {
 		return nil, err
 	}
-	return &v1.UserProfileRes{
-		IdentitySourceId: profile.IdentitySourceId,
-		UserId:           profile.UserId,
-		Username:         profile.Username,
-		RealName:         profile.RealName,
-		Email:            profile.Email,
-		Phone:            profile.Phone,
-		Gender:           profile.Gender,
-		DeptName:         profile.DeptName,
-		PostNames:        profile.PostNames,
-		RoleNames:        profile.RoleNames,
-		LastLoginAt:      profile.LastLoginAt,
-		CreatedAt:        profile.CreatedAt,
-	}, nil
+	return mapUserProfile(profile), nil
 }
 
 // UploadAvatar 上传头像图片；个人中心和用户管理都先上传，再分别设置或保存。

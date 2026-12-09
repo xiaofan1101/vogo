@@ -11,6 +11,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/model"
 	notificationservice "vogo/internal/service/notification"
+	"vogo/utility/viewtime"
 )
 
 var Notice = cNotice{}
@@ -64,7 +65,7 @@ func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v
 			Content:    item.Content,
 			Type:       item.Type,
 			IsRead:     item.IsRead,
-			CreatedAt:  item.CreatedAt,
+			CreatedAt:  viewtime.Format(item.CreatedAt),
 		})
 	}
 	return &v1.NoticeInboxListRes{Items: items, Total: output.Total, UnreadCount: output.UnreadCount}, nil
@@ -140,7 +141,7 @@ func (c *cNotice) InboxDetail(ctx context.Context, req *v1.NoticeInboxDetailReq)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.NoticeInboxDetailRes{Item: v1.NoticeInboxItem{Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, Content: item.Content, Type: item.Type, IsRead: item.IsRead, CreatedAt: item.CreatedAt, SourceKind: item.SourceKind}}, nil
+	return &v1.NoticeInboxDetailRes{Item: v1.NoticeInboxItem{Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, Content: item.Content, Type: item.Type, IsRead: item.IsRead, CreatedAt: viewtime.Format(item.CreatedAt), SourceKind: item.SourceKind}}, nil
 }
 func (c *cNotice) MarkReadBatch(ctx context.Context, req *v1.NoticeInboxReadBatchReq) (*v1.NoticeInboxReadBatchRes, error) {
 	return &v1.NoticeInboxReadBatchRes{}, notificationservice.Notice().MarkInboxReadBatch(ctx, req.Ids)

@@ -43,7 +43,7 @@ func TestConfigChangesRecordOldAndNewValuesPostgres(t *testing.T) {
 	want := [][2]string{{"4", "<nil>"}, {"3", "4"}, {"<nil>", "3"}}
 	for index, item := range output.Items {
 		got := [2]string{optionalValue(item.OldValue), optionalValue(item.NewValue)}
-		if got != want[index] || item.Name == "" || item.CreatedBy == 0 || item.CreatedAt == "" {
+		if got != want[index] || item.Name == "" || item.CreatedBy == 0 || item.CreatedAt == nil {
 			t.Fatalf("change %d must record old/new values and who changed it, got %+v (%v)", index, item, got)
 		}
 	}

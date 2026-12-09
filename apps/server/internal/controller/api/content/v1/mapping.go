@@ -3,6 +3,7 @@ package v1
 import (
 	v1 "vogo/api/api/content/v1"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func mapTenantPublicConfigInput(tenantId, host string) *model.TenantPublicConfigInput {
@@ -59,7 +60,7 @@ func mapCmsArticleSummaryItems(items []model.CmsArticleItem) []v1.CmsArticleSumm
 func mapCmsArticleSummaryItem(item model.CmsArticleItem) v1.CmsArticleSummaryItem {
 	return v1.CmsArticleSummaryItem{
 		Id: item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Cover: item.Cover,
-		SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription, PublishedAt: item.PublishedAt,
+		SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription, PublishedAt: viewtime.Format(item.PublishedAt),
 	}
 }
 

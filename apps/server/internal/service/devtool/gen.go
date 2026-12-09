@@ -402,8 +402,10 @@ type generationArtifact struct {
 	Template    string
 	DisplayPath string
 	OutputPath  string
-	// Language 不为空时是模块在这种语言下的翻译表：不按模板渲染，把生成代码用到的字段提示合并进已有文件，不整个覆盖。
+	// Language 不为空时是模块在这种语言下的翻译表：不按模板渲染，合并进已有文件，不整个覆盖。Web 为 false 时是后端翻译表
+	// （生成的接口用到的字段提示），为 true 时是前端语言包（生成的页面用到的表名和字段名）。
 	Language i18n.Lang
+	Web      bool
 }
 
 type renderedGenerationArtifact struct {
@@ -540,14 +542,25 @@ func generationArtifacts(data generator.TplData) []generationArtifact {
 		{Name: "index.vue", Template: filepath.Join(tplBase, "frontend", "index.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "index.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "index.vue")},
 		{Name: "edit.vue", Template: filepath.Join(tplBase, "frontend", "edit.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "edit.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "edit.vue")},
 	}
-	// 生成的接口校验提示写编码，文案登记在模块的翻译表（领域名即模块名）。
+	// 生成的接口校验提示写编码，文案登记在模块的翻译表（领域名即模块名）；生成的页面用 $t，表名和字段名登记在模块的
+	// 前端语言包（命名空间即模块名）。
 	for _, lang := range i18n.Languages {
 		file := filepath.Join(string(lang), data.ModulePath+".json")
 		artifacts = append(artifacts, generationArtifact{
-			Name:        filepath.ToSlash(file),
+			Name:        "server/" + filepath.ToSlash(file),
 			DisplayPath: filepath.Join("apps", "server", "internal", "library", "i18n", "locales", file),
 			OutputPath:  filepath.Join(generatorLocaleRoot(serverRoot), file),
 			Language:    lang,
+		})
+	}
+	for _, lang := range i18n.Languages {
+		file := filepath.Join(string(lang), data.ModulePath+".json")
+		artifacts = append(artifacts, generationArtifact{
+			Name:        "web/" + filepath.ToSlash(file),
+			DisplayPath: filepath.Join(frontendDisplay, "locales", "langs", file),
+			OutputPath:  filepath.Join(generatorWebLocaleRoot(serverRoot), file),
+			Language:    lang,
+			Web:         true,
 		})
 	}
 	return artifacts
@@ -568,11 +581,10 @@ func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArti
 	if err := validateArtifactPaths(specs); err != nil {
 		return nil, err
 	}
-	texts := generator.FieldTexts(data)
 	result := make([]renderedGenerationArtifact, 0, len(specs))
 	for _, spec := range specs {
 		if spec.Language != "" {
-			merged, err := mergeGeneratedTexts(spec.OutputPath, generator.TextKeyPrefix(data.ModulePath, data.ShortTable), texts[spec.Language])
+			merged, err := mergeGeneratedCatalog(spec, data)
 			if err != nil {
 				return nil, err
 			}
@@ -595,6 +607,14 @@ func renderGenerationArtifacts(data generator.TplData) ([]renderedGenerationArti
 		result = append(result, renderedGenerationArtifact{spec: spec, content: bytes})
 	}
 	return result, nil
+}
+
+// mergeGeneratedCatalog 返回合并了这张表文字的翻译表或前端语言包；文件不存在且没有要登记的文字时返回 nil。
+func mergeGeneratedCatalog(spec generationArtifact, data generator.TplData) ([]byte, error) {
+	if spec.Web {
+		return mergeGeneratedWebTexts(spec.OutputPath, generator.WebTextPrefix(data.ShortTable), generator.WebTexts(data)[spec.Language])
+	}
+	return mergeGeneratedTexts(spec.OutputPath, generator.TextKeyPrefix(data.ModulePath, data.ShortTable), generator.FieldTexts(data)[spec.Language])
 }
 
 func (s *sGen) Preview(ctx context.Context, id int64) (*model.GenPreviewOutput, error) {
@@ -633,7 +653,7 @@ func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, 
 	forcedCover := generationOptionEnabled(data.Options, "forcedCover")
 	for _, artifact := range artifacts {
 		if artifact.spec.Language != "" {
-			// 翻译表是合并写入，已有文件里其他模块、手写的编码都保留。
+			// 翻译表和前端语言包是合并写入，已有文件里其他表、手写的编码都保留。
 			continue
 		}
 		if _, err := os.Stat(artifact.spec.OutputPath); err == nil {

@@ -1,5 +1,7 @@
 package model
 
+import "github.com/gogf/gf/v2/os/gtime"
+
 type NoticeDeliverySettings struct {
 	Channels      []string          `json:"channels"`
 	SMSTemplateId int64             `json:"smsTemplateId,string"`
@@ -74,8 +76,8 @@ type NotificationDeliveryItem struct {
 	Status         string
 	Attempts       int
 	Error          string
-	CreatedAt      string
-	SentAt         string
+	CreatedAt      *gtime.Time
+	SentAt         *gtime.Time
 }
 
 type NotificationTemplateItem struct {

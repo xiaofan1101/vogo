@@ -1,0 +1,67 @@
+package generator
+
+import (
+	"strings"
+
+	"vogo/internal/library/i18n"
+)
+
+// 生成的前端页面（index.vue、edit.vue）按前端规则用 $t 显示界面文字：查询、重置、新增、修改、删除、操作和「请输入…」
+// 「操作成功」等提示复用前端已有的通用文案（common.*、ui.*）；表名和字段名每张表一组，登记在前端语言包
+// apps/web-antd-vogo/src/locales/langs/<语言>/<模块>.json 的 generated.<表> 下，执行生成时合并写入。前端按文件名
+// 加命名空间，页面里的编码是 <模块>.generated.<表>.title 和 <模块>.generated.<表>.fields.<字段>。
+
+// WebTextPrefix 是一张表的页面文字在模块语言包里的位置；重新生成时整组替换，不动语言包里的其他键。
+func WebTextPrefix(shortTable string) string {
+	return "generated." + shortTable
+}
+
+func webTitlePath(data TplData) string {
+	return WebTextPrefix(data.ShortTable) + ".title"
+}
+
+func webFieldPath(data TplData, col GenColumn) string {
+	return WebTextPrefix(data.ShortTable) + ".fields." + col.TsName
+}
+
+// webTitleKey 和 webFieldKey 是页面里 $t 用的编码：语言包的命名空间（模块名）加位置。
+func webTitleKey(data TplData) string {
+	return data.ModulePath + "." + webTitlePath(data)
+}
+
+func webFieldKey(data TplData, col GenColumn) string {
+	return data.ModulePath + "." + webFieldPath(data, col)
+}
+
+// WebTexts 返回页面文字：语言 → 语言包里的位置（generated.<表>.…）→ 文字，与模板里 webTitleKey、webFieldKey 写出的编码
+// 一一对应：表名，以及查询、列表、编辑三处用到的字段名。
+func WebTexts(data TplData) map[i18n.Lang]map[string]string {
+	texts := map[i18n.Lang]map[string]string{
+		i18n.ZhCN: {webTitlePath(data): webMessage(chineseText(data.Comment, data.ShortTable))},
+		i18n.EnUS: {webTitlePath(data): webMessage(englishText(data.Comment, data.ShortTable))},
+	}
+	for _, columns := range [][]GenColumn{data.QueryColumns, data.ListColumns, data.EditColumns} {
+		for _, col := range columns {
+			path := webFieldPath(data, col)
+			texts[i18n.ZhCN][path] = webMessage(chineseLabel(col))
+			texts[i18n.EnUS][path] = webMessage(englishLabel(col))
+		}
+	}
+	return texts
+}
+
+// webMessageSyntax 是 vue-i18n 消息语法的特殊字符：{ } 插值、@ 链接、$、| 分隔复数。
+const webMessageSyntax = "{}@$|"
+
+// webMessage 把用户填写的说明里的 vue-i18n 特殊字符写成字面插值（{'@'}），原样显示；否则构建时预编译语言包报错。
+func webMessage(text string) string {
+	var out strings.Builder
+	for _, char := range text {
+		if strings.ContainsRune(webMessageSyntax, char) {
+			out.WriteString("{'" + string(char) + "'}")
+			continue
+		}
+		out.WriteRune(char)
+	}
+	return out.String()
+}

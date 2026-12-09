@@ -8,6 +8,7 @@ import {
   set{{.EntityName}}StatusApi,{{end}}
 } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 import type { {{$.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
+import { $t } from '#/locales';
 import EditModal from './edit.vue';
 
 defineOptions({ name: '{{.EntityName}}' });
@@ -53,10 +54,10 @@ function handleEdit(id: string) {
 
 function handleDelete(ids: string[]) {
   Modal.confirm({
-    title: '确认删除？',
+    title: $t('ui.actionMessage.deleteConfirm', [$t('{{webTitleKey .}}')]),
     async onOk() {
       await delete{{.EntityName}}Api(ids);
-      message.success('删除成功');
+      message.success($t('ui.actionMessage.deleteSuccess', [$t('{{webTitleKey .}}')]));
       loadData();
     },
   });
@@ -64,7 +65,7 @@ function handleDelete(ids: string[]) {
 {{if .HasStatus}}
 async function handleStatusChange(id: string, status: {{.Status.TsType}}) {
   await set{{.EntityName}}StatusApi(id, status);
-  message.success('状态变更成功');
+  message.success($t('ui.actionMessage.operationSuccess'));
   loadData();
 }
 {{end}}
@@ -86,52 +87,52 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">{{range .QueryColumns}}{{if eq .FormMode "Input"}}
-        <a-form-item label="{{.Dc}}">
-          <a-input v-model:value="queryParams.{{.TsName}}" allow-clear placeholder="请输入{{.Dc}}" />
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
+          <a-input v-model:value="queryParams.{{.TsName}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />
         </a-form-item>{{else if eq .FormMode "InputNumber"}}
-        <a-form-item label="{{.Dc}}">
-          <a-input-number v-model:value="queryParams.{{.TsName}}" placeholder="请输入{{.Dc}}" />
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
+          <a-input-number v-model:value="queryParams.{{.TsName}}" :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />
         </a-form-item>{{else if isSelectFormMode .FormMode}}
-        <a-form-item label="{{.Dc}}">
-          <a-select v-model:value="queryParams.{{.TsName}}" allow-clear placeholder="请选择{{.Dc}}" style="width: 150px">
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
+          <a-select v-model:value="queryParams.{{.TsName}}" allow-clear :placeholder="$t('ui.formRules.selectRequired', [$t('{{webFieldKey $ .}}')])" style="width: 150px">
           </a-select>
         </a-form-item>{{else if eq .FormMode "TimeRange"}}
-        <a-form-item label="{{.Dc}}">
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
           <a-range-picker v-model:value="queryParams.{{.TsName}}" show-time />
         </a-form-item>{{else if eq .FormMode "DateRange"}}
-        <a-form-item label="{{.Dc}}">
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
           <a-range-picker v-model:value="queryParams.{{.TsName}}" />
         </a-form-item>{{else if eq .FormMode "Date"}}
-        <a-form-item label="{{.Dc}}">
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
           <a-date-picker v-model:value="queryParams.{{.TsName}}" />
         </a-form-item>{{else if eq .FormMode "Time"}}
-        <a-form-item label="{{.Dc}}">
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
           <a-date-picker v-model:value="queryParams.{{.TsName}}" show-time />
         </a-form-item>{{else}}
-        <a-form-item label="{{.Dc}}">
-          <a-input v-model:value="queryParams.{{.TsName}}" allow-clear placeholder="请输入{{.Dc}}" />
+        <a-form-item :label="$t('{{webFieldKey $ .}}')">
+          <a-input v-model:value="queryParams.{{.TsName}}" allow-clear :placeholder="$t('ui.formRules.required', [$t('{{webFieldKey $ .}}')])" />
         </a-form-item>{{end}}{{end}}
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">查询</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{vueText "common.query"}}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{vueText "common.reset"}}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
     <a-card>
       <div class="mb-4">
-        <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:add'" type="primary" @click="handleAdd">新增</a-button>
+        <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:add'" type="primary" @click="handleAdd">{{vueText "common.create"}}</a-button>
       </div>
       <a-table :data-source="dataSource" :loading="loading" :pagination="{ current: queryParams.page, pageSize: queryParams.pageSize, total, onChange: handlePageChange }" row-key="id">{{range .ListColumns}}{{if and $.HasStatus (eq .Name "status")}}
-        <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}}>
+        <a-table-column :title="$t('{{webFieldKey $ .}}')" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}}>
           <template #default="{ record }">
             <a-switch v-access:code="'{{$.ModulePath}}:{{$.ShortTable}}:status'" :checked="record.status === {{$.Status.On}}" @change="handleStatusChange(record.id, record.status === {{$.Status.On}} ? {{$.Status.Off}} : {{$.Status.On}})" />
           </template>
         </a-table-column>{{else}}
-        <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}} />{{end}}{{end}}
-        <a-table-column title="操作" width="150">
+        <a-table-column :title="$t('{{webFieldKey $ .}}')" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}} />{{end}}{{end}}
+        <a-table-column :title="$t('common.actions')" width="150">
           <template #default="{ record }">
-            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'" type="link" size="small" @click="handleEdit(record.id)">编辑</a-button>
-            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:delete'" type="link" size="small" danger @click="handleDelete([record.id])">删除</a-button>
+            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'" type="link" size="small" @click="handleEdit(record.id)">{{vueText "common.edit"}}</a-button>
+            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:delete'" type="link" size="small" danger @click="handleDelete([record.id])">{{vueText "common.delete"}}</a-button>
           </template>
         </a-table-column>
       </a-table>

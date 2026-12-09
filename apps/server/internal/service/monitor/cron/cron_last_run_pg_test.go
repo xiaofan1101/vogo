@@ -25,8 +25,8 @@ func TestCronListShowsTheLatestRunPostgres(t *testing.T) {
 		t.Fatalf("fixture tenant must have one task, got %+v", output.Items)
 	}
 	item := output.Items[0]
-	if item.LastRunStatus == nil || *item.LastRunStatus != cronSucceeded || item.LastRunAt == "" {
-		t.Fatalf("the latest run must be shown, got status=%v at=%q", item.LastRunStatus, item.LastRunAt)
+	if item.LastRunStatus == nil || *item.LastRunStatus != cronSucceeded || item.LastRunAt == nil {
+		t.Fatalf("the latest run must be shown, got status=%v at=%v", item.LastRunStatus, item.LastRunAt)
 	}
 }
 

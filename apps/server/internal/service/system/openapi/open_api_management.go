@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 type sOpenAPIManagement struct{}
@@ -70,12 +71,6 @@ func apiScope(app, env, job int64, scopes *gjson.Json) model.OpenAPIScope {
 }
 func sameAPIScope(a, b model.OpenAPIScope) bool {
 	return a.ConfigAppId == b.ConfigAppId && a.ConfigEnvironmentId == b.ConfigEnvironmentId && a.JobId == b.JobId && slices.Equal(a.NamespaceScopes, b.NamespaceScopes)
-}
-func apiTime(value *gtime.Time) string {
-	if value == nil {
-		return ""
-	}
-	return value.Format("c")
 }
 
 const apiRegistrationFields = "id,tenant_id,code,name,name_en,status,auth_mode,public_key,config_app_id,config_environment_id,namespace_scopes,job_id,remark"
@@ -255,7 +250,7 @@ func (s *sOpenAPIManagement) Tokens(ctx context.Context, page, size int, keyword
 			}
 		}
 		for _, r := range rows {
-			out = append(out, model.OpenAPITokenItem{Id: r.Id, Name: r.Name, TokenKey: r.TokenKey, RoleId: r.RoleId, RoleName: names[r.RoleId], Status: r.Status, ExpiresAt: apiTime(r.ExpiresAt), LastUsedAt: apiTime(r.LastUsedAt), CreatedAt: apiTime(r.CreatedAt), Remark: r.Remark, OpenAPIScope: apiScope(r.ConfigAppId, r.ConfigEnvironmentId, r.JobId, r.NamespaceScopes)})
+			out = append(out, model.OpenAPITokenItem{Id: r.Id, Name: r.Name, TokenKey: r.TokenKey, RoleId: r.RoleId, RoleName: names[r.RoleId], Status: r.Status, ExpiresAt: viewtime.Format(r.ExpiresAt), LastUsedAt: viewtime.Format(r.LastUsedAt), CreatedAt: viewtime.Format(r.CreatedAt), Remark: r.Remark, OpenAPIScope: apiScope(r.ConfigAppId, r.ConfigEnvironmentId, r.JobId, r.NamespaceScopes)})
 		}
 		return nil
 	})

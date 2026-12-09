@@ -14,6 +14,7 @@ import (
 	fm "vogo/internal/model/flowcenter"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 func related(q *gdb.Model, ctx context.Context) *gdb.Model {
@@ -242,7 +243,7 @@ func (s *Service) Delegation(ctx context.Context) (out fm.Delegation, err error)
 		if e := optional(dao.FlowDelegation.Ctx(ctx).TX(tx).Where(do.FlowDelegation{TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx)}).Fields("delegate_id,starts_at,ends_at,enabled,revision").Scan(&d)); e != nil {
 			return e
 		}
-		out = fm.Delegation{DelegateID: d.DelegateId, StartsAt: stamp(d.StartsAt), EndsAt: stamp(d.EndsAt), Enabled: d.Enabled, Revision: d.Revision}
+		out = fm.Delegation{DelegateID: d.DelegateId, StartsAt: viewtime.Format(d.StartsAt), EndsAt: viewtime.Format(d.EndsAt), Enabled: d.Enabled, Revision: d.Revision}
 		return nil
 	})
 	return
@@ -283,5 +284,5 @@ func (s *Service) SaveDelegation(ctx context.Context, in fm.Delegation) error {
 }
 
 func taskOutput(t entity.FlowTask) fm.Task {
-	return fm.Task{ID: t.Id, StepIndex: t.StepIndex, StepName: t.StepName, Round: t.Round, AssigneeID: t.AssigneeId, AssigneeName: t.AssigneeName, OriginalUserID: t.OriginalUserId, Kind: t.Kind, Status: t.Status, DueAt: stamp(t.DueAt), CompletedAt: stamp(t.CompletedAt)}
+	return fm.Task{ID: t.Id, StepIndex: t.StepIndex, StepName: t.StepName, Round: t.Round, AssigneeID: t.AssigneeId, AssigneeName: t.AssigneeName, OriginalUserID: t.OriginalUserId, Kind: t.Kind, Status: t.Status, DueAt: viewtime.Format(t.DueAt), CompletedAt: viewtime.Format(t.CompletedAt)}
 }

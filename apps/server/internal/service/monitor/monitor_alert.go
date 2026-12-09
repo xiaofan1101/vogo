@@ -435,7 +435,7 @@ func monitorAlertRuleItem(ctx context.Context, row entity.MonitorAlertRule) (mod
 	}
 	return model.MonitorAlertRuleItem{AuditInfo: model.AuditInfo{
 		CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-		CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt),
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}, Id: row.Id, Name: row.Name, Metric: row.Metric, Comparator: row.Comparator,
 		Threshold: row.Threshold, WindowMinutes: row.WindowMinutes, ConsecutiveHits: row.ConsecutiveHits,
 		CooldownSeconds: row.CooldownSeconds, Channels: jsonStrings(row.Channels), Receivers: masked,

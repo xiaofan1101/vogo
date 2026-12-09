@@ -8,7 +8,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -92,7 +91,7 @@ func (s *Service) TaskAgentConfigurationList(ctx context.Context, input jobmodel
 		}
 		items = append(items, jobmodel.TaskAgentConfigurationItem{
 			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-				CreatedAt: taskConfigurationTime(row.CreatedAt), UpdatedAt: taskConfigurationTime(row.UpdatedAt)},
+				CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 			Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
 			RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy,
@@ -514,11 +513,4 @@ func validTaskBlockStrategy(value string) bool {
 	default:
 		return false
 	}
-}
-
-func taskConfigurationTime(value *gtime.Time) string {
-	if value == nil {
-		return ""
-	}
-	return value.Time.UTC().Format("2006-01-02T15:04:05Z07:00")
 }

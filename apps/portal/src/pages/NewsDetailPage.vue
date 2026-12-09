@@ -9,6 +9,7 @@ import { getArticleDetailApi, isNotFoundError } from '../api';
 import NotFoundView from '../components/NotFoundView.vue';
 import { copy } from '../copy';
 import { notFoundPage, usePageMeta } from '../site/page-meta';
+import { formatLocalDate } from '../time-text';
 
 defineOptions({ name: 'PortalNewsDetailPage' });
 
@@ -54,7 +55,7 @@ watch(
   <section v-else class="page">
     <RouterLink class="secondary-btn" to="/news">← {{ copy.backToList }}</RouterLink>
     <article v-if="article" class="news-detail markdown-body">
-      <small>{{ article.publishedAt?.slice(0, 10) }}</small>
+      <small>{{ formatLocalDate(article.publishedAt) }}</small>
       <h1>{{ article.title }}</h1>
       <p v-if="article.summary" class="document-summary">{{ article.summary }}</p>
       <div v-html="html"></div>

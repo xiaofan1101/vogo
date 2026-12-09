@@ -503,7 +503,7 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 					strconv.Itoa(item.Gender), names.deptPath[item.DeptId], names.codes(names.postCode, parseInt64CSV(item.PostIds)),
 					names.codes(names.roleCode, parseInt64CSV(strings.Join(item.RoleIds, ","))), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
 					strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
-					item.Remark, item.CreatedAt,
+					item.Remark, formatOptionalGTime(item.CreatedAt),
 				}); err != nil {
 					return err
 				}

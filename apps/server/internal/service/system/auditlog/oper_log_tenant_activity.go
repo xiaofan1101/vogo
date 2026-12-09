@@ -6,6 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -13,6 +14,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
+	"vogo/utility/viewtime"
 )
 
 // tenantActivityTypes 是租户详情「最近操作」列出的操作对象类型：租户本身和它的备份（备份的操作对象记的是租户编号）。
@@ -25,7 +27,7 @@ type tenantActivityRow struct {
 	TargetType   string
 	ChangeDetail string
 	Username     string
-	CreatedAt    string
+	CreatedAt    *gtime.Time
 }
 
 // TenantActivities 列出平台对一个租户做过的最近操作：操作日志里操作对象含这个租户的记录（只有成功的请求才记操作对象），
@@ -53,7 +55,7 @@ func (s *sOperLog) TenantActivities(ctx context.Context, targetTenantId string) 
 	for _, row := range rows {
 		items = append(items, model.TenantActivityItem{
 			Id: row.Id, TargetType: row.TargetType, Action: tenantActivityAction(row.ChangeDetail, targetTenantId),
-			Username: row.Username, CreatedAt: row.CreatedAt,
+			Username: row.Username, CreatedAt: viewtime.Format(row.CreatedAt),
 		})
 	}
 	return items, nil

@@ -2,9 +2,13 @@ import type { Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
+import { setCurrentTimezone } from '@vben/utils';
+
 import Antd from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { setupDatePickerTimezone } from '#/adapter/date-picker-timezone';
 
 import OperLogPage from '../index.vue';
 
@@ -16,6 +20,11 @@ const api = vi.hoisted(() => ({
   modules: vi.fn(),
   push: vi.fn(),
 }));
+// 应用里 ant-design-vue 用的是 es 版；vitest 加载的是 CommonJS 版（lib），选择器读的是 lib 里那份 dayjs 配置。
+vi.mock(
+  'ant-design-vue/es/vc-picker/generate/dayjs',
+  () => import('ant-design-vue/lib/vc-picker/generate/dayjs'),
+);
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
@@ -51,6 +60,8 @@ async function mountPage() {
   document.body.append(host);
   const app = createApp({ render: () => h(OperLogPage) });
   app.use(Antd);
+  // 与 bootstrap 一致：选择器按界面时区。
+  setupDatePickerTimezone();
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {
@@ -255,21 +266,77 @@ describe('operation log details', () => {
   });
 });
 
-async function openTimeRange() {
+function timeRangeInputs() {
   const field = [...document.querySelectorAll<HTMLElement>('.ant-form-item')].find(
     (item) =>
       item.querySelector('.ant-form-item-label')?.textContent?.trim() ===
       'system.texts.operationTime',
   )!;
-  field
-    .querySelector<HTMLInputElement>('.ant-picker-input input')!
-    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  return [...field.querySelectorAll<HTMLInputElement>('.ant-picker-input input')];
+}
+
+async function openTimeRange() {
+  timeRangeInputs()[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await flush();
 }
 
 describe('operation log time range', () => {
   afterEach(() => {
     vi.useRealTimers();
+    setCurrentTimezone();
+  });
+
+  it('takes today from the interface time zone and sends its instants', async () => {
+    // 界面时区可在偏好设置里改，和浏览器时区不同；选一个几乎不会是本机时区的。
+    setCurrentTimezone('Pacific/Kiritimati');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 此刻在 Kiritimati（UTC+14）已是 9 月 8 日 00:15:30，在 UTC 和东八区仍是 9 月 7 日。
+    vi.setSystemTime(new Date('2026-09-07T10:15:30Z'));
+    await mountPage();
+
+    await openTimeRange();
+    await clickButton('core.datePicker.today');
+
+    expect(timeRangeInputs().map((input) => input.value)).toEqual([
+      '2026-09-08 00:00:00',
+      '2026-09-08 23:59:59',
+    ]);
+    await clickButton('common.search');
+    expect(api.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        beginTime: '2026-09-07T10:00:00.000Z',
+        endTime: '2026-09-08T09:59:59.999999Z',
+      }),
+    );
+  });
+
+  it('reads hand-picked days in the interface time zone', async () => {
+    setCurrentTimezone('Pacific/Kiritimati');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-07T10:15:30Z'));
+    await mountPage();
+
+    await openTimeRange();
+    for (const date of ['2026-09-01', '2026-09-03']) {
+      document
+        .querySelector<HTMLElement>(`.ant-picker-cell[title="${date}"] .ant-picker-cell-inner`)!
+        .click();
+      await flush();
+      document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
+      await flush();
+    }
+
+    expect(timeRangeInputs().map((input) => input.value)).toEqual([
+      '2026-09-01 00:00:00',
+      '2026-09-03 23:59:59',
+    ]);
+    await clickButton('common.search');
+    expect(api.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        beginTime: '2026-08-31T10:00:00.000Z',
+        endTime: '2026-09-03T09:59:59.999999Z',
+      }),
+    );
   });
 
   it('searches the whole of today from the today shortcut', async () => {

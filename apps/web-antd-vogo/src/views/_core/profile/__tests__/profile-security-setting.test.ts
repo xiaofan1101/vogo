@@ -97,7 +97,7 @@ describe('profile two-factor verification', () => {
       .mockResolvedValueOnce({
         available: true,
         enabled: true,
-        enabledAt: '2026-12-03 10:00:00',
+        enabledAt: '2026-12-03T02:00:00Z',
         recoveryCodesRemaining: 10,
         required: true,
       });

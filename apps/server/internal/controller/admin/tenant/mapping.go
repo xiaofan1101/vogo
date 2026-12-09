@@ -4,6 +4,7 @@ import (
 	v1 "vogo/api/admin/tenant"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func tenantListInput(req *v1.TenantListReq) *model.TenantListInput {
@@ -21,7 +22,7 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 			Id:        item.Id, Name: item.Name,
 			PackageId: item.PackageId, PackageName: item.PackageName,
 			ContactName: item.ContactName, ContactPhone: item.ContactPhone,
-			Domain: item.Domain, ExpireAt: item.ExpireAt,
+			Domain: item.Domain, ExpireAt: viewtime.Format(item.ExpireAt),
 			Status: item.Status, Sort: item.Sort,
 		}
 	}
@@ -42,9 +43,9 @@ func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes 
 		PackageId: output.PackageId, PackageName: output.PackageName,
 		ContactName: output.ContactName, ContactPhone: output.ContactPhone,
 		ContactEmail: output.ContactEmail, Domain: output.Domain,
-		ExpireAt: output.ExpireAt, GraceDays: output.GraceDays,
+		ExpireAt: viewtime.Format(output.ExpireAt), GraceDays: output.GraceDays,
 		Status: output.Status, Sort: output.Sort, Remark: output.Remark,
-		CreatedAt: output.CreatedAt, Quotas: quotas,
+		CreatedAt: viewtime.Format(output.CreatedAt), Quotas: quotas,
 	}
 }
 
@@ -145,7 +146,7 @@ func tenantPackageDetailResponse(output *model.TenantPackageDetailOutput) *v1.Te
 		Id: output.Id, Name: output.Name, Code: output.Code, Version: output.Version,
 		MaxUsers: output.MaxUsers, MaxStorage: output.MaxStorage,
 		MonthlyPriceCents: output.MonthlyPriceCents, AllowCustomBrand: output.AllowCustomBrand, MenuIds: output.MenuIds,
-		Status: output.Status, Sort: output.Sort, Remark: output.Remark, CreatedAt: output.CreatedAt,
+		Status: output.Status, Sort: output.Sort, Remark: output.Remark, CreatedAt: viewtime.Format(output.CreatedAt),
 	}
 }
 

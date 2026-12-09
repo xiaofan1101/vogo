@@ -1,4 +1,8 @@
+import { formatDateTime } from '@vben/utils';
+
 import dayjs from 'dayjs';
+
+import { parseInterfaceTime } from '#/utils/interface-time';
 
 export type ListFilterValue = boolean | number | string | undefined;
 export type ListFilterValues = Record<string, ListFilterValue>;
@@ -65,16 +69,21 @@ export function resetListFilters(values: ListFilterValues) {
   for (const key of Object.keys(values)) delete values[key];
 }
 
-/** Include the selected end second while preserving the API's exclusive upper bound. */
+/**
+ * Include the selected end second while preserving the API's exclusive upper bound.
+ * Picked times without an offset are wall-clock times in the interface timezone.
+ */
 export function setFilterDateRange(
   values: ListFilterValues,
   fromKey: string,
   toKey: string,
   dates: [string, string] | null | undefined,
 ) {
-  values[fromKey] = dates?.[0] ? dayjs(dates[0]).startOf('second').toISOString() : undefined;
+  values[fromKey] = dates?.[0]
+    ? parseInterfaceTime(dates[0]).startOf('second').toISOString()
+    : undefined;
   values[toKey] = dates?.[1]
-    ? dayjs(dates[1]).startOf('second').add(1, 'second').toISOString()
+    ? parseInterfaceTime(dates[1]).startOf('second').add(1, 'second').toISOString()
     : undefined;
 }
 
@@ -87,10 +96,7 @@ export function getFilterDateRange(
   const from = values[fromKey];
   const to = values[toKey];
   return typeof from === 'string' && typeof to === 'string'
-    ? [
-        dayjs(from).format('YYYY-MM-DD HH:mm:ss'),
-        dayjs(to).subtract(1, 'second').format('YYYY-MM-DD HH:mm:ss'),
-      ]
+    ? [formatDateTime(from), formatDateTime(dayjs(to).subtract(1, 'second'))]
     : undefined;
 }
 
@@ -100,8 +106,8 @@ export function getInclusiveFilterRange(
 ): [string, string] | undefined {
   return range
     ? [
-        dayjs(range[0]).startOf('second').toISOString(),
-        dayjs(range[1]).startOf('second').toISOString().replace('.000Z', '.999999Z'),
+        parseInterfaceTime(range[0]).startOf('second').toISOString(),
+        parseInterfaceTime(range[1]).startOf('second').toISOString().replace('.000Z', '.999999Z'),
       ]
     : undefined;
 }

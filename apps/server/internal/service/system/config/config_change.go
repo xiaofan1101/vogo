@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -85,12 +86,12 @@ func (s *sConfig) Changes(ctx context.Context, in model.ConfigChangeListInput) (
 		}
 		output.Total = total
 		var rows []struct {
-			Id        int64   `json:"id"`
-			ConfigKey string  `json:"config_key"`
-			OldValue  *string `json:"old_value"`
-			NewValue  *string `json:"new_value"`
-			CreatedBy int64   `json:"created_by"`
-			CreatedAt string  `json:"created_at"`
+			Id        int64       `json:"id"`
+			ConfigKey string      `json:"config_key"`
+			OldValue  *string     `json:"old_value"`
+			NewValue  *string     `json:"new_value"`
+			CreatedBy int64       `json:"created_by"`
+			CreatedAt *gtime.Time `json:"created_at"`
 		}
 		if err := query.Fields("id, config_key, old_value, new_value, created_by, created_at").
 			OrderDesc("created_at").OrderDesc("id").Limit((in.Page-1)*in.PageSize, in.PageSize).Scan(&rows); err != nil {

@@ -6,11 +6,9 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
@@ -26,6 +24,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 type Service struct{}
@@ -94,12 +93,6 @@ func userName(u entity.AdminUser) string {
 	}
 	return u.Username
 }
-func stamp(t *gtime.Time) string {
-	if t == nil {
-		return ""
-	}
-	return t.Time.Format(time.RFC3339)
-}
 func bounds(q fm.Query) (int, int) {
 	p, n := q.Page, q.PageSize
 	if p < 1 {
@@ -167,7 +160,7 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 			return e
 		}
 		for _, r := range rows {
-			items = append(items, fm.Definition{ID: r.Id, Code: r.Code, Name: r.Name, Category: r.Category, Description: r.Description, Enabled: r.Enabled, Revision: r.Revision, PublishedVersionID: r.PublishedVersionId, UpdatedAt: stamp(r.UpdatedAt)})
+			items = append(items, fm.Definition{ID: r.Id, Code: r.Code, Name: r.Name, Category: r.Category, Description: r.Description, Enabled: r.Enabled, Revision: r.Revision, PublishedVersionID: r.PublishedVersionId, UpdatedAt: viewtime.Format(r.UpdatedAt)})
 		}
 		return nil
 	})
@@ -194,7 +187,7 @@ func (s *Service) Definition(ctx context.Context, id int64, launch bool) (out fm
 		if row.Id == 0 {
 			return forbidden()
 		}
-		out = fm.Definition{ID: row.Id, Code: row.Code, Name: row.Name, Category: row.Category, Description: row.Description, Enabled: row.Enabled, Revision: row.Revision, PublishedVersionID: row.PublishedVersionId, UpdatedAt: stamp(row.UpdatedAt)}
+		out = fm.Definition{ID: row.Id, Code: row.Code, Name: row.Name, Category: row.Category, Description: row.Description, Enabled: row.Enabled, Revision: row.Revision, PublishedVersionID: row.PublishedVersionId, UpdatedAt: viewtime.Format(row.UpdatedAt)}
 		var e error
 		out.Config, e = parseConfig(row.Draft)
 		if e != nil {
@@ -223,7 +216,7 @@ func (s *Service) Definition(ctx context.Context, id int64, launch bool) (out fm
 			if e != nil {
 				return e
 			}
-			versions = append(versions, fm.Version{ID: r.Id, Version: r.Version, Name: r.Name, Config: c, CreatedAt: stamp(r.CreatedAt)})
+			versions = append(versions, fm.Version{ID: r.Id, Version: r.Version, Name: r.Name, Config: c, CreatedAt: viewtime.Format(r.CreatedAt)})
 			if launch {
 				out.Config = c
 				out.Name = r.Name
@@ -482,5 +475,5 @@ func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64,
 	return notificationservice.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, text)
 }
 func instanceOutput(r entity.FlowInstance) fm.Instance {
-	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: stamp(r.CreatedAt), EndedAt: stamp(r.EndedAt)}
+	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: viewtime.Format(r.CreatedAt), EndedAt: viewtime.Format(r.EndedAt)}
 }

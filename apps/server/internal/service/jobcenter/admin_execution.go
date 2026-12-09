@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/utility/viewtime"
 )
 
 const (
@@ -282,13 +283,13 @@ func (s *Service) ExecutionLogs(ctx context.Context, input jobmodel.ExecutionLog
 		return output, nil
 	}
 	var rows []struct {
-		Seq        int64  `json:"seq"`
-		ShardIndex int    `json:"shard_index"`
-		AttemptNo  int    `json:"attempt_no"`
-		Stream     string `json:"stream"`
-		Level      string `json:"level"`
-		Content    string `json:"content"`
-		LoggedAt   string `json:"logged_at"`
+		Seq        int64       `json:"seq"`
+		ShardIndex int         `json:"shard_index"`
+		AttemptNo  int         `json:"attempt_no"`
+		Stream     string      `json:"stream"`
+		Level      string      `json:"level"`
+		Content    string      `json:"content"`
+		LoggedAt   *gtime.Time `json:"logged_at"`
 	}
 	err = dao.JobLogChunk.Ctx(ctx).As("l").InnerJoin("job_execution_shard s", "s.id=l.shard_id AND s.tenant_id=l.tenant_id").InnerJoin("job_execution_attempt a", "a.id=l.attempt_id AND a.tenant_id=l.tenant_id").
 		Fields("l.seq,s.shard_index,a.attempt_no,l.stream,l.level,l.content,l.logged_at").Where("l.tenant_id", tenantIdFromContext(ctx)).Where("l.execution_id", input.ExecutionId).
@@ -298,7 +299,7 @@ func (s *Service) ExecutionLogs(ctx context.Context, input jobmodel.ExecutionLog
 	}
 	for _, row := range rows {
 		content := executionLogContent(ctx, row.Stream, row.Seq, row.Content)
-		output.Items = append(output.Items, jobmodel.ExecutionLogItem{Seq: row.Seq, ShardIndex: row.ShardIndex, AttemptNo: row.AttemptNo, Stream: row.Stream, Level: row.Level, Content: content, LoggedAt: row.LoggedAt})
+		output.Items = append(output.Items, jobmodel.ExecutionLogItem{Seq: row.Seq, ShardIndex: row.ShardIndex, AttemptNo: row.AttemptNo, Stream: row.Stream, Level: row.Level, Content: content, LoggedAt: viewtime.Format(row.LoggedAt)})
 	}
 	// 游标按选中的最后一块推进：即使该块随后被清理、没有出现在结果里，下一页也不会重复读取。
 	output.NextCursor = encodeLogCursor(ids[len(ids)-1])

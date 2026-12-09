@@ -1,9 +1,6 @@
 package system
 
-import (
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
-)
+import "github.com/gogf/gf/v2/frame/g"
 
 // UserMfaStatusReq 查看当前账号的二次验证状态。
 type UserMfaStatusReq struct {
@@ -12,11 +9,11 @@ type UserMfaStatusReq struct {
 
 // UserMfaStatusRes 二次验证状态。
 type UserMfaStatusRes struct {
-	Enabled                bool        `json:"enabled" dc:"是否已开启"`
-	Available              bool        `json:"available" dc:"账号能否使用二次验证；企业身份源账号为 false"`
-	Required               bool        `json:"required" dc:"租户是否要求开启"`
-	EnabledAt              *gtime.Time `json:"enabledAt" dc:"开启时间"`
-	RecoveryCodesRemaining int         `json:"recoveryCodesRemaining" dc:"剩余可用的恢复码个数"`
+	Enabled                bool   `json:"enabled" dc:"是否已开启"`
+	Available              bool   `json:"available" dc:"账号能否使用二次验证；企业身份源账号为 false"`
+	Required               bool   `json:"required" dc:"租户是否要求开启"`
+	EnabledAt              string `json:"enabledAt" dc:"开启时间（UTC，RFC3339），未开启为空"`
+	RecoveryCodesRemaining int    `json:"recoveryCodesRemaining" dc:"剩余可用的恢复码个数"`
 }
 
 // UserMfaSetupReq 开始绑定：生成新的密钥，确认一次动态码后才开启。

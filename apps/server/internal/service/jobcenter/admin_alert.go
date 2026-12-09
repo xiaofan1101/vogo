@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
@@ -60,8 +61,8 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		Status          string      `json:"status"`
 		CreatedBy       int64       `json:"created_by"`
 		UpdatedBy       int64       `json:"updated_by"`
-		CreatedAt       string      `json:"created_at"`
-		UpdatedAt       string      `json:"updated_at"`
+		CreatedAt       *gtime.Time `json:"created_at"`
+		UpdatedAt       *gtime.Time `json:"updated_at"`
 	}
 	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.cooldown_seconds,r.status,r.created_by,r.updated_by,r.created_at,r.updated_at").
 		Order("r.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)

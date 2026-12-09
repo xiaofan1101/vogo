@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gogf/gf/v2/os/gtime"
+
 	"vogo/internal/model"
 )
 
@@ -36,7 +38,7 @@ func TestPortalMappingPreservesSiteAndContent(t *testing.T) {
 // 官网接口匿名可达：不能返回后台管理员的用户 ID、姓名和登录名（后台登录正好只需要租户和用户名），
 // 也不返回状态、排序、备注这类后台管理字段。
 func TestPortalResponsesOmitManagementFields(t *testing.T) {
-	audit := model.AuditInfo{CreatedBy: 7, CreatedByName: "张三 (admin)", CreatedAt: "2026-11-01", UpdatedBy: 8, UpdatedByName: "李四 (editor)", UpdatedAt: "2026-11-02"}
+	audit := model.AuditInfo{CreatedBy: 7, CreatedByName: "张三 (admin)", CreatedAt: gtime.NewFromStr("2026-11-01T00:00:00Z"), UpdatedBy: 8, UpdatedByName: "李四 (editor)", UpdatedAt: gtime.NewFromStr("2026-11-02T00:00:00Z")}
 	article := model.CmsArticleItem{AuditInfo: audit, Id: 2, Title: "Article", Slug: "article", Type: "article", Status: 1, Sort: 3}
 	responses := map[string]any{
 		"home": mapPortalHomeOutput(&model.CmsPortalHomeOutput{

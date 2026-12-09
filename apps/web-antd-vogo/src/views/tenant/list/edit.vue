@@ -4,7 +4,6 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import {
   getTenantPackageDetailApi,
@@ -20,6 +19,7 @@ import {
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import { interfaceNow } from '#/utils/interface-time';
 
 defineOptions({ name: 'TenantEdit' });
 
@@ -38,7 +38,8 @@ const canEditQuota = computed(() => hasAccessByCodes(['tenant:quota']));
 
 const datePickerPresets = computed(() => createDatePickerPresets());
 // 到期时间是一个时刻：只点日期时取当天最后一秒，即这一天仍可使用。
-const expireTimeOptions = { defaultValue: dayjs().endOf('day') };
+// 只点日期时取当天 23:59:59，按界面时区算（与选择器显示一致）。
+const expireTimeOptions = { defaultValue: interfaceNow().endOf('day') };
 const confirmLoading = ref(false);
 const formRef = ref();
 const activeTab = ref('basic');
@@ -297,6 +298,8 @@ async function handleOk() {
     confirmLoading.value = true;
     const result = await editTenantApi({
       ...formState.value,
+      // 编辑不改到期时间（走续费），不回传列表里只用于显示的到期时间。
+      expireAt: isEditing.value ? '' : formState.value.expireAt,
     });
     const tenantId = props.record?.id ?? result?.id;
     if (canEditQuota.value && tenantId && !quotaLoadFailed.value) {

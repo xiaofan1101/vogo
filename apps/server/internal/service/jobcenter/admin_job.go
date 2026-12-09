@@ -25,6 +25,7 @@ import (
 	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
@@ -314,13 +315,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 		RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount,
 		RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency,
 		ApiTriggerEnabled: row.ApiTriggerEnabled, Enabled: row.Status == jobmodel.StatusEnabled,
-	}, Status: row.Status}
-	if row.CreatedAt != nil {
-		output.CreatedAt = row.CreatedAt.String()
-	}
-	if row.UpdatedAt != nil {
-		output.UpdatedAt = row.UpdatedAt.String()
-	}
+	}, Status: row.Status, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
 	var dependencies []struct {
 		JobId     int64  `json:"job_id"`
 		Condition string `json:"condition"`

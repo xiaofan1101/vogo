@@ -8,6 +8,7 @@ import (
 	api "vogo/api/admin/system"
 	"vogo/internal/model"
 	systemidentity "vogo/internal/service/system/identity"
+	"vogo/utility/viewtime"
 )
 
 var IdentitySource = cIdentitySource{}
@@ -19,17 +20,14 @@ func (c *cIdentitySource) List(ctx context.Context, in *api.IdentityListReq) (*a
 	if err != nil {
 		return nil, err
 	}
-	return identityDTO[api.IdentityListRes](struct {
-		Items []model.IdentitySourceItem
-		Total int
-	}{items, total})
+	return identityListResponse(items, total)
 }
 func (c *cIdentitySource) Detail(ctx context.Context, in *api.IdentityDetailReq) (*api.IdentityDetailRes, error) {
 	item, err := systemidentity.IdentitySource().Detail(ctx, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	return identityDTO[api.IdentityDetailRes](item)
+	return identityDetailResponse(item)
 }
 func (c *cIdentitySource) Save(ctx context.Context, in *api.IdentitySaveReq) (*api.IdentitySaveRes, error) {
 	var input model.IdentitySourceInput
@@ -61,10 +59,7 @@ func (c *cIdentitySource) Accounts(ctx context.Context, in *api.IdentityAccounts
 	if err != nil {
 		return nil, err
 	}
-	return identityDTO[api.IdentityAccountsRes](struct {
-		Items []model.IdentityAccount
-		Total int
-	}{items, total})
+	return identityAccountsResponse(items, total)
 }
 func (c *cIdentitySource) Bind(ctx context.Context, in *api.IdentityBindReq) (*api.IdentityBindRes, error) {
 	return &api.IdentityBindRes{}, systemidentity.IdentitySource().Bind(ctx, in.Id, in.UserId)
@@ -77,10 +72,7 @@ func (c *cIdentitySource) Runs(ctx context.Context, in *api.IdentityRunsReq) (*a
 	if err != nil {
 		return nil, err
 	}
-	return identityDTO[api.IdentityRunsRes](struct {
-		Items []model.IdentitySyncRun
-		Total int
-	}{items, total})
+	return identityRunsResponse(items, total)
 }
 func (c *cIdentitySource) Items(ctx context.Context, in *api.IdentityItemsReq) (*api.IdentityItemsRes, error) {
 	items, total, err := systemidentity.IdentitySource().Items(ctx, identityQuery(in.IdentityQuery))
@@ -97,6 +89,61 @@ func identityDTO[T any](value any) (*T, error) {
 	var output T
 	err := gconv.Struct(value, &output)
 	return &output, err
+}
+
+// 以下响应其余字段按名称转换；时间字段 gconv 会转成不带时区的文本，统一改用 viewtime.Format（UTC，RFC 3339）。
+
+func identityListResponse(items []model.IdentitySourceItem, total int) (*api.IdentityListRes, error) {
+	res, err := identityDTO[api.IdentityListRes](struct {
+		Items []model.IdentitySourceItem
+		Total int
+	}{items, total})
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range items {
+		res.Items[i].LastSyncAt = viewtime.Format(item.LastSyncAt)
+	}
+	return res, nil
+}
+
+func identityDetailResponse(item model.IdentitySourceItem) (*api.IdentityDetailRes, error) {
+	res, err := identityDTO[api.IdentityDetailRes](item)
+	if err != nil {
+		return nil, err
+	}
+	res.LastSyncAt = viewtime.Format(item.LastSyncAt)
+	return res, nil
+}
+
+func identityAccountsResponse(items []model.IdentityAccount, total int) (*api.IdentityAccountsRes, error) {
+	res, err := identityDTO[api.IdentityAccountsRes](struct {
+		Items []model.IdentityAccount
+		Total int
+	}{items, total})
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range items {
+		res.Items[i].VerifiedAt = viewtime.Format(item.VerifiedAt)
+		res.Items[i].ValidUntil = viewtime.Format(item.ValidUntil)
+	}
+	return res, nil
+}
+
+func identityRunsResponse(items []model.IdentitySyncRun, total int) (*api.IdentityRunsRes, error) {
+	res, err := identityDTO[api.IdentityRunsRes](struct {
+		Items []model.IdentitySyncRun
+		Total int
+	}{items, total})
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range items {
+		res.Items[i].CreatedAt = viewtime.Format(item.CreatedAt)
+		res.Items[i].FinishedAt = viewtime.Format(item.FinishedAt)
+	}
+	return res, nil
 }
 func identityQuery(q api.IdentityQuery) model.IdentityQuery {
 	return model.IdentityQuery{Page: q.Page, PageSize: q.PageSize, SourceId: q.SourceId, RunId: q.RunId, Status: q.Status, Keyword: q.Keyword}

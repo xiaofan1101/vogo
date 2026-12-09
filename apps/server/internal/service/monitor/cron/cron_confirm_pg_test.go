@@ -44,7 +44,7 @@ func TestCronConfirmUnknownResultPostgres(t *testing.T) {
 		item, err = Cron().LogDetail(ctx, unknown)
 		return err
 	})
-	if item.Status != cronFailed || item.ConfirmRemark != "外部系统核对未生效" || item.ConfirmedBy != actor || item.ConfirmedAt == "" {
+	if item.Status != cronFailed || item.ConfirmRemark != "外部系统核对未生效" || item.ConfirmedBy != actor || item.ConfirmedAt == nil {
 		t.Fatalf("confirmed result must be recorded with who and why, got %+v", item)
 	}
 	if err := Cron().ConfirmLog(ctx, failed, true, "误报"); err == nil || !strings.Contains(err.Error(), "结果未知") {

@@ -1,4 +1,6 @@
 {
+  "common.batch_id_invalid": "The batch contains an invalid ID.",
+  "common.batch_ids_required": "Select at least one item.",
   "common.batch_limit": "A single batch operation supports at most 100 items.",
   "common.created_from_invalid": "The start time format is invalid.",
   "common.created_to_invalid": "The end time format is invalid.",

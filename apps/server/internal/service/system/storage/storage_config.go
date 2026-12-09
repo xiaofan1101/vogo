@@ -22,6 +22,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemattachment "vogo/internal/service/system/attachment"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 const (
@@ -86,7 +87,7 @@ func (s *sStorageConfig) List(ctx context.Context) ([]model.StorageConfigItem, e
 			Id: row.Id, Name: row.Name, Driver: row.Driver, LocalPath: row.LocalPath, Endpoint: row.Endpoint,
 			Bucket: row.Bucket, Region: row.Region, PublicBaseUrl: row.PublicBaseUrl, AccessKey: row.AccessKey,
 			HasSecret: row.SecretCipher != "", IsDefault: row.IsDefault, Status: row.Status, InUse: row.InUse,
-			Remark: row.Remark, UpdatedAt: row.UpdatedAt,
+			Remark: row.Remark, UpdatedAt: viewtime.Format(row.UpdatedAt),
 		})
 	}
 	return items, nil

@@ -7,6 +7,7 @@ import (
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
+	"vogo/utility/viewtime"
 )
 
 var ConfigCenter = cConfigCenter{}
@@ -108,7 +109,7 @@ func (c *cConfigCenter) NamespaceList(ctx context.Context, req *v1.NamespaceList
 			IsPublic: item.IsPublic, CurrentReleaseId: item.CurrentReleaseId, CurrentGrayReleaseId: item.CurrentGrayReleaseId,
 			DraftVersion: item.DraftVersion, PublishedVersion: item.PublishedVersion, Status: item.Status,
 			HasDraftChanges: item.HasDraftChanges,
-			Remark:          item.Remark, UpdatedAt: item.UpdatedAt,
+			Remark:          item.Remark, UpdatedAt: viewtime.Format(item.UpdatedAt),
 		})
 	}
 	return &v1.NamespaceListRes{Items: items}, nil
@@ -331,7 +332,7 @@ func (c *cConfigCenter) InstanceList(ctx context.Context, req *v1.InstanceListRe
 		items = append(items, v1.InstanceItem{
 			Id: item.Id, AppId: item.AppId, AppCode: item.AppCode, EnvironmentCode: item.EnvironmentCode,
 			ClusterName: item.ClusterName, DataCenter: item.DataCenter, NamespaceName: item.NamespaceName, KeyId: item.KeyId,
-			ClientIp: item.ClientIp, Labels: item.Labels, ReleaseKey: item.ReleaseKey, LastSeenAt: item.LastSeenAt,
+			ClientIp: item.ClientIp, Labels: item.Labels, ReleaseKey: item.ReleaseKey, LastSeenAt: viewtime.Format(item.LastSeenAt),
 		})
 	}
 	return &v1.InstanceListRes{Items: items, Total: data.Total}, nil
@@ -359,7 +360,7 @@ func toReleaseItems(data []model.ConfigCenterReleaseItem) []v1.ReleaseItem {
 			ReleaseType: item.ReleaseType, Status: item.Status, RequestedBy: item.RequestedBy,
 			RequestedName: item.RequestedName, ReviewedBy: item.ReviewedBy, ReviewedName: item.ReviewedName,
 			ReviewComment: item.ReviewComment, GrayRule: v1.GrayRule{IPs: item.GrayRule.IPs, Labels: item.GrayRule.Labels},
-			RequestedAt: item.RequestedAt, ReviewedAt: item.ReviewedAt, PublishedAt: item.PublishedAt,
+			RequestedAt: viewtime.Format(item.RequestedAt), ReviewedAt: viewtime.Format(item.ReviewedAt), PublishedAt: viewtime.Format(item.PublishedAt),
 		})
 	}
 	return items

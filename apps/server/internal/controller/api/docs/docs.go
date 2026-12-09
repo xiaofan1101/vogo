@@ -7,6 +7,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
 	contentservice "vogo/internal/service/content"
+	"vogo/utility/viewtime"
 )
 
 var Docs = cDocs{}
@@ -56,7 +57,7 @@ func mapDocuments(items []model.CmsArticleItem) []v1.DocumentItem {
 			Id: item.Id, CategoryId: item.CategoryId, CategoryName: item.CategoryName,
 			Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content,
 			Sort: item.Sort, SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords,
-			SeoDescription: item.SeoDescription, PublishedAt: item.PublishedAt,
+			SeoDescription: item.SeoDescription, PublishedAt: viewtime.Format(item.PublishedAt),
 		})
 	}
 	return result

@@ -198,6 +198,54 @@ describe('gen config form', () => {
     expect(savedMenu().pid).toBe('menu-users');
   });
 
+  it('does not let the primary key be marked editable', async () => {
+    const column = (name: string, isEdit: boolean) => ({
+      align: 'left',
+      dataType: 'bigint',
+      dc: name,
+      defaultValue: null,
+      dictType: null,
+      extra: '',
+      formGridSpan: 1,
+      formMode: 'Input',
+      formRole: 'none',
+      goName: name,
+      goType: 'int64',
+      id: 0,
+      index: '',
+      isAllowNull: 'NO',
+      isEdit,
+      isExport: false,
+      isList: true,
+      isQuery: false,
+      isSort: false,
+      length: 0,
+      name,
+      queryWhere: '=',
+      required: false,
+      sqlType: 'bigint',
+      tsName: name,
+      tsType: 'string',
+      unique: false,
+      width: 100,
+    });
+    api.detail.mockResolvedValue({
+      ...(await api.detail()),
+      masterColumns: [column('id', false), column('title', true)],
+    });
+    const host = await mountPage();
+    [...host.querySelectorAll<HTMLElement>('.ant-tabs-tab')]
+      .find((tab) => tab.textContent?.trim() === 'dev.texts.mainTableFields')!
+      .click();
+    await flush();
+
+    const editableBoxes = [
+      ...host.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row'),
+    ].map((row) => row.querySelector<HTMLInputElement>('td .ant-checkbox-input')!);
+    expect(editableBoxes[0]!.disabled).toBe(true);
+    expect(editableBoxes[1]!.disabled).toBe(false);
+  });
+
   it('saves the menu icon chosen in the icon picker', async () => {
     const host = await mountPage();
 

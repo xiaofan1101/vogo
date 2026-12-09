@@ -5,6 +5,7 @@ import (
 	v1 "vogo/api/admin/monitor"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func mapLoginLogListInput(req *v1.LoginLogListReq) *model.LoginLogListInput {
@@ -14,7 +15,7 @@ func mapLoginLogListInput(req *v1.LoginLogListReq) *model.LoginLogListInput {
 func mapLoginLogListOutput(output *model.LoginLogListOutput) *v1.LoginLogListRes {
 	items := make([]v1.LoginLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.LoginLogItem{Id: item.Id, Username: item.Username, Ip: item.Ip, Location: item.Location, Browser: item.Browser, Os: item.Os, Status: item.Status, Msg: item.Msg, LoginTime: item.LoginTime})
+		items = append(items, v1.LoginLogItem{Id: item.Id, Username: item.Username, Ip: item.Ip, Location: item.Location, Browser: item.Browser, Os: item.Os, Status: item.Status, Msg: item.Msg, LoginTime: viewtime.Format(item.LoginTime)})
 	}
 	return &v1.LoginLogListRes{Items: items, Total: output.Total}
 }
@@ -30,7 +31,7 @@ func mapOperLogListInput(req *v1.OperLogListReq) *model.OperLogListInput {
 func mapOperLogListOutput(output *model.OperLogListOutput) *v1.OperLogListRes {
 	items := make([]v1.OperLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.OperLogItem{Id: item.Id, Title: item.Title, Method: item.Method, Url: item.Url, Ip: item.Ip, UserAgent: item.UserAgent, RequestBody: item.RequestBody, ResponseBody: item.ResponseBody, ChangeDetail: item.ChangeDetail, TargetType: item.TargetType, TargetIds: item.TargetIds, TraceId: item.TraceId, Status: item.Status, Duration: item.Duration, UserId: item.UserId, Username: item.Username, CreatedAt: item.CreatedAt})
+		items = append(items, v1.OperLogItem{Id: item.Id, Title: item.Title, Method: item.Method, Url: item.Url, Ip: item.Ip, UserAgent: item.UserAgent, RequestBody: item.RequestBody, ResponseBody: item.ResponseBody, ChangeDetail: item.ChangeDetail, TargetType: item.TargetType, TargetIds: item.TargetIds, TraceId: item.TraceId, Status: item.Status, Duration: item.Duration, UserId: item.UserId, Username: item.Username, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.OperLogListRes{Items: items, Total: output.Total}
 }
@@ -42,8 +43,8 @@ func mapCronListInput(req *v1.CronListReq) *model.CronListInput {
 func mapCronListOutput(output *model.CronListOutput) *v1.CronListRes {
 	items := make([]v1.CronItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.CronItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, GroupName: item.GroupName, InvokeTarget: item.InvokeTarget, CronExpression: item.CronExpression, MisfirePolicy: item.MisfirePolicy, Concurrent: item.Concurrent, Status: item.Status, Sort: item.Sort, Remark: item.Remark, NextTriggerAt: item.NextTriggerAt,
-			LastRunStatus: item.LastRunStatus, LastRunAt: item.LastRunAt, LastRunError: item.LastRunError})
+		items = append(items, v1.CronItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, GroupName: item.GroupName, InvokeTarget: item.InvokeTarget, CronExpression: item.CronExpression, MisfirePolicy: item.MisfirePolicy, Concurrent: item.Concurrent, Status: item.Status, Sort: item.Sort, Remark: item.Remark, NextTriggerAt: viewtime.Format(item.NextTriggerAt),
+			LastRunStatus: item.LastRunStatus, LastRunAt: viewtime.Format(item.LastRunAt), LastRunError: item.LastRunError})
 	}
 	return &v1.CronListRes{Items: items, Total: output.Total}
 }
@@ -63,7 +64,7 @@ func mapOnlineListOutput(output *model.OnlineListOutput) *v1.OnlineListRes {
 func mapServerInfoOutput(output *model.ServerInfoOutput) *v1.ServerInfoRes {
 	slowItems := make([]v1.SlowRequestItem, 0, len(output.SlowRequests.Items))
 	for _, item := range output.SlowRequests.Items {
-		slowItems = append(slowItems, v1.SlowRequestItem{Method: item.Method, Url: item.Url, Status: item.Status, Duration: item.Duration, Username: item.Username, CreatedAt: item.CreatedAt})
+		slowItems = append(slowItems, v1.SlowRequestItem{Method: item.Method, Url: item.Url, Status: item.Status, Duration: item.Duration, Username: item.Username, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.ServerInfoRes{
 		Os:           v1.OsInfo{Hostname: output.Os.Hostname, Os: output.Os.Os, Arch: output.Os.Arch},
@@ -85,7 +86,7 @@ func mapCronLogListInput(req *v1.CronLogListReq) *model.CronLogListInput {
 }
 
 func mapCronLogItem(item model.CronLogItem) v1.CronLogItem {
-	return v1.CronLogItem{TaskId: item.TaskId, TriggerKind: item.TriggerKind, CreatedAt: item.CreatedAt, Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf, ConfirmedBy: item.ConfirmedBy, ConfirmedAt: item.ConfirmedAt, ConfirmRemark: item.ConfirmRemark}
+	return v1.CronLogItem{TaskId: item.TaskId, TriggerKind: item.TriggerKind, CreatedAt: viewtime.Format(item.CreatedAt), Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: viewtime.Format(item.StartedAt), FinishedAt: viewtime.Format(item.FinishedAt), RetryOf: item.RetryOf, ConfirmedBy: item.ConfirmedBy, ConfirmedAt: viewtime.Format(item.ConfirmedAt), ConfirmRemark: item.ConfirmRemark}
 }
 
 func mapCronLogListOutput(output *model.CronLogListOutput) *v1.CronLogListRes {

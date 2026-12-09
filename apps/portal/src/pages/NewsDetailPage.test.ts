@@ -89,6 +89,18 @@ describe('news detail page', () => {
     expect(description()).toBe('5.7 版本更新说明');
   });
 
+  it('shows the publish date in the visitor time zone', async () => {
+    // 后端返回 UTC 的 RFC 3339；直接截取前 10 位得到的是 UTC 日期，东八区访客会看到前一天。
+    const publishedAt = '2026-12-01T23:30:00Z';
+    getArticleDetailApi.mockResolvedValue({ item: { ...ARTICLE, publishedAt } });
+    const host = await openArticle('release');
+
+    await vi.waitFor(() => expect(host.querySelector('h1')).not.toBeNull());
+    expect(host.querySelector('.news-detail small')?.textContent).toBe(
+      new Date(publishedAt).toLocaleDateString('sv-SE'),
+    );
+  });
+
   it('shows the 404 view when the article does not exist', async () => {
     getArticleDetailApi.mockRejectedValue(new ApiError('文章不存在', 400));
     const host = await openArticle('gone');

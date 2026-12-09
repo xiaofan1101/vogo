@@ -12,6 +12,7 @@ import (
 	"vogo/internal/library/token"
 	"vogo/internal/model"
 	memberservice "vogo/internal/service/member"
+	"vogo/utility/viewtime"
 )
 
 var Member = cMember{}
@@ -96,7 +97,7 @@ func (c *cMember) PointsLogs(ctx context.Context, req *v1.PointsLogsReq) (*v1.Po
 	items := make([]v1.PointsLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.PointsLogItem{Id: item.Id, ChangeType: item.ChangeType, Points: item.Points,
-			Balance: item.Balance, Reason: item.Reason, CreatedAt: item.CreatedAt})
+			Balance: item.Balance, Reason: item.Reason, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.PointsLogsRes{Items: items, Total: output.Total}, nil
 }
@@ -113,7 +114,7 @@ func (c *cMember) BalanceLogs(ctx context.Context, req *v1.BalanceLogsReq) (*v1.
 	items := make([]v1.BalanceLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.BalanceLogItem{Id: item.Id, ChangeType: item.ChangeType, Amount: item.Amount,
-			BeforeBalance: item.BeforeBalance, AfterBalance: item.AfterBalance, BizNo: item.BizNo, Reason: item.Reason, CreatedAt: item.CreatedAt})
+			BeforeBalance: item.BeforeBalance, AfterBalance: item.AfterBalance, BizNo: item.BizNo, Reason: item.Reason, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.BalanceLogsRes{Balance: output.Balance, Items: items, Total: output.Total}, nil
 }
@@ -130,7 +131,7 @@ func (c *cMember) Notices(ctx context.Context, req *v1.NoticesReq) (*v1.NoticesR
 	items := make([]v1.NoticeItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.NoticeItem{Id: item.Id, Title: item.Title, Content: item.Content, IsRead: item.IsRead,
-			ReadAt: item.ReadAt, PublishedAt: item.PublishedAt})
+			ReadAt: viewtime.Format(item.ReadAt), PublishedAt: viewtime.Format(item.PublishedAt)})
 	}
 	return &v1.NoticesRes{Items: items, Total: output.Total}, nil
 }

@@ -729,7 +729,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 				}
 				for _, item := range result.Items {
 					if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Title, item.Method, item.Url, item.Ip,
-						item.UserAgent, strconv.Itoa(item.Status), strconv.Itoa(item.Duration), strconv.FormatInt(item.UserId, 10), item.Username, item.CreatedAt}); err != nil {
+						item.UserAgent, strconv.Itoa(item.Status), strconv.Itoa(item.Duration), strconv.FormatInt(item.UserId, 10), item.Username, item.CreatedAt.String()}); err != nil {
 						return err
 					}
 					written++
@@ -760,7 +760,7 @@ func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exp
 			}
 			for _, item := range result.Items {
 				if err := writer.Write([]string{strconv.FormatInt(item.Id, 10), item.Username, item.Ip, item.Location,
-					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime}); err != nil {
+					item.Browser, item.Os, strconv.Itoa(item.Status), item.Msg, item.LoginTime.String()}); err != nil {
 					return err
 				}
 				written++

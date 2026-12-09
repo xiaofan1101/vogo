@@ -3,6 +3,8 @@ package jobcenter
 import (
 	"encoding/json"
 
+	"github.com/gogf/gf/v2/os/gtime"
+
 	"vogo/internal/model"
 )
 
@@ -91,8 +93,8 @@ type JobItem struct {
 	BlockStrategy     string
 	ApiTriggerEnabled bool
 	Status            string
-	NextTriggerAt     string
-	LastTriggeredAt   string
+	NextTriggerAt     *gtime.Time
+	LastTriggeredAt   *gtime.Time
 }
 
 type JobListOutput struct {
@@ -179,9 +181,9 @@ type ExecutionItem struct {
 	TotalShards   int
 	SuccessShards int
 	FailedShards  int
-	ScheduledAt   string
-	StartedAt     string
-	FinishedAt    string
+	ScheduledAt   *gtime.Time
+	StartedAt     *gtime.Time
+	FinishedAt    *gtime.Time
 	DurationMs    int64
 	Error         string
 }
@@ -202,8 +204,8 @@ type ExecutionShardItem struct {
 	AttemptCount int
 	AgentId      int64
 	AgentName    string
-	StartedAt    string
-	FinishedAt   string
+	StartedAt    *gtime.Time
+	FinishedAt   *gtime.Time
 	Error        string
 }
 
@@ -214,9 +216,9 @@ type ExecutionAttemptItem struct {
 	AgentId      int64
 	AttemptNo    int
 	Status       string
-	DispatchedAt string
-	StartedAt    string
-	FinishedAt   string
+	DispatchedAt *gtime.Time
+	StartedAt    *gtime.Time
+	FinishedAt   *gtime.Time
 	DurationMs   int64
 	Error        string
 }

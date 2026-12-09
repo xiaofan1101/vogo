@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/container/gvar"
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
@@ -21,6 +22,7 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemguard "vogo/internal/service/system/guard"
 	"vogo/utility/batchids"
+	"vogo/utility/viewtime"
 )
 
 type sOnline struct{}
@@ -167,7 +169,8 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 		RealName:  realName,
 		Ip:        ip,
 		UserAgent: userAgent,
-		LoginTime: time.Now().Format("2006-01-02 15:04:05"),
+		// 存成 UTC 的 RFC 3339，在线用户列表原样返回给前端。
+		LoginTime: viewtime.Format(gtime.Now()),
 	}
 
 	data, err := json.Marshal(session)

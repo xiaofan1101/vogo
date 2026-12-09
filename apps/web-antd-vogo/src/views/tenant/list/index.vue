@@ -18,6 +18,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
@@ -94,9 +95,13 @@ const renewColumns = computed(() => [
   },
 ]);
 
-/** Calculate remaining days. */
+/**
+ * Remaining days until expiry, rounded up. The backend returns UTC RFC 3339, which dayjs reads with its offset;
+ * a tenant without an expire time never expires.
+ */
 function getRemainingDays(expireAt: string): number {
-  return Math.ceil((new Date(expireAt).getTime() - Date.now()) / 86_400_000);
+  if (!expireAt) return Number.POSITIVE_INFINITY;
+  return Math.ceil(parseInterfaceTime(expireAt).diff(interfaceNow()) / 86_400_000);
 }
 
 /** Get the expiration date color. */

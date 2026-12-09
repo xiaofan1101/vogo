@@ -119,9 +119,13 @@ func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
 func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
 	items := make([]v1.RoleItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, APIPermissions: item.APIPermissions, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, mapRoleItem(item))
 	}
 	return &v1.RoleListRes{Items: items, Total: output.Total}
+}
+
+func mapRoleItem(item model.RoleItem) v1.RoleItem {
+	return v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, APIPermissions: item.APIPermissions, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), Status: item.Status, Sort: item.Sort, Remark: item.Remark}
 }
 
 func mapRoleEditInput(req *v1.RoleProfile) *model.RoleEditInput {
@@ -142,6 +146,30 @@ func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, AvatarAttachmentId: item.AvatarAttachmentId, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, RoleNames: item.RoleNames, PostNames: item.PostNames, LastLoginAt: viewtime.Format(item.LastLoginAt), IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: viewtime.Format(item.ValidFrom), ValidUntil: viewtime.Format(item.ValidUntil), LockedUntil: viewtime.Format(item.LockedUntil), IsLocked: item.IsLocked, MfaEnabled: item.MfaEnabled, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
+}
+
+func mapUserProfile(profile *model.CurrentUserProfile) *v1.UserProfileRes {
+	return &v1.UserProfileRes{
+		IdentitySourceId: profile.IdentitySourceId,
+		UserId:           profile.UserId,
+		Username:         profile.Username,
+		RealName:         profile.RealName,
+		Email:            profile.Email,
+		Phone:            profile.Phone,
+		Gender:           profile.Gender,
+		DeptName:         profile.DeptName,
+		PostNames:        profile.PostNames,
+		RoleNames:        profile.RoleNames,
+		LastLoginAt:      viewtime.Format(profile.LastLoginAt),
+		CreatedAt:        viewtime.Format(profile.CreatedAt),
+	}
+}
+
+func mapMfaStatus(status *model.AccountMfaStatus) *v1.UserMfaStatusRes {
+	return &v1.UserMfaStatusRes{
+		Enabled: status.Enabled, Available: status.Available, Required: status.Required,
+		EnabledAt: viewtime.Format(status.EnabledAt), RecoveryCodesRemaining: status.RecoveryCodesRemaining,
+	}
 }
 
 func mapUserEditInput(req *v1.UserEditReq) *model.UserEditInput {

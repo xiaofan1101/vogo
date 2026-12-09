@@ -27,15 +27,14 @@ function listVueFiles(directory: string): string[] {
 
 const LOCALE_TIME_METHODS = new Set(['toLocaleDateString', 'toLocaleString', 'toLocaleTimeString']);
 
-// new Date(value).toLocaleString() 按浏览器的语言格式和时区显示，与 formatDateTime 不一致。
-// 第二个参数给出格式选项的（监控图表的短时间标签）是有意的紧凑格式，不算。
+// new Date(value).toLocaleString() 按浏览器的时区显示，与按界面时区的 formatDateTime 不一致；
+// 带格式选项的短格式（如图表的 HH:mm 标签）也一样，改用 @vben/utils 的 formatDate。
 function localeTimeCalls(code: string) {
   const ast = ts.createSourceFile('code.ts', code, ts.ScriptTarget.Latest, true);
   const calls: string[] = [];
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
-      node.arguments.length < 2 &&
       ts.isPropertyAccessExpression(node.expression) &&
       LOCALE_TIME_METHODS.has(node.expression.name.text)
     ) {

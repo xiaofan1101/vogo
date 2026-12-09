@@ -12,6 +12,7 @@ import (
 	"vogo/internal/library/observability"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
+	"vogo/utility/viewtime"
 )
 
 var Config = cConfig{}
@@ -62,7 +63,7 @@ func mapObservabilityStatus(ctx context.Context, status *observability.Status) *
 		},
 	}
 	if !tracing.LastExportErrorAt.IsZero() {
-		res.Tracing.LastExportErrorAt = gtime.New(tracing.LastExportErrorAt)
+		res.Tracing.LastExportErrorAt = viewtime.Format(gtime.New(tracing.LastExportErrorAt))
 	}
 	return res
 }

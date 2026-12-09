@@ -55,7 +55,7 @@ type TplData struct {
 	GenType      int
 	Options      map[string]interface{}
 	AllColumns   []GenColumn
-	EditColumns  []GenColumn  // isEdit=true
+	EditColumns  []GenColumn  // isEdit=true 的字段，不含主键 id：主键总在编辑请求里，不随可编辑配置
 	ListColumns  []GenColumn  // isList=true：表格里显示的列
 	ItemColumns  []GenColumn  // 列表项里主键以外的字段：列表项总带主键 id（编辑、删除、状态开关按它调接口），其余字段按 isList
 	QueryColumns []GenColumn  // isQuery=true
@@ -111,7 +111,8 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		if strings.Contains(col.GoType, "gjson.Json") {
 			hasGJSON = true
 		}
-		if col.IsEdit {
+		// 编辑请求、详情和 model 总带主键 Id（新增时为空、编辑时按它更新），主键不再作为可编辑字段，否则会生成两个 Id。
+		if col.IsEdit && col.Name != PrimaryKeyName {
 			editColumns = append(editColumns, col)
 		}
 		if col.IsList {
@@ -243,6 +244,8 @@ func newFuncMap() template.FuncMap {
 		"queryBoundTag":   queryBoundTag,
 		"editBoundTag":    editBoundTag,
 		"newFormDefaults": newFormDefaults,
+		"webTitleKey":     webTitleKey,
+		"webFieldKey":     webFieldKey,
 		"switchOn":        func(col GenColumn) string { return intSwitchLiteral(col, switchOnValue) },
 		"switchOff":       func(col GenColumn) string { return intSwitchLiteral(col, switchOffValue) },
 		"toPascal":        SnakeToPascal,
@@ -250,6 +253,8 @@ func newFuncMap() template.FuncMap {
 		"toSnake":         func(s string) string { return s },
 		"lower":           strings.ToLower,
 		"upper":           strings.ToUpper,
+		// vueText 写出 Vue 模板里显示一条文字的插值 {{ $t('编码') }}：Go 模板的分隔符也是 {{ }}，不能直接写在模板里。
+		"vueText": func(key string) string { return "{{ $t('" + key + "') }}" },
 		"hasDictType": func(dt interface{}) bool {
 			if dt == nil {
 				return false

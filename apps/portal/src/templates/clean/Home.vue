@@ -5,6 +5,7 @@ import SiteIcon from '../../components/SiteIcon';
 import SiteLink from '../../components/SiteLink.vue';
 import { copy } from '../../copy';
 import { useHomeView } from '../../site/use-home';
+import { formatLocalDate } from '../../time-text';
 
 defineOptions({ name: 'CleanHome' });
 
@@ -175,7 +176,7 @@ const view = useHomeView();
             class="tc-card tc-news"
             :to="`/news/${item.slug}`"
           >
-            <small>{{ item.publishedAt?.slice(0, 10) }}</small>
+            <small>{{ formatLocalDate(item.publishedAt) }}</small>
             <h3>{{ item.title }}</h3>
             <p v-if="item.summary">{{ item.summary }}</p>
           </SiteLink>

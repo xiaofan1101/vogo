@@ -62,7 +62,7 @@ func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel
 	for _, row := range rows {
 		items = append(items, agentmodel.CertificateAuthorityItem{
 			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
+				CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
 			Name: row.Name, CertificatePem: row.CertificatePem, Fingerprint: row.Fingerprint,

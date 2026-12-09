@@ -31,9 +31,9 @@ func TestGeneratedValidationUsesRegisteredKeys(t *testing.T) {
 	catalogs := map[i18n.Lang]map[string]string{}
 	for _, lang := range i18n.Languages {
 		catalogs[lang] = map[string]string{}
-		raw, ok := contents[string(lang)+"/gencheck.json"]
+		raw, ok := contents["server/"+string(lang)+"/gencheck.json"]
 		if !ok {
-			t.Errorf("generation must register the module texts in %s/gencheck.json", lang)
+			t.Errorf("generation must register the module texts in server/%s/gencheck.json", lang)
 			continue
 		}
 		var messages map[string]string
@@ -104,7 +104,7 @@ func TestGeneratedTextsPassTheCatalogConsistencyTest(t *testing.T) {
 	artifacts := renderSampleSpecs(t, []driver.Value{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""})
 	catalogs := 0
 	for _, artifact := range artifacts {
-		if artifact.spec.Language != "" {
+		if artifact.spec.Language != "" && !artifact.spec.Web {
 			catalogs++
 		}
 	}

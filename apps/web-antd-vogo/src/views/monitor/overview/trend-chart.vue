@@ -9,7 +9,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
 import { preferences, usePreferences } from '@vben/preferences';
-import { convertToRgb } from '@vben/utils';
+import { convertToRgb, formatDate } from '@vben/utils';
 
 import { $t } from '#/locales';
 
@@ -23,15 +23,9 @@ const props = defineProps<{
 }>();
 const chart = ref<EchartsUIType>();
 const { renderEcharts } = useEcharts(chart);
-const { isDark, locale } = usePreferences();
-const fullTime = (at: number) =>
-  new Date(at).toLocaleString(locale.value, {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+const { isDark } = usePreferences();
+// 图表的短时间标签按界面时区显示，与其他页面的 formatDateTime 一致。
+const fullTime = (at: number) => formatDate(at, 'MM-DD HH:mm');
 const options = computed<ECOption>(() => {
   // ECharts color interpolation expects a parsed RGB color, not a CSS Color 4 HSL token.
   const blue = convertToRgb(preferences.theme.colorPrimary);
@@ -72,11 +66,9 @@ const options = computed<ECOption>(() => {
       interval: Math.max(0, Math.ceil(props.points.length / 6) - 1),
       showMaxLabel: true,
       formatter: (value: string) =>
-        new Date(Number(value)).toLocaleString(
-          locale.value,
-          props.range === '1h' || props.range === '24h'
-            ? { hour: '2-digit', minute: '2-digit', hour12: false }
-            : { month: '2-digit', day: '2-digit' },
+        formatDate(
+          Number(value),
+          props.range === '1h' || props.range === '24h' ? 'HH:mm' : 'MM-DD',
         ),
     },
   };

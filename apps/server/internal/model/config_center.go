@@ -1,5 +1,7 @@
 package model
 
+import "github.com/gogf/gf/v2/os/gtime"
+
 type ConfigCenterPageInput struct {
 	Page     int
 	PageSize int
@@ -89,7 +91,7 @@ type ConfigCenterNamespaceItem struct {
 	HasDraftChanges      bool
 	Status               int
 	Remark               string
-	UpdatedAt            string
+	UpdatedAt            *gtime.Time
 }
 
 type ConfigCenterNamespaceSaveInput struct {
@@ -232,9 +234,9 @@ type ConfigCenterReleaseItem struct {
 	ReviewedName  string
 	ReviewComment string
 	GrayRule      ConfigCenterGrayRule
-	RequestedAt   string
-	ReviewedAt    string
-	PublishedAt   string
+	RequestedAt   *gtime.Time
+	ReviewedAt    *gtime.Time
+	PublishedAt   *gtime.Time
 }
 
 type ConfigCenterReleaseListInput struct {
@@ -305,7 +307,7 @@ type ConfigCenterInstanceItem struct {
 	ClientIp        string
 	Labels          map[string]string
 	ReleaseKey      string
-	LastSeenAt      string
+	LastSeenAt      *gtime.Time
 }
 
 type ConfigCenterInstanceListOutput struct {

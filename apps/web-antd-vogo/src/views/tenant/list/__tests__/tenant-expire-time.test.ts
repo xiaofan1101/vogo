@@ -1,12 +1,21 @@
 import { createApp, h, nextTick, ref } from 'vue';
 
+import { setCurrentTimezone } from '@vben/utils';
+
 import Antd from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setupDatePickerTimezone } from '#/adapter/date-picker-timezone';
+
 import TenantEdit from '../edit.vue';
 
 const api = vi.hoisted(() => ({ edit: vi.fn(), editQuota: vi.fn() }));
+// 应用里 ant-design-vue 用的是 es 版；vitest 加载的是 CommonJS 版（lib），选择器读的是 lib 里那份 dayjs 配置。
+vi.mock(
+  'ant-design-vue/es/vc-picker/generate/dayjs',
+  () => import('ant-design-vue/lib/vc-picker/generate/dayjs'),
+);
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/api/tenant/package', () => ({
@@ -33,7 +42,7 @@ async function flush() {
   }
 }
 
-async function mountNewTenant() {
+async function mountTenant(record?: Record<string, unknown>) {
   const host = document.createElement('div');
   document.body.append(host);
   const open = ref(false);
@@ -42,6 +51,7 @@ async function mountNewTenant() {
       h(TenantEdit, {
         'onUpdate:open': (value: boolean) => (open.value = value),
         open: open.value,
+        record: record as never,
       }),
   });
   app.use(Antd);
@@ -68,6 +78,7 @@ async function type(placeholder: string, value: string) {
 }
 
 afterEach(() => {
+  setCurrentTimezone();
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
   vi.clearAllMocks();
@@ -79,7 +90,7 @@ describe('tenant expire time', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
     api.edit.mockResolvedValue({ id: 'acme' });
-    await mountNewTenant();
+    await mountTenant();
     await type('tenant.list.validateName', 'Acme');
     await type('tenant.list.validateContact', 'Alice');
     document
@@ -111,5 +122,63 @@ describe('tenant expire time', () => {
     const { expireAt } = api.edit.mock.calls[0]![0] as { expireAt: string };
     expect(expireAt).toMatch(RFC3339_WITH_OFFSET);
     expect(dayjs(expireAt).format('YYYY-MM-DD HH:mm:ss')).toBe(shown);
+  });
+
+  it('defaults the expire time to the end of the picked day in the interface time zone', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 9, 10, 15, 30));
+    // 界面时区可在偏好设置里改，和浏览器时区不同；选一个几乎不会是本机时区的。
+    setCurrentTimezone('Pacific/Kiritimati');
+    setupDatePickerTimezone();
+    api.edit.mockResolvedValue({ id: 'acme' });
+    await mountTenant();
+    await type('tenant.list.validateName', 'Acme');
+    await type('tenant.list.validateContact', 'Alice');
+    document
+      .querySelector<HTMLElement>('.ant-modal .ant-select-selector')!
+      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await flush();
+    [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
+      .find((option) => option.textContent?.includes('Basic'))!
+      .click();
+    await flush();
+
+    input('tenant.list.validateExpireAt').dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true }),
+    );
+    await flush();
+    document
+      .querySelector<HTMLElement>('.ant-picker-cell[title="2026-12-31"] .ant-picker-cell-inner')!
+      .click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('.ant-picker-ok button')?.click();
+    await flush();
+    const shown = input('tenant.list.validateExpireAt').value;
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+
+    expect(shown).toBe('2026-12-31 23:59:59');
+    const { expireAt } = api.edit.mock.calls[0]![0] as { expireAt: string };
+    expect(expireAt).toBe('2026-12-31T23:59:59+14:00');
+  });
+
+  it('does not send the listed expire time back when editing a tenant', async () => {
+    api.edit.mockResolvedValue({});
+    // 编辑不改到期时间（续费另有入口），列表里的到期时间只用于显示，后端只接受带时区的 RFC 3339。
+    await mountTenant({
+      contactName: 'Owner',
+      contactPhone: '',
+      domain: '',
+      expireAt: '2027-01-01 08:00:00',
+      id: 'acme',
+      name: 'Acme',
+      packageId: 'pkg_1',
+      status: 1,
+    });
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+
+    expect(api.edit).toHaveBeenCalledOnce();
+    expect(api.edit.mock.calls[0]![0]).toMatchObject({ expireAt: '', id: 'acme', name: 'Acme' });
   });
 });

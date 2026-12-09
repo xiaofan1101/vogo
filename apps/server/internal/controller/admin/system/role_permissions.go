@@ -10,7 +10,6 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	systemrole "vogo/internal/service/system/role"
-	"vogo/utility/viewtime"
 )
 
 func (c *cRole) Workspace(ctx context.Context, req *v1.RoleWorkspaceReq) (*v1.RoleWorkspaceRes, error) {
@@ -28,15 +27,11 @@ func roleWorkspaceResponse(output *model.RolePermissionWorkspace) (*v1.RoleWorks
 		CanGrantAllData: output.CanGrantAllData,
 		MenuIds:         append([]string{}, output.Snapshot.MenuIds...),
 		Version:         output.Snapshot.Version, CatalogVersion: output.CatalogVersion,
+		// 与列表同一个转换：时间转成 UTC 的 RFC 3339（gconv 会转成不带时区的文字）。
+		Role:  mapRoleItem(output.Snapshot.Role),
 		Menus: []v1.RolePermissionMenu{}, Fields: []v1.FieldPermissionResource{},
 		APIs: []v1.OpenAPIPermission{}, Departments: []v1.RolePermissionDept{},
 	}
-	if err := gconv.Scan(output.Snapshot.Role, &res.Role); err != nil {
-		return nil, err
-	}
-	// gconv 把时间转成不带时区的文字，按列表接口的约定改成 UTC 的 RFC 3339。
-	res.Role.ValidFrom = viewtime.Format(output.Snapshot.Role.ValidFrom)
-	res.Role.ValidUntil = viewtime.Format(output.Snapshot.Role.ValidUntil)
 	if err := gconv.Scan(output.Menus, &res.Menus); err != nil {
 		return nil, err
 	}

@@ -1,6 +1,10 @@
 package model
 
-import "mime/multipart"
+import (
+	"mime/multipart"
+
+	"github.com/gogf/gf/v2/os/gtime"
+)
 
 type AttachmentListInput struct {
 	Page        int
@@ -22,7 +26,7 @@ type AttachmentItem struct {
 	Driver    string
 	Status    int
 	CreatedBy int64
-	CreatedAt string
+	CreatedAt *gtime.Time
 	// CreatedByName 优先显示上传人姓名，没有姓名时显示用户名。
 	CreatedByName string
 	// ThumbnailUrl 是图片的短期预览链接，其他类型为空。

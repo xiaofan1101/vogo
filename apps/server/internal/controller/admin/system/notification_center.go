@@ -8,6 +8,7 @@ import (
 	api "vogo/api/admin/system"
 	"vogo/internal/model"
 	notificationservice "vogo/internal/service/notification"
+	"vogo/utility/viewtime"
 )
 
 var NotificationCenter = cNotificationCenter{}
@@ -39,9 +40,20 @@ func (c *cNotificationCenter) Deliveries(ctx context.Context, req *api.Notificat
 	if err != nil {
 		return nil, err
 	}
-	res := &api.NotificationDeliveriesRes{Items: []api.NotificationDeliveryItem{}, Total: total}
-	err = gconv.Scan(items, &res.Items)
-	return res, err
+	return &api.NotificationDeliveriesRes{Items: mapNotificationDeliveries(items), Total: total}, nil
+}
+
+// mapNotificationDeliveries 逐项转换投递记录；时间转成 UTC 的 RFC 3339（gconv 会转成不带时区的文字）。
+func mapNotificationDeliveries(items []model.NotificationDeliveryItem) []api.NotificationDeliveryItem {
+	result := make([]api.NotificationDeliveryItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, api.NotificationDeliveryItem{
+			Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, UserName: item.UserName, ReceiverMasked: item.ReceiverMasked,
+			Channel: item.Channel, Status: item.Status, Attempts: item.Attempts, Error: item.Error,
+			CreatedAt: viewtime.Format(item.CreatedAt), SentAt: viewtime.Format(item.SentAt),
+		})
+	}
+	return result
 }
 func (c *cNotificationCenter) Retry(ctx context.Context, req *api.NotificationRetryReq) (*api.NotificationRetryRes, error) {
 	return &api.NotificationRetryRes{}, notificationservice.NotificationCenter().Retry(ctx, req.Id)

@@ -106,6 +106,22 @@ describe('visual generator field configuration', () => {
     ]);
   });
 
+  it('keeps the primary key out of the edit form', async () => {
+    const { host } = await mountFieldConfig();
+
+    libraryChip(host, 'dev.texts.primaryKey').click();
+    await flush();
+
+    // 生成时主键永远不进编辑表单，属性面板里也不能把它设成可编辑。
+    const editable = [
+      ...host.querySelectorAll<HTMLElement>('.field-property-panel .ant-form-item'),
+    ].find(
+      (item) =>
+        item.querySelector('.ant-form-item-label')?.textContent?.trim() === 'dev.texts.edit2',
+    )!;
+    expect(editable.querySelector('.ant-segmented')?.classList).toContain('ant-segmented-disabled');
+  });
+
   it('types a remote multiple select as an array of string ids', async () => {
     const { host } = await mountFieldConfig();
     libraryChip(host, 'dev.texts.name').click();

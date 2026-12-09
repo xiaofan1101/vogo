@@ -1,6 +1,10 @@
 package model
 
-import "mime/multipart"
+import (
+	"mime/multipart"
+
+	"github.com/gogf/gf/v2/os/gtime"
+)
 
 type CmsCategoryListInput struct {
 	Page     int
@@ -54,21 +58,21 @@ type CmsArticleListOutput struct {
 
 type CmsArticleItem struct {
 	AuditInfo
-	Id             int64  `json:"id"`
-	CategoryId     int64  `json:"category_id"`
-	CategoryName   string `json:"category_name"`
-	Title          string `json:"title"`
-	Slug           string `json:"slug"`
-	Summary        string `json:"summary"`
-	Content        string `json:"content"`
-	Cover          string `json:"cover"`
-	Type           string `json:"type"`
-	Status         int    `json:"status"`
-	Sort           int    `json:"sort"`
-	SeoTitle       string `json:"seo_title"`
-	SeoKeywords    string `json:"seo_keywords"`
-	SeoDescription string `json:"seo_description"`
-	PublishedAt    string `json:"published_at"`
+	Id             int64       `json:"id"`
+	CategoryId     int64       `json:"category_id"`
+	CategoryName   string      `json:"category_name"`
+	Title          string      `json:"title"`
+	Slug           string      `json:"slug"`
+	Summary        string      `json:"summary"`
+	Content        string      `json:"content"`
+	Cover          string      `json:"cover"`
+	Type           string      `json:"type"`
+	Status         int         `json:"status"`
+	Sort           int         `json:"sort"`
+	SeoTitle       string      `json:"seo_title"`
+	SeoKeywords    string      `json:"seo_keywords"`
+	SeoDescription string      `json:"seo_description"`
+	PublishedAt    *gtime.Time `json:"published_at"`
 }
 
 type CmsArticleEditInput struct {
@@ -152,32 +156,32 @@ type MemberListOutput struct {
 
 type MemberItem struct {
 	AuditInfo
-	Id                 int64  `json:"id"`
-	UserId             string `json:"user_id"`
-	Username           string `json:"username"`
-	Phone              string `json:"phone"`
-	Email              string `json:"email"`
-	EmailVerified      bool   `json:"email_verified"`
-	Nickname           string `json:"nickname"`
-	RealName           string `json:"real_name"`
-	AvatarAttachmentId int64  `json:"avatar_attachment_id"`
-	AvatarUrl          string `json:"avatar_url"`
-	Gender             int    `json:"gender"`
-	Birthday           string `json:"birthday"`
-	LevelId            int64  `json:"level_id"`
-	LevelName          string `json:"level_name"`
-	GroupId            int64  `json:"group_id"`
-	GroupName          string `json:"group_name"`
-	Points             int64  `json:"points"`
-	Balance            int64  `json:"balance"`
-	Status             int    `json:"status"`
-	RegisterAt         string `json:"register_at"`
-	RegisterIp         string `json:"register_ip"`
-	LastLoginAt        string `json:"last_login_at"`
-	Remark             string `json:"remark"`
-	TermsVersion       string `json:"terms_version"`
-	PrivacyVersion     string `json:"privacy_version"`
-	LegalAcceptedAt    string `json:"legal_accepted_at"`
+	Id                 int64       `json:"id"`
+	UserId             string      `json:"user_id"`
+	Username           string      `json:"username"`
+	Phone              string      `json:"phone"`
+	Email              string      `json:"email"`
+	EmailVerified      bool        `json:"email_verified"`
+	Nickname           string      `json:"nickname"`
+	RealName           string      `json:"real_name"`
+	AvatarAttachmentId int64       `json:"avatar_attachment_id"`
+	AvatarUrl          string      `json:"avatar_url"`
+	Gender             int         `json:"gender"`
+	Birthday           string      `json:"birthday"`
+	LevelId            int64       `json:"level_id"`
+	LevelName          string      `json:"level_name"`
+	GroupId            int64       `json:"group_id"`
+	GroupName          string      `json:"group_name"`
+	Points             int64       `json:"points"`
+	Balance            int64       `json:"balance"`
+	Status             int         `json:"status"`
+	RegisterAt         *gtime.Time `json:"register_at"`
+	RegisterIp         string      `json:"register_ip"`
+	LastLoginAt        *gtime.Time `json:"last_login_at"`
+	Remark             string      `json:"remark"`
+	TermsVersion       string      `json:"terms_version"`
+	PrivacyVersion     string      `json:"privacy_version"`
+	LegalAcceptedAt    *gtime.Time `json:"legal_accepted_at"`
 }
 
 type MemberEditInput struct {
@@ -267,14 +271,14 @@ type MemberPointsLogListOutput struct {
 }
 
 type MemberPointsLogItem struct {
-	Id         int64  `json:"id"`
-	MemberId   int64  `json:"member_id"`
-	Username   string `json:"username"`
-	ChangeType string `json:"change_type"`
-	Points     int64  `json:"points"`
-	Balance    int64  `json:"balance"`
-	Reason     string `json:"reason"`
-	CreatedAt  string `json:"created_at"`
+	Id         int64       `json:"id"`
+	MemberId   int64       `json:"member_id"`
+	Username   string      `json:"username"`
+	ChangeType string      `json:"change_type"`
+	Points     int64       `json:"points"`
+	Balance    int64       `json:"balance"`
+	Reason     string      `json:"reason"`
+	CreatedAt  *gtime.Time `json:"created_at"`
 }
 
 type MemberLoginLogListInput struct {
@@ -295,14 +299,14 @@ type MemberLoginLogListOutput struct {
 }
 
 type MemberLoginLogItem struct {
-	Id        int64  `json:"id"`
-	MemberId  int64  `json:"member_id"`
-	Username  string `json:"username"`
-	Ip        string `json:"ip"`
-	UserAgent string `json:"user_agent"`
-	Success   bool   `json:"success"`
-	Message   string `json:"message"`
-	CreatedAt string `json:"created_at"`
+	Id        int64       `json:"id"`
+	MemberId  int64       `json:"member_id"`
+	Username  string      `json:"username"`
+	Ip        string      `json:"ip"`
+	UserAgent string      `json:"user_agent"`
+	Success   bool        `json:"success"`
+	Message   string      `json:"message"`
+	CreatedAt *gtime.Time `json:"created_at"`
 }
 
 type MemberPortalRegisterInput struct {
@@ -351,27 +355,27 @@ type MemberPortalProfileInput struct {
 }
 
 type MemberPortalProfileOutput struct {
-	Id                 int64  `json:"id"`
-	TenantId           string `json:"tenant_id"`
-	UserId             string `json:"user_id"`
-	Username           string `json:"username"`
-	Phone              string `json:"phone"`
-	Email              string `json:"email"`
-	EmailVerified      bool   `json:"email_verified"`
-	Nickname           string `json:"nickname"`
-	RealName           string `json:"real_name"`
-	AvatarAttachmentId int64  `json:"avatar_attachment_id"`
-	AvatarUrl          string `json:"avatar_url"`
-	Gender             int    `json:"gender"`
-	Birthday           string `json:"birthday"`
-	LevelId            int64  `json:"level_id"`
-	GroupId            int64  `json:"group_id"`
-	Points             int64  `json:"points"`
-	Balance            int64  `json:"balance"`
-	Status             int    `json:"status"`
-	RegisterAt         string `json:"register_at"`
-	RegisterIp         string `json:"register_ip"`
-	SessionVersion     int64  `json:"-"`
+	Id                 int64       `json:"id"`
+	TenantId           string      `json:"tenant_id"`
+	UserId             string      `json:"user_id"`
+	Username           string      `json:"username"`
+	Phone              string      `json:"phone"`
+	Email              string      `json:"email"`
+	EmailVerified      bool        `json:"email_verified"`
+	Nickname           string      `json:"nickname"`
+	RealName           string      `json:"real_name"`
+	AvatarAttachmentId int64       `json:"avatar_attachment_id"`
+	AvatarUrl          string      `json:"avatar_url"`
+	Gender             int         `json:"gender"`
+	Birthday           string      `json:"birthday"`
+	LevelId            int64       `json:"level_id"`
+	GroupId            int64       `json:"group_id"`
+	Points             int64       `json:"points"`
+	Balance            int64       `json:"balance"`
+	Status             int         `json:"status"`
+	RegisterAt         *gtime.Time `json:"register_at"`
+	RegisterIp         string      `json:"register_ip"`
+	SessionVersion     int64       `json:"-"`
 	// EmailChangeAvailable 表示平台邮件服务可用，会员中心可以更换邮箱。
 	EmailChangeAvailable bool `json:"-"`
 	// DeletedRetentionYears 是注销后账号保留的年数，注销说明里告诉会员。

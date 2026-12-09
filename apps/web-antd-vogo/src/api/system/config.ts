@@ -74,9 +74,9 @@ export namespace ConfigApi {
     collector: string;
     samplePercent: number;
     error: string;
-    /** 开启后最近一次发送失败的原因和时间。 */
+    /** 开启后最近一次发送失败的原因和时间（UTC，RFC 3339）；没有失败时都为空。 */
     lastExportError: string;
-    lastExportErrorAt: null | string;
+    lastExportErrorAt: string;
   }
 
   /** 处理本次请求的服务进程里，指标端点和链路追踪的实际状态；只返回给平台。 */

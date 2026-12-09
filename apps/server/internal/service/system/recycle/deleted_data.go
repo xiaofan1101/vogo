@@ -34,6 +34,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/utility/batchids"
+	"vogo/utility/viewtime"
 )
 
 type sDeletedData struct{}
@@ -208,7 +209,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		}
 		for _, row := range rows {
 			item := model.DeletedDataItem{Id: row["id"].String(), Values: map[string]string{},
-				DeletedAt: row["deleted_at"].String(), DeletedBy: names[row["deleted_by"].Int64()]}
+				DeletedAt: viewtime.Format(row["deleted_at"].GTime()), DeletedBy: names[row["deleted_by"].Int64()]}
 			if !policy.CanView(input.Resource, "deletedAt") {
 				item.DeletedAt = ""
 			}

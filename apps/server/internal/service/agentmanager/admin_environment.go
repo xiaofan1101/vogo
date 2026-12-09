@@ -101,7 +101,7 @@ func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelS
 	for _, row := range rows {
 		items = append(items, agentmodel.RuntimeEnvironmentItem{
 			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
+				CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 			Id: row.Id, TenantId: tenantID, Code: row.Code, Name: row.Name, Description: row.Description,
 			IsDefault: row.IsDefault, Status: row.Status, NodeCount: row.NodeCount,
 			OnlineCount: row.OnlineCount,
@@ -487,7 +487,7 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 		}
 		items = append(items, agentmodel.ConfigurationItem{
 			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
+				CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId, EnvironmentCode: row.EnvironmentCode,
 			EnvironmentName: row.EnvironmentName, AgentType: row.AgentType,
 			CertificateAuthorityId: authorityID, CertificateValidityDays: validityDays,

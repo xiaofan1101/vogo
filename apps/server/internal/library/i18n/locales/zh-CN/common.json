@@ -1,4 +1,6 @@
 {
+  "common.batch_id_invalid": "批量操作包含无效 ID",
+  "common.batch_ids_required": "请选择至少一项数据",
   "common.batch_limit": "单次批量操作最多支持 100 项",
   "common.created_from_invalid": "开始时间格式无效",
   "common.created_to_invalid": "结束时间格式无效",

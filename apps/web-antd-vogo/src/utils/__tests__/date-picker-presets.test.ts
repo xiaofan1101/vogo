@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { setCurrentTimezone } from '@vben/utils';
+
 import dayjs from 'dayjs';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse, type SFCDescriptor } from 'vue/compiler-sfc';
 
 import {
@@ -129,7 +131,29 @@ function scanTemplateDatePickers(): PickerScan {
   return { compliant, violations };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+  setCurrentTimezone();
+});
+
 describe('date picker presets', () => {
+  it('counts today from the interface time zone by default', () => {
+    // 界面时区可在偏好设置里改，和浏览器时区不同；选一个几乎不会是本机时区的。
+    setCurrentTimezone('Pacific/Kiritimati');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 此刻在 Kiritimati（UTC+14）已是 9 月 8 日 00:15:30，在 UTC 和东八区仍是 9 月 7 日。
+    vi.setSystemTime(new Date('2026-09-07T10:15:30Z'));
+
+    const [today] = createHistoryDateRangePresets(undefined, translate);
+    const single = createDatePickerPresets(undefined, translate);
+
+    expect(today?.value.map((date) => date.format())).toEqual([
+      '2026-09-08T00:00:00+14:00',
+      '2026-09-08T23:59:59+14:00',
+    ]);
+    expect(single[1]?.value.format()).toBe('2026-09-08T00:15:30+14:00');
+  });
+
   it('provides common single-date shortcuts', () => {
     const presets = createDatePickerPresets(now, translate);
 

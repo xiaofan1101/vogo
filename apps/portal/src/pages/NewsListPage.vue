@@ -6,6 +6,7 @@ import { computed, onMounted, ref } from 'vue';
 import { getArticleListApi } from '../api';
 import { copy } from '../copy';
 import { usePageMeta } from '../site/page-meta';
+import { formatLocalDate } from '../time-text';
 
 defineOptions({ name: 'PortalNewsListPage' });
 
@@ -41,7 +42,7 @@ onMounted(() => load(1));
     </div>
     <div v-if="items.length" class="news-list">
       <RouterLink v-for="item in items" :key="item.id" class="news-card" :to="`/news/${item.slug}`">
-        <small>{{ item.publishedAt?.slice(0, 10) }}</small>
+        <small>{{ formatLocalDate(item.publishedAt) }}</small>
         <h3>{{ item.title }}</h3>
         <p>{{ item.summary }}</p>
       </RouterLink>

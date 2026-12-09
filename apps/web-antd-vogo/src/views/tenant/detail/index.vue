@@ -14,6 +14,7 @@ import {
   type TenantApi,
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import { labelValue, withNote } from '#/utils/list-text';
 
 defineOptions({ name: 'TenantDetail' });
@@ -69,7 +70,8 @@ const EMPTY = '\u2014';
 /** Remaining days until expiry; undefined when the tenant never expires. */
 const remainingDays = computed(() => {
   if (!detail.value?.expireAt) return undefined;
-  return Math.ceil((new Date(detail.value.expireAt).getTime() - Date.now()) / 86_400_000);
+  // 后端返回 UTC 的 RFC 3339，dayjs 按其中的偏移读出时刻。
+  return Math.ceil(parseInterfaceTime(detail.value.expireAt).diff(interfaceNow()) / 86_400_000);
 });
 
 function expiryHint(days: number | undefined) {

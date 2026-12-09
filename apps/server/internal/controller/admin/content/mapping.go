@@ -4,6 +4,7 @@ import (
 	v1 "vogo/api/admin/content"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func mapCmsArticleListInput(req *v1.CmsArticleListReq) *model.CmsArticleListInput {
@@ -24,7 +25,7 @@ func mapCmsArticleItem(item model.CmsArticleItem) v1.CmsArticleItem {
 		Id:        item.Id, Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content,
 		Cover: item.Cover, Type: item.Type, Status: item.Status, Sort: item.Sort,
 		SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
-		PublishedAt: item.PublishedAt,
+		PublishedAt: viewtime.Format(item.PublishedAt),
 	}
 }
 

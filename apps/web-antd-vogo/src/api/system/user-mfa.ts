@@ -9,8 +9,8 @@ export namespace UserMfaApi {
     available: boolean;
     /** 租户是否要求开启 */
     required: boolean;
-    /** 开启时间 */
-    enabledAt?: null | string;
+    /** 开启时间（UTC，RFC 3339），未开启为空 */
+    enabledAt?: string;
     /** 剩余可用的恢复码个数 */
     recoveryCodesRemaining: number;
   }

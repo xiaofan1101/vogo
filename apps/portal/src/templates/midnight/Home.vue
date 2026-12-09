@@ -7,6 +7,7 @@ import SiteIcon from '../../components/SiteIcon';
 import SiteLink from '../../components/SiteLink.vue';
 import { copy } from '../../copy';
 import { useHomeView } from '../../site/use-home';
+import { formatLocalDate } from '../../time-text';
 import { splitEmphasis } from '../emphasis';
 
 defineOptions({ name: 'MidnightHome' });
@@ -185,7 +186,7 @@ const title = computed(() => splitEmphasis(view.value.hero.title));
             class="tm-card tm-news"
             :to="`/news/${item.slug}`"
           >
-            <small>{{ item.publishedAt?.slice(0, 10) }}</small>
+            <small>{{ formatLocalDate(item.publishedAt) }}</small>
             <h3>{{ item.title }}</h3>
             <p v-if="item.summary">{{ item.summary }}</p>
           </SiteLink>

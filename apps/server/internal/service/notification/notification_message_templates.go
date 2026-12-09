@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
+	"vogo/utility/viewtime"
 )
 
 // 通知标题和正文的长度上限（按字符计），保存模板、预览和渲染结果共用。
@@ -134,7 +135,7 @@ func (s *sNotificationCenter) MessageTemplates(ctx context.Context, keyword stri
 			if err != nil {
 				return err
 			}
-			items = append(items, model.NotificationMessageTemplate{Id: row.Id, Code: row.Code, Name: row.Name, Title: row.Title, Content: row.Content, Channels: gconv.Strings(row.Channels.Array()), Status: row.Status, Remark: row.Remark, UpdatedAt: row.UpdatedAt.String(), Variables: variables})
+			items = append(items, model.NotificationMessageTemplate{Id: row.Id, Code: row.Code, Name: row.Name, Title: row.Title, Content: row.Content, Channels: gconv.Strings(row.Channels.Array()), Status: row.Status, Remark: row.Remark, UpdatedAt: viewtime.Format(row.UpdatedAt), Variables: variables})
 		}
 		return nil
 	})

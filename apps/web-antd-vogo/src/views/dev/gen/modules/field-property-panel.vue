@@ -209,7 +209,9 @@ function setPropValue(
           />
         </a-form-item>
         <a-form-item :label="$t('dev.texts.edit2')">
+          <!-- 主键永远不进编辑表单，生成时也会忽略它的可编辑设置。 -->
           <a-segmented
+            :disabled="field.name === 'id'"
             :options="flagOptions"
             :value="field.isEdit"
             @update:value="updateField(field, 'isEdit', $event)"

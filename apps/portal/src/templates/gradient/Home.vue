@@ -7,6 +7,7 @@ import SiteIcon from '../../components/SiteIcon';
 import SiteLink from '../../components/SiteLink.vue';
 import { copy } from '../../copy';
 import { useHomeView } from '../../site/use-home';
+import { formatLocalDate } from '../../time-text';
 import { splitEmphasis } from '../emphasis';
 
 defineOptions({ name: 'GradientHome' });
@@ -173,7 +174,7 @@ const floats = computed(() => view.value.hero.highlights.slice(0, 2));
             class="tg-card tg-news"
             :to="`/news/${item.slug}`"
           >
-            <small>{{ item.publishedAt?.slice(0, 10) }}</small>
+            <small>{{ formatLocalDate(item.publishedAt) }}</small>
             <h3>{{ item.title }}</h3>
             <p v-if="item.summary">{{ item.summary }}</p>
           </SiteLink>

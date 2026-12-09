@@ -1,9 +1,6 @@
 package system
 
-import (
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
-)
+import "github.com/gogf/gf/v2/frame/g"
 
 // ConfigSettingsReq 读取当前租户在系统配置页可维护的配置
 type ConfigSettingsReq struct {
@@ -74,12 +71,12 @@ type MetricsEndpointStatus struct {
 
 // TracingExportStatus 链路追踪的实际状态；collector 只含上报地址的协议和主机，lastExportError 是开启后最近一次发送失败的原因。
 type TracingExportStatus struct {
-	Running           bool        `json:"running"`
-	Collector         string      `json:"collector"`
-	SamplePercent     int         `json:"samplePercent"`
-	Error             string      `json:"error"`
-	LastExportError   string      `json:"lastExportError"`
-	LastExportErrorAt *gtime.Time `json:"lastExportErrorAt"`
+	Running           bool   `json:"running"`
+	Collector         string `json:"collector"`
+	SamplePercent     int    `json:"samplePercent"`
+	Error             string `json:"error"`
+	LastExportError   string `json:"lastExportError"`
+	LastExportErrorAt string `json:"lastExportErrorAt" dc:"最近一次发送失败的时间（UTC，RFC3339），没有失败为空"`
 }
 
 // ConfigSaveReq 在一个事务里保存整页配置，任一项无效时全部不写入

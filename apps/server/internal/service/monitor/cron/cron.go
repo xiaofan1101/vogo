@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -203,13 +204,13 @@ func fillCronLastRuns(ctx context.Context, tenantId string, items []model.CronIt
 	}
 	latest := dao.SysCronLog.Ctx(ctx).Fields("MAX(id)").Where(do.SysCronLog{TenantId: tenantId}).WhereIn("task_id", ids).Group("task_id")
 	var runs []struct {
-		TaskId     int64  `json:"task_id"`
-		Status     int    `json:"status"`
-		Error      string `json:"error"`
-		TextParams string `json:"text_params"`
-		CreatedAt  string `json:"created_at"`
-		StartedAt  string `json:"started_at"`
-		FinishedAt string `json:"finished_at"`
+		TaskId     int64       `json:"task_id"`
+		Status     int         `json:"status"`
+		Error      string      `json:"error"`
+		TextParams string      `json:"text_params"`
+		CreatedAt  *gtime.Time `json:"created_at"`
+		StartedAt  *gtime.Time `json:"started_at"`
+		FinishedAt *gtime.Time `json:"finished_at"`
 	}
 	if err := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId}).WhereIn("id", latest).
 		Fields("task_id, status, error, text_params, created_at, started_at, finished_at").Scan(&runs); err != nil {

@@ -1,9 +1,6 @@
 package system
 
-import (
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
-)
+import "github.com/gogf/gf/v2/frame/g"
 
 type IdentityListReq struct {
 	g.Meta `path:"/identity-source/list" method:"get" tags:"身份源" summary:"身份源列表"`
@@ -200,12 +197,12 @@ type IdentitySourceInput struct {
 }
 type IdentitySourceItem struct {
 	IdentitySourceInput
-	HasSecret          bool        `json:"hasSecret"`
-	HasDirectorySecret bool        `json:"hasDirectorySecret"`
-	RootDeptId         int64       `json:"rootDeptId,string"`
-	LastSyncAt         *gtime.Time `json:"lastSyncAt"`
-	LastError          string      `json:"lastError"`
-	BoundUsers         int         `json:"boundUsers"`
+	HasSecret          bool   `json:"hasSecret"`
+	HasDirectorySecret bool   `json:"hasDirectorySecret"`
+	RootDeptId         int64  `json:"rootDeptId,string"`
+	LastSyncAt         string `json:"lastSyncAt" dc:"最近成功应用完整快照的时间（UTC，RFC3339），从未同步为空"`
+	LastError          string `json:"lastError"`
+	BoundUsers         int    `json:"boundUsers"`
 }
 type IdentityQuery struct {
 	Page     int    `json:"page"`
@@ -216,20 +213,20 @@ type IdentityQuery struct {
 	Status   string `json:"status" v:"max-length:32#identity.query_status_too_long"`
 }
 type IdentityAccount struct {
-	EmployeeId    int64       `json:"employeeId,string"`
-	Email         string      `json:"email,omitempty"`
-	Phone         string      `json:"phone,omitempty"`
-	DepartmentIDs []string    `json:"departmentIds,omitempty"`
-	Id            int64       `json:"id,string"`
-	SourceId      int64       `json:"sourceId,string"`
-	UserId        int64       `json:"userId,string"`
-	ExternalId    string      `json:"externalId"`
-	Username      string      `json:"username"`
-	DisplayName   string      `json:"displayName"`
-	Status        string      `json:"status"`
-	Reason        string      `json:"reason"`
-	VerifiedAt    *gtime.Time `json:"verifiedAt"`
-	ValidUntil    *gtime.Time `json:"validUntil"`
+	EmployeeId    int64    `json:"employeeId,string"`
+	Email         string   `json:"email,omitempty"`
+	Phone         string   `json:"phone,omitempty"`
+	DepartmentIDs []string `json:"departmentIds,omitempty"`
+	Id            int64    `json:"id,string"`
+	SourceId      int64    `json:"sourceId,string"`
+	UserId        int64    `json:"userId,string"`
+	ExternalId    string   `json:"externalId"`
+	Username      string   `json:"username"`
+	DisplayName   string   `json:"displayName"`
+	Status        string   `json:"status"`
+	Reason        string   `json:"reason"`
+	VerifiedAt    string   `json:"verifiedAt" dc:"最近成功确认准入的时间（UTC，RFC3339）"`
+	ValidUntil    string   `json:"validUntil" dc:"目录身份状态验证结果截止时间（UTC，RFC3339）"`
 }
 type IdentitySyncRun struct {
 	Id            int64          `json:"id,string"`
@@ -238,8 +235,8 @@ type IdentitySyncRun struct {
 	Mode          string         `json:"mode"`
 	Status        string         `json:"status"`
 	ErrorMessage  string         `json:"errorMessage"`
-	CreatedAt     *gtime.Time    `json:"createdAt"`
-	FinishedAt    *gtime.Time    `json:"finishedAt"`
+	CreatedAt     string         `json:"createdAt" dc:"创建时间（UTC，RFC3339）"`
+	FinishedAt    string         `json:"finishedAt" dc:"结束时间（UTC，RFC3339），未结束为空"`
 	Summary       map[string]any `json:"summary"`
 }
 type IdentitySyncItem struct {

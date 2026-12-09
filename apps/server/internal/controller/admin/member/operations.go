@@ -8,6 +8,7 @@ import (
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	memberservice "vogo/internal/service/member"
+	"vogo/utility/viewtime"
 )
 
 func (c *cMember) SetGroup(ctx context.Context, req *v1.TenantMemberSetGroupReq) (*v1.TenantMemberSetGroupRes, error) {
@@ -92,7 +93,7 @@ func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanc
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberBalanceLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username,
 			ChangeType: item.ChangeType, Amount: item.Amount, BeforeBalance: item.BeforeBalance, AfterBalance: item.AfterBalance,
-			BizNo: item.BizNo, Reason: item.Reason, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt})
+			BizNo: item.BizNo, Reason: item.Reason, CreatedBy: item.CreatedBy, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.TenantMemberBalanceLogListRes{Items: items, Total: output.Total}, nil
 }
@@ -106,7 +107,7 @@ func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinLi
 	items := make([]v1.TenantMemberCheckinItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberCheckinItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username,
-			CheckinDate: item.CheckinDate, RewardPoints: item.RewardPoints, CreatedAt: item.CreatedAt})
+			CheckinDate: item.CheckinDate, RewardPoints: item.RewardPoints, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.TenantMemberCheckinListRes{Items: items, Total: output.Total}, nil
 }
@@ -156,7 +157,7 @@ func (c *cMember) NoticeRecipientList(ctx context.Context, req *v1.TenantMemberN
 	items := make([]v1.TenantMemberNoticeRecipientItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberNoticeRecipientItem{MemberId: item.MemberId, Username: item.Username,
-			IsRead: item.IsRead, ReadAt: item.ReadAt, CreatedAt: item.CreatedAt})
+			IsRead: item.IsRead, ReadAt: viewtime.Format(item.ReadAt), CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.TenantMemberNoticeRecipientListRes{Items: items, Total: output.Total}, nil
 }

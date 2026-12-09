@@ -1,5 +1,7 @@
 package model
 
+import "github.com/gogf/gf/v2/os/gtime"
+
 type NoticeInboxListInput struct {
 	Keyword     string
 	Category    string
@@ -20,7 +22,7 @@ type NoticeInboxItem struct {
 	TextParams string
 	Type       int
 	IsRead     bool
-	CreatedAt  string
+	CreatedAt  *gtime.Time
 }
 
 type NoticeInboxListOutput struct {

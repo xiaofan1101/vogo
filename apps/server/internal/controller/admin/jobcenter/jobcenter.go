@@ -14,6 +14,7 @@ import (
 	jobmodel "vogo/internal/model/jobcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
 	systemsession "vogo/internal/service/system/session"
+	"vogo/utility/viewtime"
 )
 
 var JobCenter = cJobCenter{}
@@ -96,7 +97,7 @@ func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobLi
 		items = append(items, v1.JobItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, EnvironmentId: item.EnvironmentId, EnvironmentName: item.EnvironmentName, Code: item.Code, Name: item.Name,
 			TriggerType: item.ScheduleType, CronExpression: item.CronExpression, Timezone: item.Timezone, IntervalSeconds: item.IntervalSeconds,
 			HandlerType: item.HandlerType, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
-			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt})
+			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: viewtime.Format(item.NextTriggerAt), LastTriggeredAt: viewtime.Format(item.LastTriggeredAt)})
 	}
 	return &v1.JobListRes{Items: items, Total: data.Total}, nil
 }
@@ -183,7 +184,7 @@ func (c *cJobCenter) ExecutionDetail(ctx context.Context, req *v1.ExecutionDetai
 	shards := make([]v1.ExecutionShardItem, 0, len(data.Shards))
 	for _, item := range data.Shards {
 		shards = append(shards, v1.ExecutionShardItem{Id: item.Id, ExecutionId: item.ExecutionId, ShardIndex: item.ShardIndex, ShardTotal: item.ShardTotal,
-			Status: item.Status, CurrentAttempt: item.CurrentAttempt, AttemptCount: item.AttemptCount, AgentId: item.AgentId, AgentName: item.AgentName, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, Error: item.Error})
+			Status: item.Status, CurrentAttempt: item.CurrentAttempt, AttemptCount: item.AttemptCount, AgentId: item.AgentId, AgentName: item.AgentName, StartedAt: viewtime.Format(item.StartedAt), FinishedAt: viewtime.Format(item.FinishedAt), Error: item.Error})
 	}
 	return &v1.ExecutionDetailRes{ExecutionItem: toAPIExecutionItem(data.ExecutionItem), TriggerParams: triggerParams, Result: result, Shards: shards, Attempts: toAPIExecutionAttemptItems(data.Attempts)}, nil
 }
@@ -201,7 +202,7 @@ func toAPIExecutionAttemptItems(items []jobmodel.ExecutionAttemptItem) []v1.Exec
 	attempts := make([]v1.ExecutionAttemptItem, 0, len(items))
 	for _, item := range items {
 		attempts = append(attempts, v1.ExecutionAttemptItem{Id: item.Id, ExecutionId: item.ExecutionId, ShardId: item.ShardId, AgentId: item.AgentId,
-			AttemptNo: item.AttemptNo, Status: item.Status, DispatchedAt: item.DispatchedAt, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, DurationMs: item.DurationMs, Error: item.Error})
+			AttemptNo: item.AttemptNo, Status: item.Status, DispatchedAt: viewtime.Format(item.DispatchedAt), StartedAt: viewtime.Format(item.StartedAt), FinishedAt: viewtime.Format(item.FinishedAt), DurationMs: item.DurationMs, Error: item.Error})
 	}
 	return attempts
 }
@@ -399,7 +400,7 @@ func toModelDependencies(items []v1.JobDependencyInput) []jobmodel.JobDependency
 func toAPIExecutionItem(item jobmodel.ExecutionItem) v1.ExecutionItem {
 	return v1.ExecutionItem{Id: item.Id, JobId: item.JobId, JobCode: item.JobCode, JobName: item.JobName, HandlerType: item.HandlerType, TriggerType: item.TriggerType,
 		Status: item.Status, Progress: item.Progress, TotalShards: item.TotalShards, SuccessShards: item.SuccessShards, FailedShards: item.FailedShards,
-		ScheduledAt: item.ScheduledAt, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, DurationMs: item.DurationMs, Error: item.Error}
+		ScheduledAt: viewtime.Format(item.ScheduledAt), StartedAt: viewtime.Format(item.StartedAt), FinishedAt: viewtime.Format(item.FinishedAt), DurationMs: item.DurationMs, Error: item.Error}
 }
 
 func decodeJSONMap(raw json.RawMessage) (map[string]any, error) {

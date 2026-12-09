@@ -17459,13 +17459,11 @@
             "type": "string"
           },
           "validUntil": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "目录身份状态验证结果截止时间（UTC，RFC3339）",
             "type": "string"
           },
           "verifiedAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "最近成功确认准入的时间（UTC，RFC3339）",
             "type": "string"
           }
         },
@@ -17767,8 +17765,7 @@
             "type": "string"
           },
           "lastSyncAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "最近成功应用完整快照的时间（UTC，RFC3339），从未同步为空",
             "type": "string"
           },
           "mappings": {
@@ -18345,8 +18342,7 @@
             "type": "string"
           },
           "lastSyncAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "最近成功应用完整快照的时间（UTC，RFC3339），从未同步为空",
             "type": "string"
           },
           "mappings": {
@@ -18444,16 +18440,14 @@
       "admin.system.IdentitySyncRun": {
         "properties": {
           "createdAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "创建时间（UTC，RFC3339）",
             "type": "string"
           },
           "errorMessage": {
             "type": "string"
           },
           "finishedAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "结束时间（UTC，RFC3339），未结束为空",
             "type": "string"
           },
           "id": {
@@ -22050,8 +22044,7 @@
             "type": "string"
           },
           "lastExportErrorAt": {
-            "format": "date-time",
-            "nullable": true,
+            "description": "最近一次发送失败的时间（UTC，RFC3339），没有失败为空",
             "type": "string"
           },
           "running": {
@@ -22658,9 +22651,7 @@
             "type": "boolean"
           },
           "enabledAt": {
-            "description": "开启时间",
-            "format": "date-time",
-            "nullable": true,
+            "description": "开启时间（UTC，RFC3339），未开启为空",
             "type": "string"
           },
           "recoveryCodesRemaining": {
@@ -22723,9 +22714,7 @@
       "admin.system.UserProfileRes": {
         "properties": {
           "createdAt": {
-            "description": "账号创建时间",
-            "format": "date-time",
-            "nullable": true,
+            "description": "账号创建时间（UTC，RFC3339）",
             "type": "string"
           },
           "deptName": {
@@ -22743,9 +22732,7 @@
             "type": "string"
           },
           "lastLoginAt": {
-            "description": "最近一次登录成功的时间",
-            "format": "date-time",
-            "nullable": true,
+            "description": "最近一次登录成功的时间（UTC，RFC3339），从未登录为空",
             "type": "string"
           },
           "phone": {

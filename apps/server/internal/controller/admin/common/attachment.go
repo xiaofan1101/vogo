@@ -13,6 +13,7 @@ import (
 	v1 "vogo/api/admin/common"
 	"vogo/internal/model"
 	systemattachment "vogo/internal/service/system/attachment"
+	"vogo/utility/viewtime"
 )
 
 var Attachment = cAttachment{}
@@ -62,7 +63,7 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 			Driver:    item.Driver,
 			Status:    item.Status,
 			CreatedBy: item.CreatedBy,
-			CreatedAt: item.CreatedAt,
+			CreatedAt: viewtime.Format(item.CreatedAt),
 
 			CreatedByName:     item.CreatedByName,
 			ThumbnailUrl:      item.ThumbnailUrl,

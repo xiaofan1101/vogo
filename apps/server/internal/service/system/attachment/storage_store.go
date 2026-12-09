@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -110,21 +111,21 @@ func storageConfigIdFromRef(ref string) (int64, bool) {
 }
 
 type StorageConfigRow struct {
-	Id            int64  `json:"id"`
-	Name          string `json:"name"`
-	Driver        string `json:"driver"`
-	LocalPath     string `json:"local_path"`
-	Endpoint      string `json:"endpoint"`
-	Bucket        string `json:"bucket"`
-	Region        string `json:"region"`
-	PublicBaseUrl string `json:"public_base_url"`
-	AccessKey     string `json:"access_key"`
-	SecretCipher  string `json:"secret_cipher"`
-	IsDefault     bool   `json:"is_default"`
-	Status        int    `json:"status"`
-	InUse         bool   `json:"in_use"`
-	Remark        string `json:"remark"`
-	UpdatedAt     string `json:"updated_at"`
+	Id            int64       `json:"id"`
+	Name          string      `json:"name"`
+	Driver        string      `json:"driver"`
+	LocalPath     string      `json:"local_path"`
+	Endpoint      string      `json:"endpoint"`
+	Bucket        string      `json:"bucket"`
+	Region        string      `json:"region"`
+	PublicBaseUrl string      `json:"public_base_url"`
+	AccessKey     string      `json:"access_key"`
+	SecretCipher  string      `json:"secret_cipher"`
+	IsDefault     bool        `json:"is_default"`
+	Status        int         `json:"status"`
+	InUse         bool        `json:"in_use"`
+	Remark        string      `json:"remark"`
+	UpdatedAt     *gtime.Time `json:"updated_at"`
 }
 
 func StorageCredentialRef(id int64) string {

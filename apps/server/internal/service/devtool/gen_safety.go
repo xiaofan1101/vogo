@@ -19,9 +19,9 @@ import (
 	"vogo/internal/service/devtool/parser"
 )
 
-// 代码生成把模块名、表名拼进输出路径和源码，把字段说明、表注释、菜单名原样拼进 Go 与 Vue 源码（text/template 不转义），
-// 所以这些值在保存和生成时都要校验：名字只允许小写字母、数字（表名另允许下划线），显示文字拒绝能打破字符串、结构体标签
-// 或 Vue 插值的字符；字段的标识符和类型按真实表结构重算，不采用客户端提交的值。
+// 代码生成把模块名、表名拼进输出路径和源码，把表注释原样拼进 Go 源码（text/template 不转义），字段说明、表注释写进
+// 后端翻译表和前端语言包，菜单名写进菜单，所以这些值在保存和生成时都要校验：名字只允许小写字母、数字（表名另允许
+// 下划线），显示文字拒绝能打破字符串、结构体标签或插值的字符；字段的标识符和类型按真实表结构重算，不采用客户端提交的值。
 var (
 	genModulePattern     = regexp.MustCompile(`^[a-z][a-z0-9]{0,31}$`)
 	genTablePattern      = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
@@ -186,6 +186,7 @@ func validateArtifactPaths(artifacts []generationArtifact) error {
 		filepath.Join(frontendBase, "api"),
 		filepath.Join(frontendBase, "views"),
 		generatorLocaleRoot(serverRoot),
+		generatorWebLocaleRoot(serverRoot),
 	}
 	for _, artifact := range artifacts {
 		contained := false

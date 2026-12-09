@@ -1,5 +1,7 @@
 package model
 
+import "github.com/gogf/gf/v2/os/gtime"
+
 // TenantListInput 租户列表查询参数。
 type TenantListInput struct {
 	Page        int    `json:"page"`
@@ -18,33 +20,33 @@ type TenantListOutput struct {
 
 type TenantItem struct {
 	AuditInfo
-	Id           string `json:"id"`
-	Name         string `json:"name"`
-	PackageId    string `json:"package_id"`
-	PackageName  string `json:"package_name"`
-	ContactName  string `json:"contact_name"`
-	ContactPhone string `json:"contact_phone"`
-	Domain       string `json:"domain"`
-	ExpireAt     string `json:"expire_at"`
-	Status       int    `json:"status"`
-	Sort         int    `json:"sort"`
+	Id           string      `json:"id"`
+	Name         string      `json:"name"`
+	PackageId    string      `json:"package_id"`
+	PackageName  string      `json:"package_name"`
+	ContactName  string      `json:"contact_name"`
+	ContactPhone string      `json:"contact_phone"`
+	Domain       string      `json:"domain"`
+	ExpireAt     *gtime.Time `json:"expire_at"`
+	Status       int         `json:"status"`
+	Sort         int         `json:"sort"`
 }
 
 type TenantDetailOutput struct {
-	Id           string `json:"id"`
-	Name         string `json:"name"`
-	PackageId    string `json:"package_id"`
-	PackageName  string `json:"package_name"`
-	ContactName  string `json:"contact_name"`
-	ContactPhone string `json:"contact_phone"`
-	ContactEmail string `json:"contact_email"`
-	Domain       string `json:"domain"`
-	ExpireAt     string `json:"expire_at"`
-	GraceDays    int    `json:"grace_days"`
-	Status       int    `json:"status"`
-	Sort         int    `json:"sort"`
-	Remark       string `json:"remark"`
-	CreatedAt    string `json:"created_at"`
+	Id           string      `json:"id"`
+	Name         string      `json:"name"`
+	PackageId    string      `json:"package_id"`
+	PackageName  string      `json:"package_name"`
+	ContactName  string      `json:"contact_name"`
+	ContactPhone string      `json:"contact_phone"`
+	ContactEmail string      `json:"contact_email"`
+	Domain       string      `json:"domain"`
+	ExpireAt     *gtime.Time `json:"expire_at"`
+	GraceDays    int         `json:"grace_days"`
+	Status       int         `json:"status"`
+	Sort         int         `json:"sort"`
+	Remark       string      `json:"remark"`
+	CreatedAt    *gtime.Time `json:"created_at"`
 	Quotas       []TenantQuotaInfo
 }
 
@@ -185,19 +187,19 @@ type TenantPackageItem struct {
 }
 
 type TenantPackageDetailOutput struct {
-	Id                string  `json:"id"`
-	Name              string  `json:"name"`
-	Code              string  `json:"code"`
-	Version           int     `json:"version"`
-	MaxUsers          int     `json:"max_users"`
-	MaxStorage        int64   `json:"max_storage"`
-	MonthlyPriceCents int64   `json:"monthly_price_cents"`
-	AllowCustomBrand  bool    `json:"allow_custom_brand"`
-	MenuIds           []int64 `json:"menu_ids"`
-	Status            int     `json:"status"`
-	Sort              int     `json:"sort"`
-	Remark            string  `json:"remark"`
-	CreatedAt         string  `json:"created_at"`
+	Id                string      `json:"id"`
+	Name              string      `json:"name"`
+	Code              string      `json:"code"`
+	Version           int         `json:"version"`
+	MaxUsers          int         `json:"max_users"`
+	MaxStorage        int64       `json:"max_storage"`
+	MonthlyPriceCents int64       `json:"monthly_price_cents"`
+	AllowCustomBrand  bool        `json:"allow_custom_brand"`
+	MenuIds           []int64     `json:"menu_ids"`
+	Status            int         `json:"status"`
+	Sort              int         `json:"sort"`
+	Remark            string      `json:"remark"`
+	CreatedAt         *gtime.Time `json:"created_at"`
 }
 
 type TenantPackageEditInput struct {

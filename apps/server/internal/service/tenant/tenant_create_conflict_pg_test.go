@@ -44,7 +44,7 @@ func TestConcurrentTenantCreateWithSameIdIsRejectedPostgres(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		_, err := Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "并发租户", ContactName: "联系人", PackageId: pkg,
-			ExpireAt: time.Now().AddDate(1, 0, 0).Format("2006-01-02 15:04:05"), GraceDays: 7, Status: consts.TenantStatusEnabled})
+			ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled})
 		done <- err
 	}()
 	select {
@@ -82,7 +82,7 @@ func TestCreatingTenantWithDeletedTenantIdIsRejectedPostgres(t *testing.T) {
 					return err
 				}
 				_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: deleted, Name: "重建租户", ContactName: "联系人", PackageId: pkg,
-					ExpireAt: time.Now().AddDate(1, 0, 0).Format("2006-01-02 15:04:05"), GraceDays: 7, Status: consts.TenantStatusEnabled})
+					ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled})
 				if reason, _, ok := inputerror.ClientText(ctx, err); !ok || reason != "tenant.id_used_by_deleted_tenant" {
 					return fmt.Errorf("creating a tenant with a deleted tenant's id must return tenant.id_used_by_deleted_tenant, got %v", err)
 				}
@@ -112,7 +112,7 @@ func TestTenantDomainUsedByAnotherTenantIsRejectedPostgres(t *testing.T) {
 					return err
 				}
 				input := &model.TenantEditInput{Name: "域名冲突", ContactName: "联系人", PackageId: pkg, Domain: strings.ToUpper(domain),
-					ExpireAt: time.Now().AddDate(1, 0, 0).Format("2006-01-02 15:04:05"), GraceDays: 7, Status: consts.TenantStatusEnabled}
+					ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled}
 				if !isCreate {
 					if input.Id, err = insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled); err != nil {
 						return err

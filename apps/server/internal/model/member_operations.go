@@ -1,5 +1,7 @@
 package model
 
+import "github.com/gogf/gf/v2/os/gtime"
+
 type MemberGroupListInput struct {
 	Filters     string
 	CreatedFrom string
@@ -95,7 +97,7 @@ type MemberBalanceLogItem struct {
 	BizNo         string
 	Reason        string
 	CreatedBy     int64
-	CreatedAt     string
+	CreatedAt     *gtime.Time
 }
 
 type MemberBalanceLogListOutput struct {
@@ -120,7 +122,7 @@ type MemberCheckinItem struct {
 	Username     string
 	CheckinDate  string
 	RewardPoints int64
-	CreatedAt    string
+	CreatedAt    *gtime.Time
 }
 
 type MemberCheckinListOutput struct {
@@ -182,8 +184,8 @@ type MemberNoticeRecipientItem struct {
 	MemberId  int64
 	Username  string
 	IsRead    bool
-	ReadAt    string
-	CreatedAt string
+	ReadAt    *gtime.Time
+	CreatedAt *gtime.Time
 }
 
 type MemberNoticeRecipientOutput struct {
@@ -246,8 +248,8 @@ type MemberPortalNoticeItem struct {
 	Title       string
 	Content     string
 	IsRead      bool
-	ReadAt      string
-	PublishedAt string
+	ReadAt      *gtime.Time
+	PublishedAt *gtime.Time
 }
 
 type MemberPortalNoticeOutput struct {

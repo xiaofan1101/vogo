@@ -410,7 +410,8 @@ useFieldAccess('dev:gen');
               </template>
               <!-- Editable -->
               <template v-else-if="column.dataIndex === 'isEdit'">
-                <a-checkbox v-model:checked="record.isEdit" />
+                <!-- 主键永远不进编辑表单，生成时也会忽略它的可编辑设置。 -->
+                <a-checkbox v-model:checked="record.isEdit" :disabled="record.name === 'id'" />
               </template>
               <!-- Required -->
               <template v-else-if="column.dataIndex === 'required'">

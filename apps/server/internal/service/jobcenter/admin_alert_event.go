@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/utility/viewtime"
 )
 
 func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {
@@ -48,23 +49,23 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		return nil, err
 	}
 	var rows []struct {
-		Id           int64  `json:"id"`
-		RuleId       int64  `json:"rule_id"`
-		RuleName     string `json:"rule_name"`
-		JobId        int64  `json:"job_id"`
-		JobCode      string `json:"job_code"`
-		JobName      string `json:"job_name"`
-		ExecutionId  int64  `json:"execution_id"`
-		EventType    string `json:"event_type"`
-		Channel      string `json:"channel"`
-		Receiver     string `json:"receiver"`
-		Status       string `json:"status"`
-		RetryCount   int    `json:"retry_count"`
-		ScheduledAt  string `json:"scheduled_at"`
-		SentAt       string `json:"sent_at"`
-		ErrorMessage string `json:"error_message"`
-		TextParams   string `json:"text_params"`
-		CreatedAt    string `json:"created_at"`
+		Id           int64       `json:"id"`
+		RuleId       int64       `json:"rule_id"`
+		RuleName     string      `json:"rule_name"`
+		JobId        int64       `json:"job_id"`
+		JobCode      string      `json:"job_code"`
+		JobName      string      `json:"job_name"`
+		ExecutionId  int64       `json:"execution_id"`
+		EventType    string      `json:"event_type"`
+		Channel      string      `json:"channel"`
+		Receiver     string      `json:"receiver"`
+		Status       string      `json:"status"`
+		RetryCount   int         `json:"retry_count"`
+		ScheduledAt  *gtime.Time `json:"scheduled_at"`
+		SentAt       *gtime.Time `json:"sent_at"`
+		ErrorMessage string      `json:"error_message"`
+		TextParams   string      `json:"text_params"`
+		CreatedAt    *gtime.Time `json:"created_at"`
 	}
 	err = model.Fields(`event.id,event.rule_id,COALESCE(rule.name,'') AS rule_name,event.job_id,e.job_code,e.job_name,
 		event.execution_id,event.event_type,event.channel,event.receiver,event.status,event.retry_count,event.scheduled_at,
@@ -85,8 +86,8 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		items = append(items, jobmodel.AlertEventItem{
 			Id: row.Id, RuleId: row.RuleId, RuleName: row.RuleName, JobId: row.JobId, JobCode: row.JobCode, JobName: row.JobName,
 			ExecutionId: row.ExecutionId, EventType: row.EventType, Channel: row.Channel, Receiver: receiver,
-			Status: row.Status, RetryCount: row.RetryCount, ScheduledAt: row.ScheduledAt, SentAt: row.SentAt,
-			ErrorMessage: alertEventErrorText(ctx, row.ErrorMessage, row.TextParams), CreatedAt: row.CreatedAt,
+			Status: row.Status, RetryCount: row.RetryCount, ScheduledAt: viewtime.Format(row.ScheduledAt), SentAt: viewtime.Format(row.SentAt),
+			ErrorMessage: alertEventErrorText(ctx, row.ErrorMessage, row.TextParams), CreatedAt: viewtime.Format(row.CreatedAt),
 		})
 	}
 	return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil

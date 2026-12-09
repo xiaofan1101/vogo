@@ -11,6 +11,7 @@ import (
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/library/observability"
 	"vogo/internal/model"
 )
 
@@ -21,7 +22,7 @@ func TestUserMappingPreservesPublicContract(t *testing.T) {
 	}
 
 	response := mapUserListOutput(&model.UserListOutput{Items: []model.UserItem{{
-		AuditInfo: model.AuditInfo{CreatedAt: "2026-08-30"},
+		AuditInfo: model.AuditInfo{CreatedAt: gtime.NewFromStr("2026-08-30T00:00:00Z")},
 		Id:        9, Username: "alice", RealName: "Alice", DeptId: 8, DeptName: "Ops",
 		RoleIds: []string{"3"}, DeptScopeIds: []string{"8"}, IsPlatformSuperAdmin: true,
 		Status: 1,
@@ -79,6 +80,38 @@ func TestUserAndRoleTimesAreUTCRFC3339(t *testing.T) {
 			}
 		}
 	}
+}
+
+// assertJSONTimes 把响应序列化成 JSON，检查给定字段都是 want（时间按 UTC 的 RFC 3339 返回，没有值时为空字符串）。
+func assertJSONTimes(t *testing.T, name string, value any, keys []string, want string) {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document map[string]any
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range keys {
+		if document[key] != want {
+			t.Errorf("%s %s = %#v, want %q", name, key, document[key], want)
+		}
+	}
+}
+
+func TestProfileMfaAndTracingTimesAreUTCRFC3339(t *testing.T) {
+	at := gtime.NewFromTime(time.Date(2026, 12, 9, 11, 30, 47, 0, time.FixedZone("", 8*3600)))
+	const want = "2026-12-09T03:30:47Z"
+	profileKeys := []string{"lastLoginAt", "createdAt"}
+	assertJSONTimes(t, "profile", mapUserProfile(&model.CurrentUserProfile{LastLoginAt: at, CreatedAt: at}), profileKeys, want)
+	assertJSONTimes(t, "profile without times", mapUserProfile(&model.CurrentUserProfile{}), profileKeys, "")
+	assertJSONTimes(t, "mfa", mapMfaStatus(&model.AccountMfaStatus{Enabled: true, EnabledAt: at}), []string{"enabledAt"}, want)
+	assertJSONTimes(t, "mfa not enabled", mapMfaStatus(&model.AccountMfaStatus{}), []string{"enabledAt"}, "")
+
+	failedAt := observability.Status{Tracing: observability.TracingStatus{Running: true, LastExportError: "refused", LastExportErrorAt: at.Time}}
+	assertJSONTimes(t, "tracing", mapObservabilityStatus(context.Background(), &failedAt).Tracing, []string{"lastExportErrorAt"}, want)
+	assertJSONTimes(t, "tracing without failure", mapObservabilityStatus(context.Background(), &observability.Status{}).Tracing, []string{"lastExportErrorAt"}, "")
 }
 
 func TestMenuMappingPreservesNestedTree(t *testing.T) {

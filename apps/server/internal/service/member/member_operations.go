@@ -112,7 +112,7 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 			}
 			output.Items = append(output.Items, model.MemberGroupItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
+					CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 				Id: row.Id, Name: row.Name, Code: row.Code, Status: row.Status, Sort: row.Sort,
 				Remark: row.Remark, MenuIds: menuIds,
 			})
@@ -293,7 +293,7 @@ func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) 
 		for _, row := range rows {
 			items = append(items, model.MemberMenuItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
+					CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 				Id: row.Id, Pid: row.Pid, Name: row.Name, Path: row.Path, Icon: row.Icon,
 				MenuType: row.MenuType, External: row.External, Status: row.Status, Sort: row.Sort, Remark: row.Remark,
 			})
@@ -627,7 +627,7 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 		for _, row := range rows {
 			output.Items = append(output.Items, model.MemberNoticeItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
-					CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)},
+					CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 				Id: row.Id, Title: memberNoticeText(ctx, row.SourceKind, row.Title, row.TextParams), Content: memberNoticeText(ctx, row.SourceKind, row.Content, row.TextParams), TargetType: row.TargetType,
 				TargetIds: notificationinbox.Int64sFromJSON(row.TargetIds), Status: row.Status,
 				PublishedAt: viewtime.Format(row.PublishedAt), Sort: row.Sort, Remark: row.Remark,

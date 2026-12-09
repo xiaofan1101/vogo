@@ -2,13 +2,22 @@ import type { Slots } from 'vue';
 
 import { createApp, h, nextTick } from 'vue';
 
+import { setCurrentTimezone } from '@vben/utils';
+
 import Antd from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setupDatePickerTimezone } from '#/adapter/date-picker-timezone';
+
 import AlertRulePage from '../index.vue';
 
 const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
+// 应用里 ant-design-vue 用的是 es 版；vitest 加载的是 CommonJS 版（lib），选择器读的是 lib 里那份 dayjs 配置。
+vi.mock(
+  'ant-design-vue/es/vc-picker/generate/dayjs',
+  () => import('ant-design-vue/lib/vc-picker/generate/dayjs'),
+);
 vi.mock('#/locales', () => ({ $t: (key: string) => key, $te: () => true }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/composables/use-field-access', () => ({
@@ -46,6 +55,27 @@ async function flush() {
   }
 }
 
+async function pickDayAndSave(date: string) {
+  silencedUntilInput().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+  document
+    .querySelector<HTMLElement>(`.ant-picker-cell[title="${date}"] .ant-picker-cell-inner`)!
+    .click();
+  await flush();
+  document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
+  await flush();
+  const shown = silencedUntilInput().value;
+  const receivers = document.querySelector<HTMLTextAreaElement>(
+    '[data-field="receivers"] textarea',
+  )!;
+  receivers.value = 'ops@example.com';
+  receivers.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  document.querySelector<HTMLButtonElement>('.ant-modal .ant-btn-primary')!.click();
+  await flush();
+  return { sent: api.save.mock.calls[0]?.[0]?.silencedUntil as string, shown };
+}
+
 async function mountAndEdit() {
   api.list.mockResolvedValue({
     items: [
@@ -79,6 +109,8 @@ async function mountAndEdit() {
   document.body.append(host);
   const app = createApp({ render: () => h(AlertRulePage) });
   app.use(Antd);
+  // 与 bootstrap 一致：选择器按界面时区。
+  setupDatePickerTimezone();
   app.directive('access', {});
   app.mount(host);
   cleanup.push(() => {
@@ -100,6 +132,7 @@ afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   document.body.innerHTML = '';
   vi.clearAllMocks();
+  setCurrentTimezone();
 });
 
 describe('alert rule silence time', () => {
@@ -112,28 +145,28 @@ describe('alert rule silence time', () => {
   it('saves the picked silence time with its time zone offset', async () => {
     await mountAndEdit();
 
-    silencedUntilInput().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    await flush();
-    document
-      .querySelector<HTMLElement>('.ant-picker-cell[title="2026-12-20"] .ant-picker-cell-inner')!
-      .click();
-    await flush();
-    document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
-    await flush();
-    const shown = silencedUntilInput().value;
-    const receivers = document.querySelector<HTMLTextAreaElement>(
-      '[data-field="receivers"] textarea',
-    )!;
-    receivers.value = 'ops@example.com';
-    receivers.dispatchEvent(new Event('input', { bubbles: true }));
-    await flush();
-    document.querySelector<HTMLButtonElement>('.ant-modal .ant-btn-primary')!.click();
-    await flush();
+    const { sent, shown } = await pickDayAndSave('2026-12-20');
 
     expect(shown.startsWith('2026-12-20 ')).toBe(true);
-    const sent = api.save.mock.calls[0]?.[0]?.silencedUntil as string;
     // 后端把不带时区的时间按服务器时区解释，浏览器与服务器时区不同时会差几个小时。
     expect(sent).toMatch(RFC3339_WITH_OFFSET);
     expect(dayjs(sent).format('YYYY-MM-DD HH:mm:ss')).toBe(shown);
+  });
+
+  it('shows and saves the silence time in the interface time zone like the list', async () => {
+    // 界面时区可在偏好设置里改，和浏览器时区不同；选一个几乎不会是本机时区的。
+    setCurrentTimezone('Pacific/Kiritimati');
+    await mountAndEdit();
+
+    // 列表的静默截止列和编辑框里的选择器显示同一个钟点。
+    expect(document.querySelector('.ant-table-tbody')!.textContent).toContain(
+      '2026-12-09 17:30:47',
+    );
+    expect(silencedUntilInput().value).toBe('2026-12-09 17:30:47');
+
+    const { sent, shown } = await pickDayAndSave('2026-12-20');
+
+    expect(shown).toBe('2026-12-20 17:30:47');
+    expect(sent).toBe('2026-12-20T17:30:47+14:00');
   });
 });

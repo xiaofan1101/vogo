@@ -4,6 +4,7 @@ import (
 	v1 "vogo/api/admin/member"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func mapMemberListInput(req *v1.TenantMemberListReq) *model.MemberListInput {
@@ -18,9 +19,9 @@ func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes
 			Id:        item.Id, UserId: item.UserId, Username: item.Username, Phone: item.Phone, Email: item.Email, EmailVerified: item.EmailVerified,
 			Nickname: item.Nickname, RealName: item.RealName, AvatarAttachmentId: item.AvatarAttachmentId,
 			AvatarUrl: item.AvatarUrl, Gender: item.Gender, Birthday: item.Birthday, LevelId: item.LevelId,
-			LevelName: item.LevelName, GroupId: item.GroupId, GroupName: item.GroupName, Points: item.Points, Balance: item.Balance, Status: item.Status, RegisterAt: item.RegisterAt,
-			RegisterIp: item.RegisterIp, LastLoginAt: item.LastLoginAt, Remark: item.Remark,
-			TermsVersion: item.TermsVersion, PrivacyVersion: item.PrivacyVersion, LegalAcceptedAt: item.LegalAcceptedAt,
+			LevelName: item.LevelName, GroupId: item.GroupId, GroupName: item.GroupName, Points: item.Points, Balance: item.Balance, Status: item.Status, RegisterAt: viewtime.Format(item.RegisterAt),
+			RegisterIp: item.RegisterIp, LastLoginAt: viewtime.Format(item.LastLoginAt), Remark: item.Remark,
+			TermsVersion: item.TermsVersion, PrivacyVersion: item.PrivacyVersion, LegalAcceptedAt: viewtime.Format(item.LegalAcceptedAt),
 		})
 	}
 	return &v1.TenantMemberListRes{Items: items, Total: output.Total, SearchableFields: output.SearchableFields}
@@ -69,7 +70,7 @@ func mapMemberPointsLogListInput(req *v1.TenantMemberPointsLogListReq) *model.Me
 func mapMemberPointsLogListOutput(output *model.MemberPointsLogListOutput) *v1.TenantMemberPointsLogListRes {
 	items := make([]v1.TenantMemberPointsLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.TenantMemberPointsLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username, ChangeType: item.ChangeType, Points: item.Points, Balance: item.Balance, Reason: item.Reason, CreatedAt: item.CreatedAt})
+		items = append(items, v1.TenantMemberPointsLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username, ChangeType: item.ChangeType, Points: item.Points, Balance: item.Balance, Reason: item.Reason, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.TenantMemberPointsLogListRes{Items: items, Total: output.Total}
 }
@@ -81,7 +82,7 @@ func mapMemberLoginLogListInput(req *v1.TenantMemberLoginLogListReq) *model.Memb
 func mapMemberLoginLogListOutput(output *model.MemberLoginLogListOutput) *v1.TenantMemberLoginLogListRes {
 	items := make([]v1.TenantMemberLoginLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.TenantMemberLoginLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username, Ip: item.Ip, UserAgent: item.UserAgent, Success: item.Success, Message: item.Message, CreatedAt: item.CreatedAt})
+		items = append(items, v1.TenantMemberLoginLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username, Ip: item.Ip, UserAgent: item.UserAgent, Success: item.Success, Message: item.Message, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
 	return &v1.TenantMemberLoginLogListRes{Items: items, Total: output.Total}
 }

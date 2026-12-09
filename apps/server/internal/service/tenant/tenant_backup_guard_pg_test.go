@@ -91,7 +91,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	fullID, reducedID := packageID(full), packageID(reduced)
 	tenantID := fmt.Sprintf("restore_%d", snowflake.GenID()%1_000_000_000)
 	if _, err := Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "恢复租户", ContactName: "联系人", PackageId: fullID,
-		ExpireAt: time.Now().AddDate(1, 0, 0).Format("2006-01-02 15:04:05"), GraceDays: 7, Status: 1}); err != nil {
+		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1}); err != nil {
 		t.Fatal(err)
 	}
 	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "恢复前")

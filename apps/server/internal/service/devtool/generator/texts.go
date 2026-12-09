@@ -133,20 +133,30 @@ func FieldTexts(data TplData) map[i18n.Lang]map[string]string {
 	return texts
 }
 
-// chineseLabel 是中文提示里的字段名：字段说明，没填时用列名。
+// chineseLabel 是中文文字里的字段名：字段说明，没填时用列名。
 func chineseLabel(col GenColumn) string {
-	if label := strings.TrimSpace(col.Dc); label != "" {
-		return label
-	}
-	return col.Name
+	return chineseText(col.Dc, col.Name)
 }
 
-// englishLabel 是英文提示里的字段名：字段说明全是 ASCII 时用说明，否则按列名写（created_at → Created at）。
+// englishLabel 是英文文字里的字段名：字段说明全是 ASCII 时用说明，否则按列名写（created_at → Created at）。
 func englishLabel(col GenColumn) string {
-	if label := strings.TrimSpace(col.Dc); label != "" && isASCII(label) {
+	return englishText(col.Dc, col.Name)
+}
+
+// chineseText 是中文文字里的名称：用户填写的说明（字段说明、表注释），没填时用标识符（列名、表名）。
+func chineseText(label, name string) string {
+	if label = strings.TrimSpace(label); label != "" {
 		return label
 	}
-	words := []rune(strings.ReplaceAll(col.Name, "_", " "))
+	return name
+}
+
+// englishText 是英文文字里的名称：说明全是 ASCII 时用说明，否则按标识符写（created_at → Created at）。
+func englishText(label, name string) string {
+	if label = strings.TrimSpace(label); label != "" && isASCII(label) {
+		return label
+	}
+	words := []rune(strings.ReplaceAll(name, "_", " "))
 	if len(words) > 0 {
 		words[0] = unicode.ToUpper(words[0])
 	}

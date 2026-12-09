@@ -9,7 +9,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -264,9 +263,8 @@ func TestMemberListReturnsRegistrationTimeAndIPPostgres(t *testing.T) {
 		if item.RegisterIp != clientIP {
 			t.Errorf("the list must return the registration IP %s, got %q", clientIP, item.RegisterIp)
 		}
-		registeredAt, err := gtime.StrToTime(item.RegisterAt)
-		if err != nil || registeredAt.Time.Before(before) || registeredAt.Time.After(time.Now().Add(time.Minute)) {
-			t.Errorf("the list must return the registration time of the new member, got %q (%v)", item.RegisterAt, err)
+		if registeredAt := item.RegisterAt; registeredAt == nil || registeredAt.Time.Before(before) || registeredAt.Time.After(time.Now().Add(time.Minute)) {
+			t.Errorf("the list must return the registration time of the new member, got %v", registeredAt)
 		}
 		return nil
 	})

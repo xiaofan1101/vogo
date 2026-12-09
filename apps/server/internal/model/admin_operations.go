@@ -22,7 +22,7 @@ type LoginLogItem struct {
 	Os        string
 	Status    int
 	Msg       string
-	LoginTime string
+	LoginTime *gtime.Time
 }
 
 type LoginLogListOutput struct {
@@ -75,7 +75,7 @@ type OperLogItem struct {
 	Duration   int
 	UserId     int64
 	Username   string
-	CreatedAt  string
+	CreatedAt  *gtime.Time
 }
 
 type OperLogListOutput struct {
@@ -337,11 +337,11 @@ type CronItem struct {
 	Sort           int
 	Remark         string
 	// NextTriggerAt 是下一次计划执行时间，停用或没有计划时为空。
-	NextTriggerAt string
+	NextTriggerAt *gtime.Time
 	// LastRunStatus 是最近一次执行（含手动执行和重试）的状态，从未执行时为 nil；
 	// LastRunAt 取结束、开始或排队时间中最晚记录的一个。
 	LastRunStatus *int
-	LastRunAt     string
+	LastRunAt     *gtime.Time
 	LastRunError  string
 }
 
@@ -754,7 +754,7 @@ type SlowRequestItem struct {
 	Status    int
 	Duration  int
 	Username  string
-	CreatedAt string
+	CreatedAt *gtime.Time
 }
 
 type CronLogListInput struct {
@@ -769,7 +769,7 @@ type CronLogListInput struct {
 type CronLogItem struct {
 	TaskId       int64
 	TriggerKind  string
-	CreatedAt    string
+	CreatedAt    *gtime.Time
 	Id           int64
 	TenantId     string
 	TaskName     string
@@ -777,12 +777,12 @@ type CronLogItem struct {
 	Status       int
 	Error        string
 	Duration     int
-	StartedAt    string
-	FinishedAt   string
+	StartedAt    *gtime.Time
+	FinishedAt   *gtime.Time
 	RetryOf      int64
 	// ConfirmedBy、ConfirmedAt、ConfirmRemark 记录结果未知的执行由谁、何时、为何人工确认。
 	ConfirmedBy   int64
-	ConfirmedAt   string
+	ConfirmedAt   *gtime.Time
 	ConfirmRemark string
 }
 

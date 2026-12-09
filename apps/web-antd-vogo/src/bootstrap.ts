@@ -14,6 +14,7 @@ import Antd from 'ant-design-vue';
 import { $t, registerMenuTitleSource, setupI18n } from '#/locales';
 
 import { initComponentAdapter } from './adapter/component';
+import { setupDatePickerTimezone } from './adapter/date-picker-timezone';
 import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
 import { registerFieldAwareControls } from './components/field-aware-controls';
@@ -60,6 +61,8 @@ async function bootstrap(namespace: string) {
   await initStores(app, { namespace });
   // 时区随偏好设置保存到账号，选项为浏览器支持的全部时区。
   setupAccountTimezone();
+  // 日期时间选择器按界面时区显示和收发，与 formatDateTime 显示的钟点一致。
+  setupDatePickerTimezone();
   // 其他标签页退出、换账号或锁屏时本页跟随。
   syncAccessAcrossTabs(namespace);
   // 表单项名称可以双击或拖选后复制，不会被点击跳到输入框而取消选中。

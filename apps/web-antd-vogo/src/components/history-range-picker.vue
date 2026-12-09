@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 
 import { $t } from '#/locales';
 import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 defineOptions({ name: 'HistoryRangePicker', inheritAttrs: false });
 const props = withDefaults(defineProps<{ showTime?: boolean; valueFormat?: string }>(), {
@@ -17,7 +18,8 @@ const props = withDefaults(defineProps<{ showTime?: boolean; valueFormat?: strin
 const value = defineModel<[string, string] | undefined>('value');
 const { RangePicker } = DatePicker;
 const open = ref(false);
-const anchor = ref(dayjs());
+// 值是界面上看到的钟点（不带偏移），「今天」和读回的值都按界面时区。
+const anchor = ref(interfaceNow());
 // Hand-picked dates cover whole days: the start at midnight, the end at its final second.
 const timeOptions = computed(
   () =>
@@ -28,7 +30,9 @@ const timeOptions = computed(
 );
 const presets = computed(() => createHistoryDateRangePresets(anchor.value));
 const pickerValue = computed<[Dayjs, Dayjs] | undefined>(() =>
-  value.value ? [dayjs(value.value[0]), dayjs(value.value[1])] : undefined,
+  value.value
+    ? [parseInterfaceTime(value.value[0]), parseInterfaceTime(value.value[1])]
+    : undefined,
 );
 const draft = ref<[Dayjs | null, Dayjs | null] | null>(null);
 const canConfirm = computed(() => {
@@ -40,7 +44,7 @@ function onOpenChange(nextOpen: boolean) {
   open.value = nextOpen;
   if (nextOpen) {
     // Refresh relative dates when reopening a tab kept alive overnight.
-    anchor.value = dayjs();
+    anchor.value = interfaceNow();
     draft.value = pickerValue.value || null;
   }
 }

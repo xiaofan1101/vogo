@@ -3,6 +3,7 @@ package member
 import (
 	v1 "vogo/api/api/member/v1"
 	"vogo/internal/model"
+	"vogo/utility/viewtime"
 )
 
 func mapPortalMemberRegisterInput(req *v1.PortalMemberRegisterReq, host string) *model.MemberPortalRegisterInput {
@@ -29,7 +30,7 @@ func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.P
 		Nickname: output.Nickname, RealName: output.RealName,
 		AvatarAttachmentId: output.AvatarAttachmentId, AvatarUrl: output.AvatarUrl,
 		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId, GroupId: output.GroupId,
-		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: output.RegisterAt, RegisterIp: output.RegisterIp,
+		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: viewtime.Format(output.RegisterAt), RegisterIp: output.RegisterIp,
 		DeletedRetentionYears: output.DeletedRetentionYears,
 	}
 }

@@ -1,8 +1,7 @@
 import type { Dayjs } from 'dayjs';
 
-import dayjs from 'dayjs';
-
 import { $t } from '#/locales';
+import { interfaceNow } from '#/utils/interface-time';
 
 type Translate = (key: string) => string;
 
@@ -17,8 +16,9 @@ function label(translate: Translate, key: string) {
   return translate(`core.datePicker.${key}`);
 }
 
+// 默认从界面时区的现在算起：「今天」「当天零点」按界面时区，不按浏览器时区。
 export function createDatePickerPresets(
-  anchor: Dayjs = dayjs(),
+  anchor: Dayjs = interfaceNow(),
   translate: Translate = $t,
 ): DatePickerPreset<Dayjs>[] {
   return [
@@ -34,7 +34,7 @@ export function createDatePickerPresets(
 }
 
 export function createHistoryDateRangePresets(
-  anchor: Dayjs = dayjs(),
+  anchor: Dayjs = interfaceNow(),
   translate: Translate = $t,
 ): DatePickerPreset<DateRange>[] {
   // Each shortcut covers whole days: from the first day's midnight to the last day's final second.
@@ -81,7 +81,7 @@ export function createHistoryDateRangePresets(
 }
 
 export function createFutureDateRangePresets(
-  anchor: Dayjs = dayjs(),
+  anchor: Dayjs = interfaceNow(),
   translate: Translate = $t,
 ): DatePickerPreset<DateRange>[] {
   return [

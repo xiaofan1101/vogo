@@ -22,6 +22,7 @@ import { useLoginCaptcha } from '../member/use-login-captcha';
 import { MEMBER_TOKEN_KEY, useMember } from '../member/use-member';
 import MemberAuthPanel from '../MemberAuthPanel.vue';
 import { usePageMeta } from '../site/page-meta';
+import { formatLocalDateTime } from '../time-text';
 
 defineOptions({ name: 'PortalMemberPage' });
 
@@ -333,7 +334,7 @@ onMounted(member.load);
             <span>{{ copy.content }}</span><span>{{ copy.points }}</span> <span>{{ copy.pointsBalance }}</span><span>{{ copy.time }}</span>
           </div>
           <div v-for="item in member.state.pointsLogs" :key="item.id" class="table-row">
-            <span>{{ item.reason || item.changeType }}</span><span>{{ item.points }}</span> <span>{{ item.balance }}</span><span>{{ item.createdAt }}</span>
+            <span>{{ item.reason || item.changeType }}</span><span>{{ item.points }}</span> <span>{{ item.balance }}</span><span>{{ formatLocalDateTime(item.createdAt) }}</span>
           </div>
           <p v-if="member.state.pointsLogs.length === 0">{{ copy.noData }}</p>
         </div>

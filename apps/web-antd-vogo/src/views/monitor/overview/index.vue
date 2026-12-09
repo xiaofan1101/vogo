@@ -8,7 +8,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
-import { usePreferences } from '@vben/preferences';
+import { formatDate } from '@vben/utils';
 
 import { useIntervalFn, useNow } from '@vueuse/core';
 import { message } from 'ant-design-vue';
@@ -34,7 +34,6 @@ import { useMonitorDashboard } from './use-dashboard';
 
 defineOptions({ name: 'MonitorOverview' });
 const router = useRouter();
-const { locale } = usePreferences();
 const t = (key: string, values?: Record<string, number | string>) =>
   $t(`monitor-dashboard.${key}`, values ?? {});
 const {
@@ -218,13 +217,8 @@ const moduleIcons: Record<string, string> = {
 };
 function time(value: number | string | undefined, short = false) {
   if (value === undefined || !Number.isFinite(new Date(value).getTime())) return '—';
-  return new Date(value).toLocaleString(locale.value, {
-    ...(short ? {} : ({ month: '2-digit', day: '2-digit' } as const)),
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(short ? ({ second: '2-digit' } as const) : {}),
-    hour12: false,
-  });
+  // 按界面时区显示，与其他页面的 formatDateTime 一致。
+  return formatDate(value, short ? 'HH:mm:ss' : 'MM-DD HH:mm');
 }
 const incidentStatus = (status?: string) =>
   ['acknowledged', 'firing', 'resolved'].includes(status ?? '')

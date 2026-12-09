@@ -1,30 +1,24 @@
 package renewal
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
 	"vogo/internal/library/inputerror"
 )
 
+// ParseTenantTime 解析租户到期时间；空值表示长期有效。只接受带 Z 或时区偏移的 RFC 3339：
+// 不带时区的时间无法确定是哪个时刻（浏览器、服务器、数据库的时区可能各不相同）。
 func ParseTenantTime(value string) (time.Time, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return time.Time{}, nil
 	}
-	formats := []string{
-		time.RFC3339,
-		"2006-01-02 15:04:05-07",
-		"2006-01-02 15:04:05",
-		"2006-01-02",
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, inputerror.Invalid("tenant.expire_at_format_invalid")
 	}
-	for _, format := range formats {
-		if parsed, err := time.Parse(format, value); err == nil {
-			return parsed, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("无效的时间格式: %s", value)
+	return parsed, nil
 }
 
 func CalculateRenewExpireAt(currentExpireAt string, months int, now time.Time) (time.Time, error) {

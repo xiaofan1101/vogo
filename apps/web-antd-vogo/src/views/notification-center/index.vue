@@ -20,6 +20,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { setFilterDateRange } from '#/utils/list-filters';
 defineOptions({ name: 'NotificationDeliveries' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const { hasAccessByCodes } = useAccess();
@@ -54,12 +55,14 @@ const columns = computed(() => [
 async function load() {
   loading.value = true;
   try {
+    // 服务端按 RFC 3339 解析时间，上限不含。
+    const times: { createdFrom?: string; createdTo?: string } = {};
+    setFilterDateRange(times, 'createdFrom', 'createdTo', range.value);
     const data = await getNotificationDeliveriesApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
       ...filters,
-      createdFrom: range.value?.[0],
-      createdTo: range.value?.[1],
+      ...times,
     });
     items.value = data.items;
     pagination.total = data.total;

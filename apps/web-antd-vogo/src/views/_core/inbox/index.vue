@@ -29,6 +29,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { setFilterDateRange } from '#/utils/list-filters';
 defineOptions({ name: 'Inbox' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const route = useRoute();
@@ -57,12 +58,14 @@ async function loadData() {
   const serial = ++requestSerial;
   loading.value = true;
   try {
+    // 服务端按 RFC 3339 解析时间，上限不含。
+    const times: { createdFrom?: string; createdTo?: string } = {};
+    setFilterDateRange(times, 'createdFrom', 'createdTo', range.value);
     const data = await getInboxApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
       ...filter,
-      createdFrom: range.value?.[0],
-      createdTo: range.value?.[1],
+      ...times,
     });
     if (serial !== requestSerial) return;
     items.value = data.items;

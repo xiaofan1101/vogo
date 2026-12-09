@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/operlog"
 	"vogo/internal/model"
 	"vogo/internal/test/pgtest"
+	"vogo/utility/snowflake"
 )
 
 // commercePaidOrderFixture 建一个套餐和一张已支付订单，返回上下文、租户、套餐和订单 ID。
@@ -123,11 +124,17 @@ func TestPlatformTenantOrdersAreRejectedByTheDatabasePostgres(t *testing.T) {
 func pendingOrderFixture(t *testing.T) (context.Context, string, string) {
 	t.Helper()
 	ctx, tenant, pkg, _ := commercePaidOrderFixture(t)
-	order := fmt.Sprintf("op%d", time.Now().UnixNano())
-	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,500,'CNY',1,1)", order, tenant, pkg); err != nil {
+	return ctx, tenant, insertPendingOrder(t, tenant, pkg)
+}
+
+// insertPendingOrder 给租户建一张 500 分、1 个月的待支付订单，返回订单 ID；由 commercePaidOrderFixture 的清理按租户删除。
+func insertPendingOrder(t *testing.T, tenant, pkg string) string {
+	t.Helper()
+	order := fmt.Sprintf("op%d", snowflake.GenID())
+	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,500,'CNY',1,1)", order, tenant, pkg); err != nil {
 		t.Fatal(err)
 	}
-	return ctx, tenant, order
+	return order
 }
 
 func orderStatus(t *testing.T, order string) int {

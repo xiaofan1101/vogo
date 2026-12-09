@@ -1,0 +1,150 @@
+package menu
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	systemaccess "vogo/internal/service/system/access"
+	"vogo/internal/test/bizfixture"
+	"vogo/utility/snowflake"
+)
+
+// errorKey 取出按编码创建的报错的编码，其他报错返回空串。
+func errorKey(err error) string {
+	message, ok := inputerror.Message(err)
+	if !ok {
+		return ""
+	}
+	return message.Key
+}
+
+// menuChain 是一条用 Edit 建出来的菜单链：顶级目录 → 目录 → 页面 → 按钮，另有一个不相干的顶级目录 other。
+// inputs 记着每个菜单保存时的完整参数，移动时只改 Pid 原样提交。
+type menuChain struct {
+	root, dir, page, button, other int64
+	inputs                         map[int64]model.MenuEditInput
+}
+
+func createChainMenu(ctx context.Context, tx gdb.TX, chain *menuChain, input model.MenuEditInput) (int64, error) {
+	if err := Menu().Edit(ctx, &input); err != nil {
+		return 0, err
+	}
+	value, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Name: input.Name}).Fields("id").Value()
+	if err != nil {
+		return 0, err
+	}
+	input.Id = value.Int64()
+	chain.inputs[input.Id] = input
+	return input.Id, nil
+}
+
+func createMenuChain(ctx context.Context, tx gdb.TX) (*menuChain, error) {
+	suffix := snowflake.GenID()
+	chain := &menuChain{inputs: map[int64]model.MenuEditInput{}}
+	var err error
+	if chain.root, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Name: fmt.Sprintf("ChainRoot%d", suffix), Title: "顶级目录", Path: fmt.Sprintf("/chain-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
+		return nil, err
+	}
+	if chain.dir, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Pid: chain.root, Name: fmt.Sprintf("ChainDir%d", suffix), Title: "下级目录", Path: fmt.Sprintf("/chain-%d/dir", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
+		return nil, err
+	}
+	if chain.page, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Pid: chain.dir, Name: fmt.Sprintf("ChainPage%d", suffix), Title: "页面", Path: fmt.Sprintf("/chain-%d/dir/page", suffix), Component: "/test/index", Type: menuTypeMenu, Status: 1}); err != nil {
+		return nil, err
+	}
+	if chain.button, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Pid: chain.page, Name: fmt.Sprintf("ChainButton%d", suffix), Title: "按钮", Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("chain:test:%d", suffix), Status: 1}); err != nil {
+		return nil, err
+	}
+	if chain.other, err = createChainMenu(ctx, tx, chain, model.MenuEditInput{Name: fmt.Sprintf("ChainOther%d", suffix), Title: "另一个目录", Path: fmt.Sprintf("/chain-other-%d", suffix), Type: MenuTypeDirectory, Status: 1}); err != nil {
+		return nil, err
+	}
+	return chain, nil
+}
+
+// moveMenu 把菜单原样保存到新的上级下。
+func (chain *menuChain) moveMenu(ctx context.Context, id, pid int64) error {
+	input := chain.inputs[id]
+	input.Pid = pid
+	return Menu().Edit(ctx, &input)
+}
+
+// menuPosition 读出菜单的上级、层级和 tree_path。
+func menuPosition(ctx context.Context, tx gdb.TX, id int64) (pid int64, level int, treePath string, err error) {
+	row, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId}).Fields("pid,level,tree_path").One()
+	if err != nil {
+		return 0, 0, "", err
+	}
+	return row["pid"].Int64(), row["level"].Int(), row["tree_path"].String(), nil
+}
+
+// 菜单的上级不能是它自己，也不能是它的任何下级（直接下级或更深的子孙），否则菜单树出现环；被拒绝的移动不改动菜单位置。
+func TestMenuParentCannotBeItselfOrItsDescendantPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		chain, err := createMenuChain(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, move := range []struct {
+			name   string
+			parent int64
+			want   string
+		}{
+			{"itself", chain.root, "menu.parent_self"},
+			{"its child", chain.dir, "menu.move_into_child"},
+			{"its grandchild", chain.page, "menu.move_into_child"},
+		} {
+			if err := chain.moveMenu(ctx, chain.root, move.parent); errorKey(err) != move.want {
+				return fmt.Errorf("moving a menu under %s must fail with %s, got %v", move.name, move.want, err)
+			}
+		}
+		pid, level, treePath, err := menuPosition(ctx, tx, chain.root)
+		if err != nil {
+			return err
+		}
+		if pid != 0 || level != 1 || treePath != "0/" {
+			return fmt.Errorf("a rejected move must leave the menu in place, got pid=%d level=%d tree_path=%s", pid, level, treePath)
+		}
+		return nil
+	})
+}
+
+// 移动菜单后，它所有子孙（直接下级到最深的按钮）的 tree_path 和层级跟着更新，与新位置一致。
+func TestMovingMenuRewritesItsDescendantsTreePathsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		chain, err := createMenuChain(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := chain.moveMenu(ctx, chain.root, chain.other); err != nil {
+			return fmt.Errorf("move the menu under another directory: %w", err)
+		}
+		for _, want := range []struct {
+			id       int64
+			pid      int64
+			level    int
+			treePath string
+		}{
+			{chain.root, chain.other, 2, fmt.Sprintf("0/%d/", chain.other)},
+			{chain.dir, chain.root, 3, fmt.Sprintf("0/%d/%d/", chain.other, chain.root)},
+			{chain.page, chain.dir, 4, fmt.Sprintf("0/%d/%d/%d/", chain.other, chain.root, chain.dir)},
+			{chain.button, chain.page, 5, fmt.Sprintf("0/%d/%d/%d/%d/", chain.other, chain.root, chain.dir, chain.page)},
+		} {
+			pid, level, treePath, err := menuPosition(ctx, tx, want.id)
+			if err != nil {
+				return err
+			}
+			if pid != want.pid || level != want.level || treePath != want.treePath {
+				return fmt.Errorf("menu %d after the move: got pid=%d level=%d tree_path=%s, want pid=%d level=%d tree_path=%s",
+					want.id, pid, level, treePath, want.pid, want.level, want.treePath)
+			}
+		}
+		return nil
+	})
+}

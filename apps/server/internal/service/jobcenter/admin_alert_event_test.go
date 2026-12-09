@@ -3,7 +3,6 @@ package jobcenter
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -83,24 +82,4 @@ func storedAlertError(t *testing.T, message i18n.Message) storedAlertErrorRow {
 
 func englishContext() context.Context {
 	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(i18n.EnUS)})
-}
-
-func TestAlertEventAdminServiceEnforcesJobScopeAndFailedOnlyRetry(t *testing.T) {
-	raw, err := os.ReadFile("admin_alert_event.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(raw)
-	for _, expected := range []string{
-		`applyExecutionSnapshotDataScope(ctx, model, "e")`,
-		`e.job_code,e.job_name`,
-		`Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed})`,
-		`Status: alertStatusQueued`,
-		`RetryCount: 0`,
-		`ErrorMessage: ""`,
-	} {
-		if !strings.Contains(source, expected) {
-			t.Fatalf("alert event admin service is missing %q", expected)
-		}
-	}
 }

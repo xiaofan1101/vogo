@@ -1,11 +1,9 @@
 package content
 
 import (
-	"strings"
 	"testing"
 
 	"vogo/internal/model"
-	"vogo/internal/test/sourcecheck"
 )
 
 func TestFilterPortalSiteBlocks(t *testing.T) {
@@ -19,15 +17,5 @@ func TestFilterPortalSiteBlocks(t *testing.T) {
 	filtered := filterPortalSiteBlocks(blocks)
 	if len(filtered) != 2 || filtered[0].Code != "hero" || filtered[1].Code != "footer" {
 		t.Fatalf("filtered blocks = %+v", filtered)
-	}
-}
-
-// 文章和文档同表，公开文章接口只能返回文章类型；文档由文档中心接口单独提供。
-func TestPublicArticleQueriesOnlyReturnArticles(t *testing.T) {
-	source := sourcecheck.Read(t, "cms.go")
-	for _, name := range []string{"PortalHome"} {
-		if !strings.Contains(sourcecheck.MethodBody(t, source, name), "consts.CmsArticleType") {
-			t.Fatalf("%s must only read articles", name)
-		}
 	}
 }

@@ -2,10 +2,12 @@ package content
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
 	"vogo/internal/test/pgtest"
@@ -148,6 +150,7 @@ func TestSiteSeoSaveUpdatesHomePagePostgres(t *testing.T) {
 	}
 }
 
+// 文章和文档同表：官网文章列表、首页文章和文章详情只读文章，文档由文档中心接口单独提供。
 func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 	tenantID, ctx := newSiteTestTenant(t)
 	t.Cleanup(func() {
@@ -167,6 +170,13 @@ func TestPortalArticlesExcludeDocumentsPostgres(t *testing.T) {
 	}
 	if len(list.Items) != 1 || list.Items[0].Slug != "news" {
 		t.Fatalf("public articles = %+v", list.Items)
+	}
+	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(home.Articles) != 1 || home.Articles[0].Slug != "news" {
+		t.Fatalf("portal home articles = %+v, want the article without the document", home.Articles)
 	}
 	if _, err := Cms().PortalArticleDetail(ctx, &model.CmsPortalArticleDetailInput{TenantId: tenantID, Slug: "guide"}); err == nil {
 		t.Fatal("document must not be readable through the article detail API")
@@ -224,5 +234,48 @@ func TestSiteAppearanceSaveKeepsTheTemplateConfigMetadataPostgres(t *testing.T) 
 	if saved["value"].String() != "midnight" || saved["group_name"].String() != seed["group_name"].String() ||
 		saved["name"].String() != seed["name"].String() || saved["sort"].Int() != seed["sort"].Int() {
 		t.Fatalf("saved template config = %v, seed = %v", saved.Map(), seed.Map())
+	}
+}
+
+func blockCodes(blocks []model.CmsBlockItem) []string {
+	codes := make([]string, 0, len(blocks))
+	for _, block := range blocks {
+		codes = append(codes, block.Code)
+	}
+	return codes
+}
+
+// 官网首页返回本租户保存的 SEO；板块只含已配置、启用且有内容的板块，按 SiteSectionCodes 的固定顺序排列，
+// 停用的、没有内容的和没配置过的板块都不返回。
+func TestPortalHomeReturnsSavedSeoAndVisibleBlocksInOrderPostgres(t *testing.T) {
+	tenantID, ctx := newSiteTestTenant(t)
+	if err := Cms().SiteSeoSave(ctx, &model.CmsSiteSeoInput{SeoTitle: " Nova 官网 ", SeoKeywords: "教育,培训", SeoDescription: "首页描述"}); err != nil {
+		t.Fatal(err)
+	}
+	hero := validSiteSection("hero")
+	hero.Title = "首页主视觉"
+	disabledCta := validSiteSection("cta")
+	disabledCta.Status = consts.StatusDisabled
+	untitledAnnouncement := validSiteSection("announcement")
+	untitledAnnouncement.Title = ""
+	// 故意不按板块顺序保存，返回顺序必须是板块的固定顺序。
+	for _, section := range []*model.CmsSiteSectionInput{validSiteSection("footer"), disabledCta, validSiteSection("features"), untitledAnnouncement, hero} {
+		if err := Cms().SiteSectionSave(ctx, section); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home, err := Cms().PortalHome(ctx, &model.CmsPortalHomeInput{TenantId: tenantID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (model.CmsSiteSeoInput{SeoTitle: "Nova 官网", SeoKeywords: "教育,培训", SeoDescription: "首页描述"}); home.Seo != want {
+		t.Fatalf("portal home seo = %+v, want %+v", home.Seo, want)
+	}
+	if codes := blockCodes(home.Blocks); !slices.Equal(codes, []string{"hero", "features", "footer"}) {
+		t.Fatalf("portal home blocks = %v, want the visible sections hero, features, footer in order", codes)
+	}
+	features, _ := home.Blocks[1].Extra["items"].([]interface{})
+	if home.Blocks[0].Title != "首页主视觉" || len(features) != 1 || home.Blocks[2].Content != "简介" {
+		t.Fatalf("portal home blocks = %+v, want the saved section contents", home.Blocks)
 	}
 }

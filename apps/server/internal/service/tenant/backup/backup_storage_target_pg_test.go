@@ -14,7 +14,6 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gcfg"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -53,22 +52,13 @@ func (f *fakeS3) received() []string {
 	return append([]string(nil), f.puts...)
 }
 
-// useBackupStorageTestConfig 让备份目录指向临时目录；出站地址策略永远不放行本机地址，上传改用普通客户端连本机的假对象存储。
-func useBackupStorageTestConfig(t *testing.T) string {
+// useLoopbackObjectStorageClient 让上传改用普通客户端连本机的假对象存储：出站地址策略永远不放行本机地址。
+// 备份目录不用配置：它固定在数据目录的 backups/ 下，测试二进制里数据目录是临时目录（见 datadir.Root）。
+func useLoopbackObjectStorageClient(t *testing.T) {
 	t.Helper()
-	root := t.TempDir()
-	adapter, err := gcfg.NewAdapterContent(fmt.Sprintf(`{"tenant":{"mode":"saas","backup":{"path":%q}}}`, root))
-	if err != nil {
-		t.Fatal(err)
-	}
-	previousAdapter, previousClient := g.Cfg().GetAdapter(), systemattachment.ObjectStorageHTTPClient
-	g.Cfg().SetAdapter(adapter)
+	previous := systemattachment.ObjectStorageHTTPClient
 	systemattachment.ObjectStorageHTTPClient = func(context.Context) (*http.Client, error) { return &http.Client{}, nil }
-	t.Cleanup(func() {
-		g.Cfg().SetAdapter(previousAdapter)
-		systemattachment.ObjectStorageHTTPClient = previousClient
-	})
-	return root
+	t.Cleanup(func() { systemattachment.ObjectStorageHTTPClient = previous })
 }
 
 func createBackupS3Config(t *testing.T, ctx context.Context, name, endpoint string) int64 {
@@ -126,7 +116,7 @@ func loadBackupRecord(t *testing.T, ctx context.Context, id string) entity.Tenan
 // 这条备份的下载仍然指向当初的存储。选中的存储配置一被备份引用就标记为已使用，不能再删除。
 func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
-	root := useBackupStorageTestConfig(t)
+	useLoopbackObjectStorageClient(t)
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	t.Cleanup(func() { chooseBackupStorage(t, ctx, 0) })
 	first, second := &fakeS3{}, &fakeS3{}
@@ -150,7 +140,8 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 		t.Fatal("已被备份引用的存储配置不能删除")
 	}
 
-	local := filepath.Join(root, tenantId+"-test.json")
+	// 待上传的备份文件放在测试临时目录：上传只读这个文件，不检查它在不在备份目录里。
+	local := filepath.Join(t.TempDir(), tenantId+"-test.json")
 	if err := os.WriteFile(local, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

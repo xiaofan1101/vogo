@@ -1,13 +1,10 @@
 package content
 
 import (
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
-
-	"vogo/internal/test/sourcecheck"
 )
 
 func TestNormalizeCmsSlug(t *testing.T) {
@@ -16,20 +13,6 @@ func TestNormalizeCmsSlug(t *testing.T) {
 		t.Assert(normalizeCmsSlug("产品 方案"), "产品-方案")
 		t.Assert(normalizeCmsSlug(""), "")
 	})
-}
-
-// 官网首页的 SEO 和板块从租户系统配置读取，只返回启用且有内容的已知板块。
-func TestPortalHomeReadsSiteSettingsFromSystemConfig(t *testing.T) {
-	source, err := os.ReadFile("cms.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	portalHome := sourcecheck.MethodBody(t, string(source), "PortalHome")
-	for _, expected := range []string{"loadSiteSeoTx", "loadSiteSectionsTx", "filterPortalSiteBlocks"} {
-		if !strings.Contains(portalHome, expected) {
-			t.Fatalf("portal home must read the site settings and filter the sections; missing %q", expected)
-		}
-	}
 }
 
 func TestValidateCmsStatus(t *testing.T) {

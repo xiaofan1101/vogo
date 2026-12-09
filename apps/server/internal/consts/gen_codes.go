@@ -11,9 +11,6 @@ var GenTypeNameMap = map[int]string{
 	GenTypeCrud: "devtool.gen_types.crud",
 }
 
-// 生成模板
-const GenTemplateDefault = 0
-
 // 表单组件
 const (
 	FormModeInput          = "Input"

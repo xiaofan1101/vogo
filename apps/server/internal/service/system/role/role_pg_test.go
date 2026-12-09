@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/consts"
@@ -15,9 +16,11 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
+	systemmenu "vogo/internal/service/system/menu"
 	"vogo/internal/service/system/recycle"
 	systemrole "vogo/internal/service/system/role"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -98,4 +101,79 @@ func TestRestoredRoleGetsItsMenuAndDeptBindingsBackPostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// 保存角色时提交的补充部门整体替换原来的：不再提交的部门解除绑定，新提交的部门绑定上。
+func TestRoleSaveReplacesItsExtraDepartmentsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		kept, dropped, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		added, _, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		roleID, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf, kept, dropped)
+		if err != nil {
+			return err
+		}
+		if err := systemrole.Role().Edit(ctx, &model.RoleEditInput{Id: roleID, Name: "范围角色", Code: fmt.Sprintf("scope_role_%d", roleID),
+			DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled, DeptIds: []int64{kept, added}}); err != nil {
+			return err
+		}
+		_, depts, err := activeRoleBindings(ctx, tx, roleID)
+		if err != nil {
+			return err
+		}
+		want := []int64{kept, added}
+		slices.Sort(want)
+		if !slices.Equal(depts, want) {
+			return fmt.Errorf("the saved departments must replace the old ones: got %v, want %v", depts, want)
+		}
+		return nil
+	})
+}
+
+// activeMenuGrants 数测试租户里仍然有效的、授出 menuID 的角色菜单绑定。
+func activeMenuGrants(t *testing.T, ct bizfixture.CommittedTenant, menuID int64) int {
+	t.Helper()
+	count, err := g.DB().GetValue(context.Background(), "SELECT count(*) FROM shared.admin_role_menu WHERE tenant_id = $1 AND menu_id = $2 AND deleted_at IS NULL", ct.ID, menuID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count.Int()
+}
+
+// 保存角色在同一个事务里锁住要授出的菜单再写绑定：同时删除这个菜单时，删除等角色保存提交后再收回全部绑定，
+// 包括刚授出的那条。不锁的话删除读不到还没提交的新绑定，角色留下一条指向已删除菜单的有效授权。
+func TestDeletingAMenuRevokesAGrantSavedMeanwhilePostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	menuID := snowflake.GenID()
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: menuID, TenantId: ct.ID, Name: fmt.Sprintf("GrantRace%d", menuID), Title: "并发授权",
+			Path: fmt.Sprintf("/grant-race-%d", menuID), Type: systemmenu.MenuTypeDirectory, Status: consts.StatusEnabled, Level: 1, TreePath: "0/", CreatedBy: ct.Actor}).Insert(); err != nil {
+			return err
+		}
+		_, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: ct.ID, RoleId: ct.AdminRole, MenuId: menuID}).Insert()
+		return err
+	})
+	ctx := ct.ActorContext()
+	grant := &model.RoleEditInput{Name: "并发授权", Code: fmt.Sprintf("grant_race_%d", menuID), DataScope: systemaccess.DataScopeSelf,
+		Status: consts.StatusEnabled, MenuIds: []int64{menuID}}
+
+	deleteErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
+		return systemrole.Role().Edit(txCtx, grant)
+	}, func() error {
+		return systemmenu.Menu().Delete(ctx, []int64{menuID})
+	})
+	if err != nil {
+		t.Fatalf("save a role granting the menu: %v", err)
+	}
+	if deleteErr != nil {
+		t.Fatalf("delete the menu after the role was saved: %v", deleteErr)
+	}
+	if grants := activeMenuGrants(t, ct, menuID); grants != 0 {
+		t.Fatalf("a deleted menu must not stay granted, got %d active role bindings", grants)
+	}
 }

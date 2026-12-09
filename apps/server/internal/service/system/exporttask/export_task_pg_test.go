@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +22,10 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	systemattachment "vogo/internal/service/system/attachment"
+	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -139,4 +144,260 @@ func TestExportDownloadRechecksTheExportPermissionPostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// 导出任务详情只给提交人看：只有导出列表权限、没有审计权限的人打开别人的任务，按任务不存在处理。
+func TestExportTaskDetailIsLimitedToTheOwnerPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"system:export:list"}); err != nil {
+			return err
+		}
+		own, err := insertFixtureExportTask(ctx, tx, f.Actor)
+		if err != nil {
+			return err
+		}
+		others, err := insertFixtureExportTask(ctx, tx, f.User)
+		if err != nil {
+			return err
+		}
+		// 对照：提交人能打开自己的任务。
+		if item, err := ExportTask().Detail(ctx, own); err != nil || item.Id != own {
+			return fmt.Errorf("the owner must open the export task, got %+v, %v", item, err)
+		}
+		if item, err := ExportTask().Detail(ctx, others); errorKey(err) != "export.task_not_found" {
+			return fmt.Errorf("without the audit permission another user's export must look missing, got %+v, %v", item, err)
+		}
+		return nil
+	})
+}
+
+// useTempExportStorage 把默认存储（本地）临时指到 t.TempDir，导出生成的文件写进临时目录；测试结束恢复原配置。
+func useTempExportStorage(t *testing.T) {
+	t.Helper()
+	pgtest.RequireDB(t)
+	original, err := systemattachment.DefaultStorageConfig(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if original.Driver != "local" {
+		t.Fatalf("the default storage must be local, got %q", original.Driver)
+	}
+	if _, err := g.DB().Exec(context.Background(), "UPDATE public.sys_storage_config SET local_path=$1 WHERE id=$2", t.TempDir(), original.Id); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "UPDATE public.sys_storage_config SET local_path=$1, in_use=$2 WHERE id=$3",
+			original.LocalPath, original.InUse, original.Id); err != nil {
+			t.Errorf("restore the default storage: %v", err)
+		}
+	})
+}
+
+// cleanupGeneratedFilesOf 测试结束删除 *actor 生成的导出文件登记：附件存储在独立事务里提交登记，不随夹具事务回滚。
+func cleanupGeneratedFilesOf(t *testing.T, actor *int64) {
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM shared.sys_attachment_delete_queue WHERE tenant_id=$1 AND attachment_id IN (SELECT id FROM shared.sys_attachment WHERE tenant_id=$1 AND created_by=$2)",
+			"DELETE FROM shared.sys_attachment WHERE tenant_id=$1 AND created_by=$2",
+		} {
+			if _, err := g.DB().Exec(context.Background(), query, consts.DefaultTenantId, *actor); err != nil {
+				t.Errorf("cleanup generated export files: %v", err)
+			}
+		}
+	})
+}
+
+// startUserExport 在夹具事务里放一条操作人提交的用户导出任务，按操作人当前会话执行、只导出夹具建的用户；
+// status 是任务此刻在库里的状态。返回的任务相当于已被后台领走，交给 processClaimed 生成文件。
+func startUserExport(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, status string) (entity.SysExportTask, error) {
+	var task entity.SysExportTask
+	if err := systemsession.BumpAdminSessionVersionTx(ctx, tx, consts.DefaultTenantId, f.Actor); err != nil {
+		return task, err
+	}
+	version, err := systemsession.CurrentSessionVersionTx(ctx, tx, consts.DefaultTenantId, "admin", f.Actor)
+	if err != nil {
+		return task, err
+	}
+	id := snowflake.GenID()
+	envelope := exportTaskEnvelope{ActorUserId: f.Actor, ActorSessionVersion: version, Filters: map[string]any{"username": f.Username}}
+	if _, err := dao.SysExportTask.Ctx(ctx).TX(tx).Data(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId, ExportType: "user",
+		Query: gjson.New(envelope), Status: status, StartedAt: gtime.Now(), CreatedBy: f.Actor}).Insert(); err != nil {
+		return task, err
+	}
+	err = dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id}).Scan(&task)
+	return task, err
+}
+
+// exportFilePurgeQueued 判断导出文件是否已删除并交给永久删除队列（系统生成的文件不进回收站）。
+func exportFilePurgeQueued(ctx context.Context, tx gdb.TX, tenantID string, id int64) (bool, error) {
+	count, err := tx.Ctx(ctx).GetValue(`SELECT COUNT(*) FROM sys_attachment a
+		JOIN sys_attachment_delete_queue q ON q.tenant_id=a.tenant_id AND q.attachment_id=a.id
+		WHERE a.tenant_id=$1 AND a.id=$2 AND a.deleted_at IS NOT NULL AND q.status='pending' AND q.purge_requested`, tenantID, id)
+	if err != nil {
+		return false, err
+	}
+	return count.Int() == 1, nil
+}
+
+// 后台生成的导出文件交给附件存储保存（登记为系统生成的文件），任务记下附件编号；提交人下载到的就是存储里的这份文件。
+func TestExportWorkerStoresTheFileInAttachmentStoragePostgres(t *testing.T) {
+	useTempExportStorage(t)
+	var actor int64
+	cleanupGeneratedFilesOf(t, &actor)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		actor = f.Actor
+		task, err := startUserExport(ctx, tx, f, "running")
+		if err != nil {
+			return err
+		}
+		if err := ExportTask().processClaimed(ctx, task); err != nil {
+			return err
+		}
+		var done entity.SysExportTask
+		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id}).Scan(&done); err != nil {
+			return err
+		}
+		if done.Status != "succeeded" || done.AttachmentId <= 0 {
+			return fmt.Errorf("a finished export must link its stored file, got status=%s attachment=%d", done.Status, done.AttachmentId)
+		}
+		generated, err := tx.Ctx(ctx).GetValue(`SELECT COUNT(*) FROM sys_attachment WHERE tenant_id=$1 AND id=$2 AND deleted_by=0 AND deleted_at IS NULL`,
+			consts.DefaultTenantId, done.AttachmentId)
+		if err != nil {
+			return err
+		}
+		if generated.Int() != 1 {
+			return fmt.Errorf("the export file %d must be stored as a system-generated attachment", done.AttachmentId)
+		}
+		if content, err := downloadContent(ctx, task.Id); err != nil || !strings.Contains(content, f.Username) {
+			return fmt.Errorf("the owner must download the stored export file, got %q, %v", content, err)
+		}
+		return nil
+	})
+}
+
+// 生成期间任务被取消（或租约过期被重新排队）时，任务不会引用刚存好的文件：文件要马上交给永久删除，不能留在存储里占用量。
+func TestExportFileIsDeletedWhenTheTaskChangedDuringGenerationPostgres(t *testing.T) {
+	useTempExportStorage(t)
+	var actor int64
+	cleanupGeneratedFilesOf(t, &actor)
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		actor = f.Actor
+		task, err := startUserExport(ctx, tx, f, "cancelled")
+		if err != nil {
+			return err
+		}
+		if err := ExportTask().processClaimed(ctx, task); err == nil {
+			return fmt.Errorf("a task cancelled during generation must not be marked finished")
+		}
+		files, err := tx.Ctx(ctx).GetAll(`SELECT id FROM sys_attachment WHERE tenant_id=$1 AND created_by=$2`, consts.DefaultTenantId, f.Actor)
+		if err != nil {
+			return err
+		}
+		if len(files) != 1 {
+			return fmt.Errorf("the export must have stored exactly one file, got %v", files)
+		}
+		purged, err := exportFilePurgeQueued(ctx, tx, consts.DefaultTenantId, files[0]["id"].Int64())
+		if err != nil {
+			return err
+		}
+		if !purged {
+			return fmt.Errorf("the export file no task references must be queued for permanent deletion")
+		}
+		return nil
+	})
+}
+
+// 过期的导出文件交给附件的永久删除流程，之后任务才去掉文件引用；某个文件删除失败时任务保留引用，下次清理还能找到它重试。
+func TestExpiredExportFilesAreDeletedFromAttachmentStoragePostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID})
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_export_task WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup export tasks: %v", err)
+		}
+	})
+	root := t.TempDir()
+	expiredTask, brokenTask := snowflake.GenID(), snowflake.GenID()
+	var expiredFile, brokenFile int64
+	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		if expiredFile, err = insertStoredFile(ctx, tx, tenantID, root, time.Now(), true); err != nil {
+			return err
+		}
+		if brokenFile, err = insertStoredFile(ctx, tx, tenantID, root, time.Now(), true); err != nil {
+			return err
+		}
+		// 定位快照损坏，删除这个文件会失败。
+		if _, err = tx.ExecContext(ctx, `UPDATE sys_attachment_delete_queue SET url='{}' WHERE tenant_id=$1 AND attachment_id=$2`, tenantID, brokenFile); err != nil {
+			return err
+		}
+		for task, file := range map[int64]int64{expiredTask: expiredFile, brokenTask: brokenFile} {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO sys_export_task (id,tenant_id,export_type,status,attachment_id,expires_at,created_by)
+				VALUES($1,$2,'user','succeeded',$3,NOW()-INTERVAL '1 hour',1)`, task, tenantID, file); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ExportTask().cleanupExpiredArtifactsForTenant(ctx, tenantID); err == nil || !strings.Contains(err.Error(), strconv.FormatInt(brokenTask, 10)) {
+		t.Fatalf("the export whose file cannot be deleted must be reported, got %v", err)
+	}
+
+	if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for file, wantPurged := range map[int64]bool{expiredFile: true, brokenFile: false} {
+			purged, err := exportFilePurgeQueued(ctx, tx, tenantID, file)
+			if err != nil {
+				return err
+			}
+			if purged != wantPurged {
+				return fmt.Errorf("export file %d: purge queued=%v, want %v", file, purged, wantPurged)
+			}
+		}
+		for task, wantFile := range map[int64]int64{expiredTask: 0, brokenTask: brokenFile} {
+			row, err := tx.Ctx(ctx).GetOne(`SELECT status,attachment_id FROM sys_export_task WHERE tenant_id=$1 AND id=$2`, tenantID, task)
+			if err != nil {
+				return err
+			}
+			if row["status"].String() != "expired" || row["attachment_id"].Int64() != wantFile {
+				return fmt.Errorf("export task %d: status=%s attachment=%d, want expired with attachment %d",
+					task, row["status"].String(), row["attachment_id"].Int64(), wantFile)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 已结束、文件已清理的导出任务记录随每小时的运维清理按终态队列保留天数（默认 30 天）删除；最近结束的保留。
+func TestOperationsRetentionCleansFinishedExportTasksPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM shared.sys_export_task WHERE tenant_id=$1", tenantID); err != nil {
+			t.Errorf("cleanup export tasks: %v", err)
+		}
+	})
+	old, recent := snowflake.GenID(), snowflake.GenID()
+	for id, finished := range map[int64]time.Time{old: time.Now().AddDate(0, 0, -60), recent: time.Now()} {
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_export_task (id,tenant_id,export_type,status,created_by,updated_at) VALUES($1,$2,'user','failed',1,$3)`,
+			id, tenantID, finished); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := CleanupOperationsRetentionCron(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for id, kept := range map[int64]bool{old: false, recent: true} {
+		count, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_export_task WHERE id=$1", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (count.Int() == 1) != kept {
+			t.Fatalf("export task %d kept=%v, want %v", id, count.Int() == 1, kept)
+		}
+	}
 }

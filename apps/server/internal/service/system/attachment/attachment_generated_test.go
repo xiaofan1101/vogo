@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
-	"vogo/internal/test/sourcecheck"
 	"vogo/utility/snowflake"
 )
 
@@ -45,24 +43,6 @@ func insertStoredCSVAttachment(ctx context.Context, tx gdb.TX, createdBy int64, 
 		Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, AttachmentId: id, Driver: "local", Path: path, Url: locator, Status: AttachmentQueueStatusDone,
 	}).Insert()
 	return id, err
-}
-
-// StoreGeneratedCSV 登记导出文件时就带上系统生成标识，普通上传不带。
-func TestStoreGeneratedCSVMarksTheFileAsSystemGenerated(t *testing.T) {
-	source := sourcecheck.Read(t, "attachment.go")
-	if !strings.Contains(sourcecheck.MethodBody(t, source, "StoreGeneratedCSV"), "GeneratedByServer: true") {
-		t.Fatal("generated CSV exports must be stored as server-generated files")
-	}
-	if !strings.Contains(sourcecheck.MethodBody(t, source, "storeAttachmentSource"), "newStoredAttachmentRow(tenantId, id, userId, storage.Id, object, source.GeneratedByServer)") {
-		t.Fatal("the attachment row must be registered with its generated marker in the same insert")
-	}
-	object := &StoredAttachmentObject{Name: "users.csv", Size: 1, Ext: "csv", MimeType: "text/csv; charset=utf-8", Driver: "local", Path: "/tmp/users.csv"}
-	if row := newStoredAttachmentRow("default", 1, 2, 3, object, true); row.DeletedBy != SystemAttachmentDeleterID {
-		t.Fatalf("generated files must carry the system marker, got %v", row.DeletedBy)
-	}
-	if row := newStoredAttachmentRow("default", 1, 2, 3, object, false); row.DeletedBy != nil {
-		t.Fatalf("uploaded files must not carry the system marker, got %v", row.DeletedBy)
-	}
 }
 
 // 导出文件在登记附件和写入导出任务之间有一段窗口期；这段时间里文件管理也不能列出、签名、改名、打包、查看引用或删除它，

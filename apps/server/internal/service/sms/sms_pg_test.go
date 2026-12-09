@@ -13,8 +13,12 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// fakeSmsProviderMessageID 是假服务商发送成功时返回的消息 ID。
-const fakeSmsProviderMessageID = "fake-provider-message"
+const (
+	// fakeSmsProviderMessageID 是假服务商发送成功时返回的消息 ID。
+	fakeSmsProviderMessageID = "fake-provider-message"
+	// smsOtherTestPhone 是与 smsTestPhone 不同的另一个合法测试号码。
+	smsOtherTestPhone = "13800138001"
+)
 
 // fakeSmsProvider 替换服务商调用：记下调用次数，在返回结果之前执行一次 beforeResult
 // （相当于服务商结果还没回来时发生的事），然后返回发送成功。
@@ -39,12 +43,16 @@ func installFakeSmsProvider(t *testing.T) *fakeSmsProvider {
 	return fake
 }
 
-// notify 用 HTTP 网关渠道发一条通知短信；服务商调用由 installFakeSmsProvider 替换，渠道配置只用来通过校验。
+// notify 用 HTTP 网关渠道给测试号码发一条通知短信；服务商调用由 installFakeSmsProvider 替换，渠道配置只用来通过校验。
 func (fx smsSecurityFixture) notify(requestID string) (*model.SmsSendOutput, error) {
+	return fx.notifyWith(requestID, smsTestPhone, "张三")
+}
+
+func (fx smsSecurityFixture) notifyWith(requestID, phone, name string) (*model.SmsSendOutput, error) {
 	channel := model.NotificationChannelInput{Channel: "sms", Status: 1, Provider: "http",
 		Endpoint: "https://sms.example.test/send", Token: "fixture-token"}
 	return SMS().SendForNotification(fx.ctx, &model.SmsSendInput{TemplateId: fx.templateID, RequestId: requestID,
-		Phone: smsTestPhone, Variables: map[string]string{"name": "张三"}}, &channel)
+		Phone: phone, Variables: map[string]string{"name": name}}, &channel)
 }
 
 // sendLogState 读出请求号对应发送记录的状态和报错编码，并返回这个请求号的记录条数。
@@ -125,5 +133,30 @@ func TestSmsReplayWithSameRequestIDSkipsProviderPostgres(t *testing.T) {
 	}
 	if _, _, rows := fx.sendLogState(t, requestID); rows != 1 {
 		t.Fatalf("request id has %d send records, want 1", rows)
+	}
+}
+
+// 同一操作人复用请求号只能原样重放：换了号码或模板变量就不是同一个请求，报请求号已被使用，不调用服务商，
+// 也不改第一次的发送记录。
+func TestSmsRequestIDReuseWithDifferentContentIsRejectedPostgres(t *testing.T) {
+	fx := newSmsSecurityFixture(t)
+	provider := installFakeSmsProvider(t)
+	requestID := SystemSmsRequestID("notification", snowflake.GenID(), 1)
+	if _, err := fx.notify(requestID); err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []struct{ name, phone, variable string }{
+		{"another phone", smsOtherTestPhone, "张三"},
+		{"other variables", smsTestPhone, "李四"},
+	} {
+		if _, err := fx.notifyWith(requestID, changed.phone, changed.variable); smsErrorKey(err) != "sms.request_id_used" {
+			t.Fatalf("reusing the request id with %s got %v, want sms.request_id_used", changed.name, err)
+		}
+	}
+	if provider.calls != 1 {
+		t.Fatalf("provider called %d times, want 1 (changed content must not be sent)", provider.calls)
+	}
+	if status, _, rows := fx.sendLogState(t, requestID); rows != 1 || status != "sent" {
+		t.Fatalf("request id has %d records with status %q, want the first send untouched", rows, status)
 	}
 }

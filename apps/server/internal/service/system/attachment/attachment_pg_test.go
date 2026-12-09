@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"io/fs"
 	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,9 +22,11 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemconfig "vogo/internal/service/system/config"
 	systemcsvio "vogo/internal/service/system/csvio"
 	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
@@ -469,4 +474,248 @@ func TestUploadRejectsFilesBeyondTheStorageQuotaPostgres(t *testing.T) {
 		t.Fatalf("an upload that fills the quota exactly must be accepted: %v", err)
 	}
 	assertStoredUpload(t, root, tenantID, loadAttachmentRow(t, tenantID, id), content)
+}
+
+// testPNGContent 以 PNG 文件头开头，按内容识别为 image/png。
+const testPNGContent = "\x89PNG\r\n\x1a\nfake image body"
+
+// assertInlinePreviewOf 核对预览链接能被下载接口解析到 path 指向的文件，并按预览打开。
+func assertInlinePreviewOf(t *testing.T, ctx context.Context, previewURL, path string) {
+	t.Helper()
+	download, err := Attachment().ResolveLocalDownload(ctx, downloadToken(t, previewURL))
+	if err != nil || download.Path != path || !strings.HasPrefix(download.Disposition, attachmentDispositionInline) {
+		t.Fatalf("the preview link must open %s inline, got %+v (%v)", path, download, err)
+	}
+}
+
+// 文件列表在本租户的事务里按操作人的数据范围读出（操作人没有角色，只能看本人上传的）：同租户别人上传的、别的租户的文件都不列；
+// 读完后给图片签预览链接，链接能被下载接口解析到这张图片并按预览打开；不是图片的文件没有预览链接。
+func TestAttachmentListShowsOnlyTheActorsFilesWithImagePreviewsPostgres(t *testing.T) {
+	root := canonicalTempDir(t)
+	tenantID, otherTenant := pgtest.NewTenant(t), pgtest.NewTenant(t)
+	actor := bizfixture.InsertGalleryActor(t, tenantID)
+	imagePath := filepath.Join(root, tenantID, "photo.png")
+	image := insertLocalAttachment(t, tenantID, actor, root, imagePath, testPNGContent)
+	notes := insertLocalAttachment(t, tenantID, actor, root, filepath.Join(root, tenantID, "notes.txt"), "meeting notes")
+	insertLocalAttachment(t, tenantID, snowflake.GenID(), root, filepath.Join(root, tenantID, "colleague.png"), testPNGContent)
+	insertLocalAttachment(t, otherTenant, actor, root, filepath.Join(root, otherTenant, "foreign.png"), testPNGContent)
+	ctx := uploadContext(tenantID, actor)
+
+	list, err := Attachment().List(ctx, &model.AttachmentListInput{Page: 1, PageSize: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	thumbnails := make(map[int64]string, len(list.Items))
+	for _, item := range list.Items {
+		thumbnails[item.Id] = item.ThumbnailUrl
+	}
+	if _, hasImage := thumbnails[image]; list.Total != 2 || len(thumbnails) != 2 || !hasImage {
+		t.Fatalf("only the actor's own files in this tenant must be listed, got total=%d items=%+v", list.Total, list.Items)
+	}
+	if thumbnail, hasNotes := thumbnails[notes]; !hasNotes || thumbnail != "" {
+		t.Fatalf("a file that is not an image must be listed without a preview, got %q (listed=%v)", thumbnail, hasNotes)
+	}
+	assertInlinePreviewOf(t, ctx, thumbnails[image], imagePath)
+}
+
+// 临时链接的有效期按文件所属租户的设置：租户把有效期调成 60 秒后，文件管理签的链接和内部按租户批量签的链接都在 60 秒内过期。
+func TestSignedLinksExpireByTheTenantsSettingPostgres(t *testing.T) {
+	root := canonicalTempDir(t)
+	tenantID := pgtest.NewTenant(t)
+	t.Cleanup(func() { execTestSQL(t, "DELETE FROM shared.sys_config WHERE tenant_id=$1", tenantID) })
+	actor := bizfixture.InsertGalleryActor(t, tenantID)
+	id := insertLocalAttachment(t, tenantID, actor, root, filepath.Join(root, tenantID, "report.txt"), "report body")
+	ctx := uploadContext(tenantID, actor)
+	const tenantExpirySeconds = 60
+	if err := systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{"upload.signUrlExpireSeconds": fmt.Sprint(tenantExpirySeconds)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	before := time.Now().Unix()
+	signed, err := Attachment().SignUrl(ctx, id, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, err := Attachment().SignURLsForTenant(context.Background(), tenantID, []int64{id})
+	if err != nil || batch[id] == nil {
+		t.Fatalf("the batch must sign the attachment, got %v (%v)", batch, err)
+	}
+	latest := time.Now().Unix() + tenantExpirySeconds
+	for name, expiresAt := range map[string]int64{"file management link": signed.ExpiresAt, "batch link": batch[id].ExpiresAt} {
+		if expiresAt < before+tenantExpirySeconds || expiresAt > latest {
+			t.Fatalf("the %s must expire after the tenant's %d seconds, expires at %d (signed between %d and %d)", name, tenantExpirySeconds, expiresAt, before, latest-tenantExpirySeconds)
+		}
+	}
+}
+
+// 系统清理导出文件时按上传时登记的位置申请永久删除：删除队列处理后，文件从上传时的位置删掉（不是当前默认存储的目录），
+// 附件记录和删除队列记录一并清除。
+func TestDeletedGeneratedFileIsPurgedFromItsUploadLocationPostgres(t *testing.T) {
+	root := canonicalTempDir(t)
+	tenantID := pgtest.NewTenant(t)
+	path := filepath.Join(root, tenantID, "export.csv")
+	id := insertLocalAttachment(t, tenantID, snowflake.GenID(), root, path, "id,name\n1,a\n")
+	execTestSQL(t, "UPDATE shared.sys_attachment SET deleted_by=$2 WHERE id=$1", id, SystemAttachmentDeleterID)
+	ctx := context.Background()
+
+	if err := Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{id}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Attachment().ProcessDeleteQueue(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if fileExists(path) {
+		t.Fatal("the generated file must be deleted from where it was uploaded")
+	}
+	if row, queue := loadAttachmentRow(t, tenantID, id), deleteQueueRows(t, tenantID)[id]; !row.IsEmpty() || queue != nil {
+		t.Fatalf("the purged file must lose its metadata and queue record, attachment=%v queue=%v", row, queue)
+	}
+}
+
+// remoteDeleteWaitTimeout 是等删除队列向假对象存储发出 DELETE 的最长时间。
+const remoteDeleteWaitTimeout = 10 * time.Second
+
+// blockingObjectStorage 是一个假 S3：收到 DELETE 时把对象路径交给测试，等测试放行后才回复删除成功，
+// 用来在远端删除进行中观察数据库。
+type blockingObjectStorage struct {
+	deletes chan string
+	release chan struct{}
+	once    sync.Once
+}
+
+func newBlockingObjectStorage(t *testing.T) (*blockingObjectStorage, string) {
+	t.Helper()
+	storage := &blockingObjectStorage{deletes: make(chan string, 1), release: make(chan struct{})}
+	server := httptest.NewServer(storage)
+	t.Cleanup(server.Close)
+	// 先放行再关服务：关服务会等进行中的请求结束。
+	t.Cleanup(storage.releaseDeletes)
+	return storage, server.URL
+}
+
+func (s *blockingObjectStorage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	select {
+	case s.deletes <- r.URL.Path:
+	default:
+	}
+	<-s.release
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *blockingObjectStorage) releaseDeletes() { s.once.Do(func() { close(s.release) }) }
+
+// useLoopbackObjectStorageClient 让对象存储请求改用普通客户端连本机的假对象存储：出站地址策略永远不放行本机地址。
+func useLoopbackObjectStorageClient(t *testing.T) {
+	t.Helper()
+	previous := ObjectStorageHTTPClient
+	ObjectStorageHTTPClient = func(context.Context) (*http.Client, error) { return &http.Client{}, nil }
+	t.Cleanup(func() { ObjectStorageHTTPClient = previous })
+}
+
+// insertS3StorageConfig 登记一套指向 endpoint 的 S3 存储配置（密钥加密保存），测试结束时删除。
+func insertS3StorageConfig(t *testing.T, endpoint string) int64 {
+	t.Helper()
+	id := snowflake.GenID()
+	secret, err := envelope.EncryptText(context.Background(), StorageSecretTenant, id, StorageSecretPurpose, "SK")
+	if err != nil {
+		t.Fatal(err)
+	}
+	execTestSQL(t, `INSERT INTO public.sys_storage_config (id, name, driver, endpoint, bucket, region, access_key, secret_cipher)
+		VALUES ($1, $2, 's3', $3, 'attachments', 'us-east-1', 'AK', $4)`, id, fmt.Sprintf("delete-queue-%d", id), endpoint, secret)
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.sys_storage_config WHERE id=$1", id); err != nil {
+			t.Errorf("cleanup storage config: %v", err)
+		}
+	})
+	return id
+}
+
+// insertRemoteCompensationRecord 提交一条待删除的对象存储补偿记录（上传失败留下的对象），返回对象键和附件编号。
+func insertRemoteCompensationRecord(t *testing.T, tenantID string, storageConfigID int64, endpoint string) (string, int64) {
+	t.Helper()
+	key := tenantID + "/20261209/interrupted.pdf"
+	locator, err := EncodeAttachmentObjectLocator(AttachmentObjectLocator{Version: AttachmentLocatorVersion, Driver: "s3", Path: key,
+		Endpoint: endpoint, Bucket: "attachments", Region: "us-east-1", CredentialRef: StorageCredentialRef(storageConfigID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachmentID := snowflake.GenID()
+	err = WithAttachmentTenantTransaction(context.Background(), tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: snowflake.GenID(), TenantId: tenantID,
+			AttachmentId: attachmentID, Driver: "s3", Path: key, Url: locator, Status: attachmentQueueStatusPending}).Insert()
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key, attachmentID
+}
+
+// assertQueueRecordLockableNow 从另一个连接不等待地锁住附件的删除队列记录：锁不住说明处理方还持着它的行锁。
+func assertQueueRecordLockableNow(t *testing.T, tenantID string, attachmentID int64) {
+	t.Helper()
+	err := WithAttachmentTenantTransaction(context.Background(), tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		locked, err := tx.GetValue("SELECT attachment_id FROM sys_attachment_delete_queue WHERE attachment_id=$1 FOR UPDATE NOWAIT", attachmentID)
+		if err != nil {
+			return err
+		}
+		if locked.Int64() != attachmentID {
+			return fmt.Errorf("the queue record of attachment %d is not visible", attachmentID)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Errorf("the queue record must not stay locked while the remote object is deleted: %v", err)
+	}
+}
+
+// assertNoSessionIdleInTransaction 本库没有停在事务中等客户端的会话。
+func assertNoSessionIdleInTransaction(t *testing.T) {
+	t.Helper()
+	sessions, err := g.DB().GetAll(context.Background(), `SELECT pid, state, left(query, 160) AS query FROM pg_stat_activity
+		WHERE datname = current_database() AND pid <> pg_backend_pid() AND state LIKE 'idle in transaction%'`)
+	if err != nil {
+		t.Errorf("read database sessions: %v", err)
+		return
+	}
+	if len(sessions) != 0 {
+		t.Errorf("no session may wait inside a transaction while the remote object is deleted, got %v", sessions.List())
+	}
+}
+
+// 删除队列在远端删除对象期间不占着数据库：领取记录的短事务已经提交，对象存储的 DELETE 还没返回时，本库没有停在事务中的会话，
+// 这条记录也能被别的连接立即锁住；DELETE 返回后记录正常标为完成。
+func TestProcessDeleteQueueHoldsNoTransactionDuringRemoteDeletePostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	useLoopbackObjectStorageClient(t)
+	storage, endpoint := newBlockingObjectStorage(t)
+	key, attachmentID := insertRemoteCompensationRecord(t, tenantID, insertS3StorageConfig(t, endpoint), endpoint)
+
+	done := make(chan error, 1)
+	go func() { done <- Attachment().ProcessDeleteQueue(context.Background()) }()
+	select {
+	case path := <-storage.deletes:
+		if !strings.HasSuffix(path, "/"+key) {
+			t.Errorf("the queue must delete the recorded object %s, got %s", key, path)
+		}
+	case err := <-done:
+		t.Fatalf("the queue finished without deleting the remote object: %v", err)
+	case <-time.After(remoteDeleteWaitTimeout):
+		t.Fatal("the queue never deleted the remote object")
+	}
+	assertQueueRecordLockableNow(t, tenantID, attachmentID)
+	assertNoSessionIdleInTransaction(t)
+	storage.releaseDeletes()
+
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if row := deleteQueueRows(t, tenantID)[attachmentID]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" {
+		t.Fatalf("the record must be done once the remote object is deleted, got %v", row)
+	}
 }

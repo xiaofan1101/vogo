@@ -5,12 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"vogo/internal/library/envelope"
 	"vogo/internal/model/entity"
-	"vogo/internal/test/sourcecheck"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
 )
@@ -96,17 +94,6 @@ func TestValidateSmsRequestID(t *testing.T) {
 		if err := ValidateSmsRequestID(requestID); err == nil {
 			t.Fatalf("request id %q should be rejected", requestID)
 		}
-	}
-}
-
-func TestSmsSendUsesTenantScopedIdempotencyAndConditionalFinalize(t *testing.T) {
-	source, err := os.ReadFile("sms.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	send := sourcecheck.MethodBody(t, string(source), "SendForNotification")
-	if !strings.Contains(send, "smsSendPayloadMatches") {
-		t.Fatal("SMS send must enforce idempotent state transitions; missing \"smsSendPayloadMatches\"")
 	}
 }
 

@@ -1,9 +1,7 @@
 package exporttask
 
 import (
-	"os"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -33,35 +31,6 @@ func TestAsyncExportLimitsRemainBounded(t *testing.T) {
 	}
 	if exportTaskPageSize < 1 || exportTaskPageSize > 1000 {
 		t.Fatalf("page size=%d is not bounded", exportTaskPageSize)
-	}
-}
-
-func TestExportTaskReadPathsAreOwnerScopedAndRecheckSourcePermission(t *testing.T) {
-	content, err := os.ReadFile("export_task.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(content)
-	ownerGuards := strings.Count(source, "Where(\"t.created_by\", bizctx.UserID(ctx))") +
-		strings.Count(source, "CreatedBy: bizctx.UserID(ctx)")
-	if ownerGuards < 3 {
-		t.Fatalf("export task list, detail and download must be owner-scoped, found %d guards", ownerGuards)
-	}
-	if !strings.Contains(source, "exportTypePermission[exportType]") || !strings.Contains(source, "export.data_permission_revoked") {
-		t.Fatal("export download must recheck the source data permission")
-	}
-}
-
-func TestAsyncExportArtifactsUseAttachmentStorageInsteadOfDatabaseBlobs(t *testing.T) {
-	content, err := os.ReadFile("export_task.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(content)
-	for _, expected := range []string{"StoreGeneratedCSV", "OpenForTenant", "DeleteGeneratedForTenant"} {
-		if !strings.Contains(source, expected) {
-			t.Fatalf("export task attachment lifecycle is incomplete; missing %s", expected)
-		}
 	}
 }
 

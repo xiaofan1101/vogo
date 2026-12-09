@@ -2,13 +2,7 @@ package attachment
 
 import (
 	"context"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"strings"
 	"testing"
-
-	"vogo/internal/test/sourcecheck"
 )
 
 func TestBatchAttachmentSigningResolvesCredentialsOncePerStorageConfig(t *testing.T) {
@@ -33,23 +27,6 @@ func TestBatchAttachmentSigningResolvesCredentialsOncePerStorageConfig(t *testin
 	}
 }
 
-func TestAttachmentBatchSigningAndLocalPathsStayOutsideTransactions(t *testing.T) {
-	attachmentSource := sourcecheck.Read(t, "attachment.go")
-	batch := sourcecheck.MethodBody(t, attachmentSource, "SignURLsForTenant")
-	for _, expected := range []string{"WithAttachmentTenantTransaction", "loadAttachmentSignTargetsTx", "signAttachmentSignTargets"} {
-		if !strings.Contains(batch, expected) {
-			t.Fatalf("batch attachment signing is missing %s", expected)
-		}
-	}
-	assertFunctionCallOutsideLiteral(t, attachmentSource, "SignURLsForTenant", "signAttachmentSignTargets")
-
-	secureSource := sourcecheck.Read(t, "attachment_secure.go")
-	download := sourcecheck.MethodBody(t, secureSource, "ResolveLocalDownload")
-	if !strings.Contains(download, "loadLocalAttachmentDownloadTargetTx") || !strings.Contains(download, "ResolveLocalAttachmentDownloadPath") {
-		t.Fatal("local download must load metadata in a short transaction and resolve paths after commit")
-	}
-}
-
 func testRemoteAttachmentLocator(driver, name string) AttachmentObjectLocator {
 	return AttachmentObjectLocator{
 		Version:       AttachmentLocatorVersion,
@@ -64,46 +41,3 @@ func testRemoteAttachmentLocator(driver, name string) AttachmentObjectLocator {
 
 // 测试中 s3 与 minio 分别属于两套存储配置。
 var testStorageRefs = map[string]string{"s3": StorageCredentialRef(11), "minio": StorageCredentialRef(12)}
-
-func assertFunctionCallOutsideLiteral(t *testing.T, source, method, callName string) {
-	t.Helper()
-	parsed, err := parser.ParseFile(token.NewFileSet(), "service.go", source, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, declaration := range parsed.Decls {
-		function, ok := declaration.(*ast.FuncDecl)
-		if !ok || function.Recv == nil || function.Name.Name != method {
-			continue
-		}
-		var inspect func(ast.Node, bool)
-		inspect = func(node ast.Node, insideLiteral bool) {
-			if node == nil {
-				return
-			}
-			if _, ok := node.(*ast.FuncLit); ok {
-				insideLiteral = true
-			}
-			if call, ok := node.(*ast.CallExpr); ok {
-				if identifier, ok := call.Fun.(*ast.Ident); ok && identifier.Name == callName {
-					found = true
-					if insideLiteral {
-						t.Errorf("%s must run outside transaction callbacks", callName)
-					}
-				}
-			}
-			ast.Inspect(node, func(child ast.Node) bool {
-				if child == nil || child == node {
-					return true
-				}
-				inspect(child, insideLiteral)
-				return false
-			})
-		}
-		inspect(function.Body, false)
-	}
-	if !found {
-		t.Fatalf("%s no longer calls %s", method, callName)
-	}
-}

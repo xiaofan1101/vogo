@@ -3,7 +3,6 @@ package member
 import (
 	"errors"
 	"math"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -16,7 +15,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
 	membermenu "vogo/internal/service/member/menuaccess"
-	"vogo/internal/test/sourcecheck"
 	"vogo/internal/test/uploadtest"
 )
 
@@ -59,47 +57,6 @@ func TestValidateMemberLevelValues(t *testing.T) {
 	}{{-1, 1, 1}, {0, -0.01, 1}, {0, 1.01, 1}, {0, 1, 0}} {
 		if err := validateMemberLevelValues(values.pointsMin, values.discount, values.status); err == nil {
 			t.Fatalf("level values %+v should be rejected", values)
-		}
-	}
-}
-
-func TestMemberStrongReferencesUseExplicitTransactionsAndLocks(t *testing.T) {
-	memberSource, err := os.ReadFile("member.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	levelValidator := sourcecheck.FunctionBody(t, string(memberSource), "validateMemberLevel")
-	for _, expected := range []string{"TX(tx)", "LockUpdate()"} {
-		if !strings.Contains(levelValidator, expected) {
-			t.Fatalf("member level validation must use and lock through the caller transaction; missing %q", expected)
-		}
-	}
-	levelDelete := sourcecheck.MethodBody(t, string(memberSource), "LevelDelete")
-	for _, expected := range []string{"WithTenantContext", "LockUpdate()"} {
-		if !strings.Contains(levelDelete, expected) {
-			t.Fatalf("member level delete must lock the level and reject active members; missing %q", expected)
-		}
-	}
-
-	operationSource, err := os.ReadFile("member_operations.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lockContract := map[string]string{
-		"GroupSave":     "LockUpdate()",
-		"GroupDelete":   "LockUpdate()",
-		"SetGroup":      "validateMemberGroup",
-		"MenuSave":      "LockUpdate()",
-		"MenuDelete":    "LockUpdate()",
-		"AdjustBalance": "LockUpdate()",
-	}
-	for method, expectedLock := range lockContract {
-		body := sourcecheck.MethodBody(t, string(operationSource), method)
-		if !strings.Contains(body, expectedLock) {
-			t.Fatalf("%s must lock strong-reference parents before checking or writing", method)
-		}
-		if strings.Contains(body, "CheckCreatorDataScopeAccess(ctx") {
-			t.Fatalf("%s must not escape its transaction for data-scope checks", method)
 		}
 	}
 }

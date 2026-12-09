@@ -405,60 +405,6 @@ func TestSaveMultipartFileCreatesDestinationExclusively(t *testing.T) {
 	})
 }
 
-func TestAttachmentWriteLifecycleUsesExplicitTransactionAndCompensation(t *testing.T) {
-	source, err := os.ReadFile("attachment.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	quotaIndex := strings.Index(text, `EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.Size))`)
-	saveIndex := strings.Index(text, "driver.Save(ctx, object, locator, source)")
-	if quotaIndex < 0 || saveIndex < 0 || quotaIndex > saveIndex {
-		t.Fatal("upload must validate quota from file size before writing storage")
-	}
-	for _, expected := range []string{
-		`Status:       attachmentQueueStatusProvisioning`,
-	} {
-		if !strings.Contains(text, expected) {
-			t.Fatalf("attachment lifecycle is missing %q", expected)
-		}
-	}
-}
-
-func TestAttachmentDeleteQueuePersistsVersionedLocatorSnapshot(t *testing.T) {
-	source, err := os.ReadFile("attachment.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	for _, expected := range []string{
-		"DeleteAttachmentObjectByLocatorOutsideTransaction(ctx, scope.Id, item.Locator)",
-		"AttachmentLocatorFromSnapshot(queueItem.Url, item.Driver, item.Path)",
-		"Url:          locatorSnapshot",
-	} {
-		if !strings.Contains(text, expected) {
-			t.Fatalf("attachment locator/outbox lifecycle is missing %q", expected)
-		}
-	}
-}
-
-func TestAttachmentDeleteQueueClaimsWorkWithoutRemoteIOInTransaction(t *testing.T) {
-	source, err := os.ReadFile("attachment.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(source)
-	processStart := strings.Index(text, "func (s *sAttachment) ProcessDeleteQueue")
-	claimStart := strings.Index(text, "func (s *sAttachment) ClaimAttachmentDeleteQueueItem")
-	if processStart < 0 || claimStart < 0 || claimStart <= processStart {
-		t.Fatal("attachment delete queue functions are missing")
-	}
-	processBody := text[processStart:claimStart]
-	if strings.Contains(processBody, "func(ctx context.Context, tx gdb.TX) error {") {
-		t.Fatal("remote delete processing must not run inside one tenant transaction")
-	}
-}
-
 func TestValidateAttachmentTenantSegment(t *testing.T) {
 	for _, tenantID := range []string{"default", "tenant_01", "tenant-01", "A1_b-2"} {
 		if err := validateAttachmentTenantSegment(tenantID); err != nil {

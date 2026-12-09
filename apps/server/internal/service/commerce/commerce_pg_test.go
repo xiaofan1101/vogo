@@ -2,24 +2,16 @@ package commerce
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
-)
-
-const (
-	// lockWaitTimeout 是等开票请求排到订单行锁后面的最长时间。
-	lockWaitTimeout = 10 * time.Second
-	// lockWaitPollInterval 是查询锁等待情况的间隔。
-	lockWaitPollInterval = 20 * time.Millisecond
 )
 
 // 已关闭的订单不能再登记收款：付款只把待支付订单改成已支付。关单后登记凭证被拒绝，订单仍是已关闭，
@@ -64,28 +56,13 @@ func TestInvoiceWaitsForInFlightRefundReservationPostgres(t *testing.T) {
 	insertSuccessfulPayment(t, tenant, order)
 	refund := model.CommerceRefundCreateInput{RequestId: fmt.Sprintf("race%d", snowflake.GenID()), OrderId: order, AmountCents: 300, Reason: "开票并发"}
 
-	var invoiceErr error
-	invoiceDone := make(chan struct{})
-	started := false
-	err := g.DB().Transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		if _, err := prepareCommerceRefund(txCtx, &refund); err != nil {
-			return err
-		}
-		holder, err := tx.GetValue("SELECT pg_backend_pid()")
-		if err != nil {
-			return err
-		}
-		started = true
-		go func() {
-			defer close(invoiceDone)
-			_, invoiceErr = Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
-		}()
-		return waitForLockWaiter(ctx, holder.Int(), invoiceDone)
+	invoiceErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		_, err := prepareCommerceRefund(txCtx, &refund)
+		return err
+	}, func() error {
+		_, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+		return err
 	})
-	if started {
-		// 退款预占的事务已经结束，开票不会再被它挡住。
-		<-invoiceDone
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,27 +116,6 @@ func orderInvoicedAndRefundedCents(t *testing.T, order string) (amount, invoiced
 		t.Fatal(err)
 	}
 	return row["amount_cents"].Int64(), row["invoiced"].Int64(), row["refunded"].Int64()
-}
-
-// waitForLockWaiter 等到有会话排在 holder 会话持有的锁后面，或者 done 先结束（请求没有等锁就做完了）。
-func waitForLockWaiter(ctx context.Context, holder int, done <-chan struct{}) error {
-	deadline := time.Now().Add(lockWaitTimeout)
-	for time.Now().Before(deadline) {
-		select {
-		case <-done:
-			return nil
-		default:
-		}
-		waiters, err := g.DB().GetValue(ctx, "SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))", holder)
-		if err != nil {
-			return err
-		}
-		if waiters.Int() > 0 {
-			return nil
-		}
-		time.Sleep(lockWaitPollInterval)
-	}
-	return errors.New("the invoice request neither waited for the order lock nor finished")
 }
 
 // 退款也扣掉有效发票（已申请、已开具）：订单全额开票后再退款被拒，提示先驳回或作废发票；作废发票后可以退款，

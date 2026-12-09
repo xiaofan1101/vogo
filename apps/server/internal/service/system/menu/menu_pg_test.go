@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -14,6 +15,7 @@ import (
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -147,4 +149,112 @@ func TestMovingMenuRewritesItsDescendantsTreePathsPostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// insertRole 提交一个普通角色。
+func insertRole(t *testing.T, ct bizfixture.CommittedTenant) int64 {
+	t.Helper()
+	id := snowflake.GenID()
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: ct.ID, Name: "菜单持有角色", Code: fmt.Sprintf("menu_holder_%d", id),
+			DataScope: systemaccess.DataScopeSelf, Status: consts.StatusEnabled}).Insert()
+		return err
+	})
+	return id
+}
+
+// createMenu 以操作人身份经 Edit 新建菜单（已提交）并授给 holders 里的角色，返回带编号的完整保存参数。
+func createMenu(t *testing.T, ct bizfixture.CommittedTenant, input model.MenuEditInput, holders ...int64) model.MenuEditInput {
+	t.Helper()
+	if err := Menu().Edit(ct.ActorContext(), &input); err != nil {
+		t.Fatalf("create menu %s: %v", input.Name, err)
+	}
+	id, err := g.DB().GetValue(context.Background(), "SELECT id FROM shared.admin_menu WHERE tenant_id = $1 AND name = $2", ct.ID, input.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Id = id.Int64()
+	ct.Commit(t, func(ctx context.Context, tx gdb.TX) error {
+		for _, role := range holders {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{Id: snowflake.GenID(), TenantId: ct.ID, RoleId: role, MenuId: input.Id}).Insert(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return input
+}
+
+// committedMenuPosition 读出已提交菜单的上级、层级和 tree_path。
+func committedMenuPosition(t *testing.T, ct bizfixture.CommittedTenant, id int64) (pid int64, level int, treePath string) {
+	t.Helper()
+	row, err := g.DB().GetOne(context.Background(), "SELECT pid, level, tree_path FROM shared.admin_menu WHERE tenant_id = $1 AND id = $2", ct.ID, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row["pid"].Int64(), row["level"].Int(), row["tree_path"].String()
+}
+
+// 移动菜单在一个事务里改写子孙的 tree_path、改菜单本身，再给持有它的角色补上新上级；最后一步被拒绝时前面的改写一起回滚，
+// 菜单和子孙都留在原位。
+func TestRejectedMenuMoveLeavesTheSubtreeInPlacePostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	suffix := snowflake.GenID()
+	holder := insertRole(t, ct)
+	page := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RollbackPage%d", suffix), Title: "被移动页面", Path: fmt.Sprintf("/rollback-%d", suffix),
+		Component: "/test/index", Type: menuTypeMenu, Status: 1}, ct.AdminRole, holder)
+	button := createMenu(t, ct, model.MenuEditInput{Pid: page.Id, Name: fmt.Sprintf("RollbackButton%d", suffix), Title: "按钮",
+		Type: systemaccess.MenuTypeButton, AuthCode: fmt.Sprintf("rollback:test:%d", suffix), Status: 1}, ct.AdminRole, holder)
+	// holder 没有这个页面，移动时不能借移动把页面授给它。
+	host := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RollbackHost%d", suffix), Title: "新上级页面", Path: fmt.Sprintf("/rollback-host-%d", suffix),
+		Component: "/test/index", Type: menuTypeMenu, Status: 1}, ct.AdminRole)
+
+	move := page
+	move.Pid = host.Id
+	if err := Menu().Edit(ct.ActorContext(), &move); errorKey(err) != "menu.move_parent_not_held" {
+		t.Errorf("moving under a page the holder lacks must fail with menu.move_parent_not_held, got %v", err)
+	}
+	for _, want := range []struct {
+		id       int64
+		pid      int64
+		level    int
+		treePath string
+	}{
+		{page.Id, 0, 1, "0/"},
+		{button.Id, page.Id, 2, fmt.Sprintf("0/%d/", page.Id)},
+	} {
+		if pid, level, treePath := committedMenuPosition(t, ct, want.id); pid != want.pid || level != want.level || treePath != want.treePath {
+			t.Errorf("menu %d after the rejected move: got pid=%d level=%d tree_path=%s, want pid=%d level=%d tree_path=%s",
+				want.id, pid, level, treePath, want.pid, want.level, want.treePath)
+		}
+	}
+}
+
+// 移动菜单在同一个事务里锁住新上级：同时删除这个上级时，移动等删除提交后读到上级已删除，拒绝移动。
+// 不锁的话移动读到删除前的上级，菜单挂到已删除的上级下，从菜单树里消失。
+func TestMovingUnderAParentDeletedMeanwhileIsRejectedPostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	suffix := snowflake.GenID()
+	parent := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RaceParent%d", suffix), Title: "被删除的上级", Path: fmt.Sprintf("/race-parent-%d", suffix),
+		Type: MenuTypeDirectory, Status: 1})
+	moved := createMenu(t, ct, model.MenuEditInput{Name: fmt.Sprintf("RaceMoved%d", suffix), Title: "被移动目录", Path: fmt.Sprintf("/race-moved-%d", suffix),
+		Type: MenuTypeDirectory, Status: 1})
+	ctx := ct.ActorContext()
+	move := moved
+	move.Pid = parent.Id
+
+	moveErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
+		return Menu().Delete(txCtx, []int64{parent.Id})
+	}, func() error {
+		return Menu().Edit(ctx, &move)
+	})
+	if err != nil {
+		t.Fatalf("delete the parent: %v", err)
+	}
+	if pid, level, treePath := committedMenuPosition(t, ct, moved.Id); pid != 0 || level != 1 || treePath != "0/" {
+		t.Fatalf("a menu must not end up under a deleted parent: got pid=%d level=%d tree_path=%s", pid, level, treePath)
+	}
+	if errorKey(moveErr) != "menu.not_found" {
+		t.Fatalf("moving under a parent deleted meanwhile must fail with menu.not_found, got %v", moveErr)
+	}
 }

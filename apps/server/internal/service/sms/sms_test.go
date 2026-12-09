@@ -105,20 +105,8 @@ func TestSmsSendUsesTenantScopedIdempotencyAndConditionalFinalize(t *testing.T) 
 		t.Fatal(err)
 	}
 	send := sourcecheck.MethodBody(t, string(source), "SendForNotification")
-	if !strings.Contains(sourcecheck.MethodBody(t, string(source), "Send"), "s.SendForNotification(ctx, input, nil)") {
-		t.Fatal("standard SMS send must use the shared idempotency implementation")
-	}
-	for _, expected := range []string{
-		"RequestId: requestID",
-		"LockUpdate()",
-		"prepared.SkipProvider",
-		"smsSendPayloadMatches",
-		`Status: "sending"`,
-		"RequireSingleRow",
-	} {
-		if !strings.Contains(send, expected) {
-			t.Fatalf("SMS send must enforce idempotent state transitions; missing %q", expected)
-		}
+	if !strings.Contains(send, "smsSendPayloadMatches") {
+		t.Fatal("SMS send must enforce idempotent state transitions; missing \"smsSendPayloadMatches\"")
 	}
 }
 

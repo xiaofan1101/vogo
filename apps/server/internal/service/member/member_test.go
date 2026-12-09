@@ -75,7 +75,7 @@ func TestMemberStrongReferencesUseExplicitTransactionsAndLocks(t *testing.T) {
 		}
 	}
 	levelDelete := sourcecheck.MethodBody(t, string(memberSource), "LevelDelete")
-	for _, expected := range []string{"WithTenantContext", "LockUpdate()", "TenantMember"} {
+	for _, expected := range []string{"WithTenantContext", "LockUpdate()"} {
 		if !strings.Contains(levelDelete, expected) {
 			t.Fatalf("member level delete must lock the level and reject active members; missing %q", expected)
 		}

@@ -1,4 +1,4 @@
-package system
+package repocheck
 
 import (
 	"os"
@@ -7,16 +7,15 @@ import (
 )
 
 func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
-	authSource := readAccountValiditySource(t, "auth/auth.go")
-	userSource := readAccountValiditySource(t, "user/user.go")
-	onlineSource := readAccountValiditySource(t, "session/online.go")
+	authSource := readAccountValiditySource(t, "../../service/system/auth/auth.go")
+	userSource := readAccountValiditySource(t, "../../service/system/user/user.go")
 	middlewareSource := readAccountValiditySource(t, "../../middleware/permission.go")
 	cmdSource := readAccountValiditySource(t, "../../router/admin/admin.go")
 
 	if !strings.Contains(authSource, "AccountEffectiveStatusAt(") {
 		t.Fatal("login must enforce account validity")
 	}
-	for _, snippet := range []string{"ValidateAccountValidityWindow", "ValidFrom", "ValidUntil", "BumpAdminSessionVersionTx", "CleanupAdminSessionCache"} {
+	for _, snippet := range []string{"ValidateAccountValidityWindow", "ValidFrom", "ValidUntil"} {
 		if !strings.Contains(userSource, snippet) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
@@ -25,9 +24,6 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 		if !strings.Contains(authSource, snippet) {
 			t.Fatalf("authentication must cap the token and online-session lifetime by account validity: missing %q", snippet)
 		}
-	}
-	if !strings.Contains(onlineSource, "ttl") || !strings.Contains(onlineSource, "redis.call('SET', KEYS[1], ARGV[1], 'EX', ttl)") {
-		t.Fatal("online session must persist the already-capped lifetime atomically")
 	}
 	if !strings.Contains(middlewareSource, "func AccountGuard") ||
 		!strings.Contains(middlewareSource, "AccountEffectiveStatusAt(") ||
@@ -46,8 +42,8 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 }
 
 func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
-	roleSource := readAccountValiditySource(t, "role/role.go")
-	accessCodeSource := readAccountValiditySource(t, "access/access_code.go")
+	roleSource := readAccountValiditySource(t, "../../service/system/role/role.go")
+	accessCodeSource := readAccountValiditySource(t, "../../service/system/access/access_code.go")
 
 	for _, snippet := range []string{"ValidateRoleValidityWindow", "ValidFrom", "ValidUntil"} {
 		if !strings.Contains(roleSource, snippet) {
@@ -71,9 +67,9 @@ func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
 		"management model":   "../../model/admin_operations.go",
 		"bulk export model":  "../../model/bulk_data.go",
 		"controller mapping": "../../controller/admin/system/mapping.go",
-		"user service":       "user/user.go",
-		"role service":       "role/role.go",
-		"export task":        "exporttask/export_task.go",
+		"user service":       "../../service/system/user/user.go",
+		"role service":       "../../service/system/role/role.go",
+		"export task":        "../../service/system/exporttask/export_task.go",
 	} {
 		source := readAccountValiditySource(t, path)
 		for _, forbidden := range []string{"effectiveStatus", "EffectiveStatus", "effective_status"} {

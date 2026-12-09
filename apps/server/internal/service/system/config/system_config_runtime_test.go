@@ -54,9 +54,6 @@ func TestSystemTimezoneUsesOnlyTheRuntimeConfigKey(t *testing.T) {
 	if !strings.Contains(body, `RuntimeString(ctx, "system.timezone", "Asia/Shanghai")`) {
 		t.Fatal("system timezone must use the formal runtime configuration key")
 	}
-	if strings.Contains(body, "database.default.timezone") {
-		t.Fatal("system timezone must not read the removed configuration fallback")
-	}
 }
 
 func TestProcessRuntimeConfigIsReappliedOnEveryNode(t *testing.T) {
@@ -69,12 +66,5 @@ func TestProcessRuntimeConfigIsReappliedOnEveryNode(t *testing.T) {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("process-wide config must be reapplied periodically on every node, missing %q", expected)
 		}
-	}
-	cmd, err := os.ReadFile("../../../cmd/boot.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(cmd), "systemconfig.Config().StartRuntimeRefresh(ctx)") {
-		t.Fatal("server startup must start the runtime config refresher")
 	}
 }

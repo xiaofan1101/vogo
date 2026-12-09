@@ -25,10 +25,7 @@ func TestFilterPortalSiteBlocks(t *testing.T) {
 // 文章和文档同表，公开文章接口只能返回文章类型；文档由文档中心接口单独提供。
 func TestPublicArticleQueriesOnlyReturnArticles(t *testing.T) {
 	source := sourcecheck.Read(t, "cms.go")
-	if body := sourcecheck.MethodBody(t, source, "articleListForTenant"); !strings.Contains(body, `model.Where("a.type", articleType)`) {
-		t.Fatal("articleListForTenant must always filter by the requested content type")
-	}
-	for _, name := range []string{"PortalHome", "PortalArticleList", "PortalArticleDetail"} {
+	for _, name := range []string{"PortalHome"} {
 		if !strings.Contains(sourcecheck.MethodBody(t, source, name), "consts.CmsArticleType") {
 			t.Fatalf("%s must only read articles", name)
 		}

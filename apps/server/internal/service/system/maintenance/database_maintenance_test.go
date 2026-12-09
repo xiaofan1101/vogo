@@ -310,48 +310,6 @@ func TestStrongReferencesStillRequireActiveParentsInOrphanScan(t *testing.T) {
 	t.Fatal("strong CMS article/category relation is missing from orphan metadata")
 }
 
-func TestTenantDeleteCreatesCompletedArchiveBeforeSoftDelete(t *testing.T) {
-	tenantSource, err := os.ReadFile("../../tenant/tenant.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	deleteBody := sourcecheck.MethodBody(t, string(tenantSource), "Delete")
-	archiveIndex := strings.Index(deleteBody, "ExportArchive")
-	deleteIndex := strings.Index(deleteBody, "tenantModel.Delete")
-	if archiveIndex < 0 || deleteIndex < 0 || archiveIndex > deleteIndex {
-		t.Fatal("tenant deletion must complete the archive backup before soft deletion")
-	}
-	for _, expected := range []string{`ArchiveStatus: "archived"`, "ArchivedAt:", "PurgeAfter:"} {
-		if !strings.Contains(deleteBody, expected) {
-			t.Fatalf("tenant deletion lifecycle missing %q", expected)
-		}
-	}
-
-	backupSource, err := os.ReadFile("../../tenant/backup/tenant_backup.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archiveBody := sourcecheck.MethodBody(t, string(backupSource), "ExportArchive")
-	for _, expected := range []string{`backupType: "archive"`, "executeExportJob"} {
-		if !strings.Contains(archiveBody, expected) {
-			t.Fatalf("archive backup must be synchronous and typed; missing %q", expected)
-		}
-	}
-}
-
-func TestTenantRestoreRejectsPurgeInProgress(t *testing.T) {
-	backupSource, err := os.ReadFile("../../tenant/backup/tenant_backup.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := sourcecheck.FunctionBody(t, string(backupSource), "restoreTenantMetadataTx")
-	for _, expected := range []string{"FOR UPDATE", "archive_status", `"purging"`} {
-		if !strings.Contains(body, expected) {
-			t.Fatalf("tenant restore must reject a concurrent purge; missing %q", expected)
-		}
-	}
-}
-
 func TestDatabaseMaintenanceOrphanScanPostgres(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 and VOGO_PG_INTEGRATION_DSN to run PostgreSQL integrity scan")

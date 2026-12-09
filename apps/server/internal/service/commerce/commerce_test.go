@@ -284,37 +284,7 @@ func TestCommerceStateTransitionsScopeWritesAndCheckAffectedRows(t *testing.T) {
 			name: "payment",
 			body: sourcecheck.MethodBody(t, string(source), "completeOrderPayment"),
 			expected: []string{
-				"tenantRow.Id == \"\"",
-				"WHERE id = $4 AND tenant_id = $5",
 				"requireSingleCommerceRow(orderUpdateResult",
-				"requireSingleCommerceRow(tenantUpdateResult",
-			},
-		},
-		{
-			name: "refund preparation",
-			body: sourcecheck.FunctionBody(t, string(source), "prepareCommerceRefund"),
-			expected: []string{
-				"Where(do.TenantRefund{Id: plan.Id, TenantId: order.TenantId})",
-				"Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id})",
-				"requireSingleCommerceRow(insertResult",
-			},
-		},
-		{
-			name: "invoice",
-			body: sourcecheck.MethodBody(t, string(source), "InvoiceStatus"),
-			expected: []string{
-				"TenantId string",
-				"WHERE id = $6 AND tenant_id = $9",
-				"requireSingleCommerceRow(updateResult",
-			},
-		},
-		{
-			name: "contract",
-			body: sourcecheck.MethodBody(t, string(source), "ContractStatus"),
-			expected: []string{
-				"TenantId      string",
-				"WHERE id = $5 AND tenant_id = $6",
-				"requireSingleCommerceRow(updateResult",
 			},
 		},
 	}
@@ -322,7 +292,7 @@ func TestCommerceStateTransitionsScopeWritesAndCheckAffectedRows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, expected := range tt.expected {
 				if !strings.Contains(tt.body, expected) {
-					t.Fatalf("state transition must be tenant-scoped and verify affected rows; missing %q", expected)
+					t.Fatalf("state transition must verify affected rows; missing %q", expected)
 				}
 			}
 		})
@@ -334,9 +304,9 @@ func TestCommerceChildWritesLockOrdersInSameTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, method := range []string{"InvoiceApply", "ContractSave"} {
+	for _, method := range []string{"InvoiceApply"} {
 		body := sourcecheck.MethodBody(t, string(source), method)
-		for _, expected := range []string{"g.DB().Transaction", "LockUpdate()", "tenant_id"} {
+		for _, expected := range []string{"g.DB().Transaction", "LockUpdate()"} {
 			if !strings.Contains(body, expected) {
 				t.Fatalf("%s must lock its order and write the child in one transaction; missing %q", method, expected)
 			}

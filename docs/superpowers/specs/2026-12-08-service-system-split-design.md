@@ -671,6 +671,7 @@ graph BT
 - 同时读好几个子包源码的契约：`account_validity_contract_test.go`、`orm_usage_test.go`、`relationship_mutation_contract_test.go`、`role_relationship_integrity_test.go`、`dept_leader_lock_test.go`、`long_io_transaction_contract_test.go`、`data_lifecycle_contract_test.go`、`content_member_structure_test.go`；
 - 只读 SQL 的：`init_sql_test.go`、`seed_text_test.go`；以及外部测试包 `field_guard_status_external_pg_test.go`。
 - 补记（2026-12-09）：上面这些检查全仓规则的测试后来挪到了 `internal/test/repocheck`：`service_structure_test.go`（原 `goframe_structure_test.go`）、`orm_contract_test.go`、`system_orm_usage_test.go`（原 `orm_usage_test.go`）、`init_sql_schema_test.go`（原 `init_sql_test.go`）、`seed_text_test.go`，以及 `empty_result_test.go` 里的 ORM 扫描检查（`orm_scan_test.go`，扩到整个 service）。
+- 补记（2026-12-09）：读好几个包源码的契约也挪到了 `internal/test/repocheck`：`account_validity_contract_test.go`、`content_member_structure_test.go`、`relationship_mutation_contract_test.go`（扫描扩到整个 service）、`role_protection_test.go` 的源码检查（`role_protection_contract_test.go`）、`data_lifecycle_contract_test.go` 的保留清理检查（`data_lifecycle_contract_test.go`）。只读一个包源码的检查回到所在包：`role_relationship_integrity_test.go` 拆到 `role/role_relationship_integrity_test.go`、`menu/menu_relationship_integrity_test.go`；`long_io_transaction_contract_test.go` 里备份、代码生成、Agent 安装包三项分别到 `service/tenant/backup/tenant_backup_transaction_contract_test.go`、`service/devtool/gen_transaction_contract_test.go`、`service/agentmanager/package_transaction_contract_test.go`（两个 CSV 导出检查留在根目录）；`data_lifecycle_contract_test.go` 的会员公告检查到 `service/member/member_notice_test.go`；`role_protection_test.go` 的单元测试到 `role/role_protection_test.go`、`guard/super_admin_protection_test.go`；`database_maintenance_test.go` 里的租户删除、恢复检查到 `service/tenant/tenant_delete_archive_test.go`、`service/tenant/backup/tenant_backup_transaction_contract_test.go`。
 
 Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`、`go vet` 照常跑。这一点在第 8 步要实际验证一次。
 
@@ -913,7 +914,7 @@ git diff --check
 ### 9.3 顺带查出的问题
 
 - **CI 身份源容量演练**：`.github/workflows/ci.yml` 写的是 `go test ./internal/service/system -run '^TestIdentityDispatcherCapacityPostgres$'`，测试搬进 `identity` 后这一步会显示通过但一个用例都不跑，已改为 `./internal/service/system/identity`。
-- **扫描范围**：`oper_log_module_test` 的 `WalkDir("../..")` 改成 `../../..`，仍扫整个 `internal/`；`object_storage_test` 改为扫描整个 `service/system`，覆盖 `storage` 等子包。
+- **扫描范围**：`oper_log_module_test` 的 `WalkDir("../..")` 改成 `../../..`，仍扫整个 `internal/`；`objectstore.Open(` 的扫描挪到 `internal/test/repocheck/object_storage_client_test.go`，扫整个 `internal/`。
 - **原有的偶发失败**：`TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres` 断言密文里不含明文 `SK`，随机密文碰巧含 `SK` 时会失败（约 3～4% 的概率），与拆包无关，没有改。
 - **`hack/permission-regression`**：它按 `manifest/config` 里的库连数据库，本地会连到开发库，这次没有运行，改用一次性库跑了同一组 `-run` 测试。
 
@@ -959,7 +960,7 @@ git diff --check
 | `account_mfa_admin_pg_test.go` | user | 用到其他子包未导出的 6 个符号，其中 1 个只有测试用：session.sessionPrincipalAdmin（建议把相应断言拆到所属子包，拆不开再导出） |
 | `account_remark_pg_test.go` | user |  |
 | `account_scope_pg_test.go` | user |  |
-| `account_validity_contract_test.go` | 根测试包 | 读 auth.go、user.go、online.go、role.go、menu.go 与包外文件的源码，路径改成子包路径；按路径读源码，见附录 C |
+| `account_validity_contract_test.go` | 根测试包（后挪到 internal/test/repocheck） | 读 auth.go、user.go、online.go、role.go、menu.go 与包外文件的源码，路径改成子包路径；按路径读源码，见附录 C |
 | `admin_ip_allowlist_pg_test.go` | auth |  |
 | `admin_protection_pg_test.go` | user | 用到其他子包未导出的 2 个符号，其中 1 个只有测试用：identity.ensureIdentityMappingRolesGrantableTx（建议把相应断言拆到所属子包，拆不开再导出） |
 | `attachment_antivirus_test.go` | attachment | 按路径读源码，见附录 C |
@@ -989,18 +990,18 @@ git diff --check
 | `auth_password_reset_pg_test.go` | auth | 用到其他子包未导出的 1 个符号，都已在正式代码的导出清单里 |
 | `auth_password_slots_test.go` | user | 用到其他子包未导出的 7 个符号，其中 5 个只有测试用：credential.managedPasswordPerTenant, credential.managedPasswordTotal, credential.newPasswordVerifySlots, credential.newTenantPasswordSlots, credential.tenantPasswordSlots.acquire（建议把相应断言拆到所属子包，拆不开再导出） |
 | `auth_security_test.go` | auth | 用到其他子包未导出的 12 个符号，其中 4 个只有测试用：access.roleValidAt, credential.type passwordPolicy, credential.validatePasswordPolicy, user.validateManualUserLock（建议把相应断言拆到所属子包，拆不开再导出） |
-| `auth_session_contract_test.go` | auth | 读 auth.go 与 ../member 源码，相对路径多一层 ../；按路径读源码，见附录 C |
+| `auth_session_contract_test.go` | auth | 读 auth.go 源码（会员部分在 service/member/member_session_test.go）；按路径读源码，见附录 C |
 | `auth_test.go` | auditlog |  |
 | `auth_unlock_pg_test.go` | auth | 用到其他子包未导出的 1 个符号，其中 1 个只有测试用：credential.currentPasswordAccountLimit（建议把相应断言拆到所属子包，拆不开再导出） |
-| `content_member_structure_test.go` | 根测试包 | 检查 content、member 两个包，与 system 子域无关；按路径读源码，见附录 C |
+| `content_member_structure_test.go` | 根测试包（后挪到 internal/test/repocheck） | 检查 content、member 两个包，与 system 子域无关；按路径读源码，见附录 C |
 | `csv_session_guard_test.go` | session |  |
 | `csv_test.go` | csvio |  |
 | `current_config_contract_test.go` | attachment |  |
-| `data_lifecycle_contract_test.go` | 根测试包 | 读 member、configcenter、cron、exporttask 源码；按路径读源码，见附录 C |
+| `data_lifecycle_contract_test.go` | 根测试包（后拆到 service/member、internal/test/repocheck） | 读 member、configcenter、cron、exporttask 源码；按路径读源码，见附录 C |
 | `data_scope_coverage_test.go` | access |  |
 | `data_scope_grant_pg_test.go` | role | 用到其他子包未导出的 2 个符号，其中 1 个只有测试用：user.replaceUserDeptScopeIdsTx（建议把相应断言拆到所属子包，拆不开再导出） |
 | `data_scope_test.go` | access |  |
-| `database_maintenance_test.go` | maintenance | 按路径读源码，见附录 C |
+| `database_maintenance_test.go` | maintenance（租户删除、恢复两项后挪到 service/tenant、service/tenant/backup） | 按路径读源码，见附录 C |
 | `dept_capacity_pg_test.go` | identity |  |
 | `dept_leader_lock_test.go` | 根测试包 | 读 dept.go（去 org）和 user.go（去 user）两处源码；也可拆成两半；按路径读源码，见附录 C |
 | `dept_leader_pg_test.go` | user |  |
@@ -1062,7 +1063,7 @@ git diff --check
 | `login_alert_test.go` | auditlog |  |
 | `login_log_lock_pg_test.go` | auditlog |  |
 | `login_rate_pg_test.go` | identity | 用到其他子包未导出的 6 个符号，其中 1 个只有测试用：credential.currentPasswordAccountLimit（建议把相应断言拆到所属子包，拆不开再导出） |
-| `long_io_transaction_contract_test.go` | 根测试包 | 读多个服务的源码，其中 field_permission_export.go、user.go 的路径要改；按路径读源码，见附录 C |
+| `long_io_transaction_contract_test.go` | 根测试包（备份、代码生成、Agent 安装包三项后挪到 service/tenant/backup、service/devtool、service/agentmanager） | 读多个服务的源码，其中 field_permission_export.go、user.go 的路径要改；按路径读源码，见附录 C |
 | `main_test.go` | 根测试包，另外每个有连库测试的子包各放一份 | pgtest 的契约测试会查出漏放的包 |
 | `menu_access_pg_test.go` | menu | 用到其他子包未导出的 1 个符号，都已在正式代码的导出清单里 |
 | `menu_baseline_test.go` | menu |  |
@@ -1072,7 +1073,7 @@ git diff --check
 | `menu_test.go` | menu | 用到其他子包未导出的 2 个符号，都已在正式代码的导出清单里 |
 | `menu_unique_pg_test.go` | menu | 用到其他子包未导出的 1 个符号，都已在正式代码的导出清单里 |
 | `mfa_shared_test.go` | credential |  |
-| `object_storage_test.go` | attachment | object_storage.go 去 attachment；它 Glob 当前目录的 *.go，拆包后要改成同时扫 attachment 和 storage 两个目录，否则 storage 里新增的对象存储调用逃过检查；按路径读源码，见附录 C |
+| `object_storage_test.go` | attachment | object_storage.go 去 attachment；`objectstore.Open(` 的扫描在 `internal/test/repocheck/object_storage_client_test.go`，扫整个 `internal/`；按路径读源码，见附录 C |
 | `online_test.go` | session | 按路径读源码，见附录 C |
 | `open_api_catalog_text_test.go` | openapi |  |
 | `open_api_credential_test.go` | openapi |  |
@@ -1093,7 +1094,7 @@ git diff --check
 | `platform_permission_test.go` | access |  |
 | `post_pg_test.go` | org |  |
 | `post_status_pg_test.go` | org |  |
-| `relationship_mutation_contract_test.go` | 根测试包 | 读 role.go、user.go 源码；也可拆成 role、user 各一份；按路径读源码，见附录 C |
+| `relationship_mutation_contract_test.go` | 根测试包（后挪到 internal/test/repocheck，扫整个 service） | 读 role.go、user.go 源码；也可拆成 role、user 各一份；按路径读源码，见附录 C |
 | `role_dept_ids_limit_pg_test.go` | role | 用到其他子包未导出的 2 个符号，其中 1 个只有测试用：access.maxRoleDeptIds（建议把相应断言拆到所属子包，拆不开再导出） |
 | `role_dormant_grant_pg_test.go` | role |  |
 | `role_dormant_loosen_pg_test.go` | role |  |
@@ -1103,8 +1104,8 @@ git diff --check
 | `role_permissions_grant_test.go` | role |  |
 | `role_permissions_pg_test.go` | role |  |
 | `role_permissions_site_test.go` | role |  |
-| `role_protection_test.go` | role（源码检查部分去根测试包） | 用到其他子包未导出的 4 个符号，都已在正式代码的导出清单里；按路径读源码，见附录 C |
-| `role_relationship_integrity_test.go` | 根测试包 | 读 role.go、menu.go 源码；也可拆成 role、menu 各一份；按路径读源码，见附录 C |
+| `role_protection_test.go` | role、guard（源码检查部分后挪到 internal/test/repocheck） | 用到其他子包未导出的 4 个符号，都已在正式代码的导出清单里；按路径读源码，见附录 C |
+| `role_relationship_integrity_test.go` | 根测试包（后拆到 role、menu） | 读 role.go、menu.go 源码；也可拆成 role、menu 各一份；按路径读源码，见附录 C |
 | `role_scope_escalation_pg_test.go` | role | 用到其他子包未导出的 2 个符号，都已在正式代码的导出清单里 |
 | `role_scope_preview_pg_test.go` | role |  |
 | `role_validity_grant_pg_test.go` | role |  |
@@ -1144,24 +1145,24 @@ git diff --check
 | 测试 | 读的路径 | 建议去向 | 要改什么 |
 | --- | --- | --- | --- |
 | `oper_log_module_test.go` | `WalkDir("../..")`（即 `internal/`） | auditlog | 改成 `../../..`，仍指 `internal/`；改错不会失败，只会少收集操作对象类型 |
-| `object_storage_test.go` | `object_storage.go`、`Glob("*.go")` | attachment | 扫描范围改成 `attachment`、`storage` 两个目录；改错不会失败 |
+| `object_storage_test.go` | `object_storage.go` | attachment | `objectstore.Open(` 的扫描已挪到 `internal/test/repocheck/object_storage_client_test.go`，扫整个 `internal/` |
 | `empty_result_test.go` | `WalkDir(".")` | 根测试包 | 留在根目录不用改；搬走就会少扫 |
 | `goframe_structure_test.go` | 整个 `internal/service` 和 `internal/` | 根测试包 | 留在根目录不用改 |
 | `orm_contract_test.go` | 整个 `internal/service` | 根测试包 | 留在根目录不用改 |
 | `orm_usage_test.go` | `dept.go`、`login_log.go`、`menu.go`、`oper_log.go`、`oper_log_tenant_activity.go`、`role.go`、`user.go` | 根测试包 | 改成 `org/dept.go`、`auditlog/…`、`menu/menu.go`、`role/role.go`、`user/user.go` |
-| `account_validity_contract_test.go` | `auth.go`、`user.go`、`online.go`、`role.go`、`menu.go`、`exporttask/export_task.go`，以及 cmd、middleware、api、model、controller 的文件 | 根测试包 | 子包路径；检查的「账号是否生效」逻辑有一部分挪到了 `access`（`auth_security.go` 拆出的部分），要确认读的仍是含被检查代码的文件 |
-| `role_protection_test.go` | `menu.go`、`role.go`、`user.go`（借用 `account_validity_contract_test.go` 的 `readAccountValiditySource`） | 源码检查部分放根测试包，其余随 role | 拆成两半；`user.go` 里的平台超管保护已挪到 `guard` |
-| `relationship_mutation_contract_test.go` | `role.go`、`user.go` | 根测试包 | 子包路径 |
-| `role_relationship_integrity_test.go` | `role.go`、`menu.go` | 根测试包 | 子包路径 |
+| `account_validity_contract_test.go` | `auth.go`、`user.go`、`online.go`、`role.go`、`menu.go`、`exporttask/export_task.go`，以及 cmd、middleware、api、model、controller 的文件 | 根测试包（后挪到 internal/test/repocheck） | 子包路径；检查的「账号是否生效」逻辑有一部分挪到了 `access`（`auth_security.go` 拆出的部分），要确认读的仍是含被检查代码的文件 |
+| `role_protection_test.go` | `menu.go`、`role.go`、`user.go`（借用 `account_validity_contract_test.go` 的 `readAccountValiditySource`） | 源码检查部分放根测试包（后挪到 internal/test/repocheck），其余随 role、guard | 拆成两半；`user.go` 里的平台超管保护已挪到 `guard` |
+| `relationship_mutation_contract_test.go` | `role.go`、`user.go` | 根测试包（后挪到 internal/test/repocheck，扫整个 service） | 子包路径 |
+| `role_relationship_integrity_test.go` | `role.go`、`menu.go` | 根测试包（后拆到 role、menu） | 子包路径 |
 | `dept_leader_lock_test.go` | `dept.go`、`user.go` | 根测试包 | 子包路径 |
-| `long_io_transaction_contract_test.go` | `field_permission_export.go`、`session_version.go`、`user.go`、`exporttask/export_task.go`，以及 tenant/backup、devtool、agentmanager、monitor、member、tenancy、controller、model 的文件 | 根测试包 | 子包路径（`access/`、`session/`、`user/`） |
-| `data_lifecycle_contract_test.go` | member、configcenter、cron 的文件，`exporttask/export_task.go` | 根测试包 | 留在根目录不用改 |
-| `content_member_structure_test.go` | `../content/cms.go`、`../member/member.go` | 根测试包 | 留在根目录不用改 |
+| `long_io_transaction_contract_test.go` | `field_permission_export.go`、`session_version.go`、`user.go`、`exporttask/export_task.go`，以及 tenant/backup、devtool、agentmanager、monitor、member、tenancy、controller、model 的文件 | 根测试包（备份、代码生成、Agent 安装包三项后挪到 service/tenant/backup、service/devtool、service/agentmanager） | 子包路径（`access/`、`session/`、`user/`） |
+| `data_lifecycle_contract_test.go` | member、configcenter、cron 的文件，`exporttask/export_task.go` | 根测试包（后拆到 service/member、internal/test/repocheck） | 留在根目录不用改 |
+| `content_member_structure_test.go` | `../content/cms.go`、`../member/member.go` | 根测试包（后挪到 internal/test/repocheck） | 留在根目录不用改 |
 | `init_sql_test.go` | `../../../manifest/sql/*.sql` | 根测试包 | 留在根目录不用改 |
 | `session_revocation_transaction_contract_test.go` | `user.go`、`../member/member.go` | user | `../member` 改成 `../../member` |
-| `auth_session_contract_test.go` | `auth.go`、`../member/member.go`、`../member/member_session.go` | auth | 同上 |
-| `attachment_batch_sign_test.go` | `attachment.go`、`attachment_secure.go`、`../member/member.go` | attachment | 同上 |
-| `attachment_sign_transaction_contract_test.go` | `attachment.go`、`data_scope.go` | attachment | `data_scope.go` 改成 `../access/data_scope.go` |
+| `auth_session_contract_test.go` | `auth.go` | auth | 读 `member.go`、`member_session.go` 的部分已挪到 `service/member/member_session_test.go` |
+| `attachment_batch_sign_test.go` | `attachment.go`、`attachment_secure.go` | attachment | 读 `member.go` 的部分已挪到 `service/member/member_avatar_test.go` |
+| `attachment_sign_transaction_contract_test.go` | `attachment.go` | attachment | 读 `data_scope.go` 的部分已挪到 `service/system/access/data_scope_test.go` |
 | `attachment_test.go`、`attachment_generated_test.go` | `attachment.go` | attachment | 同目录，不用改 |
 | `attachment_antivirus_test.go` | 测试自己建的临时目录 | attachment | 不用改 |
 | `online_test.go` | `online.go`、`session_version.go`、`user.go` | session | `user.go` 改成 `../user/user.go` |
@@ -1169,5 +1170,5 @@ git diff --check
 | `storage_config_pg_test.go` | `storage_config.go` | storage | 被检查的配置读取部分已挪到 `attachment`，确认检查的是哪段 |
 | `gallery_test.go` | `gallery.go` | gallery | 同目录，不用改 |
 | `dict_transfer_pg_test.go` | `dict_transfer.go` | dict | 同目录，不用改 |
-| `database_maintenance_test.go` | `exporttask/export_task.go`、`../tenant/tenant.go`、`../tenant/backup/tenant_backup.go` | maintenance | 多一层 `../` |
+| `database_maintenance_test.go` | `exporttask/export_task.go`、`../tenant/tenant.go`、`../tenant/backup/tenant_backup.go` | maintenance（租户删除、恢复两项后挪到 service/tenant、service/tenant/backup） | 多一层 `../` |
 | `export_retention_pg_test.go` | `exporttask/export_task.go` | maintenance | 改成 `../exporttask/export_task.go` |

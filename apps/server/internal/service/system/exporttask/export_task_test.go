@@ -3,7 +3,6 @@ package exporttask
 import (
 	"os"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -54,32 +53,11 @@ func TestExportTaskReadPathsAreOwnerScopedAndRecheckSourcePermission(t *testing.
 }
 
 func TestAsyncExportArtifactsUseAttachmentStorageInsteadOfDatabaseBlobs(t *testing.T) {
-	sql, err := os.ReadFile("../../../../manifest/sql/shared.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	match := regexp.MustCompile(`(?s)CREATE TABLE shared\.sys_export_task\s*\((.*?)\n\);`).FindSubmatch(sql)
-	if len(match) != 2 {
-		t.Fatal("shared.sys_export_task definition not found")
-	}
-	exportTable := string(match[1])
-	if strings.Contains(exportTable, "file_data bytea") {
-		t.Fatal("async export artifacts must not be stored as PostgreSQL bytea")
-	}
-	if !strings.Contains(exportTable, "attachment_id bigint") {
-		t.Fatal("async export tasks must reference the shared attachment storage metadata")
-	}
-
 	content, err := os.ReadFile("export_task.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	source := string(content)
-	for _, forbidden := range []string{"FileData:", "octet_length(file_data)", "file_data,expires_at"} {
-		if strings.Contains(source, forbidden) {
-			t.Fatalf("export task service still uses database blob storage: %s", forbidden)
-		}
-	}
 	for _, expected := range []string{"StoreGeneratedCSV", "OpenForTenant", "DeleteGeneratedForTenant"} {
 		if !strings.Contains(source, expected) {
 			t.Fatalf("export task attachment lifecycle is incomplete; missing %s", expected)

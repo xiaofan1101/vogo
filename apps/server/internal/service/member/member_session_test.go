@@ -24,6 +24,27 @@ func TestMemberAvatarUploadSignsForTheResolvedTenant(t *testing.T) {
 	}
 }
 
+// 后台一侧的检查见 service/system/auth/auth_session_contract_test.go。
+func TestMemberAuthenticationBindsTokensToDatabaseSessionVersion(t *testing.T) {
+	memberSource, err := os.ReadFile("member.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 会员各种登录方式确认身份后都经 member_session.go 的 issueMemberSession 签发令牌。
+	sessionSource, err := os.ReadFile("member_session.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberSource = append(memberSource, sessionSource...)
+	for _, fragment := range []string{
+		"EnsureMemberSessionVersionTx", "SessionVersionsMatch",
+	} {
+		if !strings.Contains(string(memberSource), fragment) {
+			t.Fatalf("member authentication missing session version binding %q", fragment)
+		}
+	}
+}
+
 func TestPortalMemberSessionKeySeparatesTenantMemberAndSession(t *testing.T) {
 	first := membersessions.Key("tenant-a", 11, "session-1")
 	cases := []string{

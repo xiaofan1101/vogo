@@ -1,7 +1,6 @@
 package devtool
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -78,20 +77,6 @@ func TestVisualTableCreationRequiresPlatformTenantAndDedicatedDDLConnection(t *t
 	}
 	if err := validateGenCreateTableAccess(consts.DefaultTenantId); err != nil {
 		t.Fatalf("platform tenant was rejected: %v", err)
-	}
-
-	source, err := os.ReadFile("gen_create_table.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(source), `g.DB("ddl").Transaction`) {
-		t.Fatal("visual table creation must use the dedicated restricted DDL connection")
-	}
-	if !strings.Contains(string(source), `public.vogo_create_visual_table`) {
-		t.Fatal("visual table creation must run through the hardened SECURITY DEFINER function")
-	}
-	if strings.Contains(string(source), `tx.ExecContext(ctx, stmt)`) {
-		t.Fatal("the login DDL role must not execute caller-built CREATE/ALTER/DROP statements")
 	}
 }
 

@@ -28,62 +28,79 @@ type Fixture struct {
 	OperationLog *operlog.Recorder
 }
 
-func With(t *testing.T, test func(context.Context, gdb.TX, Fixture) error) {
+// With 在默认租户的一个事务里建好夹具数据，交给 test 执行，结束后一律回滚：夹具从不提交。
+//
+// 回滚放在 defer 里，不交给 g.DB().Transaction：test 里调用 t.Fatal 时协程直接退出（runtime.Goexit），回调不会返回，
+// Transaction 看到「没有错误」就会提交，失败用例的半截数据会留在库里，让之后的测试领到别人的记录。
+func With(t testing.TB, test func(context.Context, gdb.TX, Fixture) error) {
 	t.Helper()
 	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
 		t.Skip("requires PostgreSQL integration database")
 	}
-	rollback := errors.New("rollback deleted-data fixture")
-	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
-			return err
+	tx, err := g.DB().Begin(context.Background())
+	if err != nil {
+		t.Fatalf("begin deleted-data transaction: %v", err)
+	}
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			t.Errorf("roll back deleted-data transaction: %v", err)
 		}
-		f := Fixture{Actor: snowflake.GenID(), User: snowflake.GenID(), Role: snowflake.GenID(), OldRole: snowflake.GenID()}
-		f.Username = fmt.Sprintf("deleted_fixture_%d", f.User)
-		for _, id := range []int64{f.Role, f.OldRole} {
-			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "删除回归角色", Code: fmt.Sprintf("deleted_fixture_%d", id), DataScope: 4, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
-				return err
-			}
-		}
-		for _, id := range []int64{f.Actor, f.User} {
-			name := f.Username
-			if id == f.Actor {
-				name += "_actor"
-			}
-			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: name, Password: "unusable-test-hash", RealName: "删除回归用户", Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
-				return err
-			}
-			// Seed a pending local employee without depending on a service under test.
-			if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending", CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
-				return err
-			}
-		}
-		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").One()
-		if err != nil {
-			return err
-		}
-		if super.IsEmpty() {
-			return errors.New("integration database needs the default superadmin role")
-		}
-		for _, binding := range [][2]int64{{f.Actor, super["id"].Int64()}, {f.User, f.Role}, {f.User, f.OldRole}} {
-			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: binding[0], RoleId: binding[1]}).Insert(); err != nil {
-				return err
-			}
-		}
-		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
-		ctx, f.OperationLog = operlog.WithRecorder(ctx, 0)
-		if err := test(ctx, tx, f); err != nil {
-			return err
-		}
-		return rollback
-	})
-	if !errors.Is(err, rollback) {
+	}()
+	// 与 g.DB().Transaction 一样把事务放进上下文：服务方法的 WithTenantContext 沿用这个事务。
+	tx = tx.Ctx(gdb.WithTX(tx.GetCtx(), tx))
+	ctx, f, err := seedFixtureTx(tx.GetCtx(), tx)
+	if err == nil {
+		err = test(ctx, tx, f)
+	}
+	if err != nil {
 		var pg *pq.Error
 		if errors.As(err, &pg) {
 			t.Logf("fixture database error: code=%s column=%s message=%s", pg.Code, pg.Column, pg.Message)
 		}
 		t.Fatalf("deleted-data transaction: %v", err)
 	}
+}
+
+// seedFixtureTx 在默认租户建夹具的操作人（超级管理员）、普通用户和两个角色，返回带操作人身份和操作日志收集器的上下文。
+func seedFixtureTx(ctx context.Context, tx gdb.TX) (context.Context, Fixture, error) {
+	if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
+		return ctx, Fixture{}, err
+	}
+	f := Fixture{Actor: snowflake.GenID(), User: snowflake.GenID(), Role: snowflake.GenID(), OldRole: snowflake.GenID()}
+	f.Username = fmt.Sprintf("deleted_fixture_%d", f.User)
+	for _, id := range []int64{f.Role, f.OldRole} {
+		if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{Id: id, TenantId: consts.DefaultTenantId, Name: "删除回归角色", Code: fmt.Sprintf("deleted_fixture_%d", id), DataScope: 4, Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+			return ctx, f, err
+		}
+	}
+	for _, id := range []int64{f.Actor, f.User} {
+		name := f.Username
+		if id == f.Actor {
+			name += "_actor"
+		}
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{Id: id, TenantId: consts.DefaultTenantId, Username: name, Password: "unusable-test-hash", RealName: "删除回归用户", Status: 1, CreatedBy: f.Actor}).Insert(); err != nil {
+			return ctx, f, err
+		}
+		// Seed a pending local employee without depending on a service under test.
+		if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Data(do.AdminEmployee{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: id, PrimaryDeptId: 0, PrimaryMode: "pending", CreatedBy: bizctx.UserID(ctx)}).Insert(); err != nil {
+			return ctx, f, err
+		}
+	}
+	super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").One()
+	if err != nil {
+		return ctx, f, err
+	}
+	if super.IsEmpty() {
+		return ctx, f, errors.New("integration database needs the default superadmin role")
+	}
+	for _, binding := range [][2]int64{{f.Actor, super["id"].Int64()}, {f.User, f.Role}, {f.User, f.OldRole}} {
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, UserId: binding[0], RoleId: binding[1]}).Insert(); err != nil {
+			return ctx, f, err
+		}
+	}
+	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
+	ctx, f.OperationLog = operlog.WithRecorder(ctx, 0)
+	return ctx, f, nil
 }
 
 func SetActorPermissions(ctx context.Context, tx gdb.TX, f Fixture, scope int, codes []string) error {

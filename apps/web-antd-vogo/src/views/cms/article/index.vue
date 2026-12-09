@@ -18,6 +18,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -55,7 +56,12 @@ const form = reactive<CmsApi.ArticleEditParams>({
 const columns = computed(() => [
   { dataIndex: 'title', title: $t('cms.common.title'), width: 260 },
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
-  { dataIndex: 'publishedAt', title: $t('cms.article.publishedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'publishedAt',
+    title: $t('cms.article.publishedAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
   ...createAuditColumns(),

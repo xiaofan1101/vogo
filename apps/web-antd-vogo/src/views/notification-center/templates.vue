@@ -14,6 +14,7 @@ import {
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import TemplatePreview from './template-preview.vue';
 defineOptions({ name: 'NotificationTemplates' });
@@ -29,7 +30,7 @@ const columns = computed(() => [
   { title: t('subject'), dataIndex: 'title', width: 300 },
   { title: t('channel'), key: 'channels', width: 240 },
   { title: t('status'), key: 'status', width: 100 },
-  { title: t('updatedAt'), dataIndex: 'updatedAt', width: 180 },
+  { customRender: renderDateTimeCell, title: t('updatedAt'), dataIndex: 'updatedAt', width: 180 },
   { title: t('actions'), key: 'action', width: 190, fixed: 'right' as const },
 ]);
 const open = ref(false);

@@ -234,3 +234,62 @@ describe('operation log details', () => {
     expect(modal.textContent).not.toContain('system.texts.changeDetail');
   });
 });
+
+async function openTimeRange() {
+  const field = [...document.querySelectorAll<HTMLElement>('.ant-form-item')].find(
+    (item) =>
+      item.querySelector('.ant-form-item-label')?.textContent?.trim() ===
+      'system.texts.operationTime',
+  )!;
+  field
+    .querySelector<HTMLInputElement>('.ant-picker-input input')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await flush();
+}
+
+describe('operation log time range', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('searches the whole of today from the today shortcut', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 8, 7, 10, 15, 30));
+    await mountPage();
+
+    await openTimeRange();
+    await clickButton('core.datePicker.today');
+    await clickButton('common.search');
+
+    expect(api.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        beginTime: new Date(2026, 8, 7).toISOString(),
+        endTime: new Date(2026, 8, 7, 23, 59, 59).toISOString().replace('.000Z', '.999999Z'),
+      }),
+    );
+  });
+
+  it('searches through the end of the last picked day when dates are picked by hand', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 8, 7, 10, 15, 30));
+    await mountPage();
+
+    await openTimeRange();
+    for (const date of ['2026-09-01', '2026-09-03']) {
+      document
+        .querySelector<HTMLElement>(`.ant-picker-cell[title="${date}"] .ant-picker-cell-inner`)!
+        .click();
+      await flush();
+      document.querySelector<HTMLButtonElement>('.ant-picker-ok button')!.click();
+      await flush();
+    }
+    await clickButton('common.search');
+
+    expect(api.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        beginTime: new Date(2026, 8, 1).toISOString(),
+        endTime: new Date(2026, 8, 3, 23, 59, 59).toISOString().replace('.000Z', '.999999Z'),
+      }),
+    );
+  });
+});

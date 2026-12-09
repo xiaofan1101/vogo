@@ -12,6 +12,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'ConfigCenterInstances' });
 const loading = ref(false);
@@ -33,7 +34,12 @@ const instanceColumns = computed(() => [
   { dataIndex: 'clientIp', title: $t('config-center.common.clientIp'), width: 140 },
   { dataIndex: 'labels', title: $t('config-center.common.labels'), width: 240 },
   { dataIndex: 'releaseKey', ellipsis: true, title: 'Release Key', width: 210 },
-  { dataIndex: 'lastSeenAt', title: $t('config-center.instances.lastHeartbeat'), width: 175 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'lastSeenAt',
+    title: $t('config-center.instances.lastHeartbeat'),
+    width: 175,
+  },
 ]);
 async function loadInstances() {
   loading.value = true;

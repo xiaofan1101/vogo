@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { type ConfigApi, getConfigChangesApi } from '#/api/system/config';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { configChangeValue } from './config-change-value';
 
@@ -25,7 +26,12 @@ const columns = computed(() => [
   { key: 'oldValue', title: $t('system.texts.oldValue'), width: 200 },
   { key: 'newValue', title: $t('system.texts.newValue'), width: 200 },
   { dataIndex: 'createdByName', title: $t('system.texts.changedBy'), width: 140 },
-  { dataIndex: 'createdAt', title: $t('system.texts.changedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('system.texts.changedAt'),
+    width: 180,
+  },
 ]);
 
 async function loadData() {

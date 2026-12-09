@@ -19,6 +19,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -72,7 +73,12 @@ const columns = computed(() => [
     width: 320,
   },
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
-  { dataIndex: 'nextTriggerAt', title: $t('system.texts.nextRunAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'nextTriggerAt',
+    title: $t('system.texts.nextRunAt'),
+    width: 180,
+  },
   { key: 'lastRun', title: $t('system.texts.lastRun'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },

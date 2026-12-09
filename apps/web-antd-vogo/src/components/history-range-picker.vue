@@ -18,11 +18,12 @@ const value = defineModel<[string, string] | undefined>('value');
 const { RangePicker } = DatePicker;
 const open = ref(false);
 const anchor = ref(dayjs());
+// Hand-picked dates cover whole days: the start at midnight, the end at its final second.
 const timeOptions = computed(
   () =>
     props.showTime && {
       format: 'HH:mm:ss',
-      defaultValue: [anchor.value.startOf('day'), anchor.value.startOf('day')],
+      defaultValue: [anchor.value.startOf('day'), anchor.value.endOf('day')],
     },
 );
 const presets = computed(() => createHistoryDateRangePresets(anchor.value));

@@ -16,6 +16,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { exportTaskActions } from '../operation-actions';
 
@@ -69,12 +70,22 @@ const columns = computed(() => [
   { dataIndex: 'progress', title: $t('operations.export.progress'), width: 180 },
   { dataIndex: 'rowCount', title: $t('operations.export.rowCount'), width: 110 },
   { dataIndex: 'fileName', title: $t('operations.export.fileName'), width: 260 },
-  { dataIndex: 'expiresAt', title: $t('operations.export.expiresAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'expiresAt',
+    title: $t('operations.export.expiresAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
   ...(scope.value === 'all'
     ? [{ dataIndex: 'createdByName', title: $t('operations.export.submittedBy'), width: 140 }]
     : []),
-  { dataIndex: 'createdAt', title: $t('operations.export.submittedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('operations.export.submittedAt'),
+    width: 180,
+  },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 

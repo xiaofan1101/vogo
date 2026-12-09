@@ -19,6 +19,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'OperLogManagement' });
@@ -49,7 +50,12 @@ const columns = computed(() => [
   { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: 140 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('system.texts.operationTime'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('system.texts.operationTime'),
+    width: 180,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 120 },
 ]);
 const {

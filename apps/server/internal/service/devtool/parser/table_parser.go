@@ -97,11 +97,13 @@ func ParseTableWithDB(db *sql.DB, schema, tableName string) (*TableInfo, error) 
 	return info, nil
 }
 
+// pgTypeToGoType 把 PostgreSQL 类型映射成生成代码的 Go 类型。只有 bigint 映射成 int64：生成模板把 int64 当作雪花 ID，
+// JSON 按字符串输出、TS 用 string；integer、smallint 是普通数字，映射成 int，JSON 和 TS 都是数字。
 func pgTypeToGoType(pgType string) string {
 	switch strings.ToLower(pgType) {
-	case "bigint", "integer", "int", "int4", "int8":
+	case "bigint", "int8", "bigserial":
 		return "int64"
-	case "smallint", "int2":
+	case "integer", "int", "int4", "serial", "smallint", "int2":
 		return "int"
 	case "boolean", "bool":
 		return "bool"
@@ -122,9 +124,9 @@ func pgTypeToGoType(pgType string) string {
 
 func pgTypeToTsType(pgType string) string {
 	switch strings.ToLower(pgType) {
-	case "bigint", "int8":
+	case "bigint", "int8", "bigserial":
 		return "string"
-	case "integer", "int", "int4", "smallint", "int2", "numeric", "decimal",
+	case "integer", "int", "int4", "serial", "smallint", "int2", "numeric", "decimal",
 		"real", "double precision", "float4", "float8":
 		return "number"
 	case "boolean", "bool":

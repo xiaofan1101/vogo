@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -267,7 +268,7 @@ useFieldAccess('job-center:execution');
           {{ formatDuration(record.durationMs) }}
         </template>
         <template v-else-if="column.dataIndex === 'startedAt'">
-          {{ record.startedAt || record.scheduledAt || '-' }}
+          {{ formatDateTime(record.startedAt || record.scheduledAt) || '-' }}
         </template>
         <template v-else-if="column.dataIndex === 'error'">
           <span class="text-red-500">{{ record.error || '-' }}</span>

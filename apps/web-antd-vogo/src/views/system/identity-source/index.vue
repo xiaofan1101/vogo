@@ -31,6 +31,7 @@ import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import DepartmentEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
@@ -98,6 +99,7 @@ const columns = computed(() =>
     title: t(key),
     width: 180,
     ...(key === 'action' ? { width: 180, fixed: 'right' as const } : {}),
+    ...(key === 'lastSyncAt' ? { customRender: renderDateTimeCell } : {}),
   })),
 );
 const accountColumns = computed(() =>
@@ -109,6 +111,7 @@ const accountColumns = computed(() =>
     dataIndex: key,
     title: t(key),
     width: 180,
+    ...(key === 'verifiedAt' ? { customRender: renderDateTimeCell } : {}),
   })),
 );
 const runColumns = computed(() =>
@@ -117,6 +120,7 @@ const runColumns = computed(() =>
     dataIndex: key,
     title: t(key),
     width: 180,
+    ...(['createdAt', 'finishedAt'].includes(key) ? { customRender: renderDateTimeCell } : {}),
   })),
 );
 const itemColumns = computed(() =>

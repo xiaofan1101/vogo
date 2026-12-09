@@ -16,6 +16,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
 
@@ -99,9 +100,19 @@ const columns = computed(() => [
       ]),
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 110 },
-  { dataIndex: 'startedAt', title: $t('system.texts.startTime'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'startedAt',
+    title: $t('system.texts.startTime'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
-  { dataIndex: 'createdAt', title: $t('system.texts.cronQueuedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('system.texts.cronQueuedAt'),
+    width: 180,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
 ]);
 

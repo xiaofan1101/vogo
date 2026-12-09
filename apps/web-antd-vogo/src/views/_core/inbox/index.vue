@@ -28,6 +28,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 defineOptions({ name: 'Inbox' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const route = useRoute();
@@ -48,7 +49,7 @@ const columns = computed(() => [
   { title: t('subject'), dataIndex: 'title', key: 'title', width: 300 },
   { title: t('category'), dataIndex: 'sourceKind', key: 'sourceKind', width: 160 },
   { title: t('status'), dataIndex: 'isRead', key: 'status', width: 120 },
-  { title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
+  { customRender: renderDateTimeCell, title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
   { title: t('actions'), key: 'action', width: 170, fixed: 'right' as const },
 ]);
 let requestSerial = 0;

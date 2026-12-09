@@ -19,6 +19,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'LoginLogManagement' });
@@ -44,7 +45,12 @@ const columns = computed(() => [
   { dataIndex: 'browser', title: $t('system.texts.browser'), width: 140 },
   { dataIndex: 'os', title: $t('system.texts.operatingSystem'), width: 140 },
   { dataIndex: 'msg', title: $t('system.texts.message'), ellipsis: true, width: 260 },
-  { dataIndex: 'loginTime', title: $t('system.texts.loginTime'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'loginTime',
+    title: $t('system.texts.loginTime'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
 ]);

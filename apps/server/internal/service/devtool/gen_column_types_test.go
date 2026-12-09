@@ -1,0 +1,157 @@
+package devtool
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"encoding/json"
+	"errors"
+	"go/ast"
+	goparser "go/parser"
+	"go/token"
+	"io"
+	"regexp"
+	"strings"
+	"testing"
+
+	"vogo/internal/consts"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
+)
+
+// 整数列从读表结构到生成代码都要保持数字：integer 的状态列生成 Go int、JSON 输出数字、TS 是 number，列表页的状态开关
+// 按数字比较才会显示「开」；bigint 的 ID 仍按字符串输出，避免前端丢精度。
+// 防的是 integer 被当成 bigint 输出成字符串 "1"，开关的 record.status === 1 永远不成立。
+func TestGeneratedCodeKeepsIntegerColumnsNumeric(t *testing.T) {
+	db := sql.OpenDB(tableStructureConnector{columns: [][]driver.Value{
+		// 列名、data_type、长度、SQL 类型、默认值、可空、注释、是否主键、约束类型，与 ParseTableWithDB 的查询列一致。
+		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""},
+	}})
+	defer db.Close()
+	table, err := parser.ParseTableWithDB(db, "shared", "admin_sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := reconcileGenColumns([]generator.GenColumn{
+		{Name: "id", Dc: "ID", IsList: true, IsPrimary: true},
+		{Name: "status", Dc: "状态", IsList: true, IsQuery: true, QueryWhere: consts.WhereModeEq, FormMode: consts.FormModeSelect},
+	}, table.Columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := generator.BuildTplData("admin_sample", "system", "示例管理", "shared", consts.GenTypeCrud, `{"autoOps":[]}`, string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifacts, err := renderGenerationArtifacts(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents := make(map[string]string, len(artifacts))
+	for _, artifact := range artifacts {
+		contents[artifact.spec.Name] = string(artifact.content)
+	}
+
+	if goType, tag := goStructField(t, contents["api.go"], "AdminSampleItem", "Status"); goType != "int" || tag != `json:"status"` {
+		t.Errorf("integer status must be a plain Go int in the list item, got %s `%s`", goType, tag)
+	}
+	if goType, tag := goStructField(t, contents["api.go"], "AdminSampleItem", "Id"); goType != "int64" || tag != `json:"id,string"` {
+		t.Errorf("bigint id must stay int64 and be written as a JSON string, got %s `%s`", goType, tag)
+	}
+	item := tsInterfaceBody(t, contents["api.ts"], "Item")
+	if !strings.Contains(item, "status?: number;") || !strings.Contains(item, "id?: string;") {
+		t.Errorf("generated TS item must type integer status as number and bigint id as string:\n%s", item)
+	}
+	compared := regexp.MustCompile(`:checked="record\.status === ([^"]+)"`).FindStringSubmatch(contents["index.vue"])
+	if compared == nil || !regexp.MustCompile(`^[0-9]+$`).MatchString(compared[1]) {
+		t.Errorf("status switch must compare the numeric status with a number literal, got %v", compared)
+	}
+}
+
+// goStructField 解析生成的 Go 源码，返回结构体字段的类型和标签。
+func goStructField(t *testing.T, source, typeName, fieldName string) (string, string) {
+	t.Helper()
+	file, err := goparser.ParseFile(token.NewFileSet(), "api.go", source, 0)
+	if err != nil {
+		t.Fatalf("parse generated Go: %v", err)
+	}
+	spec, ok := file.Scope.Lookup(typeName).Decl.(*ast.TypeSpec)
+	if !ok {
+		t.Fatalf("generated Go has no type %s", typeName)
+	}
+	for _, field := range spec.Type.(*ast.StructType).Fields.List {
+		if len(field.Names) == 1 && field.Names[0].Name == fieldName {
+			ident, _ := field.Type.(*ast.Ident)
+			if ident == nil || field.Tag == nil {
+				t.Fatalf("%s.%s is not a tagged named type", typeName, fieldName)
+			}
+			return ident.Name, strings.Trim(field.Tag.Value, "`")
+		}
+	}
+	t.Fatalf("generated %s has no field %s", typeName, fieldName)
+	return "", ""
+}
+
+// tsInterfaceBody 返回生成的 TS 里某个 interface 的花括号内容。
+func tsInterfaceBody(t *testing.T, source, name string) string {
+	t.Helper()
+	start := strings.Index(source, "export interface "+name+" {")
+	if start < 0 {
+		t.Fatalf("generated TS has no interface %s", name)
+	}
+	body := source[start:]
+	return body[:strings.Index(body, "}")+1]
+}
+
+// tableStructureConnector 是只回答 ParseTableWithDB 两条查询的数据库连接：表注释，以及按给定的行返回列信息。
+type tableStructureConnector struct{ columns [][]driver.Value }
+
+func (c tableStructureConnector) Connect(context.Context) (driver.Conn, error) {
+	return tableStructureConn(c), nil
+}
+
+func (tableStructureConnector) Driver() driver.Driver { return nil }
+
+type tableStructureConn struct{ columns [][]driver.Value }
+
+func (c tableStructureConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
+	if strings.Contains(query, "obj_description") {
+		return &staticRows{width: 1, values: [][]driver.Value{{"示例管理"}}}, nil
+	}
+	return &staticRows{width: len(c.columns[0]), values: c.columns}, nil
+}
+
+func (tableStructureConn) Prepare(string) (driver.Stmt, error) {
+	return nil, errors.New("prepared statements are not supported")
+}
+
+func (tableStructureConn) Close() error { return nil }
+
+func (tableStructureConn) Begin() (driver.Tx, error) {
+	return nil, errors.New("transactions are not supported")
+}
+
+type staticRows struct {
+	width  int
+	values [][]driver.Value
+	next   int
+}
+
+func (r *staticRows) Columns() []string { return make([]string, r.width) }
+
+func (r *staticRows) Close() error { return nil }
+
+func (r *staticRows) Next(dest []driver.Value) error {
+	if r.next >= len(r.values) {
+		return io.EOF
+	}
+	copy(dest, r.values[r.next])
+	r.next++
+	return nil
+}

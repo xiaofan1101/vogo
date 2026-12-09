@@ -147,7 +147,12 @@ async function persistConfiguration() {
 }
 
 async function saveConfiguration() {
-  await configurationFormRef.value?.validateFields();
+  try {
+    await configurationFormRef.value?.validateFields();
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
+  }
   const secretValidation = validateSecretSettings(configurationForm.secretSettings);
   if (secretValidation) {
     message.warning($t(`agent-manager.secret.validation.${secretValidation}`));

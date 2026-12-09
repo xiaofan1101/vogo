@@ -24,6 +24,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -86,7 +87,12 @@ const columns = computed(() => [
   { dataIndex: 'targetType', title: $t('operations.member.targetType'), width: 120 },
   { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount'), width: 120 },
   { dataIndex: 'readCount', title: $t('operations.member.readCount'), width: 100 },
-  { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'publishedAt',
+    title: $t('operations.member.publishedAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
@@ -105,8 +111,18 @@ const {
 const recipientColumns = computed(() => [
   { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
-  { dataIndex: 'readAt', title: $t('operations.member.readAt'), width: 180 },
-  { dataIndex: 'createdAt', title: $t('operations.member.sentAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'readAt',
+    title: $t('operations.member.readAt'),
+    width: 180,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('operations.member.sentAt'),
+    width: 180,
+  },
 ]);
 
 async function loadOptions() {

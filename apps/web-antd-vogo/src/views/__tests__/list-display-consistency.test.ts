@@ -69,6 +69,177 @@ function withoutFilterDefinitions(source: string) {
   return source.replace(script, result);
 }
 
+const TIME_FIELD = /(?:At|Time|Until)$/;
+
+function listSourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      return ['__tests__', 'node_modules'].includes(entry.name) ? [] : listSourceFiles(path);
+    }
+    return /\.(?:ts|vue)$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : [];
+  });
+}
+
+function stringProperty(node: ts.ObjectLiteralExpression, name: string) {
+  for (const property of node.properties) {
+    if (
+      ts.isPropertyAssignment(property) &&
+      property.name.getText() === name &&
+      ts.isStringLiteralLike(property.initializer)
+    ) {
+      return property.initializer.text;
+    }
+  }
+  return undefined;
+}
+
+interface TimeColumn {
+  customRender: boolean;
+  field: string;
+  names: string[];
+}
+
+// ['name', 'createdAt'].map((key) => ({ dataIndex: key, title: t(key) })) 这样按字段名生成的列。
+function mappedFieldNames(node: ts.ObjectLiteralExpression) {
+  const property = node.properties.find(
+    (item): item is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(item) && ['dataIndex', 'key'].includes(item.name.getText()),
+  );
+  let current: ts.Node | undefined = node.parent;
+  while (current && !ts.isArrowFunction(current)) current = current.parent;
+  const map = current?.parent;
+  if (
+    !property ||
+    !ts.isIdentifier(property.initializer) ||
+    !map ||
+    !ts.isCallExpression(map) ||
+    !ts.isPropertyAccessExpression(map.expression) ||
+    map.expression.name.text !== 'map'
+  ) {
+    return [];
+  }
+  const names: string[] = [];
+  const collect = (item: ts.Node) => {
+    if (ts.isStringLiteralLike(item)) names.push(item.text);
+    else ts.forEachChild(item, collect);
+  };
+  collect(map.expression.expression);
+  return names;
+}
+
+// 表格时间列：带 title、dataIndex 或 key 以 At/Time 结尾的列定义（脚本里和模板 :columns 里的）。
+function timeColumns(path: string, source: string): TimeColumn[] {
+  const expressions = path.endsWith('.vue')
+    ? [
+        ...[...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]!),
+        ...[...source.matchAll(/:columns="([^"]*)"/g)].map((match) => `(${match[1]})`),
+      ]
+    : [source];
+  const columns: TimeColumn[] = [];
+  for (const expression of expressions) {
+    const ast = ts.createSourceFile('columns.ts', expression, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isObjectLiteralExpression(node) &&
+        node.properties.some((property) => property.name?.getText() === 'title')
+      ) {
+        const customRender = node.getText().includes('customRender');
+        const names = [stringProperty(node, 'dataIndex'), stringProperty(node, 'key')].filter(
+          (name): name is string => Boolean(name),
+        );
+        const fields = names.length > 0 ? names.slice(0, 1) : mappedFieldNames(node);
+        for (const field of fields.filter((name) => TIME_FIELD.test(name))) {
+          columns.push({ customRender, field, names: names.length > 0 ? names : [field] });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ast);
+  }
+  return columns;
+}
+
+const COLUMN_PROPERTY = /\b\w*[Cc]olumn\.(?:dataIndex|key)\b/;
+
+// 模板里的 <template v-if/v-else-if/v-else> 分支：condition 为空表示 v-else。
+function templateBranches(source: string) {
+  const template = source.replaceAll(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, '');
+  const branches: Array<{ condition: string; content: string }> = [];
+  for (const match of template.matchAll(
+    /<template\s+v-(?:else-if="([^"]*)"|if="([^"]*)"|else)\s*>/g,
+  )) {
+    const start = match.index + match[0].length;
+    const tags = /<template\b|<\/template>/g;
+    tags.lastIndex = start;
+    let depth = 1;
+    let end = template.length;
+    for (let tag = tags.exec(template); tag; tag = tags.exec(template)) {
+      depth += tag[0] === '</template>' ? -1 : 1;
+      if (depth === 0) {
+        end = tag.index;
+        break;
+      }
+    }
+    branches.push({ condition: match[1] ?? match[2] ?? '', content: template.slice(start, end) });
+  }
+  return branches;
+}
+
+// bodyCell 里这一列的单元格分支：<template v-if="column.dataIndex === 'x'">…</template>；
+// 条件里还带 && 的分支只覆盖部分行。
+function columnBranches(source: string, names: string[]) {
+  return templateBranches(source)
+    .filter(
+      ({ condition }) =>
+        COLUMN_PROPERTY.test(condition) && names.some((name) => condition.includes(`'${name}'`)),
+    )
+    .map(({ condition, content }) => ({ content, partial: condition.includes('&&') }));
+}
+
+// 没有单独分支的列落到 <template v-else> 里时，按列名原样取值显示，不经过 customRender。
+function catchAllBranches(source: string) {
+  return templateBranches(source)
+    .filter(({ condition }) => !condition)
+    .map(({ content }) => content);
+}
+
+// 读取这个字段：row.createdAt，或按列名取值 row[column.dataIndex]。
+function readsRecordField(node: ts.Node, field: string) {
+  if (ts.isPropertyAccessExpression(node)) {
+    return ts.isIdentifier(node.expression) && node.name.text === field;
+  }
+  return (
+    ts.isElementAccessExpression(node) && COLUMN_PROPERTY.test(node.argumentExpression.getText())
+  );
+}
+
+// 字段作为函数参数（格式化）或只用作条件判断时，不算原样显示。
+function isFormattedOrTested(node: ts.Node) {
+  let child = node;
+  for (let parent = node.parent; parent && !ts.isSourceFile(parent); parent = parent.parent) {
+    if (ts.isCallExpression(parent) && parent.arguments.some((argument) => argument === child)) {
+      return true;
+    }
+    if (ts.isConditionalExpression(parent) && parent.condition === child) return true;
+    child = parent;
+  }
+  return false;
+}
+
+function showsRawValue(branch: string, field: string) {
+  return [...branch.matchAll(/\{\{([\s\S]*?)\}\}/g)].some(([, expression]) => {
+    const ast = ts.createSourceFile('cell.ts', `(${expression})`, ts.ScriptTarget.Latest, true);
+    let raw = false;
+    const visit = (node: ts.Node) => {
+      if (readsRecordField(node, field) && !isFormattedOrTested(node)) raw = true;
+      ts.forEachChild(node, visit);
+    };
+    visit(ast);
+    return raw;
+  });
+}
+
 // 用户、角色列表的状态列标题，租户列表的排序列，以及流水、日志和任务列表的记录时间标题，
 // 挂载页面验证：见各页面旁的 __tests__ 和 views/__tests__/operational-timestamp-labels.test.ts。
 describe('list display consistency', () => {
@@ -257,5 +428,35 @@ describe('list display consistency', () => {
         expect(keys.slice(-presentTargets.length), context).toEqual(presentTargets);
       }
     }
+  });
+
+  // 后端返回的时间有 UTC 的 RFC 3339 字符串，原样显示会出现 2026-12-09T03:30:47Z。
+  // 挂载页面验证见 member/group/__tests__/member-group-list.test.ts。
+  it('formats every time column instead of showing the raw value', () => {
+    const rawColumns: string[] = [];
+    let columnCount = 0;
+
+    for (const absolutePath of listSourceFiles(appRoot)) {
+      const relativePath = absolutePath.slice(appRoot.length + 1);
+      const source = readFileSync(absolutePath, 'utf8');
+      for (const column of timeColumns(absolutePath, source)) {
+        columnCount += 1;
+        const isVue = absolutePath.endsWith('.vue');
+        const branches = isVue ? columnBranches(source, column.names) : [];
+        const ownBranch = branches.some((branch) => !branch.partial);
+        const rawFallback =
+          !ownBranch &&
+          isVue &&
+          catchAllBranches(source).some((content) => showsRawValue(content, column.field));
+        const formatted =
+          (column.customRender || ownBranch) &&
+          !rawFallback &&
+          !branches.some((branch) => showsRawValue(branch.content, column.field));
+        if (!formatted) rawColumns.push(`${relativePath}:${column.field}`);
+      }
+    }
+
+    expect(columnCount).toBeGreaterThan(0);
+    expect(rawColumns).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'CodeGenerator' });
 
@@ -53,7 +54,12 @@ const columns = computed(() => [
   { dataIndex: 'varName', title: $t('dev.texts.entityName'), width: 140 },
   { dataIndex: 'businessName', title: $t('dev.texts.generationName'), width: 140 },
   { dataIndex: 'genStatus', title: $t('dev.texts.generationStatus'), width: 100 },
-  { dataIndex: 'createdAt', title: $t('dev.texts.createdAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('dev.texts.createdAt'),
+    width: 180,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('dev.texts.actions'), width: 160 },
 ]);
 

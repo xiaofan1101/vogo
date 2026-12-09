@@ -5,6 +5,7 @@ import { getHostTrendApi, type MonitorOperationsApi } from '#/api/monitor/operat
 import { getServerInfoApi, type ServerApi } from '#/api/monitor/server';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'ServerMonitor' });
 
@@ -40,7 +41,12 @@ const slowRequestColumns = computed(() => [
   { title: $t('monitor.server.requestDuration'), dataIndex: 'duration', width: 110 },
   { title: $t('monitor.server.requestUser'), dataIndex: 'username', width: 130 },
   { title: $t('monitor.common.status'), dataIndex: 'status', width: 90 },
-  { title: $t('monitor.server.requestTime'), dataIndex: 'createdAt', width: 190 },
+  {
+    customRender: renderDateTimeCell,
+    title: $t('monitor.server.requestTime'),
+    dataIndex: 'createdAt',
+    width: 190,
+  },
 ]);
 
 const hostTrendColumns = computed(() => [

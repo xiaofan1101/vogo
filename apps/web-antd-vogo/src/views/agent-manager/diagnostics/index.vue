@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
+import { formatDateTime } from '@vben/utils';
 
 import { Empty } from 'ant-design-vue';
 
@@ -17,6 +18,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import {
   buildDiagnosticTrend,
@@ -155,7 +157,12 @@ const columns = computed(() => [
     title: $t('agent-manager.diagnostics.handlerMetrics'),
     width: 130,
   },
-  { dataIndex: 'collectedAt', title: $t('agent-manager.diagnostics.collectedAt'), width: 190 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'collectedAt',
+    title: $t('agent-manager.diagnostics.collectedAt'),
+    width: 190,
+  },
 ]);
 const comparisonColumns = computed(() => [
   { dataIndex: 'nodeName', title: $t('agent-manager.diagnostics.node'), width: 220 },
@@ -624,6 +631,9 @@ onMounted(async () => {
               </template>
               <template v-else-if="column.dataIndex === 'memoryBytes'">
                 {{ record.latest ? formatOptionalBytes(record.latest.memoryBytes) : '-' }}
+              </template>
+              <template v-else-if="column.dataIndex === 'collectedAt'">
+                {{ formatDateTime(record.latest?.collectedAt) || '-' }}
               </template>
               <template v-else>
                 {{ record.latest?.[column.dataIndex] ?? '-' }}

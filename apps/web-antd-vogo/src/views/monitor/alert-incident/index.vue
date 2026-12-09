@@ -11,6 +11,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { ALERT_METRICS, alertMetricLabel } from '../alert-rule/metrics';
 import {
@@ -36,7 +37,12 @@ const columns = computed(() => [
   { dataIndex: 'currentValue', title: $t('operations.alert.currentValue'), width: 120 },
   { dataIndex: 'thresholdValue', title: $t('operations.alert.threshold'), width: 120 },
   { dataIndex: 'occurrenceCount', title: $t('operations.alert.occurrences'), width: 110 },
-  { dataIndex: 'lastSeenAt', title: $t('operations.alert.lastSeenAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'lastSeenAt',
+    title: $t('operations.alert.lastSeenAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { key: 'action', title: $t('operations.common.actions'), width: 240 },
 ]);
@@ -44,7 +50,12 @@ const deliveryColumns = computed(() => [
   { dataIndex: 'channel', title: $t('operations.alert.channel'), width: 100 },
   { dataIndex: 'receiverMasked', title: $t('operations.alert.receiver'), width: 220 },
   { dataIndex: 'retryCount', title: $t('operations.common.retryCount'), width: 100 },
-  { dataIndex: 'sentAt', title: $t('operations.alert.sentAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'sentAt',
+    title: $t('operations.alert.sentAt'),
+    width: 180,
+  },
   { dataIndex: 'error', title: $t('operations.common.error'), width: 280 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
 ]);

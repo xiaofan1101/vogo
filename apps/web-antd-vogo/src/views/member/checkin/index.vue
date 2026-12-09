@@ -7,6 +7,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import {
   buildListFilterParams,
   type ListFilterValues,
@@ -31,7 +32,12 @@ const columns = computed(() => [
   { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
   { dataIndex: 'rewardPoints', title: $t('operations.member.rewardPoints'), width: 120 },
-  { dataIndex: 'createdAt', title: $t('operations.member.checkinAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('operations.member.checkinAt'),
+    width: 180,
+  },
 ]);
 
 async function loadData() {

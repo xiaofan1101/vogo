@@ -6,6 +6,7 @@ import { message, Modal } from 'ant-design-vue';
 import { getOnlineListApi, kickOnlineUserApi, type OnlineApi } from '#/api/monitor/online';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'OnlineUser' });
 
@@ -15,7 +16,12 @@ const dataSource = ref<OnlineApi.Item[]>([]);
 const columns = computed(() => [
   { dataIndex: 'username', title: $t('monitor.online.username'), width: 180 },
   { dataIndex: 'ip', title: $t('monitor.online.ip'), width: 160 },
-  { dataIndex: 'loginTime', title: $t('monitor.online.loginTime'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'loginTime',
+    title: $t('monitor.online.loginTime'),
+    width: 180,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('monitor.common.actions'), width: 100 },
 ]);
 

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -369,7 +370,7 @@ useFieldAccess('job-center:job');
           </a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'nextTriggerAt'">
-          {{ record.nextTriggerAt || '-' }}
+          {{ formatDateTime(record.nextTriggerAt) || '-' }}
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space :size="2">

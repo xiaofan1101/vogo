@@ -25,6 +25,7 @@ import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'CmsDocumentCenter' });
 
@@ -78,7 +79,12 @@ const documentColumns = computed(() => [
   { dataIndex: 'title', title: $t('operations.docs.documentTitle'), width: 260 },
   { dataIndex: 'categoryName', title: $t('operations.docs.category'), width: 180 },
   { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
-  { dataIndex: 'publishedAt', title: $t('operations.docs.publishedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'publishedAt',
+    title: $t('operations.docs.publishedAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),

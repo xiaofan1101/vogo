@@ -14,6 +14,7 @@ import {
 } from '#/api/job-center';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { statusColor, statusText } from '../shared';
 
@@ -34,6 +35,17 @@ const filters = reactive({
   status: undefined as AlertDeliveryStatus | undefined,
 });
 
+// The filter and the channel column share these names.
+const channelOptions = computed<{ label: string; value: AlertChannel }[]>(() => [
+  { label: $t('notification-center.inbox'), value: 'inbox' },
+  { label: 'Email', value: 'email' },
+  { label: 'Webhook', value: 'webhook' },
+]);
+
+function channelLabel(channel: AlertChannel) {
+  return channelOptions.value.find((option) => option.value === channel)?.label ?? channel;
+}
+
 const columns = computed(() => [
   { dataIndex: 'ruleName', title: $t('task-center.alertEvents.rule'), width: 180 },
   { dataIndex: 'jobName', title: $t('task-center.alertEvents.job'), width: 220 },
@@ -42,8 +54,18 @@ const columns = computed(() => [
   { dataIndex: 'channel', title: $t('task-center.alertEvents.channel'), width: 100 },
   { dataIndex: 'receiver', title: $t('task-center.alertEvents.receiver'), width: 220 },
   { dataIndex: 'retryCount', title: $t('task-center.alertEvents.retryCount'), width: 100 },
-  { dataIndex: 'scheduledAt', title: $t('task-center.alertEvents.scheduledAt'), width: 180 },
-  { dataIndex: 'sentAt', title: $t('task-center.alertEvents.sentAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'scheduledAt',
+    title: $t('task-center.alertEvents.scheduledAt'),
+    width: 180,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'sentAt',
+    title: $t('task-center.alertEvents.sentAt'),
+    width: 180,
+  },
   { dataIndex: 'errorMessage', title: $t('task-center.alertEvents.error'), width: 220 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 90 },
@@ -175,11 +197,7 @@ onMounted(async () => {
           <a-form-item :label="$t('task-center.alertEvents.channel')">
             <a-select
               v-model:value="filters.channel"
-              :options="[
-                { label: $t('notification-center.inbox'), value: 'inbox' },
-                { label: 'Email', value: 'email' },
-                { label: 'Webhook', value: 'webhook' },
-              ]"
+              :options="channelOptions"
               allow-clear
               style="width: 120px"
             />
@@ -226,6 +244,9 @@ onMounted(async () => {
         </template>
         <template v-else-if="column.dataIndex === 'jobName'">
           {{ record.jobName }} ({{ record.jobCode }})
+        </template>
+        <template v-else-if="column.dataIndex === 'channel'">
+          {{ channelLabel(record.channel) }}
         </template>
         <template v-else-if="column.dataIndex === 'eventType'">
           {{ $t(`task-center.status.${record.eventType}`) }}

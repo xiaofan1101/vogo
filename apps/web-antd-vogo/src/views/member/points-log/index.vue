@@ -6,6 +6,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -41,7 +42,12 @@ const columns = computed(() => [
   { dataIndex: 'points', title: $t('member.pointsLog.changedPoints'), width: 120 },
   { dataIndex: 'balance', title: $t('member.pointsLog.balance'), width: 120 },
   { dataIndex: 'reason', title: $t('member.pointsLog.reason'), width: 260 },
-  { dataIndex: 'createdAt', title: $t('operations.member.changedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('operations.member.changedAt'),
+    width: 180,
+  },
 ]);
 
 async function loadData() {

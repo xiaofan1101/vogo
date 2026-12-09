@@ -26,6 +26,7 @@ import { getSmsTemplateListApi } from '#/api/notification-center/sms';
 import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'MemberLoginConfiguration' });
 const health = ref<MemberAuthHealth>();
@@ -80,7 +81,13 @@ const columns = computed(() => [
     ellipsis: true,
   },
   { key: 'scenes', dataIndex: 'scenes', title: t('scenes'), width: 220 },
-  { key: 'migrationUntil', dataIndex: 'migrationUntil', title: t('migrationUntil'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    key: 'migrationUntil',
+    dataIndex: 'migrationUntil',
+    title: t('migrationUntil'),
+    width: 180,
+  },
   { key: 'status', title: t('status'), width: 90 },
   { key: 'action', title: t('action'), width: 180 },
 ]);

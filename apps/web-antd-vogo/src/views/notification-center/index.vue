@@ -19,6 +19,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 defineOptions({ name: 'NotificationDeliveries' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const { hasAccessByCodes } = useAccess();
@@ -37,11 +38,17 @@ const columns = computed(() => [
   { title: t('recipient'), dataIndex: 'userName', key: 'userName', width: 140 },
   { title: t('address'), dataIndex: 'receiverMasked', key: 'receiverMasked', width: 180 },
   { title: t('channel'), dataIndex: 'channel', key: 'channel', width: 110 },
-  { title: t('sentAt'), dataIndex: 'sentAt', key: 'sentAt', width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    title: t('sentAt'),
+    dataIndex: 'sentAt',
+    key: 'sentAt',
+    width: 180,
+  },
   { title: t('attempts'), dataIndex: 'attempts', key: 'attempts', width: 100 },
   { title: t('error'), dataIndex: 'error', key: 'error', width: 240 },
   { title: t('status'), key: 'status', width: 120 },
-  { title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
+  { customRender: renderDateTimeCell, title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
   { title: t('actions'), key: 'action', width: 100, fixed: 'right' as const },
 ]);
 async function load() {

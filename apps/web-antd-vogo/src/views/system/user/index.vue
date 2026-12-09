@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
 import { useUserStore } from '@vben/stores';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
@@ -625,7 +626,7 @@ onMounted(loadSearchOptions);
           <a-space v-if="record.isLocked" direction="vertical" :size="0">
             <a-tag color="error">{{ $t('system.texts.locked') }}</a-tag>
             <span class="text-xs text-gray-500">
-              {{ record.lockedUntil }}
+              {{ formatDateTime(record.lockedUntil) }}
             </span>
           </a-space>
           <span v-else>—</span>
@@ -638,7 +639,7 @@ onMounted(loadSearchOptions);
           <span v-if="!record.roleNames?.length">—</span>
         </template>
         <template v-if="column.key === 'lastLoginAt'">
-          {{ record.lastLoginAt || $t('system.texts.neverSignedIn') }}
+          {{ formatDateTime(record.lastLoginAt) || $t('system.texts.neverSignedIn') }}
         </template>
         <template v-if="column.key === 'postNames'">
           {{ joinList(record.postNames ?? []) || '—' }}

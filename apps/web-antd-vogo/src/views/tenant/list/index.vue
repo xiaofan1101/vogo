@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message } from 'ant-design-vue';
 
 import { getTenantPackageListApi, type TenantPackageApi } from '#/api/tenant/package';
@@ -15,6 +17,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
@@ -71,9 +74,24 @@ const columns = computed(() => [
 
 const renewColumns = computed(() => [
   { dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
-  { dataIndex: 'oldExpireAt', title: $t('tenant.list.oldExpireAt'), width: 180 },
-  { dataIndex: 'newExpireAt', title: $t('tenant.list.newExpireAt'), width: 180 },
-  { dataIndex: 'createdAt', title: $t('tenant.common.time'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'oldExpireAt',
+    title: $t('tenant.list.oldExpireAt'),
+    width: 180,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'newExpireAt',
+    title: $t('tenant.list.newExpireAt'),
+    width: 180,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('tenant.common.time'),
+    width: 180,
+  },
 ]);
 
 /** Calculate remaining days. */
@@ -342,7 +360,7 @@ useFieldAccess('tenant');
         <!-- Expiration -->
         <template v-if="column.dataIndex === 'expireAt'">
           <span :style="{ color: getExpireColor(record.expireAt) }">
-            {{ record.expireAt }}
+            {{ formatDateTime(record.expireAt) }}
           </span>
           <div v-if="getRemainingDays(record.expireAt) <= 7" class="text-xs">
             <span v-if="getRemainingDays(record.expireAt) < 0" class="text-red-500">

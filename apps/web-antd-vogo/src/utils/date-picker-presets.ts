@@ -37,8 +37,8 @@ export function createHistoryDateRangePresets(
   anchor: Dayjs = dayjs(),
   translate: Translate = $t,
 ): DatePickerPreset<DateRange>[] {
-  // Shortcuts choose dates; both clocks start at midnight for manual refinement.
-  const today = anchor.startOf('day');
+  // Each shortcut covers whole days: from the first day's midnight to the last day's final second.
+  const endOfToday = anchor.endOf('day');
   const yesterday = anchor.subtract(1, 'day');
   const lastMonth = anchor.subtract(1, 'month');
   // History searches use Monday as the first day of the week in every locale.
@@ -47,35 +47,35 @@ export function createHistoryDateRangePresets(
   return [
     {
       label: label(translate, 'today'),
-      value: [today, today],
+      value: [anchor.startOf('day'), endOfToday],
     },
     {
       label: label(translate, 'yesterday'),
-      value: [yesterday.startOf('day'), yesterday.startOf('day')],
+      value: [yesterday.startOf('day'), yesterday.endOf('day')],
     },
     {
       label: label(translate, 'last7Days'),
-      value: [anchor.subtract(6, 'day').startOf('day'), today],
+      value: [anchor.subtract(6, 'day').startOf('day'), endOfToday],
     },
     {
       label: label(translate, 'last30Days'),
-      value: [anchor.subtract(29, 'day').startOf('day'), today],
+      value: [anchor.subtract(29, 'day').startOf('day'), endOfToday],
     },
     {
       label: label(translate, 'last90Days'),
-      value: [anchor.subtract(89, 'day').startOf('day'), today],
+      value: [anchor.subtract(89, 'day').startOf('day'), endOfToday],
     },
     {
       label: label(translate, 'thisWeek'),
-      value: [startOfWeek, today],
+      value: [startOfWeek, endOfToday],
     },
     {
       label: label(translate, 'thisMonth'),
-      value: [anchor.startOf('month'), today],
+      value: [anchor.startOf('month'), endOfToday],
     },
     {
       label: label(translate, 'lastMonth'),
-      value: [lastMonth.startOf('month'), lastMonth.endOf('month').startOf('day')],
+      value: [lastMonth.startOf('month'), lastMonth.endOf('month')],
     },
   ];
 }

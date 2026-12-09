@@ -8,6 +8,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'HistoryList' });
 
@@ -29,7 +30,13 @@ const columns = computed(() => [
   { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 160 },
   { dataIndex: 'genType', title: $t('dev.texts.type'), width: 90 },
   { dataIndex: 'genStatus', title: $t('dev.texts.status'), width: 90 },
-  { dataIndex: 'createdAt', ellipsis: true, title: $t('dev.texts.createdAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    ellipsis: true,
+    title: $t('dev.texts.createdAt'),
+    width: 180,
+  },
   { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: 140 },
 ]);
 

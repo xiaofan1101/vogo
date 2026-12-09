@@ -64,13 +64,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mountPicker() {
+function mountPicker(props: { showTime?: boolean; valueFormat?: string } = {}) {
   const value = ref<[string, string]>();
   const element = document.createElement('div');
   document.body.append(element);
   const app = createApp({
     render: () =>
       h(HistoryRangePicker, {
+        ...props,
         value: value.value,
         'onUpdate:value': (range) => {
           value.value = range;
@@ -92,17 +93,32 @@ function mountPicker() {
 }
 
 describe('history range picker', () => {
-  it('applies a complete pair of dates from a shortcut and clears the pair', async () => {
+  it('covers whole days from shortcuts in the date-time mode and clears the pair', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 8, 7, 10));
     const picker = mountPicker();
     await picker.click('open range');
+    await picker.click('core.datePicker.today');
+    expect(picker.value.value).toEqual(['2026-09-07 00:00:00', '2026-09-07 23:59:59']);
+    await picker.click('open range');
     await picker.click('core.datePicker.last7Days');
-    expect(picker.value.value).toEqual(['2026-09-01 00:00:00', '2026-09-07 00:00:00']);
+    expect(picker.value.value).toEqual(['2026-09-01 00:00:00', '2026-09-07 23:59:59']);
     expect(picker.element.textContent).not.toContain('core.datePicker.last7Days');
     await picker.click('open range');
     await picker.click('core.datePicker.clearRange');
     expect(picker.value.value).toBeUndefined();
+  });
+
+  it('keeps shortcuts as whole dates in the date-only mode', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 7, 10));
+    const picker = mountPicker({ showTime: false, valueFormat: 'YYYY-MM-DD' });
+    await picker.click('open range');
+    await picker.click('core.datePicker.today');
+    expect(picker.value.value).toEqual(['2026-09-07', '2026-09-07']);
+    await picker.click('open range');
+    await picker.click('core.datePicker.last7Days');
+    expect(picker.value.value).toEqual(['2026-09-01', '2026-09-07']);
   });
 
   it('refreshes relative shortcuts after midnight without remounting the page', async () => {
@@ -111,11 +127,11 @@ describe('history range picker', () => {
     const picker = mountPicker();
     await picker.click('open range');
     await picker.click('core.datePicker.today');
-    expect(picker.value.value).toEqual(['2026-09-07 00:00:00', '2026-09-07 00:00:00']);
+    expect(picker.value.value).toEqual(['2026-09-07 00:00:00', '2026-09-07 23:59:59']);
     vi.setSystemTime(new Date(2026, 8, 8, 0, 1));
     await picker.click('open range');
     await picker.click('core.datePicker.today');
-    expect(picker.value.value).toEqual(['2026-09-08 00:00:00', '2026-09-08 00:00:00']);
+    expect(picker.value.value).toEqual(['2026-09-08 00:00:00', '2026-09-08 23:59:59']);
   });
 
   it('supports hours, minutes and seconds by default and submits on native confirmation', async () => {

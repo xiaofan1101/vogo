@@ -151,7 +151,12 @@ function openEditor(item?: AgentManagerApi.RuntimeEnvironment) {
 }
 
 async function save() {
-  await formRef.value?.validateFields();
+  try {
+    await formRef.value?.validateFields();
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
+  }
   saving.value = true;
   try {
     const payload: AgentManagerApi.RuntimeEnvironmentSaveParams = {

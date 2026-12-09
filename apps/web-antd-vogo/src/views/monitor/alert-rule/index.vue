@@ -20,6 +20,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { ALERT_METRICS, alertMetricLabel } from './metrics';
 
@@ -61,7 +62,12 @@ const columns = computed(() => [
   { key: 'condition', title: $t('operations.alert.condition'), width: 180 },
   { dataIndex: 'channels', title: $t('operations.alert.channels'), width: 160 },
   { dataIndex: 'receivers', title: $t('operations.alert.receivers'), width: 260 },
-  { dataIndex: 'silencedUntil', title: $t('operations.alert.silencedUntil'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'silencedUntil',
+    title: $t('operations.alert.silencedUntil'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),

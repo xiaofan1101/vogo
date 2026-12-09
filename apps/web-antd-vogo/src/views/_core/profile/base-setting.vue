@@ -56,7 +56,12 @@ watch(
 );
 
 async function handleSubmit() {
-  await formRef.value?.validate();
+  try {
+    await formRef.value?.validate();
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
+  }
   saving.value = true;
   try {
     await updateCurrentUserProfileApi({

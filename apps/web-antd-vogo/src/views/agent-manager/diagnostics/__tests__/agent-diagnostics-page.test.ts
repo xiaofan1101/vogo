@@ -5,6 +5,7 @@ import type { AgentManagerApi } from '#/api/agent-manager';
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../locales/langs/en-US/agent-manager.json';
@@ -258,7 +259,8 @@ describe('Agent diagnostics page', () => {
     const tables = document.querySelectorAll('.ant-tabs-tabpane-active .ant-table');
     const [full, partial] = tableRows(tables[tables.length - 1]!);
     expect(full).toMatchObject({
-      collectedAt: '2026-08-29T01:02:00Z',
+      // 采集时间按本地时区显示，不显示后端返回的 UTC 原始值。
+      collectedAt: dayjs('2026-08-29T01:02:00Z').format('YYYY-MM-DD HH:mm:ss'),
       cpu: '12.5%',
       deadLetters: '1',
       diskFree: '1.0 GiB',

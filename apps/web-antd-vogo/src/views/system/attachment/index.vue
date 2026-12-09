@@ -28,6 +28,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
 import { joinList } from '#/utils/list-text';
 
@@ -93,7 +94,12 @@ const columns = computed(() => [
     : []),
   { dataIndex: 'mimeType', title: $t('system.texts.mimeType'), width: 180 },
   { dataIndex: 'createdByName', title: $t('system.texts.uploadedBy'), width: 140 },
-  { dataIndex: 'createdAt', title: $t('system.texts.uploadedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('system.texts.uploadedAt'),
+    width: 180,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 260 },
 ]);
 

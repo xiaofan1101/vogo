@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -374,7 +375,7 @@ useFieldAccess('agent-manager:node');
             </a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'lastSeenAt'">
-            {{ record.lastSeenAt || '-' }}
+            {{ formatDateTime(record.lastSeenAt) || '-' }}
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="2">
@@ -471,6 +472,11 @@ useFieldAccess('agent-manager:node');
                           : $t('agent-manager.nodes.disconnected')
                       }}
                     </a-tag>
+                  </template>
+                  <template
+                    v-else-if="['connectedAt', 'lastSeenAt'].includes(channelColumn.dataIndex)"
+                  >
+                    {{ formatDateTime(channel[channelColumn.dataIndex]) || '-' }}
                   </template>
                   <template v-else>
                     {{ channel[channelColumn.dataIndex] || '-' }}

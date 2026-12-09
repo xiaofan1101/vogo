@@ -73,4 +73,40 @@ describe('task alert delivery channel filter', () => {
 
     expect(api.events).toHaveBeenLastCalledWith(expect.objectContaining({ channel: 'inbox' }));
   });
+
+  it('names the channel of each delivery record the same way as the filter', async () => {
+    api.rules.mockResolvedValue({ items: [], total: 0 });
+    api.events.mockResolvedValue({
+      items: [
+        {
+          channel: 'inbox',
+          createdAt: '2026-12-08 09:00:00',
+          errorMessage: '',
+          eventType: 'failed',
+          executionId: '501',
+          id: '1',
+          jobCode: 'nightly',
+          jobId: '7',
+          jobName: 'Nightly report',
+          receiver: 'ops',
+          retryCount: 0,
+          ruleId: '3',
+          ruleName: 'Failure alert',
+          scheduledAt: '2026-12-08 09:00:00',
+          sentAt: '',
+          status: 'sent',
+        },
+      ],
+      total: 1,
+    });
+    const host = await mountPanel();
+
+    const headers = [...host.querySelectorAll<HTMLElement>('.ant-table-thead th')].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    const cells = host.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row td');
+    expect(cells[headers.indexOf('task-center.alertEvents.channel')]?.textContent?.trim()).toBe(
+      'notification-center.inbox',
+    );
+  });
 });

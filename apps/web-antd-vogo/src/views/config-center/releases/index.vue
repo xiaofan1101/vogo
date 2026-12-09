@@ -17,6 +17,7 @@ import {
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'ConfigCenterRelease' });
 
@@ -55,7 +56,12 @@ const columns = computed(() => [
   },
   { dataIndex: 'releaseType', title: $t('config-center.common.type'), width: 95 },
   { dataIndex: 'requestedName', title: $t('config-center.releases.requester'), width: 105 },
-  { dataIndex: 'requestedAt', title: $t('config-center.releases.requestedAt'), width: 175 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'requestedAt',
+    title: $t('config-center.releases.requestedAt'),
+    width: 175,
+  },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 95 },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);

@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { formatDateTime } from '@vben/utils';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -26,6 +28,7 @@ import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { isWebUrl } from '#/utils/web-url';
 
 defineOptions({ name: 'TenantCommerce' });
@@ -149,7 +152,12 @@ const orderColumns = computed(() => [
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
   { dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
-  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'createdAt',
+    title: $t('tenant.common.createdAt'),
+    width: 180,
+  },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 220 },
 ]);
 
@@ -160,7 +168,12 @@ const invoiceColumns = computed(() => [
   { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: 150 },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
   { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 100 },
-  { dataIndex: 'issuedAt', title: $t('tenant.commerce.invoiceIssuedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'issuedAt',
+    title: $t('tenant.commerce.invoiceIssuedAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
 ]);
@@ -170,8 +183,18 @@ const contractColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'name', title: $t('tenant.commerce.contractName'), width: 220 },
   { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 100 },
-  { dataIndex: 'reviewedAt', title: $t('tenant.commerce.reviewedAt'), width: 180 },
-  { dataIndex: 'archivedAt', title: $t('tenant.commerce.archivedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'reviewedAt',
+    title: $t('tenant.commerce.reviewedAt'),
+    width: 180,
+  },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'archivedAt',
+    title: $t('tenant.commerce.archivedAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
 ]);
@@ -185,7 +208,12 @@ const paymentColumns = computed(() => [
     width: 220,
   },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 120 },
-  { dataIndex: 'paidAt', title: $t('tenant.commerce.paidAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'paidAt',
+    title: $t('tenant.commerce.paidAt'),
+    width: 180,
+  },
   { dataIndex: 'confirmedByName', title: $t('tenant.commerce.confirmedBy'), width: 120 },
   { dataIndex: 'confirmedAt', title: $t('tenant.commerce.confirmedAt'), width: 180 },
   { dataIndex: 'remark', title: $t('tenant.common.remark'), width: 220 },
@@ -196,7 +224,12 @@ const refundColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.refundAmount'), width: 120 },
   { dataIndex: 'reason', title: $t('tenant.commerce.reason'), width: 260 },
-  { dataIndex: 'refundedAt', title: $t('tenant.commerce.refundedAt'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'refundedAt',
+    title: $t('tenant.commerce.refundedAt'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
@@ -685,11 +718,10 @@ useFieldAccess('tenant:order');
             <template v-if="column.dataIndex === 'provider'">
               {{ record.providerTypeName }}
             </template>
-            <template
-              v-if="
-                ['confirmedAt', 'confirmedByName', 'remark'].includes(column.dataIndex as string)
-              "
-            >
+            <template v-if="column.dataIndex === 'confirmedAt'">
+              {{ formatDateTime(record.confirmedAt) || '-' }}
+            </template>
+            <template v-if="['confirmedByName', 'remark'].includes(column.dataIndex as string)">
               {{ record[column.dataIndex as string] || '-' }}
             </template>
           </template>

@@ -26,6 +26,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import { renderDateTimeCell } from '#/utils/date-time-cell';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -80,7 +81,12 @@ const columns = computed(() => [
   { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
   { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
   { dataIndex: 'balance', title: $t('operations.member.balance'), width: 120 },
-  { dataIndex: 'lastLoginAt', title: $t('member.list.lastLogin'), width: 180 },
+  {
+    customRender: renderDateTimeCell,
+    dataIndex: 'lastLoginAt',
+    title: $t('member.list.lastLogin'),
+    width: 180,
+  },
   { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 340 },

@@ -6,6 +6,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"{{if .HasGJSON}}
 	"github.com/gogf/gf/v2/encoding/gjson"{{end}}{{if .HasGTime}}
 	"github.com/gogf/gf/v2/os/gtime"{{end}}
+
+	commonApi "vogo/api/admin/common"
 )
 
 type {{.EntityName}}ListReq struct {
@@ -20,8 +22,10 @@ type {{.EntityName}}ListRes struct {
 	Total int `json:"total"`
 }
 
-// {{.EntityName}}Item 是列表项：总带 id（编辑、删除、状态开关按它调接口），其余字段按列表显示配置。
+// {{.EntityName}}Item 是列表项：总带 id（编辑、删除、状态开关按它调接口）和审计信息（创建人、修改人、时间），
+// 其余字段按列表显示配置。
 type {{.EntityName}}Item struct {
+	commonApi.AuditInfo
 	Id int64 `json:"id,string"`{{range .ItemColumns}}
 	{{.GoName}} {{.GoType}} `json:"{{.TsName}}{{if eq .GoType "int64"}},string{{end}}"`{{end}}
 }
@@ -53,7 +57,7 @@ type {{.EntityName}}DeleteRes struct{}
 {{if .HasStatus}}
 type {{.EntityName}}StatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"{{.Comment}}" summary:"修改{{.Comment}}状态"`
-	Id int64 `json:"id" v:"required#{{.Keys.IdRequired}}"`
+	Ids []int64 `json:"ids" v:"required|max-length:100#{{.Keys.StatusIdsRequired}}|{{.Keys.BatchLimit}}"`
 	Status {{.Status.GoType}} `json:"status" v:"{{.Status.Rule}}"`
 }
 

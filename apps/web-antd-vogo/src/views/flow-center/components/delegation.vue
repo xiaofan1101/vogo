@@ -4,10 +4,10 @@ import type { FlowDelegation } from '#/api/flow-center';
 import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import { getFlowDelegationApi, saveFlowDelegationApi } from '#/api/flow-center';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
+import { interfaceNow } from '#/utils/interface-time';
 
 import { t } from '../helpers';
 import ActorSelect from './actor-select.vue';
@@ -31,8 +31,8 @@ watch(
     if (!form.value.revision) {
       form.value.enabled = true;
       range.value = [
-        dayjs().format('YYYY-MM-DDTHH:mm:ssZ'),
-        dayjs().add(7, 'day').format('YYYY-MM-DDTHH:mm:ssZ'),
+        interfaceNow().format('YYYY-MM-DDTHH:mm:ssZ'),
+        interfaceNow().add(7, 'day').format('YYYY-MM-DDTHH:mm:ssZ'),
       ];
     } else range.value = [form.value.startsAt, form.value.endsAt];
   },

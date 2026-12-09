@@ -11,7 +11,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
-defineOptions({ name: 'MonitorRequestAnalysis' });
+defineOptions({ name: 'MonitorRequest' });
 
 const loading = ref(false);
 const range = ref<MonitorOperationsApi.TimeRange>('24h');

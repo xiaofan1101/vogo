@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/safelog"
 	"vogo/utility/snowflake"
 )
 
@@ -45,7 +46,7 @@ func serverLoop(ctx context.Context) {
 func pollServer(ctx context.Context) {
 	requests, err := Pending(ctx, TargetServer, time.Now())
 	if err != nil {
-		g.Log().Warningf(ctx, "读取诊断采集请求失败 error=%v", err)
+		g.Log().Warningf(ctx, "读取诊断采集请求失败 error=%s", safelog.DiagnosticError(err))
 		return
 	}
 	nodeID := strconv.FormatInt(snowflake.NodeID(), 10)
@@ -55,7 +56,7 @@ func pollServer(ctx context.Context) {
 		}
 		claimed, err := Claim(ctx, request)
 		if err != nil {
-			g.Log().Warningf(ctx, "领取诊断采集请求失败 id=%s error=%v", request.ID, err)
+			g.Log().Warningf(ctx, "领取诊断采集请求失败 id=%s error=%s", request.ID, safelog.DiagnosticError(err))
 			continue
 		}
 		if claimed {
@@ -75,7 +76,7 @@ func collectServer(ctx context.Context, store *Store, request Request) {
 		return nil
 	})
 	if err != nil {
-		g.Log().Warningf(ctx, "诊断采集开始失败 tenant=%s id=%s error=%v", request.TenantID, request.ID, err)
+		g.Log().Warningf(ctx, "诊断采集开始失败 tenant=%s id=%s error=%s", request.TenantID, request.ID, safelog.DiagnosticError(err))
 		return
 	}
 	err = store.WriteBundle(request.TenantID, request.ID, func(w io.Writer) error {
@@ -85,10 +86,10 @@ func collectServer(ctx context.Context, store *Store, request Request) {
 		g.Log().Infof(ctx, "诊断采集完成 tenant=%s id=%s types=%v", request.TenantID, request.ID, request.ProfileTypes)
 		return
 	}
-	g.Log().Warningf(ctx, "诊断采集失败 tenant=%s id=%s types=%v error=%v", request.TenantID, request.ID, request.ProfileTypes, err)
+	g.Log().Warningf(ctx, "诊断采集失败 tenant=%s id=%s types=%v error=%s", request.TenantID, request.ID, request.ProfileTypes, safelog.DiagnosticError(err))
 	reason, text := FailureReason(err)
 	if failErr := store.Fail(request.TenantID, request.ID, reason, text); failErr != nil {
-		g.Log().Warningf(ctx, "诊断采集失败状态写入失败 tenant=%s id=%s error=%v", request.TenantID, request.ID, failErr)
+		g.Log().Warningf(ctx, "诊断采集失败状态写入失败 tenant=%s id=%s error=%s", request.TenantID, request.ID, safelog.DiagnosticError(failErr))
 	}
 }
 
@@ -125,7 +126,7 @@ func cleanupLoop(ctx context.Context) {
 func cleanup(ctx context.Context) {
 	removed, err := DefaultStore.Cleanup(time.Now())
 	if err != nil {
-		g.Log().Warningf(ctx, "清理过期诊断文件失败 error=%v", err)
+		g.Log().Warningf(ctx, "清理过期诊断文件失败 error=%s", safelog.DiagnosticError(err))
 	}
 	if removed > 0 {
 		g.Log().Infof(ctx, "已清理过期诊断文件 count=%d", removed)

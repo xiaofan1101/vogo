@@ -40,9 +40,9 @@ const (
 	// backlogLimit 是统计积压时最多数到多少条。
 	backlogLimit = 10000
 
-	leaderKey         = "log-forward:leader"
+	leaderKey         = "vogo:log-forward:leader"
 	leaderTTL         = 10 * time.Second
-	targetsVersionKey = "log-forward:targets-version"
+	targetsVersionKey = "vogo:log-forward:targets-version"
 
 	firstBackoff = time.Second
 	maxBackoff   = 5 * time.Minute

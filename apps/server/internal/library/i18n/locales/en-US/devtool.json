@@ -69,7 +69,6 @@
   "devtool.menu_button_delete": "Delete {title}",
   "devtool.menu_button_edit": "Edit {title}",
   "devtool.menu_button_list": "View {title}",
-  "devtool.menu_button_status": "Change {title} status",
   "devtool.menu_conflict": "The menu name {name} or route {path} is already used by another menu.",
   "devtool.menu_icon_invalid": "The menu icon can only contain letters, digits, colons, underscores, and hyphens, up to 64 characters.",
   "devtool.menu_name_too_long": "The table name is too long: the generated menu gets the menu name {name} in Menu Management, which cannot exceed {limit} characters. Without underscores, the table name can have at most {max} characters.",

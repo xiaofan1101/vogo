@@ -1,4 +1,6 @@
 // vogo:generated
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace {{.EntityName}}Api {
@@ -8,8 +10,8 @@ export namespace {{.EntityName}}Api {
     {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
   }
 
-  export interface Item {
-    id?: string;{{range .ItemColumns}}
+  export interface Item extends AuditInfo {
+    id: string;{{range .ItemColumns}}
     {{.TsName}}?: {{if eq .GoType "int64"}}string{{else}}{{.TsType}}{{end}};{{end}}
   }
 
@@ -41,7 +43,7 @@ export async function delete{{.EntityName}}Api(ids: string[]) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/delete', { ids });
 }
 {{if .HasStatus}}
-export async function set{{.EntityName}}StatusApi(id: string, status: {{.Status.TsType}}) {
-  return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/status', { id, status });
+export async function set{{.EntityName}}StatusApi(ids: string[], status: {{.Status.TsType}}) {
+  return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/status', { ids, status });
 }
 {{end}}

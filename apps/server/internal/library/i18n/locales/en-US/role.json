@@ -6,6 +6,7 @@
   "role.builtin_delete_denied": "Built-in roles cannot be deleted.",
   "role.builtin_must_stay_enabled": "Built-in roles must stay enabled permanently.",
   "role.catalog_version_invalid": "The catalog version is invalid.",
+  "role.changed": "The role has been deleted or changed. Refresh and try again.",
   "role.code_exists": "The role code already exists.",
   "role.code_filter_too_long": "The role code filter cannot exceed 200 characters.",
   "role.code_required": "Enter a role code.",

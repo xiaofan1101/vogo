@@ -8,7 +8,6 @@ import { useUserStore } from '@vben/stores';
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { createExportTaskApi } from '#/api/system/operations';
@@ -36,6 +35,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { downloadCsv } from '#/utils/csv';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -327,12 +327,16 @@ async function handleResetPasswordSubmit() {
 function handleLock(record: UserApi.Item) {
   lockTarget.value = record;
   // 带时区偏移发送，后端按偏移换算，不受服务器时区影响。
-  lockUntil.value = dayjs().add(30, 'minute').format('YYYY-MM-DDTHH:mm:ssZ');
+  lockUntil.value = interfaceNow().add(30, 'minute').format('YYYY-MM-DDTHH:mm:ssZ');
   lockOpen.value = true;
 }
 
 async function handleLockSubmit() {
-  if (!lockTarget.value || !lockUntil.value || !dayjs(lockUntil.value).isAfter(dayjs())) {
+  if (
+    !lockTarget.value ||
+    !lockUntil.value ||
+    !parseInterfaceTime(lockUntil.value).isAfter(interfaceNow())
+  ) {
     message.warning($t('system.texts.lockUntilMustBeFuture'));
     return;
   }

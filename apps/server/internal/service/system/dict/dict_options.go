@@ -233,10 +233,12 @@ func InvalidateDictOptions(ctx context.Context, tenant string) {
 	}
 }
 
-// invalidateDictOptionsAfter 在写操作成功提交后清除缓存。
+// invalidateDictOptionsAfter 在写操作成功后登记清缓存，等请求事务提交后才执行：提交前清掉的缓存，
+// 可能被并发的读取用旧数据按新版本号写回，一直留到过期。
 func invalidateDictOptionsAfter(ctx context.Context, err error) error {
 	if err == nil {
-		InvalidateDictOptions(ctx, bizctx.TenantIDOrDefault(ctx))
+		tenant := bizctx.TenantIDOrDefault(ctx)
+		tenancy.AfterCommit(ctx, func(ctx context.Context) { InvalidateDictOptions(ctx, tenant) })
 	}
 	return err
 }

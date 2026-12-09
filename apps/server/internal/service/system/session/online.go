@@ -63,9 +63,9 @@ const (
 )
 
 // 在线会话的 Redis 布局（都按租户和账号定位，任何操作都不需要扫描整个 Redis）：
-//   - online:{租户}:{账号}:{会话}：会话详情，TTL 与刷新令牌一致，鉴权中间件只读这一键；
-//   - online-index:user:{租户}:{账号}：账号的会话索引，ZSET 成员为会话 ID，分数为登录时间（毫秒），用于上限淘汰和整号下线；
-//   - online-index:tenant:{租户}：租户的会话索引，ZSET 成员为“账号:会话”，分数为到期时间（秒），用于统计和列表。
+//   - vogo:online:session:{租户}:{账号}:{会话}：会话详情，TTL 与刷新令牌一致，鉴权中间件只读这一键；
+//   - vogo:online:user-index:{租户}:{账号}：账号的会话索引，ZSET 成员为会话 ID，分数为登录时间（毫秒），用于上限淘汰和整号下线；
+//   - vogo:online:tenant-index:{租户}：租户的会话索引，ZSET 成员为“账号:会话”，分数为到期时间（秒），用于统计和列表。
 //
 // 所有写会话的路径都通过下面的脚本同时维护会话键和两个索引。
 const (
@@ -143,16 +143,23 @@ func onlineSessionKey(tenantId string, userId int64, sessionId string) string {
 	return onlineSessionKeyPrefix(tenantId, userId) + sessionId
 }
 
+// 在线会话三类键的前缀，布局见上方说明。
+const (
+	onlineSessionKeyBase     = "vogo:online:session:"
+	onlineUserIndexKeyBase   = "vogo:online:user-index:"
+	onlineTenantIndexKeyBase = "vogo:online:tenant-index:"
+)
+
 func onlineSessionKeyPrefix(tenantId string, userId int64) string {
-	return fmt.Sprintf("online:%s:%d:", tenantId, userId)
+	return fmt.Sprintf("%s%s:%d:", onlineSessionKeyBase, tenantId, userId)
 }
 
 func onlineUserIndexKey(tenantId string, userId int64) string {
-	return fmt.Sprintf("online-index:user:%s:%d", tenantId, userId)
+	return fmt.Sprintf("%s%s:%d", onlineUserIndexKeyBase, tenantId, userId)
 }
 
 func onlineTenantIndexKey(tenantId string) string {
-	return "online-index:tenant:" + tenantId
+	return onlineTenantIndexKeyBase + tenantId
 }
 
 // onlineTenantMemberPrefix 租户索引成员的账号前缀，成员为“账号:会话”。
@@ -412,7 +419,7 @@ func listOnlineSessionsWithStore(ctx context.Context, store onlineRedis, tenantI
 		batch := members[start:min(start+onlineListFetchBatch, len(members))]
 		keys := make([]any, 0, len(batch))
 		for _, member := range batch {
-			keys = append(keys, "online:"+tenantId+":"+member)
+			keys = append(keys, onlineSessionKeyBase+tenantId+":"+member)
 		}
 		values, err := store.Do(ctx, "MGET", keys...)
 		if err != nil {

@@ -23,6 +23,7 @@ import (
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/library/datadir"
+	"vogo/internal/library/safelog"
 	"vogo/utility/runmode"
 )
 
@@ -112,7 +113,7 @@ func loadLocalKeys(ctx context.Context) map[string]LocalKey {
 		if key, err := createDevelopKey(); err == nil {
 			keys[key.Fingerprint] = key
 		} else {
-			g.Log().Warningf(ctx, "生成开发用本地主密钥失败 dir=%s error=%v", dir, err)
+			g.Log().Warningf(ctx, "生成开发用本地主密钥失败 dir=%s error=%s", dir, safelog.DiagnosticError(err))
 		}
 	}
 	localKeys, localLoaded = keys, time.Now()
@@ -178,7 +179,7 @@ func readLocalKeyDir(ctx context.Context, dir string, keys map[string]LocalKey) 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			g.Log().Warningf(ctx, "读取本地主密钥目录失败（检查目录属主和权限） dir=%s error=%v", dir, err)
+			g.Log().Warningf(ctx, "读取本地主密钥目录失败（检查目录属主和权限） dir=%s error=%s", dir, safelog.DiagnosticError(err))
 		}
 		return
 	}
@@ -194,7 +195,7 @@ func readLocalKeyDir(ctx context.Context, dir string, keys map[string]LocalKey) 
 		}
 		content, err := os.ReadFile(path)
 		if err != nil {
-			g.Log().Warningf(ctx, "读取本地主密钥文件失败（检查文件属主和权限） file=%s error=%v", path, err)
+			g.Log().Warningf(ctx, "读取本地主密钥文件失败（检查文件属主和权限） file=%s error=%s", path, safelog.DiagnosticError(err))
 			continue
 		}
 		key, ok := decodeLocalKey(string(content))

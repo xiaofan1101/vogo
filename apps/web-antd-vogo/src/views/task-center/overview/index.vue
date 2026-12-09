@@ -5,7 +5,7 @@ import { getJobCenterOverviewApi, type JobCenterApi } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
-defineOptions({ name: 'TaskCenterOverview' });
+defineOptions({ name: 'JobCenterOverview' });
 
 const loading = ref(false);
 const errorMessage = ref('');

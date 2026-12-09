@@ -357,7 +357,7 @@ func generateLocalKey(ctx context.Context, product bool) (GeneratedLocalKey, err
 	}
 	// 写不进去时仍返回主密钥，页面按生产环境的步骤提示手动放。
 	if _, err = envelope.SaveLocalKey(key, generatedAt); err != nil {
-		g.Log().Warningf(ctx, "生成的本地主密钥没能写进主密钥目录，需要手动放入 dir=%s error=%v", generated.Dir, err)
+		g.Log().Warningf(ctx, "生成的本地主密钥没能写进主密钥目录，需要手动放入 dir=%s error=%s", generated.Dir, safelog.DiagnosticError(err))
 		return generated, nil
 	}
 	generated.Saved = true

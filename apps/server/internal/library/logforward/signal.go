@@ -5,10 +5,12 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/library/safelog"
 )
 
 // pendingKey 是 Redis 里「哪些租户的哪种日志有新内容」的集合，成员是「租户|日志种类」。
-const pendingKey = "log-forward:pending"
+const pendingKey = "vogo:log-forward:pending"
 
 // pendingBatch 是推送程序每次从集合里取走的最大成员数。
 const pendingBatch = 1000
@@ -26,7 +28,7 @@ func MarkNew(ctx context.Context, tenantID string, logType LogType) {
 		return
 	}
 	if _, err := g.Redis().Do(ctx, "SADD", pendingKey, tenantID+"|"+string(logType)); err != nil {
-		g.Log().Warningf(ctx, "登记待外发日志失败 tenant=%s type=%s error=%v", tenantID, logType, err)
+		g.Log().Warningf(ctx, "登记待外发日志失败 tenant=%s type=%s error=%s", tenantID, logType, safelog.DiagnosticError(err))
 	}
 }
 

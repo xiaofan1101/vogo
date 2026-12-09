@@ -2,7 +2,6 @@ package tenantdispatch
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"sync"
 	"testing"
@@ -16,14 +15,13 @@ func TestStartDoesNotWaitForASlowTenant(t *testing.T) {
 	release := make(chan struct{})
 	var mu sync.Mutex
 	runs := map[string]int{}
-	run := func(_ context.Context, tenant string) error {
+	run := func(_ context.Context, tenant string) {
 		mu.Lock()
 		runs[tenant]++
 		mu.Unlock()
 		if tenant == "slow" {
 			<-release
 		}
-		return nil
 	}
 	returned := make(chan struct{})
 	go func() {
@@ -58,7 +56,7 @@ func TestStartRotatesWhenSlotsAreFull(t *testing.T) {
 	dispatcher := New("test", 1)
 	var seen []string
 	for range 3 {
-		started := dispatcher.Start(context.Background(), []string{"a", "b", "c"}, func(context.Context, string) error { return nil })
+		started := dispatcher.Start(context.Background(), []string{"a", "b", "c"}, func(context.Context, string) {})
 		dispatcher.Wait()
 		seen = append(seen, started...)
 	}
@@ -68,18 +66,17 @@ func TestStartRotatesWhenSlotsAreFull(t *testing.T) {
 	}
 }
 
-// 每个租户在自己的 goroutine 里运行，错误和 panic 都在这里接住，不能让进程退出，也不能卡住这个租户的名额。
-func TestErrorsAndPanicsReleaseTheTenant(t *testing.T) {
+// 每个租户在自己的 goroutine 里运行，panic 在这里接住，不能让进程退出，也不能卡住这个租户的名额。
+func TestPanicsReleaseTheTenant(t *testing.T) {
 	dispatcher := New("test", 2)
-	dispatcher.Start(context.Background(), []string{"panicking", "failing"}, func(_ context.Context, tenant string) error {
+	dispatcher.Start(context.Background(), []string{"panicking", "finishing"}, func(_ context.Context, tenant string) {
 		if tenant == "panicking" {
 			panic("boom")
 		}
-		return errors.New("boom")
 	})
 	dispatcher.Wait()
-	if started := dispatcher.Start(context.Background(), []string{"panicking", "failing"}, func(context.Context, string) error { return nil }); len(started) != 2 {
-		t.Fatalf("tenants must be released after an error or panic, restarted %v", started)
+	if started := dispatcher.Start(context.Background(), []string{"panicking", "finishing"}, func(context.Context, string) {}); len(started) != 2 {
+		t.Fatalf("tenants must be released after a panic, restarted %v", started)
 	}
 	dispatcher.Wait()
 }

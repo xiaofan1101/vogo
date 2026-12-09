@@ -6,6 +6,7 @@ import (
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
 	_ "github.com/gogf/gf/contrib/nosql/redis/v2"
 
+	"vogo/internal/library/safelog"
 	_ "vogo/internal/packed"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -35,11 +36,11 @@ func main() {
 			err = g.Log().SetPath(logDir)
 		}
 		if err != nil {
-			g.Log().Fatalf(ctx, "设置日志目录失败: %v", err)
+			g.Log().Fatalf(ctx, "设置日志目录失败 error=%s", safelog.DiagnosticError(err))
 		}
 	}
 	if err := cmd.Main.AddCommand(cmd.NewVersionCommand()); err != nil {
-		g.Log().Fatalf(ctx, "注册 version 命令失败: %v", err)
+		g.Log().Fatalf(ctx, "注册 version 命令失败 error=%s", safelog.DiagnosticError(err))
 	}
 	cmd.Main.Run(ctx)
 }

@@ -12,11 +12,12 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/envelope"
+	"vogo/internal/library/safelog"
 )
 
 const (
 	// nodesKey 是 Redis 里各节点持有的本地主密钥指纹（哈希：节点 → JSON）。
-	nodesKey = "encryption:nodes"
+	nodesKey = "vogo:encryption:nodes"
 	// heartbeatInterval、nodeStale：每 30 秒上报一次，90 秒没上报的节点不显示。
 	heartbeatInterval = 30 * time.Second
 	nodeStale         = 90 * time.Second
@@ -61,7 +62,7 @@ func report(ctx context.Context) {
 	}
 	value, _ := json.Marshal(NodeKeys{Node: nodeName(), Fingerprints: fingerprints, SeenAt: time.Now().Unix()})
 	if _, err := g.Redis().Do(ctx, "HSET", nodesKey, nodeName(), string(value)); err != nil {
-		g.Log().Debugf(ctx, "上报本节点本地主密钥失败 error=%v", err)
+		g.Log().Debugf(ctx, "上报本节点本地主密钥失败 error=%s", safelog.DiagnosticError(err))
 	}
 }
 

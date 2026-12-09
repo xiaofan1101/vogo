@@ -17,7 +17,7 @@ import { labelValue } from '#/utils/list-text';
 
 import { queueItemActions, queueStatusOptions } from '../operation-actions';
 
-defineOptions({ name: 'SystemQueueOperations' });
+defineOptions({ name: 'QueueManagement' });
 
 const loading = ref(false);
 const overview = ref<SystemOperationsApi.QueueOverviewItem[]>([]);

@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/memberoauth"
+	"vogo/internal/library/safelog"
 )
 
 // 验证码规则：后台用户和会员一致。
@@ -114,7 +115,7 @@ func evalInt(ctx context.Context, script string, keys []string, args ...any) (in
 	params = append(params, args...)
 	value, err := g.Redis().Do(ctx, "EVAL", params...)
 	if err != nil {
-		g.Log().Errorf(ctx, "password reset redis script failed: %v", err)
+		g.Log().Errorf(ctx, "执行密码重置验证码 Redis 脚本失败 error=%s", safelog.DiagnosticError(err))
 		return 0, ErrUnavailable
 	}
 	return value.Int(), nil
@@ -126,7 +127,7 @@ func mac(ctx context.Context, purpose string, fields ...string) (string, error) 
 	if err == nil || errors.Is(err, envelope.ErrMasterKeyMissing) {
 		return value, err
 	}
-	g.Log().Errorf(ctx, "password reset signing key unavailable purpose=%s: %v", purpose, err)
+	g.Log().Errorf(ctx, "密码重置签名密钥不可用 purpose=%s error=%s", purpose, safelog.DiagnosticError(err))
 	return "", ErrUnavailable
 }
 

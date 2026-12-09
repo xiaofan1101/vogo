@@ -6,6 +6,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/{{.ModulePath}}"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/middleware"
 	"vogo/internal/model"
 	service "vogo/internal/service/{{.ModulePath}}"
@@ -29,7 +30,8 @@ func init() {
 	middleware.RegisterPermissionRule("GET", basePath+"/detail", []string{"{{.ModulePath}}:{{.ShortTable}}:edit"}, "", "")
 	middleware.RegisterPermissionRule("POST", basePath+"/edit", nil, "{{.ModulePath}}:{{.ShortTable}}:add", "{{.ModulePath}}:{{.ShortTable}}:edit")
 	middleware.RegisterPermissionRule("POST", basePath+"/delete", []string{"{{.ModulePath}}:{{.ShortTable}}:delete"}, "", ""){{if .HasStatus}}
-	middleware.RegisterPermissionRule("POST", basePath+"/status", []string{"{{.ModulePath}}:{{.ShortTable}}:status"}, "", ""){{end}}
+	// 改状态是编辑的一种，按编辑权限码放行。
+	middleware.RegisterPermissionRule("POST", basePath+"/status", []string{"{{.ModulePath}}:{{.ShortTable}}:edit"}, "", ""){{end}}
 }
 
 func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityName}}ListReq) (*v1.{{.EntityName}}ListRes, error) {
@@ -44,6 +46,7 @@ func (c *cGenerated{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityN
 	items := make([]v1.{{.EntityName}}Item, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.{{.EntityName}}Item{
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id: item.Id,{{range .ItemColumns}}
 			{{.GoName}}: item.{{.GoName}},{{end}}
 		})
@@ -75,6 +78,6 @@ func (c *cGenerated{{.EntityName}}) Delete(ctx context.Context, req *v1.{{.Entit
 }
 {{if .HasStatus}}
 func (c *cGenerated{{.EntityName}}) SetStatus(ctx context.Context, req *v1.{{.EntityName}}StatusReq) (*v1.{{.EntityName}}StatusRes, error) {
-	return &v1.{{.EntityName}}StatusRes{}, service.{{.EntityName}}().SetStatus(ctx, req.Id, req.Status)
+	return &v1.{{.EntityName}}StatusRes{}, service.{{.EntityName}}().SetStatus(ctx, req.Ids, req.Status)
 }
 {{end}}

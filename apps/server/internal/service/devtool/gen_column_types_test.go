@@ -65,7 +65,7 @@ func TestGeneratedCodeKeepsIntegerColumnsNumeric(t *testing.T) {
 		t.Errorf("bigint id must stay int64 and be written as a JSON string, got %s `%s`", goType, tag)
 	}
 	item := tsInterfaceBody(t, contents["api.ts"], "Item")
-	if !strings.Contains(item, "status?: number;") || !strings.Contains(item, "id?: string;") {
+	if !strings.Contains(item, "status?: number;") || !strings.Contains(item, "id: string;") {
 		t.Errorf("generated TS item must type integer status as number and bigint id as string:\n%s", item)
 	}
 	compared := regexp.MustCompile(`:checked="record\.status === ([^"]+)"`).FindStringSubmatch(contents["index.vue"])
@@ -158,11 +158,11 @@ func goStructField(t *testing.T, source, typeName, fieldName string) (string, st
 // tsInterfaceBody 返回生成的 TS 里某个 interface 的花括号内容。
 func tsInterfaceBody(t *testing.T, source, name string) string {
 	t.Helper()
-	start := strings.Index(source, "export interface "+name+" {")
-	if start < 0 {
+	location := regexp.MustCompile(`export interface ` + name + `\b[^{]*\{`).FindStringIndex(source)
+	if location == nil {
 		t.Fatalf("generated TS has no interface %s", name)
 	}
-	body := source[start:]
+	body := source[location[0]:]
 	return body[:strings.Index(body, "}")+1]
 }
 

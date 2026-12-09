@@ -33,19 +33,20 @@ func TestGeneratedStatusSwitchFollowsColumnType(t *testing.T) {
 		t.Run(tc.column[1].(string), func(t *testing.T) {
 			contents := renderStatusSample(t, tc.column)
 
-			wantSwitch := fmt.Sprintf(`:checked="record.status === %s" @change="handleStatusChange(record.id, record.status === %s ? %s : %s)"`,
-				tc.on, tc.on, tc.off, tc.on)
-			if !strings.Contains(contents["index.vue"], wantSwitch) {
-				t.Errorf("the list switch must compare and toggle the %s status with %s/%s, want %s in:\n%s",
-					tc.column[1], tc.on, tc.off, wantSwitch, contents["index.vue"])
-			}
-			if !strings.Contains(contents["index.vue"], "async function handleStatusChange(id: string, status: "+tc.tsType+")") {
-				t.Errorf("the page must pass the status as %s:\n%s", tc.tsType, contents["index.vue"])
+			for _, want := range []string{
+				fmt.Sprintf(`:checked="record.status === %s"`, tc.on),
+				fmt.Sprintf(`const status = checked ? %s : %s;`, tc.on, tc.off),
+				fmt.Sprintf(`statusRequest: (ids, enabled) => setAdminSampleStatusApi(ids, enabled ? %s : %s)`, tc.on, tc.off),
+			} {
+				if !strings.Contains(contents["index.vue"], want) {
+					t.Errorf("the list switch and batch status must compare and send the %s status with %s/%s, want %s in:\n%s",
+						tc.column[1], tc.on, tc.off, want, contents["index.vue"])
+				}
 			}
 			if !strings.Contains(tsInterfaceBody(t, contents["api.ts"], "Item"), "status?: "+tc.tsType+";") {
 				t.Errorf("the list item must type status as %s:\n%s", tc.tsType, contents["api.ts"])
 			}
-			if !strings.Contains(contents["api.ts"], "export async function setAdminSampleStatusApi(id: string, status: "+tc.tsType+")") {
+			if !strings.Contains(contents["api.ts"], "export async function setAdminSampleStatusApi(ids: string[], status: "+tc.tsType+")") {
 				t.Errorf("the status API must send the status as %s:\n%s", tc.tsType, contents["api.ts"])
 			}
 			if goType, _ := goStructField(t, contents["api.go"], "AdminSampleStatusReq", "Status"); goType != tc.goType {

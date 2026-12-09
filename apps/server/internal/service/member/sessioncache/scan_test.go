@@ -26,20 +26,20 @@ func TestPortalMemberSessionRevocationReturnsTheOriginalRedisError(t *testing.T)
 	ctx := context.Background()
 	sentinel := errors.New("redis unavailable")
 
-	if err := deleteRedisKeysByPatternWithStore(ctx, &fakePatternSessionStore{doErr: sentinel}, "portal:member:session:tenant-a:1:*"); err != sentinel {
+	if err := deleteRedisKeysByPatternWithStore(ctx, &fakePatternSessionStore{doErr: sentinel}, "vogo:member:session:tenant-a:1:*"); err != sentinel {
 		t.Fatalf("expected original scan error, got %v", err)
 	}
 	if err := deleteRedisKeysByPatternWithStore(ctx, &fakePatternSessionStore{
-		result: gvar.New([]interface{}{"0", []string{"portal:member:session:tenant-a:1:s1"}}),
+		result: gvar.New([]interface{}{"0", []string{"vogo:member:session:tenant-a:1:s1"}}),
 		delErr: sentinel,
-	}, "portal:member:session:tenant-a:1:*"); err != sentinel {
+	}, "vogo:member:session:tenant-a:1:*"); err != sentinel {
 		t.Fatalf("expected original delete error, got %v", err)
 	}
 }
 
 func TestParseScanPageSupportsRedisStringSlices(t *testing.T) {
-	cursor, keys, ok := parseScanPage([]interface{}{"17", []string{"portal:member:session:tenant-a:1:s1", "portal:member:session:tenant-a:1:s2"}})
-	if !ok || cursor != 17 || len(keys) != 2 || keys[0] != "portal:member:session:tenant-a:1:s1" || keys[1] != "portal:member:session:tenant-a:1:s2" {
+	cursor, keys, ok := parseScanPage([]interface{}{"17", []string{"vogo:member:session:tenant-a:1:s1", "vogo:member:session:tenant-a:1:s2"}})
+	if !ok || cursor != 17 || len(keys) != 2 || keys[0] != "vogo:member:session:tenant-a:1:s1" || keys[1] != "vogo:member:session:tenant-a:1:s2" {
 		t.Fatalf("unexpected scan page: cursor=%d keys=%v ok=%v", cursor, keys, ok)
 	}
 }

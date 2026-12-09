@@ -9,8 +9,11 @@ import (
 	"vogo/internal/library/safelog"
 )
 
+// keyPrefix 会员会话缓存键的前缀，完整的键为 vogo:member:session:{租户}:{会员}:{会话}。
+const keyPrefix = "vogo:member:session:"
+
 func Key(tenantId string, memberId int64, sessionId string) string {
-	return fmt.Sprintf("portal:member:session:%s:%d:%s", tenantId, memberId, sessionId)
+	return fmt.Sprintf("%s%s:%d:%s", keyPrefix, tenantId, memberId, sessionId)
 }
 
 func Cleanup(ctx context.Context, tenantId string, memberId int64) {

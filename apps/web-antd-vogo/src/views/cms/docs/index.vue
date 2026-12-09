@@ -27,7 +27,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
-defineOptions({ name: 'CmsDocumentCenter' });
+defineOptions({ name: 'CmsDocument' });
 
 const loading = ref(false);
 const saving = ref(false);

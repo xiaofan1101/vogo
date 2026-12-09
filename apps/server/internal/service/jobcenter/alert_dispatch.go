@@ -182,8 +182,11 @@ func (s *Service) dispatchAlertEvents(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	alertDispatcher.Start(ctx, tenantIDs, func(ctx context.Context, tenantID string) error {
-		return s.dispatchTenantAlertEvents(ctx, tenantID, config, time.Now().Add(alertTenantDispatchBudget), deliverAlertEvent)
+	alertDispatcher.Start(ctx, tenantIDs, func(ctx context.Context, tenantID string) {
+		err := s.dispatchTenantAlertEvents(ctx, tenantID, config, time.Now().Add(alertTenantDispatchBudget), deliverAlertEvent)
+		if err != nil && ctx.Err() == nil {
+			g.Log().Errorf(ctx, "投递任务中心告警失败 tenant=%s error=%s", tenantID, safelog.DiagnosticError(err))
+		}
 	})
 	return nil
 }

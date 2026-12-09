@@ -27,9 +27,9 @@ func New(name string, limit int) *Dispatcher {
 }
 
 // Start 依次为 tenantIDs 中当前没有投递在跑的租户启动 run，直到名额用完，返回本次启动的租户。
-// 每次从上次停下的位置开始轮转，名额长期占满时排在后面的租户也能轮到。run 的错误和 panic 记录日志后丢弃，
-// 不影响其他租户，也不会让这个租户的名额一直被占住。
-func (d *Dispatcher) Start(ctx context.Context, tenantIDs []string, run func(context.Context, string) error) []string {
+// 每次从上次停下的位置开始轮转，名额长期占满时排在后面的租户也能轮到。run 自己记录错误日志（报错要经
+// safelog 脱敏，工具包不能依赖它）；run 的 panic 记录日志后丢弃，不影响其他租户，也不会让这个租户的名额一直被占住。
+func (d *Dispatcher) Start(ctx context.Context, tenantIDs []string, run func(context.Context, string)) []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	started := make([]string, 0, min(len(tenantIDs), d.limit))
@@ -55,7 +55,7 @@ func (d *Dispatcher) Start(ctx context.Context, tenantIDs []string, run func(con
 	return started
 }
 
-func (d *Dispatcher) run(ctx context.Context, tenantID string, run func(context.Context, string) error) {
+func (d *Dispatcher) run(ctx context.Context, tenantID string, run func(context.Context, string)) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			g.Log().Errorf(ctx, "租户后台投递发生 panic dispatcher=%s tenant=%s panic=%s", d.name, tenantID, fmt.Sprint(recovered))
@@ -65,9 +65,7 @@ func (d *Dispatcher) run(ctx context.Context, tenantID string, run func(context.
 		d.mu.Unlock()
 		d.wg.Done()
 	}()
-	if err := run(ctx, tenantID); err != nil && ctx.Err() == nil {
-		g.Log().Errorf(ctx, "租户后台投递失败 dispatcher=%s tenant=%s error=%s", d.name, tenantID, err.Error())
-	}
+	run(ctx, tenantID)
 }
 
 // Wait 等待已启动的投递全部结束，供停机和测试使用。

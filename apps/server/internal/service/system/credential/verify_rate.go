@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/library/safelog"
 )
 
 // verifyAttempt 是已登录账号核验自己的密码或动态码时的一次计数（修改密码、锁屏解锁、开关两步验证、敏感操作前的再次核验）。
@@ -44,7 +46,7 @@ func (a *verifyAttempt) Settle() {
 	}
 	for _, entry := range a.entries {
 		if _, err := g.Redis().Do(a.ctx, "EVAL", `if redis.call('EXISTS',KEYS[1])==1 then return redis.call('DECR',KEYS[1]) end;return 0`, 1, entry.redisKey()); err != nil {
-			g.Log().Warningf(a.ctx, "退还核验计数失败 error=%v", err)
+			g.Log().Warningf(a.ctx, "退还核验计数失败 error=%s", safelog.DiagnosticError(err))
 		}
 	}
 }

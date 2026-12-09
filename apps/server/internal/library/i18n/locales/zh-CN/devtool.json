@@ -69,7 +69,6 @@
   "devtool.menu_button_delete": "删除{title}",
   "devtool.menu_button_edit": "编辑{title}",
   "devtool.menu_button_list": "查看{title}",
-  "devtool.menu_button_status": "修改{title}状态",
   "devtool.menu_conflict": "菜单名称 {name} 或路由 {path} 已被其他菜单使用",
   "devtool.menu_icon_invalid": "菜单图标只能使用字母、数字、冒号、下划线和短横线，最多 64 个字符",
   "devtool.menu_name_too_long": "表名太长：生成的菜单在菜单管理里的菜单名称是 {name}，不能超过 {limit} 个字符；表名去掉下划线后最多 {max} 个字符",

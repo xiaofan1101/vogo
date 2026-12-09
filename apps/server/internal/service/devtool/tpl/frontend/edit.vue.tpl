@@ -1,27 +1,34 @@
 <!-- vogo:generated -->
 <script lang="ts" setup>
-import { ref, watch, reactive } from 'vue';
+import { computed, ref, watch } from 'vue';
+
 import { message } from 'ant-design-vue';
-import { edit{{.EntityName}}Api, get{{.EntityName}}DetailApi } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
-import type { {{$.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
+
+import {
+  type {{.EntityName}}Api,
+  edit{{.EntityName}}Api,
+  get{{.EntityName}}DetailApi,
+} from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 import { $t } from '#/locales';
 
 defineOptions({ name: '{{.EntityName}}Edit' });
 
-const props = defineProps<{ visible: boolean; recordId: string | null }>();
-const emit = defineEmits<{ 'update:visible': [value: boolean]; success: [] }>();
+const props = defineProps<{ recordId: null | string }>();
+const emit = defineEmits<{ success: [] }>();
+const open = defineModel<boolean>('open', { default: false });
 
 const loading = ref(false);
-const formData = ref<{{$.EntityName}}Api.EditParams>({});
+const formData = ref<{{.EntityName}}Api.EditParams>({});
 const formRef = ref();
 // 每次打开弹窗加一：取数回来时弹窗已经换成别的记录，就丢弃这次结果，不能把上一条的数据和 id 填进来。
 let openCount = 0;
 
-const rules = reactive({ {{range .EditColumns}}{{if .Required}}
+// 写成 computed：切换语言后提示文字跟着更新。
+const rules = computed(() => ({ {{range .EditColumns}}{{if .Required}}
   {{.TsName}}: [{ required: true, message: $t('ui.formRules.required', [$t('{{webFieldKey $ .}}')]) }],{{end}}{{end}}
-});
+}));
 
-watch(() => props.visible, (val) => {
+watch(open, (val) => {
   if (!val) {
     return;
   }
@@ -46,7 +53,7 @@ async function loadRecord(id: string, opened: number) {
     }
   } catch {
     if (opened === openCount) {
-      emit('update:visible', false);
+      open.value = false;
     }
   } finally {
     if (opened === openCount) {
@@ -56,14 +63,17 @@ async function loadRecord(id: string, opened: number) {
 }
 
 async function handleSubmit() {
+  try {
+    await formRef.value?.validateFields();
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
+  }
   loading.value = true;
   try {
-    if (formRef.value) {
-      await formRef.value.validate();
-    }
     await edit{{.EntityName}}Api(formData.value);
     message.success($t('ui.actionMessage.operationSuccess'));
-    emit('update:visible', false);
+    open.value = false;
     emit('success');
   } finally {
     loading.value = false;
@@ -72,7 +82,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <a-modal :open="visible" :title="recordId ? $t('ui.actionTitle.edit', [$t('{{webTitleKey .}}')]) : $t('ui.actionTitle.create', [$t('{{webTitleKey .}}')])" :confirm-loading="loading" @ok="handleSubmit" @cancel="emit('update:visible', false)">
+  <a-modal v-model:open="open" :title="recordId ? $t('ui.actionTitle.edit', [$t('{{webTitleKey .}}')]) : $t('ui.actionTitle.create', [$t('{{webTitleKey .}}')])" :confirm-loading="loading" @ok="handleSubmit">
     <a-form ref="formRef" :model="formData" :rules="rules" layout="vertical">
       <a-row :gutter="16">{{range .EditColumns}}
         <a-col :span="{{if eq .FormGridSpan 2}}24{{else}}12{{end}}">

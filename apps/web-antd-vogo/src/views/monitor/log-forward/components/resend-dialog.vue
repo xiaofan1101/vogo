@@ -4,11 +4,11 @@ import type { Dayjs } from 'dayjs';
 import { computed, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import { type LogForwardApi, resendLogForwardApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import { interfaceNow } from '#/utils/interface-time';
 
 import { logTypeLabel } from '../options';
 
@@ -31,17 +31,17 @@ const logTypeOptions = computed(() =>
 
 // 开始时间不能晚于现在，预设也只保留不晚于现在的选项。
 const pastPresets = computed(() => {
-  const now = dayjs();
+  const now = interfaceNow();
   return createDatePickerPresets(now, $t).filter((preset) => !preset.value.isAfter(now));
 });
 
 function isFutureDay(current: Dayjs) {
-  return current.isAfter(dayjs(), 'day');
+  return current.isAfter(interfaceNow(), 'day');
 }
 
 function openDialog(record: LogForwardApi.Target) {
   target.value = record;
-  from.value = dayjs().subtract(DEFAULT_LOOKBACK_HOURS, 'hour').startOf('minute');
+  from.value = interfaceNow().subtract(DEFAULT_LOOKBACK_HOURS, 'hour').startOf('minute');
   logTypes.value = [];
   visible.value = true;
 }
@@ -52,7 +52,7 @@ async function submit() {
     message.warning(t('resendFromRequired'));
     return;
   }
-  if (from.value.isAfter(dayjs())) {
+  if (from.value.isAfter(interfaceNow())) {
     message.warning(t('resendFromFuture'));
     return;
   }

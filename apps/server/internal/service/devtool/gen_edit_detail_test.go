@@ -43,7 +43,7 @@ func TestGeneratedEditModalLoadsTheFullRecord(t *testing.T) {
 		!regexp.MustCompile(`const record = await getAdminSampleDetailApi\(id\);\s*if \(opened === openCount\) \{\s*formData\.value = record;`).MatchString(edit) {
 		t.Errorf("the edit modal must fill the form with the record loaded by id:\n%s", edit)
 	}
-	if !strings.Contains(page, `@click="handleEdit(record.id)"`) || !strings.Contains(page, `:record-id="editRecordId"`) {
+	if !strings.Contains(page, `editRecordId.value = record.id;`) || !strings.Contains(page, `:record-id="editRecordId"`) {
 		t.Errorf("the list page must hand the edit modal only the record id:\n%s", page)
 	}
 	if !regexp.MustCompile(`export async function getAdminSampleDetailApi\(id: string\) \{\s*` +

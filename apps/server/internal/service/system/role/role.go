@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
@@ -392,7 +391,7 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.New("角色已被删除或修改")
+				return inputerror.Invalid("role.changed")
 			}
 			if _, err = dao.AdminRole.Ctx(ctx).TX(tx).
 				Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
@@ -522,7 +521,7 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.New("角色已被删除")
+				return inputerror.Invalid("role.changed")
 			}
 		}
 		return nil
@@ -607,7 +606,7 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.New("角色已被删除")
+				return inputerror.Invalid("role.changed")
 			}
 		}
 		return nil

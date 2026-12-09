@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Dayjs } from 'dayjs';
+
 import type { APIOption, APIRegistration, APIScope, APIToken } from '#/api/open-api';
 
 import { computed, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
@@ -8,7 +10,6 @@ import { useAccess } from '@vben/access';
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import {
   deleteAPITokenApi,
@@ -23,6 +24,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import ScopeFields from './scope-fields.vue';
 defineOptions({ name: 'OpenAPIManagement' });
@@ -54,7 +56,7 @@ const scopeDefaults = (): APIScope => ({
 });
 const apiForm = reactive<APIScope & Partial<APIRegistration>>({ ...scopeDefaults() });
 const tokenForm = reactive<APIScope & Partial<APIToken>>({ ...scopeDefaults() });
-const expiry = ref<ReturnType<typeof dayjs>>();
+const expiry = ref<Dayjs>();
 // 过期时间要明确选择：永不过期，或用时间选择器指定一个晚于现在的时间。
 const expiryMode = ref<'at' | 'never'>('never');
 const formRef = ref<{ validate: () => Promise<unknown> }>();
@@ -113,18 +115,19 @@ const tokenColumns = computed(() => [
 ]);
 const columns = computed(() => (mode.value === 'apis' ? apiColumns.value : tokenColumns.value));
 // 过期时间只能选将来的时间，预设也只保留将来的选项。
-const expiryPresets = computed(() =>
-  createDatePickerPresets(dayjs(), $t).filter((preset) => preset.value.isAfter(dayjs())),
-);
-function isPastDay(current: ReturnType<typeof dayjs>) {
-  return current.isBefore(dayjs(), 'day');
+const expiryPresets = computed(() => {
+  const now = interfaceNow();
+  return createDatePickerPresets(now, $t).filter((preset) => preset.value.isAfter(now));
+});
+function isPastDay(current: Dayjs) {
+  return current.isBefore(interfaceNow(), 'day');
 }
 const expiryRules = [
   {
     validator: () => {
       if (expiryMode.value === 'never') return Promise.resolve();
       if (!expiry.value) return Promise.reject(new Error(t('expiryRequired')));
-      return expiry.value.isAfter(dayjs())
+      return expiry.value.isAfter(interfaceNow())
         ? Promise.resolve()
         : Promise.reject(new Error(t('expiryInPast')));
     },
@@ -180,7 +183,7 @@ async function edit(record?: APIRegistration | APIToken) {
       },
       record ?? {},
     );
-    expiry.value = tokenForm.expiresAt ? dayjs(tokenForm.expiresAt) : undefined;
+    expiry.value = tokenForm.expiresAt ? parseInterfaceTime(tokenForm.expiresAt) : undefined;
     expiryMode.value = expiry.value ? 'at' : 'never';
     roles.value = (await getAPIBindingOptionsApi('role')).items;
   }

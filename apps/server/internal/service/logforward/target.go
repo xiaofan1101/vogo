@@ -25,6 +25,7 @@ import (
 	forward "vogo/internal/library/logforward"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -602,6 +603,6 @@ func withTenantScopeTx(ctx context.Context, tx gdb.TX, tenant string, fn func() 
 // targetsChanged 通知推送程序重新读取外发目标。
 func targetsChanged(ctx context.Context) {
 	if _, err := g.Redis().Do(ctx, "INCR", targetsVersionKey); err != nil {
-		g.Log().Warningf(ctx, "通知日志外发目标变化失败 error=%v", err)
+		g.Log().Warningf(ctx, "通知日志外发目标变化失败 error=%s", safelog.DiagnosticError(err))
 	}
 }

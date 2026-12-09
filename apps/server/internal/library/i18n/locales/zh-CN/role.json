@@ -6,6 +6,7 @@
   "role.builtin_delete_denied": "系统内置角色不能删除",
   "role.builtin_must_stay_enabled": "系统内置角色必须永久启用",
   "role.catalog_version_invalid": "目录版本号无效",
+  "role.changed": "角色已被删除或修改，请刷新后重试",
   "role.code_exists": "角色编码已存在",
   "role.code_filter_too_long": "角色编码筛选条件不能超过200个字符",
   "role.code_required": "角色编码不能为空",

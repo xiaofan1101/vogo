@@ -26,6 +26,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/datadir"
 	forward "vogo/internal/library/logforward"
+	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -43,9 +44,9 @@ const (
 	// runtimeStateFile 是「已发到的时间点」，放在数据目录的 log-forward/ 下。
 	runtimeStateFile = "runtime-state.json"
 	// runtimeResendKey 是 Redis 里各目标「从某时间重新发送运行日志」的请求（哈希：目标编号 → 「请求编号:起始 Unix 毫秒」）。
-	runtimeResendKey = "log-forward:runtime-resend"
+	runtimeResendKey = "vogo:log-forward:runtime-resend"
 	// runtimeDroppedKey 是各节点各目标丢弃的运行日志行数（哈希：目标编号|节点 → 行数），页面显示合计。
-	runtimeDroppedKey = "log-forward:runtime-dropped"
+	runtimeDroppedKey = "vogo:log-forward:runtime-dropped"
 )
 
 type runtimeLine struct {
@@ -576,7 +577,7 @@ func addDropped(ctx context.Context, id int64, node string, count int) {
 func requestRuntimeResend(ctx context.Context, id int64, from time.Time) {
 	request := runtimeResend{id: time.Now().UnixNano(), from: from}
 	if _, err := g.Redis().Do(ctx, "HSET", runtimeResendKey, strconv.FormatInt(id, 10), formatRuntimeResend(request)); err != nil {
-		g.Log().Warningf(withoutForward(ctx), "登记运行日志重新发送失败 target=%d error=%v", id, err)
+		g.Log().Warningf(withoutForward(ctx), "登记运行日志重新发送失败 target=%d error=%s", id, safelog.DiagnosticError(err))
 	}
 }
 

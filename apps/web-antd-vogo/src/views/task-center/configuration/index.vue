@@ -28,7 +28,7 @@ import {
   resetListFilters,
 } from '#/utils/list-filters';
 
-defineOptions({ name: 'TaskCenterConfiguration' });
+defineOptions({ name: 'JobCenterConfiguration' });
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('taskConfiguration', extraFilterFields.value),

@@ -115,7 +115,8 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		if col.IsEdit && col.Name != PrimaryKeyName {
 			editColumns = append(editColumns, col)
 		}
-		if col.IsList {
+		// 创建人、修改人和时间由列表项的审计信息统一返回、显示在列表末尾，不再作为普通列。
+		if col.IsList && !auditColumns[col.Name] {
 			listColumns = append(listColumns, col)
 			if col.Name != PrimaryKeyName {
 				itemColumns = append(itemColumns, col)
@@ -142,7 +143,7 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		Options:      options,
 		AllColumns:   allColumns,
 		EditColumns:  editColumns,
-		ListColumns:  listColumns,
+		ListColumns:  statusAndSortLast(listColumns),
 		ItemColumns:  itemColumns,
 		QueryColumns: queryColumns,
 		SortColumns:  sortColumns,
@@ -153,6 +154,43 @@ func BuildTplData(tableName, moduleName, comment, schemaName string, genType int
 		Keys:         commonKeys,
 	}, nil
 }
+
+// statusAndSortLast 把状态列、排序列依次挪到列表末尾（审计列之前），与其他管理列表的列顺序一致。
+func statusAndSortLast(columns []GenColumn) []GenColumn {
+	ordered := make([]GenColumn, 0, len(columns))
+	var tail []GenColumn
+	for _, name := range []string{"status", "sort"} {
+		for _, col := range columns {
+			if col.Name == name {
+				tail = append(tail, col)
+			}
+		}
+	}
+	for _, col := range columns {
+		if col.Name != "status" && col.Name != "sort" {
+			ordered = append(ordered, col)
+		}
+	}
+	return append(ordered, tail...)
+}
+
+// 列表列宽的范围（像素），与前端列表约定一致；没有配置列宽时用默认值。
+const (
+	minListColumnWidth     = 50
+	maxListColumnWidth     = 360
+	defaultListColumnWidth = 150
+)
+
+// listColumnWidth 返回列表列的像素宽度：没有配置时用默认值，超出范围时取最近的边界。
+func listColumnWidth(width int64) int64 {
+	if width <= 0 {
+		return defaultListColumnWidth
+	}
+	return min(max(width, minListColumnWidth), maxListColumnWidth)
+}
+
+// auditColumns 是列表项审计信息（AuditInfo）里的列。
+var auditColumns = map[string]bool{"created_by": true, "created_at": true, "updated_by": true, "updated_at": true}
 
 // textFieldMaxLength 是不限长的文本列（text 等，列宽为 0）在生成的请求结构体里的长度上限。
 const textFieldMaxLength = 65535
@@ -254,7 +292,8 @@ func newFuncMap() template.FuncMap {
 		"lower":           strings.ToLower,
 		"upper":           strings.ToUpper,
 		// vueText 写出 Vue 模板里显示一条文字的插值 {{ $t('编码') }}：Go 模板的分隔符也是 {{ }}，不能直接写在模板里。
-		"vueText": func(key string) string { return "{{ $t('" + key + "') }}" },
+		"vueText":         func(key string) string { return "{{ $t('" + key + "') }}" },
+		"listColumnWidth": listColumnWidth,
 		"hasDictType": func(dt interface{}) bool {
 			if dt == nil {
 				return false

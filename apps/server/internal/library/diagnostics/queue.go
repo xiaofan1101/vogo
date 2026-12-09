@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/library/safelog"
 )
 
 const (
 	// requestsKey 是 Redis 里待领取的采集请求，字段是「对象类型|租户|对象编号|采集编号」，值是采集参数。
-	requestsKey = "diagnostics:requests"
+	requestsKey = "vogo:diagnostics:requests"
 	// pendingCacheTTL 是 Agent 网关缓存待领取请求的时间：网关每秒为每个连接的 Agent 查一次命令，
 	// 缓存后每个网关进程每 2 秒只读一次 Redis。
 	pendingCacheTTL = 2 * time.Second
@@ -108,7 +110,7 @@ func loadPending(ctx context.Context, now time.Time) ([]Request, error) {
 		request, ok := parseRequest(field, raw)
 		if !ok || now.After(request.Deadline) {
 			if _, delErr := g.Redis().Do(ctx, "HDEL", requestsKey, field); delErr != nil {
-				g.Log().Warningf(ctx, "删除过期诊断采集请求失败 field=%s error=%v", field, delErr)
+				g.Log().Warningf(ctx, "删除过期诊断采集请求失败 field=%s error=%s", field, safelog.DiagnosticError(delErr))
 			}
 			continue
 		}

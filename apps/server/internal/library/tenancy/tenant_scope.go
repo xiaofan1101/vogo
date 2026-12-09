@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 )
@@ -183,7 +184,7 @@ func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (Sco
 		return ScopeInfo{}, err
 	}
 	if scope.Id == "" {
-		return ScopeInfo{}, fmt.Errorf("租户不存在")
+		return ScopeInfo{}, inputerror.Invalid("tenant.not_found")
 	}
 	return scope, nil
 }

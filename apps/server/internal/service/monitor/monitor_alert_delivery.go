@@ -105,10 +105,12 @@ func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
 	for _, scope := range scopes {
 		tenantIds = append(tenantIds, scope.Id)
 	}
-	monitorAlertDispatcher.Start(context.WithoutCancel(ctx), tenantIds, func(ctx context.Context, tenantId string) error {
+	monitorAlertDispatcher.Start(context.WithoutCancel(ctx), tenantIds, func(ctx context.Context, tenantId string) {
 		runCtx, cancel := context.WithTimeout(ctx, monitorAlertSendingTimeout)
 		defer cancel()
-		return processTenantAlertDeliveries(runCtx, tenantId, time.Now().Add(monitorAlertTenantDispatchBudget), deliverMonitorAlert)
+		if err := processTenantAlertDeliveries(runCtx, tenantId, time.Now().Add(monitorAlertTenantDispatchBudget), deliverMonitorAlert); err != nil {
+			g.Log().Errorf(ctx, "投递监控告警失败 tenant=%s error=%s", tenantId, safelog.DiagnosticError(err))
+		}
 	})
 	return nil
 }

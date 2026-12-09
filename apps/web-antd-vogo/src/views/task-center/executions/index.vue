@@ -24,7 +24,7 @@ import { getInclusiveFilterRange } from '#/utils/list-filters';
 import { formatDuration, statusColor, statusText } from '../shared';
 import ExecutionDetailDrawer from './detail-drawer.vue';
 
-defineOptions({ name: 'TaskCenterExecutions' });
+defineOptions({ name: 'JobCenterExecutions' });
 
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));

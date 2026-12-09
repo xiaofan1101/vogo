@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/consts"
@@ -134,7 +133,7 @@ func updateMenuDescendantPathsTx(
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected != 1 {
-			return gerror.New("菜单层级已被并发修改")
+			return inputerror.Invalid("menu.changed")
 		}
 	}
 	return nil
@@ -489,7 +488,7 @@ func (s *sMenu) Edit(ctx context.Context, input *model.MenuEditInput) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.New("菜单已被删除或修改")
+				return inputerror.Invalid("menu.changed")
 			}
 			if err := effects.ensureChangesOwnedTx(ctx, tx); err != nil {
 				return err
@@ -603,7 +602,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return err
 		}
 		if affected, _ := result.RowsAffected(); affected != int64(len(menuIds)) {
-			return gerror.New("菜单已被并发删除")
+			return inputerror.Invalid("menu.changed")
 		}
 		return nil
 	})
@@ -647,7 +646,7 @@ func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
 				return err
 			}
 			if affected, _ := result.RowsAffected(); affected != 1 {
-				return gerror.New("菜单已被删除或修改")
+				return inputerror.Invalid("menu.changed")
 			}
 		}
 		for _, snapshot := range effects {

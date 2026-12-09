@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { message } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import { $t } from '#/locales';
+import { interfaceNow } from '#/utils/interface-time';
 
 import { buildRecoveryCodesText, downloadTextFile } from './mfa-recovery';
 
@@ -26,14 +26,14 @@ async function copyCodes() {
 }
 
 function downloadCodes() {
-  const createdAt = dayjs().format('YYYY-MM-DD HH:mm:ss');
+  const createdAt = interfaceNow().format('YYYY-MM-DD HH:mm:ss');
   const content = buildRecoveryCodesText(props.codes, {
     account: $t('core.mfa.recoveryFileAccount', { account: props.account }),
     createdAt: $t('core.mfa.recoveryFileCreatedAt', { time: createdAt }),
     note: $t('core.mfa.recoveryFileNote'),
     title: $t('core.mfa.recoveryFileTitle'),
   });
-  downloadTextFile(`recovery-codes-${dayjs().format('YYYYMMDDHHmmss')}.txt`, content);
+  downloadTextFile(`recovery-codes-${interfaceNow().format('YYYYMMDDHHmmss')}.txt`, content);
 }
 </script>
 

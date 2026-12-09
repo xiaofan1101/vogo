@@ -9,7 +9,7 @@ import { $t } from '#/locales';
 import AlertEventsPanel from './events-panel.vue';
 import AlertRulesPanel from './rules-panel.vue';
 
-defineOptions({ name: 'TaskCenterAlerts' });
+defineOptions({ name: 'JobCenterAlerts' });
 
 const errorMessage = ref('');
 const jobs = ref<JobCenterApi.JobOption[]>([]);

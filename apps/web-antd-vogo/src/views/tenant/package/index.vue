@@ -21,7 +21,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 
 import PackageEdit from './edit.vue';
 
-defineOptions({ name: 'TenantPackageManagement' });
+defineOptions({ name: 'TenantPackage' });
 
 const loading = ref(false);
 const dataSource = ref<TenantPackageApi.Item[]>([]);

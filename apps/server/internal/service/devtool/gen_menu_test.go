@@ -15,42 +15,37 @@ func genMenuTitleContext(lang i18n.Lang) context.Context {
 	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)})
 }
 
-func genMenuTitleData(menuName, comment string, hasStatus bool) generator.TplData {
+func genMenuTitleData(menuName, comment string) generator.TplData {
 	return generator.TplData{
 		Comment:    comment,
 		EntityName: "DemoItem",
 		ModulePath: "demo",
 		ShortTable: "item",
-		HasStatus:  hasStatus,
 		Options:    map[string]interface{}{"menu": map[string]interface{}{"name": menuName}},
 	}
 }
 
 // 按钮名按生成人的请求语言写进 admin_menu.title（varchar(64)，按字符计）：菜单名称加上最长的按钮文字不能超过 64 个字符。
-// 中文最长是「修改{title}状态」（多 4 个字），没有状态字段时是「新增{title}」等（多 2 个字）；
-// 英文最长是「Change {title} status」（多 14 个字符），没有状态字段时是「Delete {title}」（多 7 个字符）。
+// 中文最长是「新增{title}」等（多 2 个字），英文最长是「Delete {title}」（多 7 个字符）。改状态用编辑按钮的权限码，没有单独的按钮。
 func TestValidateGeneratedMenuTitlesBoundaryByLanguage(t *testing.T) {
 	cases := []struct {
-		name      string
-		lang      i18n.Lang
-		char      string
-		hasStatus bool
-		maxTitle  int
+		name     string
+		lang     i18n.Lang
+		char     string
+		maxTitle int
 	}{
-		{name: "zh with status", lang: i18n.ZhCN, char: "字", hasStatus: true, maxTitle: 60},
-		{name: "zh without status", lang: i18n.ZhCN, char: "字", hasStatus: false, maxTitle: 62},
-		{name: "en with status", lang: i18n.EnUS, char: "a", hasStatus: true, maxTitle: 50},
-		{name: "en without status", lang: i18n.EnUS, char: "a", hasStatus: false, maxTitle: 57},
+		{name: "zh", lang: i18n.ZhCN, char: "字", maxTitle: 62},
+		{name: "en", lang: i18n.EnUS, char: "a", maxTitle: 57},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := genMenuTitleContext(tc.lang)
-			fits := genMenuTitleData(strings.Repeat(tc.char, tc.maxTitle), "", tc.hasStatus)
+			fits := genMenuTitleData(strings.Repeat(tc.char, tc.maxTitle), "")
 			if err := validateGeneratedMenuTitles(ctx, fits); err != nil {
 				t.Fatalf("a %d-character menu name was rejected: %v", tc.maxTitle, err)
 			}
 
-			tooLong := genMenuTitleData(strings.Repeat(tc.char, tc.maxTitle+1), "", tc.hasStatus)
+			tooLong := genMenuTitleData(strings.Repeat(tc.char, tc.maxTitle+1), "")
 			err := validateGeneratedMenuTitles(ctx, tooLong)
 			if err == nil {
 				t.Fatalf("a %d-character menu name was accepted", tc.maxTitle+1)
@@ -72,11 +67,11 @@ func TestValidateGeneratedMenuTitlesBoundaryByLanguage(t *testing.T) {
 // 没填菜单名称时用表注释当菜单名称，表注释同样要放得下按钮文字；填了菜单名称就不看表注释。
 func TestValidateGeneratedMenuTitlesUsesTableCommentWhenMenuNameEmpty(t *testing.T) {
 	ctx := genMenuTitleContext(i18n.ZhCN)
-	longComment := strings.Repeat("注", 61)
-	if err := validateGeneratedMenuTitles(ctx, genMenuTitleData("", longComment, true)); err == nil {
-		t.Fatal("a 61-character table comment used as the menu name was accepted")
+	longComment := strings.Repeat("注", 63)
+	if err := validateGeneratedMenuTitles(ctx, genMenuTitleData("", longComment)); err == nil {
+		t.Fatal("a 63-character table comment used as the menu name was accepted")
 	}
-	if err := validateGeneratedMenuTitles(ctx, genMenuTitleData("  演示  ", longComment, true)); err != nil {
+	if err := validateGeneratedMenuTitles(ctx, genMenuTitleData("  演示  ", longComment)); err != nil {
 		t.Fatalf("a short menu name was rejected because of the table comment: %v", err)
 	}
 }
@@ -84,13 +79,13 @@ func TestValidateGeneratedMenuTitlesUsesTableCommentWhenMenuNameEmpty(t *testing
 // 报错按请求语言渲染，告诉生成人菜单名称最多能写几个字符。
 func TestValidateGeneratedMenuTitlesMessageNamesTheLimit(t *testing.T) {
 	ctx := genMenuTitleContext(i18n.EnUS)
-	err := validateGeneratedMenuTitles(ctx, genMenuTitleData(strings.Repeat("a", 51), "", true))
+	err := validateGeneratedMenuTitles(ctx, genMenuTitleData(strings.Repeat("a", 58), ""))
 	message, ok := inputerror.Message(err)
 	if !ok {
 		t.Fatalf("error = %v, want keyed error", err)
 	}
 	rendered := i18n.Render(ctx, message)
-	if !strings.Contains(rendered, "50") || !strings.Contains(rendered, "64") {
+	if !strings.Contains(rendered, "57") || !strings.Contains(rendered, "64") {
 		t.Fatalf("rendered message %q does not name the limits", rendered)
 	}
 }
@@ -101,7 +96,7 @@ func TestValidateGeneratedMenuNamesBoundary(t *testing.T) {
 	const maxEntityName = 54
 	for _, lang := range i18n.Languages {
 		ctx := genMenuTitleContext(lang)
-		fits := genMenuTitleData("演示", "", true)
+		fits := genMenuTitleData("演示", "")
 		fits.EntityName = "A" + strings.Repeat("b", maxEntityName-1)
 		if err := validateGeneratedMenuNames(ctx, fits); err != nil {
 			t.Fatalf("%s: a %d-character entity name was rejected: %v", lang, maxEntityName, err)
@@ -126,15 +121,15 @@ func TestValidateGeneratedMenuNamesBoundary(t *testing.T) {
 // 保存和生成用同一个入口检查菜单：名称和标题任何一个超长都拒绝。
 func TestValidateGeneratedMenuChecksNamesAndTitles(t *testing.T) {
 	ctx := genMenuTitleContext(i18n.EnUS)
-	if err := validateGeneratedMenu(ctx, genMenuTitleData("Demo", "", true)); err != nil {
+	if err := validateGeneratedMenu(ctx, genMenuTitleData("Demo", "")); err != nil {
 		t.Fatalf("a plain menu was rejected: %v", err)
 	}
-	longName := genMenuTitleData("Demo", "", true)
+	longName := genMenuTitleData("Demo", "")
 	longName.EntityName = strings.Repeat("A", 55)
 	if err := validateGeneratedMenu(ctx, longName); err == nil {
 		t.Fatal("a 65-character menu name was accepted")
 	}
-	if err := validateGeneratedMenu(ctx, genMenuTitleData(strings.Repeat("a", 51), "", true)); err == nil {
+	if err := validateGeneratedMenu(ctx, genMenuTitleData(strings.Repeat("a", 58), "")); err == nil {
 		t.Fatal("a 65-character button title was accepted")
 	}
 }

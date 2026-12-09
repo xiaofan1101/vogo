@@ -17,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
@@ -167,7 +168,7 @@ func (s *Service) withTenantRoute(ctx context.Context, tenantId string, includeD
 		return err
 	}
 	if route.Id == "" {
-		return gerror.New("租户不存在")
+		return inputerror.Invalid("tenant.not_found")
 	}
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		// HTTP 请求里开启的租户事务与请求事务一样设置语句超时；调度、告警投递等后台上下文没有标记，不受影响。

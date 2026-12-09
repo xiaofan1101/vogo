@@ -11,6 +11,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
@@ -86,10 +87,52 @@ func TestDictionariesExportAndImportPostgres(t *testing.T) {
 
 // 导入在一个事务里保存整个文件，提交后只清一次字典缓存（租户的字典版本号加一）；事务里任一条失败、整个文件回滚时不清缓存。
 // 防的情形：逐条调用会清缓存的编辑方法，一个文件清很多次缓存；在事务里提前清缓存，导入失败回滚了缓存也白白失效。
-// 用已提交的新租户：字典版本号按租户存在共用的 Redis 里，默认租户的版本号会被同时跑的其他测试改动。
 func TestDictionaryImportInvalidatesTheCacheOnceAfterCommitPostgres(t *testing.T) {
-	ct := bizfixture.NewCommittedTenant(t)
+	ct, version := committedDictCacheTenant(t)
 	ctx := ct.ActorContext()
+
+	before := version()
+	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_once_a"), cacheTestDictionary("cache_once_b")}}); err != nil {
+		t.Fatal(err)
+	}
+	if changes := version() - before; changes != 1 {
+		t.Errorf("importing a file of two dictionaries must invalidate the cache exactly once, got %d invalidations", changes)
+	}
+
+	// 第二个字典用平台保留的前缀，在事务里写完第一个字典之后才被拒绝，整个文件回滚。
+	before = version()
+	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_rollback"), cacheTestDictionary("sys_reserved")}}); err == nil {
+		t.Fatal("a dictionary with the platform prefix must fail the whole import")
+	}
+	if changes := version() - before; changes != 0 {
+		t.Errorf("a rolled back import must not invalidate the cache, got %d invalidations", changes)
+	}
+}
+
+// 请求里字典的写入跟着请求事务提交，清缓存要等请求事务提交之后。
+// 防的情形：写完就清缓存而请求事务还没提交，这时并发的读取查到旧数据，按新版本号写回缓存，旧数据一直留到缓存过期。
+func TestDictionaryCacheIsInvalidatedOnlyAfterTheRequestCommitsPostgres(t *testing.T) {
+	ct, version := committedDictCacheTenant(t)
+	ctx, runAfterCommit := tenancy.WithAfterCommitHooks(ct.ActorContext())
+
+	before := version()
+	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{cacheTestDictionary("cache_after_commit")}}); err != nil {
+		t.Fatal(err)
+	}
+	if changes := version() - before; changes != 0 {
+		t.Errorf("the cache must stay until the request transaction commits, got %d invalidations", changes)
+	}
+	runAfterCommit(ctx)
+	if changes := version() - before; changes != 1 {
+		t.Errorf("committing the request transaction must invalidate the cache once, got %d invalidations", changes)
+	}
+}
+
+// committedDictCacheTenant 建一个已提交的新租户，返回读它字典缓存版本号的函数；测试结束删掉它的字典和版本号。
+// 字典版本号按租户存在共用的 Redis 里，默认租户的版本号会被同时跑的其他测试改动。
+func committedDictCacheTenant(t *testing.T) (bizfixture.CommittedTenant, func() int64) {
+	t.Helper()
+	ct := bizfixture.NewCommittedTenant(t)
 	versionKey := dictOptionsVersionPrefix + ct.ID
 	t.Cleanup(func() {
 		for _, table := range []string{"sys_dict_data", "sys_dict_type"} {
@@ -101,36 +144,20 @@ func TestDictionaryImportInvalidatesTheCacheOnceAfterCommitPostgres(t *testing.T
 			t.Errorf("cleanup dictionary cache version: %v", err)
 		}
 	})
-	version := func() int64 {
+	return ct, func() int64 {
 		t.Helper()
-		value, err := g.Redis().Get(ctx, versionKey)
+		value, err := g.Redis().Get(context.Background(), versionKey)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return value.Int64()
 	}
-	dictionary := func(code string) model.DictTransferType {
-		return model.DictTransferType{Type: code, Name: code, Status: consts.StatusEnabled, Items: []model.DictTransferItem{
-			{Label: "甲", Value: "a", Status: consts.StatusEnabled}, {Label: "乙", Value: "b", Status: consts.StatusEnabled},
-		}}
-	}
+}
 
-	before := version()
-	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{dictionary("cache_once_a"), dictionary("cache_once_b")}}); err != nil {
-		t.Fatal(err)
-	}
-	if changes := version() - before; changes != 1 {
-		t.Errorf("importing a file of two dictionaries must invalidate the cache exactly once, got %d invalidations", changes)
-	}
-
-	// 第二个字典用平台保留的前缀，在事务里写完第一个字典之后才被拒绝，整个文件回滚。
-	before = version()
-	if _, err := DictType().Import(ctx, &model.DictTransfer{Dictionaries: []model.DictTransferType{dictionary("cache_rollback"), dictionary("sys_reserved")}}); err == nil {
-		t.Fatal("a dictionary with the platform prefix must fail the whole import")
-	}
-	if changes := version() - before; changes != 0 {
-		t.Errorf("a rolled back import must not invalidate the cache, got %d invalidations", changes)
-	}
+func cacheTestDictionary(code string) model.DictTransferType {
+	return model.DictTransferType{Type: code, Name: code, Status: consts.StatusEnabled, Items: []model.DictTransferItem{
+		{Label: "甲", Value: "a", Status: consts.StatusEnabled}, {Label: "乙", Value: "b", Status: consts.StatusEnabled},
+	}}
 }
 
 // 导入会按编码更新已有字典、按值更新已有字典项（包括状态），只有导入权限时只能新建；

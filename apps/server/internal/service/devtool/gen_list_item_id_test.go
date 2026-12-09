@@ -30,10 +30,10 @@ func TestGeneratedListItemAlwaysCarriesId(t *testing.T) {
 	if goType, tag := goStructField(t, contents["model.go"], "AdminSampleItem", "Id"); goType != "int64" || tag != `json:"id"` {
 		t.Errorf("the service list item must scan the id column, got %s `%s`", goType, tag)
 	}
-	if !regexp.MustCompile(`v1\.AdminSampleItem\{\s*Id:\s+item\.Id,`).MatchString(contents["controller.go"]) {
+	if !regexp.MustCompile(`v1\.AdminSampleItem\{[^}]*\n\s*Id:\s+item\.Id,`).MatchString(contents["controller.go"]) {
 		t.Errorf("the controller must copy the id into the list item:\n%s", contents["controller.go"])
 	}
-	if item := tsInterfaceBody(t, contents["api.ts"], "Item"); !strings.Contains(item, "id?: string;") {
+	if item := tsInterfaceBody(t, contents["api.ts"], "Item"); !strings.Contains(item, "id: string;") {
 		t.Errorf("the frontend list item must carry the id as a string:\n%s", item)
 	}
 
@@ -41,7 +41,7 @@ func TestGeneratedListItemAlwaysCarriesId(t *testing.T) {
 	if strings.Contains(page, `data-index="id"`) {
 		t.Errorf("the id column is not configured to show, the table must not render it:\n%s", page)
 	}
-	for _, call := range []string{`handleEdit(record.id)`, `handleDelete([record.id])`, `handleStatusChange(record.id, `} {
+	for _, call := range []string{`editRecordId.value = record.id;`, `deleteAdminSampleApi([record.id])`, `setAdminSampleStatusApi([record.id], status)`} {
 		if !strings.Contains(page, call) {
 			t.Errorf("the list page must still call %s with the row id:\n%s", call, page)
 		}

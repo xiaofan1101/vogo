@@ -26,8 +26,8 @@ import (
 
 const (
 	// rewrapStatusKey、rewrapLockKey：重新加密任务的进度（JSON）和全平台只跑一个的锁。
-	rewrapStatusKey = "encryption:rewrap:status"
-	rewrapLockKey   = "encryption:rewrap:lock"
+	rewrapStatusKey = "vogo:encryption:rewrap:status"
+	rewrapLockKey   = "vogo:encryption:rewrap:lock"
 	rewrapLockTTL   = 120
 	// rewrapBatch 是每批读取的行数。
 	rewrapBatch = 500
@@ -99,7 +99,7 @@ func GetRewrapStatus(ctx context.Context) (*RewrapStatus, error) {
 func saveRewrapStatus(ctx context.Context, status *RewrapStatus) {
 	value, _ := json.Marshal(status)
 	if _, err := g.Redis().Do(ctx, "SET", rewrapStatusKey, string(value)); err != nil {
-		g.Log().Warningf(ctx, "保存重新加密进度失败 error=%v", err)
+		g.Log().Warningf(ctx, "保存重新加密进度失败 error=%s", safelog.DiagnosticError(err))
 	}
 }
 

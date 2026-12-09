@@ -20,7 +20,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 import { exportTaskActions } from '../operation-actions';
 
-defineOptions({ name: 'SystemExportTask' });
+defineOptions({ name: 'ExportTaskManagement' });
 
 const loading = ref(false);
 const detailOpen = ref(false);

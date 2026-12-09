@@ -37,7 +37,7 @@ import { statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
 import JobEditorDrawer from './editor-drawer.vue';
 
-defineOptions({ name: 'TaskCenterJobs' });
+defineOptions({ name: 'JobCenterJobs' });
 const extraFilters = reactive<ListFilterValues>({});
 const completeFilterFields = computed(() =>
   completeListFilterFields('job', extraFilterFields.value),

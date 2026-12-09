@@ -24,7 +24,7 @@ import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
 import TenantResetAdminPassword from './reset-admin-password.vue';
 
-defineOptions({ name: 'TenantManagement' });
+defineOptions({ name: 'TenantList' });
 
 const loading = ref(false);
 const dataSource = ref<TenantApi.Item[]>([]);

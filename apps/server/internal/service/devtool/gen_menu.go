@@ -53,16 +53,13 @@ func generatedMenuButtons(ctx context.Context, data generator.TplData, title str
 			Sort:  sort,
 		}
 	}
-	buttons := []generatedMenuButton{
+	// 改状态是编辑的一种，用编辑按钮的权限码，不单独登记按钮。
+	return []generatedMenuButton{
 		button("List", "devtool.menu_button_list", "list", 0),
 		button("Add", "devtool.menu_button_add", "add", 1),
 		button("Edit", "devtool.menu_button_edit", "edit", 2),
 		button("Delete", "devtool.menu_button_delete", "delete", 3),
 	}
-	if data.HasStatus {
-		buttons = append(buttons, button("Status", "devtool.menu_button_status", "status", 4))
-	}
-	return buttons
 }
 
 // validateGeneratedMenu 确认生成的页面菜单和按钮放得进 admin_menu；保存配置和生成代码（写文件、登记菜单之前）都要检查。

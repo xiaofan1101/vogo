@@ -12,7 +12,7 @@ import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
 import { type DashboardApi, getDashboardStatsApi } from '#/api/system/dashboard';
 import { $t } from '#/locales';
 
-defineOptions({ name: 'DashboardAnalytics' });
+defineOptions({ name: 'Analytics' });
 
 const stats = ref<DashboardApi.StatsResult>();
 const registerChartRef = ref<EchartsUIType>();

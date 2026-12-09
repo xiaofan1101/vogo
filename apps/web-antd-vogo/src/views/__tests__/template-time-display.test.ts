@@ -54,6 +54,33 @@ function localeTimeCalls(code: string) {
   return calls;
 }
 
+// dayjs() 取的是浏览器时区的现在：按天比较（isBefore(now, 'day')）、取当天零点、生成文件名时
+// 会和按界面时区显示的日期差一天。界面上的「现在」用 utils/interface-time.ts 的 interfaceNow。
+const BROWSER_NOW_ALLOWED = new Set([
+  // 选择器适配层把浏览器的现在换成界面时区的同一时刻。
+  'adapter/date-picker-timezone.ts',
+  // interfaceNow 自己从 dayjs() 换算到界面时区。
+  'utils/interface-time.ts',
+]);
+
+function browserNowCalls(code: string) {
+  const ast = ts.createSourceFile('code.ts', code, ts.ScriptTarget.Latest, true);
+  const calls: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'dayjs' &&
+      node.arguments.length === 0
+    ) {
+      calls.push(node.parent.getText(ast));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return calls;
+}
+
 // 单文件组件里的脚本、模板插值和绑定属性的表达式。
 function vueExpressions(source: string) {
   const scripts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(
@@ -173,5 +200,21 @@ describe('template time display', () => {
     }
 
     expect(localeCalls).toEqual([]);
+  });
+
+  it('takes now in the interface timezone instead of the browser timezone', () => {
+    const calls: string[] = [];
+
+    for (const absolutePath of listSourceFiles(appRoot, ['.ts', '.vue'])) {
+      const relativePath = absolutePath.slice(appRoot.length + 1);
+      if (BROWSER_NOW_ALLOWED.has(relativePath)) continue;
+      const source = readFileSync(absolutePath, 'utf8');
+      const codes = absolutePath.endsWith('.vue') ? vueExpressions(source) : [source];
+      for (const code of codes) {
+        for (const call of browserNowCalls(code)) calls.push(`${relativePath}: ${call}`);
+      }
+    }
+
+    expect(calls).toEqual([]);
   });
 });

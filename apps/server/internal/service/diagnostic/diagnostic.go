@@ -18,6 +18,7 @@ import (
 	"vogo/internal/library/diagnostics"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy/validation"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
@@ -235,7 +236,7 @@ func Analyze(ctx context.Context, targetType diagnostics.TargetType, id string, 
 	}
 	analysis, err := diagnostics.Analyze(bytes.NewReader(data), sampleIndex, profileType == diagnostics.ProfileGoroutine)
 	if err != nil {
-		g.Log().Warningf(ctx, "解析诊断文件失败 tenant=%s id=%s type=%s error=%v", record.TenantID, record.ID, profileType, err)
+		g.Log().Warningf(ctx, "解析诊断文件失败 tenant=%s id=%s type=%s error=%s", record.TenantID, record.ID, profileType, safelog.DiagnosticError(err))
 		return Item{}, nil, inputerror.Invalid("diagnostics.parse_failed")
 	}
 	return toItem(ctx, record, time.Now()), analysis, nil

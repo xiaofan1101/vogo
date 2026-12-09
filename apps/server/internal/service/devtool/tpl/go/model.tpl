@@ -18,8 +18,9 @@ type {{.EntityName}}ListOutput struct {
 	Total int
 }
 
-// {{.EntityName}}Item 是列表项：总带 id，其余字段按列表显示配置。
+// {{.EntityName}}Item 是列表项：总带 id 和审计信息，其余字段按列表显示配置。
 type {{.EntityName}}Item struct {
+	AuditInfo
 	Id int64 `json:"id"`{{range .ItemColumns}}
 	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`{{end}}
 }

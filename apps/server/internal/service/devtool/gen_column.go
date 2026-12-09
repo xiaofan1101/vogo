@@ -134,7 +134,7 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 	case name == "created_at":
 		m["formMode"] = consts.FormModeTimeRange
 		m["isEdit"] = false
-		m["isList"] = true
+		m["isList"] = false
 		m["isQuery"] = true
 		m["queryWhere"] = consts.WhereModeBetween
 		m["isExport"] = true

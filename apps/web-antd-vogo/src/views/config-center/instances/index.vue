@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
-import dayjs from 'dayjs';
-
 import {
   type ConfigCenterApi,
   getConfigAppsApi,
@@ -13,6 +11,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
+import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 defineOptions({ name: 'ConfigCenterInstances' });
 const loading = ref(false);
@@ -87,7 +86,7 @@ function instanceTableChange(pagination: { current: number; pageSize: number }) 
   loadInstances();
 }
 function isOnline(lastSeenAt: string) {
-  return lastSeenAt ? dayjs().diff(dayjs(lastSeenAt), 'minute') < 5 : false;
+  return lastSeenAt ? interfaceNow().diff(parseInterfaceTime(lastSeenAt), 'minute') < 5 : false;
 }
 onMounted(async () => {
   apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;

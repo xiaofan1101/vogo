@@ -68,8 +68,10 @@ func (s *sNotificationCenter) run(ctx context.Context) {
 				g.Log().Warningf(ctx, "通知队列租户读取失败 error=%s", safelog.DiagnosticError(err))
 				continue
 			}
-			notificationDispatcher.Start(ctx, tenants, func(ctx context.Context, tenant string) error {
-				return s.drainTenantDeliveries(ctx, tenant, sendNotificationDelivery)
+			notificationDispatcher.Start(ctx, tenants, func(ctx context.Context, tenant string) {
+				if err := s.drainTenantDeliveries(ctx, tenant, sendNotificationDelivery); err != nil && ctx.Err() == nil {
+					g.Log().Errorf(ctx, "投递通知失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(err))
+				}
 			})
 		}
 	}

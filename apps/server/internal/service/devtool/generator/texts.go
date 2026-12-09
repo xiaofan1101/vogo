@@ -19,6 +19,7 @@ type Keys struct {
 	PageSizeTooLarge  string
 	IdRequired        string
 	DeleteIdsRequired string
+	StatusIdsRequired string
 	BatchLimit        string
 	StatusRequired    string
 	StatusInvalid     string
@@ -30,6 +31,7 @@ var commonKeys = Keys{
 	PageSizeTooLarge:  "common.page_size_max_100",
 	IdRequired:        "common.id_required",
 	DeleteIdsRequired: "common.delete_ids_required",
+	StatusIdsRequired: "common.batch_ids_required",
 	BatchLimit:        "common.batch_limit",
 	StatusRequired:    "common.status_required",
 	StatusInvalid:     "common.status_invalid",

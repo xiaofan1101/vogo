@@ -4,7 +4,6 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { downloadFileFromBlob } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
-import dayjs from 'dayjs';
 
 import {
   type AttachmentApi,
@@ -30,6 +29,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
+import { interfaceNow } from '#/utils/interface-time';
 import { joinList, labelValue } from '#/utils/list-text';
 
 import { storageDriverLabel } from '../storage-config/storage-drivers';
@@ -136,7 +136,7 @@ async function handleBatchDownload() {
   try {
     const blob = await downloadAttachmentsApi(batchSelectedIds.value);
     downloadFileFromBlob({
-      fileName: `files-${dayjs().format('YYYYMMDD-HHmmss')}.zip`,
+      fileName: `files-${interfaceNow().format('YYYYMMDD-HHmmss')}.zip`,
       source: blob,
     });
   } finally {

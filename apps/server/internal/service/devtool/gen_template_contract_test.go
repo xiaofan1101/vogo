@@ -36,10 +36,14 @@ func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
 		t.Fatal("generated frontend API must preserve int64 identifiers as strings")
 	}
 	frontendPage := readGeneratorTemplate(t, "tpl/frontend/index.vue.tpl")
-	for _, permission := range []string{":add'", ":edit'", ":delete'", ":status'"} {
+	for _, permission := range []string{":add'", ":edit'", ":delete'"} {
 		if !strings.Contains(frontendPage, permission) {
 			t.Fatalf("generated page is missing button permission %s", permission)
 		}
+	}
+	// 改状态按编辑权限放行，没有单独的状态权限码。
+	if strings.Contains(frontendPage, ":status'") || strings.Contains(controllerTemplate, ":status\"") {
+		t.Fatal("generated status switch must use the edit permission")
 	}
 }
 

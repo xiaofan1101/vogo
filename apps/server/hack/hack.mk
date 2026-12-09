@@ -19,24 +19,3 @@ ctrl: cli.install
 .PHONY: dao
 dao: cli.install
 	@gf gen dao
-
-# Parse current project go files and generate enums go file.
-.PHONY: enums
-enums: cli.install
-	@gf gen enums
-
-# Generate Go files for Service.
-.PHONY: service
-service: cli.install
-	@gf gen service
-
-
-# Parsing protobuf files and generating go files.
-.PHONY: pb
-pb: cli.install
-	@gf gen pb
-
-# Generate protobuf files for database tables.
-.PHONY: pbentity
-pbentity: cli.install
-	@gf gen pbentity

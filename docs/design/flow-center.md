@@ -61,7 +61,7 @@
 ### 2026-09-08 验收记录
 
 - `go test ./...`：通过。
-- `go run ./hack/permission-regression test ./internal/service/flowcenter -count=1 -v`：8 项真实 PostgreSQL 场景及 4 项引擎单测通过；通知中心真实 PostgreSQL 回归同时通过。
+- `go run ./hack/permission-regression test ./internal/service/flowcenter -count=1 -v`：8 项真实 PostgreSQL 场景及 4 项引擎单测通过；通知中心真实 PostgreSQL 回归同时通过。（`hack/permission-regression` 会直接连配置里的开发库，已于 2026-12-09 删除；现在连库测试只用一次性库，按 `scripts/ci/test-postgres.sh` 的方式运行。）
 - `pnpm exec vitest run apps/web-antd-vogo/src/views/__tests__ apps/web-antd-vogo/src/components/__tests__`：49 个文件、181 项测试通过，包含前端请求与生成接口契约的逐项对照。
 - 主应用 `typecheck`、oxlint、eslint、stylelint、生产构建和嵌入静态资源检查通过；构建仍提示当前 Node 22.16.0 低于仓库建议版本，以及已有任务中心 BigInt / 大 chunk 警告，未修改无关依赖。
 - 独立 Chrome 测试使用完整前端构建和拦截的测试 API 响应，走通草稿保存、发布、发起、同意审批；六个页面、平板宽度和系统深色主题完成截图检查，无页面脚本错误。此项验证界面和调用行为，业务状态与权限由上述真实 PostgreSQL 测试验证。

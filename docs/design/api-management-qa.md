@@ -22,7 +22,9 @@ pnpm -F @vben/web-antd-vogo run build
 python3 apps/server/hack/tools/field-catalog/field_catalog.py --check
 cd apps/server
 go test ./...
-go run ./hack/permission-regression test ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v
+# 连库测试只用一次性库（库名 vogo_deleted_test_<名字>，先按 scripts/ci/test-postgres.sh 初始化），不连开发库
+VOGO_RUN_DB_TESTS=1 VOGO_PG_INTEGRATION_DSN='postgres://postgres:<密码>@127.0.0.1:5432/vogo_deleted_test_<名字>?sslmode=disable' VOGO_REDIS_INTEGRATION_ADDR=127.0.0.1:<临时 Redis 端口> \
+  go test -p=1 ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v
 ```
 
 ## 环境检查

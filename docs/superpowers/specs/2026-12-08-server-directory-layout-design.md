@@ -206,3 +206,9 @@ apps/server/
 子目录在 Go 里是独立的包；结构测试把 `router/api`、`router/admin` 加进启动链路，只能由 `router` 调用（`cmd → router → router/api、router/admin`）。只测后台路由的契约测试（后台中间件顺序、未登录路由的限流登记、退出登录的位置、平台专属路由）随代码挪进 `router/admin`。
 
 `hack/contract` 原来只读 `routes.go`、按行的嵌套层级推算前缀；现在读整个 `internal/router`（含子包），把单独一行的 `Xxx(group)` 或 `pkg.Xxx(group)` 调用按包原地展开后再推算，定义了却没调用的路由函数直接报错。拆分前后用 GoFrame 实际注册的路由表（535 条，含处理函数和中间件）逐行比对一致，接口契约、OpenAPI、权限矩阵三个生成文件不变。顺带删掉了一个空的 `/system` 分组。
+
+### 9.5 hack 清理（2026-12-09）
+
+- 删除 `hack/permission-regression`：它直接读 `manifest/config` 里的数据库配置（默认是开发库）并打开连库测试，会往开发库写夹具数据；连库测试现在只用一次性库，按 `scripts/ci/test-postgres.sh` 的方式运行。
+- `hack/hack.mk` 删除用不上的 `service`（项目不用 logic 层）、`enums`、`pb`、`pbentity`（项目没有 protobuf），只留 `up`、`build`、`ctrl`、`dao`。
+- 自研代码生成器已从 `hack/cli` 挪到 `internal/service/devtool`（见提交 c54246832、f60527141）。

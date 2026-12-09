@@ -16,7 +16,6 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/hack/cli/generator"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
@@ -26,6 +25,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/devtool/generator"
 	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
@@ -514,7 +514,7 @@ func validateGenerationType(genType int) error {
 
 func generationArtifacts(data generator.TplData) []generationArtifact {
 	serverRoot := generatorServerRoot()
-	tplBase := filepath.Join(serverRoot, "hack", "cli", "tpl")
+	tplBase := filepath.Join(serverRoot, "internal", "service", "devtool", "tpl")
 	frontendBase := filepath.Join(serverRoot, "..", "web-antd-vogo", "src")
 	frontendDisplay := filepath.Join("apps", "web-antd-vogo", "src")
 	return []generationArtifact{

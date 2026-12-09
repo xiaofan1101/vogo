@@ -3,9 +3,9 @@ package devtool
 import (
 	"strings"
 
-	"vogo/hack/cli/generator"
-	"vogo/hack/cli/parser"
 	"vogo/internal/consts"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
 )
 
 // InferColumns 根据数据库列信息智能推断字段配置

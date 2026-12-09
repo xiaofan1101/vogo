@@ -7,8 +7,8 @@ import (
 
 	"github.com/gogf/gf/v2/util/gconv"
 
-	"vogo/hack/cli/generator"
 	"vogo/internal/library/i18n"
+	"vogo/internal/service/devtool/generator"
 )
 
 // admin_menu.name 和 admin_menu.title 都是 varchar(64)，PostgreSQL 按字符计。

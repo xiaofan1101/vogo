@@ -7,10 +7,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/hack/cli/parser"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/service/devtool/parser"
 	"vogo/internal/test/bizfixture"
 )
 

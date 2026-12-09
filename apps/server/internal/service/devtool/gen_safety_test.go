@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/hack/cli/generator"
-	"vogo/hack/cli/parser"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
 )
 
 // 模块名和表名会拼进输出路径和生成的代码：只允许小写字母、数字（表名另允许下划线），借 // 注释和 .. 跳出生成目录的写法一律拒绝。

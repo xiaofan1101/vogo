@@ -7,12 +7,12 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	"vogo/hack/cli/generator"
 	"vogo/internal/consts"
+	"vogo/internal/service/devtool/generator"
 )
 
 func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
-	serviceTemplate := readGeneratorTemplate(t, "../../../hack/cli/tpl/go/service.tpl")
+	serviceTemplate := readGeneratorTemplate(t, "tpl/go/service.tpl")
 	if strings.Contains(serviceTemplate, "g.Map") || strings.Contains(serviceTemplate, "g.DB().Ctx(ctx).Model") {
 		t.Fatal("generated service must use generated DAO and DO instead of maps or generic table models")
 	}
@@ -22,20 +22,20 @@ func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
 		}
 	}
 
-	apiTemplate := readGeneratorTemplate(t, "../../../hack/cli/tpl/go/api.tpl")
+	apiTemplate := readGeneratorTemplate(t, "tpl/go/api.tpl")
 	if strings.Contains(apiTemplate, `path:"/admin/`) {
 		t.Fatal("generated API metadata paths must be relative to the registered controller group")
 	}
-	controllerTemplate := readGeneratorTemplate(t, "../../../hack/cli/tpl/go/controller.tpl")
+	controllerTemplate := readGeneratorTemplate(t, "tpl/go/controller.tpl")
 	if !strings.Contains(controllerTemplate, "RegisterGeneratedRoute") || !strings.Contains(controllerTemplate, "RegisterPermissionRule") {
 		t.Fatal("generated controller must register routes and permission rules")
 	}
 
-	frontendAPI := readGeneratorTemplate(t, "../../../hack/cli/tpl/frontend/api.ts.tpl")
+	frontendAPI := readGeneratorTemplate(t, "tpl/frontend/api.ts.tpl")
 	if strings.Contains(frontendAPI, "ids: number[]") {
 		t.Fatal("generated frontend API must preserve int64 identifiers as strings")
 	}
-	frontendPage := readGeneratorTemplate(t, "../../../hack/cli/tpl/frontend/index.vue.tpl")
+	frontendPage := readGeneratorTemplate(t, "tpl/frontend/index.vue.tpl")
 	for _, permission := range []string{":add'", ":edit'", ":delete'", ":status'"} {
 		if !strings.Contains(frontendPage, permission) {
 			t.Fatalf("generated page is missing button permission %s", permission)

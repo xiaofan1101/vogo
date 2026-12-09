@@ -14,9 +14,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/hack/cli/generator"
-	"vogo/hack/cli/parser"
 	"vogo/internal/library/i18n"
+	"vogo/internal/service/devtool/generator"
+	"vogo/internal/service/devtool/parser"
 )
 
 // 代码生成把模块名、表名拼进输出路径和源码，把字段说明、表注释、菜单名原样拼进 Go 与 Vue 源码（text/template 不转义），

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"vogo/hack/cli/generator"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/service/devtool/generator"
 )
 
 func genMenuTitleContext(lang i18n.Lang) context.Context {

@@ -30,7 +30,6 @@ var secretBindings = []SecretBinding{
 	{Key: "database.ddl.pass", Env: "VOGO_DB_DDL_PASSWORD"},
 	{Key: "redis.default.pass", Env: "VOGO_REDIS_PASSWORD"},
 	{Key: "jobCenter.alert.smtp.password", Env: "VOGO_SMTP_PASSWORD"},
-	{Key: "sms.http.token", Env: "VOGO_SMS_HTTP_TOKEN"},
 }
 
 // SecretBindings 返回可由环境变量覆盖的配置项，供部署文档和测试核对。

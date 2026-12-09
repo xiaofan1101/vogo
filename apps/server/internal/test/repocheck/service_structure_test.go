@@ -161,7 +161,7 @@ func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
 	}
 }
 
-// utility 只放通用工具（规则见 apps/server/AGENTS.md）：根目录不放代码；子包除标准库和第三方库外，
+// utility 只放通用工具（规则见 docs/backend-development.md）：根目录不放代码；子包除标准库和第三方库外，
 // 只能依赖 inputerror、consts 和其他工具包，不能依赖数据层、业务 Service 或其他 internal 包。
 func TestUtilityHoldsOnlyGeneralTools(t *testing.T) {
 	utilityDir := filepath.Join(filepath.Dir(filepath.Dir(currentTestDir(t))), "utility")

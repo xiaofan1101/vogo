@@ -1,0 +1,467 @@
+# 后端开发规范
+
+适用于 `apps/server/`（GoFrame v2，module 名 `vogo`）。修改后端代码、接口或配置前，读本页与任务相关的章节；下文目录均相对 `apps/server/`。
+
+新代码照第 3 节的参考实现写，不自创新的写法。现有代码里与本页不一致的写法不作为新代码的依据；代码生成器的模板（`internal/service/devtool/tpl`）也按本页，生成结果与本页不一致时改模板。
+
+相关规范：
+
+- 建表、事务、索引、Raw SQL、初始化 SQL：[数据库开发规范](database-development.md)
+- 字典：[字典约定](dictionaries.md)
+- `service` 子包清单与边界：[服务包边界](server-service-boundaries.md)
+- 后端文字翻译的设计与已知局限：[后端文字按编码翻译](superpowers/specs/2026-12-05-server-text-i18n-design.md)
+- 列表筛选：[业务列表筛选](list-page-search.md)
+- GoFrame 用法：[仓库 goframe-v2 技能](../.agents/skills/goframe-v2/SKILL.md)
+
+## 1. 目录结构
+
+```text
+apps/server/
+├── api/admin/<模块>/            后台接口的 Req/Res、g.Meta、校验标签，不分版本
+├── api/api/<模块>/v1/           开放接口（/api/v1），按版本分目录
+├── internal/
+│   ├── cmd/                    命令定义和启动编排（启动检查、节点号租约、按顺序启动后台任务）
+│   ├── router/                 routes.go 放全局中间件和入口；api/ 放开放接口路由；
+│   │                           admin/ 放后台路由：admin.go 是认证与中间件链，<模块>.go 是各模块路由
+│   ├── middleware/             trace、租户事务、认证、权限表 permission.go、字段权限、操作日志、统一响应
+│   ├── controller/admin/<模块>/ 后台控制器；controller/admin 根包只保留代码生成的路由登记
+│   ├── controller/api/<模块>/   开放接口控制器
+│   ├── service/<模块>/          业务逻辑；service/system 按子域分子包
+│   ├── model/                  service 的 Input/Output 和内部业务模型（大模块用子包，如 model/jobcenter）
+│   ├── dao/ model/do/ model/entity/   gf gen dao 生成，禁止手改
+│   ├── library/<名称>/          多个使用方共用的项目组件，平铺不分组（清单见第 12 节）
+│   ├── consts/                 只有常量的定义
+│   └── test/                   测试辅助（pgtest、bizfixture 等）和仓库规则检查 repocheck
+├── utility/<名称>/              通用工具：不含业务规则、不读配置、不连数据库和 Redis
+├── manifest/sql/               public.sql、shared.sql：当前初始化结构和种子
+├── manifest/config/            只放启动强依赖的配置
+└── hack/                       hack.mk、gf 的配置、tools/（gen-api-contract、gen-permission-matrix、field-catalog）
+```
+
+## 2. 分层与放置
+
+调用方向是 `router → controller → service → dao`，没有 `internal/logic`，也不新增或恢复它。
+
+| 层              | 做什么                                                                                              | 不做什么                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `api`           | 对外 `Req/Res`、`g.Meta`、参数校验和接口说明                                                        | 不放业务逻辑                                                 |
+| `controller`    | 接收 `Req`、入口校验、调用 `service`，把 Output 转成 `Res`；简单且不可复用的逻辑可直接用 `dao + do` | 不开事务，不包装 `service` 返回的报错，不手写响应            |
+| `service`       | 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用                                            | 不以 `api` 的 `Req/Res` 为入参或返回值，不引用 HTTP 请求对象 |
+| `dao/do/entity` | 数据访问与表结构                                                                                    | 只由 `gf gen dao` 生成                                       |
+
+- 后台接口放 `api/admin/<模块>`，不用 `v1/v2`；开放接口放 `api/api/<模块>/v1`、`v2` 等版本目录。`controller/admin/<模块>`、`service/<模块>` 与 `api/admin/<模块>` 一一对应；开放接口也按模块及版本对应拆分。
+- 路由：`routes.go` 只放全局中间件和入口；`/api/v1` 下的公开接口放 `internal/router/api`；后台接口放 `internal/router/admin`，各模块路由放与 `controller/admin/<模块>` 同名的文件，新模块新建文件并在 `Bind` 里调用。路由直接引用 `controller/<admin|api>/<模块>` 包里的控制器，不经过别名聚合。依赖方向只能是 `cmd → router → router/api、router/admin`，其他包不引用它们。
+- `service/system` 按子域分成子包（清单见[服务包边界](server-service-boundaries.md)），子包间只能按层单向依赖；根目录只放跨子包的契约测试和集成测试。新功能放进对应子包，找不到合适的子包时先提出新建子包，不放根目录。
+- `model` 只放内部公共 `Input/Output`、业务模型和复用结构。
+- 分层以外的代码按用途放，不在 `internal` 根目录新建目录：
+  - 只有一个使用方的代码放进使用方的包。
+  - 多个使用方共用的项目组件平铺放 `internal/library/<名称>`，不再分组。包括：对接外部系统、只管“怎么连、怎么发、怎么写”的包；进程启动时就确定的运行环境（版本、运行模式、数据目录、环境变量里的配置）；安全能力；middleware、controller 和多个 service 共用的项目约定（请求上下文、租户、报错编码与翻译、操作日志、字段权限、列表筛选、数据引用关系、PostgreSQL 查询辅助、回收站资源目录这类共用元数据）。
+  - 对接云厂商的按能力分包、包内一家一个文件（如 `kms`、`objectstore`、`sms`），不按厂商分包。
+  - 只有常量的（例如内容类型、Agent 敏感配置的保留键、实际生效角色的固定 SQL）放 `internal/consts`。
+  - 业务编排一律在 `service`；`library` 不依赖 `service`。
+- 通用工具放 `utility/<名称>`（与 `internal` 同级）：不含业务规则，不读配置，不连数据库和 Redis；除标准库和第三方库外只依赖 `internal/library/inputerror`、`internal/consts`。`utility` 根目录不放代码，只放子包。
+- 测试辅助（测试库入口、业务夹具等）和会重建数据库的集成测试放 `internal/test/<名称>`；不属于某一个包的仓库规则检查（初始化 SQL、配置文件、全仓源码约束、需要链接全部 service 的注册表核对）放 `internal/test/repocheck`，各包只测自己的代码。
+- `dao/do/entity` 的 Go 文件只能由 `gf gen dao` 生成，禁止用编辑器、补丁、脚本或复制粘贴手工新增、修改，即使顶层 DAO 文件头允许修改也不例外；扩展行为在 `service` 或独立非生成目录封装。生成目录可保留 `.gitkeep`，不放业务代码、手写 Go 文件或临时脚本。发现非 CLI 生成的 Go 文件时，先核对归属和本轮修改范围；在授权范围内删除手写文件后重新生成，不能直接修补生成文件或删除他人改动。
+
+上面的放置规则大多由 `internal/test/repocheck` 的结构测试检查（第 15 节）。
+
+## 3. 新增后台模块：参考实现
+
+新的后台 CRUD 模块照「岗位」（权限前缀 `system:post`）写；需要部门数据范围时，再参考「CMS 文档分类」（`internal/service/content/cms_document.go`、`internal/service/content/field_permission.go`）。
+
+| 层           | 参考文件                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| API          | `api/admin/system/post.go`                                                                             |
+| Controller   | `internal/controller/admin/system/post.go`，转换函数在同包 `mapping.go`                                |
+| Input/Output | `internal/model/admin_operations.go` 的 `PostListInput`、`PostItem`、`PostListOutput`、`PostEditInput` |
+| Service      | `internal/service/system/org/post.go`                                                                  |
+| 路由         | `internal/router/admin/system.go` 的 `/post` 分组                                                      |
+| 权限         | `internal/middleware/permission.go` 的 `permissionRules`                                               |
+| 前端         | 见[前端开发规范](frontend-development.md)第 4 节                                                       |
+
+### 3.1 标准接口
+
+| 接口             | 方法 | 请求                                                                                                  | 权限码                                                 |
+| ---------------- | ---- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `/<资源>/list`   | GET  | `page`（`d:"1"`）、`pageSize`（`d:"10"`，最大 100）、搜索栏字段、`filters`、`createdFrom`/`createdTo` | `<领域>:<资源>:list`                                   |
+| `/<资源>/detail` | GET  | `id`；只在列表项不含全部可编辑字段时提供，给编辑弹窗作初值                                            | `<领域>:<资源>:edit`                                   |
+| `/<资源>/edit`   | POST | `id` 为 0 新增，大于 0 编辑                                                                           | 新增 `:add`，编辑 `:edit`（`createCode`/`updateCode`） |
+| `/<资源>/delete` | POST | `ids []int64`，`required                                                                              | max-length:100`                                        | `:delete` |
+| `/<资源>/status` | POST | `ids []int64` + `status`（`in:1,2`）                                                                  | `:edit`                                                |
+
+- 权限码格式 `<领域>:<资源>:<动作>`，全小写，多词用连字符（`system:dict-type:list`）。
+- 按需求裁剪，不强制全部实现；不做后端未实现的假功能。
+- 改状态和删除一律按 `ids` 批量传，单条操作也传一个元素的数组（`api/admin/status_contract_test.go`）。
+
+### 3.2 API
+
+```go
+// PostEditReq 岗位编辑请求（创建/更新）
+type PostEditReq struct {
+	g.Meta `path:"/edit" method:"post" tags:"岗位管理" summary:"创建或更新岗位"`
+	Id     int64  `json:"id"`
+	Name   string `json:"name" v:"required|max-length:64#post.name_required|post.name_too_long"`
+	Code   string `json:"code" v:"required|max-length:64#post.code_required|post.code_too_long"`
+	Status int    `json:"status" d:"1" v:"in:1,2#common.status_invalid"`
+	Sort   int    `json:"sort" d:"0"`
+	Remark string `json:"remark" v:"max-length:500#common.remark_too_long"`
+}
+
+// PostStatusReq 岗位状态修改请求
+type PostStatusReq struct {
+	g.Meta `path:"/status" method:"post" tags:"岗位管理" summary:"修改岗位状态"`
+	Ids    []int64 `json:"ids" v:"required|max-length:100#post.ids_required|common.batch_limit"`
+	Status int     `json:"status" v:"required|in:1,2#common.status_required|common.status_invalid"`
+}
+```
+
+- 列表响应是 `Items` + `Total`（`json:"items"`、`json:"total"`），不用 `list`、`rows`。
+- 响应里的 `int64` ID 写 `json:"id,string"`，请求里的 ID 用普通 `json:"id"`（`api/admin/id_precision_test.go`）。
+- 响应里的时间是字符串，由 controller 用 `viewtime.Format` 转（第 7 节）；列表项内嵌 `AuditInfo`（创建人、修改人、时间）。
+- 请求里的字符串、切片、映射字段都要声明上限，且不超过数据库列宽；json 标签等于字段名的规范键名；每条校验规则都写编码（第 6 节）。这些由 `api/admin` 包的测试检查。
+- `g.Meta` 写分组内的短路径（`path:"/list"`），路由用 `group.Group("/post", ...)` 建分组。
+
+### 3.3 Controller
+
+```go
+var Post = cPost{}
+
+type cPost struct{}
+
+// List 获取岗位列表
+func (c *cPost) List(ctx context.Context, req *v1.PostListReq) (res *v1.PostListRes, err error) {
+	output, err := systemorg.Post().List(ctx, mapPostListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapPostListOutput(output), nil
+}
+
+// Edit 创建或更新岗位
+func (c *cPost) Edit(ctx context.Context, req *v1.PostEditReq) (res *v1.PostEditRes, err error) {
+	err = systemorg.Post().Edit(ctx, mapPostEditInput(req))
+	return &v1.PostEditRes{}, err
+}
+```
+
+`Req` 与 Input、Output 与 `Res` 的转换函数放同包 `mapping.go`，审计信息用 `commonController.MapAuditInfo` 转换。controller 一律返回 `(res, err)`，由统一响应中间件包装（第 10 节）。
+
+### 3.4 Service
+
+取实例写「未导出结构体 + 包级单例 + 导出的取实例函数」，不写接口加注册：
+
+```go
+type sPost struct{}
+
+var postService = &sPost{}
+
+func Post() *sPost {
+	return postService
+}
+```
+
+Input、Output 放 `internal/model`，按指针传入。
+
+列表（`List`）：
+
+- 用 `listfilter.ParseListCreatedRange` 解析创建时间范围，`listfilter.Prepare` 解析「更多筛选」。
+- 先 `Count()` 再 `Limit((Page-1)*PageSize, PageSize)` 取数。
+- 显式写 `Fields(...)`，排序稳定（如 `Order("sort ASC, id ASC")`）。
+- 空结果返回 `[]T{}` 而不是 `nil`。
+- 用 `audituser.Fill` 补创建人、修改人姓名；在租户事务里用 `audituser.FillTx`。
+- 关键字搜索写 `fieldpolicy.KeywordSQL`，存编码的列用 `fieldpolicy.TranslatedKeywordSQL`（第 5 节）。
+
+写入（`Edit`、`Delete`、`SetStatus`）：
+
+```go
+err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	if req.Id > 0 {
+		result, err := dao.AdminPost.Ctx(ctx).TX(tx).
+			Where(do.AdminPost{Id: req.Id, TenantId: tenantID}).
+			Data(do.AdminPost{Name: req.Name, Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark, UpdatedBy: userID}).
+			Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return inputerror.Invalid("post.not_found")
+		}
+		return nil
+	}
+	_, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{
+		Id: snowflake.GenID(), TenantId: tenantID, Name: req.Name, Code: req.Code,
+		Status: req.Status, Sort: req.Sort, Remark: req.Remark, CreatedBy: userID,
+	}).Insert()
+	return err
+})
+if isPostCodeConflict(err) {
+	return inputerror.Invalid("post.code_exists")
+}
+return err
+```
+
+- 写操作放进 `tenancy.Service().WithTenantContext`，事务里每个查询都 `.TX(tx)`，条件都带 `TenantId`。
+- 新记录的 ID 用 `snowflake.GenID()`；写入用 `do` 对象，填 `CreatedBy`/`UpdatedBy`，不填 `CreatedAt`/`UpdatedAt`/`DeletedAt`。
+- 唯一冲突由数据库唯一索引兜底，按 PostgreSQL 错误码 `23505` 加约束名识别，再转成业务报错（`isPostCodeConflict`）。
+- 编辑和改状态检查影响行数：单条看 `RowsAffected`，批量用 `pgmodel.RequireAffected(result, err, len(ids), "<编码>")`。
+- 批量 ID 先 `batchids.NormalizeInt64`（去重，上限 100）。
+- 删除：`LockUpdate` 锁住记录，`relations.ValidateDeletedDataReferences` 检查引用，先写 `DeletedBy` 再 `.Delete()`（软删除）。
+- 内置数据的名称存编码，编辑时用 `i18n.KeepSeedKey` 保留编码（第 6 节）。
+
+## 4. 新模块要同步登记的地方
+
+| 事项               | 位置                                                                                                                                                                                                                                      | 检查                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 建表、索引、RLS    | `manifest/sql/shared.sql`；新租户表加进 `internal/library/tenancy` 的 `tenantScopedTables`                                                                                                                                                | `repocheck/tenant_table_contract_test.go`              |
+| 生成 dao/do/entity | 按[数据库开发规范](database-development.md)运行 `gf gen dao`                                                                                                                                                                              | —                                                      |
+| 路由               | `internal/router/admin/<模块>.go`                                                                                                                                                                                                         | —                                                      |
+| 权限规则           | `internal/middleware/permission.go` 的 `permissionRules`（或免检列表）                                                                                                                                                                    | `middleware/permission_test.go`：受保护路由都要有规则  |
+| 菜单与按钮         | `shared.sql` 的 `admin_menu` 种子：页面行 `type=2`、`component` 写 `#/views/...`；按钮行 `type=3`、带 `auth_code`；标题写 `menu.seed.<Name>`                                                                                              | 种子文字翻译测试                                       |
+| 超管授权           | `shared.sql` 的 `admin_role_menu`，写 `INSERT … SELECT … WHERE code='superadmin'`                                                                                                                                                         | `TestSharedInitSQLRoleMenuSeedsReferenceExistingMenus` |
+| 套餐               | `public.sql` 的 `tenant_package.menu_ids`；租户菜单由 `service/system/menuseed` 按套餐派生                                                                                                                                                | —                                                      |
+| 平台专属权限       | 前缀加进 `service/system/platformmenu/platformmenu.go`                                                                                                                                                                                    | —                                                      |
+| 文案               | `internal/library/i18n/locales/{zh-CN,en-US}/<领域>.json`；菜单标题在 `menu.json`                                                                                                                                                         | `library/i18n` 覆盖测试                                |
+| 操作日志           | `operlog.json` 的 `operlog.modules.<路由第一段>`、`operlog.actions.<动作>`；要记录「查看」时加进 `service/system/config/list_settings.go` 的 `OperationLogModules` 和 `service/system/config/definitions.go` 里 `sys.log.module` 的默认值 | —                                                      |
+| 回收站             | `internal/library/recyclecatalog/deleted_data_catalog.go`；`shared.sql` 的回收站资源行；`permission.go` 的 deleted-data 权限码；`menu.seed.<前缀>_deleted_<动作>` 文案                                                                    | `TestSeededRecycleBinButtonsMatchTheCatalog` 等        |
+| 数据引用           | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`                                                                                                                   | `TestOrphanSoftDeleteMetadataMatchesSharedSchema`      |
+| 字段权限           | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由                                                       | CI `field_catalog.py --check`                          |
+| 列表筛选           | `internal/library/listfilter/catalog.json` 加资源（前端共用）                                                                                                                                                                             | —                                                      |
+| 生成文档           | `go run ./hack/tools/gen-api-contract`、`go run ./hack/tools/gen-permission-matrix`（第 14 节）                                                                                                                                           | CI 比对权限矩阵                                        |
+| 前端               | API、类型、页面、语言包，见[前端开发规范](frontend-development.md)                                                                                                                                                                        | —                                                      |
+
+普通 CRUD 不用在代码里调用 `operlog`，中间件会按路由自动记录；只有平台级、关键操作才先 `operlog.Require(ctx)` 再 `operlog.Record(...)`，对象类型登记 `operlog.targets.<类型>` 文案。
+
+## 5. 租户、事务与权限
+
+- **请求事务**：已登录的后台请求由中间件 `TenantResolver` 开一个请求事务，设置 `app.tenant_id`、`search_path` 和语句超时。`WithTenantContext` 的传播方式是 `PropagationRequired`，会并入请求事务。
+- **租户条件**：租户业务表的查询、更新、删除一律显式带 `tenant_id`，即使有 RLS 也不省略；取租户 ID 用 `bizctx.TenantIDOrDefault(ctx)`，变量命名 `tenantID`。
+- **`transaction:"service"`**：写在 `g.Meta` 上表示跳过请求事务，由 service 自己开短事务（例如要调外部服务的接口）。这类 service：
+  - 先拒绝外层已有的事务：`if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil { ... }`；
+  - 所有查库都放进 `WithTenantContext` 的回调并绑定 `tx`，补人名用 `audituser.FillTx`。事务外直接 `dao.X.Ctx(ctx)` 的连接没有租户 `search_path`，不带 schema 的表名会找不到，接口报内部错误；列表为空时不查库，所以要造一条数据再验证；
+  - 外部调用完成后的收尾用 `WithNewTenantContext`（`PropagationRequiresNew`）。
+- **事务里不调外部服务**：HTTP、邮件、Webhook、对象存储等调用放到事务外，或先写队列表再由 worker 投递（第 10 节）。
+- **提交后才做的事**：清缓存、发通知等副作用用 `tenancy.AfterCommit` 登记，提交成功后才执行；不在 `WithTenantContext` 返回后直接做（有请求事务时这时还没提交）。
+- **public 表**：一律经 `pgmodel.Public(ctx, dao.X)` / `pgmodel.PublicTX(ctx, tx, dao.X)`，不用 `Model.Schema(`。
+- **影响行数**：用 `pgmodel.RequireAffected`、`RequireOne`、`RequireSingleRow` 检查。
+- **数据范围（部门）**：
+  - 读当前操作人的范围：`systemaccess.CurrentDataScope(ctx)` 或 `CurrentDataScopeTx(ctx, tx)`（`internal/service/system/access`）。
+  - 套到查询上：`systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{Alias, UserIdColumn, DeptIdColumn}, scope)`；表里没有部门列时先连接创建人表（见 `content/cms_document.go`）。
+  - 单条写入前检查：`CheckCreatorDataScopeAccessTx`、`CheckUserDataScopeAccessTx`、`CheckDeptDataScopeAccess`。
+  - 新代码不自己拼数据范围条件。
+- **字段权限**：入参由中间件 `FieldPermission` 校验，出参由统一响应按目录裁剪。service 里：
+  - 关键字搜索写 `fieldpolicy.KeywordSQL(ctx, "code ILIKE ?")`，看不到的列会变成 `NULL ILIKE`；
+  - 存编码的列搜索用 `fieldpolicy.TranslatedKeywordSQL(ctx, "name", i18n.SeedKeys("<领域>"), keyword)`；
+  - 写入时按字段检查用 `systemaccess.EnsureFieldWritable`。
+- 跨租户、跨部门和平台管理必须有明确权限码及后端校验，不能依赖前端隐藏。
+
+## 6. 报错与给人看的文字
+
+后端产生、给人看的文字一律用编码加参数，按请求语言（`Accept-Language`，zh-CN / en-US）翻译。数据（用户填写的内容、初始化数据、第三方原文）不翻译。
+
+| 函数（`internal/library/inputerror`） | 用途                                                   |
+| ------------------------------------- | ------------------------------------------------------ |
+| `Invalid(key, params...)`             | 参数或业务校验不通过，最常用                           |
+| `New(code, key, params...)`           | 其他错误码（无权限、不存在等），`code` 决定 HTTP 状态  |
+| `Internal(key)`                       | 不返回给调用方的内部原因，例如后台任务把失败原因写进表 |
+| `Wrap(err, key)`                      | 同 `Internal`，保留底层错误，`errors.Is/As` 仍可用     |
+
+- 文案登记在 `internal/library/i18n/locales/<语言>/<领域>.json`，中英文都写；编码形如 `<领域>.<名称>`。不要建 `manifest/i18n`、`manifest/config/i18n` 或 `i18n` 目录：GoFrame 自带的 i18n 会自动加载它们，参数校验器会把报错编码换成固定语言的文字（`internal/test/repocheck` 有测试检查）。
+- 校验标签每条规则都写编码：`v:"required|max-length:64#post.code_required|post.code_too_long"`。
+- 给调用方看的报错用 `inputerror.Invalid/New`，不用 `gerror.New("中文")`、`fmt.Errorf`、`errors.New`：后者没有编码，接口只会返回通用的「系统内部错误」。参数校验不通过直接用 `Invalid`，不写成 `New(consts.CodeParamInvalid, ...)`，也不在模块里另起别名函数。
+- 不要把 `err.Error()` 当编码；底层包直接返回按编码创建的报错。
+- controller 不包装 service 的报错，原样返回。
+- 写进表、之后再显示的系统文字存编码，参数存同一行的 `text_params`，读出用 `i18n.Stored`；报错写库用 `safelog.PublicMessage`，会写进表的内部报错用 `inputerror.Internal/Wrap`；系统站内信用 `inbox.SystemText`；存编码的列按页面文字搜索用 `i18n.SearchCondition`。
+- 初始化 SQL 写入的内置菜单标题，内置角色、部门、岗位、定时任务、字典的名称和备注写内置数据编码 `<领域>.seed.<名称>`（菜单为 `menu.seed.<菜单名>`），统一响应、报错参数和 CSV 导出按语言换成译文，按名称搜索用 `fieldpolicy.TranslatedKeywordSQL`；编辑时提交的文字没改就用 `i18n.KeepSeedKey` 保留编码。新增内置数据要同步登记中英文。
+- 系统替用户填进数据列的默认内容按写入人的请求语言生成；发到系统外的文字收件人是请求人时用请求语言，否则用默认语言。服务器日志照旧写中文。
+- `internal/library/i18n` 的覆盖测试检查编码都已登记、都被用到，以及上面几条写法。
+
+## 7. 时间
+
+- 数据库存 UTC，PostgreSQL 用 `timestamp with time zone`。
+- 接口响应里的时间一律是字符串，由 `viewtime.Format` 转成 UTC RFC 3339（`2026-12-03T08:04:05Z`）；API 响应结构里不放 `gtime` 字段，ORM 扫描目标的时间字段用 `*gtime.Time`（repocheck 检查）。
+- 请求里的时间按带时区偏移的 RFC 3339 接收；列表的创建时间范围用 `listfilter.ParseListCreatedRange`，`createdFrom` 包含、`createdTo` 不包含。
+- 按天统计、到期等业务日界线按租户时区计算，不用服务器本地时区。
+- 前端按界面时区显示，见[前端开发规范](frontend-development.md)第 10 节。
+
+## 8. 日志
+
+- 只用 `g.Log()`，第一个参数传 `ctx`：请求链路里 `traceId`、`tenantId`、`userId` 会自动带出（`manifest/config/config.yaml` 的 `ctxKeys`）。后台任务的 ctx 没有这些键，要在内容里手写 `tenant=%s`。
+- 格式「中文描述 + key=value」；错误一律写成 `error=%s` 并传 `safelog.DiagnosticError(err)`，不直接用 `%v` 打印原始 err：
+
+  ```go
+  g.Log().Errorf(ctx, "调用支付渠道退款失败 provider=%s refund_id=%s error=%s", plan.Provider, plan.Id, safelog.DiagnosticError(err))
+  ```
+
+- 级别：`Info` 记录关键业务节点；`Warning` 记录不影响主流程的失败（重试、降级、外部服务异常）；`Error` 记录需要处理的失败。
+- 密码、Token、密钥、AK/SK、连接串、完整 SQL 参数和未脱敏的个人信息不得写入日志；操作日志参数用 `safelog.RedactPayload` 脱敏。
+- 不用 `fmt.Println`、`println` 输出业务日志。请求失败已由统一响应中间件记录，controller 不重复打印。
+
+## 9. 缓存与 Redis
+
+- 直接用 `g.Redis()`，不另建封装，不用 `gcache` 存跨进程共享的数据。
+- 键格式 `vogo:<模块>:<用途>:<标识>`，小写，段内多词用连字符；键前缀定义为所属包的私有常量，不散落在代码里拼字符串。
+- 敏感标识（手机号、邮箱、令牌）先做哈希再拼进键。
+- 每个键都设过期时间。
+- 数据变化后主动失效缓存，失效动作放进 `tenancy.AfterCommit`；需要整批失效时用「版本号加一、键里带版本号」（见 `service/system/dict/dict_options.go`）。
+
+## 10. 统一响应、定时任务与异步
+
+### 10.1 统一响应
+
+中间件 `middleware.ResponseHandler`（`internal/router/routes.go` 全局注册）把 controller 的 `(res, err)` 包成：
+
+```json
+{ "code": 0, "data": {}, "message": "success", "timestamp": 1765267445, "traceId": "…" }
+```
+
+- 成功时 `code=0`，`data` 先按字段权限裁剪，再把内置数据编码换成译文。
+- 失败时 `code` 是错误码，多一个 `reason` 字段放报错编码，`message` 按请求语言翻译，HTTP 状态按错误码映射；内部错误统一返回 `common.internal_error` 的译文，不暴露连接串、密钥或 SQL。
+- controller 不手写 JSON 响应。只有 SSE、流式输出和文件下载例外。
+
+### 10.2 定时任务
+
+进程内定时任务走 `sys_cron` 表和引擎 `internal/service/monitor/cron`，不直接用 `gcron`、`gtimer`。新增一个任务：
+
+1. 在 `cron_engine.go` 的 `builtInCronFuncs` 里加一项，任务名用蛇形（`export_task_process`）；平台专属任务同时加进 `isGlobalCronFunc`。
+2. 在 `shared.sql` 的 `shared.sys_cron` 种子里加一行：名称写 `cron.seed.<名称>`，`misfire_policy=1`（`repocheck/cron_seed_test.go` 检查）。
+3. 在 `cron.json` 登记中英文。
+
+处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListTenantScopes` 遍历，每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task.go`）。
+
+任务中心（`service/jobcenter`）把任务派给外部的 Task Agent（`apps/agent/task`）执行，不在里面注册 Go 处理函数。
+
+### 10.3 后台 worker 与异步投递
+
+- 项目没有消息队列。异步一律是「数据库队列表 + 轮询 worker」：业务事务里写入队列行，worker 在事务外投递；领取任务用 `FOR UPDATE SKIP LOCKED`。参考 `notification_delivery`、`sys_export_task`。
+- 常驻 worker 写成 `Start(ctx)` + `sync.Once` 起一个 goroutine，内部 `time.NewTicker` 循环并响应 `ctx.Done()`（`service/notification/notification_worker.go`）；在 `internal/cmd/boot.go` 里按顺序启动。按租户公平调度用 `utility/tenantdispatch`，重任务名额用 `utility/tenantslots`。
+- 队列表要有保留期和分批清理，见[数据库开发规范](database-development.md)。
+
+## 11. 配置
+
+- 新增的运行配置做成后台可改的配置，并在代码里给默认值：数据库连不上时按默认值启动，不因此把配置留在配置文件里。
+- 需要密钥的配置在后台加密存储（`internal/library/envelope`），不新增环境变量；只有 Docker 部署确实无法在后台配置的项才用环境变量。
+- `manifest/config` 只保留启动强依赖项（数据库、Redis、监听地址等）。现有 `internal/library/configenv` 读的密钥环境变量保持现状，调整前单独确认。
+
+## 12. 公共组件与工具
+
+新代码先用下面已有的包，不重复造轮子。
+
+| 包                                                                         | 用途                                                             |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `library/bizctx`                                                           | 可信业务上下文：租户、用户、trace、语言                          |
+| `library/tenancy`                                                          | 租户事务、RLS、表白名单、`AfterCommit`、语句超时                 |
+| `library/pgmodel`                                                          | 带 schema 的模型（`Public`、`PublicTX`）、影响行数检查、分批删除 |
+| `library/inputerror`                                                       | 按编码创建报错                                                   |
+| `library/i18n`                                                             | 按编码翻译、内置数据编码、存表文字                               |
+| `library/safelog`                                                          | 日志和落库报错脱敏                                               |
+| `library/fieldpolicy`                                                      | 字段权限目录、`KeywordSQL`、响应裁剪                             |
+| `library/listfilter`                                                       | 列表「更多筛选」白名单、创建时间范围                             |
+| `library/relations`                                                        | 关系元数据、删除前引用检查、孤儿巡检                             |
+| `library/recyclecatalog`                                                   | 回收站资源白名单                                                 |
+| `library/operlog`                                                          | 关键操作写操作日志                                               |
+| `library/envelope`                                                         | 信封加密，敏感配置加密的唯一入口                                 |
+| `library/token`                                                            | JWT 与各类签名密钥                                               |
+| `library/outboundhttp`                                                     | 出站 HTTP 客户端（防 SSRF）                                      |
+| `library/objectstore`、`kms`、`sms`                                        | 对象存储、云 KMS、短信服务商（按能力分包，一家一个文件）         |
+| `library/notification`、`logforward`、`observability`、`diagnostics`       | 机器人通知、日志外发、指标与链路追踪、pprof 采集                 |
+| `library/captcha`、`ratelimit`、`ipallowlist`、`clientip`、`requestorigin` | 验证码、限流、IP 黑白名单、可信客户端 IP、可信 Origin            |
+| `library/accountmfa`、`memberoauth`、`directory`                           | 二次验证算法、会员身份协议、企业目录适配                         |
+| `library/antivirus`、`iplocation`、`datadir`、`buildinfo`、`configenv`     | 病毒扫描、IP 归属地、数据目录、版本信息、环境变量密钥            |
+| `utility/snowflake`                                                        | 雪花 ID                                                          |
+| `utility/batchids`                                                         | 批量 ID 去重、规范化（上限 100）                                 |
+| `utility/viewtime`                                                         | 时间转 UTC RFC 3339 字符串                                       |
+| `utility/tree`                                                             | 按 pid 组装树                                                    |
+| `utility/tablefile`                                                        | 列表导出 CSV/XLSX                                                |
+| `utility/tenantdispatch`、`tenantslots`                                    | 后台投递按租户互不等待；全站、租户、账号的重任务名额             |
+| `utility/phone`、`weburl`、`passwordcheck`、`runmode`                      | 手机号、链接地址、登录密码校验、运行模式                         |
+
+## 13. GoFrame 写法要点
+
+- `Where` 的键里有函数、括号或运算时写完整条件加占位符：`Where("LOWER(domain) = ?", host)`。写成 `Where("LOWER(domain)", host)` 会生成 `WHERE (LOWER(domain))` 并丢掉值，编译和单元测试都发现不了。
+- `pgmodel.Public` 的原始表名加 `As` 别名再连表时，GoFrame 自动加的软删除条件不带别名，两张表都有 `deleted_at` 就报列名歧义。写成 `.As("t").Unscoped()...WhereNull("t.deleted_at")`，被连接的表在 `ON` 里写 `x.deleted_at IS NULL`（见 `service/tenant/tenant.go` 的 `tenantWithPackageModel`），并补一个真正调用该查询的连库测试。
+- `Data` 只传 `do` 对象，不传 `g.Map` 或 `map`；`do` 里不写 `CreatedAt`、`UpdatedAt`、`DeletedAt`。
+- ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。
+- 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
+- 接口定义变化后按现有模式手写 controller 并在 `internal/router` 绑定。不运行 `gf gen ctrl`：它按 GoFrame 默认目录生成，和本项目按模块分包的控制器结构不符，会生成几百个无用文件。
+- `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database-development.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
+
+## 14. 接口变化后要同步的内容
+
+- 动手前先查看同类模块和关键行为测试；局部逻辑、注释、文档修改不自动触发改表或代码生成。
+- 表结构变化：按[数据库开发规范](database-development.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
+- 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
+- 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/generated/admin-api-contract.md`、`docs/generated/admin-openapi.json` 和 `internal/router/admin-openapi.json`。
+- 改了权限表后运行 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录 `pnpm exec oxfmt docs/generated/admin-permission-matrix.md`；CI 会比对。
+- 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
+  - 响应里新增的非业务元数据字段（如 `total`、`items` 这类）加进脚本里的 `STRUCTURAL` 集合。它按字段名全局生效，只放到处都是元数据的名字。
+  - 其余新字段在 `hack/tools/field-catalog/field-policy-labels.json` 给中文名，并检查差异里有没有意外的 `-` 行。
+- 代码搬包、改名、改路径后，全仓 Markdown（含 `docs/superpowers` 的历史设计、各级 README、AGENTS.md）里描述它的地方一并改。
+
+## 15. 测试
+
+### 15.1 写什么、不写什么
+
+- 测试放在被测代码所在的包里。不属于某一个包的仓库规则检查放 `internal/test/repocheck`。
+- bug 先写复现测试；新功能测关键行为：真实调用被测函数，断言结果和副作用。认证、授权、支付、租户隔离、数据权限的改动必须有测试。
+- 涉及查库的改动至少有一个真正连库调用的测试，并且先造一条数据再查列表：`search_path`、连表、表达式条件这类问题单元测试和空数据都发现不了。
+- 不写这三类测试，发现了直接删：
+  - 读源码或 SQL 文本、用字符串检查内容的「复述」测试，并且其行为已有连库测试、生成物最新检查或行为测试覆盖；
+  - 检查代码里已经不存在的旧名字、旧设计的测试（项目不做兼容）；
+  - 空转、实际检查不到东西的测试。
+- 守真实规则（安全、项目约束）且别处没有覆盖的检查保留。
+
+### 15.2 连库测试
+
+- 文件名 `*_pg_test.go`，测试函数名以 `Postgres` 结尾。
+- 能连 PostgreSQL 的测试包在 `TestMain` 里调用 `pgtest.Main`（契约测试检查）：
+
+  ```go
+  func TestMain(m *testing.M) { pgtest.Main(m) }
+  ```
+
+- 业务测试用 `bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {...})`：在默认租户建好操作人、用户、角色，结束后一定回滚，service 的 `WithTenantContext` 会并入它的事务。
+- 需要已提交数据时用 `bizfixture.NewCommittedTenant` 或 `pgtest.NewTenant`；这类测试失败时可能留下数据，遇到「领到别人的记录」这类怪失败先重建测试库。不经这两者、直接连库的测试开头先调用 `pgtest.RequireDB(t)`。并发场景用 `pgtest.ContendWithHeldLocks` 复现。
+- 连库测试只连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：没开 `VOGO_RUN_DB_TESTS` 时 `pgtest.Main` 把配置里的数据库换成连不上的地址。需要 Redis 的设置 `VOGO_REDIS_INTEGRATION_ADDR`。
+- 测试库用 `manifest/sql/public.sql`、`shared.sql` 新建的一次性库，不连开发库。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
+
+### 15.3 仓库规则检查
+
+`internal/test/repocheck` 检查：分层与依赖方向、目录对应、`service/system` 根目录只放测试、ORM 写法（`do` 不写时间列、`Data` 不传 map、`Scan` 不扫标量、`Raw().Value()` 不带 `RETURNING`）、public 表经 `pgmodel`、租户表白名单与 RLS 一致、初始化 SQL 不含破坏性语句、种子文字都已翻译、定时任务种子、字段守卫范围口径、不建框架 i18n 目录等。新增全仓规则时加到这里。
+
+## 16. 运行与验证
+
+命令在 `apps/server/` 下执行。开发启动用 `gf run main.go`。
+
+- 局部改动先运行受影响包的 `go test`；按回归范围选择包路径或 `-run`，不要把示例占位符当作命令执行。
+- 跨模块、公共基础设施、认证授权、租户隔离、依赖或构建配置改动运行 `go test ./...`；无法确定影响范围时也运行全量测试。CI 保留后端全量检查。
+- 数据库隔离、并发或结构变化还需按数据库规范运行真实 PostgreSQL 集成测试；环境缺失时说明未验证项。
+- 根据影响覆盖参数校验、租户隔离、权限、事务失败、唯一约束及关键 SQL/ORM 行为。
+
+## 17. 新增后台模块检查清单
+
+1. `shared.sql`：建表（标准列见数据库规范）、索引、唯一约束、RLS、`COMMENT`；租户表加进 `tenantScopedTables`。
+2. 用一次性库运行 `gf gen dao`。
+3. `api/admin/<模块>/<资源>.go`：Req/Res、校验标签写编码、上限。
+4. `internal/model`：Input/Output。
+5. `internal/service/<模块>/<资源>.go`：按第 3.4 节写。
+6. `internal/controller/admin/<模块>/<资源>.go` 和 `mapping.go`。
+7. `internal/router/admin/<模块>.go` 路由分组；`middleware/permission.go` 权限规则。
+8. 菜单、按钮、超管授权、套餐、回收站、数据引用、操作日志、列表筛选（第 4 节）。
+9. i18n 中英文文案。
+10. 生成接口契约、权限矩阵、字段目录（第 14 节）。
+11. 连库测试：列表（造数据后查）、编辑、唯一冲突、删除引用、租户隔离。
+12. 前端按[前端开发规范](frontend-development.md)第 19 节。
+
+## 18. 禁止清单
+
+- 禁止新增 `internal/logic`，禁止在 `internal` 根目录新建目录。
+- 禁止手改 `dao/do/entity`，禁止运行 `gf gen ctrl`。
+- 禁止 service 引用 `api` 的 Req/Res 或 HTTP 请求对象；禁止 `library` 依赖 `service`。
+- 禁止租户业务表只按主键查询、更新或删除；禁止事务里混用 `tx` 和 `g.DB()`；禁止事务里调外部服务。
+- 禁止给调用方的报错写死中文（`gerror.New("…")`、`fmt.Errorf`）；禁止把 `err.Error()` 当编码。
+- 禁止日志直接打印原始 err 或敏感信息；禁止 `fmt.Println`、`println`。
+- 禁止 controller 手写 JSON 响应（SSE、流、下载除外）。
+- 禁止 `Data` 传 map、`do` 写时间列、`Where` 表达式键不带 `= ?`。
+- 禁止建 `manifest/i18n`、`manifest/config/i18n`、`i18n` 目录。
+- 禁止新增配置文件项或环境变量来承载可在后台配置的运行配置。
+- 禁止连开发库跑测试或生成代码。

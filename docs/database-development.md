@@ -1,4 +1,4 @@
-# 数据库开发约束
+# 数据库开发规范
 
 涉及数据库查询、写入、表结构、迁移、备份恢复或维护任务时，按 [AGENTS.md](../AGENTS.md) 的入口要求阅读本文件。此处维护数据库细则，其他入口不复制这些细则。
 
@@ -53,6 +53,54 @@
 - 时间在数据库中统一保存 UTC：PostgreSQL 使用 `timestamp with time zone`，MySQL 使用明确精度的 `datetime`/`timestamp`；业务日界线通过租户时区计算。
 - 结构可变的配置、快照和扩展字段可使用 JSON；禁止使用 JSON 替代稳定的一对多、多对多关系或核心检索字段。
 - 敏感配置和凭证必须加密或仅保存不可逆摘要；禁止明文保存密码、Token、密钥、完整支付凭证和私钥。
+
+## 标准建表模板
+
+新租户业务表照下面写（示例由 `shared.cms_category` 精简而来，RLS 策略按新表写法显式写出 `WITH CHECK`）。每张表都写 `COMMENT ON TABLE`、`COMMENT ON COLUMN`。
+
+| 列                                       | 定义                                                       | 说明                                                                                   |
+| ---------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `id`                                     | `bigint NOT NULL`                                          | 主键；由 service 用 `snowflake.GenID()` 生成，数据库不设默认值；种子数据用固定的小整数 |
+| `tenant_id`                              | `character varying(32) DEFAULT 'default' NOT NULL`         | 租户业务表必有                                                                         |
+| `status`                                 | `smallint DEFAULT 1 NOT NULL` + `CHECK (status IN (1, 2))` | 1 启用、2 停用（`consts.StatusEnabled`），多状态按业务定义                             |
+| `sort`                                   | `integer DEFAULT 0 NOT NULL`                               | 有排序需求时加                                                                         |
+| `remark`                                 | `text DEFAULT '' NOT NULL`                                 | 有备注需求时加                                                                         |
+| `created_by`、`updated_by`、`deleted_by` | `bigint`                                                   | 由 service 写入                                                                        |
+| `created_at`、`updated_at`               | `timestamp with time zone DEFAULT now()`                   | 由 GoFrame 自动维护，代码不赋值                                                        |
+| `deleted_at`                             | `timestamp with time zone`                                 | 软删除；有它时 ORM 查询自动加 `IS NULL`                                                |
+
+```sql
+CREATE TABLE shared.cms_category (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    pid bigint DEFAULT 0 NOT NULL,
+    name character varying(100) NOT NULL,
+    slug character varying(120) NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT cms_category_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
+    CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
+);
+CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id);
+CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
+ALTER TABLE shared.cms_category ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
+```
+
+- 命名：主键 `<表>_pkey`，普通索引 `idx_<表>_<列>`，唯一索引 `uk_<表>_<列>`（软删除表带 `WHERE deleted_at IS NULL`），检查约束 `chk_<表>_<含义>`，RLS 策略 `tenant_isolation_<表>`。
+- `CHECK` 写成表尾的命名约束，不写在列定义上。
+- 新租户表同时加进 `internal/library/tenancy` 的 `tenantScopedTables` 白名单（`repocheck/tenant_table_contract_test.go` 要求它与启用 RLS 的表一致）。
+- 树表加 `pid bigint DEFAULT 0 NOT NULL`；需要级联删除恢复的表加 `delete_batch_id`。
+- public 平台表（如 `tenant`）不带 RLS，经 `pgmodel.Public` 访问。
 
 ## 索引、约束与查询
 
@@ -118,6 +166,7 @@ Raw SQL 必须满足：
 - 禁止只修改运行中的本地数据库；表结构变化必须同步初始化 SQL、主键、租户字段、RLS、索引、唯一约束、`CHECK`、字段注释、种子及测试。
 - 禁止在生产请求链路自动执行未经审查的结构迁移；生产 DDL 必须先评估锁、表重写、WAL/binlog、复制延迟、磁盘和回滚方案。
 - 表结构确定并应用到本地数据库后才能执行 `gf gen dao`；禁止手工修改 `dao/do/entity` 生成代码。
+- 开发库（`vogo`）由维护人自己删库重建；代码代理不对它执行写操作，也不写开发库同步脚本。测试、验证和 `gf gen dao` 连按当前 `public.sql`、`shared.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。
 - 生成代码的列顺序和字段注释取自所连的库，本地库必须与初始化 SQL 完全一致，否则别人对新建的库重新生成时会出现无关改动：
   - 新增列写在 `CREATE TABLE` 的末尾，与本地执行 `ALTER TABLE ... ADD COLUMN` 后的位置一致；
   - 修改字段注释时，本地库同步执行同样的 `COMMENT ON COLUMN`；

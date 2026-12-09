@@ -1085,6 +1085,13 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 			if members > 0 {
 				return inputerror.New(consts.CodeParamInvalid, "member.level_in_use")
 			}
+			// 回收站里的会员不占用等级，但不会被彻底删除，之后可能由后台或本人恢复：一并改为无等级，
+			// 免得恢复后指向已删除的等级。
+			if _, err = dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
+				Where(do.TenantMember{TenantId: tenantId, LevelId: id}).WhereNotNull("deleted_at").
+				Data(do.TenantMember{LevelId: nilMemberLevelId(0)}).Update(); err != nil {
+				return err
+			}
 			if _, err = dao.TenantMemberLevel.Ctx(ctx).TX(tx).
 				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
 				Data(do.TenantMemberLevel{DeletedBy: userId}).Update(); err != nil {

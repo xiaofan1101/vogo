@@ -10,7 +10,9 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
+	recycleservice "vogo/internal/service/system/recycle"
 	"vogo/internal/test/bizfixture"
 	"vogo/utility/snowflake"
 )
@@ -66,4 +68,39 @@ func TestLevelDeleteRejectsLevelsStillInUsePostgres(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// 删除等级时，回收站里仍指向它的会员改为无等级：会员不会被彻底删除，可能由后台或本人恢复，
+// 恢复后不能指向已删除的等级（否则后台不换等级就保存不了）。
+func TestLevelDeleteDetachesMembersInTheRecycleBinPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		levelID, memberID, err := insertLevelWithMemberTx(ctx, tx, f.Actor)
+		if err != nil {
+			return err
+		}
+		if err := Member().Delete(ctx, []int64{memberID}); err != nil {
+			return fmt.Errorf("delete member: %w", err)
+		}
+		if err := Member().LevelDelete(ctx, []int64{levelID}); err != nil {
+			return fmt.Errorf("delete level: %w", err)
+		}
+		if levelID, err := memberLevelIDTx(ctx, tx, memberID); err != nil || levelID != 0 {
+			return fmt.Errorf("a member in the recycle bin must lose the deleted level, level_id=%d err=%v", levelID, err)
+		}
+		restore := &model.DeletedDataMutationInput{Resource: "member:tenant-member", Ids: []int64{memberID}}
+		if err := recycleservice.DeletedData().Restore(ctx, restore); err != nil {
+			return fmt.Errorf("restore member: %w", err)
+		}
+		if levelID, err := memberLevelIDTx(ctx, tx, memberID); err != nil || levelID != 0 {
+			return fmt.Errorf("the restored member must have no level, level_id=%d err=%v", levelID, err)
+		}
+		return nil
+	})
+}
+
+// memberLevelIDTx 读出会员（含回收站里的）当前的等级，无等级时为 0。
+func memberLevelIDTx(ctx context.Context, tx gdb.TX, memberID int64) (int64, error) {
+	value, err := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantMember{Id: memberID, TenantId: consts.DefaultTenantId}).
+		Fields("COALESCE(level_id, 0)").Value()
+	return value.Int64(), err
 }

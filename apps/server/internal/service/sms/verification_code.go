@@ -113,7 +113,7 @@ func SendVerificationCode(ctx context.Context, tenant, kind, templateCode, phone
 	if err != nil {
 		return err
 	}
-	messageID, sendErr := SendSMSWithChannel(ctx, prepared, phone, channel, verificationCodeSendTimeout)
+	messageID, sendErr := sendSMSToProvider(ctx, prepared, phone, channel, verificationCodeSendTimeout)
 	status := "sent"
 	if sendErr != nil {
 		status = "failed"

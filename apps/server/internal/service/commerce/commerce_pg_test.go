@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 	"vogo/utility/snowflake"
 )
@@ -159,4 +160,43 @@ func waitForLockWaiter(ctx context.Context, holder int, done <-chan struct{}) er
 		time.Sleep(lockWaitPollInterval)
 	}
 	return errors.New("the invoice request neither waited for the order lock nor finished")
+}
+
+// 退款也扣掉有效发票（已申请、已开具）：订单全额开票后再退款被拒，提示先驳回或作废发票；作废发票后可以退款，
+// 重新开票只能开剩下的金额。开票加退款始终不超过订单金额。
+func TestRefundCannotExceedTheUninvoicedAmountPostgres(t *testing.T) {
+	ctx, tenant, _, order := commercePaidOrderFixture(t)
+	insertSuccessfulPayment(t, tenant, order)
+	invoice, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refund := model.CommerceRefundCreateInput{RequestId: fmt.Sprintf("inv%d", snowflake.GenID()), OrderId: order, AmountCents: 300, Reason: "已开票退款"}
+	if _, err := prepareCommerceRefund(ctx, &refund); commerceErrorKey(err) != "commerce.refund_exceeds_uninvoiced" {
+		t.Fatalf("refunding a fully invoiced order got %v, want commerce.refund_exceeds_uninvoiced", err)
+	}
+	if n := countRows(t, "SELECT count(*) FROM public.tenant_refund WHERE order_id=$1", order); n != 0 {
+		t.Fatalf("a rejected refund must not be reserved, got %d refunds", n)
+	}
+
+	for _, status := range []model.CommerceInvoiceStatusInput{{Id: invoice.Id, Status: "issued", InvoiceNo: "INV-" + order}, {Id: invoice.Id, Status: "voided"}} {
+		if _, err := Commerce().InvoiceStatus(ctx, &status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := prepareCommerceRefund(ctx, &refund); err != nil {
+		t.Fatalf("after the invoice is voided the refund must be reserved: %v", err)
+	}
+	reissued, err := Commerce().InvoiceApply(ctx, &model.CommerceInvoiceApplyInput{OrderId: order, Title: "抬头"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if amount := countRows(t, "SELECT amount_cents FROM public.tenant_invoice WHERE id=$1", reissued.Id); amount != 700 {
+		t.Fatalf("the reissued invoice must cover the remaining 700, got %d", amount)
+	}
+}
+
+func commerceErrorKey(err error) string {
+	message, _ := inputerror.Message(err)
+	return message.Key
 }

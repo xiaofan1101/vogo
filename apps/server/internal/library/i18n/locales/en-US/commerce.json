@@ -121,6 +121,7 @@
   "commerce.refund_amount_exceeds_refundable": "The refund amount exceeds the refundable amount.",
   "commerce.refund_amount_not_positive": "The refund amount must be greater than 0.",
   "commerce.refund_amount_required": "Enter the refund amount.",
+  "commerce.refund_exceeds_uninvoiced": "The refund amount exceeds the uninvoiced amount. Reject or void the invoice first.",
   "commerce.refund_or_order_not_found": "The refund or the original order does not exist.",
   "commerce.refund_payment_missing": "The order has no successful payment record, so it cannot be refunded.",
   "commerce.refund_query_failed": "The latest provider result is unavailable. Automatic retries continue; check the payment channel configuration.",

@@ -10,6 +10,9 @@ import (
 	"vogo/internal/model"
 )
 
+// sendSMSToProvider 是发送短信时调用服务商的入口；测试换成假的服务商，用来计数和控制返回结果。
+var sendSMSToProvider = SendSMSWithChannel
+
 // SendSMSWithChannel 按通知渠道配置的服务商发送一条短信，返回服务商消息 ID；签名和调用接口在 library/sms。
 // 网络错误、超时、5xx 和无法解析的响应返回 smsprovider.DeliveryOutcomeUnknown 为真的错误，其他错误表示明确失败。
 func SendSMSWithChannel(ctx context.Context, prepared SmsPreparedSend, phone string, channel model.NotificationChannelInput, timeout time.Duration) (string, error) {

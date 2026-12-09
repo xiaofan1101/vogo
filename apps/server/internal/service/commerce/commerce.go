@@ -183,6 +183,24 @@ func validateRefundAmountCents(amount, paidAmount, refundedAmount int64) error {
 	return nil
 }
 
+// commerceReservingRefundStatuses 是占用订单金额的退款状态：退款中、已退款和结果异常待核对的都算。
+var commerceReservingRefundStatuses = []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}
+
+// orderReservedRefundCentsTx 返回订单上占用金额的退款之和。调用方要先锁住订单行，让退款与开票串行。
+func orderReservedRefundCentsTx(ctx context.Context, tx gdb.TX, tenantId, orderId string) (int64, error) {
+	value, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: tenantId, OrderId: orderId}).
+		WhereIn("status", commerceReservingRefundStatuses).Fields("COALESCE(SUM(amount_cents),0)").Value()
+	return value.Int64(), err
+}
+
+// orderValidInvoiceCentsTx 返回订单上有效发票（已申请、已开具）的金额之和。调用方要先锁住订单行，让退款与开票串行。
+func orderValidInvoiceCentsTx(ctx context.Context, tx gdb.TX, tenantId, orderId string) (int64, error) {
+	value, err := pgmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: tenantId, OrderId: orderId}).
+		WhereIn("status", []string{commerceInvoiceStatusApplied, commerceInvoiceStatusIssued}).WhereNull("deleted_at").
+		Fields("COALESCE(SUM(amount_cents),0)").Value()
+	return value.Int64(), err
+}
+
 func validateRefundRequestID(requestID string) error {
 	if !refundRequestIDPattern.MatchString(strings.TrimSpace(requestID)) {
 		return inputerror.New(consts.CodeParamInvalid, "commerce.refund_request_id_invalid")
@@ -748,12 +766,20 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			}
 			return nil
 		}
-		reserved, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).Fields("COALESCE(SUM(amount_cents),0)").Value()
+		reserved, err := orderReservedRefundCentsTx(ctx, tx, order.TenantId, order.Id)
 		if err != nil {
 			return err
 		}
-		if err := validateRefundAmountCents(plan.AmountCents, order.AmountCents, reserved.Int64()); err != nil {
+		if err := validateRefundAmountCents(plan.AmountCents, order.AmountCents, reserved); err != nil {
 			return err
+		}
+		// 开票加退款不超过订单金额：已开票的部分不能直接退，要先驳回或作废发票（与开票扣掉退款对称）。
+		invoiced, err := orderValidInvoiceCentsTx(ctx, tx, order.TenantId, order.Id)
+		if err != nil {
+			return err
+		}
+		if plan.AmountCents > order.AmountCents-reserved-invoiced {
+			return inputerror.New(consts.CodeParamInvalid, "commerce.refund_exceeds_uninvoiced")
 		}
 		var payment struct{ Provider, ProviderTradeNo string }
 		if err := pgmodel.PublicTX(ctx, tx, dao.TenantPayment).Where(do.TenantPayment{TenantId: order.TenantId, OrderId: order.Id, Status: "success"}).Fields("provider,provider_trade_no").Order("paid_at DESC NULLS LAST, created_at DESC").Limit(1).Scan(&payment); err != nil && !pgmodel.IsNoRows(err) {
@@ -880,19 +906,15 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_requires_paid_order")
 		}
 		// 订单行锁与退款创建串行：可开票金额 = 订单金额 - 有效发票（已申请、已开具） - 已退款和退款中的金额。
-		invoiced, err := pgmodel.PublicTX(ctx, tx, dao.TenantInvoice).Where(do.TenantInvoice{TenantId: order.TenantId, OrderId: order.Id}).
-			WhereIn("status", []string{commerceInvoiceStatusApplied, commerceInvoiceStatusIssued}).WhereNull("deleted_at").
-			Fields("COALESCE(SUM(amount_cents),0)").Value()
+		invoiced, err := orderValidInvoiceCentsTx(ctx, tx, order.TenantId, order.Id)
 		if err != nil {
 			return err
 		}
-		refunded, err := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: order.TenantId, OrderId: order.Id}).
-			WhereIn("status", []string{commerceRefundPending, commerceRefundProcessing, commerceRefundSuccess, commerceRefundAbnormal}).
-			Fields("COALESCE(SUM(amount_cents),0)").Value()
+		refunded, err := orderReservedRefundCentsTx(ctx, tx, order.TenantId, order.Id)
 		if err != nil {
 			return err
 		}
-		available := order.AmountCents - invoiced.Int64() - refunded.Int64()
+		available := order.AmountCents - invoiced - refunded
 		if available <= 0 {
 			return inputerror.New(consts.CodeParamInvalid, "commerce.invoice_amount_exhausted")
 		}

@@ -474,7 +474,7 @@ func (s *sSMS) SendForNotification(ctx context.Context, input *model.SmsSendInpu
 		return &model.SmsSendOutput{LogId: prepared.LogID, Status: prepared.Status}, nil
 	}
 
-	messageID, sendErr := SendSMSWithChannel(ctx, prepared, phone, *channel, smsProviderTimeout)
+	messageID, sendErr := sendSMSToProvider(ctx, prepared, phone, *channel, smsProviderTimeout)
 	status := "sent"
 	if sendErr != nil {
 		status = "failed"

@@ -121,6 +121,7 @@
   "commerce.refund_amount_exceeds_refundable": "退款金额超过可退金额",
   "commerce.refund_amount_not_positive": "退款金额必须大于0",
   "commerce.refund_amount_required": "退款金额不能为空",
+  "commerce.refund_exceeds_uninvoiced": "退款金额超过未开票金额，请先驳回或作废发票",
   "commerce.refund_or_order_not_found": "退款或原订单不存在",
   "commerce.refund_payment_missing": "订单缺少成功支付记录，无法发起退款",
   "commerce.refund_query_failed": "暂未查询到渠道最新结果，系统将继续重试；请检查支付渠道配置。",

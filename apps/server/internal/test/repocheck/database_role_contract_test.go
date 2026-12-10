@@ -2,16 +2,21 @@ package repocheck
 
 import (
 	"os"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/gogf/gf/v2/encoding/gjson"
 )
 
 func TestRepositoryUsesRestrictedDatabaseRoles(t *testing.T) {
-	config := readRepositoryFile(t, "../../../manifest/config/config.yaml")
-	roleConfig := regexp.MustCompile(`(?s)database:\s+default:.*?user:\s*"vogo_app".*?ddl:.*?user:\s*"vogo_ddl"`)
-	if !roleConfig.MatchString(config) {
-		t.Fatal("database.default must use vogo_app and database.ddl must use vogo_ddl")
+	config, err := gjson.LoadContent([]byte(readRepositoryFile(t, "../../../manifest/config/config.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultUser := config.Get("database.default.user").String()
+	ddlUser := config.Get("database.ddl.user").String()
+	if defaultUser != "vogo_app" || ddlUser != "vogo_ddl" {
+		t.Fatalf("database.default must use vogo_app and database.ddl must use vogo_ddl: default=%q ddl=%q", defaultUser, ddlUser)
 	}
 
 	dockerInit := readRepositoryFile(t, "../../../../docker/postgres/init/init.sql")

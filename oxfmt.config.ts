@@ -48,5 +48,7 @@ export default defineConfig({
     '*-lock.yaml',
     'skills-lock.json',
     'apps/server/internal/router/admin-openapi.json',
+    // 后端生成器的输出，Go 测试逐字节比对，格式化后会对不上。
+    'docs/vogo/generated/admin-api-contract.md',
   ],
 });

@@ -54,11 +54,6 @@ func insertRetriedShardsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture,
 			return retriedShardsFixture{}, err
 		}
 	}
-	// 回收站里的尝试不计入总数，也不出现在详情和分页里。
-	if _, err = tx.ExecContext(ctx, `INSERT INTO job_execution_attempt (id,tenant_id,execution_id,shard_id,attempt_no,status,deleted_at)
-		VALUES($1,'default',$2,$3,$4,'failed',NOW())`, snowflake.GenID(), executionID, retriedShard, retried+1); err != nil {
-		return retriedShardsFixture{}, err
-	}
 	if _, err = tx.ExecContext(ctx, `UPDATE job_execution_shard SET current_attempt=$1 WHERE tenant_id='default' AND id=$2`, retried, retriedShard); err != nil {
 		return retriedShardsFixture{}, err
 	}

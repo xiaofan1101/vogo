@@ -35,7 +35,7 @@ func (s *Service) Overview(ctx context.Context) (*jobmodel.OverviewOutput, error
 			return nil, err
 		}
 	}
-	executions := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantID).Where("e.deleted_at IS NULL")
+	executions := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantID)
 	executions, err = applyExecutionSnapshotDataScope(ctx, executions, "e")
 	if err != nil {
 		return nil, err

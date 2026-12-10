@@ -41,12 +41,8 @@ type JobExecutionAttemptColumns struct {
 	Retryable       string //
 	Result          string //
 	ErrorMessage    string //
-	CreatedBy       string //
-	UpdatedBy       string //
-	DeletedBy       string //
 	CreatedAt       string //
 	UpdatedAt       string //
-	DeletedAt       string //
 	LogBytes        string // 已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入
 }
 
@@ -72,12 +68,8 @@ var jobExecutionAttemptColumns = JobExecutionAttemptColumns{
 	Retryable:       "retryable",
 	Result:          "result",
 	ErrorMessage:    "error_message",
-	CreatedBy:       "created_by",
-	UpdatedBy:       "updated_by",
-	DeletedBy:       "deleted_by",
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
-	DeletedAt:       "deleted_at",
 	LogBytes:        "log_bytes",
 }
 

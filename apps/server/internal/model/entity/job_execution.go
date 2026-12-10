@@ -38,10 +38,6 @@ type JobExecution struct {
 	ScriptDependentsAllowed bool        `json:"script_dependents_allowed" orm:"script_dependents_allowed" description:""`
 	CancelRequestedAt       *gtime.Time `json:"cancel_requested_at"       orm:"cancel_requested_at"       description:""`
 	TraceId                 string      `json:"trace_id"                  orm:"trace_id"                  description:""`
-	CreatedBy               int64       `json:"created_by"                orm:"created_by"                description:""`
-	UpdatedBy               int64       `json:"updated_by"                orm:"updated_by"                description:""`
-	DeletedBy               int64       `json:"deleted_by"                orm:"deleted_by"                description:""`
 	CreatedAt               *gtime.Time `json:"created_at"                orm:"created_at"                description:""`
 	UpdatedAt               *gtime.Time `json:"updated_at"                orm:"updated_at"                description:""`
-	DeletedAt               *gtime.Time `json:"deleted_at"                orm:"deleted_at"                description:""`
 }

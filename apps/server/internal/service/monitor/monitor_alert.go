@@ -423,7 +423,7 @@ func ensureMonitorAlertRuleCapacityTx(ctx context.Context, tx gdb.TX, tenantId s
 // cancelMonitorRuleDeliveriesTx 取消规则排队中和等待重试的投递：规则删除或停用后不再对外发送。正在发送的投递不动。
 // reasonKey 是写进投递记录的原因编码。
 func cancelMonitorRuleDeliveriesTx(ctx context.Context, tx gdb.TX, tenantId string, ruleIds []int64, reasonKey string) error {
-	incidents := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Unscoped().Fields("id").
+	incidents := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).Fields("id").
 		Where(do.MonitorAlertIncident{TenantId: tenantId}).WhereIn("rule_id", ruleIds)
 	_, err := dao.MonitorAlertDelivery.Ctx(ctx).TX(tx).Where(do.MonitorAlertDelivery{TenantId: tenantId}).
 		WhereIn("status", []string{"queued", "failed"}).WhereIn("incident_id", incidents).
@@ -472,7 +472,7 @@ func (s *sMonitor) AlertIncidentList(ctx context.Context, input *model.MonitorAl
 	output := &model.MonitorAlertIncidentListOutput{Items: []model.MonitorAlertIncidentItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).As("i").LeftJoin("monitor_alert_rule r", "r.id=i.rule_id AND r.tenant_id=i.tenant_id").
-			Where("i.tenant_id", tenantId).WhereNull("i.deleted_at")
+			Where("i.tenant_id", tenantId)
 		if input.Status != "" {
 			query = query.Where("i.status", strings.TrimSpace(input.Status))
 		}
@@ -512,7 +512,7 @@ func (s *sMonitor) AlertIncidentDetail(ctx context.Context, id int64) (*model.Mo
 			RuleName string `json:"rule_name"`
 		}
 		if err := dao.MonitorAlertIncident.Ctx(ctx).TX(tx).As("i").LeftJoin("monitor_alert_rule r", "r.id=i.rule_id AND r.tenant_id=i.tenant_id").
-			Fields("i.*,COALESCE(r.name,'') AS rule_name").Where("i.id", id).Where("i.tenant_id", tenantId).WhereNull("i.deleted_at").Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
+			Fields("i.*,COALESCE(r.name,'') AS rule_name").Where("i.id", id).Where("i.tenant_id", tenantId).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == 0 {

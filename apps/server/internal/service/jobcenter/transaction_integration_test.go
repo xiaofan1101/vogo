@@ -245,8 +245,8 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 	}
 	if err = g.DB().Raw(`SELECT s.id AS shard_id,a.id AS attempt_id
 		FROM shared.job_execution_shard s
-		JOIN shared.job_execution_attempt a ON a.shard_id=s.id AND a.deleted_at IS NULL
-		WHERE s.tenant_id='default' AND s.execution_id=$1 AND s.deleted_at IS NULL`, executionID).Scan(&leased); err != nil {
+		JOIN shared.job_execution_attempt a ON a.shard_id=s.id
+		WHERE s.tenant_id='default' AND s.execution_id=$1`, executionID).Scan(&leased); err != nil {
 		t.Fatal(err)
 	}
 	leaseToken := base + 4

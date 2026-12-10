@@ -323,7 +323,7 @@ func (s *Service) triggerJobTx(
 		TriggerKey: triggerKey, Status: executionStatus, DefinitionSnapshot: gjson.New(snapshot), TriggerParams: gjson.New(encryptedTriggerParams),
 		Result: gjson.New(map[string]any{}), TotalShards: totalShards, TriggeredAt: now, RequestedBy: requestedBy,
 		ScriptDependentsAllowed: scriptDependentsAllowed,
-		TraceId:                 traceIdFromContext(ctx), CreatedBy: requestedBy, UpdatedBy: requestedBy,
+		TraceId:                 traceIdFromContext(ctx),
 	}
 	if parentExecutionId > 0 {
 		data.ParentExecutionId = parentExecutionId
@@ -344,7 +344,6 @@ func (s *Service) triggerJobTx(
 			Id: shardID, TenantId: tenantId, ExecutionId: output.ExecutionId, ShardIndex: 0, ShardTotal: 1,
 			ShardParam: gjson.New(map[string]any{"index": 0, "total": 1}), Status: jobmodel.ExecutionStatusSkipped,
 			CurrentAttempt: 1, Result: gjson.New(map[string]any{}), ErrorMessage: data.ErrorMessage, FinishedAt: now,
-			CreatedBy: requestedBy, UpdatedBy: requestedBy,
 		}).Insert(); err != nil {
 			return nil, err
 		}
@@ -352,7 +351,6 @@ func (s *Service) triggerJobTx(
 			Id: attemptID, TenantId: tenantId, ExecutionId: output.ExecutionId, ShardId: shardID, AttemptNo: 1,
 			Status: jobmodel.ExecutionStatusSkipped, AvailableAt: now, LeaseToken: 0, Retryable: false,
 			Result: gjson.New(map[string]any{}), ErrorMessage: data.ErrorMessage, FinishedAt: now,
-			CreatedBy: requestedBy, UpdatedBy: requestedBy,
 		}).Insert(); err != nil {
 			return nil, err
 		}
@@ -361,7 +359,7 @@ func (s *Service) triggerJobTx(
 		}
 		return output, nil
 	}
-	if err = insertQueuedShardsTx(ctx, tx, tenantId, output.ExecutionId, totalShards, preferredAgents, requestedBy, now); err != nil {
+	if err = insertQueuedShardsTx(ctx, tx, tenantId, output.ExecutionId, totalShards, preferredAgents, now); err != nil {
 		return nil, err
 	}
 	_, err = tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where(do.JobDefinition{Id: job.Id, TenantId: tenantId}).Data(do.JobDefinition{LastTriggeredAt: now}).Update()
@@ -379,7 +377,6 @@ func insertQueuedShardsTx(
 	executionId int64,
 	totalShards int,
 	preferredAgents []int64,
-	requestedBy int64,
 	now *gtime.Time,
 ) error {
 	shards := make([]do.JobExecutionShard, 0, totalShards)
@@ -393,12 +390,11 @@ func insertQueuedShardsTx(
 		shards = append(shards, do.JobExecutionShard{
 			Id: shardId, TenantId: tenantId, ExecutionId: executionId, ShardIndex: shardIndex, ShardTotal: totalShards,
 			ShardParam: gjson.New(map[string]any{"index": shardIndex, "total": totalShards}), PreferredAgentId: preferredAgentId,
-			Status: jobmodel.ExecutionStatusQueued, CurrentAttempt: 1, CreatedBy: requestedBy, UpdatedBy: requestedBy,
+			Status: jobmodel.ExecutionStatusQueued, CurrentAttempt: 1,
 		})
 		attempts = append(attempts, do.JobExecutionAttempt{
 			Id: snowflake.GenID(), TenantId: tenantId, ExecutionId: executionId, ShardId: shardId, AttemptNo: 1,
 			Status: jobmodel.ExecutionStatusQueued, AvailableAt: now, LeaseToken: 0, Retryable: true, Result: gjson.New(map[string]any{}),
-			CreatedBy: requestedBy, UpdatedBy: requestedBy,
 		})
 	}
 	if _, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Data(shards).Batch(executionInsertBatchSize).Insert(); err != nil {
@@ -423,9 +419,9 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 		selector = job.AgentSelector.String()
 	}
 	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(`a.id,a.total_slots,a.available_slots,
-		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.status IN ('dispatching','running','cancelling') AND x.deleted_at IS NULL) AS running,
-		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.deleted_at IS NULL) AS dispatch_count,
-		(SELECT MAX(x.dispatched_at) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.deleted_at IS NULL) AS last_assigned_at`).
+		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.status IN ('dispatching','running','cancelling')) AS running,
+		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id) AS dispatch_count,
+		(SELECT MAX(x.dispatched_at) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id) AS last_assigned_at`).
 		Where(do.AgentNode{TenantId: tenantId, RuntimeEnvironmentId: job.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.deleted_at IS NULL").
 		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", job.HandlerType).
@@ -445,7 +441,7 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 	if route == "round_robin" {
 		queuedShardCount, countErr := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).As("s").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=s.execution_id AND e.tenant_id=s.tenant_id").
-			Where("s.tenant_id", tenantId).Where("e.runtime_environment_id", job.RuntimeEnvironmentId).Where("s.deleted_at IS NULL").Count()
+			Where("s.tenant_id", tenantId).Where("e.runtime_environment_id", job.RuntimeEnvironmentId).Count()
 		if countErr != nil {
 			return nil, route, countErr
 		}

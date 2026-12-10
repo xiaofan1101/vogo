@@ -246,11 +246,11 @@ func (s *Service) markTimedOutExecutionsTx(ctx context.Context, tx gdb.TX, tenan
 		FROM job_execution e
 		WHERE a.tenant_id=$1 AND e.tenant_id=a.tenant_id AND e.id=a.execution_id
 		AND e.timeout_at<=NOW() AND e.status IN ('dispatching','running')
-		AND a.status IN ('dispatching','running') AND a.deleted_at IS NULL AND e.deleted_at IS NULL`, tenantID, executionTimeoutError); err != nil {
+		AND a.status IN ('dispatching','running')`, tenantID, executionTimeoutError); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE job_execution SET status='cancelling',error_message=$2,updated_at=NOW()
-		WHERE tenant_id=$1 AND timeout_at<=NOW() AND status IN ('dispatching','running') AND deleted_at IS NULL`, tenantID, executionTimeoutError)
+		WHERE tenant_id=$1 AND timeout_at<=NOW() AND status IN ('dispatching','running')`, tenantID, executionTimeoutError)
 	return err
 }
 
@@ -259,7 +259,7 @@ func (s *Service) recoverExpiredAttemptsTx(ctx context.Context, tx gdb.TX, tenan
 	var attempts []entity.JobExecutionAttempt
 	if err := tx.Ctx(ctx).GetScan(&attempts, `SELECT * FROM job_execution_attempt
 		WHERE tenant_id=$1 AND status IN ('dispatching','running','cancelling')
-		AND lease_expires_at<=NOW() AND deleted_at IS NULL
+		AND lease_expires_at<=NOW()
 		ORDER BY lease_expires_at,id FOR UPDATE SKIP LOCKED LIMIT $2`, tenantID, batchSize); err != nil {
 		return err
 	}
@@ -340,7 +340,7 @@ func (s *Service) selectRetryPreferredAgent(ctx context.Context, tx gdb.TX, tena
 	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(`a.id,a.available_slots,
 		(SELECT COUNT(*) FROM job_execution_attempt active
 		 WHERE active.tenant_id=a.tenant_id AND active.agent_id=a.id
-		 AND active.status IN ('dispatching','running','cancelling') AND active.deleted_at IS NULL) AS running`).
+		 AND active.status IN ('dispatching','running','cancelling')) AS running`).
 		Where(do.AgentNode{TenantId: tenantID, RuntimeEnvironmentId: execution.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.available_slots>0 AND a.deleted_at IS NULL").
 		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", handlerType).

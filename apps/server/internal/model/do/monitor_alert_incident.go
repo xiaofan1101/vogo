@@ -33,5 +33,4 @@ type MonitorAlertIncident struct {
 	Detail          *gjson.Json //
 	CreatedAt       *gtime.Time //
 	UpdatedAt       *gtime.Time //
-	DeletedAt       *gtime.Time //
 }

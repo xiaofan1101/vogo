@@ -238,7 +238,7 @@ func buildCancelStaleAlertEventsSQL() string {
 	return `
 		WITH victims AS (
 			SELECT id FROM job_alert_event
-			 WHERE tenant_id=$1 AND created_at<$2 AND deleted_at IS NULL
+			 WHERE tenant_id=$1 AND created_at<$2
 			   AND (status='queued' OR (status='failed' AND retry_count < $4))
 			 ORDER BY created_at,id
 			 FOR UPDATE SKIP LOCKED
@@ -267,7 +267,7 @@ func buildDeleteExpiredAlertEventsSQL() string {
 }
 
 // buildDeleteExpiredExecutionsSQL 删除一批过期的已结束执行，连同它们的分片、尝试和日志。两种执行留到引用它的记录清掉之后：
-// 还有未删除告警事件的；还被未删除的子执行（依赖触发的下游执行，parent_execution_id）引用的。子执行在父执行结束后才创建，
+// 还有告警事件的；还被子执行（依赖触发的下游执行，parent_execution_id）引用的。子执行在父执行结束后才创建，
 // 通常晚于父执行到期，父执行先删会让子执行指向不存在的执行；依赖不能成环，子执行清掉后父执行在下一批或下一轮清理。
 func buildDeleteExpiredExecutionsSQL() string {
 	return `
@@ -278,12 +278,10 @@ func buildDeleteExpiredExecutionsSQL() string {
 			   AND NOT EXISTS (
 				SELECT 1 FROM job_alert_event event
 				 WHERE event.tenant_id=execution.tenant_id AND event.execution_id=execution.id
-				   AND event.deleted_at IS NULL
 			   )
 			   AND NOT EXISTS (
 				SELECT 1 FROM job_execution child
 				 WHERE child.tenant_id=execution.tenant_id AND child.parent_execution_id=execution.id
-				   AND child.deleted_at IS NULL
 			   )
 			 ORDER BY execution.finished_at,execution.id
 			 FOR UPDATE SKIP LOCKED

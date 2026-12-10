@@ -55,7 +55,7 @@ func (s *Service) expireStaleQueuedAttemptsTx(ctx context.Context, tx gdb.TX, te
 	claimable, claimableArgs := agentCanClaimCondition(s.agentOnlineSince(now))
 	var attempts []queuedAttemptRef
 	if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id,a.execution_id,a.shard_id").
-		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
+		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
 		Where("a.tenant_id", tenantID).Where("a.status", jobmodel.ExecutionStatusQueued).
 		Where("a.available_at < ?", now.Add(-queuedAttemptExpiry)).
 		Where("NOT EXISTS (SELECT 1 FROM agent_node n WHERE "+claimable+")", claimableArgs...).
@@ -71,7 +71,7 @@ func (s *Service) expireStaleQueuedAttemptsTx(ctx context.Context, tx gdb.TX, te
 func (s *Service) cancelUntrustedScriptAttemptsTx(ctx context.Context, tx gdb.TX, tenantID string, environmentID int64) error {
 	var attempts []queuedAttemptRef
 	if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id,a.execution_id,a.shard_id").
-		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
+		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
 		Where("a.tenant_id", tenantID).Where("a.status", jobmodel.ExecutionStatusQueued).
 		Where("e.runtime_environment_id", environmentID).
 		WhereIn("e.definition_snapshot->>'handlerType'", trustedExecutionHandlerTypes()).

@@ -83,7 +83,7 @@ func LockTenantBudgetTx(ctx context.Context, tx gdb.TX, tenantID string) error {
 func UsedTx(ctx context.Context, tx gdb.TX, tenantID string, now time.Time) (int, error) {
 	since := now.Add(-BudgetWindow)
 	value, err := tx.Ctx(ctx).GetValue(`SELECT
-		(SELECT COUNT(*) FROM job_alert_event WHERE tenant_id=$1 AND channel='email' AND deleted_at IS NULL
+		(SELECT COUNT(*) FROM job_alert_event WHERE tenant_id=$1 AND channel='email'
 			AND ((status='sent' AND scheduled_at >= $2) OR status='sending'))
 		+ (SELECT COUNT(*) FROM monitor_alert_delivery WHERE tenant_id=$1 AND channel='email'
 			AND ((status='sent' AND sent_at >= $2) OR status='sending'))`, tenantID, since)

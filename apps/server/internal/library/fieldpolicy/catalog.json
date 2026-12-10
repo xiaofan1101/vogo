@@ -1171,12 +1171,8 @@
         "sent_at",
         "error_message",
         "text_params",
-        "created_by",
-        "updated_by",
-        "deleted_by",
         "created_at",
-        "updated_at",
-        "deleted_at"
+        "updated_at"
       ],
       "owner": "job-center:alert-event",
       "table": "job_alert_event"
@@ -1295,12 +1291,8 @@
         "script_dependents_allowed",
         "cancel_requested_at",
         "trace_id",
-        "created_by",
-        "updated_by",
-        "deleted_by",
         "created_at",
-        "updated_at",
-        "deleted_at"
+        "updated_at"
       ],
       "owner": "job-center:execution",
       "table": "job_execution"
@@ -1328,12 +1320,8 @@
         "retryable",
         "result",
         "error_message",
-        "created_by",
-        "updated_by",
-        "deleted_by",
         "created_at",
         "updated_at",
-        "deleted_at",
         "log_bytes"
       ],
       "owner": "job-center:attempt",
@@ -1356,12 +1344,8 @@
         "error_message",
         "started_at",
         "finished_at",
-        "created_by",
-        "updated_by",
-        "deleted_by",
         "created_at",
-        "updated_at",
-        "deleted_at"
+        "updated_at"
       ],
       "owner": "job-center:shard",
       "table": "job_execution_shard"
@@ -1461,8 +1445,7 @@
         "text_params",
         "detail",
         "created_at",
-        "updated_at",
-        "deleted_at"
+        "updated_at"
       ],
       "owner": "monitor:alert-incident",
       "table": "monitor_alert_incident"
@@ -19254,36 +19237,6 @@
           "writable": false
         },
         {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
           "allowedModes": [],
           "code": "cancelRequestedAt",
           "column": "cancel_requested_at",
@@ -19307,20 +19260,6 @@
           "group": "fixed",
           "name": "创建时间",
           "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -19506,20 +19445,6 @@
           "output": false,
           "sensitive": false,
           "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
         }
       ],
       "hasTenant": true,
@@ -19538,36 +19463,6 @@
     {
       "code": "job-center:shard",
       "fields": [
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
         {
           "allowedModes": [],
           "code": "assignedAgentId",
@@ -19592,20 +19487,6 @@
           "group": "fixed",
           "name": "创建时间",
           "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -19805,20 +19686,6 @@
           "output": false,
           "sensitive": false,
           "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
         }
       ],
       "hasTenant": true,
@@ -19833,36 +19700,6 @@
     {
       "code": "job-center:attempt",
       "fields": [
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
         {
           "allowedModes": [],
           "code": "acknowledgedAt",
@@ -19929,20 +19766,6 @@
           "group": "fixed",
           "name": "创建时间",
           "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -20195,20 +20018,6 @@
           "group": "fixed",
           "name": "修改时间",
           "nameEn": "Updated at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -20990,50 +20799,6 @@
           "writable": false
         },
         {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
           "allowedModes": [],
           "code": "dedupeKey",
           "column": "dedupe_key",
@@ -21114,20 +20879,6 @@
           "group": "fixed",
           "name": "修改时间",
           "nameEn": "Updated at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -23867,21 +23618,6 @@
           "group": "audit",
           "name": "创建时间",
           "nameEn": "Created at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
           "output": true,
           "sensitive": false,
           "sources": [],

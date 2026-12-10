@@ -110,7 +110,6 @@ func buildClaimAlertEventsSQL() string {
 			   AND status IN ('queued','failed')
 			   AND scheduled_at <= NOW()
 			   AND retry_count < $2
-			   AND deleted_at IS NULL
 			 ORDER BY scheduled_at ASC,id ASC
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT $3
@@ -249,7 +248,7 @@ func (s *Service) claimAlertEvents(ctx context.Context, tenantID string, config 
 				scheduled_at=NOW()+(LEAST($4, $5*POWER(2,retry_count)) * INTERVAL '1 second'),
 				error_message=$6,text_params='{}'::jsonb,updated_at=NOW()
 			WHERE tenant_id=$1 AND status='sending' AND updated_at<NOW()-($2*INTERVAL '1 second')
-			AND retry_count<$3 AND deleted_at IS NULL`, tenantID, staleAfterSeconds, config.MaxAttempts, config.MaxRetrySeconds, config.BaseRetrySeconds,
+			AND retry_count<$3`, tenantID, staleAfterSeconds, config.MaxAttempts, config.MaxRetrySeconds, config.BaseRetrySeconds,
 			alertReasonSendingInterrupted); err != nil {
 			return err
 		}
@@ -310,7 +309,7 @@ func (s *Service) updateAlertDeliveryState(ctx context.Context, tenantID string,
 	return s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
 		result, err := tx.ExecContext(tenantCtx, `UPDATE job_alert_event
 			SET status=$4,retry_count=$5,scheduled_at=$6,sent_at=$7,error_message=$8,text_params=$9::jsonb,updated_at=NOW()
-			WHERE tenant_id=$1 AND id=$2 AND status='sending' AND retry_count=$3 AND deleted_at IS NULL`,
+			WHERE tenant_id=$1 AND id=$2 AND status='sending' AND retry_count=$3`,
 			tenantID, event.Id, event.RetryCount, state.Status, state.RetryCount, gtime.New(state.ScheduledAt), state.SentAt,
 			state.ErrorMessage.Key, i18n.ParamsJSON(state.ErrorMessage.Params).MustToJsonString())
 		if err != nil {

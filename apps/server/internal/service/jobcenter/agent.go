@@ -620,8 +620,8 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	for claimIndex := 0; claimIndex < limit; claimIndex++ {
 		var candidate candidate
 		if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id").
-			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id AND s.deleted_at IS NULL").
-			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
+			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id").
+			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
 			Where("EXISTS (SELECT 1 FROM agent_node n WHERE n.id=? AND "+claimable+")", append([]any{identity.AgentRecordId}, claimableArgs...)...).
 			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).Where("e.cancel_requested_at IS NULL").
 			Where("a.available_at<=NOW()").Where("e.runtime_environment_id", identity.RuntimeEnvironmentId).
@@ -637,14 +637,14 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ga
 				JOIN job_execution ge ON ge.id=ga.execution_id AND ge.tenant_id=ga.tenant_id
 				WHERE ga.tenant_id=a.tenant_id AND ge.runtime_environment_id=e.runtime_environment_id
-				AND ga.status IN(?) AND ga.deleted_at IS NULL AND ge.deleted_at IS NULL) <
+				AND ga.status IN(?)) <
 				(SELECT max_concurrency FROM agent_configuration gg
 				 WHERE gg.runtime_environment_id=e.runtime_environment_id AND gg.tenant_id=e.tenant_id
 				 AND gg.agent_type='task' AND gg.status='enabled' AND gg.deleted_at IS NULL)`, activeStatuses).
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ja
 				JOIN job_execution je ON je.id=ja.execution_id AND je.tenant_id=ja.tenant_id
 				WHERE ja.tenant_id=a.tenant_id AND je.job_id=e.job_id
-				AND ja.status IN(?) AND ja.deleted_at IS NULL AND je.deleted_at IS NULL) <
+				AND ja.status IN(?)) <
 				COALESCE(NULLIF(e.definition_snapshot->>'maxConcurrency','')::integer,1)`, activeStatuses).
 			Order("a.available_at ASC,a.id ASC").Limit(1).LockUpdate().Scan(&candidate); err != nil {
 			if isNoAssignmentError(err) {
@@ -1039,16 +1039,16 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 			}).MustToJson()
 			result, err := tx.ExecContext(ctx, `
 					INSERT INTO job_alert_event
-						(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,retry_count,scheduled_at,created_by,updated_by)
+						(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,retry_count,scheduled_at)
 					SELECT $1::bigint,$2::varchar,$3::bigint,$4::bigint,$5::bigint,$6::varchar,$7::varchar,$8::text,$9::varchar,
-						'queued',$10::jsonb,0,$11::timestamptz,0,0
+						'queued',$10::jsonb,0,$11::timestamptz
 					WHERE $12::integer=0 OR NOT EXISTS (
 						SELECT 1 FROM job_alert_event previous
 						WHERE previous.tenant_id=$2 AND previous.rule_id=$3 AND previous.event_type=$6
-						AND previous.channel=$7 AND previous.payload->>'receiverFingerprint'=$13 AND previous.deleted_at IS NULL
+						AND previous.channel=$7 AND previous.payload->>'receiverFingerprint'=$13
 						AND previous.created_at >= $11::timestamptz-($12::integer*INTERVAL '1 second')
 					)
-					ON CONFLICT (tenant_id,dedupe_key,channel) WHERE deleted_at IS NULL DO NOTHING
+					ON CONFLICT (tenant_id,dedupe_key,channel) DO NOTHING
 			`, eventID, tenantID, rule.Id, jobID, executionID, eventType, rule.Channel, encryptedReceiver, dedupeKey,
 				payload, occurredAt, rule.CooldownSeconds, receiverFingerprint)
 			if err != nil {

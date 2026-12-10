@@ -129,7 +129,7 @@ func chargeAttemptLogBytesTx(ctx context.Context, tx gdb.TX, identity jobmodel.A
 	var attempt entity.JobExecutionAttempt
 	err := tx.Ctx(ctx).GetScan(&attempt, `UPDATE job_execution_attempt SET log_bytes=log_bytes+$1,updated_at=NOW()
 		WHERE tenant_id=$2 AND id=$3 AND execution_id=$4 AND shard_id=$5 AND agent_id=$6 AND lease_token=$7
-			AND deleted_at IS NULL AND log_bytes+$1<=$8
+			AND log_bytes+$1<=$8
 		RETURNING id,status,lease_expires_at,finished_at`,
 		charge, identity.TenantId, chunk.AttemptId, chunk.ExecutionId, chunk.ShardId, identity.AgentRecordId, chunk.LeaseToken, maxAttemptLogBytes)
 	return attempt, optionalScanError(err)

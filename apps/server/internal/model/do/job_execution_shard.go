@@ -27,10 +27,6 @@ type JobExecutionShard struct {
 	ErrorMessage     any         //
 	StartedAt        *gtime.Time //
 	FinishedAt       *gtime.Time //
-	CreatedBy        any         //
-	UpdatedBy        any         //
-	DeletedBy        any         //
 	CreatedAt        *gtime.Time //
 	UpdatedAt        *gtime.Time //
-	DeletedAt        *gtime.Time //
 }

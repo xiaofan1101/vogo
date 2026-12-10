@@ -103,7 +103,7 @@ func cancelClaimedAlertEventsTx(ctx context.Context, tx gdb.TX, tenantID string,
 // remainingAlertEventCapacityTx 返回租户还能新增的待投递告警事件数（见 maxTenantPendingAlertEvents）。计数最多扫描上限条数。
 func remainingAlertEventCapacityTx(ctx context.Context, tx gdb.TX, tenantID string, maxAttempts int) (int, error) {
 	pending, err := tx.Ctx(ctx).GetValue(`SELECT count(*) FROM (SELECT 1 FROM job_alert_event
-		WHERE tenant_id=? AND deleted_at IS NULL AND (status IN ('queued','sending') OR (status='failed' AND retry_count < ?))
+		WHERE tenant_id=? AND (status IN ('queued','sending') OR (status='failed' AND retry_count < ?))
 		LIMIT ?) pending`, tenantID, maxAttempts, maxTenantPendingAlertEvents)
 	if err != nil {
 		return 0, err

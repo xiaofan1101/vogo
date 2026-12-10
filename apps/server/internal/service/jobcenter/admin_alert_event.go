@@ -21,9 +21,9 @@ import (
 func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobAlertEvent.Ctx(ctx).As("event").
-		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id AND e.deleted_at IS NULL").
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id").
 		LeftJoin("job_alert_rule rule", "rule.id=event.rule_id AND rule.tenant_id=event.tenant_id AND rule.deleted_at IS NULL").
-		Where("event.tenant_id", tenantId).Where("event.deleted_at IS NULL")
+		Where("event.tenant_id", tenantId)
 	var err error
 	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
 	if err != nil {
@@ -96,8 +96,8 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobAlertEvent.Ctx(ctx).As("event").
-		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id AND e.deleted_at IS NULL").
-		Where("event.tenant_id", tenantId).Where("event.id", id).Where("event.deleted_at IS NULL")
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id").
+		Where("event.tenant_id", tenantId).Where("event.id", id)
 	var err error
 	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
 	if err != nil {
@@ -136,7 +136,7 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).
-		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", TextParams: i18n.ParamsJSON(nil), UpdatedBy: userIdFromContext(ctx)}).Update()
+		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", TextParams: i18n.ParamsJSON(nil)}).Update()
 	if err != nil {
 		return err
 	}
@@ -149,8 +149,8 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobAlertEvent.Ctx(ctx).As("event").
-		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id AND e.deleted_at IS NULL").
-		Where("event.tenant_id", tenantId).Where("event.id", id).Where("event.deleted_at IS NULL")
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id").
+		Where("event.tenant_id", tenantId).Where("event.id", id)
 	var err error
 	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
 	if err != nil {
@@ -171,7 +171,7 @@ func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
 		Where(do.JobAlertEvent{Id: id, TenantId: tenantId}).WhereIn("status", []string{alertStatusQueued, alertStatusSending}).
-		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: alertReasonCancelledByAdmin, TextParams: i18n.ParamsJSON(nil), UpdatedBy: userIdFromContext(ctx)}).Update()
+		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: alertReasonCancelledByAdmin, TextParams: i18n.ParamsJSON(nil)}).Update()
 	if err != nil {
 		return err
 	}

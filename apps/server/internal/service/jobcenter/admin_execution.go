@@ -39,7 +39,7 @@ var executionItemFields = fmt.Sprintf(`e.id,e.job_id,e.job_code,e.job_name,e.def
 
 func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionListInput) (*jobmodel.ExecutionListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
-	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId).Where("e.deleted_at IS NULL")
+	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId)
 	var err error
 	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
 	if err != nil {
@@ -81,7 +81,7 @@ func executionErrorText(ctx context.Context, stored string) string {
 
 func (s *Service) executionWithAccess(ctx context.Context, id int64) (*jobmodel.ExecutionItem, error) {
 	tenantId := tenantIdFromContext(ctx)
-	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId).Where("e.id", id).Where("e.deleted_at IS NULL")
+	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId).Where("e.id", id)
 	var err error
 	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
 	if err != nil {
@@ -124,8 +124,8 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	}
 	if err = dao.JobExecutionShard.Ctx(ctx).As("s").LeftJoin("agent_node a", "a.id=s.assigned_agent_id AND a.tenant_id=s.tenant_id").
 		Fields(fmt.Sprintf(`s.id,s.execution_id,s.shard_index,s.shard_total,s.status,s.current_attempt,s.assigned_agent_id AS agent_id,COALESCE(a.name,a.agent_id,'') AS agent_name,s.started_at,s.finished_at,LEFT(s.error_message,%d) AS error,
-			(SELECT COUNT(*) FROM job_execution_attempt c WHERE c.tenant_id=s.tenant_id AND c.shard_id=s.id AND c.deleted_at IS NULL) AS attempt_count`, maxListedErrorRunes)).
-		Where("s.tenant_id", tenantIdFromContext(ctx)).Where("s.execution_id", id).Where("s.deleted_at IS NULL").Order("s.shard_index ASC").Scan(&output.Shards); err != nil {
+			(SELECT COUNT(*) FROM job_execution_attempt c WHERE c.tenant_id=s.tenant_id AND c.shard_id=s.id) AS attempt_count`, maxListedErrorRunes)).
+		Where("s.tenant_id", tenantIdFromContext(ctx)).Where("s.execution_id", id).Order("s.shard_index ASC").Scan(&output.Shards); err != nil {
 		return nil, err
 	}
 	for index := range output.Shards {
@@ -181,22 +181,21 @@ func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionA
 			return err
 		}
 		if _, err := tx.ExecContext(txCtx, `UPDATE job_execution SET cancel_requested_at=COALESCE(cancel_requested_at,NOW()),updated_at=NOW()
-			WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL`, tenantId, input.Id); err != nil {
+			WHERE tenant_id=$1 AND id=$2`, tenantId, input.Id); err != nil {
 			return err
 		}
-		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{"queued", "dispatching"}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: input.Reason, UpdatedBy: input.OperatorId}).Update(); err != nil {
+		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{"queued", "dispatching"}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelled, FinishedAt: gtime.Now(), ErrorMessage: input.Reason}).Update(); err != nil {
 			return err
 		}
 		// 已因超时转为 cancelling 的尝试同样改写原因：节点回报“已取消”时按人工取消结算，不再当成超时。
-		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: input.Reason, UpdatedBy: input.OperatorId}).Update(); err != nil {
+		if _, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}).Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: input.Reason}).Update(); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(txCtx, `UPDATE job_execution_shard s
 			SET status='cancelled',finished_at=NOW(),error_message=$3,updated_at=NOW()
 			WHERE s.tenant_id=$1 AND s.execution_id=$2 AND s.status NOT IN ('succeeded','failed','timed_out','cancelled','skipped')
 			AND NOT EXISTS (SELECT 1 FROM job_execution_attempt a WHERE a.tenant_id=s.tenant_id AND a.shard_id=s.id
-				AND a.status IN ('running','cancelling') AND a.deleted_at IS NULL)
-			AND s.deleted_at IS NULL`, tenantId, input.Id, input.Reason); err != nil {
+				AND a.status IN ('running','cancelling'))`, tenantId, input.Id, input.Reason); err != nil {
 			return err
 		}
 		active, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Where(do.JobExecutionAttempt{TenantId: tenantId, ExecutionId: input.Id}).WhereIn("status", []string{jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}).Count()
@@ -205,7 +204,7 @@ func (s *Service) ExecutionCancel(ctx context.Context, input jobmodel.ExecutionA
 		}
 		if active > 0 {
 			if _, err = tx.Model(dao.JobExecution.Table()).Ctx(txCtx).Where(do.JobExecution{Id: input.Id, TenantId: tenantId}).Data(do.JobExecution{
-				Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: input.Reason, UpdatedBy: input.OperatorId,
+				Status: jobmodel.ExecutionStatusCancelling, ErrorMessage: input.Reason,
 			}).Update(); err != nil {
 				return err
 			}

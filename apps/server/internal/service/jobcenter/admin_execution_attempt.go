@@ -30,7 +30,7 @@ func recentExecutionAttempts(ctx context.Context, tenantId string, executionId i
 		return items, err
 	}
 	err = dao.JobExecutionAttempt.Ctx(ctx).As("a").Fields(executionAttemptItemFields).
-		Where("a.tenant_id", tenantId).Where("a.execution_id", executionId).WhereIn("a.id", ids).Where("a.deleted_at IS NULL").
+		Where("a.tenant_id", tenantId).Where("a.execution_id", executionId).WhereIn("a.id", ids).
 		Order("a.shard_id ASC,a.attempt_no ASC").Scan(&items)
 	return renderAttemptErrors(ctx, items), err
 }
@@ -51,9 +51,9 @@ func recentShardAttemptIds(ctx context.Context, tenantId string, executionId int
 	}
 	if err := dao.JobExecutionAttempt.DB().Ctx(ctx).Raw(`SELECT recent.id FROM job_execution_shard s
 		CROSS JOIN LATERAL (SELECT a.id FROM job_execution_attempt a
-			WHERE a.tenant_id=s.tenant_id AND a.shard_id=s.id AND a.deleted_at IS NULL
+			WHERE a.tenant_id=s.tenant_id AND a.shard_id=s.id
 			ORDER BY a.attempt_no DESC LIMIT ?) recent
-		WHERE s.tenant_id=? AND s.execution_id=? AND s.deleted_at IS NULL`, perShard, tenantId, executionId).Scan(&rows); err != nil {
+		WHERE s.tenant_id=? AND s.execution_id=?`, perShard, tenantId, executionId).Scan(&rows); err != nil {
 		return nil, optionalScanError(err)
 	}
 	ids := make([]int64, 0, len(rows))
@@ -69,8 +69,7 @@ func (s *Service) ExecutionShardAttempts(ctx context.Context, input jobmodel.Exe
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
-	shards, err := dao.JobExecutionShard.Ctx(ctx).Where(do.JobExecutionShard{Id: input.ShardId, TenantId: tenantId, ExecutionId: input.ExecutionId}).
-		Where("deleted_at IS NULL").Count()
+	shards, err := dao.JobExecutionShard.Ctx(ctx).Where(do.JobExecutionShard{Id: input.ShardId, TenantId: tenantId, ExecutionId: input.ExecutionId}).Count()
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +78,7 @@ func (s *Service) ExecutionShardAttempts(ctx context.Context, input jobmodel.Exe
 	}
 	page, pageSize := executionShardAttemptPage(input.PageInput)
 	model := dao.JobExecutionAttempt.Ctx(ctx).As("a").Where("a.tenant_id", tenantId).Where("a.execution_id", input.ExecutionId).
-		Where("a.shard_id", input.ShardId).Where("a.deleted_at IS NULL")
+		Where("a.shard_id", input.ShardId)
 	total, err := model.Clone().Count()
 	if err != nil {
 		return nil, err

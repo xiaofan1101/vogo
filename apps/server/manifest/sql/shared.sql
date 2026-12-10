@@ -924,7 +924,6 @@ CREATE TABLE shared.monitor_alert_incident (
     detail jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
     CONSTRAINT monitor_alert_incident_pkey PRIMARY KEY (id),
     CONSTRAINT chk_monitor_alert_incident_status CHECK (status IN ('firing', 'acknowledged', 'resolved')),
     CONSTRAINT chk_monitor_alert_incident_occurrence CHECK (occurrence_count > 0),
@@ -1522,12 +1521,8 @@ CREATE TABLE shared.job_execution (
     script_dependents_allowed boolean DEFAULT false NOT NULL,
     cancel_requested_at timestamp with time zone,
     trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
     CONSTRAINT job_execution_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_execution_trigger CHECK (trigger_type IN ('cron', 'fixed_interval', 'fixed_delay', 'manual', 'api', 'parent', 'retry')),
     CONSTRAINT chk_job_execution_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped')),
@@ -1551,12 +1546,8 @@ CREATE TABLE shared.job_execution_shard (
     error_message text DEFAULT ''::text NOT NULL,
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
     CONSTRAINT job_execution_shard_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_execution_shard_index CHECK (shard_index >= 0 AND shard_index < shard_total),
     CONSTRAINT chk_job_execution_shard_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped'))
@@ -1583,12 +1574,8 @@ CREATE TABLE shared.job_execution_attempt (
     retryable boolean DEFAULT true NOT NULL,
     result jsonb DEFAULT '{}'::jsonb NOT NULL,
     error_message text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
     CONSTRAINT job_execution_attempt_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_execution_attempt_no CHECK (attempt_no > 0),
     CONSTRAINT chk_job_execution_attempt_lease CHECK (lease_token >= 0),
@@ -1655,12 +1642,8 @@ CREATE TABLE shared.job_alert_event (
     sent_at timestamp with time zone,
     error_message text DEFAULT ''::text NOT NULL,
     text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
     CONSTRAINT job_alert_event_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_alert_event_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
     CONSTRAINT chk_job_alert_event_retry CHECK (retry_count >= 0),
@@ -1703,22 +1686,22 @@ CREATE INDEX idx_job_definition_dept ON shared.job_definition USING btree (tenan
 CREATE UNIQUE INDEX uk_job_dependency_edge ON shared.job_dependency USING btree (tenant_id, parent_job_id, child_job_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_dependency_child ON shared.job_dependency USING btree (tenant_id, child_job_id, status) WHERE (deleted_at IS NULL);
 -- shared.job_execution indexes
-CREATE UNIQUE INDEX uk_job_execution_trigger ON shared.job_execution USING btree (tenant_id, trigger_key) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_job_created ON shared.job_execution USING btree (tenant_id, job_id, created_at DESC) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_status_created ON shared.job_execution USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_terminal_finished ON shared.job_execution USING btree (tenant_id, finished_at) WHERE (status IN ('succeeded', 'failed', 'timed_out', 'cancelled', 'skipped') AND deleted_at IS NULL);
-CREATE INDEX idx_job_execution_parent ON shared.job_execution USING btree (tenant_id, parent_execution_id) WHERE (parent_execution_id IS NOT NULL AND deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_execution_trigger ON shared.job_execution USING btree (tenant_id, trigger_key);
+CREATE INDEX idx_job_execution_job_created ON shared.job_execution USING btree (tenant_id, job_id, created_at DESC);
+CREATE INDEX idx_job_execution_status_created ON shared.job_execution USING btree (tenant_id, status, created_at DESC);
+CREATE INDEX idx_job_execution_terminal_finished ON shared.job_execution USING btree (tenant_id, finished_at) WHERE (status IN ('succeeded', 'failed', 'timed_out', 'cancelled', 'skipped'));
+CREATE INDEX idx_job_execution_parent ON shared.job_execution USING btree (tenant_id, parent_execution_id) WHERE (parent_execution_id IS NOT NULL);
 CREATE INDEX idx_job_execution_created ON shared.job_execution USING btree (tenant_id, created_at);
 -- shared.job_execution_shard indexes
-CREATE UNIQUE INDEX uk_job_execution_shard ON shared.job_execution_shard USING btree (tenant_id, execution_id, shard_index) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_shard_status ON shared.job_execution_shard USING btree (tenant_id, status, updated_at) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_shard_agent ON shared.job_execution_shard USING btree (tenant_id, assigned_agent_id, status) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_execution_shard ON shared.job_execution_shard USING btree (tenant_id, execution_id, shard_index);
+CREATE INDEX idx_job_execution_shard_status ON shared.job_execution_shard USING btree (tenant_id, status, updated_at);
+CREATE INDEX idx_job_execution_shard_agent ON shared.job_execution_shard USING btree (tenant_id, assigned_agent_id, status);
 -- shared.job_execution_attempt indexes
-CREATE UNIQUE INDEX uk_job_execution_attempt ON shared.job_execution_attempt USING btree (tenant_id, shard_id, attempt_no) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_attempt_available ON shared.job_execution_attempt USING btree (tenant_id, status, available_at) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_attempt_lease ON shared.job_execution_attempt USING btree (tenant_id, lease_expires_at) WHERE (status = 'running' AND deleted_at IS NULL);
-CREATE INDEX idx_job_execution_attempt_agent ON shared.job_execution_attempt USING btree (tenant_id, agent_id, status) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_execution_attempt_execution ON shared.job_execution_attempt USING btree (tenant_id, execution_id, shard_id, attempt_no) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_execution_attempt ON shared.job_execution_attempt USING btree (tenant_id, shard_id, attempt_no);
+CREATE INDEX idx_job_execution_attempt_available ON shared.job_execution_attempt USING btree (tenant_id, status, available_at);
+CREATE INDEX idx_job_execution_attempt_lease ON shared.job_execution_attempt USING btree (tenant_id, lease_expires_at) WHERE (status = 'running');
+CREATE INDEX idx_job_execution_attempt_agent ON shared.job_execution_attempt USING btree (tenant_id, agent_id, status);
+CREATE INDEX idx_job_execution_attempt_execution ON shared.job_execution_attempt USING btree (tenant_id, execution_id, shard_id, attempt_no);
 -- shared.job_log_chunk indexes
 CREATE UNIQUE INDEX uk_job_log_chunk_seq ON shared.job_log_chunk USING btree (tenant_id, attempt_id, seq);
 CREATE INDEX idx_job_log_chunk_execution ON shared.job_log_chunk USING btree (tenant_id, execution_id, id);
@@ -1727,11 +1710,11 @@ CREATE INDEX idx_job_log_chunk_created ON shared.job_log_chunk USING btree (tena
 CREATE INDEX idx_job_alert_rule_job ON shared.job_alert_rule USING btree (tenant_id, job_id, status) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_alert_rule_status ON shared.job_alert_rule USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
 -- shared.job_alert_event indexes
-CREATE UNIQUE INDEX uk_job_alert_event_dedupe_v2 ON shared.job_alert_event USING btree (tenant_id, dedupe_key, channel) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_alert_event_dispatch ON shared.job_alert_event USING btree (tenant_id, status, scheduled_at) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_alert_event_execution ON shared.job_alert_event USING btree (tenant_id, execution_id, created_at DESC) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_alert_event_rule ON shared.job_alert_event USING btree (tenant_id, rule_id, created_at DESC) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_alert_event_job ON shared.job_alert_event USING btree (tenant_id, job_id, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_alert_event_dedupe_v2 ON shared.job_alert_event USING btree (tenant_id, dedupe_key, channel);
+CREATE INDEX idx_job_alert_event_dispatch ON shared.job_alert_event USING btree (tenant_id, status, scheduled_at);
+CREATE INDEX idx_job_alert_event_execution ON shared.job_alert_event USING btree (tenant_id, execution_id, created_at DESC);
+CREATE INDEX idx_job_alert_event_rule ON shared.job_alert_event USING btree (tenant_id, rule_id, created_at DESC);
+CREATE INDEX idx_job_alert_event_job ON shared.job_alert_event USING btree (tenant_id, job_id, created_at DESC);
 -- shared.monitor_request_bucket indexes
 CREATE UNIQUE INDEX uk_monitor_request_bucket ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at, method, route, status_class);
 CREATE INDEX idx_monitor_request_bucket_range ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at DESC);
@@ -1740,8 +1723,8 @@ CREATE INDEX idx_monitor_request_bucket_route ON shared.monitor_request_bucket U
 CREATE INDEX idx_monitor_alert_rule_status ON shared.monitor_alert_rule USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_monitor_alert_rule_name ON shared.monitor_alert_rule USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
 -- shared.monitor_alert_incident indexes
-CREATE UNIQUE INDEX uk_monitor_alert_incident_open ON shared.monitor_alert_incident USING btree (tenant_id, rule_id, dedupe_key) WHERE (status <> 'resolved' AND deleted_at IS NULL);
-CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident USING btree (tenant_id, status, last_seen_at DESC) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_monitor_alert_incident_open ON shared.monitor_alert_incident USING btree (tenant_id, rule_id, dedupe_key) WHERE (status <> 'resolved');
+CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident USING btree (tenant_id, status, last_seen_at DESC);
 -- shared.monitor_alert_delivery indexes
 CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_delivery USING btree (tenant_id, status, scheduled_at);
 CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);

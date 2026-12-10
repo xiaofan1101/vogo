@@ -17,7 +17,7 @@ import (
 
 // pendingAlertEventsTx 统计租户待投递的告警事件：排队中、发送中，以及失败但还会重试的。
 func pendingAlertEventsTx(ctx context.Context, tx gdb.TX) (int, error) {
-	value, err := tx.GetValue(`SELECT count(*) FROM job_alert_event WHERE tenant_id=$1 AND deleted_at IS NULL
+	value, err := tx.GetValue(`SELECT count(*) FROM job_alert_event WHERE tenant_id=$1
 		AND (status IN ('queued','sending') OR (status='failed' AND retry_count < $2))`, consts.DefaultTenantId, defaultAlertRuntimeConfig().MaxAttempts)
 	return value.Int(), err
 }

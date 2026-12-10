@@ -111,9 +111,9 @@ func (s *sMonitor) Overview(ctx context.Context, input *model.MonitorRangeInput)
 		}
 		if err = tx.Ctx(ctx).Raw(`
 			SELECT
-			  (SELECT COUNT(*) FROM job_execution WHERE tenant_id=$1 AND deleted_at IS NULL AND status IN ('queued','dispatching','running','cancelling'))
+			  (SELECT COUNT(*) FROM job_execution WHERE tenant_id=$1 AND status IN ('queued','dispatching','running','cancelling'))
 			  + (SELECT COUNT(*) FROM sys_export_task WHERE tenant_id=$1 AND deleted_at IS NULL AND status IN ('queued','running')) AS pending,
-			  (SELECT COUNT(*) FROM monitor_alert_incident WHERE tenant_id=$1 AND deleted_at IS NULL AND status IN ('firing','acknowledged')) AS firing`, tenantId).Scan(&operational); err != nil {
+			  (SELECT COUNT(*) FROM monitor_alert_incident WHERE tenant_id=$1 AND status IN ('firing','acknowledged')) AS firing`, tenantId).Scan(&operational); err != nil {
 			return err
 		}
 		output.Summary.PendingTaskCount = operational.Pending

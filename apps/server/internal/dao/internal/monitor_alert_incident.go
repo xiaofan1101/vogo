@@ -41,7 +41,6 @@ type MonitorAlertIncidentColumns struct {
 	Detail          string //
 	CreatedAt       string //
 	UpdatedAt       string //
-	DeletedAt       string //
 }
 
 // monitorAlertIncidentColumns holds the columns for the table monitor_alert_incident.
@@ -66,7 +65,6 @@ var monitorAlertIncidentColumns = MonitorAlertIncidentColumns{
 	Detail:          "detail",
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
-	DeletedAt:       "deleted_at",
 }
 
 // NewMonitorAlertIncidentDao creates and returns a new DAO object for table data access.

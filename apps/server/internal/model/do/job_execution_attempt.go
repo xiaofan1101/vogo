@@ -33,11 +33,7 @@ type JobExecutionAttempt struct {
 	Retryable       any         //
 	Result          *gjson.Json //
 	ErrorMessage    any         //
-	CreatedBy       any         //
-	UpdatedBy       any         //
-	DeletedBy       any         //
 	CreatedAt       *gtime.Time //
 	UpdatedAt       *gtime.Time //
-	DeletedAt       *gtime.Time //
 	LogBytes        any         // 已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入
 }

@@ -90,14 +90,14 @@ func ensureTenantJobQuotaTx(ctx context.Context, tx gdb.TX, tenantID string, new
 }
 
 // ensureTenantExecutionRateTx 检查租户在 tenantExecutionRateWindow 内新建的执行数和分片数。
-// 统计不区分状态，也不排除软删除：跳过、覆盖和立即结束的执行同样写入了快照和触发参数。
+// 统计不区分状态：跳过、覆盖和立即结束的执行同样写入了快照和触发参数。
 // 与 ensureTenantJobQuotaTx 一样依赖 lockTenantJobQuotaTx 串行化；父任务依赖触发不持锁，是软上限。
 func ensureTenantExecutionRateTx(ctx context.Context, tx gdb.TX, tenantID string, newShards int) error {
 	var created struct {
 		Executions int `json:"executions"`
 		Shards     int `json:"shards"`
 	}
-	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Unscoped().
+	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).
 		Fields("COUNT(*) AS executions,COALESCE(SUM(total_shards),0) AS shards").
 		Where("tenant_id", tenantID).
 		Where("created_at >= NOW() - ?::interval", fmt.Sprintf("%d seconds", int(tenantExecutionRateWindow/time.Second))).

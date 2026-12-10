@@ -40,10 +40,6 @@ type JobExecution struct {
 	ScriptDependentsAllowed any         //
 	CancelRequestedAt       *gtime.Time //
 	TraceId                 any         //
-	CreatedBy               any         //
-	UpdatedBy               any         //
-	DeletedBy               any         //
 	CreatedAt               *gtime.Time //
 	UpdatedAt               *gtime.Time //
-	DeletedAt               *gtime.Time //
 }

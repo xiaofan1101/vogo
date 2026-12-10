@@ -403,7 +403,7 @@ func cancelAlertRuleEventsTx(ctx context.Context, tx gdb.TX, tenantID string, ru
 	if keep != nil {
 		model = model.Where("(channel<>? OR COALESCE(payload->>'receiverFingerprint','') NOT IN(?))", keep.Channel, keep.Fingerprints)
 	}
-	_, err := model.Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason, TextParams: i18n.ParamsJSON(nil), UpdatedBy: userIdFromContext(ctx)}).Update()
+	_, err := model.Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: reason, TextParams: i18n.ParamsJSON(nil)}).Update()
 	return err
 }
 

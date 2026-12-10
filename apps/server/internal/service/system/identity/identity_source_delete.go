@@ -8,6 +8,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 )
@@ -67,6 +68,10 @@ func deleteIdentitySourceTx(ctx context.Context, tx gdb.TX, tenant string, id in
 		return err
 	}
 	if _, err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: tenant, SourceId: id}).Delete(); err != nil {
+		return err
+	}
+	// 一并删除的记录删完后，身份源不能再被任何数据以强关系引用（账号、部门、外部身份等上面已拒绝）。
+	if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_identity_source", id, false); err != nil {
 		return err
 	}
 	_, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id}).Delete()

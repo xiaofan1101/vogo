@@ -3,6 +3,7 @@ package relations
 import (
 	"sort"
 
+	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/tenancy"
 )
 
@@ -14,6 +15,9 @@ type TenantOrphanRelation struct {
 	TextReference      bool
 	ChildSoftDelete    bool
 	ParentMustBeActive bool
+	// Historical 是历史引用（tenantHistoricalReferences）：父记录删除后子记录照样保留。不是历史引用的都是强关系，父表不支持
+	// 软删除（物理删除）时也一样：删除父记录前要先处理还在的子记录。
+	Historical bool
 }
 
 var tenantSoftDeleteTables = map[string]bool{
@@ -118,6 +122,7 @@ func TenantOrphanRelations() []TenantOrphanRelation {
 				ChildTable: childTable, ChildColumn: childColumn, ParentTable: parentTable,
 				ChildSoftDelete:    tenantSoftDeleteTables[childTable],
 				ParentMustBeActive: TenantOrphanParentMustBeActive(childTable, childColumn, parentTable),
+				Historical:         tenantHistoricalReferences[childTable+"."+childColumn],
 			})
 		}
 	}
@@ -131,4 +136,22 @@ func TenantOrphanRelations() []TenantOrphanRelation {
 		return left < right
 	})
 	return relations
+}
+
+// ReferenceProtectedTables 是删除前必须做引用检查的租户表：回收站登记的租户资源（代码生成的模块可以引用它们），以及被强关系
+// 引用的表（含代码生成的模块登记的引用）。RestrictDeletedDataChildrenTx 和开发时的仓库检查按这份清单，要在全部 init
+// 登记完之后调用。
+func ReferenceProtectedTables() map[string]bool {
+	tables := map[string]bool{}
+	for _, resource := range recyclecatalog.DeletedDataResources {
+		if !resource.NoTenant && tenancy.IsTenantScopedTable(resource.Table) {
+			tables[resource.Table] = true
+		}
+	}
+	for _, relation := range TenantOrphanRelations() {
+		if !relation.Historical {
+			tables[relation.ParentTable] = true
+		}
+	}
+	return tables
 }

@@ -211,10 +211,12 @@ return err
 
 ### 3.5 删除前的引用检查
 
-项目禁止数据库外键，「哪张表的哪一列指向哪张表」登记在 `internal/library/relations`（`TenantRestoreReferenceColumns`，代码生成的模块由生成的代码登记）。回收站登记的租户资源（`recyclecatalog.DeletedDataResources` 里不带 `NoTenant` 的）被模块删除时，**必须**在删除事务里、软删除之前调用引用检查：
+项目禁止数据库外键，「哪张表的哪一列指向哪张表」登记在 `internal/library/relations`（`TenantRestoreReferenceColumns`，代码生成的模块由生成的代码登记）。受保护的表（`relations.ReferenceProtectedTables`：回收站登记的租户资源，即 `recyclecatalog.DeletedDataResources` 里不带 `NoTenant` 的；以及被强关系引用的租户表，含代码生成的模块登记的）被删除时——软删除和物理删除都算——**必须**在删除事务里、删除之前调用引用检查：
 
 - 还没锁住记录时调用 `relations.RestrictDeletedDataChildrenTx(ctx, tx, "<表>", id)`：先锁住记录，不存在时报 `relations.record_missing`；
-- 已经锁住记录（模块要先报自己的「不存在」提示）时调用 `relations.ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)`。
+- 已经锁住记录（模块要先报自己的「不存在」提示）时调用 `relations.ValidateDeletedDataReferences(ctx, tx, "<表>", id, true)`；物理删除（回收站永久删除、不支持软删除的表）传 `false`，强关系和历史引用、回收站里的子记录都算。
+
+确实不需要检查的删除（保留期清理、套餐同步收回菜单、会员本人注销等）按函数登记在仓库检查的豁免名单（`internal/test/repocheck/delete_reference_check_test.go` 的 `deleteReferenceCheckExemptions`）：豁免哪些表、为什么，业务代码里不另写标记。
 
 模块自己的专门提示（如「该用户是部门负责人」「请先删除子菜单」）放在引用检查之前；批量删除逐条检查，有上下级的先删下级（同一批里还没删的下级会被算作引用，见 `system/menu` 的 `menuIdsChildrenFirst`）。平台跨租户删除时，传给检查的上下文要换成被删除记录的租户（`bizctx.WithValues`，见 `agentmanager` 的 `referenceCheckContext`）。还有未删除的子记录以强关系指向它时报 `relations.dependents_exist`，提示按请求语言列出引用方的名称和条数（删除部门时：「仍有数据引用该记录：用户 3 条；任务 1 条。请先处理这些记录」），只数当前租户、未删除、强关系的子记录，不显示表名、ID 和记录内容；名称登记在 `relations` 的 `referenceTableNames`（编码 `relations.tables.<表>`），新增子表时一并登记中英文（`TestReferencingTablesHaveDisplayNames`），代码生成的模块用表注释登记（`RegisterGeneratedTableName`）。回收站永久删除前的检查（`activeOnly` 为 `false`）强关系和历史引用都算，回收站里的子记录也算，报 `relations.purge_dependents_exist`。
 
@@ -232,7 +234,9 @@ return err
 
 拿不准时选强关系：拦下删除不丢数据，以后可以再放开；历史引用的子记录要能在父记录删除后独立显示（保存追溯需要的名称、编码等快照）。流程（`FlowSnapshotReferences`）和开放 API 令牌（`managedAPIRevocableReferences`）引用用户、角色、部门、配置应用、任务的列是可撤销的授权或快照，不进孤儿关系，删除父记录时不拦。
 
-**开发时的检查**：`internal/test/repocheck/delete_reference_check_test.go` 扫描 `internal` 下的非测试代码，找出对每个租户资源表的软删除（`Data(do.<表>{DeletedBy: ...})`、对 `dao.<表>`/`tx.Model(dao.<表>.Table())` 开头的查询或赋过这类查询的局部变量调用不带 `Unscoped` 的 `Delete()`、SQL 里的 `UPDATE <表> SET ... deleted_at = ...`，以及连带删除从属记录的 `SoftDeletePermissionRelationsTx`、`recycle.SoftDeleteOwnedRelationsTx` 的父表参数），要求所在函数在这之前以同一张表的字面量调用上面两个检查之一（连带删除了别的资源表的，对那张表也要检查），漏了就失败并写明哪个文件、哪个函数、哪个资源、怎么补。确实不需要检查的软删除写进同文件的 `deleteReferenceCheckExemptions` 并写明理由（理由依赖「没有表引用它」的标 `unreferenced`，以后有表引用它时检查会失败）；没有模块删除入口的资源写进 `tenantResourcesWithoutModuleDelete`。把查询当参数传进来的删除认不出来，所以每个资源至少要找到一处删除，或写明没有删除入口的理由。连库的行为测试：代码生成的模块真实登记引用后删除被拦、提示带引用方和条数（`devtool` 的 `TestGeneratedReferencesBlockDeletingTheirParentsPostgres`，含从属的 Agent 配置被引用时删除运行环境），平台跨租户删除按目标租户检查（`agentmanager` 的 `TestPlatformEnvironmentDeleteChecksReferencesInTheTargetTenantPostgres`）。
+**开发时的检查**：`internal/test/repocheck/delete_reference_check_test.go` 扫描 `internal` 下的非测试代码，找出对每张受保护的表的删除（`Data(do.<表>{DeletedBy: ...})`、对 `dao.<表>`/`tx.Model(dao.<表>.Table())` 开头的查询或赋过这类查询的局部变量调用 `Delete()`（含 `Unscoped` 之后的物理删除）、SQL 里的 `DELETE FROM <表>` 和 `UPDATE <表> SET ... deleted_at = ...`，以及连带删除从属记录的 `SoftDeletePermissionRelationsTx`、`recycle.SoftDeleteOwnedRelationsTx` 的父表参数），要求所在函数在这之前以同一张表的字面量调用上面两个检查之一，或这个函数在豁免名单里登记了这张表（连带删除了别的受保护表的，对那张表也要检查）；拼 SQL、执行删除的未导出辅助函数，看它在包内的每个调用方调用之前做了没有。漏了就失败并写明哪个文件、哪个函数、哪张表、怎么补。豁免名单里标了 `unreferenced` 的，理由依赖「没有强关系引用这张表」，以后有表以强关系引用它时检查会失败；用不到的条目（函数已不存在、已改为做检查、不再删除登记的表）也会失败。没有模块删除入口的回收站资源写进 `tenantResourcesWithoutModuleDelete`。把查询当参数传进来、表名是变量的删除认不出来，所以每个回收站资源至少要找到一处删除，或写明没有删除入口的理由。
+
+连库的行为测试：代码生成的模块真实登记引用后删除被拦、提示带引用方和条数（`devtool` 的 `TestGeneratedReferencesBlockDeletingTheirParentsPostgres`，含从属的 Agent 配置被引用时删除运行环境），平台跨租户删除按目标租户检查（`agentmanager` 的 `TestPlatformEnvironmentDeleteChecksReferencesInTheTargetTenantPostgres`）。
 
 ## 4. 新模块要同步登记的地方
 

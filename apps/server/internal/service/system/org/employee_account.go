@@ -9,6 +9,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/relations"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
@@ -159,9 +160,18 @@ func ValidateEmployeeAccountRestoreTx(ctx context.Context, tx gdb.TX, userID int
 // A deleted local account has no independent personnel profile. Directory people
 // survive account purges and can be provisioned again through explicit authorization.
 func PurgeEmployeeAccountTx(ctx context.Context, tx gdb.TX, tenant string, userID int64) error {
+	local, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID}).WhereNull("primary_identity_id").Fields("id").LockUpdate().Array()
+	if err != nil {
+		return err
+	}
+	for _, id := range local {
+		if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_employee", id.Int64(), false); err != nil {
+			return err
+		}
+	}
 	if _, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID}).WhereNull("primary_identity_id").Delete(); err != nil {
 		return err
 	}
-	_, err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID}).WhereNotNull("primary_identity_id").Data(do.AdminEmployee{UserId: gdb.Raw("NULL"), Version: gdb.Raw("version+1"), UpdatedBy: bizctx.UserID(ctx)}).Update()
+	_, err = dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID}).WhereNotNull("primary_identity_id").Data(do.AdminEmployee{UserId: gdb.Raw("NULL"), Version: gdb.Raw("version+1"), UpdatedBy: bizctx.UserID(ctx)}).Update()
 	return err
 }

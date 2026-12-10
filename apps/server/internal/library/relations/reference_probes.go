@@ -29,9 +29,10 @@ func (p referenceProbe) model(ctx context.Context, tx gdb.TX, onlyActive bool) *
 	return m
 }
 
-// referenceProbeApplies 是直接引用和从属记录被引用共用的跳过规则：删除时只看强关系，配置实例由模块自己清掉。
+// referenceProbeApplies 是直接引用和从属记录被引用共用的跳过规则：删除时只看强关系（父表不支持软删除、要物理删除时也是），
+// 配置实例由模块自己清掉。
 func referenceProbeApplies(relation TenantOrphanRelation, activeOnly bool) bool {
-	if activeOnly && !relation.ParentMustBeActive {
+	if activeOnly && relation.Historical {
 		return false
 	}
 	return !(activeOnly && relation.ChildTable == "config_instance")

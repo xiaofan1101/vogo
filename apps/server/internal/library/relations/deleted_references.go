@@ -11,7 +11,6 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
-	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/model/do"
 )
 
@@ -74,19 +73,13 @@ func LockDictionaryTypeTx(ctx context.Context, tx gdb.TX, dictType string) error
 }
 
 // RestrictDeletedDataChildrenTx is shared by module delete paths. It only
-// accepts registered tenant resources and locks the parent before examining
+// accepts protected tenant tables and locks the parent before examining
 // active independent children. Owned links are handled by their batch policy.
 // 从属记录会随父记录一起删除，别的数据以强关系引用它们时同样拦下（见 ValidateDeletedDataReferences），所以要在
 // SoftDeletePermissionRelationsTx 连带删除之前调用。
 func RestrictDeletedDataChildrenTx(ctx context.Context, tx gdb.TX, table string, id int64) error {
-	registered := false
-	for _, resource := range recyclecatalog.DeletedDataResources {
-		if resource.Table == table && !resource.NoTenant {
-			registered = true
-			break
-		}
-	}
-	if !registered || id <= 0 || bizctx.TenantID(ctx) == "" {
+	// 只接受受保护的表（回收站登记的租户资源、被强关系引用的租户表）：表名会拼进 SQL。
+	if !ReferenceProtectedTables()[table] || id <= 0 || bizctx.TenantID(ctx) == "" {
 		return inputerror.Invalid("relations.resource_invalid")
 	}
 	row, err := tx.Model(table).Where("tenant_id", bizctx.TenantID(ctx)).Where("id", id).Fields("id").LockUpdate().One()

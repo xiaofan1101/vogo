@@ -24,9 +24,10 @@ func TestInitSQLOnlySeedsDefaultAdmin(t *testing.T) {
 func TestInitSQLDoesNotDestroyExistingDatabaseObjects(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, path := range []string{
-			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/shared.sql",
+			"../../../manifest/sql/roles.sql",
+			"../../../manifest/sql/devtool.sql",
 		} {
 			sql := strings.ToUpper(readInitSQL(t, path))
 			for _, destructive := range []string{"DROP SCHEMA", "DROP TABLE", "TRUNCATE"} {
@@ -72,6 +73,7 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 		})
 		t.AssertNil(err)
 		t.Assert(sqlFiles, []string{
+			"../../../manifest/sql/devtool.sql",
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/shared.sql",
@@ -80,6 +82,7 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 		initMatches, err := filepath.Glob("../../../manifest/sql/*.sql")
 		t.AssertNil(err)
 		t.Assert(initMatches, []string{
+			"../../../manifest/sql/devtool.sql",
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/shared.sql",
@@ -95,26 +98,39 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 	})
 }
 
-// 线上没有超级用户：roles.sql 由运维用超级用户执行一次（建账号、设置账号属性、数据库和 public schema 的权限、受控建表函数的属主），
-// public.sql、shared.sql 由数据库属主账号执行，里面不能有只有超级用户才能执行的语句。
-func TestSchemaInitSQLNeedsNoSuperuser(t *testing.T) {
+// 初始化 SQL 分三类，执行人不同：public.sql、shared.sql 只建表、索引、RLS 和写种子数据，由 Archery 等建表账号执行，
+// 不出现任何账号名和授权；roles.sql 是交给运维的运行账号和授权（线上只有这一个运行账号）；devtool.sql 是开发环境的
+// 可视化建表账号和受控建表函数，线上不执行。
+func TestInitSQLSeparatesSchemaFromAccounts(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		superuserOnly := []string{"CREATE ROLE", "ALTER ROLE", "OWNER TO", " ON DATABASE", "ON SCHEMA PUBLIC", "REVOKE VOGO_SCHEMA_OWNER", "FUNCTION PUBLIC.VOGO_CREATE_VISUAL_TABLE"}
+		// 账号和授权语句按行首关键字找（表名 platform_member_oauth_grant 之类不能算作 GRANT），账号名按出现即算。
+		accountStatement := regexp.MustCompile(`(?im)^\s*(?:(?:CREATE ROLE|ALTER ROLE|GRANT|REVOKE|ALTER DEFAULT PRIVILEGES)\b|DO \$)|OWNER TO|\bON DATABASE\b|vogo_(?:app|ddl|schema_owner)\b|FUNCTION public\.vogo_create_visual_table`)
 		for _, path := range []string{"../../../manifest/sql/public.sql", "../../../manifest/sql/shared.sql"} {
-			sql := strings.ToUpper(readInitSQL(t, path))
-			for _, statement := range superuserOnly {
-				if strings.Contains(sql, statement) {
-					t.Fatalf("%s must run as the database owner without superuser, but contains %q; move it to roles.sql", path, statement)
-				}
+			if found := accountStatement.FindString(readInitSQL(t, path)); found != "" {
+				t.Fatalf("%s must only create tables and seed data, but contains %q; accounts and grants belong to roles.sql or devtool.sql", path, found)
 			}
 		}
 		roles := strings.ToUpper(readInitSQL(t, "../../../manifest/sql/roles.sql"))
 		for _, statement := range []string{
-			"CREATE ROLE VOGO_APP", "CREATE ROLE VOGO_DDL", "CREATE ROLE VOGO_SCHEMA_OWNER", "REVOKE VOGO_SCHEMA_OWNER FROM VOGO_APP, VOGO_DDL",
-			"FUNCTION PUBLIC.VOGO_CREATE_VISUAL_TABLE", "OWNER TO VOGO_SCHEMA_OWNER", "GRANT EXECUTE ON FUNCTION PUBLIC.VOGO_CREATE_VISUAL_TABLE(TEXT, JSONB, TEXT) TO VOGO_DDL",
+			"CREATE ROLE VOGO_APP", "GRANT USAGE ON SCHEMA PUBLIC, SHARED TO VOGO_APP",
+			"ON ALL TABLES IN SCHEMA PUBLIC, SHARED TO VOGO_APP", "ALTER DEFAULT PRIVILEGES FOR ROLE",
 		} {
 			if !strings.Contains(roles, statement) {
 				t.Fatalf("roles.sql must contain %q", statement)
+			}
+		}
+		for _, devOnly := range []string{"VOGO_DDL", "VOGO_SCHEMA_OWNER", "VOGO_CREATE_VISUAL_TABLE"} {
+			if strings.Contains(roles, devOnly) {
+				t.Fatalf("roles.sql runs in production and must not set up the development-only %q", devOnly)
+			}
+		}
+		devtool := strings.ToUpper(readInitSQL(t, "../../../manifest/sql/devtool.sql"))
+		for _, statement := range []string{
+			"CREATE ROLE VOGO_DDL", "CREATE ROLE VOGO_SCHEMA_OWNER", "FUNCTION PUBLIC.VOGO_CREATE_VISUAL_TABLE",
+			"OWNER TO VOGO_SCHEMA_OWNER", "GRANT EXECUTE ON FUNCTION PUBLIC.VOGO_CREATE_VISUAL_TABLE(TEXT, JSONB, TEXT) TO VOGO_DDL",
+		} {
+			if !strings.Contains(devtool, statement) {
+				t.Fatalf("devtool.sql must contain %q", statement)
 			}
 		}
 	})

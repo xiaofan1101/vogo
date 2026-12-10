@@ -160,18 +160,19 @@ Raw SQL 必须满足：
 
 ## 初始化 SQL、结构变更与验证
 
-- `apps/server/manifest/sql/` 只维护 PostgreSQL 当前初始化：`roles.sql` 是数据库账号、数据库和 public schema 权限、受控建表函数，`public.sql`、`shared.sql` 是表结构和种子数据。
-- 执行顺序和账号：运维用超级用户对空数据库执行一次 `roles.sql`，再由数据库属主账号依次执行 `public.sql`、`shared.sql`。后两个不能有只有超级用户才能执行的语句（建账号、改账号属性、改属主、数据库或 public schema 的授权），`repocheck` 的 `TestSchemaInitSQLNeedsNoSuperuser` 检查。
-- 表和序列的读写权限由 `public.sql`、`shared.sql` 里的整库授权（`ON ALL TABLES IN SCHEMA`）和默认权限（`ALTER DEFAULT PRIVILEGES`）授予 `vogo_app`；同一账号之后新建的表自动获得，不再逐表写 `GRANT`。
+- `apps/server/manifest/sql/` 只维护 PostgreSQL 当前初始化，分三类，执行人不同（`repocheck` 的 `TestInitSQLSeparatesSchemaFromAccounts` 检查）：
+  - `public.sql`、`shared.sql`：表、索引、约束、RLS 策略和种子数据。由建表账号（线上是 Archery 等平台用的账号）依次执行，不出现任何数据库账号名、`GRANT`/`REVOKE`、`ALTER DEFAULT PRIVILEGES` 或 `DO` 语句块。`shared.sql` 开头的 `set_config('app.tenant_id', 'default', false)` 要和后面的种子数据在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 `default`。
+  - `roles.sql`：线上唯一的运行账号 `vogo_app` 和它的授权。建完表后由运维用超级用户执行一次；账号名可以换成运维的命名，换名时一并改 `database.default.user`。PostgreSQL 的 `GRANT ... ON ALL TABLES` 只管执行时已有的表，所以它还对现有表的属主设了默认权限（`ALTER DEFAULT PRIVILEGES FOR ROLE`），以后建的表自动授权；换了建表账号时，对新账号也执行一次这两句。
+  - `devtool.sql`：开发环境的可视化建表账号 `vogo_ddl`、`vogo_schema_owner` 和受控建表函数。代码生成在生产模式禁用，线上不执行；开发库和测试库在 `roles.sql` 之后执行。
 - 禁止在初始化 SQL 中加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理语句；数据库清理由人工执行。
 - 禁止在同一 SQL 文件混写 PostgreSQL 与 MySQL 方言；未来引入 MySQL 时必须使用独立目录和独立结构契约测试。
 - 禁止只修改运行中的本地数据库；表结构变化必须同步初始化 SQL、主键、租户字段、RLS、索引、唯一约束、`CHECK`、字段注释、种子及测试。
 - 禁止在生产请求链路自动执行未经审查的结构迁移；生产 DDL 必须先评估锁、表重写、WAL/binlog、复制延迟、磁盘和回滚方案。
 - 表结构确定并应用到本地数据库后才能执行 `gf gen dao`；禁止手工修改 `dao/do/entity` 生成代码。
-- 开发库（`vogo`）由维护人自己删库重建；代码代理不对它执行写操作，也不写开发库同步脚本。测试、验证和 `gf gen dao` 连按当前 `roles.sql`、`public.sql`、`shared.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。
+- 开发库（`vogo`）由维护人自己删库重建；代码代理不对它执行写操作，也不写开发库同步脚本。测试、验证和 `gf gen dao` 连按当前 `public.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。
 - 生成代码的列顺序和字段注释取自所连的库，本地库必须与初始化 SQL 完全一致，否则别人对新建的库重新生成时会出现无关改动：
   - 新增列写在 `CREATE TABLE` 的末尾，与本地执行 `ALTER TABLE ... ADD COLUMN` 后的位置一致；
   - 修改字段注释时，本地库同步执行同样的 `COMMENT ON COLUMN`；
-  - 无法确认本地库与初始化 SQL 一致时，连接按当前 `roles.sql`、`public.sql`、`shared.sql` 新建的库执行 `gf gen dao`。
+  - 无法确认本地库与初始化 SQL 一致时，连接按当前 `public.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的库执行 `gf gen dao`。
 - 结构变更至少验证：非破坏性初始化、当前结构一致、租户隔离、唯一/幂等约束、事务回滚、并发行为、执行计划和强关系孤儿检查。
 - 涉及 PostgreSQL/MySQL 兼容时必须分别在真实目标引擎运行集成测试；禁止以 SQLite、Mock 或单一方言测试代替兼容性验证。

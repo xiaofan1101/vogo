@@ -567,7 +567,7 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 		GRANT ALL ON SCHEMA public TO public;
 	`)
 
-	for _, filename := range []string{"roles.sql", "public.sql", "shared.sql"} {
+	for _, filename := range []string{"public.sql", "shared.sql", "roles.sql", "devtool.sql"} {
 		initPath := filepath.Join("..", "..", "..", "manifest", "sql", filename)
 		content, err := os.ReadFile(initPath)
 		if err != nil {

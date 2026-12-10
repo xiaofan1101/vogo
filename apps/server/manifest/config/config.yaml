@@ -42,7 +42,8 @@ database:
     # 连接最长复用时间：主从切换、连接代理重平衡后旧连接逐步替换；GoFrame 默认 30 秒过短，会频繁重建连接。
     maxLifeTime: 30m
   ddl:
-    # 仅可执行固定的结构化可视化建表函数；无数据库/schema CREATE、无业务表 DML、无角色继承，不能绕过 RLS。
+    # 只给开发环境的可视化建表用（代码生成在生产模式禁用），生产不需要配置。仅可执行固定的结构化可视化建表函数；
+    # 无数据库/schema CREATE、无业务表 DML、无角色继承，不能绕过 RLS。账号和函数由 manifest/sql/devtool.sql 准备。
     type: pgsql
     host: 127.0.0.1
     port: '5432'

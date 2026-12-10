@@ -30,7 +30,7 @@ pnpm install --frozen-lockfile
 go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 ```
 
-由操作者准备**空 PostgreSQL 数据库**，先由运维用超级用户执行一次 [roles.sql](apps/server/manifest/sql/roles.sql)（数据库账号、schema 权限和受控建表函数），再用数据库属主账号依次执行 [public.sql](apps/server/manifest/sql/public.sql) 和 [shared.sql](apps/server/manifest/sql/shared.sql)，这两个不需要超级用户。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库开发规范](docs/vogo/development/database.md)。
+由操作者准备**空 PostgreSQL 数据库**，先由建表账号（例如 Archery 用的账号）依次执行 [public.sql](apps/server/manifest/sql/public.sql) 和 [shared.sql](apps/server/manifest/sql/shared.sql)，它们只建表、索引、行级安全和写种子数据，不涉及任何数据库账号；再由运维执行一次 [roles.sql](apps/server/manifest/sql/roles.sql) 给运行账号授权，线上只需要这一个账号。开发库和测试库还要执行 [devtool.sql](apps/server/manifest/sql/devtool.sql)，准备只在开发环境可用的可视化建表。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库开发规范](docs/vogo/development/database.md)。
 
 在 [Server 启动配置](apps/server/manifest/config/config.yaml) 中配置 PostgreSQL、Redis 连接和必需的安全设置，凭据按运行环境提供；业务配置通过系统后台管理。
 

@@ -17,7 +17,7 @@ const databaseSecurityIntegrationEnv = "VOGO_PG_SECURITY_ASSERT_INITIALIZED"
 
 func TestReadDatabaseRoleSecurityAgainstInitializedPostgres(t *testing.T) {
 	if strings.TrimSpace(os.Getenv(databaseSecurityIntegrationEnv)) != "1" {
-		t.Skipf("set %s=1 after applying roles.sql, public.sql and shared.sql to the integration database", databaseSecurityIntegrationEnv)
+		t.Skipf("set %s=1 after applying public.sql, shared.sql, roles.sql and devtool.sql to the integration database", databaseSecurityIntegrationEnv)
 	}
 	rawDSN := strings.TrimSpace(os.Getenv("VOGO_PG_INTEGRATION_DSN"))
 	if rawDSN == "" {
@@ -29,7 +29,6 @@ func TestReadDatabaseRoleSecurityAgainstInitializedPostgres(t *testing.T) {
 		validate func(string, databaseRoleSecurity) error
 	}{
 		{role: "vogo_app", validate: validateDatabaseRoleForMode},
-		{role: "vogo_ddl", validate: validateDDLDatabaseRoleForMode},
 	} {
 		t.Run(testCase.role, func(t *testing.T) {
 			db := newRoleSecurityIntegrationDB(t, rawDSN, testCase.role)
@@ -46,7 +45,7 @@ func TestReadDatabaseRoleSecurityAgainstInitializedPostgres(t *testing.T) {
 
 func TestReadDatabaseRoleSecurityRejectsSchemaOwnerMembers(t *testing.T) {
 	if strings.TrimSpace(os.Getenv(databaseSecurityIntegrationEnv)) != "1" {
-		t.Skipf("set %s=1 after applying roles.sql, public.sql and shared.sql to the integration database", databaseSecurityIntegrationEnv)
+		t.Skipf("set %s=1 after applying public.sql, shared.sql, roles.sql and devtool.sql to the integration database", databaseSecurityIntegrationEnv)
 	}
 	rawDSN := strings.TrimSpace(os.Getenv("VOGO_PG_INTEGRATION_DSN"))
 	if rawDSN == "" {

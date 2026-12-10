@@ -2,6 +2,8 @@
 -- Vogo 后台管理系统 - shared schema 当前态初始化脚本
 -- 生成日期: 2026-05-18
 -- 说明: 当前态初始化快照，不包含历史迁移过程；执行前由操作者自行准备空数据库。
+-- 执行顺序: 在 public.sql 之后由同一个建表账号执行，只建表、索引、RLS 和写种子数据，不涉及任何数据库账号；之后由运维执行 roles.sql。
+-- 种子数据要和开头的 set_config 在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 default。
 -- ============================================
 
 BEGIN;
@@ -3001,19 +3003,6 @@ INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, d
 VALUES
   (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL);
 
--- 运行角色只读写业务数据；vogo_ddl 只能执行固定结构化 SECURITY DEFINER 函数。
-REVOKE CREATE ON SCHEMA shared FROM vogo_app;
-REVOKE ALL ON SCHEMA shared FROM vogo_ddl;
-REVOKE ALL ON ALL TABLES IN SCHEMA shared FROM vogo_ddl;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA shared FROM vogo_ddl;
-GRANT USAGE ON SCHEMA shared TO vogo_app;
--- NOLOGIN owner 只用于受控可视化建表，拥有新建的表；不授予既有业务表的读写权限。
-GRANT USAGE, CREATE ON SCHEMA shared TO vogo_schema_owner;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO vogo_app;
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA shared TO vogo_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app;
-
 -- 新增按钮权限，不自动给普通角色/租户管理员赋权。
 WITH resources(prefix, seed_code, base_id) AS (
   VALUES ('agent-manager:ca','agent-manager:configuration:list',823020530119990),
@@ -3111,9 +3100,7 @@ COMMENT ON TABLE shared.admin_identity_source IS '后台企业身份源连接、
 COMMENT ON COLUMN shared.admin_identity_source.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_source ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_source FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_source' AND policyname='tenant_isolation_admin_identity_source') THEN
- CREATE POLICY tenant_isolation_admin_identity_source ON shared.admin_identity_source USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_source ON shared.admin_identity_source USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_external_identity (
  id bigint PRIMARY KEY,
@@ -3139,9 +3126,7 @@ COMMENT ON TABLE shared.admin_external_identity IS '后台账号的稳定企业�
 COMMENT ON COLUMN shared.admin_external_identity.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_external_identity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_external_identity FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_external_identity' AND policyname='tenant_isolation_admin_external_identity') THEN
- CREATE POLICY tenant_isolation_admin_external_identity ON shared.admin_external_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_external_identity ON shared.admin_external_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_org_unit (
  id bigint PRIMARY KEY,
@@ -3159,9 +3144,7 @@ COMMENT ON TABLE shared.admin_identity_org_unit IS '企业组织单位与本地�
 COMMENT ON COLUMN shared.admin_identity_org_unit.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_org_unit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_org_unit FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_org_unit' AND policyname='tenant_isolation_admin_identity_org_unit') THEN
- CREATE POLICY tenant_isolation_admin_identity_org_unit ON shared.admin_identity_org_unit USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_org_unit ON shared.admin_identity_org_unit USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_mapping (
  id bigint PRIMARY KEY,
@@ -3176,9 +3159,7 @@ COMMENT ON TABLE shared.admin_identity_mapping IS '企业准入组到本地非�
 COMMENT ON COLUMN shared.admin_identity_mapping.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_mapping ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_mapping FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_mapping' AND policyname='tenant_isolation_admin_identity_mapping') THEN
- CREATE POLICY tenant_isolation_admin_identity_mapping ON shared.admin_identity_mapping USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_mapping ON shared.admin_identity_mapping USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_role_grant (
  id bigint PRIMARY KEY,
@@ -3195,9 +3176,7 @@ COMMENT ON TABLE shared.admin_identity_role_grant IS '企业目录派生角色�
 COMMENT ON COLUMN shared.admin_identity_role_grant.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_role_grant ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_role_grant FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_role_grant' AND policyname='tenant_isolation_admin_identity_role_grant') THEN
- CREATE POLICY tenant_isolation_admin_identity_role_grant ON shared.admin_identity_role_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_role_grant ON shared.admin_identity_role_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_sync_run (
  id bigint PRIMARY KEY,
@@ -3217,9 +3196,7 @@ COMMENT ON TABLE shared.admin_identity_sync_run IS '组织同步租约、预览�
 COMMENT ON COLUMN shared.admin_identity_sync_run.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_sync_run ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_sync_run FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_sync_run' AND policyname='tenant_isolation_admin_identity_sync_run') THEN
- CREATE POLICY tenant_isolation_admin_identity_sync_run ON shared.admin_identity_sync_run USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_sync_run ON shared.admin_identity_sync_run USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_sync_item (
  id bigint PRIMARY KEY,
@@ -3238,9 +3215,7 @@ COMMENT ON TABLE shared.admin_identity_sync_item IS '组织同步逐项变更及
 COMMENT ON COLUMN shared.admin_identity_sync_item.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_sync_item ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_sync_item FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_sync_item' AND policyname='tenant_isolation_admin_identity_sync_item') THEN
- CREATE POLICY tenant_isolation_admin_identity_sync_item ON shared.admin_identity_sync_item USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_sync_item ON shared.admin_identity_sync_item USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_ticket (
  id bigint PRIMARY KEY,
@@ -3258,9 +3233,7 @@ COMMENT ON TABLE shared.admin_identity_ticket IS '五分钟有效的浏览器绑
 COMMENT ON COLUMN shared.admin_identity_ticket.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_ticket ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_ticket FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_ticket' AND policyname='tenant_isolation_admin_identity_ticket') THEN
- CREATE POLICY tenant_isolation_admin_identity_ticket ON shared.admin_identity_ticket USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_identity_ticket ON shared.admin_identity_ticket USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_identity_active_binding ON shared.admin_external_identity(tenant_id,user_id) WHERE user_id IS NOT NULL AND status <> 'revoked';
 CREATE INDEX IF NOT EXISTS idx_identity_freshness ON shared.admin_external_identity(tenant_id,source_id,status,valid_until);
@@ -3375,9 +3348,7 @@ COMMENT ON TABLE shared.tenant_member_oauth_provider IS '租户会员第三方�
 COMMENT ON COLUMN shared.tenant_member_oauth_provider.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_oauth_provider ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_oauth_provider FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_oauth_provider' AND policyname='tenant_isolation_tenant_member_oauth_provider') THEN
 CREATE POLICY tenant_isolation_tenant_member_oauth_provider ON shared.tenant_member_oauth_provider USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_identity (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3400,9 +3371,7 @@ COMMENT ON TABLE shared.tenant_member_identity IS '外部身份到本租户会�
 COMMENT ON COLUMN shared.tenant_member_identity.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_identity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_identity FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_identity' AND policyname='tenant_isolation_tenant_member_identity') THEN
 CREATE POLICY tenant_isolation_tenant_member_identity ON shared.tenant_member_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_oauth_flow (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3426,9 +3395,7 @@ COMMENT ON TABLE shared.tenant_member_oauth_flow IS '短期会员授权状态机
 COMMENT ON COLUMN shared.tenant_member_oauth_flow.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_oauth_flow ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_oauth_flow FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_oauth_flow' AND policyname='tenant_isolation_tenant_member_oauth_flow') THEN
 CREATE POLICY tenant_isolation_tenant_member_oauth_flow ON shared.tenant_member_oauth_flow USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_identity_event (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3442,9 +3409,7 @@ COMMENT ON TABLE shared.tenant_member_identity_event IS '会员认证审计历�
 COMMENT ON COLUMN shared.tenant_member_identity_event.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_identity_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_identity_event FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_identity_event' AND policyname='tenant_isolation_tenant_member_identity_event') THEN
 CREATE POLICY tenant_isolation_tenant_member_identity_event ON shared.tenant_member_identity_event USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_oauth_revoke_task (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3463,9 +3428,7 @@ COMMENT ON TABLE shared.tenant_member_oauth_revoke_task IS '上游撤销队列�
 COMMENT ON COLUMN shared.tenant_member_oauth_revoke_task.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_oauth_revoke_task ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_oauth_revoke_task FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_oauth_revoke_task' AND policyname='tenant_isolation_tenant_member_oauth_revoke_task') THEN
 CREATE POLICY tenant_isolation_tenant_member_oauth_revoke_task ON shared.tenant_member_oauth_revoke_task USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_qr_session (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3482,9 +3445,7 @@ COMMENT ON TABLE shared.tenant_member_qr_session IS '电脑扫码父会话；手
 COMMENT ON COLUMN shared.tenant_member_qr_session.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_qr_session ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_qr_session FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_qr_session' AND policyname='tenant_isolation_tenant_member_qr_session') THEN
 CREATE POLICY tenant_isolation_tenant_member_qr_session ON shared.tenant_member_qr_session USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_phone_identity (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3499,9 +3460,7 @@ COMMENT ON TABLE shared.tenant_member_phone_identity IS '已验证登录手机�
 COMMENT ON COLUMN shared.tenant_member_phone_identity.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_phone_identity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_phone_identity FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_phone_identity' AND policyname='tenant_isolation_tenant_member_phone_identity') THEN
 CREATE POLICY tenant_isolation_tenant_member_phone_identity ON shared.tenant_member_phone_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_sms_challenge (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3524,9 +3483,7 @@ COMMENT ON TABLE shared.tenant_member_sms_challenge IS '一次性验证码挑战
 COMMENT ON COLUMN shared.tenant_member_sms_challenge.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_sms_challenge ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_sms_challenge FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_sms_challenge' AND policyname='tenant_isolation_tenant_member_sms_challenge') THEN
 CREATE POLICY tenant_isolation_tenant_member_sms_challenge ON shared.tenant_member_sms_challenge USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE TABLE shared.tenant_member_operation_grant (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3541,9 +3498,7 @@ COMMENT ON TABLE shared.tenant_member_operation_grant IS '一次性凭据变更�
 COMMENT ON COLUMN shared.tenant_member_operation_grant.tenant_id IS '可信租户；ORM 显式携带并使用事务 RLS';
 ALTER TABLE shared.tenant_member_operation_grant ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_operation_grant FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_operation_grant' AND policyname='tenant_isolation_tenant_member_operation_grant') THEN
 CREATE POLICY tenant_isolation_tenant_member_operation_grant ON shared.tenant_member_operation_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_oauth_primary ON shared.tenant_member_oauth_provider(tenant_id,provider) WHERE is_primary;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_identity_subject ON shared.tenant_member_identity(tenant_id,provider,identity_namespace,subject) WHERE status<>'unlinked';
@@ -4010,9 +3965,7 @@ COMMENT ON TABLE shared.admin_employee IS '本地与外部来源的统一人员�
 CREATE INDEX IF NOT EXISTS idx_employee_dept ON shared.admin_employee(tenant_id,primary_dept_id) WHERE merged_into_id=0;
 ALTER TABLE shared.admin_employee ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_employee FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_employee' AND policyname='tenant_isolation_admin_employee') THEN
- CREATE POLICY tenant_isolation_admin_employee ON shared.admin_employee USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_employee ON shared.admin_employee USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_employee_department (
  id bigint PRIMARY KEY,
@@ -4030,9 +3983,7 @@ CREATE INDEX IF NOT EXISTS idx_employee_department_employee ON shared.admin_empl
 CREATE INDEX IF NOT EXISTS idx_employee_department_dept ON shared.admin_employee_department(tenant_id,dept_id,employee_id);
 ALTER TABLE shared.admin_employee_department ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_employee_department FORCE ROW LEVEL SECURITY;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_employee_department' AND policyname='tenant_isolation_admin_employee_department') THEN
- CREATE POLICY tenant_isolation_admin_employee_department ON shared.admin_employee_department USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
-END IF; END $$;
+CREATE POLICY tenant_isolation_admin_employee_department ON shared.admin_employee_department USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 COMMENT ON COLUMN shared.admin_external_identity.employee_id IS '目录身份创建时关联的员工 ID；纯登录身份为 0';
 COMMENT ON COLUMN shared.admin_external_identity.employment_status IS '目录员工状态，与后台登录准入状态分开';

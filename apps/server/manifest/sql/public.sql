@@ -2,8 +2,8 @@
 -- Vogo 后台管理系统 - public schema 当前态初始化脚本
 -- 生成日期: 2026-05-18
 -- 说明: 当前态初始化快照，不包含历史迁移过程；执行前由操作者自行准备空数据库。
--- 执行顺序: 运维先用超级用户执行 roles.sql，再由数据库属主账号依次执行本文件和 shared.sql；本文件不需要超级用户。
--- 表的读写权限由文末的整库授权和默认权限授予 vogo_app，之后新建的表自动获得，不再逐表授权。
+-- 执行顺序: 建表账号（如 Archery）依次执行本文件和 shared.sql，只建表、索引、RLS 和写种子数据，不涉及任何数据库账号；
+--           之后由运维执行 roles.sql 给运行账号授权。
 -- ============================================
 
 BEGIN;
@@ -411,11 +411,6 @@ COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期
 INSERT INTO public.tenant (id, name, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES
   ('default', '默认租户', 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL);
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vogo_app;
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO vogo_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app;
 
 COMMIT;
 

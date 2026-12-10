@@ -58,6 +58,12 @@ type jobRetention struct {
 	AlertDays     int
 }
 
+// executionCleanupDays 是清理执行记录用的保留天数。清理执行记录会连同它的日志一起删，执行记录的保留天数短于日志时
+// 按日志的保留天数算：日志谁都删不掉，不能借调短执行记录的保留天数提前删掉日志。
+func (r jobRetention) executionCleanupDays() int {
+	return max(r.ExecutionDays, r.LogDays)
+}
+
 // jobRetentionForTenantTx 读取租户的保留天数：租户没设置时继承平台，且不会超过平台的值；都没有时用定义的默认值。
 // 读取失败时返回错误，这一轮跳过该租户，不能按默认天数误删租户想多保留的数据。
 func jobRetentionForTenantTx(ctx context.Context, tx gdb.TX, tenantID string) (jobRetention, error) {
@@ -181,7 +187,7 @@ func (s *Service) cleanupTenantJobData(
 		{"logs", buildDeleteExpiredLogsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.LogDays), config.BatchSize}},
 		{"stale-alerts", buildCancelStaleAlertEventsSQL(), []any{tenantID, now.Add(-staleAlertEventAge), config.BatchSize, alertMaxAttempts, alertReasonStaleCancelled}},
 		{"alerts", buildDeleteExpiredAlertEventsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.AlertDays), config.BatchSize, alertMaxAttempts}},
-		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.ExecutionDays), config.BatchSize}},
+		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.executionCleanupDays()), config.BatchSize}},
 	}
 	for _, category := range categories {
 		deleted, drained, err := pgmodel.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {

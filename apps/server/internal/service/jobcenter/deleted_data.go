@@ -17,7 +17,7 @@ import (
 func init() {
 	for _, table := range []string{
 		"job_definition", "job_dependency", "job_alert_rule", "job_alert_event",
-		"job_execution", "job_execution_shard", "job_execution_attempt", "job_log_chunk",
+		"job_execution", "job_execution_shard", "job_execution_attempt",
 	} {
 		recycleservice.RegisterDeletedScopeHook(table, func(ctx context.Context, tx gdb.TX, query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
 			return applyDeletedJobDataScope(ctx, tx, query, table, scope)
@@ -31,7 +31,7 @@ func init() {
 }
 
 // applyDeletedJobDataScope 是回收站里任务中心数据的范围条件，判断与在线查询共用 buildJobDataScopeCondition：
-// 任务按当前部门和创建人；执行及其分片、尝试、日志按执行快照；依赖要求父子任务都可见；告警规则、告警事件跟随所属任务，
+// 任务按当前部门和创建人；执行及其分片、尝试按执行快照；依赖要求父子任务都可见；告警规则、告警事件跟随所属任务，
 // 全局告警规则（job_id=0）只有全部数据范围可见。scope 由回收站传入（含已删除的下级部门），已删除的任务、执行同样参与判断。
 func applyDeletedJobDataScope(ctx context.Context, tx gdb.TX, query *gdb.Model, table string, scope systemaccess.DataScopeContext) *gdb.Model {
 	if scope.Scope == systemaccess.DataScopeAll {
@@ -57,7 +57,7 @@ func applyDeletedJobDataScope(ctx context.Context, tx gdb.TX, query *gdb.Model, 
 		return query.WhereIn("d.parent_job_id", jobs()).WhereIn("d.child_job_id", jobs())
 	case "job_alert_rule", "job_alert_event":
 		return query.WhereIn("d.job_id", jobs())
-	case "job_execution_shard", "job_execution_attempt", "job_log_chunk":
+	case "job_execution_shard", "job_execution_attempt":
 		return query.WhereIn("d.execution_id", executions())
 	default:
 		return query.Where("1 = 0")

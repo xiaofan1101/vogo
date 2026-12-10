@@ -546,12 +546,6 @@
           "sensitive": false
         },
         {
-          "code": "system:cron:log-clear",
-          "name": "清理系统任务日志",
-          "read": false,
-          "sensitive": true
-        },
-        {
           "code": "system:cron:deleted:list",
           "name": "查询已删除系统任务",
           "read": true,
@@ -1193,24 +1187,6 @@
         {
           "code": "job-center:execution:deleted:purge",
           "name": "永久删除执行历史",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:log:deleted:list",
-          "name": "查询已删除执行日志",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "job-center:log:deleted:restore",
-          "name": "恢复执行日志",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:log:deleted:purge",
-          "name": "永久删除执行日志",
           "read": false,
           "sensitive": true
         },

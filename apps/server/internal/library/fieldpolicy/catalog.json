@@ -7835,7 +7835,7 @@
       "module": "system",
       "name": "定时任务日志",
       "nameEn": "Scheduled task logs",
-      "permissions": ["system:cron:log-clear", "system:cron:log-list", "system:cron:log-retry"],
+      "permissions": ["system:cron:log-list", "system:cron:log-retry"],
       "readOnly": true,
       "schema": "shared",
       "table": "sys_cron_log"
@@ -31738,14 +31738,6 @@
       "queries": {},
       "recordKey": "id",
       "resource": "system:cron"
-    },
-    "POST /admin/cron/log/clear": {
-      "inputs": {},
-      "operation": "CronLogClear",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "system:cron-log"
     },
     "POST /admin/cron/log/retry": {
       "inputs": {},

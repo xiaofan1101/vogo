@@ -1,13 +1,15 @@
 package backup
 
-import "encoding/json"
+import (
+	"encoding/json"
 
-// auditLogTables 是操作日志、后台登录日志和会员登录日志。日志谁都删不掉，恢复也不改动它们：同租户恢复保留租户现有的日志，
-// 备份里的日志不再写一遍；恢复成新租户时不带过去（那是原租户的操作记录）。备份文件里照样有这些日志，可随备份查阅。
-var auditLogTables = []string{"sys_log", "sys_login_log", "tenant_member_login_log"}
+	"vogo/internal/consts"
+)
 
-func dropAuditLogRestore(tables map[string]json.RawMessage) {
-	for _, table := range auditLogTables {
+// dropLogRestore 让恢复不改动日志（consts.LogTables）：日志谁都删不掉，同租户恢复保留租户现有的日志，备份里的日志不再写一遍；
+// 恢复成新租户时不带过去（那是原租户的记录）。备份文件里照样有这些日志，可随备份查阅。
+func dropLogRestore(tables map[string]json.RawMessage) {
+	for _, table := range consts.LogTables {
 		delete(tables, table)
 	}
 }

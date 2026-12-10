@@ -133,7 +133,6 @@ var roleReadActions = map[string]bool{
 	"job-center:execution:list":                true,
 	"job-center:job:deleted:list":              true,
 	"job-center:job:list":                      true,
-	"job-center:log:deleted:list":              true,
 	"job-center:shard:deleted:list":            true,
 	"member:balance:list":                      true,
 	"member:checkin:list":                      true,

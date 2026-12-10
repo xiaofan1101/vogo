@@ -33,7 +33,6 @@ const fields: Record<string, string[]> = {
   'job-center:execution': ['job_code', 'job_name'],
   'job-center:shard': ['status'],
   'job-center:attempt': ['status'],
-  'job-center:log': ['stream', 'level'],
   'job-center:alert-event': ['event_type', 'channel', 'status'],
   'system:attachment': ['name', 'ext', 'driver'],
   tenant: ['name'],

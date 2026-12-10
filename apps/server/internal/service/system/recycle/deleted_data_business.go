@@ -27,7 +27,7 @@ type DeletedScopeHook func(ctx context.Context, tx gdb.TX, query *gdb.Model, sco
 // deletedScopeHooks 的键是必须由业务模块提供数据范围的表；未注册时 deletedDataQuery 不返回任何记录。
 var deletedScopeHooks = map[string]DeletedScopeHook{
 	"job_definition": nil, "job_dependency": nil, "job_alert_rule": nil, "job_alert_event": nil,
-	"job_execution": nil, "job_execution_shard": nil, "job_execution_attempt": nil, "job_log_chunk": nil,
+	"job_execution": nil, "job_execution_shard": nil, "job_execution_attempt": nil,
 }
 
 func RegisterDeletedScopeHook(table string, hook DeletedScopeHook) {

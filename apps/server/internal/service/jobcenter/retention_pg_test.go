@@ -14,7 +14,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 任务中心的保留天数来自系统参数：租户可以设置得比平台更短，没设置的项继承平台。
+// 任务中心的保留天数来自系统参数：租户可以设置得比平台更短（执行日志除外，它的下限就是默认值），没设置的项继承平台。
 func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	t.Cleanup(func() {
@@ -23,7 +23,7 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 		}
 	})
 	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.JobLogRetentionDaysKey: "7"}}); err != nil {
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.JobExecutionRetentionDaysKey: "7"}}); err != nil {
 		t.Fatal(err)
 	}
 	var got jobRetention
@@ -35,7 +35,7 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (jobRetention{LogDays: 7, ExecutionDays: 90, AlertDays: 90}) {
-		t.Fatalf("job retention = %+v, want the tenant log retention and the platform defaults", got)
+	if got != (jobRetention{LogDays: 30, ExecutionDays: 7, AlertDays: 90}) {
+		t.Fatalf("job retention = %+v, want the tenant execution retention and the platform defaults", got)
 	}
 }

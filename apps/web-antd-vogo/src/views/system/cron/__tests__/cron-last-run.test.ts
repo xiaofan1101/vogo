@@ -15,7 +15,6 @@ vi.mock('#/locales', () => ({
 }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/api/system/cron', () => ({
-  clearCronLogApi: vi.fn(),
   confirmCronLogApi: vi.fn(),
   deleteCronApi: vi.fn(),
   getCronHandlersApi: api.handlers,

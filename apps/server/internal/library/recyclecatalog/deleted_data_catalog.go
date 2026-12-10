@@ -177,9 +177,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"job-center:attempt": {Table: "job_execution_attempt", Fields: []string{"status"}, Query: dao.JobExecutionAttempt.Ctx, seedCode: "job-center:execution:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
 		return do.JobExecutionAttempt{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
-	"job-center:log": {Table: "job_log_chunk", Fields: []string{"stream", "level"}, Query: dao.JobLogChunk.Ctx, seedCode: "job-center:execution:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.JobLogChunk{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
 	"job-center:alert-event": {Table: "job_alert_event", Fields: []string{"event_type", "channel", "status"}, Query: dao.JobAlertEvent.Ctx, seedCode: "job-center:alert:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
 		return do.JobAlertEvent{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},

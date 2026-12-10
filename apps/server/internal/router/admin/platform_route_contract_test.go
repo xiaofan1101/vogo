@@ -51,7 +51,7 @@ func TestPlatformOnlySystemRoutes(t *testing.T) {
 	source := string(raw)
 	const platformOnly = "group.Middleware(middleware.PlatformOnly)"
 	for prefix, handlers := range map[string][]string{
-		"/cron": {"monitor.Cron.List", "monitor.Cron.Edit", "monitor.Cron.RunNow", "monitor.Cron.LogClear"},
+		"/cron": {"monitor.Cron.List", "monitor.Cron.Edit", "monitor.Cron.RunNow"},
 		"/menu": {"system.Menu.List", "system.Menu.Edit", "system.Menu.Delete", "system.Menu.SetStatus"},
 	} {
 		for _, handler := range handlers {

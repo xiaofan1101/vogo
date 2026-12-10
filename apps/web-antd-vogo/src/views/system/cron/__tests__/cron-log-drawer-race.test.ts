@@ -11,7 +11,6 @@ const api = vi.hoisted(() => ({ logs: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => true }) }));
 vi.mock('#/api/system/cron', () => ({
-  clearCronLogApi: vi.fn(),
   confirmCronLogApi: vi.fn(),
   getCronHandlersApi: vi.fn().mockResolvedValue({ items: [] }),
   getCronLogApi: api.logs,

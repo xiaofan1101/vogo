@@ -140,8 +140,3 @@ export async function previewCronApi(expression: string) {
     params: { expression },
   });
 }
-
-/** 删除选中的定时任务日志 */
-export async function clearCronLogApi(ids: string[]) {
-  return requestClient.post('/admin/cron/log/clear', { ids });
-}

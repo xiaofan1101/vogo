@@ -171,10 +171,3 @@ type CronLogRetryReq struct {
 }
 
 type CronLogRetryRes struct{}
-
-type CronLogClearReq struct {
-	g.Meta `path:"/log/clear" method:"post" tags:"定时任务管理" summary:"清理定时任务日志"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#cron.log_delete_ids_required|common.batch_limit"`
-}
-
-type CronLogClearRes struct{}

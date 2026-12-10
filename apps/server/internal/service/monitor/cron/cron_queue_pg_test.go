@@ -222,22 +222,6 @@ func TestCronManualAndRetryRequestsAreIdempotentPostgres(t *testing.T) {
 	})
 }
 
-func TestCronClearLogsPreservesLiveQueuePostgres(t *testing.T) {
-	ctx, tenant, id, _ := newCronQueueFixture(t)
-	if err := Cron().RunNow(ctx, id, "cron-clear-request-0001"); err != nil {
-		t.Fatal(err)
-	}
-	var logID int64
-	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		value, err := tx.Ctx(ctx).Raw(`SELECT id FROM sys_cron_log WHERE tenant_id=$1 AND task_id=$2`, tenant, id).Value()
-		logID = value.Int64()
-		return err
-	})
-	if err := Cron().ClearLogs(ctx, []int64{logID}); err == nil {
-		t.Fatal("active queue entry was deleted")
-	}
-}
-
 func TestCronTwoWorkersCannotExecuteSameRunPostgres(t *testing.T) {
 	ctx, tenant, id, handler := newCronQueueFixture(t)
 	if err := Cron().RunNow(ctx, id, "cron-worker-request-0001"); err != nil {

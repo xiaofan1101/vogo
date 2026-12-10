@@ -42,10 +42,6 @@ describe('system ops menu merge', () => {
     expect(cronLogDrawerSource).toContain("defineOptions({ name: 'CronLogDrawer' })");
     expect(cronLogDrawerSource).toContain('taskId: props.task?.id');
     expect(cronLogDrawerSource).toContain('v-access:code="\'system:cron:log-retry\'"');
-    expect(cronLogDrawerSource).toContain('<TableBatchActions');
-    expect(cronLogDrawerSource).toContain('delete-access-code="system:cron:log-clear"');
-    expect(cronLogDrawerSource).toContain('deleteRequest: clearCronLogApi');
-    expect(cronApiSource).toContain('clearCronLogApi(ids: string[])');
 
     expect(monitorSource).toContain("title: 'navigation.Monitor'");
 
@@ -55,7 +51,6 @@ describe('system ops menu merge', () => {
     expect(cronApiSource).toContain("'/admin/cron/log/list'");
     expect(cronApiSource).toContain("'/admin/cron/log/detail'");
     expect(cronApiSource).toContain("'/admin/cron/log/retry'");
-    expect(cronApiSource).toContain("'/admin/cron/log/clear'");
     expect(cronApiSource).toContain('invokeTarget?: string');
     expect(monitorOperationsApiSource).toContain("'/admin/monitor/overview'");
     expect(monitorOperationsApiSource).toContain("'/admin/monitor/requests/trend'");

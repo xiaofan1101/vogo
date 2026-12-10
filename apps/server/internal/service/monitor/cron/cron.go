@@ -108,33 +108,6 @@ func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, er
 	return &item, nil
 }
 
-func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
-	ids, err := batchids.NormalizeInt64(ids)
-	if err != nil {
-		return err
-	}
-	return tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
-		var rows []struct {
-			Id     int64
-			Status int
-		}
-		query := dao.SysCronLog.Ctx(ctx).TX(tx).Where(do.SysCronLog{TenantId: bizctx.TenantIDOrDefault(ctx)}).WhereIn("id", ids)
-		if err := query.Fields("id,status").Order("id").LockUpdate().Scan(&rows); err != nil {
-			return err
-		}
-		if len(rows) != len(ids) {
-			return inputerror.Invalid("cron.logs_partially_missing")
-		}
-		for _, row := range rows {
-			if row.Status == cronQueued || row.Status == cronRunning {
-				return inputerror.Invalid("cron.log_clear_active")
-			}
-		}
-		_, err := query.Delete()
-		return err
-	})
-}
-
 // List 获取定时任务分页列表
 func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.CronListOutput, error) {
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)

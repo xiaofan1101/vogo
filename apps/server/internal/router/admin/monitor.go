@@ -57,7 +57,6 @@ func monitorRoutes(group *ghttp.RouterGroup) {
 		group.Bind(monitor.Cron.LogConfirm)
 		group.Bind(monitor.Cron.Handlers)
 		group.Bind(monitor.Cron.Preview)
-		group.Bind(monitor.Cron.LogClear)
 	})
 
 	// 系统监控

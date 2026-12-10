@@ -80,7 +80,6 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/role/members/add":          ClassAdminCostlyWrite,
 	"POST /api/v1/admin/role/members/remove":       ClassAdminCostlyWrite,
 	"POST /api/v1/admin/config-center/items/sync":  ClassAdminCostlyWrite,
-	"POST /api/v1/admin/cron/log/clear":            ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/package/sync":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/edit":      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/delete":    ClassAdminCostlyWrite,

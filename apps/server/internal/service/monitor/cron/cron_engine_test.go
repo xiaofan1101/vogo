@@ -67,7 +67,8 @@ func TestRetentionDaysNeverGoBelowTheConfiguredMinimum(t *testing.T) {
 		{"audit.loginLog.retentionDays", 30, 180},
 		{"audit.memberLoginLog.retentionDays", 0, 180},
 		{"audit.operLog.retentionDays", 400, 400},
-		{"audit.smsSendLog.retentionDays", 1, 1},
+		{"audit.cronLog.retentionDays", 1, 180},
+		{"audit.smsSendLog.retentionDays", 1, 180},
 	} {
 		if got := retentionDays(tc.key, tc.stored, 180); got != tc.want {
 			t.Errorf("retentionDays(%s, %d) = %d, want %d", tc.key, tc.stored, got, tc.want)

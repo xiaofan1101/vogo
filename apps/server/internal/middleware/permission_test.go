@@ -197,9 +197,6 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cron/log/retry", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:cron:log-retry"})
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cron/log/clear", false)
-		t.Assert(ok, true)
-		t.Assert(codes, []string{"system:cron:log-clear"})
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
 		t.Assert(ok, false)

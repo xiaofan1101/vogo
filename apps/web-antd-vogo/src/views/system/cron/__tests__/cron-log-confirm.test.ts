@@ -19,7 +19,6 @@ vi.mock('#/components/list-page-toolbar.vue', () => ({
 }));
 vi.mock('#/components/table-batch-actions.vue', () => ({ default: { render: () => h('span') } }));
 vi.mock('#/api/system/cron', () => ({
-  clearCronLogApi: vi.fn(),
   confirmCronLogApi: api.confirm,
   getCronLogApi: api.list,
   getCronLogDetailApi: vi.fn(),

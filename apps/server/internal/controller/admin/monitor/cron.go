@@ -78,7 +78,3 @@ func (c *cCron) Preview(ctx context.Context, req *v1.CronPreviewReq) (*v1.CronPr
 func (c *cCron) LogConfirm(ctx context.Context, req *v1.CronLogConfirmReq) (*v1.CronLogConfirmRes, error) {
 	return &v1.CronLogConfirmRes{}, cronservice.Cron().ConfirmLog(ctx, req.Id, req.Result == "succeeded", req.Remark)
 }
-
-func (c *cCron) LogClear(ctx context.Context, req *v1.CronLogClearReq) (*v1.CronLogClearRes, error) {
-	return &v1.CronLogClearRes{}, cronservice.Cron().ClearLogs(ctx, req.Ids)
-}

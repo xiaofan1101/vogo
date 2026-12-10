@@ -60,3 +60,13 @@ func TestMaintenanceSQLIsBoundedAndPreservesLiveRecords(t *testing.T) {
 		}
 	}
 }
+
+// 清理执行记录会连同它的日志一起删：执行记录的保留天数短于日志时按日志的保留天数清理执行记录，日志不会因此提前被删。
+func TestExecutionCleanupKeepsLogsForTheirRetention(t *testing.T) {
+	for _, tc := range []struct{ logDays, executionDays, want int }{{30, 7, 30}, {30, 90, 90}, {60, 60, 60}} {
+		retention := jobRetention{LogDays: tc.logDays, ExecutionDays: tc.executionDays}
+		if got := retention.executionCleanupDays(); got != tc.want {
+			t.Errorf("logs %d days, executions %d days: executions are cleaned after %d days, want %d", tc.logDays, tc.executionDays, got, tc.want)
+		}
+	}
+}

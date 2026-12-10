@@ -6,7 +6,6 @@ import { formatDateTime } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  clearCronLogApi,
   confirmCronLogApi,
   type CronApi,
   getCronHandlersApi,
@@ -15,8 +14,6 @@ import {
   retryCronLogApi,
 } from '#/api/system/cron';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
-import TableBatchActions from '#/components/table-batch-actions.vue';
-import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { withNote } from '#/utils/list-text';
@@ -136,22 +133,10 @@ async function loadData() {
     if (current !== loadSequence) return;
     dataSource.value = data.items;
     pagination.total = data.total;
-    clearBatchSelection();
   } finally {
     if (current === loadSequence) loading.value = false;
   }
 }
-
-const {
-  clearSelection: clearBatchSelection,
-  handleBatchDelete,
-  loadingAction: batchLoadingAction,
-  rowSelection: batchRowSelection,
-  selectedRowKeys: batchSelectedRowKeys,
-} = useTableBatchSelection<CronApi.LogItem>({
-  deleteRequest: clearCronLogApi,
-  onSuccess: loadData,
-});
 
 function handleTableChange(page: any) {
   pagination.current = page.current;
@@ -249,14 +234,6 @@ watch(
         </a-space>
       </template>
       <template #actions>
-        <TableBatchActions
-          allow-delete
-          delete-access-code="system:cron:log-clear"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-        />
         <a-button @click="loadData">{{ $t('system.texts.refresh') }}</a-button>
       </template>
     </ListPageToolbar>
@@ -273,7 +250,6 @@ watch(
         showSizeChanger: true,
         showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
       }"
-      :row-selection="batchRowSelection"
       row-key="id"
       size="middle"
       @change="handleTableChange"

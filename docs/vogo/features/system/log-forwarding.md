@@ -1,6 +1,6 @@
 # 日志外发
 
-把平台里的日志推送到 Kafka、Elasticsearch/OpenSearch、Splunk 或任意能接收 JSON 的 HTTP 地址。设计决定见 [设计文档](../superpowers/specs/2026-12-06-log-forwarding-design.md)。
+把平台里的日志推送到 Kafka、Elasticsearch/OpenSearch、Splunk 或任意能接收 JSON 的 HTTP 地址。设计决定见 [设计文档](../../superpowers/specs/2026-12-06-log-forwarding-design.md)。
 
 ## 在哪配置
 

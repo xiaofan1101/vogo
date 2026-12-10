@@ -27,6 +27,6 @@ Go 不能强制终止忽略上下文的处理函数。租约失效会取消上�
 
 - `cron_schedule_test.go`：首次计划、错过轮次、配置版本与租约取消。
 - `cron_queue_pg_test.go`：双实例调度/领取、跨实例修改与停用、重启接管、失联不重放、手动与重试幂等、活跃日志保护、保留期清理、处理函数在事务外执行、收尾时租约/截止时间/取消再校验。
-- `cron_process_pg_test.go`：工作进程真实 SIGKILL 后，由两个新进程继续领取；等待原租约自然过期，确认未知结果不重放、新请求只执行一次，见 [运行可靠性验收](../history/runtime-reliability-validation-2026-09-29.md)。
+- `cron_process_pg_test.go`：工作进程真实 SIGKILL 后，由两个新进程继续领取；等待原租约自然过期，确认未知结果不重放、新请求只执行一次，见 [运行可靠性验收](../../history/runtime-reliability-validation-2026-09-29.md)。
 
 PostgreSQL 测试必须使用专用空测试库。当前初始化结构通过 `manifest/sql/` 维护，不为旧开发数据维护升级链。

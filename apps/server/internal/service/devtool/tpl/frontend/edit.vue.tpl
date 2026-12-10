@@ -1,11 +1,12 @@
 <!-- vogo:generated -->
 <script lang="ts" setup>
+import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
+
 import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import {
-  type {{.EntityName}}Api,
   edit{{.EntityName}}Api,
   get{{.EntityName}}DetailApi,
 } from '#/api/{{.ModulePath}}/{{.ShortTable}}';

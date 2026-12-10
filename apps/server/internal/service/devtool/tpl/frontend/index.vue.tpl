@@ -1,11 +1,13 @@
 <!-- vogo:generated -->
 <script lang="ts" setup>
+import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type {{.EntityName}}Api,
   delete{{.EntityName}}Api,
   get{{.EntityName}}ListApi,{{if .HasStatus}}
   set{{.EntityName}}StatusApi,{{end}}
@@ -24,8 +26,6 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
   resetListFilters,{{if .HasQuery "date"}}
   setFilterCalendarRange,{{end}}{{if .HasQuery "time"}}
   setFilterDateRange,{{end}}

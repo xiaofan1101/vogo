@@ -1,123 +1,90 @@
 <script lang="ts" setup>
-import type { AnalysisOverviewItem } from "@vben/common-ui";
-import type { EchartsUIType } from "@vben/plugins/echarts";
-import type { TabOption } from "@vben/types";
+import type { AnalysisOverviewItem } from '@vben/common-ui';
+import type { TabOption } from '@vben/types';
 
-import { computed, onMounted, ref } from "vue";
+import {
+  AnalysisChartCard,
+  AnalysisChartsTabs,
+  AnalysisOverview,
+} from '@vben/common-ui';
+import {
+  SvgBellIcon,
+  SvgCakeIcon,
+  SvgCardIcon,
+  SvgDownloadIcon,
+} from '@vben/icons';
 
-import { AnalysisChartsTabs, AnalysisOverview } from "@vben/common-ui";
-import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
-import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
+import AnalyticsTrends from './analytics-trends.vue';
+import AnalyticsVisitsData from './analytics-visits-data.vue';
+import AnalyticsVisitsSales from './analytics-visits-sales.vue';
+import AnalyticsVisitsSource from './analytics-visits-source.vue';
+import AnalyticsVisits from './analytics-visits.vue';
 
-import { type DashboardApi, getDashboardStatsApi } from "#/api/system/dashboard";
-
-defineOptions({ name: "DashboardAnalytics" });
-
-const stats = ref<DashboardApi.StatsResult>();
-const registerChartRef = ref<EchartsUIType>();
-const activeChartRef = ref<EchartsUIType>();
-const { renderEcharts: renderRegisterChart } = useEcharts(registerChartRef);
-const { renderEcharts: renderActiveChart } = useEcharts(activeChartRef);
-
-const overviewItems = computed<AnalysisOverviewItem[]>(() => {
-  const o = stats.value?.overview;
-  return [
-    {
-      icon: SvgCardIcon,
-      title: "租户数",
-      totalTitle: "总租户数",
-      totalValue: o?.tenantTotal ?? 0,
-      value: o?.tenantTotal ?? 0,
-    },
-    {
-      icon: SvgCakeIcon,
-      title: "用户数",
-      totalTitle: "总用户数",
-      totalValue: o?.userTotal ?? 0,
-      value: o?.userTotal ?? 0,
-    },
-    {
-      icon: SvgDownloadIcon,
-      title: "在线人数",
-      totalTitle: "当前在线",
-      totalValue: o?.onlineCount ?? 0,
-      value: o?.onlineCount ?? 0,
-    },
-    {
-      icon: SvgBellIcon,
-      title: "今日登录",
-      totalTitle: "今日登录数",
-      totalValue: o?.todayLoginCount ?? 0,
-      value: o?.todayLoginCount ?? 0,
-    },
-  ];
-});
-
-const chartTabs: TabOption[] = [
-  { label: "注册趋势", value: "register" },
-  { label: "活跃趋势", value: "active" },
+const overviewItems: AnalysisOverviewItem[] = [
+  {
+    icon: SvgCardIcon,
+    title: '用户量',
+    totalTitle: '总用户量',
+    totalValue: 120_000,
+    value: 2000,
+  },
+  {
+    icon: SvgCakeIcon,
+    title: '访问量',
+    totalTitle: '总访问量',
+    totalValue: 500_000,
+    value: 20_000,
+  },
+  {
+    icon: SvgDownloadIcon,
+    title: '下载量',
+    totalTitle: '总下载量',
+    totalValue: 120_000,
+    value: 8000,
+  },
+  {
+    icon: SvgBellIcon,
+    title: '使用量',
+    totalTitle: '总使用量',
+    totalValue: 50_000,
+    value: 5000,
+  },
 ];
 
-function renderTrendChart(
-  renderFn: typeof renderRegisterChart,
-  data: DashboardApi.Trend[],
-  color: string,
-) {
-  renderFn({
-    grid: {
-      bottom: 0,
-      containLabel: true,
-      left: "1%",
-      right: "1%",
-      top: "2%",
-    },
-    tooltip: {
-      trigger: "axis",
-      axisPointer: { lineStyle: { color, width: 1 } },
-    },
-    xAxis: {
-      type: "category",
-      boundaryGap: false,
-      data: data.map((d) => d.date),
-      axisTick: { show: false },
-      splitLine: { show: true, lineStyle: { type: "solid", width: 1 } },
-    },
-    yAxis: {
-      type: "value",
-      splitNumber: 4,
-      axisTick: { show: false },
-      splitArea: { show: true },
-    },
-    series: [
-      {
-        type: "line",
-        smooth: true,
-        areaStyle: {},
-        data: data.map((d) => d.count),
-        itemStyle: { color },
-      },
-    ],
-  });
-}
-
-onMounted(async () => {
-  const data = await getDashboardStatsApi();
-  stats.value = data;
-  renderTrendChart(renderRegisterChart, data.registerTrend, "#5ab1ef");
-  renderTrendChart(renderActiveChart, data.activeTrend, "#019680");
-});
+const chartTabs: TabOption[] = [
+  {
+    label: '流量趋势',
+    value: 'trends',
+  },
+  {
+    label: '月访问量',
+    value: 'visits',
+  },
+];
 </script>
 
 <template>
   <div class="p-5">
     <AnalysisOverview :items="overviewItems" />
     <AnalysisChartsTabs :tabs="chartTabs" class="mt-5">
-      <template #register>
-        <EchartsUI ref="registerChartRef" />
+      <template #trends>
+        <AnalyticsTrends />
       </template>
-      <template #active>
-        <EchartsUI ref="activeChartRef" />
+      <template #visits>
+        <AnalyticsVisits />
       </template>
     </AnalysisChartsTabs>
+
+    <div class="mt-5 w-full md:flex">
+      <AnalysisChartCard class="mt-5 md:mt-0 md:mr-4 md:w-1/3" title="访问数量">
+        <AnalyticsVisitsData />
+      </AnalysisChartCard>
+      <AnalysisChartCard class="mt-5 md:mt-0 md:mr-4 md:w-1/3" title="访问来源">
+        <AnalyticsVisitsSource />
+      </AnalysisChartCard>
+      <AnalysisChartCard class="mt-5 md:mt-0 md:w-1/3" title="访问来源">
+        <AnalyticsVisitsSales />
+      </AnalysisChartCard>
+    </div>
   </div>
 </template>

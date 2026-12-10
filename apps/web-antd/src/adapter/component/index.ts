@@ -55,7 +55,12 @@ import {
   watch,
 } from 'vue';
 
-import { ApiComponent, globalShareState, IconPicker, VCropper } from '@vben/common-ui';
+import {
+  ApiComponent,
+  globalShareState,
+  IconPicker,
+  VCropper,
+} from '@vben/common-ui';
 import { useSortable } from '@vben/hooks';
 import { IconifyIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
@@ -73,20 +78,30 @@ type AdapterUploadProps = UploadProps & {
   onHandleChange?: (event: UploadChangeParam) => void;
 };
 
-const AutoComplete = defineAsyncComponent(() => import('ant-design-vue/es/auto-complete'));
+const AutoComplete = defineAsyncComponent(
+  () => import('ant-design-vue/es/auto-complete'),
+);
 const Button = defineAsyncComponent(() => import('ant-design-vue/es/button'));
-const Checkbox = defineAsyncComponent(() => import('ant-design-vue/es/checkbox'));
+const Checkbox = defineAsyncComponent(
+  () => import('ant-design-vue/es/checkbox'),
+);
 const CheckboxGroup = defineAsyncComponent(() =>
   import('ant-design-vue/es/checkbox').then((res) => res.CheckboxGroup),
 );
-const DatePicker = defineAsyncComponent(() => import('ant-design-vue/es/date-picker'));
+const DatePicker = defineAsyncComponent(
+  () => import('ant-design-vue/es/date-picker'),
+);
 const Divider = defineAsyncComponent(() => import('ant-design-vue/es/divider'));
 const Input = defineAsyncComponent(() => import('ant-design-vue/es/input'));
-const InputNumber = defineAsyncComponent(() => import('ant-design-vue/es/input-number'));
+const InputNumber = defineAsyncComponent(
+  () => import('ant-design-vue/es/input-number'),
+);
 const InputPassword = defineAsyncComponent(() =>
   import('ant-design-vue/es/input').then((res) => res.InputPassword),
 );
-const Mentions = defineAsyncComponent(() => import('ant-design-vue/es/mentions'));
+const Mentions = defineAsyncComponent(
+  () => import('ant-design-vue/es/mentions'),
+);
 const Radio = defineAsyncComponent(() => import('ant-design-vue/es/radio'));
 const RadioGroup = defineAsyncComponent(() =>
   import('ant-design-vue/es/radio').then((res) => res.RadioGroup),
@@ -101,9 +116,15 @@ const Switch = defineAsyncComponent(() => import('ant-design-vue/es/switch'));
 const Textarea = defineAsyncComponent(() =>
   import('ant-design-vue/es/input').then((res) => res.Textarea),
 );
-const TimePicker = defineAsyncComponent(() => import('ant-design-vue/es/time-picker'));
-const TreeSelect = defineAsyncComponent(() => import('ant-design-vue/es/tree-select'));
-const Cascader = defineAsyncComponent(() => import('ant-design-vue/es/cascader'));
+const TimePicker = defineAsyncComponent(
+  () => import('ant-design-vue/es/time-picker'),
+);
+const TreeSelect = defineAsyncComponent(
+  () => import('ant-design-vue/es/tree-select'),
+);
+const Cascader = defineAsyncComponent(
+  () => import('ant-design-vue/es/cascader'),
+);
 const Upload = defineAsyncComponent(() => import('ant-design-vue/es/upload'));
 const Image = defineAsyncComponent(() => import('ant-design-vue/es/image'));
 const PreviewGroup = defineAsyncComponent(() =>
@@ -119,7 +140,10 @@ const withDefaultPlaceholder = (
     name: component.name,
     inheritAttrs: false,
     setup: (props: any, { attrs, expose, slots }) => {
-      const placeholder = props?.placeholder || attrs?.placeholder || $t(`ui.placeholder.${type}`);
+      const placeholder =
+        props?.placeholder ||
+        attrs?.placeholder ||
+        $t(`ui.placeholder.${type}`);
       // 透传组件暴露的方法
       const innerRef = ref();
       expose(
@@ -132,12 +156,24 @@ const withDefaultPlaceholder = (
         ),
       );
       return () =>
-        h(component, { ...componentProps, placeholder, ...props, ...attrs, ref: innerRef }, slots);
+        h(
+          component,
+          { ...componentProps, placeholder, ...props, ...attrs, ref: innerRef },
+          slots,
+        );
     },
   });
 };
 
-const IMAGE_EXTENSIONS = new Set(['bmp', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp']);
+const IMAGE_EXTENSIONS = new Set([
+  'bmp',
+  'gif',
+  'jpeg',
+  'jpg',
+  'png',
+  'svg',
+  'webp',
+]);
 
 /**
  * 检查是否为图片文件
@@ -375,16 +411,26 @@ const withPreviewUpload = () => {
   return defineComponent({
     name: Upload.name,
     emits: ['update:modelValue'],
-    setup(props: any, { attrs, slots, emit }: { attrs: any; emit: any; slots: any }) {
+    setup(
+      props: any,
+      { attrs, slots, emit }: { attrs: any; emit: any; slots: any },
+    ) {
       const previewVisible = ref<boolean>(false);
       const placeholder = attrs?.placeholder || $t('ui.placeholder.upload');
       const listType = attrs?.listType || attrs?.['list-type'] || 'text';
-      const fileList = ref<UploadProps['fileList']>(attrs?.fileList || attrs?.['file-list'] || []);
+      const fileList = ref<UploadProps['fileList']>(
+        attrs?.fileList || attrs?.['file-list'] || [],
+      );
 
       const maxSize = computed(() => attrs?.maxSize ?? attrs?.['max-size']);
-      const aspectRatio = computed(() => attrs?.aspectRatio ?? attrs?.['aspect-ratio']);
+      const aspectRatio = computed(
+        () => attrs?.aspectRatio ?? attrs?.['aspect-ratio'],
+      );
 
-      const handleBeforeUpload = async (file: UploadFile, originFileList: Array<File>) => {
+      const handleBeforeUpload = async (
+        file: UploadFile,
+        originFileList: Array<File>,
+      ) => {
         // 文件大小限制
         if (maxSize.value && (file.size || 0) / 1024 / 1024 > maxSize.value) {
           message.error($t('ui.formRules.sizeLimit', [maxSize.value]));
@@ -393,7 +439,12 @@ const withPreviewUpload = () => {
         }
 
         // 图片裁剪处理
-        if (attrs.crop && !attrs.multiple && originFileList[0] && isImageFile(file)) {
+        if (
+          attrs.crop &&
+          !attrs.multiple &&
+          originFileList[0] &&
+          isImageFile(file)
+        ) {
           file.status = 'removed';
           const blob = await cropImage(originFileList[0], aspectRatio.value);
           if (!blob) {
@@ -412,8 +463,13 @@ const withPreviewUpload = () => {
         } catch (error) {
           console.error(error);
         }
-        fileList.value = event.fileList.filter((file) => file.status !== 'removed');
-        emit('update:modelValue', event.fileList?.length ? fileList.value : undefined);
+        fileList.value = event.fileList.filter(
+          (file) => file.status !== 'removed',
+        );
+        emit(
+          'update:modelValue',
+          event.fileList?.length ? fileList.value : undefined,
+        );
       };
 
       const handlePreview = async (file: UploadFile) => {
@@ -423,11 +479,15 @@ const withPreviewUpload = () => {
 
       const renderUploadButton = () => {
         if (attrs.disabled) return null;
-        return isEmpty(slots) ? createDefaultUploadSlots(listType, placeholder) : slots;
+        return isEmpty(slots)
+          ? createDefaultUploadSlots(listType, placeholder)
+          : slots;
       };
 
       // 拖拽排序
-      const draggable = computed(() => (attrs.draggable ?? false) && !attrs.disabled);
+      const draggable = computed(
+        () => (attrs.draggable ?? false) && !attrs.disabled,
+      );
       const uploadId = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const sortableInstance = ref<null | Sortable>(null);
 
@@ -475,7 +535,11 @@ const withPreviewUpload = () => {
             '.ant-upload-select, .ant-upload-list-item-error, .ant-upload-list-item-uploading',
           onEnd: (evt) => {
             const { oldIndex, newIndex } = evt;
-            if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
+            if (
+              oldIndex === undefined ||
+              newIndex === undefined ||
+              oldIndex === newIndex
+            ) {
               return;
             }
 

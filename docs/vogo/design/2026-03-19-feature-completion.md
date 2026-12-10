@@ -243,7 +243,7 @@ VALUES
 - `api/admin/dashboard/dashboard.go` — API 定义（DashboardStatsReq/Res）
 - `internal/controller/admin/dashboard/dashboard.go` — 控制器（var Dashboard = cDashboard{}）
 - `internal/service/dashboard/dashboard.go` — 业务逻辑
-- `apps/web-antd/src/api/system/dashboard.ts` — 前端 API
+- `apps/web-antd-vogo/src/api/system/dashboard.ts` — 前端 API
 
 ### 前端改动
 

@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | F01 短信事务 | 发送意图先提交，网关调用位于事务外；失败、断连和客户端取消后独立记录结果；相同请求号不重复发送；拒绝外层事务 | `internal/service/sms/sms.go`、`internal/middleware/tenant.go` |
 | F02 微信退款 | 明确区分待确认、处理中、成功、关闭、异常；验签后核对原交易与金额；通知和定时查询收敛，终态防回退 | [退款说明](../features/commerce-refunds.md) |
-| F03 Cron | PostgreSQL 持久计划与执行队列、多实例唯一领取、配置版本校验、有界并发、续租；失联结果标为未知且不重放 | [定时任务说明](../design/cron-durable-scheduler.md) |
-| F04 备份 | 持久队列、有界 worker、租约接管与重试上限；每次尝试独立文件；一致租户快照；删除前归档仍须同步成功 | [备份说明](../design/tenant-backup-jobs.md) |
+| F03 Cron | PostgreSQL 持久计划与执行队列、多实例唯一领取、配置版本校验、有界并发、续租；失联结果标为未知且不重放 | [定时任务说明](../features/cron-durable-scheduler.md) |
+| F04 备份 | 持久队列、有界 worker、租约接管与重试上限；每次尝试独立文件；一致租户快照；删除前归档仍须同步成功 | [备份说明](../features/tenant-backup-jobs.md) |
 
 后端启动入口已注册退款查询和备份 worker。后台界面、API DTO、内部模型、前端类型、中英文、初始化 SQL、生成 DAO/DO/entity、OpenAPI 及字段权限目录已同步。没有新增菜单或权限码；沿用现有平台与操作权限，并核对后端校验。
 

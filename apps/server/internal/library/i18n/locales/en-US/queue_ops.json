@@ -2,6 +2,7 @@
   "queue_ops.attachment_out_of_scope": "The attachment is outside your data scope, so you cannot withdraw or retry its permanent deletion.",
   "queue_ops.attachment_purge_withdrawn": "An administrator withdrew the permanent deletion. The file remains in the recycle bin.",
   "queue_ops.attachment_subject": "Attachment {id}",
+  "queue_ops.attachment_subject_orphan": "Orphaned file",
   "queue_ops.delivery_cancelled_by_admin": "Cancelled by an administrator.",
   "queue_ops.incident_subject": "Incident {id} / {channel} / {receiver}",
   "queue_ops.item_changed": "The queue item does not exist or its status has changed.",

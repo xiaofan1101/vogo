@@ -184,7 +184,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				return err
 			}
 			for _, row := range rows {
-				item := queueItem(input.Queue, row.Id, i18n.T(ctx, "queue_ops.attachment_subject", i18n.Params{"id": row.AttachmentId}), row.Status,
+				item := queueItem(input.Queue, row.Id, attachmentQueueSubject(ctx, row.AttachmentId), row.Status,
 					row.RetryCount, queueErrorText(ctx, row.Error, row.TextParams), formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
 				canRetry, cancelErr := attachmentQueueActions(row.PurgeRequested, accesses[row.AttachmentId])
 				item.CanCancel = item.CanCancel && cancelErr == nil
@@ -324,6 +324,15 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	default:
 		return inputError("queue_ops.queue_unsupported")
 	}
+}
+
+// attachmentQueueSubject 是附件清理项的名称。附件记录已不存在的清理项（上传登记失败的残留、永久删除后迁移留下的副本）
+// 附件编号已清成 0，显示为无主文件。
+func attachmentQueueSubject(ctx context.Context, attachmentID int64) string {
+	if attachmentID == 0 {
+		return i18n.T(ctx, "queue_ops.attachment_subject_orphan", nil)
+	}
+	return i18n.T(ctx, "queue_ops.attachment_subject", i18n.Params{"id": attachmentID})
 }
 
 // cancelAttachmentQueueItem 撤回待处理的永久删除申请，文件留在回收站、可以恢复。规则见 attachmentQueueActions，

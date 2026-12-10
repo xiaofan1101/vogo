@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
@@ -363,6 +365,24 @@ func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row en
 	return nil
 }
 
+func init() {
+	// 平时投递调度在租户队列空了时顺带清理（claimNotificationDeliveryTx），这里对每个启用的租户清理一批。
+	cleanupcatalog.Register("notification:deliveries", func(ctx context.Context) error {
+		tenants, err := activeNotificationTenants(ctx)
+		if err != nil {
+			return err
+		}
+		var errs []error
+		for _, tenant := range tenants {
+			errs = append(errs, tenancy.Service().WithTenantContext(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), tenant, func(ctx context.Context, tx gdb.TX) error {
+				return cleanupNotificationDeliveriesTx(ctx, tx, tenant)
+			}))
+		}
+		return errors.Join(errs...)
+	})
+}
+
+// cleanupNotificationDeliveriesTx 删除一批终态满 90 天的投递记录。
 func cleanupNotificationDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string) error {
 	ids, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("status", []string{"sent", "failed", "unknown", "cancelled"}).WhereLT("created_at", gtime.New(time.Now().AddDate(0, 0, -90))).Fields("id").Order("created_at,id").Limit(250).Array()
 	if err != nil || len(ids) == 0 {

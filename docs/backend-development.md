@@ -238,6 +238,25 @@ return err
 
 连库的行为测试：代码生成的模块真实登记引用后删除被拦、提示带引用方和条数（`devtool` 的 `TestGeneratedReferencesBlockDeletingTheirParentsPostgres`，含从属的 Agent 配置被引用时删除运行环境），平台跨租户删除按目标租户检查（`agentmanager` 的 `TestPlatformEnvironmentDeleteChecksReferencesInTheTargetTenantPostgres`）。
 
+### 3.6 清理不能留下孤儿
+
+按保留期、过期或定时删除数据的清理（定时任务里的日志清理、运维历史数据清理、附件删除队列、归档租户清理，后台循环里的任务执行历史、流程历史、身份同步记录、Agent 诊断、会员认证记录、通知投递记录），执行后不能留下孤儿巡检会报出的记录。孤儿巡检（`system/maintenance` 的 `ScanOrphanDataCron`，即每天的「数据完整性巡检」）按 `relations.TenantOrphanRelations` 逐条查：强关系要求父记录存在，父表能软删除时还要求未删除；历史引用只要求父记录物理上还在。平台表另有一组关系（`publicOrphanRelationQueries`）。所以清理删除的表只要被别的表引用，不论强关系还是历史引用，都要在同一个事务里处理引用它的记录，按业务语义选做法：
+
+| 做法                           | 什么时候用                                                                 | 例子                                                                                                                                                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 父子一起删                     | 子记录只是父记录的组成部分，随父记录一起过保留期                           | 任务执行连同分片、尝试、日志；流程实例连同任务、事件；身份同步记录连同明细；分片上传记录连同分片                                                                                                                      |
+| 父记录等引用它的记录清掉后再删 | 引用它的记录有自己的保留期、可能更晚到期，父记录先删会让它指向不存在的记录 | 还有未清理告警事件、还被子执行引用的任务执行（`jobcenter` 的 `buildDeleteExpiredExecutionsSQL`）；还有付款、退款、发票、合同的订单（归档租户清理的 `tenantPurgePublicChildReferences`）；保留窗口内配置发布的对比基线 |
+| 清掉引用列                     | 子记录要保留，引用只用来关联，父记录不在了它没有用处                       | 配置发布记录指向已删除基线的 `base_release_id` 清成 0；附件删除队列里附件记录已不存在的记录把 `attachment_id` 清成 0，队列管理显示为「无主文件」                                                                      |
+
+不改保留期的长短：「等引用它的记录清掉后再删」只让还被引用的父记录多留一阵，不提前删除没到期的记录。删父记录和处理子记录分在两个事务里时，中途失败或进程退出就会留下孤儿，所以放在同一个事务里（例如过期导出的文件和导出任务的文件引用，`exporttask` 的 `clearExpiredExportArtifact`）。
+
+**检查方式**：
+
+- 每项清理在所在包的 `init` 里登记进 `internal/library/cleanupcatalog`（名称和「对全部租户运行一轮」的入口）。什么时候运行仍由定时任务或后台循环决定，目录不调度。
+- `internal/test/cleanupcheck` 的连库测试 `TestCleanupsLeaveNoOrphansPostgres` 给每项登记的清理造跨保留期的父子数据（父记录过期子记录没过期、父子都过期、子记录过期父记录还在用），按名称顺序把全部清理运行两轮；每运行一项就用孤儿巡检的同一套查询（`ScanTenantOrphans`、`ScanPublicOrphans`）巡检测试租户，报出的孤儿不能比运行前多，两轮后一项都不能有；最后核对过期的删了、还被引用或没到期的留着。
+- 不连库也会跑的 `TestEveryCleanupHasOrphanScenario`、`TestEveryRegisteringPackageIsImported` 要求每项登记的清理在 `cleanupScenarios` 里有测试数据、登记清理的包都被测试文件引入。
+- 新增清理时：在所在包登记、在 `cleanupScenarios` 加测试数据、在测试文件里引入所在包。清理删除的是受保护的表时，还要在仓库检查的豁免名单（第 3.5 节）里写明怎么处理引用它的记录。
+
 ## 4. 新模块要同步登记的地方
 
 | 事项               | 位置                                                                                                                                                                                                                                      | 检查                                                   |
@@ -446,6 +465,7 @@ return err
 | `library/listfilter`                                                       | 列表「更多筛选」白名单、创建时间范围                             |
 | `library/relations`                                                        | 关系元数据、删除前引用检查、孤儿巡检                             |
 | `library/recyclecatalog`                                                   | 回收站资源白名单                                                 |
+| `library/cleanupcatalog`                                                   | 按保留期或定时删除数据的清理目录（孤儿检查测试逐项运行）         |
 | `library/operlog`                                                          | 关键操作写操作日志                                               |
 | `library/envelope`                                                         | 信封加密，敏感配置加密的唯一入口                                 |
 | `library/token`                                                            | JWT 与各类签名密钥                                               |

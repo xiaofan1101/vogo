@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	systemconfig "vogo/internal/service/system/config"
@@ -29,6 +30,20 @@ import (
 //
 // 预算用尽仍有积压时记录告警日志，剩余数据留到下一轮；持续出现说明实际删除速度低于上面的假设，需要调大批量或缩短间隔。
 const cleanupCategoryTimeBudget = 20 * time.Second
+
+func init() {
+	cleanupcatalog.Register("job-center:history", func(ctx context.Context) error {
+		config, err := loadMaintenanceRuntimeConfig(ctx)
+		if err != nil {
+			return err
+		}
+		alertConfig, err := loadAlertRuntimeConfig(ctx)
+		if err != nil {
+			return err
+		}
+		return jobCenter.cleanupJobData(ctx, config, alertConfig.MaxAttempts, time.Now().UTC())
+	})
+}
 
 // maintenanceRuntimeConfig 是清理任务的运行参数；保留天数在系统参数里按租户维护。
 type maintenanceRuntimeConfig struct {
@@ -142,6 +157,7 @@ func maintenanceTenantIds(ctx context.Context) ([]string, error) {
 }
 
 // cleanupTenantJobData 按日志块、告警事件、执行的顺序分批清理一个租户的过期数据，每类各有 cleanupCategoryTimeBudget。
+// 清理后不留下指向已删除执行的记录（见 buildDeleteExpiredExecutionsSQL）。
 func (s *Service) cleanupTenantJobData(
 	ctx context.Context,
 	tenantID string,
@@ -244,6 +260,9 @@ func buildDeleteExpiredAlertEventsSQL() string {
 	`
 }
 
+// buildDeleteExpiredExecutionsSQL 删除一批过期的已结束执行，连同它们的分片、尝试和日志。两种执行留到引用它的记录清掉之后：
+// 还有未删除告警事件的；还被未删除的子执行（依赖触发的下游执行，parent_execution_id）引用的。子执行在父执行结束后才创建，
+// 通常晚于父执行到期，父执行先删会让子执行指向不存在的执行；依赖不能成环，子执行清掉后父执行在下一批或下一轮清理。
 func buildDeleteExpiredExecutionsSQL() string {
 	return `
 		WITH victims AS MATERIALIZED (
@@ -254,6 +273,11 @@ func buildDeleteExpiredExecutionsSQL() string {
 				SELECT 1 FROM job_alert_event event
 				 WHERE event.tenant_id=execution.tenant_id AND event.execution_id=execution.id
 				   AND event.deleted_at IS NULL
+			   )
+			   AND NOT EXISTS (
+				SELECT 1 FROM job_execution child
+				 WHERE child.tenant_id=execution.tenant_id AND child.parent_execution_id=execution.id
+				   AND child.deleted_at IS NULL
 			   )
 			 ORDER BY execution.finished_at,execution.id
 			 FOR UPDATE SKIP LOCKED

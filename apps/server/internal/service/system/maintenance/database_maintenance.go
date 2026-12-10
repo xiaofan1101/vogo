@@ -334,6 +334,14 @@ var tenantPurgePublicTables = []string{
 	"tenant_order",
 }
 
+// tenantPurgePublicChildReferences 是清理平台表时要等子记录先删完的父表：键是父表，值是引用它的子表列（「子表.列」，
+// 列存父记录的 id，同租户）。租户清理每天每张表只删一批（tenantPurgeBatchSize），父记录先删完会让还没删到的子记录在
+// 平台表孤儿巡检（publicOrphanRelationQueries）里报成孤儿，所以父记录只在没有子记录引用时删除。巡检里两端都在
+// tenantPurgePublicTables 的关系都要列在这里（单元测试核对）。
+var tenantPurgePublicChildReferences = map[string][]string{
+	"tenant_order": {"tenant_contract.order_id", "tenant_invoice.order_id", "tenant_payment.order_id", "tenant_refund.order_id"},
+}
+
 var tenantPurgePublicTableSet = func() map[string]struct{} {
 	result := make(map[string]struct{}, len(tenantPurgePublicTables))
 	for _, table := range tenantPurgePublicTables {
@@ -371,25 +379,37 @@ func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
 	if _, ok := tenantPurgePublicTableSet[table]; !ok || !maintenanceIdentifierPattern.MatchString(table) {
 		return "", inputerror.Internal("maintenance.purge_target_invalid")
 	}
+	childGuard := ""
+	for _, reference := range tenantPurgePublicChildReferences[table] {
+		child, column, ok := strings.Cut(reference, ".")
+		if _, purged := tenantPurgePublicTableSet[child]; !ok || !purged || !maintenanceIdentifierPattern.MatchString(column) {
+			return "", inputerror.Internal("maintenance.purge_target_invalid")
+		}
+		childGuard += fmt.Sprintf(`
+			   AND NOT EXISTS (
+			       SELECT 1 FROM public.%s child
+			        WHERE child.tenant_id=candidate.tenant_id AND child.%s=candidate.id
+			   )`, child, column)
+	}
 	qualified := "public." + table
 	return fmt.Sprintf(`
 		WITH victims AS (
-			SELECT ctid FROM %s
-			 WHERE tenant_id=$1
+			SELECT candidate.ctid FROM %s candidate
+			 WHERE candidate.tenant_id=$1
 			   AND EXISTS (
 			       SELECT 1 FROM public.tenant lifecycle
 			        WHERE lifecycle.id=$1
 			          AND lifecycle.deleted_at IS NOT NULL
 			          AND lifecycle.archive_status='purging'
 			          AND lifecycle.purge_after<=NOW()
-			   )
-			 ORDER BY ctid
-			 FOR UPDATE SKIP LOCKED
+			   )%s
+			 ORDER BY candidate.ctid
+			 FOR UPDATE OF candidate SKIP LOCKED
 			 LIMIT $2
 		)
 		DELETE FROM %s target USING victims
 		 WHERE target.ctid=victims.ctid
-	`, qualified, qualified), nil
+	`, qualified, childGuard, qualified), nil
 }
 
 func buildTenantPurgeExistsSQL(table string) (string, error) {
@@ -644,34 +664,14 @@ func ScanOrphanDataCron(ctx context.Context) error {
 		return err
 	}
 	found := make([]string, 0)
-	relations := relations.TenantOrphanRelations()
 	for _, scope := range scopes {
-		scope := scope
-		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			for _, relation := range relations {
-				query, err := buildTenantOrphanProbeSQL(relation)
-				if err != nil {
-					return err
-				}
-				value, err := tx.Ctx(ctx).Raw(query, scope.Id, systemopenapi.OrphanScanRowLimit).Value()
-				if err != nil {
-					return err
-				}
-				if count := value.Int64(); count > 0 {
-					found = append(found, scope.Id+":"+relation.ChildTable+"."+relation.ChildColumn+"->"+relation.ParentTable+"="+systemopenapi.FormatOrphanCount(count))
-				}
-			}
-			locators, err := systemopenapi.ScanManagedAPILocatorsTx(ctx, tx, scope.Id)
-			if err != nil {
-				return err
-			}
-			found = append(found, locators...)
-			return nil
-		}); err != nil {
+		tenantFound, err := ScanTenantOrphans(ctx, scope.Id)
+		if err != nil {
 			return err
 		}
+		found = append(found, tenantFound...)
 	}
-	publicFound, err := scanPublicOrphanRelations(ctx)
+	publicFound, err := ScanPublicOrphans(ctx, "")
 	if err != nil {
 		return err
 	}
@@ -687,24 +687,55 @@ func ScanOrphanDataCron(ctx context.Context) error {
 	return inputerror.Internal("maintenance.orphans_found", i18n.Params{"count": len(found), "items": strings.Join(reported, ", ")})
 }
 
-func scanPublicOrphanRelations(ctx context.Context) ([]string, error) {
-	queries := map[string]string{
-		"tenant.package_id->tenant_package":       `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND child.package_id IS NOT NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_order.tenant_id->tenant":          `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant parent ON parent.id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_order.package_id->tenant_package": `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_payment.order_id->tenant_order":   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_payment child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_refund.order_id->tenant_order":    `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_refund child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_invoice.order_id->tenant_order":   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_invoice child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-		"tenant_contract.order_id->tenant_order":  `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_contract child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND parent.id IS NULL LIMIT $1) orphan_rows`,
-	}
-	names := make([]string, 0, len(queries))
-	for name := range queries {
+// ScanTenantOrphans 巡检一个租户：租户内登记的引用关系（relations.TenantOrphanRelations）和受管接口定位记录，
+// 返回报出的各项（「租户:子表.列->父表=条数」），没有孤儿时返回空。定时巡检对每个未删除的租户调用它。
+func ScanTenantOrphans(ctx context.Context, tenantID string) ([]string, error) {
+	found := make([]string, 0)
+	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, relation := range relations.TenantOrphanRelations() {
+			query, err := buildTenantOrphanProbeSQL(relation)
+			if err != nil {
+				return err
+			}
+			value, err := tx.Ctx(ctx).Raw(query, tenantID, systemopenapi.OrphanScanRowLimit).Value()
+			if err != nil {
+				return err
+			}
+			if count := value.Int64(); count > 0 {
+				found = append(found, tenantID+":"+relation.ChildTable+"."+relation.ChildColumn+"->"+relation.ParentTable+"="+systemopenapi.FormatOrphanCount(count))
+			}
+		}
+		locators, err := systemopenapi.ScanManagedAPILocatorsTx(ctx, tx, tenantID)
+		if err != nil {
+			return err
+		}
+		found = append(found, locators...)
+		return nil
+	})
+	return found, err
+}
+
+// publicOrphanRelationQueries 是平台表里的引用关系巡检语句：$1 是条数上限，$2 是租户（空字符串表示全部租户）。
+var publicOrphanRelationQueries = map[string]string{
+	"tenant.package_id->tenant_package":       `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND child.package_id IS NOT NULL AND ($2::text='' OR child.id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+	"tenant_order.tenant_id->tenant":          `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant parent ON parent.id=child.tenant_id WHERE child.deleted_at IS NULL AND ($2::text='' OR child.tenant_id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+	"tenant_order.package_id->tenant_package": `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_order child LEFT JOIN public.tenant_package parent ON parent.id=child.package_id AND parent.deleted_at IS NULL WHERE child.deleted_at IS NULL AND ($2::text='' OR child.tenant_id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+	"tenant_payment.order_id->tenant_order":   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_payment child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE ($2::text='' OR child.tenant_id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+	"tenant_refund.order_id->tenant_order":    `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_refund child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE ($2::text='' OR child.tenant_id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+	"tenant_invoice.order_id->tenant_order":   `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_invoice child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND ($2::text='' OR child.tenant_id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+	"tenant_contract.order_id->tenant_order":  `SELECT COUNT(*) FROM (SELECT 1 FROM public.tenant_contract child LEFT JOIN public.tenant_order parent ON parent.id=child.order_id AND parent.tenant_id=child.tenant_id WHERE child.deleted_at IS NULL AND ($2::text='' OR child.tenant_id=$2) AND parent.id IS NULL LIMIT $1) orphan_rows`,
+}
+
+// ScanPublicOrphans 巡检平台表里的引用关系，返回报出的各项（「public:子表.列->父表=条数」）；tenantID 非空时只看这个租户的记录。
+func ScanPublicOrphans(ctx context.Context, tenantID string) ([]string, error) {
+	names := make([]string, 0, len(publicOrphanRelationQueries))
+	for name := range publicOrphanRelationQueries {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	found := make([]string, 0)
 	for _, name := range names {
-		value, err := g.DB().Ctx(ctx).Raw(queries[name], systemopenapi.OrphanScanRowLimit).Value()
+		value, err := g.DB().Ctx(ctx).Raw(publicOrphanRelationQueries[name], systemopenapi.OrphanScanRowLimit, tenantID).Value()
 		if err != nil {
 			return nil, err
 		}

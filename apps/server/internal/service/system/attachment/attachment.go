@@ -216,11 +216,13 @@ func (s *sAttachment) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenant
 		}
 		locator, locatorErr := AttachmentLocatorFromSnapshot(item.Url, item.Driver, item.Path)
 		if locatorErr != nil {
-			_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+			if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 				Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
 				Data(attachmentDeleteQueueFailure(ctx, do.SysAttachmentDeleteQueue{Status: "failed", ProcessedAt: gtime.Now()}, locatorErr)).
-				Update()
-			return updateErr
+				Update(); err != nil {
+				return err
+			}
+			return detachRemovedAttachmentQueueRowTx(ctx, tx, tenantId, item.Id)
 		}
 		locatorSnapshot, err := EncodeAttachmentObjectLocator(locator)
 		if err != nil {
@@ -276,9 +278,11 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 			return nil
 		}
 		if deleteErr == nil {
-			return finalizeAttachmentPurgeTx(ctx, tx, tenantId, queueId)
+			if err := finalizeAttachmentPurgeTx(ctx, tx, tenantId, queueId); err != nil {
+				return err
+			}
 		}
-		return nil
+		return detachRemovedAttachmentQueueRowTx(ctx, tx, tenantId, queueId)
 	})
 }
 

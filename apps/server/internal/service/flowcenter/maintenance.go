@@ -2,6 +2,7 @@ package flowcenter
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
@@ -53,10 +55,7 @@ func (s *Service) Start(ctx context.Context) {
 					}
 					cursor = tenants[len(tenants)-1]
 					for _, tenant := range tenants {
-						child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), 30*time.Second)
-						e = transaction(child, func(ctx context.Context, tx gdb.TX) error { return maintenanceTx(ctx, tx) })
-						cancel()
-						if e != nil {
+						if e = maintainTenant(ctx, tenant); e != nil {
 							g.Log().Warningf(ctx, "流程巡检失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(e))
 						}
 					}
@@ -65,6 +64,27 @@ func (s *Service) Start(ctx context.Context) {
 		}()
 	})
 }
+func init() {
+	cleanupcatalog.Register("flow:history", func(ctx context.Context) error {
+		tenants, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Status: 1}).Fields("id").Order("id").Array()
+		if err != nil {
+			return err
+		}
+		var errs []error
+		for _, tenant := range tenants {
+			errs = append(errs, maintainTenant(ctx, tenant.String()))
+		}
+		return errors.Join(errs...)
+	})
+}
+
+// maintainTenant 在一个租户事务里做一次流程巡检：超时提醒，按保留期清理已结束的流程实例。
+func maintainTenant(ctx context.Context, tenant string) error {
+	child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), 30*time.Second)
+	defer cancel()
+	return transaction(child, maintenanceTx)
+}
+
 func maintenanceTx(ctx context.Context, tx gdb.TX) error {
 	runtime, e := configTx(ctx, tx)
 	if e != nil {

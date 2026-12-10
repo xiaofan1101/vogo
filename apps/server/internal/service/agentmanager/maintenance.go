@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/entity"
 )
@@ -28,6 +29,13 @@ const (
 // 每轮新过期的量与之相同。20 秒预算在每批 1000 行平均耗时 50 毫秒（估算值，未压测）时可删 40 万行，
 // 约等于一个环境 1600 个满频节点的产生量；按默认 30 秒间隔则约 1 万个节点。
 const diagnosticCleanupTimeBudget = 20 * time.Second
+
+func init() {
+	// 诊断清理只用租户事务，不依赖服务实例的状态。
+	cleanupcatalog.Register("agent:diagnostics", func(ctx context.Context) error {
+		return (&Service{}).cleanupDiagnostics(ctx, time.Now().UTC())
+	})
+}
 
 func (s *Service) diagnosticMaintenanceLoop(ctx context.Context) {
 	ticker := time.NewTicker(diagnosticCleanupInterval)

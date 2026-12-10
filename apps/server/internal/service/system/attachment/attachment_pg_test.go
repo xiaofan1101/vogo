@@ -187,6 +187,26 @@ func loadAttachmentRow(t *testing.T, tenantID string, id int64) gdb.Record {
 // deleteQueueRows 按附件编号返回租户的删除队列记录。
 func deleteQueueRows(t *testing.T, tenantID string) map[int64]gdb.Record {
 	t.Helper()
+	rows := deleteQueueRowList(t, tenantID)
+	byAttachment := make(map[int64]gdb.Record, len(rows))
+	for _, row := range rows {
+		byAttachment[row["attachment_id"].Int64()] = row
+	}
+	return byAttachment
+}
+
+// deleteQueueRowsByPath 按存储路径读出租户的删除队列记录。附件记录不存在的记录处理后附件编号清成 0，只能按路径找。
+func deleteQueueRowsByPath(t *testing.T, tenantID string) map[string]gdb.Record {
+	t.Helper()
+	byPath := map[string]gdb.Record{}
+	for _, row := range deleteQueueRowList(t, tenantID) {
+		byPath[row["path"].String()] = row
+	}
+	return byPath
+}
+
+func deleteQueueRowList(t *testing.T, tenantID string) gdb.Result {
+	t.Helper()
 	var rows gdb.Result
 	err := WithAttachmentTenantTransaction(context.Background(), tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var err error
@@ -197,11 +217,7 @@ func deleteQueueRows(t *testing.T, tenantID string) map[int64]gdb.Record {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byAttachment := make(map[int64]gdb.Record, len(rows))
-	for _, row := range rows {
-		byAttachment[row["attachment_id"].Int64()] = row
-	}
-	return byAttachment
+	return rows
 }
 
 // downloadToken 取出本地下载链接里的令牌。
@@ -323,7 +339,8 @@ func TestSignURLsForTenantSignsOnlyThatTenantsAttachmentsPostgres(t *testing.T) 
 }
 
 // 删除队列逐条处理：上传失败留下的补偿记录删掉文件后标为完成；申请了永久删除的记录删掉文件后连同附件元数据一起清除；
-// 定位到本租户目录以外的文件不删，记录留在处理中，累计重试次数并写下失败原因。
+// 定位到本租户目录以外的文件不删，记录留在处理中，累计重试次数并写下失败原因。补偿记录和越界记录的附件从未登记，
+// 处理后附件编号清成 0，不在孤儿巡检里报成指向不存在附件的记录。
 func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 	root := canonicalTempDir(t)
 	tenantID := pgtest.NewTenant(t)
@@ -359,16 +376,17 @@ func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 		t.Fatalf("queued files must be deleted and the file outside the tenant kept: interrupted=%v purged=%v outside=%v",
 			fileExists(compensationPath), fileExists(purgePath), fileExists(outsidePath))
 	}
-	queue := deleteQueueRows(t, tenantID)
-	if row := queue[compensation]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" || row["retry_count"].Int() != 0 {
-		t.Fatalf("the compensation record must be done, got %v", row)
+	queue := deleteQueueRowsByPath(t, tenantID)
+	if row := queue[compensationPath]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" || row["retry_count"].Int() != 0 ||
+		row["attachment_id"].Int64() != 0 {
+		t.Fatalf("the compensation record must be done and detached from the never-registered attachment, got %v", row)
 	}
-	if row := queue[purged]; row != nil || !loadAttachmentRow(t, tenantID, purged).IsEmpty() {
+	if row := queue[purgePath]; row != nil || !loadAttachmentRow(t, tenantID, purged).IsEmpty() {
 		t.Fatalf("a purged attachment must lose its queue record and metadata, queue=%v", row)
 	}
-	if row := queue[outside]; row == nil || row["status"].String() != attachmentQueueStatusProcessing || row["retry_count"].Int() != 1 ||
-		row["error"].String() != "attachment.delete_queue_failed" {
-		t.Fatalf("a refused deletion must stay processing with one retry and a reason, got %v", row)
+	if row := queue[outsidePath]; row == nil || row["status"].String() != attachmentQueueStatusProcessing || row["retry_count"].Int() != 1 ||
+		row["error"].String() != "attachment.delete_queue_failed" || row["attachment_id"].Int64() != 0 {
+		t.Fatalf("a refused deletion must stay processing with one retry and a reason, detached from the missing attachment, got %v", row)
 	}
 }
 
@@ -715,7 +733,7 @@ func TestProcessDeleteQueueHoldsNoTransactionDuringRemoteDeletePostgres(t *testi
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if row := deleteQueueRows(t, tenantID)[attachmentID]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" {
+	if row := deleteQueueRowsByPath(t, tenantID)[key]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" {
 		t.Fatalf("the record must be done once the remote object is deleted, got %v", row)
 	}
 }

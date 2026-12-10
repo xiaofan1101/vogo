@@ -2,6 +2,7 @@ package member
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
@@ -19,6 +21,28 @@ import (
 )
 
 var memberWorkerOnce sync.Once
+
+func init() {
+	cleanupcatalog.Register("member:auth-history", func(ctx context.Context) error {
+		var tenants []entity.Tenant
+		if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&tenants); err != nil && !pgmodel.IsNoRows(err) {
+			return err
+		}
+		var errs []error
+		for _, tenant := range tenants {
+			errs = append(errs, memberAuthService.cleanupTenantAuth(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id}), tenant.Id))
+		}
+		return errors.Join(errs...)
+	})
+}
+
+// cleanupTenantAuth 清理一个租户过期的认证过程记录和审计，再清除删除满保留年数的会员的个人数据。
+func (s *sMemberAuth) cleanupTenantAuth(ctx context.Context, tenant string) error {
+	if err := s.cleanupAuth(ctx, tenant); err != nil {
+		return err
+	}
+	return s.cleanupExpiredDeletedMembers(ctx, tenant)
+}
 
 func (s *sMemberAuth) StartWorker(ctx context.Context) {
 	memberWorkerOnce.Do(func() {
@@ -45,10 +69,7 @@ func (s *sMemberAuth) StartWorker(ctx context.Context) {
 					cursor = tenants[len(tenants)-1].Id
 					for _, tenant := range tenants {
 						child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id}), 25*time.Second)
-						err = s.cleanupAuth(child, tenant.Id)
-						if err == nil {
-							err = s.cleanupExpiredDeletedMembers(child, tenant.Id)
-						}
+						err = s.cleanupTenantAuth(child, tenant.Id)
 						if err == nil {
 							_, err = s.processRevoke(child, tenant.Id, memberoauth.NewClient().RevokeApple)
 						}

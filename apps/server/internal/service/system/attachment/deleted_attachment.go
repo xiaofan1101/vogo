@@ -113,7 +113,8 @@ func finalizeAttachmentPurgeTx(ctx context.Context, tx gdb.TX, tenantID string, 
 }
 
 // queueAttachmentHistoryCleanupTx 永久删除完成后处理附件的其他定位记录：迁移存储会在源存储留下副本，
-// 这些位置重新排队清理（不再关联永久删除），与已删除对象相同位置的记录直接移除。
+// 这些位置重新排队清理（不再关联永久删除），与已删除对象相同位置的记录直接移除。附件记录已删除，重新排队的记录
+// 同时清掉附件编号（见 detachRemovedAttachmentQueueRowTx），不留下指向已删除附件的记录。
 func queueAttachmentHistoryCleanupTx(ctx context.Context, tx gdb.TX, tenantID string, attachmentID, purgedQueueID int64) error {
 	queue := func() *gdb.Model {
 		return dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, AttachmentId: attachmentID})
@@ -138,10 +139,24 @@ func queueAttachmentHistoryCleanupTx(ctx context.Context, tx gdb.TX, tenantID st
 		}
 		cleaned[locator] = true
 		if _, err := queue().Where("id", id).Data(do.SysAttachmentDeleteQueue{
-			Status: attachmentQueueStatusPending, PurgeRequested: false, RetryCount: 0, Error: "", QueuedAt: gtime.Now(),
+			AttachmentId: 0, Status: attachmentQueueStatusPending, PurgeRequested: false, RetryCount: 0, Error: "", QueuedAt: gtime.Now(),
 		}).Update(); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// detachRemovedAttachmentQueueRowTx 在删除队列处理完一条记录后，附件记录已不存在时把这条记录的附件编号清成 0。
+// 队列记录自带存储定位快照，处理和按保留期清理都不需要附件记录；上传登记失败的残留从来没有附件记录，永久删除后迁移
+// 留下的副本也失去了附件记录，编号留着就是指向不存在的附件的孤儿引用。附件编号是雪花 ID，删除后不会再出现，清掉不影响
+// 以后的处理。永久删除申请（purge_requested）不清：它由 finalizeAttachmentPurgeTx 连同附件记录一起删除。
+func detachRemovedAttachmentQueueRowTx(ctx context.Context, tx gdb.TX, tenantID string, queueID int64) error {
+	_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+		Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, Id: queueID, PurgeRequested: false}).
+		WhereNot("attachment_id", 0).
+		Where("NOT EXISTS (SELECT 1 FROM sys_attachment a WHERE a.tenant_id=sys_attachment_delete_queue.tenant_id AND a.id=sys_attachment_delete_queue.attachment_id)").
+		Data(do.SysAttachmentDeleteQueue{AttachmentId: 0}).
+		Update()
+	return err
 }

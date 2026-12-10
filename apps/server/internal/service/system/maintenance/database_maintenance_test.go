@@ -3,6 +3,7 @@ package maintenance
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -286,5 +287,32 @@ func TestRetentionPredicateIsParenthesized(t *testing.T) {
 	}
 	if !strings.Contains(sql, "updated_at<$2 AND (status IN ('sent','cancelled') OR (status='failed' AND retry_count >= 5))") {
 		t.Fatalf("the retention predicate must be parenthesized: %s", sql)
+	}
+}
+
+// 平台表巡检里两端都随租户清理删除的关系（如付款记录指向订单），父表都要在 tenantPurgePublicChildReferences 里等子记录先删完，
+// 否则分批清理的中途父记录先删光，剩下的子记录在巡检里报成孤儿。
+func TestTenantPurgeWaitsForEveryPublicChildBeforeItsParent(t *testing.T) {
+	for name := range publicOrphanRelationQueries {
+		reference, parent, found := strings.Cut(name, "->")
+		child, _, _ := strings.Cut(reference, ".")
+		if !found {
+			t.Fatalf("public orphan relation %q must be named child.column->parent", name)
+		}
+		_, childPurged := tenantPurgePublicTableSet[child]
+		_, parentPurged := tenantPurgePublicTableSet[parent]
+		if !childPurged || !parentPurged {
+			continue
+		}
+		if !slices.Contains(tenantPurgePublicChildReferences[parent], reference) {
+			t.Errorf("tenant purge deletes %s before %s is gone: add %q to tenantPurgePublicChildReferences[%q]", parent, reference, reference, parent)
+		}
+		sql, err := buildPublicTenantPurgeDeleteSQL(parent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(sql, "public."+child+" child") {
+			t.Errorf("purge SQL of %s does not wait for %s", parent, child)
+		}
 	}
 }

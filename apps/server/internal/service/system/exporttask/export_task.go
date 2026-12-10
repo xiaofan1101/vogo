@@ -895,13 +895,15 @@ func cleanupOrphanGeneratedFilesForTenant(ctx context.Context, tenantID string) 
 	return errors.Join(errs...)
 }
 
+// clearExpiredExportArtifact 在同一个事务里删除过期导出的文件（申请永久删除）并清掉导出任务的 attachment_id。分成两个事务时，
+// 文件删了而清编号失败或进程退出，导出任务就以强关系指向已删除的文件，直到下一轮重试。
 func clearExpiredExportArtifact(ctx context.Context, tenantID string, artifact systemmaintenance.ExpiredExportTaskArtifact) error {
-	if artifact.AttachmentId > 0 {
-		if err := systemattachment.Attachment().DeleteGeneratedForTenant(ctx, tenantID, []int64{artifact.AttachmentId}); err != nil {
-			return err
-		}
-	}
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if artifact.AttachmentId > 0 {
+			if err := systemattachment.DeleteAttachmentsTx(ctx, tx, tenantID, systemattachment.SystemAttachmentDeleterID, []int64{artifact.AttachmentId}); err != nil {
+				return err
+			}
+		}
 		return systemmaintenance.ClearExpiredExportAttachmentTx(ctx, tx, tenantID, artifact)
 	})
 }

@@ -11,6 +11,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
@@ -36,6 +37,16 @@ type sCronEngine struct {
 }
 
 var cronEngineService = &sCronEngine{registry: make(map[string]CronFunc)}
+
+// cleanupCronTargets 是按保留期、过期或定时删除数据的内置定时任务，登记进清理目录（cleanupcatalog）。
+var cleanupCronTargets = []string{"attachment_delete_queue", "cleanExpiredLogs", "ops_retention_cleanup", "tenant_archive_purge"}
+
+func init() {
+	handlers := builtInCronFuncs()
+	for _, target := range cleanupCronTargets {
+		cleanupcatalog.Register("cron:"+target, handlers[target])
+	}
+}
 
 func CronEngine() *sCronEngine { return cronEngineService }
 

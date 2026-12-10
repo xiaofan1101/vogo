@@ -58,7 +58,7 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 	"service/system/attachment.DeleteAttachmentsTx": {
 		tables: []string{"sys_attachment"},
 		reason: "系统生成的导出文件（deleted_by 为 0）：不属于文件管理、不进回收站，导出任务到期、失败或成为孤儿时直接申请永久删除；" +
-			"引用它的只有导出任务自己（sys_export_task.attachment_id），清理时随后清掉",
+			"引用它的只有导出任务自己（sys_export_task.attachment_id），到期清理在同一事务里清掉（exporttask 的 clearExpiredExportArtifact）",
 	},
 	"service/devtool.sGen.Delete": {
 		tables:       []string{"gen_codes"},
@@ -73,7 +73,7 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 	"service/system/attachment.finalizeAttachmentPurgeTx": {
 		tables: []string{"sys_attachment"},
 		reason: "回收站永久删除附件分两步：申请时已按永久删除做过引用检查（ValidateDeletedDataReferences(..., false)），对象存储删完后再删记录；" +
-			"这期间附件一直是已删除状态，强关系引用要求附件有效，不会新增引用",
+			"这期间附件一直是已删除状态，强关系引用要求附件有效，不会新增引用；删除队列里这个附件的其他定位记录同时清掉附件编号",
 	},
 	"service/system/attachment.sAttachment.removeChunkUpload": {
 		tables: []string{"sys_attachment_chunk_upload"},
@@ -90,7 +90,8 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 	},
 	"service/jobcenter.Service.cleanupTenantJobData": {
 		tables: []string{"job_log_chunk", "job_alert_event", "job_execution", "job_execution_attempt", "job_execution_shard"},
-		reason: "按保留期清理任务执行历史：同一条语句连同执行记录的分片、尝试和日志一起删，还有未清理告警事件的执行记录不删",
+		reason: "按保留期清理任务执行历史：同一条语句连同执行记录的分片、尝试和日志一起删，还有未清理告警事件或未删除子执行" +
+			"（parent_execution_id）的执行记录不删，等子记录清理后再删",
 	},
 	"service/system/identity.deleteIdentitySourceTx": {
 		tables: []string{"admin_identity_sync_run", "admin_identity_mapping"},

@@ -14,7 +14,8 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 迁移存储后源存储里留着旧副本；永久删除时旧副本也要清理，不能因为删掉了定位记录而永久残留。
+// 迁移存储后源存储里留着旧副本；永久删除时旧副本也要清理，不能因为删掉了定位记录而永久残留。附件记录删除后，
+// 重新排队的旧副本记录清掉附件编号，不留下指向已删除附件的记录（孤儿巡检按历史引用报父记录物理不存在）。
 func TestPurgeAlsoCleansObjectsLeftByStorageMigrationPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenant := bizctx.TenantID(ctx)
@@ -45,11 +46,11 @@ func TestPurgeAlsoCleansObjectsLeftByStorageMigrationPostgres(t *testing.T) {
 		if err := finalizeAttachmentPurgeTx(ctx, tx, tenant, purgedRow); err != nil {
 			return err
 		}
-		old, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenant, Id: oldRow}).Fields("status,purge_requested").One()
+		old, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenant, Id: oldRow}).Fields("status,purge_requested,attachment_id").One()
 		if err != nil {
 			return err
 		}
-		if old.IsEmpty() || old["status"].String() != attachmentQueueStatusPending || old["purge_requested"].Bool() {
+		if old.IsEmpty() || old["status"].String() != attachmentQueueStatusPending || old["purge_requested"].Bool() || old["attachment_id"].Int64() != 0 {
 			return fmt.Errorf("the copy left by the migration must be queued for cleanup, got %v", old.Map())
 		}
 		metadata, err := dao.SysAttachment.Ctx(ctx).TX(tx).Unscoped().Where(do.SysAttachment{TenantId: tenant, Id: attachmentID}).Count()

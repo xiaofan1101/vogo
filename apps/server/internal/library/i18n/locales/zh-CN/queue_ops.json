@@ -2,6 +2,7 @@
   "queue_ops.attachment_out_of_scope": "附件不在你的数据权限范围内，不能撤回或重试它的永久删除",
   "queue_ops.attachment_purge_withdrawn": "已由管理员撤回永久删除，文件保留在回收站",
   "queue_ops.attachment_subject": "附件 {id}",
+  "queue_ops.attachment_subject_orphan": "无主文件",
   "queue_ops.delivery_cancelled_by_admin": "已由管理员取消",
   "queue_ops.incident_subject": "事件 {id} / {channel} / {receiver}",
   "queue_ops.item_changed": "队列项不存在或状态已变化",

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/directory"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
@@ -21,6 +23,30 @@ import (
 )
 
 var identityStart sync.Once
+
+func init() {
+	cleanupcatalog.Register("identity:history", cleanupIdentityRound)
+}
+
+// cleanupIdentityRound 对全部未删除租户清理一轮过期的登录票据和过了保留期的同步记录。平时票据随调度器的候选扫描清理
+// （cleanupExpiredIdentityTickets），同步记录在领取同步任务时清理（processIdentitySyncWithReader），这里是同样的两步。
+func cleanupIdentityRound(ctx context.Context) error {
+	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, scope := range scopes {
+		tenantCtx := bizctx.WithValues(ctx, bizctx.Values{TenantID: scope.Id})
+		errs = append(errs, tenancy.Service().WithTenantContext(tenantCtx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			if err := cleanupExpiredIdentityTicketsTx(ctx, tx, scope.Id); err != nil {
+				return err
+			}
+			return cleanupIdentityHistoryTx(ctx, tx, scope.Id)
+		}))
+	}
+	return errors.Join(errs...)
+}
 
 func (s *sIdentitySource) Start(ctx context.Context) {
 	identityStart.Do(func() {

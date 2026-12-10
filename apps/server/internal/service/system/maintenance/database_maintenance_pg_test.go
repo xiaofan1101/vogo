@@ -194,3 +194,78 @@ func TestTenantPurgeClearsThePublicTablesOfAPurgingTenantPostgres(t *testing.T) 
 		t.Errorf("the tenant must be marked purged, got %s", status.String())
 	}
 }
+
+// 租户清理每张平台表每批只删 tenantPurgeBatchSize 行。订单的付款记录多于一批时，修复前第一批就把订单删了，剩下的付款记录
+// 指向不存在的订单，平台表巡检报 tenant_payment.order_id->tenant_order，要等第二天的下一批才消失。现在订单等付款记录删完再删。
+func TestTenantPurgeDeletesOrdersAfterTheirPaymentsPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	packageID := "purge_" + fmt.Sprint(snowflake.GenID())
+	orderID := fmt.Sprint(snowflake.GenID())
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM public.tenant_payment WHERE tenant_id=$1",
+			"DELETE FROM public.tenant_order WHERE tenant_id=$1",
+		} {
+			if _, err := g.DB().Exec(context.Background(), query, tenantID); err != nil {
+				t.Errorf("cleanup purge fixture: %v", err)
+			}
+		}
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", packageID); err != nil {
+			t.Errorf("cleanup purge package: %v", err)
+		}
+	})
+	payments := tenantPurgeBatchSize + 1
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO public.tenant_package (id,name,code) VALUES($1,'purge regression',$1)`, []any{packageID}},
+		{`INSERT INTO public.tenant_order (id,order_no,tenant_id,package_id,months,amount_cents,status,currency,order_type)
+			VALUES($1,$1,$2,$3,1,100,2,'CNY','platform')`, []any{orderID, tenantID, packageID}},
+		{`INSERT INTO public.tenant_payment (id,tenant_id,order_id,provider,provider_trade_no,callback_id,amount_cents,status,raw_payload)
+			SELECT $1||'-'||n,$2,$3,'manual',$1||'-'||n,$1||'-'||n,1,'success','{}'::jsonb FROM generate_series(1,$4::int) n`,
+			[]any{orderID, tenantID, orderID, payments}},
+		{`UPDATE public.tenant SET deleted_at=NOW(),archive_status='purging',archived_at=NOW(),purge_after=NOW()-INTERVAL '1 minute' WHERE id=$1`, []any{tenantID}},
+	} {
+		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(table string) int {
+		t.Helper()
+		value, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM public."+table+" WHERE tenant_id=$1", tenantID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value.Int()
+	}
+	assertNoPublicOrphans := func(step string) {
+		t.Helper()
+		found, err := ScanPublicOrphans(ctx, tenantID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) != 0 {
+			t.Fatalf("%s: the purge left orphans in the platform tables: %v", step, found)
+		}
+	}
+
+	completed, err := PurgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID})
+	if err != nil || completed {
+		t.Fatalf("the first batch cannot finish %d payments, completed=%v err=%v", payments, completed, err)
+	}
+	if count("tenant_payment") != 1 || count("tenant_order") != 1 {
+		t.Fatalf("the order must wait for its last payment, payments=%d orders=%d", count("tenant_payment"), count("tenant_order"))
+	}
+	assertNoPublicOrphans("after the first batch")
+
+	completed, err = PurgeTenantDataBatch(ctx, tenancy.ScopeInfo{Id: tenantID})
+	if err != nil || !completed {
+		t.Fatalf("the second batch must finish the purge, completed=%v err=%v", completed, err)
+	}
+	if count("tenant_payment") != 0 || count("tenant_order") != 0 {
+		t.Fatalf("the second batch must delete the last payment and then the order, payments=%d orders=%d", count("tenant_payment"), count("tenant_order"))
+	}
+	assertNoPublicOrphans("after the second batch")
+}

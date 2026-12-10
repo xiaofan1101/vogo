@@ -6,11 +6,6 @@ export default defineConfig(async () => {
     vite: {
       server: {
         proxy: {
-          '/admin': {
-            changeOrigin: true,
-            target: 'http://127.0.0.1:8000',
-            ws: true,
-          },
           '/api': {
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/api/, ''),

@@ -9,7 +9,7 @@
 - 建表、事务、索引、Raw SQL、初始化 SQL：[数据库开发规范](database.md)
 - 字典：[字典约定](dictionaries.md)
 - `service` 子包清单与边界：[服务包边界](server-service-boundaries.md)
-- 后端文字翻译的设计与已知局限：[后端文字按编码翻译](../superpowers/specs/2026-12-05-server-text-i18n-design.md)
+- 后端文字翻译的设计与已知局限：[后端文字按编码翻译](../design/2026-12-05-server-text-i18n.md)
 - 列表筛选：[业务列表筛选](list-page-search.md)
 - GoFrame 用法：[仓库 goframe-v2 技能](../../../.agents/skills/goframe-v2/SKILL.md)
 
@@ -505,7 +505,7 @@ return err
 - 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
   - 响应里新增的非业务元数据字段（如 `total`、`items` 这类）加进脚本里的 `STRUCTURAL` 集合。它按字段名全局生效，只放到处都是元数据的名字。
   - 其余新字段在 `hack/tools/field-catalog/field-policy-labels.json` 给中文名，并检查差异里有没有意外的 `-` 行。
-- 代码搬包、改名、改路径后，全仓 Markdown（含 `docs/vogo/superpowers` 的历史设计、各级 README、AGENTS.md）里描述它的地方一并改。
+- 代码搬包、改名、改路径后，全仓 Markdown（含 `docs/vogo/design` 的设计方案、`docs/vogo/history` 的记录、各级 README、AGENTS.md）里描述它的地方一并改。
 
 ## 15. 测试
 

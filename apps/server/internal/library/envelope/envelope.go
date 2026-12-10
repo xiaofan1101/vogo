@@ -3,7 +3,7 @@
 // 本进程在本地生成数据密钥，用它加密业务数据；数据密钥再用主密钥（外部 KMS 或本地主密钥文件）加密，
 // 两者一起装进信封。数据密钥复用一段时间后换新，解开过的数据密钥按编号缓存。
 // 业务数据加密时绑定租户、对象编号和用途，换到别的记录上解不开。设计见
-// docs/vogo/superpowers/specs/2026-12-06-envelope-encryption-design.md。
+// docs/vogo/design/2026-12-06-envelope-encryption.md。
 package envelope
 
 import (

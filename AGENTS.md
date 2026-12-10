@@ -22,7 +22,7 @@
 | GoFrame 代码或明确引入 GoFrame | [仓库 goframe-v2 技能](.agents/skills/goframe-v2/SKILL.md)，再按任务选资料；通用 Go、前端、Shell、纯文档任务无需加载 |
 | 维护代理规则、技能或工作流 | [维护说明](docs/vogo/development/agent-instructions.md) |
 
-`docs/vogo/superpowers/specs/` 中的设计按需求查阅；其中的执行步骤不自动成为当前流程或提交、委派、部署的授权。
+`docs/vogo/design/` 中的设计按需求查阅；其中的执行步骤不自动成为当前流程或提交、委派、部署的授权。
 
 ## 推进工作
 
@@ -39,7 +39,7 @@
 - 默认 PostgreSQL；仅在明确要求时实现 MySQL 兼容。标准 CRUD 使用 ORM、`dao` 和 `do`；Raw SQL 仅用于数据库细则允许的场景。
 - 租户业务访问携带可信 `tenant_id`，保持 token、tenantId、域名租户上下文、RLS、部门数据范围与事务一致。普通租户隔离，默认只访问授权范围；跨租户、跨部门和平台管理必须有明确权限码及后端校验，不能依赖前端隐藏。
 - 菜单、角色、权限、套餐授权和初始化 SQL 保持一致。接口或需求变化时同步检查前端 UI、后端 API、共享类型、文档、注释、测试和 i18n，调整受影响项。
-- 代码搬包、改名、改路径、改函数名后，全仓 Markdown（含 `docs/vogo/superpowers` 的历史设计、各级 README 和 AGENTS.md）里描述它的位置和名字一并改，链接要能打开；历史文档记录的决策、步骤和验收结果本身不改。
+- 代码搬包、改名、改路径、改函数名后，全仓 Markdown（含 `docs/vogo/design` 的设计方案、`docs/vogo/history` 的记录、各级 README 和 AGENTS.md）里描述它的位置和名字一并改，链接要能打开；历史文档记录的决策、步骤和验收结果本身不改。
 - 禁止新增数据库外键；初始化 SQL 禁止加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理，数据库清理由人工执行。`dao/do/entity` 的 Go 文件只能由 `gf gen dao` 生成，不手工新增或修改。
 - 密码、Token、密钥、AK/SK 等敏感信息不得写入日志；敏感配置加密存储，配置文件只保留启动强依赖项。接口错误不得向前端暴露连接串、密钥或完整 SQL 参数。
 - 使用项目日志组件，不用 `println` 或 `console.log` 输出业务日志；关键链路携带 `trace_id`，后端日志遵循当前配置及 `apps/server/logs/` 约定。

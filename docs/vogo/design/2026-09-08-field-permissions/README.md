@@ -42,11 +42,11 @@ python3 -m http.server 5678 --bind 127.0.0.1 --directory docs/vogo/design/field-
 ## 静态检查
 
 ```sh
-python3 docs/vogo/design/field-permissions/build-permission-catalog.py
-node --check docs/vogo/design/field-permissions/preview.js
-node --check docs/vogo/design/field-permissions/authorization.js
-pnpm exec eslint docs/vogo/design/field-permissions/preview.js docs/vogo/design/field-permissions/authorization.js
-pnpm exec oxfmt --check docs/vogo/design/field-permissions/index.html docs/vogo/design/field-permissions/preview.css docs/vogo/design/field-permissions/authorization.css docs/vogo/design/field-permissions/preview.js docs/vogo/design/field-permissions/authorization.js
+python3 docs/vogo/design/2026-09-08-field-permissions/build-permission-catalog.py
+node --check docs/vogo/design/2026-09-08-field-permissions/preview.js
+node --check docs/vogo/design/2026-09-08-field-permissions/authorization.js
+pnpm exec eslint docs/vogo/design/2026-09-08-field-permissions/preview.js docs/vogo/design/2026-09-08-field-permissions/authorization.js
+pnpm exec oxfmt --check docs/vogo/design/2026-09-08-field-permissions/index.html docs/vogo/design/2026-09-08-field-permissions/preview.css docs/vogo/design/2026-09-08-field-permissions/authorization.css docs/vogo/design/2026-09-08-field-permissions/preview.js docs/vogo/design/2026-09-08-field-permissions/authorization.js
 git diff --check
 ```
 

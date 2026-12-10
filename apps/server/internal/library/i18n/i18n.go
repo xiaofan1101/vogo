@@ -1,6 +1,6 @@
 // Package i18n 翻译后端产生、给人看的文字：接口报错、校验提示、后端定义的名称和说明、写进表里的系统说明。
 // 文字用编码表示（如 auth.credentials_invalid），文案登记在 locales/<语言>/<领域>.json，按请求语言渲染。
-// 设计见 docs/vogo/superpowers/specs/2026-12-05-server-text-i18n-design.md。
+// 设计见 docs/vogo/design/2026-12-05-server-text-i18n.md。
 package i18n
 
 import (

@@ -6,7 +6,7 @@
 
 | 包 | 职责 |
 | --- | --- |
-| `service/system` | 根目录不放正式代码，只放跨子包的契约测试和集成测试；业务按下面的子包拆分（2026-12-08，见 [拆包方案](../superpowers/specs/2026-12-08-service-system-split-design.md)） |
+| `service/system` | 根目录不放正式代码，只放跨子包的契约测试和集成测试；业务按下面的子包拆分（2026-12-08，见 [拆包方案](../design/2026-12-08-service-system-split.md)） |
 | `service/system/csvio`、`credential` | CSV 导入导出；密码策略、哈希、历史、过期，临时密码，校验并发槽与限流，二次验证密钥与恢复码 |
 | `service/system/access` | 当前操作人的权限读取：数据范围、字段权限、权限码、平台权限保护，账号与角色是否生效；其他业务服务只为权限读取依赖它 |
 | `service/system/guard` | 账号与授权变更前的检查：授权上限、内置管理员与平台超管保护、目录托管账号保护、角色可分配性、账号配额 |

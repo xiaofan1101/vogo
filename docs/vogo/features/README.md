@@ -24,7 +24,7 @@
 
 ## 会员与门户（member/）
 
-- [会员登录实现与接入](member/member-login.md)：已实现的会员登录方式、页面和接口、部署配置；完整目标设计见 [会员第三方登录设计](../design/member-social-login.md)
+- [会员登录实现与接入](member/member-login.md)：已实现的会员登录方式、页面和接口、部署配置；完整目标设计见 [会员第三方登录设计](../design/2026-09-08-member-social-login.md)
 - [会员积分调整幂等契约](member/member-points.md)：积分调整接口的请求标识和重试规则
 - [公开门户接口归属](member/public-portal.md)：官网模板、公开内容、用户协议、robots.txt 与 sitemap.xml
 

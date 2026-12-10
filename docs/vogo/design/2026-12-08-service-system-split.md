@@ -2,6 +2,8 @@
 
 日期：2026-12-08 状态：方案待定，代码未改 基线：`feat/goframe` 的 `da449660f`
 
+> 2026-12-10 补记：已实施，现状见 [设计方案索引](README.md)。
+
 ## 0. 先读这里
 
 **结论**：`apps/server/internal/service/system` 顶层这一个 Go 包（下文叫「根包」）拆成 18 个子包，根目录最后只留测试文件。用脚本对拆分后的依赖逐条核对过，18 个子包之间没有导入循环。迁移分 9 步：第 0 步只在根包里整理，不搬目录；第 1～8 步每步把几个子包搬出去。每一步都能单独编译、单独跑测试。
@@ -37,7 +39,7 @@
 
 - 根包按业务拆成若干子包，每个子包职责单一，子包之间单向依赖。
 - 行为不变：接口路径、Req/Res、权限码、前端、数据库结构、i18n 编码都不改。
-- 遵守项目约束：分层 `api -> controller -> service -> dao`；不留转发层、旧名别名或兼容包装（根目录 AGENTS.md「全新开发，不做历史兼容」，以及 [服务包边界](../../development/server-service-boundaries.md) 里「不存在为维持根包调用方式而保留的包装函数」）。
+- 遵守项目约束：分层 `api -> controller -> service -> dao`；不留转发层、旧名别名或兼容包装（根目录 AGENTS.md「全新开发，不做历史兼容」，以及 [服务包边界](../development/server-service-boundaries.md) 里「不存在为维持根包调用方式而保留的包装函数」）。
 
 ### 1.3 不做的事
 
@@ -681,11 +683,11 @@ Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`
 要随搬家改路径的地方：
 
 - `docs/vogo/development/server-service-boundaries.md`「业务归属」表里 `service/system` 一行，改成子包清单（最后一步）。
-- `docs/vogo/features/tenant/saas-architecture.md:18`、`docs/vogo/design/field-permissions/design.md:17`、`docs/vogo/design/field-permissions/role-permissions.md:117-118`、`docs/vogo/design/member-social-login.md:20`、`docs/vogo/development/dictionaries.md:40`：链接到具体文件，改成子包路径。
+- `docs/vogo/features/tenant/saas-architecture.md:18`、`docs/vogo/design/2026-09-08-field-permissions/design.md:17`、`docs/vogo/design/2026-09-08-field-permissions/role-permissions.md:117-118`、`docs/vogo/design/2026-09-08-member-social-login.md:20`、`docs/vogo/development/dictionaries.md:40`：链接到具体文件，改成子包路径。
 - `docs/vogo/history/2026-09-08-api-management-acceptance.md:25`、`docs/vogo/history/2026-09-29-runtime-reliability-validation.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
 - `apps/server/hack/permission-regression/main.go:26`：写死了 `./internal/service/system`，要跑的测试会分散到 role、openapi、access、user，改成 `./internal/service/system/...`。
 - `api/admin/input_bounds_test.go:112,118`、`internal/library/i18n/coverage_test.go:28-39`、`internal/library/accountmfa/totp.go:2`：说明文字里的路径。
-- `docs/vogo/superpowers/` 下的历史方案不改（根目录 AGENTS.md：历史执行步骤不自动成为当前流程）。
+- `docs/vogo/design/` 下的历史方案不改（根目录 AGENTS.md：历史执行步骤不自动成为当前流程）。
 
 ### 4.8 导入别名
 

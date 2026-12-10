@@ -34,7 +34,7 @@
 
 纯登录 OAuth/OIDC/SAML 不同步员工组织，首次开通账号时创建未分配部门的本地人员。飞书/Lark 只读取 `orders.is_primary_dept` 的明确标记，未提供标记不按排序推断；企业微信识别 `main_department`，钉钉等未提供明确主部门的数据仍按单部门/待确认处理。参见[飞书官方 SDK 的 UserOrder 定义](https://pkg.go.dev/github.com/larksuite/oapi-sdk-go/v3/service/contact/v3#UserOrder)。
 
-部门成员查询和归属管理使用独立的 `system:dept:members` / `system:dept:member-edit` 权限，默认管理角色获得对应菜单授权；来源配置继续使用身份源权限。会员接口不受影响，来源配置仍加密存储，无须新增运行配置项。当前人员契约参见[部门人员与后台账号](../../features/organization/personnel.md)。
+部门成员查询和归属管理使用独立的 `system:dept:members` / `system:dept:member-edit` 权限，默认管理角色获得对应菜单授权；来源配置继续使用身份源权限。会员接口不受影响，来源配置仍加密存储，无须新增运行配置项。当前人员契约参见[部门人员与后台账号](../features/organization/personnel.md)。
 
 ## 本地验证记录
 
@@ -47,4 +47,4 @@
 
 前端使用开发服务查看。初始化、正常同步更新和备份恢复均使用同一套当前结构；不保留面向已发布版本的兼容逻辑。
 
-本地人员创建、未分配筛选、独立账号关联及生命周期以[部门人员与后台账号](../../features/organization/personnel.md)为准。默认初始化只保留 admin，组织归属为空。
+本地人员创建、未分配筛选、独立账号关联及生命周期以[部门人员与后台账号](../features/organization/personnel.md)为准。默认初始化只保留 admin，组织归属为空。

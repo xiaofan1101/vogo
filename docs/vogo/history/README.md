@@ -1,11 +1,17 @@
 # 历史记录
 
-某个时间点的评审、计划、验证和验收记录，内容不再随代码更新；功能现状看 [features](../features)，开发规范看 [development](../development)。文件名以记录日期开头，按时间排列。新记录沿用 `日期-主题-类型.md`，类型用 `review`（审查）、`plan`（计划）、`fixes`（整改）、`acceptance`（验收）或 `validation`（验证）。
+某个时间点的评审、计划、验证和验收记录，内容不再随代码更新；功能现状看 [features](../features)，开发规范看 [development](../development)。文件名以记录日期开头，按时间排列。新记录沿用 `日期-主题-类型.md`，类型用 `review`（审查）、`plan`（计划）、`fixes`（整改）、`cleanup`（清理）、`acceptance`（验收）或 `validation`（验证）。
 
 ## 2026-05-17 SaaS 架构审查
 
 - [SaaS 架构审查](2026-05-17-saas-architecture-review.md)：当时的审查结论、风险和功能完成度，附 2026-05-17、2026-08-30 两次实现进度
 - [SaaS 实现文档与开发需求](2026-05-17-saas-implementation-plan.md)：把审查结论拆成 P0–P3 的开发需求清单
+
+## 2026-09-03 至 09-09 上线前清理与修复
+
+- [单行查询空结果处理修复](2026-09-03-empty-result-fixes.md)：空结果被当成失败的问题和全仓排查
+- [上线前兼容逻辑清理](2026-09-04-prelaunch-compatibility-cleanup.md)：删掉未发布过的旧接口、旧字段和启动回填
+- [项目当前契约清理](2026-09-09-current-contract-cleanup.md)：全仓只保留当前接口、数据和配置契约
 
 ## 2026-09-08 至 09-10 功能验收
 

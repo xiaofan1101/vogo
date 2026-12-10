@@ -217,10 +217,14 @@ func (s *sAttachment) mergeChunkUploadOnce(ctx context.Context, tenantId string,
 	} else {
 		queueId, err = s.mergeRemoteChunks(ctx, row, locator, parts, source)
 	}
-	if err != nil {
-		return err
+	if err == nil {
+		err = finalizeChunkMerge(ctx, row, queueId, storage, chunkMergedObject(row, locator, storage))
 	}
-	if err := finalizeChunkMerge(ctx, row, queueId, storage, chunkMergedObject(row, locator, storage)); err != nil {
+	if errors.Is(err, errAttachmentUploadReclaimed) {
+		// 补偿记录已被清理任务领走：领走时最终对象可能还没写成，或之前一次合并写成后服务器停了、由这次接手。
+		queueReclaimedUploadCleanup(ctx, tenantId, locator)
+	}
+	if err != nil {
 		return err
 	}
 	if strings.EqualFold(locator.Driver, "local") {

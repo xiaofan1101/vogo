@@ -29,13 +29,34 @@ const uploadBlockTimeout = 10 * time.Second
 // errUploadInterrupted 是测试让写入存储中途失败时上传源返回的错误。
 var errUploadInterrupted = errors.New("upload interrupted")
 
-// blockedUpload 是一次停在写入存储之前的上传：上传源第一次被打开（系统生成的文件不做内容识别和病毒扫描，第一次打开就是
-// 写入存储）时通知测试并等待放行，测试在这期间观察上传中的记录。
+// blockedUpload 是一次停在中途的上传：停在写入存储之前（上传源第一次被打开时；系统生成的文件不做内容识别和病毒扫描，
+// 第一次打开就是写入存储），或停在内容已全部写进存储、还没登记附件时。到了停的地方通知测试并等待放行。
 type blockedUpload struct {
-	opened   chan struct{}
-	release  chan bool // true 写入完整内容，false 让写入失败
-	result   chan uploadResult
-	openOnce sync.Once
+	paused    chan struct{}
+	release   chan bool // true 写入完整内容，false 让写入失败
+	result    chan uploadResult
+	pauseOnce sync.Once
+}
+
+func (u *blockedUpload) pause() bool {
+	u.pauseOnce.Do(func() { close(u.paused) })
+	return <-u.release
+}
+
+// pausedReader 先交出全部内容，到返回 EOF 之前停下：这时内容已全部写进存储，上传还没登记附件。
+type pausedReader struct {
+	content *strings.Reader
+	upload  *blockedUpload
+}
+
+func (r *pausedReader) Read(buffer []byte) (int, error) {
+	if r.content.Len() > 0 {
+		return r.content.Read(buffer)
+	}
+	if !r.upload.pause() {
+		return 0, errUploadInterrupted
+	}
+	return 0, io.EOF
 }
 
 type uploadResult struct {
@@ -46,11 +67,19 @@ type uploadResult struct {
 // startBlockedUpload 在后台上传 content，返回时上传已登记上传中的记录、停在写入存储之前。
 func startBlockedUpload(t *testing.T, ctx context.Context, content string) *blockedUpload {
 	t.Helper()
-	upload := &blockedUpload{opened: make(chan struct{}), release: make(chan bool, 1), result: make(chan uploadResult, 1)}
+	return startPausedUpload(t, ctx, content, false)
+}
+
+// startPausedUpload 在后台上传 content，返回时上传停在写入存储之前（afterWrite 为 false）或内容已全部写进存储、还没登记附件时。
+func startPausedUpload(t *testing.T, ctx context.Context, content string, afterWrite bool) *blockedUpload {
+	t.Helper()
+	upload := &blockedUpload{paused: make(chan struct{}), release: make(chan bool, 1), result: make(chan uploadResult, 1)}
 	source := systemattachment.AttachmentUploadSource{Name: "report.csv", Size: int64(len(content)), MimeType: "text/csv", GeneratedByServer: true,
 		Open: func() (io.ReadCloser, error) {
-			upload.openOnce.Do(func() { close(upload.opened) })
-			if !<-upload.release {
+			if afterWrite {
+				return io.NopCloser(&pausedReader{content: strings.NewReader(content), upload: upload}), nil
+			}
+			if !upload.pause() {
 				return nil, errUploadInterrupted
 			}
 			return io.NopCloser(strings.NewReader(content)), nil
@@ -60,11 +89,11 @@ func startBlockedUpload(t *testing.T, ctx context.Context, content string) *bloc
 		upload.result <- uploadResult{id: id, err: err}
 	}()
 	select {
-	case <-upload.opened:
+	case <-upload.paused:
 	case result := <-upload.result:
-		t.Fatalf("the upload ended before writing to storage: id=%d err=%v", result.id, result.err)
+		t.Fatalf("the upload ended before it paused: id=%d err=%v", result.id, result.err)
 	case <-time.After(uploadBlockTimeout):
-		t.Fatal("the upload never started writing to storage")
+		t.Fatal("the upload never reached its pause")
 	}
 	// 进程中途退出的场景不放行：测试结束时让写入失败，后台上传随之结束。
 	t.Cleanup(func() {

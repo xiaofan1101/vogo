@@ -662,11 +662,10 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source Attachme
 		return finalizeAttachmentUploadTx(ctx, tx, tenantId, queueId, storage, newStoredAttachmentRow(tenantId, id, userId, storage.Id, object, source.GeneratedByServer), object.Size)
 	})
 	if err != nil {
-		// 记录已被清理任务领走时对象由清理流程处理，不再重复申请补偿。
-		if !errors.Is(err, errAttachmentUploadReclaimed) {
-			if markErr := markAttachmentCompensationPending(ctx, tenantId, queueId, err); markErr != nil {
-				g.Log().Warningf(ctx, "附件元数据写入失败后补偿队列激活失败 error=%s", safelog.DiagnosticError(markErr))
-			}
+		if errors.Is(err, errAttachmentUploadReclaimed) {
+			queueReclaimedUploadCleanup(ctx, tenantId, locator)
+		} else if markErr := markAttachmentCompensationPending(ctx, tenantId, queueId, err); markErr != nil {
+			g.Log().Warningf(ctx, "附件元数据写入失败后补偿队列激活失败 error=%s", safelog.DiagnosticError(markErr))
 		}
 		return 0, err
 	}
@@ -702,6 +701,26 @@ func newStoredAttachmentRow(tenantId string, id, userId, storageConfigId int64, 
 
 // errAttachmentUploadReclaimed 表示上传耗时过长，上传中的记录已被清理任务当作中断领走（对象可能已删除）。
 var errAttachmentUploadReclaimed = inputerror.Invalid("upload.reclaimed")
+
+// queueReclaimedUploadCleanup 在上传写完、登记时才发现上传中的记录已被清理任务领走时，为写出的对象另登记一条待删除记录。
+// 领走时对象可能还没写出（删了个空）或写了一半，上传随后写完的对象既没有附件记录、也没有待删除记录，会一直留在存储里。
+// 另登记一条而不是改回领走的那条：领走的那条可能还在删除中（租约）、已完成、已失败或已按保留期删除，新记录与它互不影响；
+// 对象已被删掉时再删一次是空操作。登记失败只记日志，与其他补偿失败一样。
+func queueReclaimedUploadCleanup(ctx context.Context, tenantId string, locator AttachmentObjectLocator) {
+	snapshot, err := EncodeAttachmentObjectLocator(locator)
+	if err == nil {
+		err = WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+			_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(attachmentDeleteQueueFailure(ctx, do.SysAttachmentDeleteQueue{
+				Id: snowflake.GenID(), TenantId: tenantId, AttachmentId: 0, Driver: locator.Driver, Path: locator.Path, Url: snapshot,
+				Status: attachmentQueueStatusPending, QueuedAt: gtime.Now(),
+			}, errAttachmentUploadReclaimed)).Insert()
+			return err
+		})
+	}
+	if err != nil {
+		g.Log().Warningf(ctx, "上传被回收后登记对象清理失败 error=%s", safelog.DiagnosticError(err))
+	}
+}
 
 // insertProvisioningQueueRowTx 在写入存储之前登记上传中的记录（定位快照）：上传失败、登记失败或进程中途退出时，
 // 删除队列按它删除已写入的对象。附件这时还没有登记，记录不带附件编号（attachment_id 为 0）：带着还不存在的附件编号，

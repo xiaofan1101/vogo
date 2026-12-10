@@ -22,10 +22,5 @@ type JobLogChunk struct {
 	Level       any         //
 	Content     any         //
 	LoggedAt    *gtime.Time //
-	CreatedBy   any         //
-	UpdatedBy   any         //
-	DeletedBy   any         //
 	CreatedAt   *gtime.Time //
-	UpdatedAt   *gtime.Time //
-	DeletedAt   *gtime.Time //
 }

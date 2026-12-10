@@ -31,7 +31,7 @@ var tenantSoftDeleteTables = map[string]bool{
 	"config_item": true, "config_namespace": true, "config_namespace_link": true,
 	"gen_codes": true, "job_alert_event": true, "job_alert_rule": true,
 	"job_definition": true, "job_dependency": true, "job_execution": true,
-	"job_execution_attempt": true, "job_execution_shard": true, "job_log_chunk": true,
+	"job_execution_attempt": true, "job_execution_shard": true,
 	"monitor_alert_incident": true, "monitor_alert_rule": true, "sms_template": true,
 	"sys_attachment": true, "sys_config": true, "sys_cron": true,
 	"sys_dict_data": true, "sys_dict_type": true, "sys_export_task": true,

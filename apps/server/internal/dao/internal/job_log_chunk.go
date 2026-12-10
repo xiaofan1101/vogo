@@ -31,12 +31,7 @@ type JobLogChunkColumns struct {
 	Level       string //
 	Content     string //
 	LoggedAt    string //
-	CreatedBy   string //
-	UpdatedBy   string //
-	DeletedBy   string //
 	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
 }
 
 // jobLogChunkColumns holds the columns for the table job_log_chunk.
@@ -51,12 +46,7 @@ var jobLogChunkColumns = JobLogChunkColumns{
 	Level:       "level",
 	Content:     "content",
 	LoggedAt:    "logged_at",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
-	DeletedBy:   "deleted_by",
 	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
 }
 
 // NewJobLogChunkDao creates and returns a new DAO object for table data access.

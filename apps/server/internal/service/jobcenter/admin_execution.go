@@ -293,7 +293,7 @@ func (s *Service) ExecutionLogs(ctx context.Context, input jobmodel.ExecutionLog
 	}
 	err = dao.JobLogChunk.Ctx(ctx).As("l").InnerJoin("job_execution_shard s", "s.id=l.shard_id AND s.tenant_id=l.tenant_id").InnerJoin("job_execution_attempt a", "a.id=l.attempt_id AND a.tenant_id=l.tenant_id").
 		Fields("l.seq,s.shard_index,a.attempt_no,l.stream,l.level,l.content,l.logged_at").Where("l.tenant_id", tenantIdFromContext(ctx)).Where("l.execution_id", input.ExecutionId).
-		WhereIn("l.id", ids).Where("l.deleted_at IS NULL").Order("l.id ASC").Scan(&rows)
+		WhereIn("l.id", ids).Order("l.id ASC").Scan(&rows)
 	if err != nil {
 		return nil, err
 	}

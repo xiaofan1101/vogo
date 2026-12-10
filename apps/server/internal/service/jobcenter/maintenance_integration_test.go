@@ -67,8 +67,8 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_log_chunk
-			(id,tenant_id,execution_id,shard_id,attempt_id,seq,content,created_at,updated_at)
-			VALUES($1,'default',$2,$3,$4,1,'maintenance',$5,$5)`, row.log, row.execution, row.shard, row.attempt, row.created); err != nil {
+			(id,tenant_id,execution_id,shard_id,attempt_id,seq,content,created_at)
+			VALUES($1,'default',$2,$3,$4,1,'maintenance',$5)`, row.log, row.execution, row.shard, row.attempt, row.created); err != nil {
 			t.Fatal(err)
 		}
 	}

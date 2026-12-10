@@ -137,7 +137,7 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 	}
 }
 
-// service/system 按子域分成子包（见 docs/server-service-boundaries.md），根目录只放跨子包的契约测试和集成测试；
+// service/system 按子域分成子包（见 docs/standards/server-service-boundaries.md），根目录只放跨子包的契约测试和集成测试；
 // 手写的业务代码放回根目录会重新长成一个大包。代码生成器按模块名写出的 generated_*.go 带 vogo:generated 标记，不在此限。
 func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
 	systemDir := filepath.Join(currentTestDir(t), "system")
@@ -161,7 +161,7 @@ func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
 	}
 }
 
-// utility 只放通用工具（规则见 docs/backend-development.md）：根目录不放代码；子包除标准库和第三方库外，
+// utility 只放通用工具（规则见 docs/standards/backend-development.md）：根目录不放代码；子包除标准库和第三方库外，
 // 只能依赖 inputerror、consts 和其他工具包，不能依赖数据层、业务 Service 或其他 internal 包。
 func TestUtilityHoldsOnlyGeneralTools(t *testing.T) {
 	utilityDir := filepath.Join(filepath.Dir(filepath.Dir(currentTestDir(t))), "utility")

@@ -1,6 +1,6 @@
 # Vogo SaaS 实现文档与开发需求
 
-> 本文承接 `docs/saas-architecture-design.md`，用于把 SaaS 化审查结论拆成可开发、可验收的需求清单。
+> 本文承接 `docs/features/saas-architecture-design.md`，用于把 SaaS 化审查结论拆成可开发、可验收的需求清单。
 
 ## 1. 优先级定义
 

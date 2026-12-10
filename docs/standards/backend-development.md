@@ -9,9 +9,9 @@
 - 建表、事务、索引、Raw SQL、初始化 SQL：[数据库开发规范](database-development.md)
 - 字典：[字典约定](dictionaries.md)
 - `service` 子包清单与边界：[服务包边界](server-service-boundaries.md)
-- 后端文字翻译的设计与已知局限：[后端文字按编码翻译](superpowers/specs/2026-12-05-server-text-i18n-design.md)
+- 后端文字翻译的设计与已知局限：[后端文字按编码翻译](../superpowers/specs/2026-12-05-server-text-i18n-design.md)
 - 列表筛选：[业务列表筛选](list-page-search.md)
-- GoFrame 用法：[仓库 goframe-v2 技能](../.agents/skills/goframe-v2/SKILL.md)
+- GoFrame 用法：[仓库 goframe-v2 技能](../../.agents/skills/goframe-v2/SKILL.md)
 
 ## 1. 目录结构
 

@@ -266,7 +266,7 @@ Portal 增加登录后会员中心：资料编辑、修改密码、签到、积�
 
 菜单、页面标题及后台 API 文档分组统一使用“导出任务”，英文为 `Export Tasks`。页面路由 `/system/export-task`、权限码 `system:export:*` 和接口数据结构保持现有定义。
 
-新库使用 `shared.sql` 中的菜单种子。现有库按租户执行 菜单名称增量 SQL（`apps/server/manifest/sql/migrations/20260908_export_task_menu_title.sql`，已删除：上线前不维护增量迁移，见[数据库开发规范](../../database-development.md)「初始化 SQL、结构变更与验证」一节）：由维护流程将 `__SCHEMA__` 替换为经过校验的实际 schema，并在同一事务内通过 `set_config('app.tenant_id', 目标租户, true)` 设置租户上下文。脚本只更新仍使用旧名称的内置菜单，可重复执行，不修改自定义名称、菜单 ID 或授权关系；无需重建数据库表。
+新库使用 `shared.sql` 中的菜单种子。现有库按租户执行 菜单名称增量 SQL（`apps/server/manifest/sql/migrations/20260908_export_task_menu_title.sql`，已删除：上线前不维护增量迁移，见[数据库开发规范](../../standards/database-development.md)「初始化 SQL、结构变更与验证」一节）：由维护流程将 `__SCHEMA__` 替换为经过校验的实际 schema，并在同一事务内通过 `set_config('app.tenant_id', 目标租户, true)` 设置租户上下文。脚本只更新仍使用旧名称的内置菜单，可重复执行，不修改自定义名称、菜单 ID 或授权关系；无需重建数据库表。
 
 新增 `sys_export_task`：导出类型、查询快照、状态、进度、行数、附件引用 `attachment_id`、文件名、错误、过期时间、创建人和时间。CSV 内容进入既有 `sys_attachment` 与本地/S3/MinIO/OSS 对象存储，任务表禁止保存 `bytea` 文件正文。首批导出器：
 

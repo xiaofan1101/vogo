@@ -4,9 +4,9 @@
 
 ## 入口与职责
 
-- [根 AGENTS.md](../AGENTS.md) 维护通用协作、跨模块安全边界及条件入口。后端、前端、数据库的开发规范分别放 [backend-development.md](backend-development.md)、[frontend-development.md](frontend-development.md)、[database-development.md](database-development.md)，按任务读相关章节；`apps/server`、`apps/web-antd-vogo` 下的 AGENTS.md 只做入口，Codex 从子目录启动时自动加载它们。规范放在 docs 而不是 AGENTS.md，是因为 AGENTS.md 每次都整份加载，而 Codex 默认只读入 32 KiB 的 AGENTS.md 链。根入口显式要求读取相关细则，因为 Codex 自动发现的指令链取决于启动工作目录。[官方 AGENTS.md 说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。
-- [CLAUDE.md](../CLAUDE.md) 通过 `@AGENTS.md` 引入同一规则，避免维护副本。
-- [GoFrame 技能](../.agents/skills/goframe-v2/SKILL.md) 的 description 只说明能力与触发边界，模块识别及按任务检索留在正文。保留上游来源、提交元数据、参考资料与示例；`skills-lock.json` 记录上游快照，不是本地定制文件的内容哈希。同名全局技能可能独立出现，仓库规则明确选择仓库版本。[官方技能加载说明](https://learn.chatgpt.com/docs/build-skills)。
+- [根 AGENTS.md](../../AGENTS.md) 维护通用协作、跨模块安全边界及条件入口。后端、前端、数据库的开发规范分别放 [backend-development.md](backend-development.md)、[frontend-development.md](frontend-development.md)、[database-development.md](database-development.md)，按任务读相关章节；`apps/server`、`apps/web-antd-vogo` 下的 AGENTS.md 只做入口，Codex 从子目录启动时自动加载它们。规范放在 `docs/standards/` 而不是 AGENTS.md，是因为 AGENTS.md 每次都整份加载，而 Codex 默认只读入 32 KiB 的 AGENTS.md 链。根入口显式要求读取相关细则，因为 Codex 自动发现的指令链取决于启动工作目录。[官方 AGENTS.md 说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。
+- [CLAUDE.md](../../CLAUDE.md) 通过 `@AGENTS.md` 引入同一规则，避免维护副本。
+- [GoFrame 技能](../../.agents/skills/goframe-v2/SKILL.md) 的 description 只说明能力与触发边界，模块识别及按任务检索留在正文。保留上游来源、提交元数据、参考资料与示例；`skills-lock.json` 记录上游快照，不是本地定制文件的内容哈希。同名全局技能可能独立出现，仓库规则明确选择仓库版本。[官方技能加载说明](https://learn.chatgpt.com/docs/build-skills)。
 - 租户隔离、生成代码和非破坏性初始化的边界仍放在根入口。新增细则前先检查是否已在对应规范里维护，避免重复规则漂移；用户口头强调过的约定写进对应规范，不只留在某个代理的记忆里。[官方自定义建议](https://learn.chatgpt.com/docs/customization/overview)。
 
 ## 本轮工作流调整
@@ -15,7 +15,7 @@
 
 已执行完的实施计划（原 `docs/superpowers/plans/`）和已过时的早期设计于 2026-12-08 删除，`docs/superpowers/specs/` 只保留仍描述现行功能的设计。采用其中的方案时仍需核对代码状态和当前约束，文档中的命令不构成当前执行授权。
 
-[Lefthook](../lefthook.yml) 保守排除纯资料变更的类型检查，代码、依赖、配置及混合提交继续全量检查；[Git Hook 文档](src/guide/project/standard.md#git-hook) 与实际配置同步。`.github/workflows/ci.yml` 检查后台与门户的类型和生产构建、全量前端/共享包测试、后端、PostgreSQL 集成、Agent 和权限矩阵。仅对上游生效的 `build.yml` 已删除，产品构建统一由普通 PR 的只读 CI 执行，见 [产品 CI](product-ci.md)；其余发布及部署条件保持原样。
+[Lefthook](../../lefthook.yml) 保守排除纯资料变更的类型检查，代码、依赖、配置及混合提交继续全量检查；[Git Hook 文档](../src/guide/project/standard.md#git-hook) 与实际配置同步。`.github/workflows/ci.yml` 检查后台与门户的类型和生产构建、全量前端/共享包测试、后端、PostgreSQL 集成、Agent 和权限矩阵。仅对上游生效的 `build.yml` 已删除，产品构建统一由普通 PR 的只读 CI 执行，见 [产品 CI](product-ci.md)；其余发布及部署条件保持原样。
 
 ## 复核场景
 

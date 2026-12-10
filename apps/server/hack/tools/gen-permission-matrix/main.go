@@ -15,7 +15,7 @@ func main() {
 	must(err)
 	rows, err := contract.PermissionMatrix(root)
 	must(err)
-	output := filepath.Join(root, "..", "..", "docs", "generated", "admin-permission-matrix.md")
+	output := filepath.Join(root, "..", "..", "docs", "vogo", "generated", "admin-permission-matrix.md")
 	must(os.MkdirAll(filepath.Dir(output), 0o755))
 	out, err := os.Create(output)
 	must(err)

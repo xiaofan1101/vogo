@@ -231,7 +231,7 @@ flowchart LR
 - 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`、`cos`（腾讯云 COS）、`us3`（UCloud US3）；对象存储一律经各厂商官方 SDK 访问（`internal/library/objectstore`）：AWS S3 用 aws-sdk-go-v2，MinIO 用 minio-go，阿里云 OSS 用 alibabacloud-oss-go-sdk-v2，腾讯云 COS 用 cos-go-sdk-v5，UCloud US3 用它的 S3 兼容网关加 aws-sdk-go-v2（UCloud 自己的 ufile-gosdk 的分片上传不能跨请求继续）；业务只调用读写、删除、签名下载和分片上传，所有请求走受出站地址策略保护的客户端；OSS、COS 必须填地域，US3 一次上传最大 1 GB；远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
 - 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；操作日志补变更前后详情查看（平台审计已并入操作日志）。
 - CI：新增当前项目可执行的前端 typecheck、后端 Go 测试、PostgreSQL RLS 集成测试、权限矩阵一致性检查和接口契约生成文件一致性检查。
-- API 文档：新增 `docs/generated/admin-api-contract.md` 和 `docs/generated/admin-openapi.json`，由 `apps/server/hack/tools/gen-api-contract/main.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。
+- API 文档：新增 `docs/vogo/generated/admin-api-contract.md` 和 `docs/vogo/generated/admin-openapi.json`，由 `apps/server/hack/tools/gen-api-contract/main.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。
 - 初始密码：新增 `must_change_password` 标记和强制改密中间件，租户初始管理员、新建用户、后台重置密码后必须先改密；自助改密后清理在线会话并重新登录。
 - 附件清理：新增 `attachment_delete_queue` 定时任务，按租户扫描延迟删除队列并处理 local/S3/MinIO/OSS 远端对象删除。
 - 前端按钮权限：关键 SaaS 页面已为套餐、租户、商业化和备份写操作按钮补齐 `v-access:code`，并新增静态单测防止权限码回退。

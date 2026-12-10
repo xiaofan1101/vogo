@@ -25,9 +25,9 @@ var generated{{.EntityName}} = cGenerated{{.EntityName}}{}
 //	go run ./hack/tools/gen-permission-matrix
 //	python3 hack/tools/field-catalog/field_catalog.py
 //
-// 再在仓库根目录运行 pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json docs/generated/admin-permission-matrix.md，
+// 再在仓库根目录运行 pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json docs/vogo/generated/admin-permission-matrix.md，
 // 然后重新编译启动后端。
-// 字段权限目录要求表 {{.Table}} 写在 manifest/sql/shared.sql 里。详见 docs/standards/backend-development.md 第 4 节。
+// 字段权限目录要求表 {{.Table}} 写在 manifest/sql/shared.sql 里。详见 docs/vogo/standards/backend-development.md 第 4 节。
 func init() {
 	RegisterGeneratedRoute("/{{.ModulePath}}/{{.ShortTable}}",
 		generated{{.EntityName}}.List,

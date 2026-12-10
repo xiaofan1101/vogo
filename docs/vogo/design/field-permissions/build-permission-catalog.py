@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-ROOT = BASE.parents[2]
+ROOT = BASE.parents[3]
 source = (ROOT / 'apps/server/manifest/sql/shared.sql').read_text()
 # Built-in menu titles are stored as menu.seed.<name>; the Chinese text lives in the server catalog.
 titles = json.loads((ROOT / 'apps/server/internal/library/i18n/locales/zh-CN/menu.json').read_text())

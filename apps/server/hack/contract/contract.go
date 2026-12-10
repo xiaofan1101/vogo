@@ -692,7 +692,7 @@ func WriteGenerated(serverRoot string) error {
 	if err != nil {
 		return err
 	}
-	outputDir := filepath.Join(serverRoot, "..", "..", "docs", "generated")
+	outputDir := filepath.Join(serverRoot, "..", "..", "docs", "vogo", "generated")
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		return err
 	}

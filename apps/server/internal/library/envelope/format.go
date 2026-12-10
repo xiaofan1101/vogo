@@ -9,7 +9,7 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
-// Prefix 是信封字符串的开头：vogo 的信封，结构版本 1。结构定义见 docs/superpowers/specs/2026-12-06-envelope-encryption-design.md。
+// Prefix 是信封字符串的开头：vogo 的信封，结构版本 1。结构定义见 docs/vogo/superpowers/specs/2026-12-06-envelope-encryption-design.md。
 const Prefix = "vogo:e1:"
 
 // Algorithm 是业务数据的加密算法编号；0 是 e1 的默认算法，不写进信封。编号一经使用不再改动或复用。

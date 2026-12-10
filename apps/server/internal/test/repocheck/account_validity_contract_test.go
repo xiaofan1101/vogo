@@ -83,7 +83,7 @@ func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
 		"public schema":   "../../../manifest/sql/public.sql",
 		"shared schema":   "../../../manifest/sql/shared.sql",
 		"runtime OpenAPI": "../../router/admin-openapi.json",
-		"generated docs":  "../../../../../docs/generated/admin-openapi.json",
+		"generated docs":  "../../../../../docs/vogo/generated/admin-openapi.json",
 	} {
 		source := readAccountValiditySource(t, path)
 		for _, forbidden := range []string{"effectiveStatus", "effective_status"} {

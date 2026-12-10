@@ -42,7 +42,7 @@
 | 租户配置     | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/save`、`/sms-login/config/save`、`/oauth/revoke/retry`            |
 | 平台配置     | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/save`、`/oauth/platform/grant`                                                                                               |
 
-以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员敏感操作要求会员 Token 与原站 Origin；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册须勾选同意用户协议和隐私政策，提交 `confirm=true` 与 `/api/v1/site/legal/versions` 返回的 `termsVersion`、`privacyVersion`，版本不是当前生效版本时拒绝（见 `docs/features/public-portal-contracts.md`）；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
+以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员敏感操作要求会员 Token 与原站 Origin；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册须勾选同意用户协议和隐私政策，提交 `confirm=true` 与 `/api/v1/site/legal/versions` 返回的 `termsVersion`、`privacyVersion`，版本不是当前生效版本时拒绝（见 `docs/vogo/features/public-portal-contracts.md`）；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
 
 后台权限为 `member:oauth-provider:list/manage/switch`、`member:sms-login:view/manage/status`、`platform:member-oauth-app:list/manage/disable/grant`，每个后缀是独立权限码。菜单种子授权默认 superadmin；已有租户套餐、角色必须显式加入相应菜单，不自动扩大已有套餐权限。认证配置接口归入独立权限边界，不进入普通业务字段可编辑授权。
 

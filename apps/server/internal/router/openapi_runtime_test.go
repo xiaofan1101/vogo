@@ -21,12 +21,12 @@ func TestRuntimeOpenAPIUsesTheGeneratedContractAsItsSingleSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read runtime OpenAPI artifact: %v", err)
 	}
-	generatedSpec, err := os.ReadFile("../../../../docs/generated/admin-openapi.json")
+	generatedSpec, err := os.ReadFile("../../../../docs/vogo/generated/admin-openapi.json")
 	if err != nil {
 		t.Fatalf("read generated OpenAPI artifact: %v", err)
 	}
 	if !json.Valid(runtimeSpec) || !bytes.Equal(runtimeSpec, generatedSpec) {
-		t.Fatal("runtime /api.json artifact must exactly match docs/generated/admin-openapi.json")
+		t.Fatal("runtime /api.json artifact must exactly match docs/vogo/generated/admin-openapi.json")
 	}
 }
 

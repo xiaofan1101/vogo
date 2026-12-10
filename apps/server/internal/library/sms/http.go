@@ -11,7 +11,7 @@ import (
 	"vogo/internal/library/inputerror"
 )
 
-// sendHTTP 通过通用 HTTP 网关发送短信，协议见 docs/features/notification-center.md。
+// sendHTTP 通过通用 HTTP 网关发送短信，协议见 docs/vogo/features/notification-center.md。
 func sendHTTP(ctx context.Context, config Config, prepared Message, phone string, timeout time.Duration) (string, error) {
 	endpoint, token := config.Endpoint, config.Token
 	if endpoint == "" || token == "" {

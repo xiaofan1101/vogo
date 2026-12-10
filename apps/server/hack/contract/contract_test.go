@@ -483,7 +483,7 @@ func TestGeneratedFilesAreCurrent(t *testing.T) {
 		t.AssertNil(err)
 		expectedOpenAPI = append(expectedOpenAPI, '\n')
 
-		generatedDir := filepath.Join(root, "..", "..", "docs", "generated")
+		generatedDir := filepath.Join(root, "..", "..", "docs", "vogo", "generated")
 		actualContract, err := os.ReadFile(filepath.Join(generatedDir, "admin-api-contract.md"))
 		t.AssertNil(err)
 		actualOpenAPI, err := os.ReadFile(filepath.Join(generatedDir, "admin-openapi.json"))

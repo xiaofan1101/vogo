@@ -680,12 +680,12 @@ Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`
 
 要随搬家改路径的地方：
 
-- `docs/standards/server-service-boundaries.md`「业务归属」表里 `service/system` 一行，改成子包清单（最后一步）。
-- `docs/features/saas-architecture-design.md:40`、`docs/design/field-permissions/design.md:17`、`docs/design/field-permissions/role-permissions.md:117-118`、`docs/design/member-social-login.md:20`、`docs/standards/dictionaries.md:40`：链接到具体文件，改成子包路径。
-- `docs/history/api-management-qa.md:25`、`docs/history/runtime-reliability-validation-2026-09-29.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
+- `docs/vogo/standards/server-service-boundaries.md`「业务归属」表里 `service/system` 一行，改成子包清单（最后一步）。
+- `docs/vogo/features/saas-architecture-design.md:40`、`docs/vogo/design/field-permissions/design.md:17`、`docs/vogo/design/field-permissions/role-permissions.md:117-118`、`docs/vogo/design/member-social-login.md:20`、`docs/vogo/standards/dictionaries.md:40`：链接到具体文件，改成子包路径。
+- `docs/vogo/history/api-management-qa.md:25`、`docs/vogo/history/runtime-reliability-validation-2026-09-29.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
 - `apps/server/hack/permission-regression/main.go:26`：写死了 `./internal/service/system`，要跑的测试会分散到 role、openapi、access、user，改成 `./internal/service/system/...`。
 - `api/admin/input_bounds_test.go:112,118`、`internal/library/i18n/coverage_test.go:28-39`、`internal/library/accountmfa/totp.go:2`：说明文字里的路径。
-- `docs/superpowers/` 下的历史方案不改（根目录 AGENTS.md：历史执行步骤不自动成为当前流程）。
+- `docs/vogo/superpowers/` 下的历史方案不改（根目录 AGENTS.md：历史执行步骤不自动成为当前流程）。
 
 ### 4.8 导入别名
 
@@ -740,7 +740,7 @@ go test ./internal/service/system/... ./internal/middleware/... ./internal/contr
 | 5 | 搬出 `session`、`menu` | 13 个子包 | `./internal/service/member/... ./internal/service/monitor/... ./internal/service/notification/... ./internal/service/dashboard/... ./internal/service/tenant/...` |
 | 6 | 搬出 `org`、`auth` | 15 个子包 | `./internal/service/member/... ./internal/service/tenant/...` |
 | 7 | 搬出 `role`、`user` | 17 个子包 | `./internal/service/member/... ./internal/service/notification/... ./internal/service/tenant/...` |
-| 8 | 搬出 `identity`；根目录只剩根测试包；改 `controller_structure_test.go`、`docs/standards/server-service-boundaries.md`、4.7 列的文档与脚本；加 4.9 的防回流检查 | 18 个子包，根目录无正式代码 | 全量，见下 |
+| 8 | 搬出 `identity`；根目录只剩根测试包；改 `controller_structure_test.go`、`docs/vogo/standards/server-service-boundaries.md`、4.7 列的文档与脚本；加 4.9 的防回流检查 | 18 个子包，根目录无正式代码 | 全量，见下 |
 
 每步内的搬家动作：`git mv` 文件到子包目录 → 改 `package` 声明 → 按附录 A 把被别的子包用到的名字改成导出名 → 根包剩余代码、包外调用方改导入（别名见 4.8）→ 搬对应测试（附录 B）、补 `main_test.go`、改源码路径（附录 C）→ 跑上面的命令。文件内容只改 `package`、导出名和导入，改动量远小于文件一半，git 的改名检测能认出，`git log --follow` 可以追到原来的历史。只做 `git mv` 不改内容的提交编译不过，所以不单独提交。
 
@@ -754,14 +754,14 @@ go test ./...
 VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh
 ```
 
-（指向一次性测试库和测试 Redis，见 `docs/standards/product-ci.md`。）
+（指向一次性测试库和测试 Redis，见 `docs/vogo/standards/product-ci.md`。）
 
 ```bash
 go run ./hack/permission-regression test ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v
 ```
 
 ```bash
-go run ./hack/tools/gen-api-contract && git diff --exit-code -- ../../docs/generated internal/router/admin-openapi.json
+go run ./hack/tools/gen-api-contract && git diff --exit-code -- ../../docs/vogo/generated internal/router/admin-openapi.json
 ```
 
 ```bash
@@ -930,7 +930,7 @@ git diff --check
 | 连库 `go test -p=1`，除 `internal/test/integration` 外的全部 127 个包 | 通过 |
 | 权限回归那组测试（`TestManagedAPI*`、`TestRoleWorkspace*`、`TestConfigClientEnforcesFresh*`、`TestTriggerRechecksRole*`、`TestOpenAPIRoleRevocation*`、`TestFieldWritePreserves*`、`TestFieldExportRevocation*`） | 19 个全部执行并通过 |
 | 身份源容量演练 `TestIdentityDispatcherCapacityPostgres`（`VOGO_RUN_CAPACITY_TESTS=1`） | 通过，113 秒 |
-| `go run ./hack/tools/gen-api-contract` 后 `docs/generated`、`internal/router/admin-openapi.json` | 无变化 |
+| `go run ./hack/tools/gen-api-contract` 后 `docs/vogo/generated`、`internal/router/admin-openapi.json` | 无变化 |
 | `git diff --check` | 通过 |
 
 没跑的：`internal/test/integration`（它会重置数据库的 schema 和角色，本地 PostgreSQL 是多个会话共用的，留给 CI）；前端（这次没改前端）；浏览器验证（接口、路由、权限码都没变）。

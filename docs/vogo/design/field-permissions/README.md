@@ -15,7 +15,7 @@
 在仓库根目录运行：
 
 ```sh
-python3 -m http.server 5678 --bind 127.0.0.1 --directory docs/design/field-permissions
+python3 -m http.server 5678 --bind 127.0.0.1 --directory docs/vogo/design/field-permissions
 ```
 
 本次交付时本地服务已启动，可直接打开[功能权限](http://127.0.0.1:5678/#features)、[数据权限](http://127.0.0.1:5678/#scope)、[字段权限](http://127.0.0.1:5678/#fields)、[API 权限](http://127.0.0.1:5678/#api)。手动启动的服务可用 `Ctrl+C` 结束。
@@ -42,11 +42,11 @@ python3 -m http.server 5678 --bind 127.0.0.1 --directory docs/design/field-permi
 ## 静态检查
 
 ```sh
-python3 docs/design/field-permissions/build-permission-catalog.py
-node --check docs/design/field-permissions/preview.js
-node --check docs/design/field-permissions/authorization.js
-pnpm exec eslint docs/design/field-permissions/preview.js docs/design/field-permissions/authorization.js
-pnpm exec oxfmt --check docs/design/field-permissions/index.html docs/design/field-permissions/preview.css docs/design/field-permissions/authorization.css docs/design/field-permissions/preview.js docs/design/field-permissions/authorization.js
+python3 docs/vogo/design/field-permissions/build-permission-catalog.py
+node --check docs/vogo/design/field-permissions/preview.js
+node --check docs/vogo/design/field-permissions/authorization.js
+pnpm exec eslint docs/vogo/design/field-permissions/preview.js docs/vogo/design/field-permissions/authorization.js
+pnpm exec oxfmt --check docs/vogo/design/field-permissions/index.html docs/vogo/design/field-permissions/preview.css docs/vogo/design/field-permissions/authorization.css docs/vogo/design/field-permissions/preview.js docs/vogo/design/field-permissions/authorization.js
 git diff --check
 ```
 

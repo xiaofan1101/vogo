@@ -25,6 +25,6 @@ export default defineConfig({
     '*-lock.yaml',
     'skills-lock.json',
     'apps/server/internal/router/admin-openapi.json',
-    'docs/generated/admin-openapi.json',
+    'docs/vogo/generated/admin-openapi.json',
   ],
 });

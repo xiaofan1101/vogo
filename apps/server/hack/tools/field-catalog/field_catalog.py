@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
 SERVER = ROOT / 'apps/server'
-SPEC = json.loads((ROOT / 'docs/generated/admin-openapi.json').read_text())
+SPEC = json.loads((ROOT / 'docs/vogo/generated/admin-openapi.json').read_text())
 SCHEMAS = SPEC['components']['schemas']
 # Resource ownership is explicit; relationship/internal tables have a separate inventory.
 TABLES = {

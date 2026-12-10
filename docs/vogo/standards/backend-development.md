@@ -11,7 +11,7 @@
 - `service` 子包清单与边界：[服务包边界](server-service-boundaries.md)
 - 后端文字翻译的设计与已知局限：[后端文字按编码翻译](../superpowers/specs/2026-12-05-server-text-i18n-design.md)
 - 列表筛选：[业务列表筛选](list-page-search.md)
-- GoFrame 用法：[仓库 goframe-v2 技能](../../.agents/skills/goframe-v2/SKILL.md)
+- GoFrame 用法：[仓库 goframe-v2 技能](../../../.agents/skills/goframe-v2/SKILL.md)
 
 ## 1. 目录结构
 
@@ -299,7 +299,7 @@ return err
 
 执行生成后还要更新接口契约、权限矩阵和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent`、权限矩阵比对和 `field_catalog.py --check` 会失败：
 
-1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract` 和 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录运行 `pnpm exec oxfmt docs/generated/admin-permission-matrix.md`。
+1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract` 和 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录运行 `pnpm exec oxfmt docs/vogo/generated/admin-permission-matrix.md`。
 2. 运行 `python3 hack/tools/field-catalog/field_catalog.py`，再在仓库根目录运行 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`。
 3. 重新编译启动后端：翻译表、「更多筛选」目录和字段权限目录都嵌在程序里。
 
@@ -500,12 +500,12 @@ return err
 - 动手前先查看同类模块和关键行为测试；局部逻辑、注释、文档修改不自动触发改表或代码生成。
 - 表结构变化：按[数据库开发规范](database-development.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
 - 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
-- 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/generated/admin-api-contract.md`、`docs/generated/admin-openapi.json` 和 `internal/router/admin-openapi.json`。
-- 改了权限表后运行 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录 `pnpm exec oxfmt docs/generated/admin-permission-matrix.md`；CI 会比对。
+- 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md`、`docs/vogo/generated/admin-openapi.json` 和 `internal/router/admin-openapi.json`。
+- 改了权限表后运行 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录 `pnpm exec oxfmt docs/vogo/generated/admin-permission-matrix.md`；CI 会比对。
 - 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
   - 响应里新增的非业务元数据字段（如 `total`、`items` 这类）加进脚本里的 `STRUCTURAL` 集合。它按字段名全局生效，只放到处都是元数据的名字。
   - 其余新字段在 `hack/tools/field-catalog/field-policy-labels.json` 给中文名，并检查差异里有没有意外的 `-` 行。
-- 代码搬包、改名、改路径后，全仓 Markdown（含 `docs/superpowers` 的历史设计、各级 README、AGENTS.md）里描述它的地方一并改。
+- 代码搬包、改名、改路径后，全仓 Markdown（含 `docs/vogo/superpowers` 的历史设计、各级 README、AGENTS.md）里描述它的地方一并改。
 
 ## 15. 测试
 

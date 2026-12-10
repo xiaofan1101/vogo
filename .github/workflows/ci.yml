@@ -189,8 +189,8 @@ jobs:
           cd apps/server
           go run ./hack/tools/gen-permission-matrix
           cd ../..
-          pnpm exec oxfmt docs/generated/admin-permission-matrix.md
-          git diff --exit-code docs/generated/admin-permission-matrix.md
+          pnpm exec oxfmt docs/vogo/generated/admin-permission-matrix.md
+          git diff --exit-code docs/vogo/generated/admin-permission-matrix.md
 
   ci-ok:
     name: CI OK

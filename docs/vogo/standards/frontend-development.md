@@ -4,7 +4,7 @@
 
 新页面照第 4、5 节的参考实现写，不自创新的写法。现有页面里与本页不一致的写法不作为新代码的依据；代码生成器的前端模板（`apps/server/internal/service/devtool/tpl/frontend`）也按本页，生成结果与本页不一致时改模板。
 
-相关规范：后端接口与权限见[后端开发规范](backend-development.md)；列表筛选见[业务列表筛选](list-page-search.md)；页面拆分见[后台页面职责拆分](frontend-page-boundaries.md)；字典见[字典约定](dictionaries.md)；格式化、lint、提交检查见[规范](../src/guide/project/standard.md)。
+相关规范：后端接口与权限见[后端开发规范](backend-development.md)；列表筛选见[业务列表筛选](list-page-search.md)；页面拆分见[后台页面职责拆分](frontend-page-boundaries.md)；字典见[字典约定](dictionaries.md)；格式化、lint、提交检查见[规范](../../src/guide/project/standard.md)。
 
 ## 1. 技术栈与目录
 

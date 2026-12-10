@@ -76,7 +76,7 @@ pnpm build:portal
 
 上述 Go 命令跳过数据库集成测试。[产品 CI](docs/vogo/development/product-ci.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
 
-项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/vogo/development/backend.md)、[前端](docs/vogo/development/frontend.md)、[数据库](docs/vogo/development/database.md) 开发规范。[架构审查及整改进度](docs/vogo/history/architecture-review-2026-09-27.md) 区分基线问题、已完成修改和待处理事项。
+项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/vogo/development/backend.md)、[前端](docs/vogo/development/frontend.md)、[数据库](docs/vogo/development/database.md) 开发规范。[架构审查及整改进度](docs/vogo/history/2026-09-27-architecture-review.md) 区分基线问题、已完成修改和待处理事项。
 
 ## 上游与许可证
 

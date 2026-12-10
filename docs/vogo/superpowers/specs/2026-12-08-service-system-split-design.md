@@ -682,7 +682,7 @@ Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`
 
 - `docs/vogo/development/server-service-boundaries.md`「业务归属」表里 `service/system` 一行，改成子包清单（最后一步）。
 - `docs/vogo/features/tenant/saas-architecture.md:18`、`docs/vogo/design/field-permissions/design.md:17`、`docs/vogo/design/field-permissions/role-permissions.md:117-118`、`docs/vogo/design/member-social-login.md:20`、`docs/vogo/development/dictionaries.md:40`：链接到具体文件，改成子包路径。
-- `docs/vogo/history/api-management-qa.md:25`、`docs/vogo/history/runtime-reliability-validation-2026-09-29.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
+- `docs/vogo/history/2026-09-08-api-management-acceptance.md:25`、`docs/vogo/history/2026-09-29-runtime-reliability-validation.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
 - `apps/server/hack/permission-regression/main.go:26`：写死了 `./internal/service/system`，要跑的测试会分散到 role、openapi、access、user，改成 `./internal/service/system/...`。
 - `api/admin/input_bounds_test.go:112,118`、`internal/library/i18n/coverage_test.go:28-39`、`internal/library/accountmfa/totp.go:2`：说明文字里的路径。
 - `docs/vogo/superpowers/` 下的历史方案不改（根目录 AGENTS.md：历史执行步骤不自动成为当前流程）。

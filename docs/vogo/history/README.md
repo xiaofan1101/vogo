@@ -1,0 +1,25 @@
+# 历史记录
+
+某个时间点的评审、计划、验证和验收记录，内容不再随代码更新；功能现状看 [features](../features)，开发规范看 [development](../development)。文件名以记录日期开头，按时间排列。新记录沿用 `日期-主题-类型.md`，类型用 `review`（审查）、`plan`（计划）、`fixes`（整改）、`acceptance`（验收）或 `validation`（验证）。
+
+## 2026-05-17 SaaS 架构审查
+
+- [SaaS 架构审查](2026-05-17-saas-architecture-review.md)：当时的审查结论、风险和功能完成度，附 2026-05-17、2026-08-30 两次实现进度
+- [SaaS 实现文档与开发需求](2026-05-17-saas-implementation-plan.md)：把审查结论拆成 P0–P3 的开发需求清单
+
+## 2026-09-08 至 09-10 功能验收
+
+- [登录后补充验收](2026-09-08-live-acceptance.md)：API 管理、通知中心、流程中心验收的汇总
+- [API 管理验收记录](2026-09-08-api-management-acceptance.md)
+- [通知中心验收记录](2026-09-08-notification-center-acceptance.md)
+- [流程中心验收记录](2026-09-08-flow-center-acceptance.md)
+- [通知与流程列表布局验收](2026-09-08-list-layout-acceptance.md)：截图和布局测量在 [screenshots/list-layout](screenshots/list-layout)
+- [后台企业身份源验证记录](2026-09-08-identity-source-validation.md)
+- [会员登录验证记录](2026-09-09-member-login-validation.md)
+- [部门人员与后台账号验证记录](2026-09-10-personnel-validation.md)
+
+## 2026-09-27 整体架构审查
+
+- [整体架构与 Server 实现审查](2026-09-27-architecture-review.md)：F01–F14 问题和整改进度
+- [四项优先整改交付说明](2026-09-27-architecture-priority-fixes.md)：F01–F04 的实现和验证
+- [运行可靠性与容量验收](2026-09-29-runtime-reliability-validation.md)：进程中断演练和身份源同步容量演练

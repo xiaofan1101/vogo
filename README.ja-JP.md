@@ -23,6 +23,6 @@ Vogo は GoFrame Server、Vue/Vben 管理画面、会員ポータル、および
 - [Agent の接続・証明書](apps/agent/README.md)
 - [製品 CI](docs/vogo/development/product-ci.md)
 - [開発ルール](AGENTS.md)
-- [アーキテクチャ審査と対応状況](docs/vogo/history/architecture-review-2026-09-27.md)
+- [アーキテクチャ審査と対応状況](docs/vogo/history/2026-09-27-architecture-review.md)
 
 フロントエンドは [Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin) を基盤としています。上流の [UI ドキュメント](https://doc.vben.pro/) と本製品の起動・配備手順を区別してください。元の著作権表記は [LICENSE](LICENSE) に保持しています。

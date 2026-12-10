@@ -76,7 +76,7 @@ pnpm build:portal
 
 The Go command above skips database integration tests. [Product CI](docs/vogo/development/product-ci.md) documents the full suite, dedicated disposable PostgreSQL database, role/isolation assertions, embedded frontend validation, and Agent/script checks. Skipped database tests do not establish database correctness.
 
-This project is developed as a new system: maintain one current contract, update callers directly, and remove obsolete implementations instead of keeping compatibility branches. Follow [AGENTS.md](AGENTS.md) and the [backend](docs/vogo/development/backend.md), [frontend](docs/vogo/development/frontend.md), and [database](docs/vogo/development/database.md) development standards. The [architecture review and remediation tracker](docs/vogo/history/architecture-review-2026-09-27.md) distinguishes original findings from completed changes and remaining work.
+This project is developed as a new system: maintain one current contract, update callers directly, and remove obsolete implementations instead of keeping compatibility branches. Follow [AGENTS.md](AGENTS.md) and the [backend](docs/vogo/development/backend.md), [frontend](docs/vogo/development/frontend.md), and [database](docs/vogo/development/database.md) development standards. The [architecture review and remediation tracker](docs/vogo/history/2026-09-27-architecture-review.md) distinguishes original findings from completed changes and remaining work.
 
 ## Upstream and license
 

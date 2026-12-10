@@ -57,9 +57,13 @@ func storageItem(items []model.StorageConfigItem, id int64) (model.StorageConfig
 	return model.StorageConfigItem{}, false
 }
 
+// plainStorageSecret 是测试用的明文密钥。带空格：密文只含 base64url 字符，明文出现在保存的值里只能是没加密，
+// 不会像两个字母的 "SK" 那样偶尔恰好出现在随机密文中。
+const plainStorageSecret = "plain storage secret"
+
 func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		input := model.StorageConfigEditInput{Name: "测试 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "files", Region: "us-east-1", AccessKey: "AK", SecretKey: "SK", Status: 1}
+		input := model.StorageConfigEditInput{Name: "测试 S3", Driver: "s3", Endpoint: "https://s3.example.com", Bucket: "files", Region: "us-east-1", AccessKey: "AK", SecretKey: plainStorageSecret, Status: 1}
 		id, err := StorageConfig().Edit(ctx, input)
 		if err != nil {
 			return err
@@ -68,7 +72,7 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if stored.String() == "" || strings.Contains(stored.String(), "SK") {
+		if stored.String() == "" || strings.Contains(stored.String(), plainStorageSecret) {
 			t.Fatalf("secret must be stored encrypted, got %q", stored.String())
 		}
 		items, err := StorageConfig().List(ctx)
@@ -88,7 +92,7 @@ func TestStorageConfigKeepsSecretsAndGuardsUsedConfigsPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if config.SecretKey != "SK" || config.Name != "测试 S3（改名）" {
+		if config.SecretKey != plainStorageSecret || config.Name != "测试 S3（改名）" {
 			t.Fatalf("saving without a secret must keep the stored one, got %+v", config)
 		}
 

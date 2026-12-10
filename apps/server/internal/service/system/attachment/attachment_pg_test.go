@@ -339,8 +339,8 @@ func TestSignURLsForTenantSignsOnlyThatTenantsAttachmentsPostgres(t *testing.T) 
 }
 
 // 删除队列逐条处理：上传失败留下的补偿记录删掉文件后标为完成；申请了永久删除的记录删掉文件后连同附件元数据一起清除；
-// 定位到本租户目录以外的文件不删，记录留在处理中，累计重试次数并写下失败原因。补偿记录和越界记录的附件从未登记，
-// 处理后附件编号清成 0，不在孤儿巡检里报成指向不存在附件的记录。
+// 定位到本租户目录以外的文件不删，记录留在处理中，累计重试次数并写下失败原因。补偿记录的附件从未登记，记录不关联附件
+// （附件编号为 0，与上传时登记的一样），处理前后都不指向不存在的附件。
 func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 	root := canonicalTempDir(t)
 	tenantID := pgtest.NewTenant(t)
@@ -350,9 +350,9 @@ func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 	for _, path := range []string{compensationPath, purgePath, outsidePath} {
 		writeTestFile(t, path, "queued file")
 	}
-	compensation, purged, outside := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+	purged := snowflake.GenID()
 	err := WithAttachmentTenantTransaction(context.Background(), tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		if err := insertDeleteQueueItemTx(ctx, tx, tenantID, compensation, root, compensationPath, attachmentQueueStatusPending, false); err != nil {
+		if err := insertDeleteQueueItemTx(ctx, tx, tenantID, 0, root, compensationPath, attachmentQueueStatusPending, false); err != nil {
 			return err
 		}
 		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{Id: purged, TenantId: tenantID, Name: "purged.txt", Url: "", Size: 11,
@@ -362,7 +362,7 @@ func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 		if err := insertDeleteQueueItemTx(ctx, tx, tenantID, purged, root, purgePath, attachmentQueueStatusPending, true); err != nil {
 			return err
 		}
-		return insertDeleteQueueItemTx(ctx, tx, tenantID, outside, root, outsidePath, attachmentQueueStatusPending, false)
+		return insertDeleteQueueItemTx(ctx, tx, tenantID, 0, root, outsidePath, attachmentQueueStatusPending, false)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -379,14 +379,14 @@ func TestProcessDeleteQueueRemovesFilesAndSettlesRecordsPostgres(t *testing.T) {
 	queue := deleteQueueRowsByPath(t, tenantID)
 	if row := queue[compensationPath]; row == nil || row["status"].String() != AttachmentQueueStatusDone || row["error"].String() != "" || row["retry_count"].Int() != 0 ||
 		row["attachment_id"].Int64() != 0 {
-		t.Fatalf("the compensation record must be done and detached from the never-registered attachment, got %v", row)
+		t.Fatalf("the compensation record must be done without an attachment, got %v", row)
 	}
 	if row := queue[purgePath]; row != nil || !loadAttachmentRow(t, tenantID, purged).IsEmpty() {
 		t.Fatalf("a purged attachment must lose its queue record and metadata, queue=%v", row)
 	}
 	if row := queue[outsidePath]; row == nil || row["status"].String() != attachmentQueueStatusProcessing || row["retry_count"].Int() != 1 ||
 		row["error"].String() != "attachment.delete_queue_failed" || row["attachment_id"].Int64() != 0 {
-		t.Fatalf("a refused deletion must stay processing with one retry and a reason, detached from the missing attachment, got %v", row)
+		t.Fatalf("a refused deletion must stay processing with one retry and a reason, without an attachment, got %v", row)
 	}
 }
 
@@ -653,7 +653,7 @@ func insertS3StorageConfig(t *testing.T, endpoint string) int64 {
 	return id
 }
 
-// insertRemoteCompensationRecord 提交一条待删除的对象存储补偿记录（上传失败留下的对象），返回对象键和附件编号。
+// insertRemoteCompensationRecord 提交一条待删除的对象存储补偿记录（上传失败留下的对象，不关联附件），返回对象键和记录编号。
 func insertRemoteCompensationRecord(t *testing.T, tenantID string, storageConfigID int64, endpoint string) (string, int64) {
 	t.Helper()
 	key := tenantID + "/20261209/interrupted.pdf"
@@ -662,28 +662,28 @@ func insertRemoteCompensationRecord(t *testing.T, tenantID string, storageConfig
 	if err != nil {
 		t.Fatal(err)
 	}
-	attachmentID := snowflake.GenID()
+	queueID := snowflake.GenID()
 	err = WithAttachmentTenantTransaction(context.Background(), tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: snowflake.GenID(), TenantId: tenantID,
-			AttachmentId: attachmentID, Driver: "s3", Path: key, Url: locator, Status: attachmentQueueStatusPending}).Insert()
+		_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{Id: queueID, TenantId: tenantID,
+			AttachmentId: 0, Driver: "s3", Path: key, Url: locator, Status: attachmentQueueStatusPending}).Insert()
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return key, attachmentID
+	return key, queueID
 }
 
-// assertQueueRecordLockableNow 从另一个连接不等待地锁住附件的删除队列记录：锁不住说明处理方还持着它的行锁。
-func assertQueueRecordLockableNow(t *testing.T, tenantID string, attachmentID int64) {
+// assertQueueRecordLockableNow 从另一个连接不等待地锁住删除队列记录：锁不住说明处理方还持着它的行锁。
+func assertQueueRecordLockableNow(t *testing.T, tenantID string, queueID int64) {
 	t.Helper()
 	err := WithAttachmentTenantTransaction(context.Background(), tenantID, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		locked, err := tx.GetValue("SELECT attachment_id FROM sys_attachment_delete_queue WHERE attachment_id=$1 FOR UPDATE NOWAIT", attachmentID)
+		locked, err := tx.GetValue("SELECT id FROM sys_attachment_delete_queue WHERE id=$1 FOR UPDATE NOWAIT", queueID)
 		if err != nil {
 			return err
 		}
-		if locked.Int64() != attachmentID {
-			return fmt.Errorf("the queue record of attachment %d is not visible", attachmentID)
+		if locked.Int64() != queueID {
+			return fmt.Errorf("the queue record %d is not visible", queueID)
 		}
 		return nil
 	})
@@ -712,7 +712,7 @@ func TestProcessDeleteQueueHoldsNoTransactionDuringRemoteDeletePostgres(t *testi
 	tenantID := pgtest.NewTenant(t)
 	useLoopbackObjectStorageClient(t)
 	storage, endpoint := newBlockingObjectStorage(t)
-	key, attachmentID := insertRemoteCompensationRecord(t, tenantID, insertS3StorageConfig(t, endpoint), endpoint)
+	key, queueID := insertRemoteCompensationRecord(t, tenantID, insertS3StorageConfig(t, endpoint), endpoint)
 
 	done := make(chan error, 1)
 	go func() { done <- Attachment().ProcessDeleteQueue(context.Background()) }()
@@ -726,7 +726,7 @@ func TestProcessDeleteQueueHoldsNoTransactionDuringRemoteDeletePostgres(t *testi
 	case <-time.After(remoteDeleteWaitTimeout):
 		t.Fatal("the queue never deleted the remote object")
 	}
-	assertQueueRecordLockableNow(t, tenantID, attachmentID)
+	assertQueueRecordLockableNow(t, tenantID, queueID)
 	assertNoSessionIdleInTransaction(t)
 	storage.releaseDeletes()
 

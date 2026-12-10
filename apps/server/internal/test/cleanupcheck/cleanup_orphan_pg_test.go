@@ -56,12 +56,13 @@ var cleanupScenarios = map[string]cleanupScenario{
 }
 
 // 清理执行后不能留下孤儿：在一次性库里给每项登记的清理造跨保留期的父子数据，按名称顺序把全部清理运行两轮（有的父记录要等
-// 子记录在上一轮删掉后才删）。每运行一项，就用孤儿巡检（与每天的数据完整性巡检同一套查询）巡检本测试的两个租户，报出的
-// 孤儿不能比运行前多；两轮后一项都不能有。造数据时上传登记失败的残留本来就指向从未登记的附件，由删除队列的清理处理掉。
+// 子记录在上一轮删掉后才删）。造好的数据里父子关系都完整；每运行一项，就用孤儿巡检（与每天的数据完整性巡检同一套查询）巡检
+// 本测试的两个租户，都报不出孤儿。
 func TestCleanupsLeaveNoOrphansPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	cleanups := cleanupcatalog.All()
 	f := newOrphanFixture(t)
+	f.assertScanSeesTenant()
 	for _, cleanup := range cleanups {
 		scenario, ok := cleanupScenarios[cleanup.Name]
 		if !ok {
@@ -69,10 +70,8 @@ func TestCleanupsLeaveNoOrphansPostgres(t *testing.T) {
 		}
 		scenario.seed(f)
 	}
-	// 造好的数据里只有上传登记失败的残留指向不存在的附件：巡检看得到测试租户的数据，其余父子关系都完整。
-	previous := f.scan("after seeding")
-	if want := map[string]int{f.tenant + ":sys_attachment_delete_queue.attachment_id->sys_attachment": 1}; !maps.Equal(previous, want) {
-		t.Fatalf("after seeding the scan must report only the failed upload, got %v", previous)
+	if found := f.scan("after seeding"); len(found) != 0 {
+		t.Fatalf("the seeded parents and children must be complete before any cleanup runs, the scan reports %v", found)
 	}
 	for round := 1; round <= 2; round++ {
 		for _, cleanup := range cleanups {
@@ -80,17 +79,10 @@ func TestCleanupsLeaveNoOrphansPostgres(t *testing.T) {
 			if err := cleanup.Run(f.ctx); err != nil {
 				t.Fatalf("%s: %v", step, err)
 			}
-			current := f.scan(step)
-			for item, count := range current {
-				if count > previous[item] {
-					t.Errorf("%s left orphans: %s=%d (before: %d)", step, item, count, previous[item])
-				}
+			if found := f.scan(step); len(found) != 0 {
+				t.Errorf("%s left orphans: %v", step, found)
 			}
-			previous = current
 		}
-	}
-	if len(previous) != 0 {
-		t.Errorf("orphans remain after every cleanup ran twice: %v", previous)
 	}
 	for _, cleanup := range cleanups {
 		cleanupScenarios[cleanup.Name].verify(f)
@@ -195,6 +187,19 @@ func (f *orphanFixture) expectKept(scenario, table string, want map[string]bool)
 	}
 }
 
+// assertScanSeesTenant 确认巡检看得到测试租户的数据：临时造一条指向不存在的分片上传记录的分片登记，巡检要报出它，然后删掉。
+// 否则「巡检报不出孤儿」也可能是巡检根本没查到这个租户。
+func (f *orphanFixture) assertScanSeesTenant() {
+	f.t.Helper()
+	sentinel := snowflake.GenID()
+	f.exec(`INSERT INTO shared.sys_attachment_chunk_part (id,tenant_id,upload_id,chunk_index,size) VALUES($1,$2,$3,0,1)`, sentinel, f.tenant, snowflake.GenID())
+	found := f.scan("sentinel")
+	f.exec(`DELETE FROM shared.sys_attachment_chunk_part WHERE id=$1`, sentinel)
+	if want := map[string]int{f.tenant + ":sys_attachment_chunk_part.upload_id->sys_attachment_chunk_upload": 1}; !maps.Equal(found, want) {
+		f.t.Fatalf("the scan must see the test tenant: want %v, got %v", want, found)
+	}
+}
+
 // scan 巡检两个测试租户，返回报出的每项孤儿和条数。
 func (f *orphanFixture) scan(step string) map[string]int {
 	f.t.Helper()
@@ -249,13 +254,13 @@ func verifyAgentDiagnostics(f *orphanFixture) {
 	f.expectKept("agent:diagnostics", "agent_diagnostic_sample", map[string]bool{"diagnostics.expired": false, "diagnostics.fresh": true})
 }
 
-// 删除队列：永久删除一个回收站里的附件，迁移存储留下的旧副本重新排队；上传登记失败的残留指向从未登记的附件。
-// 处理后附件记录删除，留下的队列记录清掉附件编号。
+// 删除队列：永久删除一个回收站里的附件，迁移存储留下的旧副本重新排队；上传登记失败的残留（不关联附件，与上传时登记的一样）
+// 删除已写入的文件。处理后附件记录删除，重新排队的旧副本清掉附件编号。
 func seedAttachmentDeleteQueue(f *orphanFixture) {
 	purgedPath, purgedLocator := f.localFile("purged.bin")
 	copyPath, copyLocator := f.localFile("migrated-copy.bin")
 	failedPath, failedLocator := f.localFile("failed-upload.bin")
-	attachment, failedUpload := f.id("queue.attachment"), f.id("queue.never_registered")
+	attachment := f.id("queue.attachment")
 	f.exec(`INSERT INTO shared.sys_attachment (id,tenant_id,name,url,size,driver,path,created_by,deleted_by,deleted_at)
 		VALUES($1,$2,'purged.bin','/purged.bin',1,'local',$3,1,1,NOW())`, attachment, f.tenant, purgedPath)
 	for _, row := range []struct {
@@ -265,7 +270,7 @@ func seedAttachmentDeleteQueue(f *orphanFixture) {
 	}{
 		{"queue.purge", purgedPath, purgedLocator, "pending", attachment, true},
 		{"queue.copy", copyPath, copyLocator, "done", attachment, false},
-		{"queue.failed_upload", failedPath, failedLocator, "pending", failedUpload, false},
+		{"queue.failed_upload", failedPath, failedLocator, "pending", 0, false},
 	} {
 		f.exec(`INSERT INTO shared.sys_attachment_delete_queue (id,tenant_id,attachment_id,driver,path,url,status,purge_requested,processed_at)
 			VALUES($1,$2,$3,'local',$4,$5,$6,$7,NOW())`, f.id(row.name), f.tenant, row.attachment, row.path, row.locator, row.status, row.purge)
@@ -277,7 +282,7 @@ func verifyAttachmentDeleteQueue(f *orphanFixture) {
 	f.expectKept("cron:attachment_delete_queue", "sys_attachment_delete_queue", map[string]bool{"queue.purge": false, "queue.copy": true, "queue.failed_upload": true})
 	for _, name := range []string{"queue.copy", "queue.failed_upload"} {
 		if f.count(`SELECT COUNT(*) FROM shared.sys_attachment_delete_queue WHERE id=$1 AND attachment_id=0 AND status='done'`, f.ids[name]) != 1 {
-			f.t.Errorf("cron:attachment_delete_queue: %s must be done and detached from the missing attachment", name)
+			f.t.Errorf("cron:attachment_delete_queue: %s must be done without an attachment", name)
 		}
 	}
 }

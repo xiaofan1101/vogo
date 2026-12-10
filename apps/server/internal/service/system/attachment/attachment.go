@@ -139,14 +139,13 @@ func init() {
 }
 
 type attachmentDeleteQueueItem struct {
-	Id           int64  `json:"id"`
-	AttachmentId int64  `json:"attachment_id"`
-	Driver       string `json:"driver"`
-	Path         string `json:"path"`
-	Url          string `json:"url"`
-	Status       string `json:"status"`
-	Locator      AttachmentObjectLocator
-	LeaseAt      *gtime.Time
+	Id      int64  `json:"id"`
+	Driver  string `json:"driver"`
+	Path    string `json:"path"`
+	Url     string `json:"url"`
+	Status  string `json:"status"`
+	Locator AttachmentObjectLocator
+	LeaseAt *gtime.Time
 }
 
 // ProcessDeleteQueue 使用短事务逐项抢占，远端 HTTP/本地文件删除在事务外执行。
@@ -179,7 +178,7 @@ func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
 func (s *sAttachment) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenantId string) (item attachmentDeleteQueueItem, found bool, claimed bool, err error) {
 	err = WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
-			Fields("id, attachment_id, driver, path, url, status").
+			Fields("id, driver, path, url, status").
 			Where(do.SysAttachmentDeleteQueue{TenantId: tenantId}).
 			Where(
 				"status = ? OR (status = ? AND created_at <= ?) OR (status = ? AND processed_at <= ?)",
@@ -199,30 +198,15 @@ func (s *sAttachment) ClaimAttachmentDeleteQueueItem(ctx context.Context, tenant
 			return nil
 		}
 		found = true
-		if item.Status == attachmentQueueStatusProvisioning {
-			count, err := dao.SysAttachment.Ctx(ctx).TX(tx).
-				Where(do.SysAttachment{Id: item.AttachmentId, TenantId: tenantId}).
-				Count()
-			if err != nil {
-				return err
-			}
-			if count > 0 {
-				_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
-					Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId, Status: attachmentQueueStatusProvisioning}).
-					Data(do.SysAttachmentDeleteQueue{Status: AttachmentQueueStatusDone, Error: "", ProcessedAt: gtime.Now()}).
-					Update()
-				return err
-			}
-		}
+		// 过期的上传中记录（上传超过 attachmentProvisioningStaleAfter 或进程中途退出）一定没有登记附件：登记附件和把记录标为完成在
+		// 同一个事务里（finalizeAttachmentUploadTx），所以直接按补偿处理，删除可能已写入的对象。
 		locator, locatorErr := AttachmentLocatorFromSnapshot(item.Url, item.Driver, item.Path)
 		if locatorErr != nil {
-			if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+			_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 				Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
 				Data(attachmentDeleteQueueFailure(ctx, do.SysAttachmentDeleteQueue{Status: "failed", ProcessedAt: gtime.Now()}, locatorErr)).
-				Update(); err != nil {
-				return err
-			}
-			return detachRemovedAttachmentQueueRowTx(ctx, tx, tenantId, item.Id)
+				Update()
+			return updateErr
 		}
 		locatorSnapshot, err := EncodeAttachmentObjectLocator(locator)
 		if err != nil {
@@ -278,11 +262,9 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 			return nil
 		}
 		if deleteErr == nil {
-			if err := finalizeAttachmentPurgeTx(ctx, tx, tenantId, queueId); err != nil {
-				return err
-			}
+			return finalizeAttachmentPurgeTx(ctx, tx, tenantId, queueId)
 		}
-		return detachRemovedAttachmentQueueRowTx(ctx, tx, tenantId, queueId)
+		return nil
 	})
 }
 
@@ -665,16 +647,7 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source Attachme
 	}
 	queueId := snowflake.GenID()
 	if err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		_, insertErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-			Id:           queueId,
-			TenantId:     tenantId,
-			AttachmentId: id,
-			Driver:       locator.Driver,
-			Path:         locator.Path,
-			Url:          locatorSnapshot,
-			Status:       attachmentQueueStatusProvisioning,
-		}).Insert()
-		return insertErr
+		return insertProvisioningQueueRowTx(ctx, tx, tenantId, queueId, locator, locatorSnapshot)
 	}); err != nil {
 		return 0, err
 	}
@@ -730,8 +703,18 @@ func newStoredAttachmentRow(tenantId string, id, userId, storageConfigId int64, 
 // errAttachmentUploadReclaimed 表示上传耗时过长，上传中的记录已被清理任务当作中断领走（对象可能已删除）。
 var errAttachmentUploadReclaimed = inputerror.Invalid("upload.reclaimed")
 
-// finalizeAttachmentUploadTx 登记上传完成的附件，并把上传中的记录标为完成。先锁住并核对记录仍是上传中，
-// 已被清理任务领走时本次上传作废，不登记指向已删除对象的附件。
+// insertProvisioningQueueRowTx 在写入存储之前登记上传中的记录（定位快照）：上传失败、登记失败或进程中途退出时，
+// 删除队列按它删除已写入的对象。附件这时还没有登记，记录不带附件编号（attachment_id 为 0）：带着还不存在的附件编号，
+// 孤儿巡检会把上传中的记录报成指向不存在附件的孤儿。登记成功时 finalizeAttachmentUploadTx 在同一个事务里写上附件编号。
+func insertProvisioningQueueRowTx(ctx context.Context, tx gdb.TX, tenantId string, queueId int64, locator AttachmentObjectLocator, snapshot string) error {
+	_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
+		Id: queueId, TenantId: tenantId, AttachmentId: 0, Driver: locator.Driver, Path: locator.Path, Url: snapshot, Status: attachmentQueueStatusProvisioning,
+	}).Insert()
+	return err
+}
+
+// finalizeAttachmentUploadTx 登记上传完成的附件，并把上传中的记录标为完成、写上附件编号（之后它是这个附件的存储定位快照）。
+// 先锁住并核对记录仍是上传中，已被清理任务领走时本次上传作废，不登记指向已删除对象的附件。
 func finalizeAttachmentUploadTx(ctx context.Context, tx gdb.TX, tenantId string, queueId int64, storage StorageConfig, row do.SysAttachment, size int64) error {
 	status, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId}).
 		Fields("status").LockUpdate().Value()
@@ -750,11 +733,10 @@ func finalizeAttachmentUploadTx(ctx context.Context, tx gdb.TX, tenantId string,
 	if err := MarkStorageConfigInUseTx(ctx, tx, storage); err != nil {
 		return err
 	}
-	_, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+	return pgmodel.RequireOne(dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 		Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProvisioning}).
-		Data(do.SysAttachmentDeleteQueue{Status: AttachmentQueueStatusDone, Error: "", ProcessedAt: gtime.Now()}).
-		Update()
-	return err
+		Data(do.SysAttachmentDeleteQueue{AttachmentId: row.Id, Status: AttachmentQueueStatusDone, Error: "", ProcessedAt: gtime.Now()}).
+		Update())
 }
 
 func markAttachmentCompensationPending(ctx context.Context, tenantId string, queueId int64, cause error) error {

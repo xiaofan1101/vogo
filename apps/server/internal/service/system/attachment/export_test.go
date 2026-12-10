@@ -8,6 +8,7 @@ var (
 	TestFinalizeAttachmentPurgeTx                         = finalizeAttachmentPurgeTx
 	TestClaimAttachmentDeleteQueueItem                    = Attachment().ClaimAttachmentDeleteQueueItem
 	TestFinishAttachmentDeleteQueueItem                   = Attachment().finishAttachmentDeleteQueueItem
+	TestStoreAttachmentSource                             = Attachment().storeAttachmentSource
 )
 
 const TestAttachmentQueueStatusProcessing = attachmentQueueStatusProcessing

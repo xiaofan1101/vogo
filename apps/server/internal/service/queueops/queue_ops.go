@@ -184,7 +184,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				return err
 			}
 			for _, row := range rows {
-				item := queueItem(input.Queue, row.Id, attachmentQueueSubject(ctx, row.AttachmentId), row.Status,
+				item := queueItem(input.Queue, row.Id, attachmentQueueSubject(ctx, row.AttachmentId, row.Status), row.Status,
 					row.RetryCount, queueErrorText(ctx, row.Error, row.TextParams), formatTime(row.CreatedAt), formatTime(row.ProcessedAt))
 				canRetry, cancelErr := attachmentQueueActions(row.PurgeRequested, accesses[row.AttachmentId])
 				item.CanCancel = item.CanCancel && cancelErr == nil
@@ -326,13 +326,17 @@ func (s *Service) Cancel(ctx context.Context, queue string, id int64) error {
 	}
 }
 
-// attachmentQueueSubject 是附件清理项的名称。附件记录已不存在的清理项（上传登记失败的残留、永久删除后迁移留下的副本）
-// 附件编号已清成 0，显示为无主文件。
-func attachmentQueueSubject(ctx context.Context, attachmentID int64) string {
-	if attachmentID == 0 {
+// attachmentQueueSubject 是附件清理项的名称。不关联附件（附件编号为 0）的清理项：上传中的记录在附件登记前还没有附件，
+// 显示为上传中的文件；上传登记失败的残留、永久删除后迁移留下的副本没有附件记录，显示为无主文件。
+func attachmentQueueSubject(ctx context.Context, attachmentID int64, status string) string {
+	switch {
+	case attachmentID != 0:
+		return i18n.T(ctx, "queue_ops.attachment_subject", i18n.Params{"id": attachmentID})
+	case status == "provisioning":
+		return i18n.T(ctx, "queue_ops.attachment_subject_uploading", nil)
+	default:
 		return i18n.T(ctx, "queue_ops.attachment_subject_orphan", nil)
 	}
-	return i18n.T(ctx, "queue_ops.attachment_subject", i18n.Params{"id": attachmentID})
 }
 
 // cancelAttachmentQueueItem 撤回待处理的永久删除申请，文件留在回收站、可以恢复。规则见 attachmentQueueActions，

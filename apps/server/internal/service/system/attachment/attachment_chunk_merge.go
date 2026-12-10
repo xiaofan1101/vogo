@@ -295,10 +295,7 @@ func ensureChunkMergeQueue(ctx context.Context, row entity.SysAttachmentChunkUpl
 	}
 	queueId := snowflake.GenID()
 	err = WithAttachmentTenantTransaction(ctx, row.TenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-			Id: queueId, TenantId: row.TenantId, AttachmentId: row.AttachmentId, Driver: locator.Driver, Path: locator.Path,
-			Url: snapshot, Status: attachmentQueueStatusProvisioning,
-		}).Insert(); err != nil {
+		if err := insertProvisioningQueueRowTx(ctx, tx, row.TenantId, queueId, locator, snapshot); err != nil {
 			return err
 		}
 		result, err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).

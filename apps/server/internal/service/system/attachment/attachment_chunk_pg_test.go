@@ -74,13 +74,16 @@ func chunkTestTenant(t *testing.T) (string, int64) {
 			if err := dao.SysAttachmentChunkUpload.Ctx(ctx).TX(tx).Where(do.SysAttachmentChunkUpload{TenantId: tenantId, CreatedBy: userId}).Scan(&rows); err != nil && !pgmodel.IsNoRows(err) {
 				return err
 			}
-			uploads, attachmentIds := []int64{}, []int64{}
+			uploads, queueIds := []int64{}, []int64{}
 			for _, row := range rows {
-				uploads, attachmentIds = append(uploads, row.Id), append(attachmentIds, row.AttachmentId)
+				uploads = append(uploads, row.Id)
+				if row.QueueId != 0 {
+					queueIds = append(queueIds, row.QueueId)
+				}
 			}
-			if len(attachmentIds) > 0 {
-				// 合并失败时补偿记录指向从未登记的附件，按续传记录预先生成的附件编号删除。
-				if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantId}).WhereIn("attachment_id", attachmentIds).Delete(); err != nil {
+			if len(queueIds) > 0 {
+				// 合并的补偿记录不关联附件（附件登记前就写入），按续传记录上的补偿记录编号删除。
+				if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantId}).WhereIn("id", queueIds).Delete(); err != nil {
 					return err
 				}
 			}
@@ -371,10 +374,10 @@ func TestChunkMergeRetriesTransientFailuresAndDiscardsInfectedFilesPostgres(t *t
 	var queued int
 	if err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		queued, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, AttachmentId: row.AttachmentId}).Count()
+		queued, err = dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, Path: mustLocator(t, row).Path}).Count()
 		return err
-	}); err != nil || queued != 0 {
-		t.Fatalf("an infected local file must leave no compensation record, queued=%d err=%v", queued, err)
+	}); err != nil || row.QueueId != 0 || queued != 0 {
+		t.Fatalf("an infected local file must leave no compensation record, queue=%d queued=%d err=%v", row.QueueId, queued, err)
 	}
 }
 

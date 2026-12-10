@@ -2,6 +2,8 @@
 
 final result: passed
 
+2026-12-10 补记：下文的对照截图存放在临时目录，没有入库，现已不存在；源设计文件只在当时的本机目录，不在仓库里。
+
 实现入口：`apps/web-antd-vogo/src/views/monitor/overview/index.vue`。
 本地开发预览：`http://localhost:5666/admin/monitor/overview`。
 

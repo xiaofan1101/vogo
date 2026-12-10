@@ -14,13 +14,14 @@
 - [代理规则与工作流审查](2026-09-06-agent-rules-review.md)：规则入口、技能、Lefthook 和 CI 工作流的审查与验证
 - [项目当前契约清理](2026-09-09-current-contract-cleanup.md)：全仓只保留当前接口、数据和配置契约
 
-## 2026-08-30 至 09-10 功能验收
+## 2026-08-30 至 09-17 功能验收
 
 - [P0–P2 功能补齐验收记录](2026-08-30-p0-p2-acceptance.md)
 - [已删除数据验收记录](2026-09-06-deleted-data-acceptance.md)：含当天的页面布局调整
 - [业务列表筛选验证记录](2026-09-07-list-filter-validation.md)
 - [字段权限原型检查](2026-09-07-field-permission-prototype-acceptance.md) 和 [角色权限扩展原型检查](2026-09-07-role-permission-prototype-acceptance.md)：截图在 [screenshots/permission-prototype](screenshots/permission-prototype)
 - [角色权限正式应用验收](2026-09-08-role-permission-acceptance.md)：截图在 [screenshots/role-permission-acceptance](screenshots/role-permission-acceptance)
+- [字段权限业务资源导航验收](2026-09-08-field-resource-navigation-acceptance.md)：模块分组和资源名称统一，截图在同一目录
 - [登录后补充验收](2026-09-08-live-acceptance.md)：API 管理、通知中心、流程中心验收的汇总
 - [API 管理验收记录](2026-09-08-api-management-acceptance.md)
 - [通知中心验收记录](2026-09-08-notification-center-acceptance.md)
@@ -30,6 +31,7 @@
 - [会员登录验证记录](2026-09-09-member-login-validation.md)
 - [多身份源组织与员工归属验证记录](2026-09-09-directory-organizations-validation.md)
 - [部门人员与后台账号验证记录](2026-09-10-personnel-validation.md)
+- [监控大盘还原验收](2026-09-17-monitor-overview-acceptance.md)
 
 ## 2026-09-27 整体架构审查
 

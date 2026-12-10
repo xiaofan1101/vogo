@@ -71,7 +71,9 @@ describe('ant design form labels', () => {
     let items: HTMLElement[] = [];
     await vi.waitFor(
       () => {
-        items = [...container.querySelectorAll<HTMLElement>('[data-slot="form-item"]')];
+        items = [
+          ...container.querySelectorAll<HTMLElement>('[data-slot="form-item"]'),
+        ];
         expect(items).toHaveLength(4);
         expect(items.every((item) => item.querySelector('input'))).toBe(true);
       },
@@ -80,10 +82,14 @@ describe('ant design form labels', () => {
 
     const nativeFieldNames = ['keyword', 'status', 'period'];
     const nativeAssociations = items.slice(0, 3).map((item, index) => {
-      const label = item.querySelector<HTMLLabelElement>('label[data-slot="form-label"]');
+      const label = item.querySelector<HTMLLabelElement>(
+        'label[data-slot="form-label"]',
+      );
       const input = item.querySelector<HTMLInputElement>('input');
       const target = label?.htmlFor
-        ? [...container.querySelectorAll('[id]')].find((element) => element.id === label.htmlFor)
+        ? [...container.querySelectorAll('[id]')].find(
+            (element) => element.id === label.htmlFor,
+          )
         : undefined;
 
       return {
@@ -97,24 +103,35 @@ describe('ant design form labels', () => {
     expect(
       nativeAssociations.every(
         ({ htmlFor, inputId, targetTag, targetsActualInput }) =>
-          Boolean(htmlFor) && htmlFor === inputId && targetTag === 'INPUT' && targetsActualInput,
+          Boolean(htmlFor) &&
+          htmlFor === inputId &&
+          targetTag === 'INPUT' &&
+          targetsActualInput,
       ),
     ).toBe(true);
 
     const groupItem = items[3];
-    const groupName = groupItem?.querySelector<HTMLElement>('[data-slot="form-label"]');
-    const radioGroup = groupItem?.querySelector<HTMLElement>('[role="radiogroup"]');
+    const groupName = groupItem?.querySelector<HTMLElement>(
+      '[data-slot="form-label"]',
+    );
+    const radioGroup = groupItem?.querySelector<HTMLElement>(
+      '[role="radiogroup"]',
+    );
     expect(groupName?.tagName).toBe('DIV');
     expect(groupName?.id).toBe(`${radioGroup?.id}-label`);
     expect(groupName?.textContent?.trim()).toBe('Enabled state');
     expect(groupName?.hidden).toBe(false);
     expect(groupName?.getAttribute('for')).toBeNull();
-    expect(groupItem?.querySelector('label[data-slot="form-label"]')).toBeNull();
+    expect(
+      groupItem?.querySelector('label[data-slot="form-label"]'),
+    ).toBeNull();
     expect(radioGroup).not.toBeNull();
     expect(radioGroup?.getAttribute('aria-labelledby')).toBe(groupName?.id);
 
     const radios = [
-      ...(groupItem?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []),
+      ...(groupItem?.querySelectorAll<HTMLInputElement>(
+        'input[type="radio"]',
+      ) ?? []),
     ];
     expect(radios).toHaveLength(2);
     radios[1]?.click();
@@ -122,7 +139,9 @@ describe('ant design form labels', () => {
     const selectedBeforeLabelClick = radios.map((radio) => radio.checked);
     groupName?.click();
     await flushPromises();
-    expect(radios.map((radio) => radio.checked)).toEqual(selectedBeforeLabelClick);
+    expect(radios.map((radio) => radio.checked)).toEqual(
+      selectedBeforeLabelClick,
+    );
   });
 
   it('keeps explicit radio group names when no schema label is rendered', async () => {
@@ -161,19 +180,25 @@ describe('ant design form labels', () => {
 
     await vi.waitFor(
       () => {
-        expect(container.querySelectorAll('[role="radiogroup"]')).toHaveLength(2);
+        expect(container.querySelectorAll('[role="radiogroup"]')).toHaveLength(
+          2,
+        );
       },
       { timeout: 5000 },
     );
 
     const items = [...container.querySelectorAll('[data-slot="form-item"]')];
-    expect(items[0]?.querySelector('[data-slot="form-label"]')?.textContent?.trim()).toBe('*');
+    expect(
+      items[0]?.querySelector('[data-slot="form-label"]')?.textContent?.trim(),
+    ).toBe('*');
     expect(items[1]?.querySelector('[data-slot="form-label"]')).toBeNull();
     const groups = [...container.querySelectorAll('[role="radiogroup"]')];
     expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
       'Required choice',
       'Hidden label choice',
     ]);
-    expect(groups.map((group) => group.getAttribute('aria-labelledby'))).toEqual([null, null]);
+    expect(
+      groups.map((group) => group.getAttribute('aria-labelledby')),
+    ).toEqual([null, null]);
   });
 });

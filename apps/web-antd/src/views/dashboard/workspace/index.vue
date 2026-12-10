@@ -10,6 +10,7 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import {
+  AnalysisChartCard,
   WorkbenchHeader,
   WorkbenchProject,
   WorkbenchQuickNav,
@@ -19,6 +20,8 @@ import {
 import { preferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
 import { openWindow } from '@vben/utils';
+
+import AnalyticsVisitsSource from '../analytics/analytics-visits-source.vue';
 
 const userStore = useUserStore();
 
@@ -232,8 +235,12 @@ function navTo(nav: WorkbenchProjectItem | WorkbenchQuickNavItem) {
 
 <template>
   <div class="p-5">
-    <WorkbenchHeader :avatar="userStore.userInfo?.avatar || preferences.app.defaultAvatar">
-      <template #title> 早安, {{ userStore.userInfo?.realName }}, 开始您一天的工作吧！ </template>
+    <WorkbenchHeader
+      :avatar="userStore.userInfo?.avatar || preferences.app.defaultAvatar"
+    >
+      <template #title>
+        早安, {{ userStore.userInfo?.realName }}, 开始您一天的工作吧！
+      </template>
       <template #description> 今日晴，20℃ - 32℃！ </template>
     </WorkbenchHeader>
 
@@ -243,8 +250,16 @@ function navTo(nav: WorkbenchProjectItem | WorkbenchQuickNavItem) {
         <WorkbenchTrends :items="trendItems" class="mt-5" title="最新动态" />
       </div>
       <div class="w-full lg:w-2/5">
-        <WorkbenchQuickNav :items="quickNavItems" class="lg:mt-0" title="快捷导航" @click="navTo" />
+        <WorkbenchQuickNav
+          :items="quickNavItems"
+          class="lg:mt-0"
+          title="快捷导航"
+          @click="navTo"
+        />
         <WorkbenchTodo :items="todoItems" class="mt-5" title="待办事项" />
+        <AnalysisChartCard class="mt-5" title="访问来源">
+          <AnalyticsVisitsSource />
+        </AnalysisChartCard>
       </div>
     </div>
   </div>

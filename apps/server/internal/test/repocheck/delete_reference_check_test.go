@@ -94,9 +94,9 @@ var deleteReferenceCheckExemptions = map[string]deleteReferenceCheckExemption{
 			"（parent_execution_id）的执行记录不删，等子记录清理后再删",
 	},
 	"service/system/identity.deleteIdentitySourceTx": {
-		tables: []string{"admin_identity_sync_run", "admin_identity_mapping"},
-		reason: "删除没用过的身份源时一并删除：同步记录的明细先删；同步或绑定过数据（含目录授权）的身份源不让删（identitySourceSyncedData），" +
-			"角色映射没有被引用。身份源本身照常检查",
+		tables: []string{"admin_identity_mapping"},
+		reason: "删除没用过的身份源时一并删除角色映射：同步或绑定过数据（含目录授权）、有同步记录的身份源不让删（identitySourceSyncedData、" +
+			"identity.source_has_sync_records），角色映射没有被引用。身份源本身照常检查",
 	},
 	"service/system/identity.sIdentitySource.Save": {
 		tables: []string{"admin_identity_mapping"},
@@ -113,7 +113,6 @@ var tenantResourcesWithoutModuleDelete = map[string]string{
 	"agent_configuration": "从属于运行环境（deletedOwnedRelations）：只随运行环境一起删除、一起恢复（relations.SoftDeletePermissionRelationsTx），" +
 		"删除运行环境前的引用检查会查引用这些配置的数据",
 	"agent_enrollment_ticket": "接入票据不删除：过期、用过或撤销后按状态保留为历史",
-	"monitor_alert_incident":  "告警事件只会被确认、解决，不删除",
 }
 
 type deleteReferenceSite struct {

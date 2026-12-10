@@ -90,6 +90,19 @@ func retention(key, value string) Definition {
 	return Definition{Key: key, Group: "audit", Kind: KindNumber, Default: value, Min: 1, Max: maxRetentionDays, Inherit: true, TenantLimit: LimitAtMostPlatform}
 }
 
+// RetentionDays 返回清理时实际用的保留天数：没设置（不大于 0）时用 fallbackDays，低于配置下限时按下限算。存着的值不一定
+// 经过设置页校验（例如从备份恢复回来的旧配置），不能让它把还在保留期内的日志删掉。
+func RetentionDays(key string, stored, fallbackDays int) int {
+	days := stored
+	if days <= 0 {
+		days = fallbackDays
+	}
+	if def, ok := DefinitionFor(key); ok && int64(days) < def.Min {
+		days = int(def.Min)
+	}
+	return days
+}
+
 // logRetention 是日志（consts.LogTables）的保留天数配置：默认值也是下限。日志谁都删不掉，只由系统清理超过保留天数的部分；
 // 保留天数可以调长，不能调短到默认值以下，否则调成 1 天就等于删掉了一天以前的日志。
 func logRetention(key string, days int) Definition {
@@ -208,7 +221,7 @@ var definitions = []Definition{
 	{Key: FlowMaxActiveKey, Group: FlowGroup, Kind: KindNumber, Default: "50", Min: 1, Max: 500},
 	{Key: FlowDefaultDueHoursKey, Group: FlowGroup, Kind: KindNumber, Default: "24", Min: 1, Max: 8760},
 	{Key: FlowReminderMinutesKey, Group: FlowGroup, Kind: KindNumber, Default: "240", Min: 5, Max: 10080},
-	{Key: FlowHistoryDaysKey, Group: FlowGroup, Kind: KindNumber, Default: "180", Min: 30, Max: 3650},
+	{Key: FlowHistoryDaysKey, Group: FlowGroup, Kind: KindNumber, Default: "180", Min: 180, Max: 3650},
 	{Key: FlowTimeoutEnabledKey, Group: FlowGroup, Kind: KindBool, Default: "true"},
 	{Key: MemberDeletedRetentionYearsKey, Group: "member", Kind: KindNumber, Default: "10", Min: 1, Max: 30, Platform: true},
 
@@ -240,11 +253,11 @@ var definitions = []Definition{
 	logRetention("audit.cronLog.retentionDays", 180),
 	logRetention("audit.memberLoginLog.retentionDays", 180),
 	logRetention("audit.smsSendLog.retentionDays", 180),
-	retention("audit.queue.retentionDays", "30"),
+	logRetention("audit.queue.retentionDays", 30),
 	retention("audit.configInstance.retentionDays", "7"),
 	logRetention(JobLogRetentionDaysKey, 30),
-	retention(JobExecutionRetentionDaysKey, "90"),
-	retention(JobAlertRetentionDaysKey, "90"),
+	logRetention(JobExecutionRetentionDaysKey, 90),
+	logRetention(JobAlertRetentionDaysKey, 90),
 }
 
 var definitionByKey = func() map[string]Definition {

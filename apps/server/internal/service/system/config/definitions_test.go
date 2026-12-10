@@ -147,7 +147,13 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"audit.smsSendLog.retentionDays", "180", true},
 		{"audit.jobLog.retentionDays", "29", false},
 		{"audit.jobLog.retentionDays", "30", true},
-		{"audit.jobExecution.retentionDays", "1", true},
+		{"audit.jobExecution.retentionDays", "89", false},
+		{"audit.jobExecution.retentionDays", "90", true},
+		{"audit.jobAlert.retentionDays", "89", false},
+		{"audit.queue.retentionDays", "29", false},
+		{"audit.queue.retentionDays", "30", true},
+		{FlowHistoryDaysKey, "179", false},
+		{FlowHistoryDaysKey, "180", true},
 		{"brand.logo", "https://cdn.example.com/logo.png", true},
 		{LockScreenBackgroundModeKey, "gallery", true},
 		{LockScreenBackgroundModeKey, "video", false},
@@ -256,6 +262,27 @@ func TestHomePathMustBeASameSitePath(t *testing.T) {
 	for _, value := range []string{"/analytics", "/system/user", "/dashboard?tab=1"} {
 		if err := checkHomePath(value); err != nil {
 			t.Errorf("home path %q must be accepted: %v", value, err)
+		}
+	}
+}
+
+// 定时清理不信任存着的保留天数：低于配置下限的值（例如从备份恢复回来的旧配置）按下限算，日志不会因此提前被删。
+func TestRetentionDaysNeverGoBelowTheConfiguredMinimum(t *testing.T) {
+	for _, tc := range []struct {
+		key          string
+		stored, want int
+	}{
+		{"audit.operLog.retentionDays", 1, 180},
+		{"audit.loginLog.retentionDays", 30, 180},
+		{"audit.memberLoginLog.retentionDays", 0, 180},
+		{"audit.operLog.retentionDays", 400, 400},
+		{"audit.cronLog.retentionDays", 1, 180},
+		{"audit.smsSendLog.retentionDays", 1, 180},
+		{"audit.queue.retentionDays", 1, 30},
+		{"audit.telemetry.unknownKey", 1, 1},
+	} {
+		if got := RetentionDays(tc.key, tc.stored, 180); got != tc.want {
+			t.Errorf("RetentionDays(%s, %d) = %d, want %d", tc.key, tc.stored, got, tc.want)
 		}
 	}
 }

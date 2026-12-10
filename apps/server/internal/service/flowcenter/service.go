@@ -441,8 +441,9 @@ func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
 		MaxActive:       number(systemconfig.FlowMaxActiveKey),
 		DefaultDueHours: number(systemconfig.FlowDefaultDueHoursKey),
 		ReminderMinutes: number(systemconfig.FlowReminderMinutesKey),
-		HistoryDays:     number(systemconfig.FlowHistoryDaysKey),
-		TimeoutEnabled:  flag(systemconfig.FlowTimeoutEnabledKey),
+		// 流程事件按日志对待：存着的保留天数低于下限时按下限算，见 systemconfig.RetentionDays。
+		HistoryDays:    systemconfig.RetentionDays(systemconfig.FlowHistoryDaysKey, number(systemconfig.FlowHistoryDaysKey), 180),
+		TimeoutEnabled: flag(systemconfig.FlowTimeoutEnabledKey),
 	}, nil
 }
 

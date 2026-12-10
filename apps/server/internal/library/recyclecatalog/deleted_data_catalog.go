@@ -119,7 +119,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	"monitor:alert-rule": {Table: "monitor_alert_rule", Fields: []string{"name", "metric"}, Query: dao.MonitorAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.MonitorAlertRule{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: 2, CurrentHits: 0}
 	}},
-	"monitor:alert-incident": {seedCode: "monitor:alert:list", Table: "monitor_alert_incident", Fields: []string{"metric", "summary"}, TextParams: map[string]string{"summary": "text_params"}, Query: dao.MonitorAlertIncident.Ctx, NoAudit: true, AllScope: true, RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any { return do.MonitorAlertIncident{} }},
 	"dev:gen": {Platform: true, Table: "gen_codes", Fields: []string{"table_name", "module_name"}, Query: dao.GenCodes.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.GenCodes{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
@@ -167,18 +166,6 @@ var DeletedDataResources = map[string]DeletedDataResource{
 	}},
 	"job-center:alert": {Table: "job_alert_rule", Fields: []string{"name", "channel"}, Query: dao.JobAlertRule.Ctx, ClearAudit: func(ctx context.Context) any {
 		return do.JobAlertRule{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL"), Status: "disabled"}
-	}},
-	"job-center:execution": {Table: "job_execution", Fields: []string{"job_code", "job_name"}, Query: dao.JobExecution.Ctx, RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.JobExecution{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
-	"job-center:shard": {Table: "job_execution_shard", Fields: []string{"status"}, Query: dao.JobExecutionShard.Ctx, seedCode: "job-center:execution:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.JobExecutionShard{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
-	"job-center:attempt": {Table: "job_execution_attempt", Fields: []string{"status"}, Query: dao.JobExecutionAttempt.Ctx, seedCode: "job-center:execution:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.JobExecutionAttempt{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
-	}},
-	"job-center:alert-event": {Table: "job_alert_event", Fields: []string{"event_type", "channel", "status"}, Query: dao.JobAlertEvent.Ctx, seedCode: "job-center:alert:list", RestoreReason: "history", PurgeReason: "history", ClearAudit: func(ctx context.Context) any {
-		return do.JobAlertEvent{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}
 	}},
 	"system:attachment": {Table: "sys_attachment", Fields: []string{"name", "ext", "driver"}, Query: dao.SysAttachment.Ctx, MutationFields: []string{"path", "url", "size"}, ClearAudit: func(ctx context.Context) any {
 		return do.SysAttachment{UpdatedBy: bizctx.UserID(ctx), DeletedBy: gdb.Raw("NULL")}

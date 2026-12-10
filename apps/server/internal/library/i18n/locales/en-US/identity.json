@@ -151,6 +151,7 @@
   "identity.token_auth_method_too_long": "The client authentication method cannot exceed 32 characters.",
   "identity.token_url_too_long": "The token URL cannot exceed 2048 characters.",
   "identity.used_source_cannot_delete": "This identity source has synced or bound accounts or departments, so it cannot be deleted. Keep it disabled.",
+  "identity.source_has_sync_records": "This identity source still has sync records, so it cannot be deleted. Keep it disabled; it can be deleted after the sync records pass their 30-day retention and are cleaned up.",
   "identity.user_base_too_long": "The user search base cannot exceed 1024 characters.",
   "identity.user_filter_too_long": "The sign-in filter cannot exceed 2048 characters.",
   "identity.user_info_url_too_long": "The user info URL cannot exceed 2048 characters.",

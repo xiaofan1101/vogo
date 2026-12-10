@@ -170,19 +170,6 @@ func cleanExpiredLogs(ctx context.Context) error {
 }
 
 func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallbackDays int) time.Time {
-	days := retentionDays(key, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, fallbackDays), fallbackDays)
+	days := systemconfig.RetentionDays(key, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, fallbackDays), fallbackDays)
 	return time.Now().AddDate(0, 0, -days)
-}
-
-// retentionDays 返回清理时实际用的保留天数：没设置时用 fallbackDays，低于配置下限时按下限算。存着的值不一定经过设置页校验
-// （例如从备份恢复回来的旧配置），不能让它把还在保留期内的日志删掉。
-func retentionDays(key string, stored, fallbackDays int) int {
-	days := stored
-	if days <= 0 {
-		days = fallbackDays
-	}
-	if def, ok := systemconfig.DefinitionFor(key); ok && int64(days) < def.Min {
-		days = int(def.Min)
-	}
-	return days
 }

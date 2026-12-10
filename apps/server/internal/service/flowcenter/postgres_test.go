@@ -238,7 +238,7 @@ func TestFlowPermissionRevocationMissingAssigneeAndLimitsPostgres(t *testing.T) 
 		}
 		// 流程运行参数在系统配置「流程中心」分组里按租户设置，流程引擎在流程事务里读取。
 		if e = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: map[string]string{
-			systemconfig.FlowMaxActiveKey: "1", systemconfig.FlowDefaultDueHoursKey: "1", systemconfig.FlowReminderMinutesKey: "5", systemconfig.FlowHistoryDaysKey: "30",
+			systemconfig.FlowMaxActiveKey: "1", systemconfig.FlowDefaultDueHoursKey: "1", systemconfig.FlowReminderMinutesKey: "5", systemconfig.FlowHistoryDaysKey: "180",
 		}}); e != nil {
 			return e
 		}

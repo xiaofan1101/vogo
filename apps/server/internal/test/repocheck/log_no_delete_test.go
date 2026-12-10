@@ -16,10 +16,14 @@ import (
 // 日志谁都删不掉：没有删除、清空日志的接口，回收站里也没有日志。接口清单取自 Server 实际注册的路由
 // （router/admin-openapi.json，由 TestGeneratedFilesAreCurrent 保证是最新的）。
 
-// logRoutePrefixes 是各类日志的接口前缀：操作日志、后台和会员登录日志、系统任务日志、短信发送日志、任务中心执行日志。
+// logRoutePrefixes 是各类日志的接口前缀：操作日志、后台和会员登录日志、系统任务日志、短信发送日志，以及按日志对待的记录和流水
+// （任务执行记录和日志、任务告警事件、通知投递记录、配置变更记录、身份源同步记录、监控告警事件、积分和资金流水、签到记录）。
 var logRoutePrefixes = []string{
 	"/api/v1/admin/oper-log/", "/api/v1/admin/login-log/", "/api/v1/admin/member/login-log/",
-	"/api/v1/admin/cron/log/", "/api/v1/admin/sms/log/", "/api/v1/admin/job-center/executions/logs",
+	"/api/v1/admin/cron/log/", "/api/v1/admin/sms/log/", "/api/v1/admin/job-center/executions",
+	"/api/v1/admin/job-center/alert-events", "/api/v1/admin/notification-center/deliveries", "/api/v1/admin/config/changes",
+	"/api/v1/admin/identity-source/runs", "/api/v1/admin/monitor/alert-incidents/", "/api/v1/admin/member/points-log/",
+	"/api/v1/admin/member/balance-log/", "/api/v1/admin/member/checkin/",
 }
 
 // readOnlyLogRoutePrefixes 是只能查看的日志：操作日志和登录日志除了查看没有别的操作。系统任务日志可以重试、确认结果，
@@ -55,9 +59,15 @@ func TestLogsHaveNoDeleteRoutes(t *testing.T) {
 	}
 }
 
-// 回收站能永久删除记录，日志不能进回收站；consts.LogTables 要列全六类日志。
+// 回收站能永久删除记录，日志不能进回收站；consts.LogTables 要列全各类日志和按日志对待的记录、流水。
 func TestLogTablesAreNotInTheRecycleBin(t *testing.T) {
-	for _, table := range []string{"sys_log", "sys_login_log", "tenant_member_login_log", "sys_cron_log", "sms_send_log", "job_log_chunk"} {
+	for _, table := range []string{
+		"sys_log", "sys_login_log", "tenant_member_login_log", "sys_cron_log", "sms_send_log", "job_log_chunk",
+		"job_execution", "job_execution_shard", "job_execution_attempt", "job_alert_event", "monitor_alert_delivery",
+		"notification_delivery", "flow_event", "sys_config_change", "tenant_member_identity_event", "admin_identity_sync_run",
+		"admin_identity_sync_item", "monitor_alert_incident", "tenant_member_points_log", "tenant_member_balance_log",
+		"tenant_member_checkin",
+	} {
 		if !slices.Contains(consts.LogTables, table) {
 			t.Errorf("consts.LogTables must list %s", table)
 		}

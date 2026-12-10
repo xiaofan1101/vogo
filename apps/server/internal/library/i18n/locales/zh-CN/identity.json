@@ -151,6 +151,7 @@
   "identity.token_auth_method_too_long": "客户端认证方式不能超过32个字符",
   "identity.token_url_too_long": "令牌地址不能超过2048个字符",
   "identity.used_source_cannot_delete": "身份源已同步或绑定过账号、部门，不能删除，请保持停用",
+  "identity.source_has_sync_records": "身份源还有同步记录，不能删除，请保持停用；同步记录过了保留期（30 天）被清理后才能删除",
   "identity.user_base_too_long": "用户查询范围不能超过1024个字符",
   "identity.user_filter_too_long": "登录过滤器不能超过2048个字符",
   "identity.user_info_url_too_long": "用户信息地址不能超过2048个字符",

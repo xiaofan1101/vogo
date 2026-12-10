@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/model"
 	systemconfig "vogo/internal/service/system/config"
@@ -14,7 +15,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 任务中心的保留天数来自系统参数：租户可以设置得比平台更短（执行日志除外，它的下限就是默认值），没设置的项继承平台。
+// 任务中心的保留天数来自系统参数：平台调长后，租户可以在下限（默认值）和平台值之间设置，没设置的项继承平台。
 func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	t.Cleanup(func() {
@@ -22,8 +23,19 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 			t.Errorf("cleanup tenant config: %v", err)
 		}
 	})
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Values: map[string]string{
+		systemconfig.JobExecutionRetentionDaysKey: "200", systemconfig.JobAlertRetentionDaysKey: "150",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := systemconfig.Config().SaveSettings(platformCtx, model.ConfigSaveInput{Reset: []string{systemconfig.JobExecutionRetentionDaysKey, systemconfig.JobAlertRetentionDaysKey}}); err != nil {
+			t.Errorf("reset platform job retention: %v", err)
+		}
+	})
 	tenantCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: tenantID, UserID: snowflake.GenID()})
-	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.JobExecutionRetentionDaysKey: "7"}}); err != nil {
+	if err := systemconfig.Config().SaveSettings(tenantCtx, model.ConfigSaveInput{Values: map[string]string{systemconfig.JobExecutionRetentionDaysKey: "120"}}); err != nil {
 		t.Fatal(err)
 	}
 	var got jobRetention
@@ -35,7 +47,7 @@ func TestJobRetentionFollowsSystemConfigPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (jobRetention{LogDays: 30, ExecutionDays: 7, AlertDays: 90}) {
-		t.Fatalf("job retention = %+v, want the tenant execution retention and the platform defaults", got)
+	if got != (jobRetention{LogDays: 30, ExecutionDays: 120, AlertDays: 150}) {
+		t.Fatalf("job retention = %+v, want the tenant execution retention and the platform values", got)
 	}
 }

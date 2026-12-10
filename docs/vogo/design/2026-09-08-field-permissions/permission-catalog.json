@@ -1153,60 +1153,6 @@
           "name": "重试执行",
           "read": false,
           "sensitive": false
-        },
-        {
-          "code": "job-center:attempt:deleted:list",
-          "name": "查询已删除执行尝试",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "job-center:attempt:deleted:restore",
-          "name": "恢复执行尝试",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:attempt:deleted:purge",
-          "name": "永久删除执行尝试",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:execution:deleted:list",
-          "name": "查询已删除执行历史",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "job-center:execution:deleted:restore",
-          "name": "恢复执行历史",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:execution:deleted:purge",
-          "name": "永久删除执行历史",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:shard:deleted:list",
-          "name": "查询已删除执行分片",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "job-center:shard:deleted:restore",
-          "name": "恢复执行分片",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:shard:deleted:purge",
-          "name": "永久删除执行分片",
-          "read": false,
-          "sensitive": true
         }
       ],
       "platformOnly": false
@@ -1244,24 +1190,6 @@
         {
           "code": "job-center:alert:deleted:purge",
           "name": "永久删除告警规则",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:alert-event:deleted:list",
-          "name": "查询已删除告警投递历史",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "job-center:alert-event:deleted:restore",
-          "name": "恢复告警投递历史",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "job-center:alert-event:deleted:purge",
-          "name": "永久删除告警投递历史",
           "read": false,
           "sensitive": true
         }
@@ -1732,24 +1660,6 @@
           "name": "静默系统告警",
           "read": false,
           "sensitive": false
-        },
-        {
-          "code": "monitor:alert-incident:deleted:list",
-          "name": "查询已删除监控告警事件",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "monitor:alert-incident:deleted:restore",
-          "name": "恢复监控告警事件",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "monitor:alert-incident:deleted:purge",
-          "name": "永久删除监控告警事件",
-          "read": false,
-          "sensitive": true
         }
       ],
       "platformOnly": false

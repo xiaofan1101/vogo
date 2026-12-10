@@ -22,8 +22,9 @@ var identitySourceSyncedData = []struct{ table, column string }{
 	{"admin_dept", "identity_source_id"},
 }
 
-// Delete 删除停用且从未同步或绑定过数据的身份源，连同其角色映射、同步预览记录和登录票据。
-// 已同步过账号或部门的身份源只能停用，避免目录账号和来源部门失去归属。
+// Delete 删除停用且从未同步或绑定过数据、也没有同步记录的身份源，连同其角色映射和登录票据。
+// 已同步过账号或部门的身份源只能停用，避免目录账号和来源部门失去归属；同步记录按日志对待，谁都删不掉，
+// 有同步记录的身份源要等同步记录过了保留期（30 天）被清理后才能删除。
 func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
 	if err := identityPermission(ctx, "manage"); err != nil {
 		return err
@@ -47,23 +48,18 @@ func (s *sIdentitySource) Delete(ctx context.Context, id int64) error {
 				return inputerror.Invalid("identity.used_source_cannot_delete")
 			}
 		}
+		runs, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: id}).Count()
+		if err != nil {
+			return err
+		}
+		if runs > 0 {
+			return inputerror.Invalid("identity.source_has_sync_records")
+		}
 		return deleteIdentitySourceTx(ctx, tx, tenant, id)
 	})
 }
 
 func deleteIdentitySourceTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
-	runIds, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: id}).Fields("id").Array()
-	if err != nil {
-		return err
-	}
-	if len(runIds) > 0 {
-		if _, err := dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncItem{TenantId: tenant}).WhereIn("run_id", runIds).Delete(); err != nil {
-			return err
-		}
-	}
-	if _, err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, SourceId: id}).Delete(); err != nil {
-		return err
-	}
 	if _, err := dao.AdminIdentityMapping.Ctx(ctx).TX(tx).Where(do.AdminIdentityMapping{TenantId: tenant, SourceId: id}).Delete(); err != nil {
 		return err
 	}
@@ -74,6 +70,6 @@ func deleteIdentitySourceTx(ctx context.Context, tx gdb.TX, tenant string, id in
 	if err := relations.ValidateDeletedDataReferences(ctx, tx, "admin_identity_source", id, false); err != nil {
 		return err
 	}
-	_, err = dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id}).Delete()
+	_, err := dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: id}).Delete()
 	return err
 }

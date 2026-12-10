@@ -922,24 +922,15 @@ func CleanupOperationsRetentionCron(ctx context.Context) error {
 	}
 	for _, scope := range scopes {
 		if err := tenancy.Service().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			days := func(key string, fallback int) int {
+				return systemconfig.RetentionDays(key, systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, key, fallback), fallback)
+			}
 			var (
-				telemetryRetentionDays = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "monitor.telemetryRetentionDays", 30)
-				queueRetentionDays     = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.queue.retentionDays", 30)
-				instanceRetentionDays  = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.configInstance.retentionDays", 7)
-				cronLogRetentionDays   = systemconfig.Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.cronLog.retentionDays", 180)
+				telemetryRetentionDays = days("monitor.telemetryRetentionDays", 30)
+				queueRetentionDays     = days("audit.queue.retentionDays", 30)
+				instanceRetentionDays  = days("audit.configInstance.retentionDays", 7)
+				cronLogRetentionDays   = days("audit.cronLog.retentionDays", 180)
 			)
-			if telemetryRetentionDays < 1 {
-				telemetryRetentionDays = 30
-			}
-			if queueRetentionDays < 1 {
-				queueRetentionDays = 30
-			}
-			if instanceRetentionDays < 1 {
-				instanceRetentionDays = 7
-			}
-			if cronLogRetentionDays < 1 {
-				cronLogRetentionDays = 180
-			}
 			now := time.Now()
 			telemetryCutoff := now.Add(-time.Duration(telemetryRetentionDays) * 24 * time.Hour)
 			queueCutoff := now.Add(-time.Duration(queueRetentionDays) * 24 * time.Hour)

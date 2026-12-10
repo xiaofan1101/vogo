@@ -30,18 +30,8 @@ func deletedDataIDs(ctx context.Context, resource string) (map[string]bool, erro
 	return ids, nil
 }
 
-// insertDeletedExecutionTx 写入一条已删除的历史执行，快照部门为 deptID。
-func insertDeletedExecutionTx(ctx context.Context, tx gdb.TX, jobID, environmentID, deptID int64) (int64, error) {
-	id := snowflake.GenID()
-	_, err := tx.ExecContext(ctx, `INSERT INTO job_execution
-		(id,tenant_id,job_id,runtime_environment_id,job_code,job_name,trigger_type,trigger_key,status,definition_snapshot,deleted_at)
-		VALUES($1,'default',$2,$3,'r9b-deleted','r9b-deleted','manual',$4,'failed',jsonb_build_object('deptId',$5::text),NOW())`,
-		id, jobID, environmentID, fmt.Sprintf("r9b-deleted:%d", id), fmt.Sprint(deptID))
-	return id, err
-}
-
 // 修复前回收站另写了一套任务范围：部门范围是 dept_id = 0 OR dept_id IN(...)，受限用户能列出、恢复、彻底删除
-// 全部数据范围管理员建的未归属部门任务，未归属部门的历史执行也可见。
+// 全部数据范围管理员建的未归属部门任务。
 func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		own, other, err := insertDeptsTx(ctx, tx, f.Actor)
@@ -66,17 +56,8 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 		if err = JobCenter().JobDelete(ctx, []int64{jobs["unassigned"], jobs["foreign"], jobs["owned"], jobs["ownedPurge"]}); err != nil {
 			return err
 		}
-		unassignedExecution, err := insertDeletedExecutionTx(ctx, tx, jobs["unassigned"], environment, 0)
-		if err != nil {
-			return err
-		}
-		ownExecution, err := insertDeletedExecutionTx(ctx, tx, jobs["owned"], environment, own)
-		if err != nil {
-			return err
-		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeDept, []string{
 			"job-center:job:deleted:list", "job-center:job:deleted:restore", "job-center:job:deleted:purge",
-			"job-center:execution:deleted:list",
 		}); err != nil {
 			return err
 		}
@@ -90,13 +71,6 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 		}
 		if !visible[fmt.Sprint(jobs["owned"])] {
 			return errors.New("deleted job list must still include the user's own department job")
-		}
-		executions, err := deletedDataIDs(ctx, "job-center:execution")
-		if err != nil {
-			return err
-		}
-		if executions[fmt.Sprint(unassignedExecution)] || !executions[fmt.Sprint(ownExecution)] {
-			return fmt.Errorf("deleted execution list must follow the snapshot department scope: %v", executions)
 		}
 		for _, name := range []string{"unassigned", "foreign"} {
 			input := &model.DeletedDataMutationInput{Resource: "job-center:job", Ids: []int64{jobs[name]}}

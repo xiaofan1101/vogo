@@ -619,7 +619,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		return err
 	}
 	dropAttachmentChunkUploadRestore(snapshot.TenantTables)
-	dropLogRestore(snapshot.TenantTables)
+	dropLogRestore(snapshot.TenantTables, sourceTenantId == targetTenantId)
 	publicTables := snapshot.PublicTables
 	tenantTables := snapshot.TenantTables
 	if sourceTenantId != targetTenantId {
@@ -692,6 +692,13 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		if err := tenancy.SetTenantScopeTx(ctx, tx, targetTenantId); err != nil {
 			return err
 		}
+		wallets := ""
+		if sameTenant {
+			var err error
+			if wallets, err = captureMemberWalletsTx(ctx, tx, targetTenantId); err != nil {
+				return err
+			}
+		}
 		for _, table := range tenancy.TenantScopedTableNames() {
 			rawRows, ok := tenantTables[table]
 			if !ok {
@@ -716,6 +723,11 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 				INSERT INTO %s
 				SELECT * FROM jsonb_populate_recordset(NULL::%s, $1::jsonb)
 			`, qualified, qualified), string(rawRows)); err != nil {
+				return err
+			}
+		}
+		if sameTenant {
+			if err := restoreMemberWalletsTx(ctx, tx, targetTenantId, wallets); err != nil {
 				return err
 			}
 		}

@@ -12,25 +12,38 @@
 
 ## 日志谁都删不掉
 
-只要是日志，就没有删除功能，任何账号（含平台超级管理员）都删不掉。日志共六类，表名列在 `consts.LogTables`：操作日志（`sys_log`）、后台登录日志（`sys_login_log`）、会员登录日志（`tenant_member_login_log`）、系统任务日志（`sys_cron_log`）、短信发送日志（`sms_send_log`）、任务中心执行日志（`job_log_chunk`）。
+只要是日志，就没有删除功能，任何账号（含平台超级管理员）都删不掉。按功能判断，不看名字：凡是记下「已经发生的事」、只往里追加、事后拿来追查的数据都按日志对待。表名列在 `consts.LogTables`：
 
-- **没有删除接口**：没有删除、清空、清理日志的接口和权限码。操作日志和登录日志只有查看；系统任务日志还能重试、确认结果，但不能删。`repocheck` 的 `TestLogsHaveNoDeleteRoutes` 按实际注册的路由检查。
-- **不进回收站**：回收站能永久删除记录，日志不登记为回收站资源，`TestLogTablesAreNotInTheRecycleBin` 检查。
-- **保留期清理**：日志只由系统清理超过保留天数的部分。保留天数的默认值也是下限，可以调长不能调短，否则把保留天数改成 1 天就等于删掉了一天以前的日志：
+| 类别 | 表 |
+| --- | --- |
+| 日志 | 操作日志 `sys_log`、后台登录日志 `sys_login_log`、会员登录日志 `tenant_member_login_log`、系统任务日志 `sys_cron_log`、短信发送日志 `sms_send_log`、任务中心执行日志 `job_log_chunk` |
+| 按日志对待的记录 | 任务执行记录 `job_execution` 及分片 `job_execution_shard`、尝试 `job_execution_attempt`，任务告警事件 `job_alert_event`，监控告警投递 `monitor_alert_delivery`，通知投递 `notification_delivery`，流程事件 `flow_event`，配置变更记录 `sys_config_change`，会员身份事件 `tenant_member_identity_event`，身份源同步记录 `admin_identity_sync_run` 及明细 `admin_identity_sync_item`，监控告警事件 `monitor_alert_incident` |
+| 流水（`consts.LedgerTables`） | 积分流水 `tenant_member_points_log`、资金流水 `tenant_member_balance_log`、签到记录 `tenant_member_checkin` |
 
-  | 日志             | 保留天数配置                         | 默认值和下限 |
-  | ---------------- | ------------------------------------ | ------------ |
-  | 操作日志         | `audit.operLog.retentionDays`        | 180          |
-  | 后台登录日志     | `audit.loginLog.retentionDays`       | 180          |
-  | 会员登录日志     | `audit.memberLoginLog.retentionDays` | 180          |
-  | 系统任务日志     | `audit.cronLog.retentionDays`        | 180          |
-  | 短信发送日志     | `audit.smsSendLog.retentionDays`     | 180          |
-  | 任务中心执行日志 | `audit.jobLog.retentionDays`         | 30           |
+监控采样和请求统计、Agent 诊断采样、配置实例心跳、配置发布记录（配置的各个版本）、流程实例和流程任务（审批单据本身）、导出任务、附件删除队列不算日志。
 
-  清理时存着的值低于下限（例如从备份恢复回来的旧配置）也按下限算。任务中心清理执行记录会连同它的日志一起删，所以执行记录的保留天数（`audit.jobExecution.retentionDays`）短于执行日志时，按执行日志的保留天数清理执行记录。
+- **没有删除接口**：没有删除、清空、清理这些数据的接口和权限码。操作日志和登录日志只有查看；系统任务日志可以重试、确认结果，执行记录、告警事件、通知投递可以取消、重试，监控告警事件可以确认、解决，但都不能删。`repocheck` 的 `TestLogsHaveNoDeleteRoutes` 按实际注册的路由检查。
+- **不进回收站**：回收站能永久删除记录，这些数据都不登记为回收站资源，`TestLogTablesAreNotInTheRecycleBin` 检查。
+- **不随父记录删除**：删除任务、告警规则时执行记录和告警事件照样保留；有同步记录的身份源不能删除，只能停用，同步记录过了保留期被清理后才能删。
+- **保留期清理**：只由系统清理超过保留天数的部分。保留天数的默认值也是下限，可以调长不能调短，否则把保留天数改成 1 天就等于删掉了一天以前的数据：
 
-- **备份恢复**：恢复不改动这六张表。同租户恢复保留租户现有的日志，备份里的日志不再写一遍；恢复成新租户时不带过去。备份文件里照样有这些日志。
-- **租户清除**：租户删除后到期清除数据时，日志随租户的全部数据一起从库里删除；清除前必须先有成功的归档备份，归档里含这些日志，备份没有删除接口。
+  | 数据                               | 保留天数配置                         | 默认值和下限 |
+  | ---------------------------------- | ------------------------------------ | ------------ |
+  | 操作日志                           | `audit.operLog.retentionDays`        | 180          |
+  | 后台登录日志                       | `audit.loginLog.retentionDays`       | 180          |
+  | 会员登录日志                       | `audit.memberLoginLog.retentionDays` | 180          |
+  | 系统任务日志                       | `audit.cronLog.retentionDays`        | 180          |
+  | 短信发送日志                       | `audit.smsSendLog.retentionDays`     | 180          |
+  | 任务中心执行日志                   | `audit.jobLog.retentionDays`         | 30           |
+  | 任务执行记录（连同分片、尝试）     | `audit.jobExecution.retentionDays`   | 90           |
+  | 任务告警事件                       | `audit.jobAlert.retentionDays`       | 90           |
+  | 监控告警投递（和附件删除队列共用） | `audit.queue.retentionDays`          | 30           |
+  | 流程实例连同流程事件               | `flow.historyDays`                   | 180          |
+
+  通知投递固定保留 90 天，身份源同步记录固定保留 30 天；配置变更记录、会员身份事件、监控告警事件和三类流水不清理。清理时存着的值低于下限（例如从备份恢复回来的旧配置）也按下限算（`systemconfig.RetentionDays`）。清理执行记录会连同它的日志一起删，执行记录的保留天数短于执行日志时，按执行日志的保留天数清理执行记录。
+
+- **备份恢复**：恢复不改动这些表。同租户恢复保留租户现有的数据，备份里的不再写一遍；会员的积分和余额也保持恢复前的值，和流水对得上。恢复成新租户时日志和记录不带过去，流水随会员一起复制，新租户会员的积分、余额和流水对得上。备份文件里照样有这些数据。
+- **租户清除**：租户删除后到期清除数据时，这些数据随租户的全部数据一起从库里删除；清除前必须先有成功的归档备份，归档里含这些数据，备份没有删除接口。
 
 直接连数据库删除不在应用的控制范围内。
 

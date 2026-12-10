@@ -56,22 +56,3 @@ func TestCronHandlerPanicBecomesRedactableError(t *testing.T) {
 		t.Fatalf("panic secret exposed: %s", diagnostic)
 	}
 }
-
-// 定时清理不信任存着的保留天数：低于配置下限的值（例如从备份恢复回来的旧配置）按下限算，日志不会因此提前被删。
-func TestRetentionDaysNeverGoBelowTheConfiguredMinimum(t *testing.T) {
-	for _, tc := range []struct {
-		key          string
-		stored, want int
-	}{
-		{"audit.operLog.retentionDays", 1, 180},
-		{"audit.loginLog.retentionDays", 30, 180},
-		{"audit.memberLoginLog.retentionDays", 0, 180},
-		{"audit.operLog.retentionDays", 400, 400},
-		{"audit.cronLog.retentionDays", 1, 180},
-		{"audit.smsSendLog.retentionDays", 1, 180},
-	} {
-		if got := retentionDays(tc.key, tc.stored, 180); got != tc.want {
-			t.Errorf("retentionDays(%s, %d) = %d, want %d", tc.key, tc.stored, got, tc.want)
-		}
-	}
-}

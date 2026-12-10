@@ -16,8 +16,7 @@ import (
 
 func init() {
 	for _, table := range []string{
-		"job_definition", "job_dependency", "job_alert_rule", "job_alert_event",
-		"job_execution", "job_execution_shard", "job_execution_attempt",
+		"job_definition", "job_dependency", "job_alert_rule",
 	} {
 		recycleservice.RegisterDeletedScopeHook(table, func(ctx context.Context, tx gdb.TX, query *gdb.Model, scope systemaccess.DataScopeContext) *gdb.Model {
 			return applyDeletedJobDataScope(ctx, tx, query, table, scope)
@@ -42,23 +41,14 @@ func applyDeletedJobDataScope(ctx context.Context, tx gdb.TX, query *gdb.Model, 
 		condition, args := buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, "", false)
 		return dao.JobDefinition.Ctx(ctx).TX(tx).Unscoped().Where(do.JobDefinition{TenantId: tenantID}).Where(condition, args...).Fields("id")
 	}
-	executions := func() *gdb.Model {
-		condition, args := buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, "", true)
-		return dao.JobExecution.Ctx(ctx).TX(tx).Unscoped().Where(do.JobExecution{TenantId: tenantID}).Where(condition, args...).Fields("id")
-	}
 	switch table {
 	case "job_definition":
 		condition, args := buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, "d", false)
 		return query.Where(condition, args...)
-	case "job_execution":
-		condition, args := buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, "d", true)
-		return query.Where(condition, args...)
 	case "job_dependency":
 		return query.WhereIn("d.parent_job_id", jobs()).WhereIn("d.child_job_id", jobs())
-	case "job_alert_rule", "job_alert_event":
+	case "job_alert_rule":
 		return query.WhereIn("d.job_id", jobs())
-	case "job_execution_shard", "job_execution_attempt":
-		return query.WhereIn("d.execution_id", executions())
 	default:
 		return query.Where("1 = 0")
 	}

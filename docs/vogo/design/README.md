@@ -11,7 +11,7 @@
 | 2026-05-17 | [租户会员、CMS、官网与系统监控运维](2026-05-17-tenant-unified-member-cms-portal-ops.md) | 已实现                                                                                                                                       |
 | 2026-08-30 | [对标 XYGo 的 P0–P2 功能补齐](2026-08-30-p0-p2-gap-completion.md)                       | 已实现并验证                                                                                                                                 |
 | 2026-09-06 | [已删除数据查询、恢复与永久删除](2026-09-06-deleted-data-lifecycle.md)                  | 已实现；文中的页面数和资源类型数是当时的统计                                                                                                 |
-| 2026-09-08 | [字段权限与角色权限工作区](2026-09-08-field-permissions/README.md)                      | 已接入主应用，见其中的 [正式接入说明](2026-09-08-field-permissions/implementation.md)；HTML 原型保留为设计快照                               |
+| 2026-09-08 | [字段权限与角色权限工作区](2026-09-08-field-permissions/README.md)                      | 已接入主应用，现状见 [角色权限](../features/security/role-permissions.md)；HTML 原型保留为设计快照                                           |
 | 2026-09-08 | [会员登录：第三方授权、扫码与短信验证码](2026-09-08-member-social-login.md)             | 核心已实现，真实供应商联调和部分增强项未完成；现状见 [会员登录实现与接入](../features/member/member-login.md)                                |
 | 2026-09-09 | [多身份源组织与员工归属](2026-09-09-directory-organizations.md)                         | 已实现；现状见 [部门人员与后台账号](../features/organization/personnel.md) 和 [后台企业身份源](../features/organization/identity-sources.md) |
 | 2026-10-22 | [官网模板与官网设置](2026-10-22-portal-site-templates.md)                               | 已实现                                                                                                                                       |

@@ -1,6 +1,6 @@
 # 角色权限设计预览
 
-正式应用接入与验证状态见 [implementation.md](implementation.md)，登录后的实际页面检查见 [production-qa.md](production-qa.md)；本目录中的 HTML 原型继续作为设计快照保留。
+正式接入后的现状见 [角色权限](../../features/security/role-permissions.md)，登录后的实际页面验收见 [角色权限验收记录](../../history/2026-09-08-role-permission-acceptance.md)；本目录中的 HTML 原型继续作为设计快照保留。
 
 本目录包含字段、功能、数据与开放 API 权限的设计方案和可操作原型。没有接入后台 API，不会修改数据库、凭证或真实角色授权。
 
@@ -8,7 +8,7 @@
 - [字段权限完整方案](design.md)：全资源覆盖、权限语义、后端执行、兼容方式和完成条件。
 - [全表清单](inventory.md)与[完整列定义](inventory.json)：92 张表、1,401 个列定义，仅有结构元数据。
 - [功能与 API 目录](permission-catalog.json)：61 个页面、363 项操作、4 个外部集成入口，来源见[只读生成脚本](build-permission-catalog.py)。
-- [本次设计检查](role-design-qa.md)与[上一版字段检查](design-qa.md)：交互结果、视觉对照、截图和未验证项。
+- [本次设计检查](../../history/2026-09-07-role-permission-prototype-acceptance.md)与[上一版字段检查](../../history/2026-09-07-field-permission-prototype-acceptance.md)：交互结果、视觉对照、截图和未验证项。
 
 ## 打开原型
 

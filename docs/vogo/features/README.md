@@ -13,6 +13,7 @@
 
 - [登录安全](security/login-security.md)：频率限制、失败锁定、密码、IP 白名单和黑名单、二次验证、异常登录提醒
 - [客户端 IP 与反向代理](security/client-ip-trust.md)：怎么确定客户端 IP、可信代理怎么配
+- [角色权限](security/role-permissions.md)：角色的功能、数据、字段和开放 API 四类权限怎么配置和生效
 - [操作审计](security/operation-audit.md)：后台请求的审计日志什么时候写、结果怎么确认
 
 ## 部门人员与企业身份源（organization/）

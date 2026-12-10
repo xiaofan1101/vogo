@@ -1,18 +1,18 @@
 # 角色权限扩展原型检查
 
-日期：2026-09-07。对象：[角色权限工作区方案](role-permissions.md)与本地交互原型。结果仅适用于设计原型，不代表真实后台授权已经接入。
+日期：2026-09-07。对象：[角色权限工作区方案](../design/2026-09-08-field-permissions/role-permissions.md)与本地交互原型。结果仅适用于设计原型，不代表真实后台授权已经接入。
 
 ## 视觉依据与截图
 
 延续用户已接受的完整字段工作区。将原有 `desktop-light.jpg` 与本次 `fields-after.jpg`、功能及数据页截图放在同一次图像输入中比较；随后将原桌面 / 手机深色参考与 API 页截图并排输入检查。采用相同的 1440 × 900 桌面、390 × 844 手机 CSS 视口；原型业务页状态不同，比较设计语言及布局，不声称逐像素相同。
 
-| 场景                                        | 证据                                                                                                                         |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 已接受的字段页与扩展后回归                  | [原字段页](screenshots/desktop-light.jpg)、[扩展后的字段页](screenshots/fields-after.jpg)                                    |
-| 功能权限，系统管理模块                      | [浅色](screenshots/functions-light.jpg)、[深色](screenshots/functions-dark.jpg)、[手机](screenshots/functions-mobile.jpg)    |
-| 数据权限，默认账号、部门及子部门 + 客服补充 | [浅色](screenshots/data-scope-light.jpg)、[深色](screenshots/data-scope-dark.jpg)、[手机](screenshots/data-scope-mobile.jpg) |
-| 外部 API，按服务与接口配置                  | [浅色](screenshots/api-light.jpg)、[深色](screenshots/api-dark.jpg)、[手机深色](screenshots/api-mobile-dark.jpg)             |
-| 跨四类权限变更                              | [四组统一预览](screenshots/role-changes.jpg)；内容内部滚动，底部保存始终可见                                                 |
+| 场景                                        | 证据                                                                                                                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 已接受的字段页与扩展后回归                  | [原字段页](screenshots/permission-prototype/desktop-light.jpg)、[扩展后的字段页](screenshots/permission-prototype/fields-after.jpg)                                                         |
+| 功能权限，系统管理模块                      | [浅色](screenshots/permission-prototype/functions-light.jpg)、[深色](screenshots/permission-prototype/functions-dark.jpg)、[手机](screenshots/permission-prototype/functions-mobile.jpg)    |
+| 数据权限，默认账号、部门及子部门 + 客服补充 | [浅色](screenshots/permission-prototype/data-scope-light.jpg)、[深色](screenshots/permission-prototype/data-scope-dark.jpg)、[手机](screenshots/permission-prototype/data-scope-mobile.jpg) |
+| 外部 API，按服务与接口配置                  | [浅色](screenshots/permission-prototype/api-light.jpg)、[深色](screenshots/permission-prototype/api-dark.jpg)、[手机深色](screenshots/permission-prototype/api-mobile-dark.jpg)             |
+| 跨四类权限变更                              | [四组统一预览](screenshots/permission-prototype/role-changes.jpg)；内容内部滚动，底部保存始终可见                                                                                           |
 
 截图保存工具返回的原始 JPEG。桌面图像为 1440 × 900；手机 CSS 视口为 390 × 844，工具归一化输出 375 × 812。初始 `functions-before.jpg` 为旧占位页的现场参考，保留之前的默认窗口尺寸。视口差异没有被当作页面缺陷。
 

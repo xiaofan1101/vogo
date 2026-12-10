@@ -13,8 +13,12 @@
 - [上线前兼容逻辑清理](2026-09-04-prelaunch-compatibility-cleanup.md)：删掉未发布过的旧接口、旧字段和启动回填
 - [项目当前契约清理](2026-09-09-current-contract-cleanup.md)：全仓只保留当前接口、数据和配置契约
 
-## 2026-09-08 至 09-10 功能验收
+## 2026-08-30 至 09-10 功能验收
 
+- [P0–P2 功能补齐验收记录](2026-08-30-p0-p2-acceptance.md)
+- [已删除数据验收记录](2026-09-06-deleted-data-acceptance.md)：含当天的页面布局调整
+- [字段权限原型检查](2026-09-07-field-permission-prototype-acceptance.md) 和 [角色权限扩展原型检查](2026-09-07-role-permission-prototype-acceptance.md)：截图在 [screenshots/permission-prototype](screenshots/permission-prototype)
+- [角色权限正式应用验收](2026-09-08-role-permission-acceptance.md)：截图在 [screenshots/role-permission-acceptance](screenshots/role-permission-acceptance)
 - [登录后补充验收](2026-09-08-live-acceptance.md)：API 管理、通知中心、流程中心验收的汇总
 - [API 管理验收记录](2026-09-08-api-management-acceptance.md)
 - [通知中心验收记录](2026-09-08-notification-center-acceptance.md)
@@ -22,6 +26,7 @@
 - [通知与流程列表布局验收](2026-09-08-list-layout-acceptance.md)：截图和布局测量在 [screenshots/list-layout](screenshots/list-layout)
 - [后台企业身份源验证记录](2026-09-08-identity-source-validation.md)
 - [会员登录验证记录](2026-09-09-member-login-validation.md)
+- [多身份源组织与员工归属验证记录](2026-09-09-directory-organizations-validation.md)
 - [部门人员与后台账号验证记录](2026-09-10-personnel-validation.md)
 
 ## 2026-09-27 整体架构审查
@@ -29,3 +34,7 @@
 - [整体架构与 Server 实现审查](2026-09-27-architecture-review.md)：F01–F14 问题和整改进度
 - [四项优先整改交付说明](2026-09-27-architecture-priority-fixes.md)：F01–F04 的实现和验证
 - [运行可靠性与容量验收](2026-09-29-runtime-reliability-validation.md)：进程中断演练和身份源同步容量演练
+
+## 2026-12-08 重构验证
+
+- [`service/system` 拆包验证记录](2026-12-08-service-system-split-validation.md)

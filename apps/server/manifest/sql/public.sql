@@ -730,7 +730,6 @@ COMMENT ON COLUMN public.sys_storage_migration.text_params IS 'last_error 的参
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.sys_storage_migration TO vogo_app;
 -- END STORAGE CONFIG
 
--- BEGIN MEMBER AUTHENTICATION
 -- Member social login: current platform objects.
 CREATE TABLE public.platform_member_oauth_app (
 id bigint PRIMARY KEY,
@@ -776,4 +775,3 @@ UNIQUE(authorization_namespace,subject_hash)
 COMMENT ON TABLE public.platform_member_oauth_grant IS '共享上游授权与撤销世代；跨租户引用只供平台认证编排';
 
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.platform_member_oauth_grant TO vogo_app;
--- END MEMBER AUTHENTICATION

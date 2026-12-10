@@ -3356,7 +3356,6 @@ COMMENT ON COLUMN shared.admin_identity_ticket.payload IS 'SAML 已验证身份�
 
 
 
--- BEGIN MEMBER AUTHENTICATION
 -- Member authentication: current tenant schema.
 COMMENT ON COLUMN shared.tenant_member.local_login_enabled IS '仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭';
 COMMENT ON COLUMN shared.tenant_member.terms_version IS '注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空';
@@ -3588,7 +3587,6 @@ CREATE INDEX IF NOT EXISTS idx_member_identity_event_receipt ON shared.tenant_me
 CREATE INDEX IF NOT EXISTS idx_member_revoke_schedule ON shared.tenant_member_oauth_revoke_task(tenant_id,status,next_attempt_at,id);
 CREATE INDEX IF NOT EXISTS idx_member_sms_phone_generation ON shared.tenant_member_sms_challenge(tenant_id,phone_hash,purpose,generation DESC);
 CREATE INDEX IF NOT EXISTS idx_member_identity_provider ON shared.tenant_member_identity(tenant_id,last_provider_id,status,id);
--- END MEMBER AUTHENTICATION
 
 -- Member authentication menus: only the default tenant template is granted here.
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort,created_at,updated_at) VALUES

@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import type { JobCenterApi } from '#/api/job-center';
+
 import { computed, onMounted, ref } from 'vue';
 
-import { getJobCenterOverviewApi, type JobCenterApi } from '#/api/job-center';
+import { getJobCenterOverviewApi } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 

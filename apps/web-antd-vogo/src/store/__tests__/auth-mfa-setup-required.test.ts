@@ -1,16 +1,20 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  replace: vi.fn(),
-  route: { path: '/system/config', query: {} as Record<string, string> },
-  user: {
-    userInfo: { homePath: '/analytics', mfaSetupRequired: false } as Record<string, unknown>,
-    setUserInfo(info: Record<string, unknown>) {
-      this.userInfo = info;
+const mocks = vi.hoisted(() => {
+  const query: Record<string, string> = {};
+  const userInfo: Record<string, unknown> = { homePath: '/analytics', mfaSetupRequired: false };
+  return {
+    replace: vi.fn(),
+    route: { path: '/system/config', query },
+    user: {
+      userInfo,
+      setUserInfo(info: Record<string, unknown>) {
+        this.userInfo = info;
+      },
     },
-  },
-}));
+  };
+});
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ currentRoute: { value: mocks.route }, replace: mocks.replace }),

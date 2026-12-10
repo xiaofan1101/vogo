@@ -59,7 +59,8 @@ async function render(template: SiteTemplate, state: SiteState) {
 
 function sectionsOf(host: HTMLElement) {
   return [...host.querySelectorAll<HTMLElement>('[data-section]')].map(
-    (element) => element.dataset.section,
+    // 选择器限定了 data-section，属性一定存在。
+    (element) => element.dataset.section ?? '',
   );
 }
 
@@ -91,7 +92,7 @@ describe.each(TEMPLATES)('%s template', (template) => {
 
   it('renders only fallback hero and footer for an empty tenant', async () => {
     const host = await render(template, siteState({ blocks: [], name: 'Nova 教育' }));
-    expect(sectionsOf(host).sort()).toEqual(['footer', 'hero']);
+    expect(sectionsOf(host).toSorted()).toEqual(['footer', 'hero']);
     expect(host.textContent).not.toContain('Vogo');
     const heroLinks = [...host.querySelectorAll<HTMLAnchorElement>('[data-section="hero"] a')];
     expect(heroLinks.map((link) => link.getAttribute('href'))).toEqual(['/member', '/member']);

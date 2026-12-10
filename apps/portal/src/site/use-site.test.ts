@@ -21,7 +21,7 @@ vi.mock('../api', () => ({
 
 describe('site document meta', () => {
   it('ships a neutral html shell with a non-empty default title', () => {
-    const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
+    const html = readFileSync(resolve(import.meta.dirname, '../../index.html'), 'utf8');
     expect(html).not.toMatch(/Vogo/i);
     expect(html).toMatch(/<title>[^<\s][^<]*<\/title>/);
   });

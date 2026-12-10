@@ -5,7 +5,7 @@ const emailReceiverPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function isValidAlertReceiver(channel: AlertChannel, receiver: string) {
   const value = receiver.trim();
   if (channel === 'inbox')
-    return /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
+    return /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9_223_372_036_854_775_807n;
   if (channel === 'email') return emailReceiverPattern.test(value);
 
   try {

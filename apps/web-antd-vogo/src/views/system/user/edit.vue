@@ -1,15 +1,22 @@
 <script lang="ts" setup>
+import type { TreeSelectProps } from 'ant-design-vue';
+
+import type { DeptApi } from '#/api/system/dept';
+import type { PostApi } from '#/api/system/post';
+import type { RoleApi } from '#/api/system/role';
+import type { UserApi } from '#/api/system/user';
+
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';
 
-import { message, TreeSelect, type TreeSelectProps } from 'ant-design-vue';
+import { message, TreeSelect } from 'ant-design-vue';
 
-import { type DeptApi, getDeptListApi } from '#/api/system/dept';
-import { getPostListApi, type PostApi } from '#/api/system/post';
-import { getRoleListApi, type RoleApi } from '#/api/system/role';
-import { editUserApi, type UserApi } from '#/api/system/user';
+import { getDeptListApi } from '#/api/system/dept';
+import { getPostListApi } from '#/api/system/post';
+import { getRoleListApi } from '#/api/system/role';
+import { editUserApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { UserApi } from '#/api/system/user';
+
 import { computed, onBeforeUnmount, ref } from 'vue';
 
-import { getUserListApi, type UserApi } from '#/api/system/user';
+import { getUserListApi } from '#/api/system/user';
 
 defineOptions({ name: 'UserSelect' });
 

@@ -90,7 +90,8 @@ function reset() {
   search();
 }
 async function openDetail(id: string) {
-  detail.value = (await getInboxDetailApi(id)).item;
+  const result = await getInboxDetailApi(id);
+  detail.value = result.item;
   detailOpen.value = true;
   if (!detail.value.isRead) {
     await markInboxReadApi(id);
@@ -134,7 +135,7 @@ function startRefresh() {
   if (refreshTimer === undefined)
     refreshTimer = window.setInterval(() => {
       if (!loading.value && selected.value.length === 0 && !detailOpen.value) reload();
-    }, 30000);
+    }, 30_000);
 }
 function stopRefresh() {
   if (refreshTimer !== undefined) window.clearInterval(refreshTimer);

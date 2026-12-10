@@ -63,7 +63,7 @@ const tabs = computed(() => [
   },
 ]);
 const activeTab = computed(
-  () => tabs.value.find((tab) => tab.value === tabsValue.value) ?? tabs.value[0]!,
+  () => tabs.value.find((tab) => tab.value === tabsValue.value) ?? tabs.value[0],
 );
 
 async function loadProfile() {
@@ -106,8 +106,8 @@ onMounted(loadProfile);
     </aside>
     <section class="flex min-w-0 flex-col rounded-lg border bg-card">
       <header class="border-b px-6 py-4">
-        <h1 class="m-0 text-lg font-semibold">{{ activeTab.label }}</h1>
-        <p class="mb-0 mt-1 text-sm text-muted-foreground">{{ activeTab.description }}</p>
+        <h1 class="m-0 text-lg font-semibold">{{ activeTab?.label }}</h1>
+        <p class="mb-0 mt-1 text-sm text-muted-foreground">{{ activeTab?.description }}</p>
       </header>
       <div class="flex-1 px-6 py-5">
         <ProfileBase v-if="tabsValue === 'basic'" :profile="profile" @saved="loadProfile" />

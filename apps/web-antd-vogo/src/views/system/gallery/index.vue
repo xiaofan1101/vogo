@@ -1,11 +1,13 @@
 <script lang="ts" setup>
+import type { GalleryApi } from '#/api/system/gallery';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useUserStore } from '@vben/stores';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteGalleryImagesApi, type GalleryApi, getGalleryListApi } from '#/api/system/gallery';
+import { deleteGalleryImagesApi, getGalleryListApi } from '#/api/system/gallery';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import { useFieldAccess } from '#/composables/use-field-access';

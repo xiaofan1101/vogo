@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { MemberApi } from '#/api/member/member';
+import type { ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -6,7 +9,6 @@ import { message, Modal } from 'ant-design-vue';
 import {
   deleteMemberMenuApi,
   getMemberMenuListApi,
-  type MemberApi,
   saveMemberMenuApi,
   setMemberMenuStatusApi,
 } from '#/api/member/member';
@@ -23,7 +25,7 @@ import {
   completeListFilterFields,
   matchesCompleteListFilters,
 } from '#/utils/complete-list-filter-fields';
-import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
+import { resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberMenu' });
 
@@ -77,7 +79,8 @@ function handleDataViewChange() {
 async function loadData() {
   loading.value = true;
   try {
-    rows.value = (await getMemberMenuListApi()).items;
+    const result = await getMemberMenuListApi();
+    rows.value = result.items;
   } finally {
     loading.value = false;
   }

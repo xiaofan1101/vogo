@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { FieldPermissionMode } from './field-permission-matrix';
+
 import type { RoleApi } from '#/api/system/role';
 
 import { computed, ref, watch } from 'vue';
@@ -8,11 +10,7 @@ import { IconifyIcon } from '@vben/icons';
 import { $t } from '#/locales';
 import { joinList } from '#/utils/list-text';
 
-import {
-  type FieldPermissionMode,
-  getFieldPermissionMode,
-  setFieldPermissionMode,
-} from './field-permission-matrix';
+import { getFieldPermissionMode, setFieldPermissionMode } from './field-permission-matrix';
 import FieldResourceNavigation from './field-resource-navigation.vue';
 import { fieldResourceTitle } from './field-resource-titles';
 defineOptions({ name: 'RoleFieldPermissions' });
@@ -41,8 +39,8 @@ const hasFunctionAccess = computed(() =>
 const sourceLabel = (field: RoleApi.FieldPermissionField) =>
   joinList(
     (field.sources || []).map((ref) => {
-      const resource = props.resources.find((item) => ref.startsWith(item.code + '.'));
-      const source = resource?.fields.find((item) => ref === resource.code + '.' + item.code);
+      const resource = props.resources.find((item) => ref.startsWith(`${item.code}.`));
+      const source = resource?.fields.find((item) => ref === `${resource.code}.${item.code}`);
       return resource && source ? `${resourceName(resource)} / ${source.name}` : ref;
     }),
   );
@@ -52,7 +50,7 @@ const resource = computed(
 const explicit = (field: RoleApi.FieldPermissionField) =>
   props.value.some((code) => code.startsWith(`${resource.value?.code}.${field.code}:`));
 const mode = (field: RoleApi.FieldPermissionField) =>
-  getFieldPermissionMode(props.value, resource.value!.code, field);
+  getFieldPermissionMode(props.value, resource.value?.code ?? '', field);
 const allowed = (field: RoleApi.FieldPermissionField, mode: FieldPermissionMode) =>
   !field.fixedReason && (field.allowedModes || modes).includes(mode);
 const visible = computed(() =>
@@ -87,10 +85,12 @@ function canBatch(mode: FieldPermissionMode) {
 }
 function change(codes: string[], mode?: FieldPermissionMode) {
   if (!resource.value || props.disabled) return;
+  const resourceCode = resource.value.code;
   let result = [...props.value];
   for (const code of codes) {
-    if (mode) result = setFieldPermissionMode(result, resource.value.code, code, mode);
-    else result = result.filter((value) => !value.startsWith(`${resource.value!.code}.${code}:`));
+    result = mode
+      ? setFieldPermissionMode(result, resourceCode, code, mode)
+      : result.filter((value) => !value.startsWith(`${resourceCode}.${code}:`));
   }
   emit('change', result);
 }

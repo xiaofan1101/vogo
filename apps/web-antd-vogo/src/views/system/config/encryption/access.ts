@@ -1,4 +1,6 @@
-import { computed, type ComputedRef } from 'vue';
+import type { ComputedRef } from 'vue';
+
+import { computed } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { useUserStore } from '@vben/stores';

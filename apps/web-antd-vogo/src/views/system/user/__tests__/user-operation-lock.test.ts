@@ -114,13 +114,14 @@ function lockedFields() {
   };
 }
 
-async function mountEdit(record: Partial<UserApi.Item>) {
+async function mountEdit(partial: Partial<UserApi.Item>) {
   const open = ref(false);
+  const record = partial as UserApi.Item;
   mount(() =>
     h(UserEdit, {
       'onUpdate:open': (value: boolean) => (open.value = value),
       open: open.value,
-      record: record as UserApi.Item,
+      record,
     }),
   );
   open.value = true;

@@ -102,7 +102,7 @@ afterEach(() => {
   clean.splice(0).forEach((fn) => fn());
   document.body.innerHTML = '';
 });
-describe('Flow center', () => {
+describe('flow center', () => {
   it.each(['0', ''])('shows a placeholder for the empty delegate value %j', async (value) => {
     const host = await mount(ActorSelect, { value });
     expect(host.querySelector('.ant-select-selection-item')).toBeNull();

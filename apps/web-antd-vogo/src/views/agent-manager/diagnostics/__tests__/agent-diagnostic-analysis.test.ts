@@ -36,7 +36,7 @@ function sample(
   };
 }
 
-describe('Agent diagnostic analysis', () => {
+describe('agent diagnostic analysis', () => {
   it('evaluates the explicitly documented product-default thresholds', () => {
     const result = evaluateDiagnosticThresholds([
       sample({

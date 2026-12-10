@@ -3,6 +3,9 @@ import { createApp, defineComponent, h, nextTick, resolveComponent } from 'vue';
 import Antd, { message, Switch, Tag } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import BusinessDataView from '../business-data-view.vue';
+import { registerResizableTable } from '../resizable-table';
+
 const mocks = vi.hoisted(() => ({
   contentType: 'text/csv; charset=utf-8',
   exportFile: vi.fn(),
@@ -28,9 +31,6 @@ vi.mock('@vben/utils', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   downloadFileFromBlob: mocks.save,
 }));
-
-import BusinessDataView from '../business-data-view.vue';
-import { registerResizableTable } from '../resizable-table';
 
 const COLUMNS = [
   { dataIndex: 'name', title: '名称', width: 160 },

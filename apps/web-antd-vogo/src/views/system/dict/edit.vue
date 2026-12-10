@@ -1,11 +1,13 @@
 <script lang="ts" setup>
+import type { DictTypeApi } from '#/api/system/dict-type';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
-import { type DictTypeApi, editDictTypeApi } from '#/api/system/dict-type';
+import { editDictTypeApi } from '#/api/system/dict-type';
 import DictSelect from '#/components/dict-select.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
@@ -84,24 +86,22 @@ const rules = computed(() => ({
 watch(open, async (val) => {
   if (val) {
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        id: props.record.id,
-        name: props.record.name,
-        type: props.record.type,
-        remark: props.record.remark,
-        sort: props.record.sort,
-        status: props.record.status,
-      };
-    } else {
-      formState.value = {
-        name: '',
-        type: '',
-        remark: '',
-        sort: 0,
-        status: 1,
-      };
-    }
+    formState.value = props.record
+      ? {
+          id: props.record.id,
+          name: props.record.name,
+          type: props.record.type,
+          remark: props.record.remark,
+          sort: props.record.sort,
+          status: props.record.status,
+        }
+      : {
+          name: '',
+          type: '',
+          remark: '',
+          sort: 0,
+          status: 1,
+        };
   }
 });
 

@@ -1,3 +1,5 @@
+import type { MockInstance } from 'vitest';
+
 import type { Slots } from 'vue';
 
 import type { JobCenterApi } from '#/api/job-center';
@@ -6,6 +8,8 @@ import { createApp, h, nextTick } from 'vue';
 
 import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import JobsPage from '../index.vue';
 
 const api = vi.hoisted(() => ({
   environments: vi.fn(),
@@ -40,8 +44,6 @@ vi.mock('#/components/table-status-switch.vue', () => ({ default: { render: () =
 vi.mock('../editor-drawer.vue', () => ({ default: { render: () => null } }));
 vi.mock('../alert-rule-drawer.vue', () => ({ default: { render: () => null } }));
 
-import JobsPage from '../index.vue';
-
 function jobOf(overrides: Partial<JobCenterApi.Job>): JobCenterApi.Job {
   return {
     apiTriggerEnabled: false,
@@ -67,7 +69,7 @@ function jobOf(overrides: Partial<JobCenterApi.Job>): JobCenterApi.Job {
     updatedBy: '0',
     updatedByName: '',
     ...overrides,
-  } as JobCenterApi.Job;
+  };
 }
 
 const cleanup: (() => void)[] = [];
@@ -117,6 +119,8 @@ async function openTriggerDialog(params: string) {
   await flush();
 }
 
+let messageSuccess: MockInstance<typeof message.success>;
+let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
   api.environments.mockResolvedValue({
     items: [
@@ -132,8 +136,8 @@ beforeEach(() => {
   });
   api.options.mockResolvedValue({ items: [] });
   api.trigger.mockResolvedValue({ executionId: '900' });
-  vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);
-  vi.spyOn(message, 'warning').mockImplementation(() => ({}) as never);
+  messageSuccess = vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);
+  messageWarning = vi.spyOn(message, 'warning').mockImplementation(() => ({}) as never);
 });
 
 afterEach(() => {
@@ -175,7 +179,7 @@ describe('task job list', () => {
       date: '2026-12-01',
       full: true,
     });
-    expect(message.success).toHaveBeenCalledWith('task-center.jobs.triggered');
+    expect(messageSuccess).toHaveBeenCalledWith('task-center.jobs.triggered');
   });
 
   it('refuses manual trigger parameters that are not a JSON object', async () => {
@@ -183,7 +187,7 @@ describe('task job list', () => {
 
     await openTriggerDialog('[1, 2]');
 
-    expect(message.warning).toHaveBeenCalledWith('task-center.validation.triggerParams');
+    expect(messageWarning).toHaveBeenCalledWith('task-center.validation.triggerParams');
     expect(api.trigger).not.toHaveBeenCalled();
   });
 
@@ -194,9 +198,9 @@ describe('task job list', () => {
     ]);
     const rows = [...document.querySelectorAll<HTMLElement>('.ant-table-tbody .ant-table-row')];
     const [exposed, internal] = rows;
-    expect(button('api-management.openManagement', internal!)).toBeUndefined();
+    expect(button('api-management.openManagement', internal)).toBeUndefined();
 
-    await click('api-management.openManagement', exposed!);
+    await click('api-management.openManagement', exposed);
 
     expect(api.push).toHaveBeenCalledWith('/api-management/tokens');
   });

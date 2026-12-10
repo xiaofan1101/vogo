@@ -8,7 +8,7 @@ import routes from '../routes/modules/agent-manager';
 
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 
-describe('Agent Manager routes', () => {
+describe('agent Manager routes', () => {
   it('opens the four Agent pages under /agent-manager, starting with runtime environments', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes });
 

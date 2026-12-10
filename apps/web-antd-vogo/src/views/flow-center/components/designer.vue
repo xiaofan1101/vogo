@@ -55,13 +55,13 @@ const types: FlowField['type'][] = ['text', 'textarea', 'integer', 'datetime', '
 async function load() {
   loading.value = true;
   try {
-    if (props.id !== '0') {
+    if (props.id === '0') {
+      draft.value = empty();
+      versions.value = [];
+    } else {
       const data = await getFlowDefinitionApi(props.id);
       draft.value = data.definition;
       versions.value = data.versions;
-    } else {
-      draft.value = empty();
-      versions.value = [];
     }
     draft.value.roleIds ??= [];
     draft.value.config.fields ??= [];

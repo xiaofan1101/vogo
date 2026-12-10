@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import UserManagement from '../index.vue';
+
 const api = vi.hoisted(() => ({ list: vi.fn() }));
 const fieldsReady = ref(true);
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
@@ -42,14 +44,17 @@ vi.mock('#/components/table-batch-actions.vue', () => ({ default: { render: () =
 vi.mock('#/components/table-status-switch.vue', () => ({ default: { render: () => null } }));
 vi.mock('../edit.vue', () => ({ default: { render: () => null } }));
 
-import UserManagement from '../index.vue';
-
 const accountId = '9007199254740993';
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   vi.clearAllMocks();
 });
+
+/** 等页面发出第一次用户列表请求。 */
+async function waitForUserList() {
+  await vi.waitFor(() => expect(api.list).toHaveBeenCalled());
+}
 
 async function mountUsers(ready = true) {
   fieldsReady.value = ready;
@@ -76,8 +81,7 @@ async function mountUsers(ready = true) {
     app.unmount();
     root.remove();
   });
-  if (ready) await vi.waitFor(() => expect(api.list).toHaveBeenCalled());
-  else await nextTick();
+  await (ready ? waitForUserList() : nextTick());
   return { root, router };
 }
 

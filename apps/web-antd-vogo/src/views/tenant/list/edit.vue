@@ -1,21 +1,19 @@
 <script lang="ts" setup>
+import type { TenantPackageApi } from '#/api/tenant/package';
+import type { TenantApi } from '#/api/tenant/tenant';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
-import {
-  getTenantPackageDetailApi,
-  getTenantPackageListApi,
-  type TenantPackageApi,
-} from '#/api/tenant/package';
+import { getTenantPackageDetailApi, getTenantPackageListApi } from '#/api/tenant/package';
 import {
   editTenantApi,
   editTenantQuotaApi,
   getTenantDetailApi,
   TENANT_RATE_LIMIT_SCALE,
-  type TenantApi,
 } from '#/api/tenant/tenant';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';

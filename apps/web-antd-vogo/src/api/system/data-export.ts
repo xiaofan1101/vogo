@@ -51,5 +51,5 @@ export async function createDataExportApi(): Promise<DataExportApi.CreateResult>
 }
 
 export async function downloadDataExportApi(id: string): Promise<Blob> {
-  return requestClient.download<Blob>('/admin/data-export/download', { params: { id } });
+  return requestClient.download('/admin/data-export/download', { params: { id } });
 }

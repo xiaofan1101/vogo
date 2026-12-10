@@ -1,14 +1,16 @@
+import type { AuthApi } from '#/api/core/auth';
+
 import { ref } from 'vue';
 
-import { type AuthApi, getCaptchaApi } from '#/api/core/auth';
+import { getCaptchaApi } from '#/api/core/auth';
 import { responseErrorCode } from '#/utils/response-error-code';
 
 /** 失败较多后要求图形验证码但没有提交（captcha_required）。 */
-export const CAPTCHA_REQUIRED_CODE = 30006;
+export const CAPTCHA_REQUIRED_CODE = 30_006;
 /** 图形验证码错误或已失效（captcha_invalid）。 */
-export const CAPTCHA_INVALID_CODE = 30007;
+export const CAPTCHA_INVALID_CODE = 30_007;
 /** 二次验证票据无效、过期或次数用完，要回到输入密码。 */
-export const MFA_TICKET_INVALID_CODE = 30008;
+export const MFA_TICKET_INVALID_CODE = 30_008;
 
 /** 一张图形验证码：提交一次就作废，每次提交后都要换一张。 */
 export function useImageCaptcha(fetchCaptcha: () => Promise<AuthApi.Captcha> = getCaptchaApi) {

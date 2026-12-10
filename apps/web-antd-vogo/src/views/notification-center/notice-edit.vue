@@ -1,4 +1,12 @@
 <script lang="ts" setup>
+import type {
+  MessageTemplate,
+  NotificationChannelOption,
+  NotificationTemplate,
+} from '#/api/notification-center';
+import type { NoticeApi } from '#/api/notification-center/notice';
+import type { UserApi } from '#/api/system/user';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -9,12 +17,9 @@ import {
   getMessageTemplatesApi,
   getNotificationChannelOptionsApi,
   getNotificationTemplatesApi,
-  type MessageTemplate,
-  type NotificationChannelOption,
-  type NotificationTemplate,
 } from '#/api/notification-center';
-import { editNoticeApi, type NoticeApi } from '#/api/notification-center/notice';
-import { getUserListApi, type UserApi } from '#/api/system/user';
+import { editNoticeApi } from '#/api/notification-center/notice';
+import { getUserListApi } from '#/api/system/user';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 import TemplatePreview from '#/views/notification-center/template-preview.vue';
@@ -42,9 +47,8 @@ const canUseTemplates = computed(() =>
   hasAccessByCodes(['notification:template:list', 'notification:send']),
 );
 async function loadMessageTemplates(keyword = '') {
-  messageTemplates.value = (
-    await getMessageTemplatesApi({ keyword, status: 1, page: 1, pageSize: 100 })
-  ).items;
+  const data = await getMessageTemplatesApi({ keyword, status: 1, page: 1, pageSize: 100 });
+  messageTemplates.value = data.items;
 }
 function applyTemplate(value: {
   channels: MessageTemplate['channels'];
@@ -137,8 +141,10 @@ watch(open, async (val) => {
   }
   if (canUseTemplates.value) await loadMessageTemplates();
   if (canSendExternal.value) {
-    templates.value = (await getNotificationTemplatesApi()).items;
-    channelOptions.value = (await getNotificationChannelOptionsApi()).items;
+    const templateData = await getNotificationTemplatesApi();
+    templates.value = templateData.items;
+    const channelData = await getNotificationChannelOptionsApi();
+    channelOptions.value = channelData.items;
   }
 });
 

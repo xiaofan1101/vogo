@@ -196,7 +196,7 @@ export interface DocumentItem {
 
 /** 接口返回的业务错误；code 是服务端的错误码（如 30006 需要图形验证码），网关故障等没有错误码时为 undefined。 */
 /** 失败较多后要求图形验证码但没有提交（captcha_required）。 */
-export const CAPTCHA_REQUIRED_CODE = 30006;
+export const CAPTCHA_REQUIRED_CODE = 30_006;
 
 /** 图形验证码：captchaId 随登录提交，image 是可直接放进 img src 的 data URL。 */
 export interface Captcha {

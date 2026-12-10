@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { LoginLogApi } from '#/api/system/login-log';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -6,7 +8,7 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { getLoginLogListApi, type LoginLogApi } from '#/api/system/login-log';
+import { getLoginLogListApi } from '#/api/system/login-log';
 import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';

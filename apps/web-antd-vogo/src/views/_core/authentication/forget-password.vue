@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { AuthApi } from '#/api/core/auth';
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -7,7 +9,6 @@ import { LOGIN_PATH } from '@vben/constants';
 import { message } from 'ant-design-vue';
 
 import {
-  type AuthApi,
   getPasswordResetOptionsApi,
   resetPasswordByCodeApi,
   sendPasswordResetCodeApi,

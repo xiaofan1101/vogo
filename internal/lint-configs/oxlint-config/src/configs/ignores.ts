@@ -16,6 +16,8 @@ const oxlintIgnorePatterns: string[] = [
   '**/*.svg',
   '**/*.yaml',
   '**/*.yml',
+  // 代理技能目录（含第三方示例 JS），与 eslint 全局忽略口径一致。
+  '**/.agents/**',
   // Generated shadcn-ui internals (radix wrappers under src/ui) are
   // intentionally left unmanaged; authored code in src/components stays linted.
   'packages/@core/ui-kit/shadcn-ui/src/ui/**',

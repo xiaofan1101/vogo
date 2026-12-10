@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { MemberApi } from '#/api/member/member';
+
 import { reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { adjustMemberBalanceApi } from '#/api/member/member';
-import { type MemberApi } from '#/api/member/member';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MemberBalanceDialog' });

@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+import type { OnlineApi } from '#/api/monitor/online';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { getOnlineListApi, kickOnlineUserApi, type OnlineApi } from '#/api/monitor/online';
+import { getOnlineListApi, kickOnlineUserApi } from '#/api/monitor/online';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';

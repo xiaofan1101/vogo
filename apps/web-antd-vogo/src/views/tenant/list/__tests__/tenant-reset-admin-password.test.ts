@@ -1,3 +1,5 @@
+import type { TenantApi } from '#/api/tenant/tenant';
+
 import { createApp, h, nextTick, ref } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -23,7 +25,7 @@ const tenant = {
   packageName: 'Basic',
   sort: 0,
   status: 1,
-};
+} as TenantApi.Item;
 
 const cleanup: (() => void)[] = [];
 
@@ -43,7 +45,7 @@ async function mountModal() {
       h(ResetAdminPassword, {
         'onUpdate:open': (value: boolean) => (open.value = value),
         open: open.value,
-        tenant: tenant as never,
+        tenant,
       }),
   });
   app.use(Antd);
@@ -57,8 +59,16 @@ async function mountModal() {
   return open;
 }
 
-function query<T extends HTMLElement>(name: string) {
-  return document.querySelector<T>(`[data-test="${name}"]`);
+function query(name: string) {
+  return document.querySelector<HTMLElement>(`[data-test="${name}"]`);
+}
+
+function queryButton(name: string) {
+  return document.querySelector<HTMLButtonElement>(`[data-test="${name}"]`);
+}
+
+function queryInput(name: string) {
+  return document.querySelector<HTMLInputElement>(`[data-test="${name}"]`);
 }
 
 afterEach(() => {
@@ -85,19 +95,19 @@ describe('platform reset of a tenant admin password', () => {
 
     expect(api.admins).toHaveBeenCalledWith('t_acme');
     expect(query('fallback-hint')).toBeNull();
-    const confirm = query<HTMLButtonElement>('confirm-reset')!;
+    const confirm = queryButton('confirm-reset')!;
     expect(confirm.disabled).toBe(false);
     confirm.click();
     await flush();
 
     expect(api.reset).toHaveBeenCalledWith('t_acme', '9001', false);
-    const password = query<HTMLInputElement>('temporary-password')!;
+    const password = queryInput('temporary-password')!;
     expect(password.value).toBe('Tmp-Pass-1234567');
     expect(password.readOnly).toBe(true);
     // 账号原来开启了二次验证：提示已一并清除，提醒对方重新开启。
     expect(query('mfa-cleared')).not.toBeNull();
 
-    query<HTMLButtonElement>('close-result')!.click();
+    queryButton('close-result')!.click();
     await flush();
     expect(open.value).toBe(false);
     expect(document.body.textContent).not.toContain('Tmp-Pass-1234567');
@@ -120,11 +130,11 @@ describe('platform reset of a tenant admin password', () => {
     });
     await mountModal();
 
-    const option = query<HTMLElement>('clear-ip-allowlist')!;
+    const option = query('clear-ip-allowlist')!;
     const checkbox = option.tagName === 'INPUT' ? option : option.querySelector('input')!;
     checkbox.click();
     await flush();
-    query<HTMLButtonElement>('confirm-reset')!.click();
+    queryButton('confirm-reset')!.click();
     await flush();
 
     expect(api.reset).toHaveBeenCalledWith('t_acme', '9001', true);
@@ -142,9 +152,9 @@ describe('platform reset of a tenant admin password', () => {
     await mountModal();
 
     expect(query('fallback-hint')).not.toBeNull();
-    expect(query<HTMLButtonElement>('confirm-reset')!.disabled).toBe(true);
-    query<HTMLElement>('candidate-2')!.querySelector('input')!.click();
+    expect(queryButton('confirm-reset')!.disabled).toBe(true);
+    query('candidate-2')!.querySelector('input')!.click();
     await flush();
-    expect(query<HTMLButtonElement>('confirm-reset')!.disabled).toBe(false);
+    expect(queryButton('confirm-reset')!.disabled).toBe(false);
   });
 });

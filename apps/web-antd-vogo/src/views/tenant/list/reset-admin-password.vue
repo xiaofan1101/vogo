@@ -1,13 +1,11 @@
 <script lang="ts" setup>
+import type { TenantApi } from '#/api/tenant/tenant';
+
 import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import {
-  getTenantAdminsApi,
-  resetTenantAdminPasswordApi,
-  type TenantApi,
-} from '#/api/tenant/tenant';
+import { getTenantAdminsApi, resetTenantAdminPasswordApi } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 import { withNote } from '#/utils/list-text';
 

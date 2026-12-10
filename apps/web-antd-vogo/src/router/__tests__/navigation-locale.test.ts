@@ -7,6 +7,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { generateAccess } from '../access';
+
 const mocks = vi.hoisted(() => ({ getAllMenus: vi.fn() }));
 vi.mock('@vben/access', () => ({
   generateAccessible: async (_mode: string, options: GenerateMenuAndRoutesOptions) =>
@@ -18,8 +20,6 @@ vi.mock('#/api', () => ({ getAllMenusApi: mocks.getAllMenus }));
 vi.mock('#/layouts', () => ({ BasicLayout: {}, IFrameView: {} }));
 // 前端翻译过的文字带上标记，再翻译一次后端返回的标题就能看出来。
 vi.mock('#/locales', () => ({ $t: (key: string) => `translated:${key}` }));
-
-import { generateAccess } from '../access';
 
 const testsDir = join(process.cwd(), 'apps/web-antd-vogo/src/router/__tests__');
 const modulesDir = join(testsDir, '../routes/modules');

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { MemberApi } from '#/api/member/member';
+
 import { ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { setMembersGroupApi } from '#/api/member/member';
-import { type MemberApi } from '#/api/member/member';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'MemberGroupDialog' });

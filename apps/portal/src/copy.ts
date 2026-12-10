@@ -190,5 +190,5 @@ const en: Record<keyof typeof zh, string> = {
 export const copy = /^zh\b/i.test(navigator.language) ? zh : en;
 
 export function interpolate(value: string, parameters: Record<string, number | string>) {
-  return value.replace(/\{([^{}]+)\}/g, (_match, key: string) => String(parameters[key] ?? ''));
+  return value.replaceAll(/\{([^{}]+)\}/g, (_match, key: string) => String(parameters[key] ?? ''));
 }

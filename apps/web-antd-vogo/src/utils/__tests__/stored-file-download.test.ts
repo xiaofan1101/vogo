@@ -47,7 +47,7 @@ describe('stored file download', () => {
         new Blob([JSON.stringify({ code: 0, data: {} })], { type: 'application/json' }),
         'export.zip',
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow('download address is missing');
     expect(downloadFileFromBlob).not.toHaveBeenCalled();
   });
 });

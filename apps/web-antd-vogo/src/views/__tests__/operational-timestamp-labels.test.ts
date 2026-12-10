@@ -148,7 +148,8 @@ describe('operational timestamp labels', () => {
     'labels the record time of $name by its business event',
     async ({ label, load, reveal }) => {
       mocks.request.mockResolvedValue({ items: [record], retentionDays: 7, total: 1 });
-      await mountPage((await load()).default);
+      const page = await load();
+      await mountPage(page.default);
       if (reveal) await clickRowButton(reveal);
 
       expect(cellUnder(label)).toContain(CREATED_YEAR);

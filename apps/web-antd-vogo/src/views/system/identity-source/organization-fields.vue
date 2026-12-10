@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import type { DeptApi } from '#/api/system/dept';
+import type { IdentityConfig, IdentityOrgUnit } from '#/api/system/identity-source';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { type DeptApi, getDeptListApi } from '#/api/system/dept';
-import {
-  getIdentityOrgUnitsApi,
-  type IdentityConfig,
-  type IdentityOrgUnit,
-} from '#/api/system/identity-source';
+import { getDeptListApi } from '#/api/system/dept';
+import { getIdentityOrgUnitsApi } from '#/api/system/identity-source';
 import { $t } from '#/locales';
 defineOptions({ name: 'IdentityOrganizationFields' });
 const props = defineProps<{ disabled?: boolean; kind: string; sourceId: string }>();
@@ -17,7 +16,12 @@ const t = (key: string) => $t(`identity.organization.${key}`);
 const departments = ref<DeptApi.Item[]>([]);
 const units = ref<IdentityOrgUnit[]>([]);
 const busy = ref(false);
-const organization = computed(() => config.value.organization!);
+// 只有目录来源显示本组件，目录来源一定带组织配置（见 IdentityConfig.organization）。
+const organization = computed(() => {
+  const value = config.value.organization;
+  if (!value) throw new Error('directory identity source requires organization config');
+  return value;
+});
 function flatten(nodes: DeptApi.Item[]): DeptApi.Item[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
 }
@@ -38,12 +42,13 @@ const tree = computed(() => {
     ]),
   );
   const roots: Node[] = [];
-  units.value.forEach((u) => {
-    const node = map.get(u.externalId)!;
+  for (const u of units.value) {
+    const node = map.get(u.externalId);
+    if (!node) continue;
     const parent = map.get(u.parentExternalId);
     if (parent) parent.children.push(node);
     else roots.push(node);
-  });
+  }
   return roots;
 });
 function modeChanged(value: string) {
@@ -83,7 +88,10 @@ onMounted(async () => {
   busy.value = true;
   try {
     departments.value = await getDeptListApi();
-    if (props.sourceId !== '0') units.value = (await getIdentityOrgUnitsApi(props.sourceId)).items;
+    if (props.sourceId !== '0') {
+      const result = await getIdentityOrgUnitsApi(props.sourceId);
+      units.value = result.items;
+    }
   } finally {
     busy.value = false;
   }

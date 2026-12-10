@@ -1,3 +1,5 @@
+import type { MockInstance } from 'vitest';
+
 import type { Component } from 'vue';
 
 import { createApp, nextTick } from 'vue';
@@ -50,9 +52,10 @@ async function confirm() {
   document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
   await flush();
 }
+let messageSuccess: MockInstance<typeof message.success>;
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(message, 'success');
+  messageSuccess = vi.spyOn(message, 'success');
   api.item.mockResolvedValue({ id: '601' });
   api.namespace.mockResolvedValue({ id: '401' });
   api.publish.mockResolvedValue({ status: 'pending' });
@@ -138,7 +141,7 @@ describe('configuration editor context boundaries', () => {
         releaseType: 'normal',
       }),
     );
-    expect(message.success).toHaveBeenCalledWith('config-center.config.submittedForApproval');
+    expect(messageSuccess).toHaveBeenCalledWith('config-center.config.submittedForApproval');
     expect(reload).toHaveBeenCalledOnce();
   });
 

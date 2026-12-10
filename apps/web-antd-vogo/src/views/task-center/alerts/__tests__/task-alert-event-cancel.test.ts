@@ -59,7 +59,7 @@ describe('task alert event cancel', () => {
     api.cancel.mockResolvedValue({});
     vi.spyOn(Modal, 'confirm').mockImplementation((config: any) => {
       void config.onOk();
-      return { destroy: vi.fn(), update: vi.fn() } as any;
+      return { destroy: vi.fn(), update: vi.fn() };
     });
     const host = document.createElement('div');
     document.body.append(host);

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getAPIBindingOptionsApi, getAPITokensApi, getManagedAPIsApi } from '.';
+
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('#/api/request', () => ({ requestClient: { get: mocks.get } }));
-
-import { getAPIBindingOptionsApi, getAPITokensApi, getManagedAPIsApi } from '.';
 
 const lists = [
   ['apis', () => getManagedAPIsApi()],
@@ -11,7 +11,7 @@ const lists = [
   ['options', () => getAPIBindingOptionsApi('role')],
 ] as const;
 
-describe('API management list transport', () => {
+describe('aPI management list transport', () => {
   beforeEach(() => {
     mocks.get.mockReset();
   });

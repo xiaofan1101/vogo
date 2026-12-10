@@ -5,9 +5,6 @@ import enFilters from '../../locales/langs/en-US/listFilter.json';
 import enTasks from '../../locales/langs/en-US/task-center.json';
 import zhFilters from '../../locales/langs/zh-CN/listFilter.json';
 import zhTasks from '../../locales/langs/zh-CN/task-center.json';
-
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-
 import {
   completeListFilterFields,
   matchesCompleteListFilters,
@@ -18,6 +15,8 @@ import {
   getFilterCalendarRange,
   setFilterCalendarRange,
 } from '../list-filters';
+
+vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 
 describe('complete list filters', () => {
   it('translates every catalog field and enum choice in both supported languages', () => {

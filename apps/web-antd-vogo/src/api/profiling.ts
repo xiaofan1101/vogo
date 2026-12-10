@@ -135,7 +135,7 @@ export async function getProfilingAnalysisApi(
 
 /** 下载一次采集的 zip（每种剖析一个 <类型>.pb.gz，go tool pprof 可直接打开） */
 export async function downloadProfilingApi(scope: ProfilingApi.Scope, id: string): Promise<Blob> {
-  return requestClient.download<Blob>(`${BASE_PATHS[scope]}/download`, { params: { id } });
+  return requestClient.download(`${BASE_PATHS[scope]}/download`, { params: { id } });
 }
 
 /** 删除采集，等待中的采集一并撤回 */

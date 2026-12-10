@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { DataExportApi } from '#/api/system/data-export';
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -7,7 +9,6 @@ import { message } from 'ant-design-vue';
 
 import {
   createDataExportApi,
-  type DataExportApi,
   downloadDataExportApi,
   getDataExportListApi,
 } from '#/api/system/data-export';

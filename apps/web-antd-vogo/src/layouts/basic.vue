@@ -113,7 +113,7 @@ async function handleNoticeClick(item: NotificationItem) {
 
 onMounted(() => {
   window.addEventListener('vogo:inbox-changed', reloadInbox);
-  inboxRefreshTimer = window.setInterval(reloadInbox, 30000);
+  inboxRefreshTimer = window.setInterval(reloadInbox, 30_000);
   reloadInbox();
   inboxStream.start();
   // 读取失败时不自动锁屏，请求层已提示错误。

@@ -37,7 +37,10 @@ const api = vi.hoisted(() => ({
   selects: vi.fn(),
   tables: vi.fn(),
 }));
-vi.mock('#/locales', async () => ({ $t: (await import('@vben/locales')).$t }));
+vi.mock('#/locales', async () => {
+  const locales = await import('@vben/locales');
+  return { $t: locales.$t };
+});
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'gen-1' } }),
   useRouter: () => ({ push: api.push }),
@@ -222,7 +225,7 @@ describe('visual code generator mode', () => {
 
   it('walks from an existing table through basic and field configuration to generated code', async () => {
     const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
     const host = await mount(VisualCodeGenerator);
 
     expect(texts(host, '.ant-steps-item-title')).toEqual([
@@ -433,7 +436,8 @@ describe('visual code generator mode', () => {
   it('keeps the data source step narrower than the page', () => {
     const style = readSource('../visual.vue').split('<style scoped>')[1] ?? '';
     const rule = (selector: string) =>
-      style.match(new RegExp(`\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
+      style.match(new RegExp(`\\n${selector.replace('.', String.raw`\.`)} \\{([^}]*)\\}`))?.[1] ??
+      '';
 
     expect(rule('.visual-step-content--compact')).toContain('max-width: 1120px;');
     expect(rule('.visual-main-select')).toContain('max-width: 420px;');
@@ -451,19 +455,19 @@ describe('visual code generator mode', () => {
       '../modules/field-property-panel.vue',
       '../modules/history-list.vue',
       '../modules/preview-panel.vue',
-    ].map(readSource);
+    ].map((file) => readSource(file));
     const zh = JSON.parse(readSource('../../../../locales/langs/zh-CN/dev.json')).texts as Record<
       string,
       string
     >;
-    const references = new Set(
+    const references = new Set<string>(
       devSources.flatMap((source) =>
         [...source.matchAll(/\$t\(\s*['"]dev\.texts\.([^'"]+)['"]/g)].map((match) => match[1]!),
       ),
     );
 
     // 语言包里不留开发工具已经不用的词条。
-    expect([...references].sort()).toEqual(Object.keys(zh).sort());
+    expect([...references].toSorted()).toEqual(Object.keys(zh).toSorted());
   });
 
   it('recomputes field-library labels when the active locale changes', async () => {

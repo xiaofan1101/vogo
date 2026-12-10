@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { ExecutionStatus, ExecutionTriggerType, JobCenterApi } from '#/api/job-center';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -8,11 +10,8 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   cancelExecutionApi,
-  type ExecutionStatus,
-  type ExecutionTriggerType,
   getExecutionsApi,
   getJobOptionsApi,
-  type JobCenterApi,
   retryExecutionApi,
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';

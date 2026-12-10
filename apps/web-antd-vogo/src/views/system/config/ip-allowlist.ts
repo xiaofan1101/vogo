@@ -30,7 +30,14 @@ const IPV4_PATTERN =
 const IPV6_CHARACTERS = /^[\da-f:.]+$/i;
 const PREFIX_LENGTH_PATTERN = /^\d{1,3}$/;
 // ::ffff:0:0/96 是 IPv4 映射的 IPv6 地址，服务端按 IPv4 比较。
-const IPV4_MAPPED_PREFIX = 0xff_ffn;
+// 这里的前缀是 16 位全 1（::ffff），IPv4 部分是低 32 位。
+const IPV4_MAPPED_PREFIX = (1n << 16n) - 1n;
+const IPV4_BITS_MASK = (1n << 32n) - 1n;
+
+/** 按 Unicode 码点计数（一个 emoji 或汉字算一个字符）。 */
+function codePointLength(text: string): number {
+  return text.match(/./gsu)?.length ?? 0;
+}
 
 function isBlank(entry: AllowlistEntry) {
   return !entry.address.trim() && !entry.note.trim();
@@ -110,7 +117,7 @@ function parsePrefix(text: string): Prefix | undefined {
   if (length > 128) return undefined;
   if (ipv6 >> 32n === IPV4_MAPPED_PREFIX && length >= 96) {
     const ipv4Length = length - 96;
-    return { length: ipv4Length, network: mask(ipv6 & 0xff_ff_ff_ffn, ipv4Length, 32), version: 4 };
+    return { length: ipv4Length, network: mask(ipv6 & IPV4_BITS_MASK, ipv4Length, 32), version: 4 };
   }
   return { length, network: mask(ipv6, length, 128), version: 6 };
 }
@@ -121,7 +128,8 @@ export function entryErrors(entries: AllowlistEntry[]): (AllowlistEntryError | u
   return entries.map((entry, index) => {
     if (isBlank(entry)) return undefined;
     if (!entry.address.trim()) return { code: 'missingAddress' };
-    if ([...entry.note.trim()].length > MAX_ALLOWLIST_NOTE_LENGTH) return { code: 'noteTooLong' };
+    if (codePointLength(entry.note.trim()) > MAX_ALLOWLIST_NOTE_LENGTH)
+      return { code: 'noteTooLong' };
     const prefix = parsePrefix(entry.address);
     if (!prefix) return { code: 'invalidAddress' };
     const key = `${prefix.version}:${prefix.network}/${prefix.length}`;

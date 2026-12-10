@@ -61,10 +61,12 @@ describe('dictionary options', () => {
       .mockResolvedValueOnce({ items: { sys_user_gender: [chineseMale] } })
       .mockResolvedValueOnce({ items: { sys_user_gender: [male] } });
     updatePreferences({ app: { locale: 'zh-CN' } });
-    expect((await loadDictOptions('sys_user_gender'))[0]?.label).toBe('男');
+    const chineseOptions = await loadDictOptions('sys_user_gender');
+    expect(chineseOptions[0]?.label).toBe('男');
 
     updatePreferences({ app: { locale: 'en-US' } });
-    expect((await loadDictOptions('sys_user_gender'))[0]?.label).toBe('Male');
+    const englishOptions = await loadDictOptions('sys_user_gender');
+    expect(englishOptions[0]?.label).toBe('Male');
     expect(api.options).toHaveBeenCalledTimes(2);
   });
 

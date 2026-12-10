@@ -82,7 +82,7 @@ describe('empty API management pages', () => {
   );
 });
 
-describe('API registrations', () => {
+describe('aPI registrations', () => {
   const registration = {
     id: '9007199254740993',
     code: 'openapi:config:read',

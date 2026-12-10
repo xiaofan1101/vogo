@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+import type { PostApi } from '#/api/system/post';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { editPostApi, type PostApi } from '#/api/system/post';
+import { editPostApi } from '#/api/system/post';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 
@@ -37,24 +39,22 @@ const rules = computed(() => ({
 watch(open, async (val) => {
   if (val) {
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        code: props.record.code,
-        id: props.record.id,
-        name: props.record.name,
-        remark: props.record.remark,
-        sort: props.record.sort,
-        status: props.record.status,
-      };
-    } else {
-      formState.value = {
-        code: '',
-        name: '',
-        remark: '',
-        sort: 0,
-        status: 1,
-      };
-    }
+    formState.value = props.record
+      ? {
+          code: props.record.code,
+          id: props.record.id,
+          name: props.record.name,
+          remark: props.record.remark,
+          sort: props.record.sort,
+          status: props.record.status,
+        }
+      : {
+          code: '',
+          name: '',
+          remark: '',
+          sort: 0,
+          status: 1,
+        };
   }
 });
 

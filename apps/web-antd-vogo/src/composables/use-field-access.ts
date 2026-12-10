@@ -1,29 +1,28 @@
-import {
-  computed,
-  inject,
-  type InjectionKey,
-  type MaybeRefOrGetter,
-  onActivated,
-  onMounted,
-  provide,
-  shallowRef,
-  toValue,
-  watch,
-} from 'vue';
+import type { InjectionKey, MaybeRefOrGetter } from 'vue';
+
+import type { FieldAccess, FieldMode } from '#/api/core/field-access';
+
+import { computed, inject, onActivated, onMounted, provide, shallowRef, toValue, watch } from 'vue';
 
 import { useAccessStore } from '@vben/stores';
 
-import { type FieldAccess, getFieldAccessApi } from '#/api/core/field-access';
+import { getFieldAccessApi } from '#/api/core/field-access';
 const current = shallowRef<FieldAccess>();
 const owner = shallowRef<null | string>();
 let generation = 0;
 let pending: Promise<void> | undefined;
 const resourceKey: InjectionKey<MaybeRefOrGetter<string>> = Symbol('field-resource');
 function normalize(key: unknown): string {
-  if (Array.isArray(key)) return key.map(normalize).join('.');
-  return String(key ?? '')
+  if (Array.isArray(key)) return key.map((item) => normalize(item)).join('.');
+  if (typeof key !== 'string' && typeof key !== 'number') return '';
+  return String(key)
     .replace(/^filter\./, '')
-    .replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+    .replaceAll(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+/** 同一字段映射到多个后端字段时取最严格的权限。 */
+function strictestMode(modes: ReadonlySet<FieldMode>): FieldMode {
+  if (modes.has('hidden')) return 'hidden';
+  return modes.has('readonly') ? 'readonly' : 'editable';
 }
 const aliases: Record<string, string[]> = {
   validity: ['validFrom', 'validUntil'],
@@ -77,17 +76,15 @@ export function useFieldAccess(resource?: MaybeRefOrGetter<string>) {
     const res = override ?? toValue(scope);
     if (!res || !name) return 'editable';
     if (!current.value) return 'hidden';
-    const values = (aliases[name] ?? [name]).map(
-      (field) =>
-        current.value?.modes[res]?.[field] ??
-        current.value?.modes[res]?.[field.split('.')[0]!] ??
-        'editable',
+    const values = new Set(
+      (aliases[name] ?? [name]).map((field) => {
+        const [root = field] = field.split('.');
+        return (
+          current.value?.modes[res]?.[field] ?? current.value?.modes[res]?.[root] ?? 'editable'
+        );
+      }),
     );
-    return values.includes('hidden')
-      ? 'hidden'
-      : values.includes('readonly')
-        ? 'readonly'
-        : 'editable';
+    return strictestMode(values);
   };
   return {
     resource: computed(() => toValue(scope)),
@@ -126,8 +123,8 @@ function omitField(parent: Record<string, unknown>, parts: string[]) {
   const [segment, ...rest] = parts;
   if (!segment) return;
   const key = segment.replace(/\[\]$/, '');
-  if (!rest.length) {
-    delete parent[key];
+  if (rest.length === 0) {
+    Reflect.deleteProperty(parent, key);
     return;
   }
   const value = parent[key];

@@ -58,12 +58,13 @@ vi.mock('@vben/common-ui', async (importOriginal) => {
       expose({ getFormApi: () => ({ setFieldValue: state.setFieldValue }) });
       return () =>
         h('div', { 'data-testid': 'login-form' }, [
-          ...props.formSchema.map((field) =>
-            h('span', {
+          ...props.formSchema.map((field) => {
+            const image = field.componentProps?.image;
+            return h('span', {
               'data-field': field.fieldName,
-              'data-image': String(field.componentProps?.image ?? ''),
-            }),
-          ),
+              'data-image': typeof image === 'string' ? image : '',
+            });
+          }),
           h('button', {
             'data-testid': 'login-submit',
             onClick: () => emit('submit', { ...state.formValues }),
@@ -139,7 +140,7 @@ describe('login captcha and two-factor step', () => {
   });
 
   it('shows the captcha after the server asks for one and submits it with the next login', async () => {
-    auth.authLogin.mockRejectedValueOnce(apiError(30006)).mockResolvedValueOnce({ userInfo: {} });
+    auth.authLogin.mockRejectedValueOnce(apiError(30_006)).mockResolvedValueOnce({ userInfo: {} });
     const host = await mountLogin();
     expect(host.querySelector('[data-field="captchaAnswer"]')).toBeNull();
 
@@ -148,8 +149,8 @@ describe('login captcha and two-factor step', () => {
     await settle();
 
     expect(api.getCaptchaApi).toHaveBeenCalledTimes(1);
-    const field = host.querySelector('[data-field="captchaAnswer"]');
-    expect(field?.getAttribute('data-image')).toBe('data:image/png;base64,AAA');
+    const field = host.querySelector<HTMLElement>('[data-field="captchaAnswer"]');
+    expect(field?.dataset.image).toBe('data:image/png;base64,AAA');
     expect(state.setFieldValue).toHaveBeenCalledWith('captchaAnswer', '');
 
     state.formValues = { captchaAnswer: ' AbCdE ', password: 'secret', username: 'admin' };
@@ -168,9 +169,9 @@ describe('login captcha and two-factor step', () => {
 
   it('refreshes the captcha after every failed login once it is shown', async () => {
     auth.authLogin
-      .mockRejectedValueOnce(apiError(30006))
-      .mockRejectedValueOnce(apiError(30007))
-      .mockRejectedValueOnce(apiError(30001));
+      .mockRejectedValueOnce(apiError(30_006))
+      .mockRejectedValueOnce(apiError(30_007))
+      .mockRejectedValueOnce(apiError(30_001));
     const host = await mountLogin();
     for (let i = 0; i < 3; i += 1) {
       click(host, 'login-submit');
@@ -182,8 +183,8 @@ describe('login captcha and two-factor step', () => {
   it('asks for the second factor and goes back to the password when the ticket is no longer valid', async () => {
     auth.authLogin.mockResolvedValueOnce({ mfaTicket: 'ticket-1', userInfo: null });
     auth.authVerifyMfa
-      .mockRejectedValueOnce(apiError(30001))
-      .mockRejectedValueOnce(apiError(30008));
+      .mockRejectedValueOnce(apiError(30_001))
+      .mockRejectedValueOnce(apiError(30_008));
     const host = await mountLogin();
 
     state.formValues = { password: 'secret', username: 'admin' };

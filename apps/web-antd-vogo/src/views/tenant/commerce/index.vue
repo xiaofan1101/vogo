@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import type { CommerceApi } from '#/api/platform/commerce';
+import type { TenantPackageApi } from '#/api/tenant/package';
+import type { TenantApi } from '#/api/tenant/tenant';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -8,7 +12,6 @@ import { message, Modal } from 'ant-design-vue';
 import {
   applyCommerceInvoiceApi,
   closeCommerceOrderApi,
-  type CommerceApi,
   createCommerceOrderApi,
   createCommerceRefundApi,
   getCommerceContractListApi,
@@ -23,8 +26,8 @@ import {
   updateCommerceInvoiceStatusApi,
 } from '#/api/platform/commerce';
 import { signAttachmentUrlApi } from '#/api/system/attachment';
-import { getTenantPackageListApi, type TenantPackageApi } from '#/api/tenant/package';
-import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
+import { getTenantPackageListApi } from '#/api/tenant/package';
+import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';

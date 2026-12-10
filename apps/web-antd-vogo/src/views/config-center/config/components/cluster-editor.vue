@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { reactive, ref } from 'vue';
 
 import { saveConfigClusterApi } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { useConfigSave } from '../use-config-save';

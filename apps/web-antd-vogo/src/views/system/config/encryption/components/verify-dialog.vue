@@ -1,11 +1,13 @@
 <script lang="ts" setup>
 import type { FormInstance } from 'ant-design-vue';
 
+import type { VerifyRequest } from '../options';
+
 import type { EncryptionApi } from '#/api/system/encryption';
 
 import { reactive, ref } from 'vue';
 
-import { t, type VerifyRequest } from '../options';
+import { t } from '../options';
 
 defineOptions({ name: 'EncryptionVerifyDialog' });
 

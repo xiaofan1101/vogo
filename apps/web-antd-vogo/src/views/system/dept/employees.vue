@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { DeptApi } from '#/api/system/dept';
+import type { Employee } from '#/api/system/employee';
+
 import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 
@@ -6,10 +9,9 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { getDeptListApi } from '#/api/system/dept';
 import {
   associateEmployeeApi,
-  type Employee,
   getEmployeesApi,
   setEmployeePrimaryApi,
 } from '#/api/system/employee';

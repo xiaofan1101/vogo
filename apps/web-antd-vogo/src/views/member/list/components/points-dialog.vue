@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { MemberApi } from '#/api/member/member';
+
 import { reactive, ref } from 'vue';
 
 import { useUserStore } from '@vben/stores';
@@ -6,7 +8,6 @@ import { useUserStore } from '@vben/stores';
 import { message } from 'ant-design-vue';
 
 import { adjustMemberPointsApi } from '#/api/member/member';
-import { type MemberApi } from '#/api/member/member';
 import { $t } from '#/locales';
 
 import { createPointsRequests } from '../points-request';

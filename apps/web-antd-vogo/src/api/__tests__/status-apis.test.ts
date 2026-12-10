@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const client = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(async () => ({})) }));
-vi.mock('#/api/request', () => ({ apiBaseURL: '/api/v1', requestClient: client }));
-vi.mock('@vben/preferences', () => ({ preferences: {} }));
-vi.mock('@vben/stores', () => ({ useAccessStore: vi.fn() }));
-
 import { setAgentConfigurationStatusApi } from '#/api/agent-manager';
 import { setCmsDocumentCategoryStatusApi } from '#/api/cms/document';
 import { setConfigAppStatusApi, setConfigItemStatusApi } from '#/api/config-center';
@@ -16,6 +11,11 @@ import {
 } from '#/api/member/member';
 import { setDeptStatusApi } from '#/api/system/dept';
 import { setMenuStatusApi } from '#/api/system/menu';
+
+const client = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(async () => ({})) }));
+vi.mock('#/api/request', () => ({ apiBaseURL: '/api/v1', requestClient: client }));
+vi.mock('@vben/preferences', () => ({ preferences: {} }));
+vi.mock('@vben/stores', () => ({ useAccessStore: vi.fn() }));
 
 const ids = ['7', '8'];
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import {
-  type ConfigCenterApi,
   getConfigAppsApi,
   getConfigEnvironmentsApi,
   getConfigInstancesApi,
@@ -54,7 +55,12 @@ watch(
   () => filters.appId,
   async () => {
     filters.environmentId = undefined;
-    environments.value = filters.appId ? (await getConfigEnvironmentsApi(filters.appId)).items : [];
+    if (filters.appId) {
+      const result = await getConfigEnvironmentsApi(filters.appId);
+      environments.value = result.items;
+    } else {
+      environments.value = [];
+    }
     instanceFilters.page = 1;
     await loadInstances();
   },
@@ -89,7 +95,8 @@ function isOnline(lastSeenAt: string) {
   return lastSeenAt ? interfaceNow().diff(parseInterfaceTime(lastSeenAt), 'minute') < 5 : false;
 }
 onMounted(async () => {
-  apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;
+  const result = await getConfigAppsApi({ page: 1, pageSize: 200 });
+  apps.value = result.items;
   await loadInstances();
 });
 useFieldAccess('config-center:instance');

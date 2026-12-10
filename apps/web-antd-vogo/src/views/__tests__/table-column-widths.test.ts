@@ -20,7 +20,7 @@ function propertyName(property: ts.ObjectLiteralElementLike) {
   if (!property.name) {
     return '';
   }
-  return property.name.getText().replace(/^['"]|['"]$/g, '');
+  return property.name.getText().replaceAll(/^['"]|['"]$/g, '');
 }
 
 function columnOwner(node: ts.Node) {

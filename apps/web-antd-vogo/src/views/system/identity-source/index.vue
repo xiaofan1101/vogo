@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import type {
+  IdentityAccount,
+  IdentityItem,
+  IdentityKind,
+  IdentityRun,
+  IdentitySource,
+} from '#/api/system/identity-source';
+import type { RoleApi } from '#/api/system/role';
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -15,18 +24,13 @@ import {
   getIdentityRunsApi,
   getIdentitySourceApi,
   getIdentitySourcesApi,
-  type IdentityAccount,
-  type IdentityItem,
-  type IdentityKind,
-  type IdentityRun,
-  type IdentitySource,
   previewIdentitySourceApi,
   revokeIdentityAccountApi,
   saveIdentitySourceApi,
   setIdentitySourceStatusApi,
   testIdentitySourceApi,
 } from '#/api/system/identity-source';
-import { getRoleListApi, type RoleApi } from '#/api/system/role';
+import { getRoleListApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictTag from '#/components/dict-tag.vue';
@@ -186,8 +190,15 @@ async function edit(row?: IdentitySource) {
   tab.value = 'base';
   drawer.value = true;
   if (can('mapping')) {
-    roles.value = (await getRoleListApi({ page: 1, pageSize: 1000 })).items;
+    const result = await getRoleListApi({ page: 1, pageSize: 1000 });
+    roles.value = result.items;
   }
+}
+/** 新建登录型身份源时用户标识字段的默认路径。 */
+function defaultSubjectField(kind: IdentityKind) {
+  if (kind === 'oidc') return '/sub';
+  if (kind === 'oauth2') return '/id';
+  return '';
 }
 function switchKind(value: IdentityKind) {
   if (!form.value) return;
@@ -203,7 +214,7 @@ function switchKind(value: IdentityKind) {
       tokenAuthMethod: 'client_secret_basic',
       scopes: value === 'oidc' ? ['profile', 'email'] : [],
       fields: {
-        subject: value === 'oidc' ? '/sub' : value === 'oauth2' ? '/id' : '',
+        subject: defaultSubjectField(value),
         username: value === 'oidc' ? '/preferred_username' : '',
         name: value === 'saml' ? '' : '/name',
         email: value === 'saml' ? '' : '/email',
@@ -373,7 +384,8 @@ async function test() {
   }
 }
 async function searchUsers(value = '') {
-  userOptions.value = (await getUserListApi({ username: value, page: 1, pageSize: 50 })).items
+  const result = await getUserListApi({ username: value, page: 1, pageSize: 50 });
+  userOptions.value = result.items
     .filter((row) => !row.isPlatformSuperAdmin)
     .map((row) => ({ label: `${row.realName} (${row.username})`, value: row.id }));
 }

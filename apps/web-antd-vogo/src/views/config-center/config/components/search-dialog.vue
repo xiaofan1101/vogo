@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { computed, ref } from 'vue';
 
 import { searchConfigItemsApi } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigSearchDialog' });
 const searchOpen = ref(false);

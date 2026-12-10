@@ -17,11 +17,11 @@ describe('member authorization browser binding', () => {
     };
     storePending(flow);
     expect(readPending()?.flowId).toBe('100');
-    storePending({ ...flow, createdAt: Date.now() - 300001 });
+    storePending({ ...flow, createdAt: Date.now() - 300_001 });
     expect(readPending()).toBeUndefined();
     storePending({ ...flow, verifier: 'forged' });
     expect(readPending()).toBeUndefined();
-    storePending({ ...flow, createdAt: Date.now() + 60000 });
+    storePending({ ...flow, createdAt: Date.now() + 60_000 });
     expect(readPending()).toBeUndefined();
     clearPending();
     expect(readPending()).toBeUndefined();

@@ -3,13 +3,13 @@ import { createApp, h, nextTick, reactive, ref } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import TableStatusSwitch from '../table-status-switch.vue';
+
 const editable = ref(true);
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: (field: string) => field === 'status' && editable.value }),
 }));
-
-import TableStatusSwitch from '../table-status-switch.vue';
 
 const cleanups: (() => void)[] = [];
 

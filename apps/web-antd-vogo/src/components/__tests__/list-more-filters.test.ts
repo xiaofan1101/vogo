@@ -3,11 +3,11 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import ListMoreFilters from '../list-more-filters.vue';
+
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('../history-range-picker.vue', () => ({ default: { render: () => null } }));
-
-import ListMoreFilters from '../list-more-filters.vue';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));

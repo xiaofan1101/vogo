@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it, vi } from 'vitest';
 
-const client = vi.hoisted(() => ({ get: vi.fn(async () => ({})), post: vi.fn(async () => ({})) }));
-vi.mock('#/api/request', () => ({ requestClient: client }));
 import * as api from '#/api/flow-center';
 
-describe('Flow API contract', () => {
+const client = vi.hoisted(() => ({ get: vi.fn(async () => ({})), post: vi.fn(async () => ({})) }));
+vi.mock('#/api/request', () => ({ requestClient: client }));
+
+describe('flow API contract', () => {
   it('uses authenticated backend routes for every frontend operation', async () => {
     const contract = JSON.parse(
       readFileSync('apps/server/internal/router/admin-openapi.json', 'utf8'),

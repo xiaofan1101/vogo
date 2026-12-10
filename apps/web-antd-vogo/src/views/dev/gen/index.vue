@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { GenApi } from '#/api/dev/gen';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -7,7 +9,6 @@ import { message, Modal } from 'ant-design-vue';
 import {
   deleteGenCodesApi,
   editGenCodesApi,
-  type GenApi,
   getGenCodesListApi,
   getGenSelectsApi,
   getGenTableListApi,
@@ -160,8 +161,8 @@ function inferModuleName(tableName: string): string {
     gen: 'dev',
   };
   const parts = tableName.split('_');
-  if (parts.length > 1) {
-    const prefix = parts[0]!;
+  const prefix = parts[0];
+  if (parts.length > 1 && prefix !== undefined) {
     return prefixMap[prefix] || prefix;
   }
   return '';

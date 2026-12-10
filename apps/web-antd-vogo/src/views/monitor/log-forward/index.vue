@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { LogForwardApi } from '#/api/monitor/log-forward';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -9,7 +11,6 @@ import { message, Modal } from 'ant-design-vue';
 import {
   deleteLogForwardApi,
   getLogForwardListApi,
-  type LogForwardApi,
   setLogForwardStatusApi,
   testLogForwardApi,
 } from '#/api/monitor/log-forward';

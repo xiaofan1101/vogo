@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, reactive, ref } from 'vue';
 
 import { downloadFileFromBlob } from '@vben/utils';
@@ -6,7 +8,6 @@ import { downloadFileFromBlob } from '@vben/utils';
 import { message } from 'ant-design-vue';
 
 import { downloadAgentPackageApi, getAgentPackageReadinessApi } from '#/api/agent-manager';
-import { type AgentManagerApi } from '#/api/agent-manager';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'AgentPackageDialog' });
@@ -87,15 +88,18 @@ const packageReadinessReasons = computed(() => {
       key: `global:${reason}`,
       text: packageReasonText(reason),
     })),
-    ...readiness.targets
-      .filter((target) => !target.available && target.reason)
-      .map((target) => ({
-        key: `${target.os}/${target.arch}:${target.reason}`,
-        text: $t('agent-manager.configuration.targetReadinessReason', {
-          reason: packageReasonText(target.reason!),
-          target: packageTargetLabel(target),
-        }),
-      })),
+    ...readiness.targets.flatMap((target) => {
+      if (target.available || !target.reason) return [];
+      return [
+        {
+          key: `${target.os}/${target.arch}:${target.reason}`,
+          text: $t('agent-manager.configuration.targetReadinessReason', {
+            reason: packageReasonText(target.reason),
+            target: packageTargetLabel(target),
+          }),
+        },
+      ];
+    }),
   ];
 });
 

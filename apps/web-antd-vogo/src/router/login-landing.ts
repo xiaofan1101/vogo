@@ -38,6 +38,7 @@ function firstAccessibleMenu(
     if (child) return child;
     if (canOpenPage(router, menu.path, routes)) return menu.path;
   }
+  return undefined;
 }
 
 function resolveAccessibleHomePath(

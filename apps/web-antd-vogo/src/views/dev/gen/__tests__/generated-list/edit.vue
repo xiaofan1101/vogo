@@ -1,12 +1,14 @@
 <!-- vogo:generated -->
 <script lang="ts" setup>
+import type { AdminRoleApi } from './api';
+
 import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { $t } from '#/locales';
 
-import { type AdminRoleApi, editAdminRoleApi, getAdminRoleDetailApi } from './api';
+import { editAdminRoleApi, getAdminRoleDetailApi } from './api';
 
 defineOptions({ name: 'AdminRoleEdit' });
 

@@ -3,6 +3,8 @@ import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import TableBatchActions from '../table-batch-actions.vue';
+
 const granted = ref<string[]>([]);
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
@@ -14,9 +16,15 @@ vi.mock('#/locales', () => ({
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));
 
-import TableBatchActions from '../table-batch-actions.vue';
-
 type LoadingAction = '' | 'delete' | 'disable' | 'enable';
+
+interface ActionState {
+  deleteDisabled: boolean;
+  disableDisabled: boolean;
+  enableDisabled: boolean;
+  loadingAction: LoadingAction;
+  selectedCount: number;
+}
 
 interface StaticProps {
   allowDelete?: boolean;
@@ -27,18 +35,18 @@ interface StaticProps {
   statusAccessCode?: string;
 }
 
+const DEFAULT_STATIC_PROPS: StaticProps = { allowDelete: true, deleteAccessCode: 'user:delete' };
+
 const cleanups: (() => void)[] = [];
-function mountActions(
-  staticProps: StaticProps = { allowDelete: true, deleteAccessCode: 'user:delete' },
-) {
+function mountActions(staticProps: StaticProps = DEFAULT_STATIC_PROPS) {
   const element = document.createElement('div');
   document.body.append(element);
-  const props = reactive({
+  const props = reactive<ActionState>({
     selectedCount: 0,
     deleteDisabled: false,
     disableDisabled: false,
     enableDisabled: false,
-    loadingAction: '' as LoadingAction,
+    loadingAction: '',
   });
   const remove = vi.fn();
   const enable = vi.fn();

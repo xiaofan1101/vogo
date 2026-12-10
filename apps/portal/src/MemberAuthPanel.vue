@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import type { LegalVersions, MemberProfile, PasswordForgotOptions } from './api';
+import type {
+  AuthOptions,
+  AuthProvider,
+  AuthResult,
+  PendingAuth,
+  QRState,
+  SecurityInfo,
+} from './member-auth';
 
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -13,21 +21,15 @@ import MemberMfaSettings from './components/MemberMfaSettings.vue';
 import MemberPasswordForgot from './components/MemberPasswordForgot.vue';
 import { interpolate } from './copy';
 import {
-  type AuthOptions,
   authPost,
-  type AuthProvider,
-  type AuthResult,
   challengeFor,
   clearPending,
   getAuthOptionsApi,
   getQRStatusApi,
   getSecurityApi,
   newProof,
-  type PendingAuth,
-  type QRState,
   readPending,
   sceneFor,
-  type SecurityInfo,
   storePending,
 } from './member-auth';
 
@@ -105,7 +107,7 @@ const actionOptions = computed(() => [
     label: security.value?.phone ? t.changePhone : t.bindPhone,
   },
   ...(security.value?.phone ? [{ value: 'unbind_phone', label: t.unbindPhone }] : []),
-  ...(!security.value?.hasLocalPassword ? [{ value: 'set_password', label: t.setPassword }] : []),
+  ...(security.value?.hasLocalPassword ? [] : [{ value: 'set_password', label: t.setPassword }]),
   {
     value: 'change_email',
     label: props.profile?.email ? t.changeEmail : t.bindEmail,
@@ -136,8 +138,8 @@ async function run(work: () => Promise<void>) {
   message.value = '';
   try {
     await work();
-  } catch (e) {
-    showError(e);
+  } catch (error) {
+    showError(error);
   } finally {
     busy.value = false;
   }
@@ -175,7 +177,7 @@ async function receive(result: AuthResult, kind: 'oauth' | 'qr' | 'sms') {
     return;
   }
   if (result.status === 'mfa_required') {
-    if (!result.mfaTicket) throw Error(t.failed);
+    if (!result.mfaTicket) throw new Error(t.failed);
     leaveLoginFlow();
     emit('mfaRequired', result.mfaTicket);
     return;
@@ -196,12 +198,12 @@ async function receive(result: AuthResult, kind: 'oauth' | 'qr' | 'sms') {
     await finishCredential(result.grant);
     return;
   }
-  throw Error(t.failed);
+  throw new Error(t.failed);
 }
 async function social(provider: AuthProvider, purpose: 'bind' | 'login' | 'reauth') {
   await run(async () => {
     const scene = sceneFor(provider, userAgent);
-    if (!scene) throw Error(t.unavailable);
+    if (!scene) throw new Error(t.unavailable);
     const verifier = newProof();
     const result = await authPost<{ entryUrl: string; flowId: string }>('oauth/start', {
       providerId: provider.id,
@@ -283,7 +285,7 @@ async function finishCredential(newGrant?: string) {
     set_password: 'password/set',
   };
   const endpoint = path[action.value];
-  if (!endpoint) throw Error(t.failed);
+  if (!endpoint) throw new Error(t.failed);
   await authPost(endpoint, body);
   newPassword.value = '';
   changed();
@@ -382,8 +384,8 @@ async function cancelQR() {
   if (current)
     try {
       await authPost('qr/cancel', { id: current.id }, { 'X-Member-QR-Proof': qrProof.value });
-    } catch (e) {
-      showError(e);
+    } catch (error) {
+      showError(error);
     }
 }
 async function pollQR() {
@@ -405,8 +407,8 @@ async function pollQR() {
       return;
     }
     poll = window.setTimeout(pollQR, 2000);
-  } catch (e) {
-    showError(e);
+  } catch (error) {
+    showError(error);
     stopPoll();
   }
 }
@@ -421,7 +423,9 @@ async function startQR(provider: AuthProvider) {
       completionChallenge: await challengeFor(qrVerifier.value),
       deviceHint: navigator.userAgent.slice(0, 160),
     });
-    qrImage.value = await QRCode.toDataURL(qr.value.scanUrl!, { width: 240, margin: 2 });
+    const { scanUrl } = qr.value;
+    if (!scanUrl) throw new Error(t.qrMissing);
+    qrImage.value = await QRCode.toDataURL(scanUrl, { width: 240, margin: 2 });
     poll = window.setTimeout(pollQR, 2000);
   });
 }
@@ -482,11 +486,12 @@ onMounted(async () => {
       action.value = pending.value.action;
       target.value = pending.value.target || '';
       grant.value = pending.value.grant || '';
+      const { verifier } = pending.value;
       await run(async () => {
         await receive(
           await authPost<AuthResult>('oauth/complete', {
             ticket,
-            verifier: pending.value!.verifier,
+            verifier,
           }),
           'oauth',
         );

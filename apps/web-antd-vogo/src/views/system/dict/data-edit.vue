@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+import type { DictDataApi } from '#/api/system/dict-data';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { type DictDataApi, editDictDataApi } from '#/api/system/dict-data';
+import { editDictDataApi } from '#/api/system/dict-data';
 import DictSelect from '#/components/dict-select.vue';
 import { invalidateDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
@@ -45,32 +47,30 @@ const rules = computed(() => ({
 watch(open, async (val) => {
   if (val) {
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        id: props.record.id,
-        dictType: props.record.dictType,
-        label: props.record.label,
-        value: props.record.value,
-        cssClass: props.record.cssClass,
-        listClass: props.record.listClass,
-        isDefault: props.record.isDefault,
-        sort: props.record.sort,
-        status: props.record.status,
-        remark: props.record.remark,
-      };
-    } else {
-      formState.value = {
-        dictType: props.dictType,
-        label: '',
-        value: '',
-        cssClass: '',
-        listClass: '',
-        isDefault: false,
-        sort: 0,
-        status: 1,
-        remark: '',
-      };
-    }
+    formState.value = props.record
+      ? {
+          id: props.record.id,
+          dictType: props.record.dictType,
+          label: props.record.label,
+          value: props.record.value,
+          cssClass: props.record.cssClass,
+          listClass: props.record.listClass,
+          isDefault: props.record.isDefault,
+          sort: props.record.sort,
+          status: props.record.status,
+          remark: props.record.remark,
+        }
+      : {
+          dictType: props.dictType,
+          label: '',
+          value: '',
+          cssClass: '',
+          listClass: '',
+          isDefault: false,
+          sort: 0,
+          status: 1,
+          remark: '',
+        };
   }
 });
 

@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { NoticeApi } from '#/api/notification-center/notice';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -8,7 +11,6 @@ import { message, Modal } from 'ant-design-vue';
 import {
   deleteNoticeApi,
   getNoticeListApi,
-  type NoticeApi,
   setNoticeStatusApi,
 } from '#/api/notification-center/notice';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -21,12 +23,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import NoticeEdit from './notice-edit.vue';
 

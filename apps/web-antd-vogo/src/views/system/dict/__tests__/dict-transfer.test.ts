@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { $t } from '#/locales';
+
 import { dictTransferFileName, parseDictTransfer } from '../dict-transfer';
 
 describe('dictionary import files', () => {
@@ -12,9 +14,10 @@ describe('dictionary import files', () => {
   });
 
   it('rejects files that are not dictionary exports', () => {
-    expect(() => parseDictTransfer('not json')).toThrow();
-    expect(() => parseDictTransfer('{"items":[]}')).toThrow();
-    expect(() => parseDictTransfer('{"dictionaries":[]}')).toThrow();
+    const invalidFile = $t('system.texts.dictImportInvalidFile');
+    expect(() => parseDictTransfer('not json')).toThrow(invalidFile);
+    expect(() => parseDictTransfer('{"items":[]}')).toThrow(invalidFile);
+    expect(() => parseDictTransfer('{"dictionaries":[]}')).toThrow(invalidFile);
   });
 
   it('names export files by time', () => {

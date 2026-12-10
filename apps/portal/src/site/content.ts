@@ -53,9 +53,9 @@ export function toSectionMap(blocks: BlockItem[]): SectionMap {
   return Object.fromEntries(blocks.map((block) => [block.code, block])) as SectionMap;
 }
 
-/** 读取板块的结构化字段；服务端已校验结构，这里只做类型断言。 */
-export function sectionExtra<T>(block: BlockItem | undefined): T {
-  return (block?.extra ?? {}) as T;
+/** 读取板块的结构化字段；服务端已校验结构，调用方按板块断言具体类型。 */
+export function sectionExtra(block: BlockItem | undefined): unknown {
+  return block?.extra ?? {};
 }
 
 function hasAction(action: SiteAction | undefined): action is SiteAction {
@@ -64,7 +64,7 @@ function hasAction(action: SiteAction | undefined): action is SiteAction {
 
 /** 首屏始终渲染：缺失的标题、简介和按钮使用站点名称与界面文案兜底。 */
 export function heroView(block: BlockItem | undefined, siteName: string): HeroView {
-  const extra = sectionExtra<HeroExtra>(block);
+  const extra = sectionExtra(block) as HeroExtra;
   return {
     badge: extra.badge ?? '',
     highlights: extra.highlights ?? [],
@@ -86,7 +86,7 @@ export function footerView(
   settings: FooterSettings,
   year: number,
 ): FooterView {
-  const extra = sectionExtra<FooterExtra>(block);
+  const extra = sectionExtra(block) as FooterExtra;
   return {
     columns: extra.columns ?? [],
     copyright: `© ${year} ${settings.copyrightOwner || settings.siteName}`,

@@ -1,5 +1,7 @@
 import type { Slots } from 'vue';
 
+import type { CronApi } from '#/api/system/cron';
+
 import { createApp, h, nextTick, ref } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -69,12 +71,13 @@ describe('system task log confirmation', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const open = ref(false);
+    const task = { id: '1', name: '清理日志' } as CronApi.Item;
     const app = createApp({
       render: () =>
         h(CronLogDrawer, {
           'onUpdate:open': (value: boolean) => (open.value = value),
           open: open.value,
-          task: { id: '1', name: '清理日志' } as never,
+          task,
         }),
     });
     app.use(Antd);

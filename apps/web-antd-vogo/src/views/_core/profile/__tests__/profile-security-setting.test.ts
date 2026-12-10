@@ -113,10 +113,10 @@ describe('profile two-factor verification', () => {
 
     byTestId('mfa-start')!.click();
     await settle();
-    expect(document.querySelector('[data-qrcode]')?.getAttribute('data-qrcode')).toContain(
+    expect(document.querySelector<HTMLElement>('[data-qrcode]')?.dataset.qrcode).toContain(
       'otpauth://totp/',
     );
-    expect(byTestId('mfa-secret')!.textContent!.trim()).toBe('JBSW Y3DP EHPK 3PXP');
+    expect(byTestId('mfa-secret')!.textContent.trim()).toBe('JBSW Y3DP EHPK 3PXP');
     expect(byTestId('mfa-enable-code')).toBeNull();
 
     // 用鼠标点「下一步」时按钮先获得焦点；进入下一步后焦点要落到动态码输入框，可以直接输入。

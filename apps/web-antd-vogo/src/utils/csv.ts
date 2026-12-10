@@ -11,7 +11,7 @@ export function csvCell(value: string): string {
 
 /** 整个 CSV 文件：带 BOM（Excel 打开时中文不乱码），每行以 CRLF 结尾。 */
 export function toCsv(rows: readonly (readonly string[])[]): string {
-  return `﻿${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+  return `﻿${rows.map((row) => row.map((cell) => csvCell(cell)).join(',')).join('\r\n')}\r\n`;
 }
 
 export function downloadCsv(fileName: string, content: string): void {

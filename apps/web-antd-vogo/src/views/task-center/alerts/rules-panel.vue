@@ -1,13 +1,13 @@
 <script lang="ts" setup>
+import type { AlertChannel, JobCenterApi } from '#/api/job-center';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type AlertChannel,
   deleteAlertRuleApi,
   getAlertRulesApi,
-  type JobCenterApi,
   saveAlertRuleApi,
   setAlertRuleStatusApi,
 } from '#/api/job-center';
@@ -63,22 +63,28 @@ const selectedChannel = computed<AlertChannel>({
     formRef.value?.clearValidate('receivers');
   },
 });
+// 按当前渠道取文案键：站内信、邮件，其余渠道按 Webhook。
+function channelKey(inbox: string, email: string, webhook: string) {
+  if (selectedChannel.value === 'inbox') return inbox;
+  if (selectedChannel.value === 'email') return email;
+  return webhook;
+}
 const receiverLabel = computed(() =>
   $t(
-    selectedChannel.value === 'inbox'
-      ? 'notification-center.inboxReceivers'
-      : selectedChannel.value === 'email'
-        ? 'task-center.alertRules.emailReceivers'
-        : 'task-center.alertRules.webhookReceivers',
+    channelKey(
+      'notification-center.inboxReceivers',
+      'task-center.alertRules.emailReceivers',
+      'task-center.alertRules.webhookReceivers',
+    ),
   ),
 );
 const receiverPlaceholder = computed(() =>
   $t(
-    selectedChannel.value === 'inbox'
-      ? 'notification-center.inboxReceiverPlaceholder'
-      : selectedChannel.value === 'email'
-        ? 'task-center.alertRules.emailReceiverPlaceholder'
-        : 'task-center.alertRules.webhookReceiverPlaceholder',
+    channelKey(
+      'notification-center.inboxReceiverPlaceholder',
+      'task-center.alertRules.emailReceiverPlaceholder',
+      'task-center.alertRules.webhookReceiverPlaceholder',
+    ),
   ),
 );
 const receiverRules = computed(() => [
@@ -97,12 +103,11 @@ const receiverRules = computed(() => [
             typeof receiver === 'string' && isValidAlertReceiver(selectedChannel.value, receiver),
         )
       ) {
-        const messageKey =
-          selectedChannel.value === 'inbox'
-            ? 'notification-center.invalidInboxReceiver'
-            : selectedChannel.value === 'email'
-              ? 'task-center.validation.alertEmailReceivers'
-              : 'task-center.validation.alertWebhookReceivers';
+        const messageKey = channelKey(
+          'notification-center.invalidInboxReceiver',
+          'task-center.validation.alertEmailReceivers',
+          'task-center.validation.alertWebhookReceivers',
+        );
         return Promise.reject(new Error($t(messageKey)));
       }
       return Promise.resolve();

@@ -5,6 +5,8 @@ import { createApp, h, nextTick } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import OnlineUserPage from '../index.vue';
+
 const api = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/monitor/online', () => ({
@@ -18,8 +20,6 @@ vi.mock('#/components/business-data-view.vue', () => ({
     },
   },
 }));
-
-import OnlineUserPage from '../index.vue';
 
 const cleanup: (() => void)[] = [];
 

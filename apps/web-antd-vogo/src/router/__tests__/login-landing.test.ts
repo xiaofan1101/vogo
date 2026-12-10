@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createRouterGuard } from '../guard';
+
 const state = vi.hoisted(() => ({
   access: {
     accessToken: '',
@@ -70,8 +72,6 @@ vi.mock('../access', () => ({
     return { accessibleMenus: state.menus, accessibleRoutes: state.routes };
   },
 }));
-
-import { createRouterGuard } from '../guard';
 
 const component = { template: '<div />' };
 function routerForLogin() {
@@ -190,7 +190,12 @@ describe('login landing with backend menu permissions', () => {
     },
   );
 
-  it.each(['//evil.example/phish', 'https://evil.example/phish', '/\\evil.example', '%E0%A4%A'])(
+  it.each([
+    '//evil.example/phish',
+    'https://evil.example/phish',
+    String.raw`/\evil.example`,
+    '%E0%A4%A',
+  ])(
     'ignores a non in-app login target %s for a signed-in visit before menus load',
     async (redirect) => {
       state.access.accessToken = 'fixture';

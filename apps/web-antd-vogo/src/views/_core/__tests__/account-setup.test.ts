@@ -5,28 +5,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AccountSetup from '../authentication/account-setup.vue';
 
-const mocks = vi.hoisted(() => ({
-  access: { accessToken: 'token' },
-  auth: {
-    authLogin: vi.fn(),
-    fetchUserInfo: vi.fn(),
-    logout: vi.fn(),
-    pending: 'Initial-Pass-1!',
-    takePendingPassword: vi.fn(),
-  },
-  changePassword: vi.fn(),
-  info: vi.fn(),
-  replace: vi.fn(),
-  route: { path: '/auth/account-setup' },
-  success: vi.fn(),
-  user: {
-    userInfo: {} as Record<string, unknown>,
-    setUserInfo(info: Record<string, unknown>) {
-      this.userInfo = info;
+const mocks = vi.hoisted(() => {
+  const userInfo: Record<string, unknown> = {};
+  return {
+    access: { accessToken: 'token' },
+    auth: {
+      authLogin: vi.fn(),
+      fetchUserInfo: vi.fn(),
+      logout: vi.fn(),
+      pending: 'Initial-Pass-1!',
+      takePendingPassword: vi.fn(),
     },
-  },
-  warning: vi.fn(),
-}));
+    changePassword: vi.fn(),
+    info: vi.fn(),
+    replace: vi.fn(),
+    route: { path: '/auth/account-setup' },
+    success: vi.fn(),
+    user: {
+      userInfo,
+      setUserInfo(info: Record<string, unknown>) {
+        this.userInfo = info;
+      },
+    },
+    warning: vi.fn(),
+  };
+});
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ currentRoute: { value: mocks.route }, replace: mocks.replace }),

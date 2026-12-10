@@ -9,13 +9,12 @@ let locale = 'zh-CN';
 // 按当前语言取 core 语言包里的文案，并代入 {参数}。
 vi.mock('#/locales', () => ({
   $t: (key: string, params: Record<string, unknown> = {}) => {
-    const message = key
-      .replace(/^core\./, '')
-      .split('.')
-      .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], catalogs[locale]);
-    return String(message ?? key).replaceAll(/\{(\w+)\}/g, (_, name: string) =>
-      String(params[name]),
-    );
+    let node: unknown = catalogs[locale];
+    for (const part of key.replace(/^core\./, '').split('.')) {
+      node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    const message = typeof node === 'string' ? node : key;
+    return message.replaceAll(/\{(\w+)\}/g, (_, name: string) => String(params[name]));
   },
 }));
 

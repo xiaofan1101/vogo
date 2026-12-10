@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import type { LogForwardApi } from '#/api/monitor/log-forward';
+
 import { computed, ref } from 'vue';
 
-import { getLogForwardBacklogApi, type LogForwardApi } from '#/api/monitor/log-forward';
+import { getLogForwardBacklogApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
 
 import { logTypeLabel } from '../options';

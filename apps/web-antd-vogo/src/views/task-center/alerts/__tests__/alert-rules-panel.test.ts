@@ -5,6 +5,8 @@ import { createApp, h, nextTick } from 'vue';
 import Antd, { message } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import AlertRulesPanel from '../rules-panel.vue';
+
 const api = vi.hoisted(() => ({ rules: vi.fn(), save: vi.fn() }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('#/api/job-center', () => ({
@@ -16,8 +18,6 @@ vi.mock('#/api/job-center', () => ({
 vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
 vi.mock('#/components/table-batch-actions.vue', () => ({ default: { render: () => null } }));
 vi.mock('#/components/table-status-switch.vue', () => ({ default: { render: () => null } }));
-
-import AlertRulesPanel from '../rules-panel.vue';
 
 function ruleOf(overrides: Partial<JobCenterApi.AlertRule>): JobCenterApi.AlertRule {
   return {
@@ -107,7 +107,7 @@ async function chooseChannel(label: string) {
     .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await flush();
   [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
-    .reverse()
+    .toReversed()
     .find((option) => option.textContent?.trim() === label)!
     .click();
   await flush();

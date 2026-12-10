@@ -1,13 +1,15 @@
 <script lang="ts" setup>
 import type { FormInstance } from 'ant-design-vue';
 
+import type { LogForwardApi } from '#/api/monitor/log-forward';
+
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { type LogForwardApi, saveLogForwardApi } from '#/api/monitor/log-forward';
+import { saveLogForwardApi } from '#/api/monitor/log-forward';
 import { getTenantListApi } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 

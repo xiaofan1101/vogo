@@ -1,3 +1,5 @@
+import type { MockInstance } from 'vitest';
+
 import type { JobCenterApi } from '#/api/job-center';
 
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
@@ -95,7 +97,7 @@ async function chooseOption(select: HTMLElement, label: string) {
     .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   await flush();
   const option = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')]
-    .reverse()
+    .toReversed()
     .find((item) => item.textContent?.trim() === label);
   expect(option, label).toBeDefined();
   option!.click();
@@ -133,10 +135,11 @@ function savedJob() {
   return api.save.mock.calls[0]![0] as JobCenterApi.JobSaveParams;
 }
 
+let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
   api.save.mockResolvedValue({});
   vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);
-  vi.spyOn(message, 'warning').mockImplementation(() => ({}) as never);
+  messageWarning = vi.spyOn(message, 'warning').mockImplementation(() => ({}) as never);
 });
 
 afterEach(() => {
@@ -231,7 +234,7 @@ describe('task job editor', () => {
 
     await save();
 
-    expect(message.warning).toHaveBeenCalledWith('task-center.validation.agentSelector');
+    expect(messageWarning).toHaveBeenCalledWith('task-center.validation.agentSelector');
     expect(api.save).not.toHaveBeenCalled();
   });
 

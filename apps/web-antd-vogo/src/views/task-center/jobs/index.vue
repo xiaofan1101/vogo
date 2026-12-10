@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { JobCenterApi, JobStatus } from '#/api/job-center';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -12,8 +15,6 @@ import {
   getJobOptionsApi,
   getJobsApi,
   getTaskEnvironmentOptionsApi,
-  type JobCenterApi,
-  type JobStatus,
   setJobStatusApi,
   triggerJobApi,
 } from '#/api/job-center';
@@ -26,12 +27,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import { statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
@@ -102,11 +98,13 @@ const {
   statusRequest: setJobStatusApi,
 });
 async function loadEnvironments() {
-  environments.value = (await getTaskEnvironmentOptionsApi()).items;
+  const data = await getTaskEnvironmentOptionsApi();
+  environments.value = data.items;
 }
 
 async function loadReferenceJobs() {
-  referenceJobs.value = (await getJobOptionsApi()).items;
+  const data = await getJobOptionsApi();
+  referenceJobs.value = data.items;
 }
 
 async function loadData() {
@@ -176,7 +174,9 @@ async function confirmTrigger() {
   let params: Record<string, unknown>;
   try {
     const parsed = JSON.parse(triggerParamsText.value || '{}');
-    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+      throw new Error('trigger params must be a JSON object');
+    }
     params = parsed;
   } catch {
     message.warning($t('task-center.validation.triggerParams'));

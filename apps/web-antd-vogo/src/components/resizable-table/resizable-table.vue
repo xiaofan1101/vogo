@@ -53,14 +53,14 @@ const visibleColumns = computed(() =>
     access.canView(column.dataIndex ?? column.key, props.dataFieldResource),
   ),
 );
-const columns = computed(
+const resizableColumns = computed(
   () => withResizableColumns(visibleColumns.value, widths.value) as TableProps['columns'],
 );
 const scroll = computed(
   () =>
     scrollWithColumnWidths(
       props.scroll,
-      columns.value as readonly ResizableTableColumn[] | undefined,
+      resizableColumns.value as readonly ResizableTableColumn[] | undefined,
     ) as TableProps['scroll'],
 );
 
@@ -149,7 +149,7 @@ async function exportPage() {
     <Table
       ref="tableRef"
       v-bind="tableAttrs()"
-      :columns="columns"
+      :columns="resizableColumns"
       :scroll="scroll"
       @resize-column="onResizeColumn"
     >

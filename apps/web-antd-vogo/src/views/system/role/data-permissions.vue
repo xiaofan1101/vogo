@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { RoleApi, RoleScopePreview } from '#/api/system/role';
+
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
 
-import { previewRoleScopeApi, type RoleApi, type RoleScopePreview } from '#/api/system/role';
+import { previewRoleScopeApi } from '#/api/system/role';
 import { getUserListApi } from '#/api/system/user';
 import { $t } from '#/locales';
 import { joinList, labelValue } from '#/utils/list-text';

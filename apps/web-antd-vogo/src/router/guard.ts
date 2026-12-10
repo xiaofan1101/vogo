@@ -32,7 +32,7 @@ function setupCommonGuard(router: Router) {
 
     // 页面加载进度条
     if (!to.meta.loaded && preferences.transition.progress) {
-      startProgress();
+      void startProgress();
     }
     return true;
   });
@@ -44,7 +44,7 @@ function setupCommonGuard(router: Router) {
 
     // 关闭页面加载进度条
     if (preferences.transition.progress) {
-      stopProgress();
+      void stopProgress();
     }
   });
 }
@@ -60,7 +60,7 @@ function setupAccessGuard(router: Router) {
     const authStore = useAuthStore();
 
     // 基本路由，这些路由不需要进入权限拦截
-    if (coreRouteNames.includes(to.name as string)) {
+    if (coreRouteNames.includes(to.name)) {
       if (to.path === LOGIN_PATH && accessStore.accessToken) {
         if (accessStore.isAccessChecked) {
           const homePath = resolveAccessibleHomePath(
@@ -170,11 +170,12 @@ function setupAccessGuard(router: Router) {
     if (forced) {
       return forced;
     }
+    const isHomeRequest =
+      to.path === preferences.app.defaultHomePath || to.path === userInfo.homePath;
+    const fallbackPath = isHomeRequest ? homePath : to.fullPath;
     const redirectPath = from.query.redirect
       ? resolveLoginRedirect(router, from.query.redirect, homePath, accessibleRoutes)
-      : to.path === preferences.app.defaultHomePath || to.path === userInfo.homePath
-        ? homePath
-        : to.fullPath;
+      : fallbackPath;
 
     return {
       ...router.resolve(redirectPath),

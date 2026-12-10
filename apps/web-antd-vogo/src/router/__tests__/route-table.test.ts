@@ -28,10 +28,11 @@ async function open(records: RouteRecordRaw[], path: string) {
   const resolved = routerOf(records).resolve(path);
   const page = resolved.matched.at(-1)!;
   const load = page.components?.default as PageLoader & RouteComponent;
+  const loaded = await load();
   return {
     chain: resolved.matched.map((record) => record.name),
     name: resolved.name,
-    page: (await load()).default.name,
+    page: loaded.default.name,
     params: resolved.params,
   };
 }

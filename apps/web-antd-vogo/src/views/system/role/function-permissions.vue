@@ -42,7 +42,7 @@ const searchable = computed(
       pages.value.map((page) => [
         page.id,
         [
-          ...(index.value.navigationPaths.get(page.id) ?? []).map(title),
+          ...(index.value.navigationPaths.get(page.id) ?? []).map((item) => title(item)),
           page.path,
           page.authCode,
           ...operations(page).flatMap((item) => [title(item), item.authCode]),
@@ -95,18 +95,14 @@ const isExpanded = (id: string) =>
   filtering.value ? !searchCollapsed.value.has(id) : expanded.value.has(id);
 const navigationRows = computed(() => {
   const result: { depth: number; hasChildren: boolean; node: PermissionMenuNode }[] = [];
-  const pending = index.value.navigationRoots
-    .slice()
-    .reverse()
-    .map((node) => ({ node, depth: 0 }));
-  while (pending.length) {
-    const { node, depth } = pending.pop()!;
+  const pending = index.value.navigationRoots.toReversed().map((node) => ({ node, depth: 0 }));
+  for (let entry = pending.pop(); entry; entry = pending.pop()) {
+    const { node, depth } = entry;
     if (!visibleIds.value.has(node.menu.id)) continue;
     const children = node.children.filter((child) => visibleIds.value.has(child.menu.id));
     result.push({ node, depth, hasChildren: children.length > 0 });
     if (isExpanded(node.menu.id)) {
-      for (const child of children.slice().reverse())
-        pending.push({ node: child, depth: depth + 1 });
+      for (const child of children.toReversed()) pending.push({ node: child, depth: depth + 1 });
     }
   }
   return result;

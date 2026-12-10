@@ -2,17 +2,15 @@
 import type { VbenFormSchema } from '@vben/common-ui';
 import type { Recordable } from '@vben/types';
 
+import type { IdentityProvider } from '#/api/system/identity-source';
+
 import { computed, markRaw, onMounted, ref, watchEffect } from 'vue';
 
 import { AuthenticationLogin, z } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
 import { getTenantPublicConfigApi } from '#/api/core/tenant';
-import {
-  authorizeIdentityApi,
-  getIdentityProvidersApi,
-  type IdentityProvider,
-} from '#/api/system/identity-source';
+import { authorizeIdentityApi, getIdentityProvidersApi } from '#/api/system/identity-source';
 import { applyTenantBrand } from '#/composables/use-tenant-brand';
 import { useAuthStore } from '#/store';
 import { responseErrorCode } from '#/utils/response-error-code';

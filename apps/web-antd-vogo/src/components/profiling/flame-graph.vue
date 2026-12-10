@@ -32,9 +32,11 @@ watch(
 
 const focus = computed(() => path.value[path.value.length - 1] ?? props.root);
 const rects = computed(() => layoutFlame(focus.value));
-const height = computed(
-  () => (rects.value.reduce((max, rect) => Math.max(max, rect.depth), 0) + 1) * ROW_HEIGHT,
-);
+const height = computed(() => {
+  let maxDepth = 0;
+  for (const rect of rects.value) maxDepth = Math.max(maxDepth, rect.depth);
+  return (maxDepth + 1) * ROW_HEIGHT;
+});
 
 function zoom(node: ProfilingApi.FlameNode, depth: number) {
   if (depth === 0) return;

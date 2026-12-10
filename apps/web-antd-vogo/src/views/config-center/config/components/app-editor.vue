@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { saveConfigAppApi } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigAppEditor' });
 const props = defineProps<{ onSaved: (id: string, creating: boolean) => Promise<void> }>();

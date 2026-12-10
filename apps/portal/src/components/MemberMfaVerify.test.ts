@@ -7,7 +7,7 @@ import { authError } from '../auth-copy';
 
 /** 接口返回的会员认证报错：提示是服务端翻译好的文字，编码在 reason 里。 */
 function serverError(code: string) {
-  return new ApiError(`server:${code}`, 400, 20002, `member_auth.${code}`);
+  return new ApiError(`server:${code}`, 400, 20_002, `member_auth.${code}`);
 }
 
 const mocked = vi.hoisted(() => ({ verify: vi.fn() }));

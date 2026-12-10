@@ -117,7 +117,7 @@ export const authMethods: Record<
 
 export function isOfficialAzureVaultUrl(value?: string) {
   try {
-    const parsed = new URL(String(value ?? '').trim());
+    const parsed = new URL((value ?? '').trim());
     if (
       parsed.protocol !== 'https:' ||
       parsed.username ||
@@ -146,7 +146,7 @@ export function isOfficialAzureVaultUrl(value?: string) {
 
 export function isGcpServiceAccountCredentials(value?: string) {
   try {
-    const credentials = JSON.parse(String(value ?? '').trim()) as Record<string, unknown>;
+    const credentials = JSON.parse((value ?? '').trim()) as Record<string, unknown>;
     return (
       credentials.type === 'service_account' &&
       typeof credentials.client_email === 'string' &&
@@ -179,9 +179,10 @@ export function validateSecretSettings(
     }
     if (item.endpoint?.trim()) return 'customEndpointNotAllowed';
     if (!item.ciphertext) return 'ciphertextRequired';
-    const requiredKmsField = kmsFields[item.provider].find(
-      (field) => field.required && !String(item[field.key as keyof typeof item] ?? '').trim(),
-    );
+    const requiredKmsField = kmsFields[item.provider].find((field) => {
+      const value = item[field.key as keyof typeof item];
+      return field.required && !(typeof value === 'string' && value.trim());
+    });
     if (requiredKmsField) return 'kmsFieldRequired';
     if (item.provider === 'azure' && !isOfficialAzureVaultUrl(item.vaultUrl)) {
       return 'azureVaultUrlInvalid';

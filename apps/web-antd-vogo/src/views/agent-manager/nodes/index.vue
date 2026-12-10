@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -7,7 +9,6 @@ import { formatDateTime } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type AgentManagerApi,
   approveAgentNodeApi,
   deleteAgentNodeApi,
   drainAgentNodeApi,
@@ -108,7 +109,8 @@ function statusColor(status: AgentManagerApi.NodeStatus) {
 }
 
 async function loadOptions() {
-  environments.value = (await getRuntimeEnvironmentOptionsApi()).items;
+  const result = await getRuntimeEnvironmentOptionsApi();
+  environments.value = result.items;
 }
 
 async function loadData() {

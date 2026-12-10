@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -8,7 +10,6 @@ import { formatDateTime } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type AgentManagerApi,
   deleteCertificateAuthorityApi,
   getAgentConfigurationsApi,
   getCertificateAuthoritiesApi,
@@ -120,7 +121,8 @@ const {
 });
 
 async function loadEnvironments() {
-  environments.value = (await getRuntimeEnvironmentOptionsApi()).items;
+  const result = await getRuntimeEnvironmentOptionsApi();
+  environments.value = result.items;
 }
 
 async function loadConfigurations() {

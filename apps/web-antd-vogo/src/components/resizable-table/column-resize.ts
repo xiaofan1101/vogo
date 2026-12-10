@@ -18,9 +18,9 @@ type HeaderCellAttributes = (column: unknown) => Record<string, unknown> | undef
 
 /** 列的标识：key，没有时用 dataIndex（数组按「.」连起来）。 */
 export function columnKey(column: ResizableTableColumn): string | undefined {
-  if (column.key !== undefined && column.key !== null && column.key !== '')
-    return String(column.key);
-  const { dataIndex } = column;
+  const { dataIndex, key } = column;
+  if (typeof key === 'string' && key !== '') return key;
+  if (typeof key === 'number') return String(key);
   if (Array.isArray(dataIndex)) return dataIndex.join('.');
   if (typeof dataIndex === 'string' || typeof dataIndex === 'number') return String(dataIndex);
   return undefined;
@@ -44,7 +44,7 @@ export function withResizableColumns<T extends ResizableTableColumn>(
   const last = leafColumns(columns).at(-1);
   const transform = (column: T): T => {
     if (column.children?.length) {
-      return { ...column, children: (column.children as T[]).map(transform) };
+      return { ...column, children: (column.children as T[]).map((child) => transform(child)) };
     }
     const key = columnKey(column);
     if (!key || typeof column.width !== 'number') return column;
@@ -60,7 +60,7 @@ export function withResizableColumns<T extends ResizableTableColumn>(
       width: widths[key] ?? column.width,
     };
   };
-  return columns.map(transform);
+  return columns.map((column) => transform(column));
 }
 
 /**
@@ -77,7 +77,7 @@ export function scrollWithColumnWidths<
   const widths = leafColumns(columns).map((column) => column.width);
   if (!widths.every((width): width is number => typeof width === 'number')) return scroll;
   const x = widths.reduce((sum, width) => sum + width, 0);
-  return { ...scroll, x } as NonNullable<S> & { x: number };
+  return { ...scroll, x };
 }
 
 /**

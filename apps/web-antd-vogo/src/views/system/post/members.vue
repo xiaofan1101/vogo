@@ -1,9 +1,10 @@
 <script lang="ts" setup>
 import type { PostApi } from '#/api/system/post';
+import type { UserApi } from '#/api/system/user';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { getUserListApi, type UserApi } from '#/api/system/user';
+import { getUserListApi } from '#/api/system/user';
 import DictTag from '#/components/dict-tag.vue';
 import { $t } from '#/locales';
 

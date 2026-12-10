@@ -1,11 +1,13 @@
 <script lang="ts" setup>
 import type { Dayjs } from 'dayjs';
 
+import type { LogForwardApi } from '#/api/monitor/log-forward';
+
 import { computed, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { type LogForwardApi, resendLogForwardApi } from '#/api/monitor/log-forward';
+import { resendLogForwardApi } from '#/api/monitor/log-forward';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow } from '#/utils/interface-time';

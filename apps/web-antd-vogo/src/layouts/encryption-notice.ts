@@ -1,4 +1,6 @@
-import { computed, type ComputedRef, ref, watch } from 'vue';
+import type { ComputedRef } from 'vue';
+
+import { computed, ref, watch } from 'vue';
 
 import { getEncryptionStatusApi } from '#/api/system/encryption';
 import { useCanViewEncryption } from '#/views/system/config/encryption/access';

@@ -1,17 +1,14 @@
 <script lang="ts" setup>
+import type { MenuApi } from '#/api/system/menu';
+import type { ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
-import {
-  deleteMenuApi,
-  getMenuListApi,
-  type MenuApi,
-  setMenuStatusApi,
-  sortMenuApi,
-} from '#/api/system/menu';
+import { deleteMenuApi, getMenuListApi, setMenuStatusApi, sortMenuApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
@@ -25,8 +22,7 @@ import {
   completeListFilterFields,
   matchesCompleteListFilters,
 } from '#/utils/complete-list-filter-fields';
-import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
-import { filterListTree } from '#/utils/list-filters';
+import { filterListTree, resetListFilters } from '#/utils/list-filters';
 
 import MenuEdit from './edit.vue';
 import { moveMenu } from './menu-sort';
@@ -86,7 +82,7 @@ async function loadData() {
   loading.value = true;
   try {
     dataSource.value = await getMenuListApi();
-    if (!expandedRowKeys.value.length) expandedRowKeys.value = menuIds(dataSource.value);
+    if (expandedRowKeys.value.length === 0) expandedRowKeys.value = menuIds(dataSource.value);
   } finally {
     loading.value = false;
   }

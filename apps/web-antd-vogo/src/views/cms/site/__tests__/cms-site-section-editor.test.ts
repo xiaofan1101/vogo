@@ -64,7 +64,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('CMS site section editor', () => {
+describe('cMS site section editor', () => {
   it('previews a valid image address', async () => {
     await mountEditor({ image: '/site-assets/vogo/dashboard.png' });
     const preview = document.querySelector<HTMLImageElement>('img.site-image-preview');

@@ -66,7 +66,7 @@ function rowCells() {
   return Object.fromEntries(headers.map((title, index) => [title, cells[index]?.textContent]));
 }
 
-describe('Agent nodes page', () => {
+describe('agent nodes page', () => {
   it('shows the configuration revision each Agent last acknowledged', async () => {
     api.environments.mockResolvedValue({ items: [] });
     api.connections.mockResolvedValue({ items: [] });

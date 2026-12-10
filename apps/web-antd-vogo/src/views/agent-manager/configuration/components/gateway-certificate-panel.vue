@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -9,7 +11,6 @@ import {
   getPlatformGatewayCertificateApi,
   savePlatformGatewayCertificateApi,
 } from '#/api/agent-manager';
-import { type AgentManagerApi } from '#/api/agent-manager';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'AgentGatewayCertificatePanel' });

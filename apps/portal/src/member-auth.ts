@@ -101,9 +101,9 @@ export const getQRStatusApi = (id: string, proof: string) =>
   });
 
 export function encodeProof(bytes: Uint8Array) {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
+  return btoa(String.fromCodePoint(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
     .replace(/=+$/, '');
 }
 export function newProof() {

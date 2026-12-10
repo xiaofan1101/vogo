@@ -1,14 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ download: vi.fn(), get: vi.fn() }));
-
-vi.mock('#/api/request', () => ({
-  requestClient: {
-    download: mocks.download,
-    get: mocks.get,
-  },
-}));
-
 import {
   downloadAgentPackageApi,
   getAgentConfigurationsApi,
@@ -22,7 +13,16 @@ import {
   getRuntimeEnvironmentsApi,
 } from '.';
 
-describe('Agent Manager resource API', () => {
+const mocks = vi.hoisted(() => ({ download: vi.fn(), get: vi.fn() }));
+
+vi.mock('#/api/request', () => ({
+  requestClient: {
+    download: mocks.download,
+    get: mocks.get,
+  },
+}));
+
+describe('agent Manager resource API', () => {
   beforeEach(() => {
     mocks.get.mockReset();
     mocks.download.mockReset();
@@ -93,7 +93,7 @@ describe('Agent Manager resource API', () => {
   });
 });
 
-describe('Agent Manager diagnostic analysis API', () => {
+describe('agent Manager diagnostic analysis API', () => {
   beforeEach(() => {
     mocks.get.mockReset();
   });
@@ -103,13 +103,13 @@ describe('Agent Manager diagnostic analysis API', () => {
       items: Array.from({ length: 200 }, (_, index) => ({
         id: `${options.params.page}-${index}`,
       })),
-      total: 5_000,
+      total: 5000,
     }));
 
     const result = await getAgentDiagnosticAnalysisApi({ nodeId: 'node-1' });
 
-    expect(result.items).toHaveLength(2_000);
-    expect(result.total).toBe(5_000);
+    expect(result.items).toHaveLength(2000);
+    expect(result.total).toBe(5000);
     expect(result.truncated).toBe(true);
     expect(mocks.get).toHaveBeenCalledTimes(10);
     expect(mocks.get.mock.calls.every(([, options]) => options.params.pageSize <= 200)).toBe(true);

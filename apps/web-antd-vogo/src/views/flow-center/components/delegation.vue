@@ -28,13 +28,15 @@ watch(
   async (v) => {
     if (!v) return;
     form.value = await getFlowDelegationApi();
-    if (!form.value.revision) {
+    if (form.value.revision) {
+      range.value = [form.value.startsAt, form.value.endsAt];
+    } else {
       form.value.enabled = true;
       range.value = [
         interfaceNow().format('YYYY-MM-DDTHH:mm:ssZ'),
         interfaceNow().add(7, 'day').format('YYYY-MM-DDTHH:mm:ssZ'),
       ];
-    } else range.value = [form.value.startsAt, form.value.endsAt];
+    }
   },
 );
 async function save() {

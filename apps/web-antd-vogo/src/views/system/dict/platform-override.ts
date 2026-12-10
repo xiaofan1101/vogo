@@ -1,4 +1,6 @@
-import { type DictTypeApi, getDictTypeListApi } from '#/api/system/dict-type';
+import type { DictTypeApi } from '#/api/system/dict-type';
+
+import { getDictTypeListApi } from '#/api/system/dict-type';
 
 import { DICT_TYPE_CODE_PATTERN, isPlatformDictType } from './dict-type-code';
 

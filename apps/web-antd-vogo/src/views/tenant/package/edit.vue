@@ -1,14 +1,13 @@
 <script lang="ts" setup>
+import type { MenuApi } from '#/api/system/menu';
+import type { TenantPackageApi } from '#/api/tenant/package';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { getMenuListApi, type MenuApi } from '#/api/system/menu';
-import {
-  editTenantPackageApi,
-  getTenantPackageDetailApi,
-  type TenantPackageApi,
-} from '#/api/tenant/package';
+import { getMenuListApi } from '#/api/system/menu';
+import { editTenantPackageApi, getTenantPackageDetailApi } from '#/api/tenant/package';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 

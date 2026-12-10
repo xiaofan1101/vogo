@@ -29,7 +29,7 @@ function numberValue(value: null | number | string | undefined) {
 }
 
 function chronological(samples: AgentManagerApi.DiagnosticSample[]) {
-  return [...samples].sort(
+  return samples.toSorted(
     (left, right) => Date.parse(left.collectedAt) - Date.parse(right.collectedAt),
   );
 }
@@ -44,7 +44,7 @@ export function buildDiagnosticTrend(
       ? []
       : [{ collectedAt: sample.collectedAt, value: numberValue(rawValue) }];
   });
-  if (!values.length) return [];
+  if (values.length === 0) return [];
   const minimum = Math.min(...values.map((item) => item.value));
   const maximum = Math.max(...values.map((item) => item.value));
   const range = maximum - minimum;

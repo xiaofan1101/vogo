@@ -1,15 +1,15 @@
 <script lang="ts" setup>
 import type { UploadProps } from 'ant-design-vue';
 
+import type { GalleryUploadProblem } from './gallery-image';
+
+import type { GalleryApi } from '#/api/system/gallery';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { message, Upload } from 'ant-design-vue';
 
-import {
-  createGalleryImageApi,
-  type GalleryApi,
-  updateGalleryImageApi,
-} from '#/api/system/gallery';
+import { createGalleryImageApi, updateGalleryImageApi } from '#/api/system/gallery';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 
@@ -21,7 +21,6 @@ import {
   GALLERY_STATUS_ENABLED,
   galleryNameFromFile,
   galleryUploadProblem,
-  type GalleryUploadProblem,
 } from './gallery-image';
 
 defineOptions({ name: 'GalleryImageEdit' });

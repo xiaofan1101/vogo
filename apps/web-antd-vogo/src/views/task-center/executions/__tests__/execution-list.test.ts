@@ -9,8 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
+import ExecutionsPage from '../index.vue';
+
 const api = vi.hoisted(() => ({ executions: vi.fn(), options: vi.fn() }));
-vi.mock('#/locales', async () => ({ $t: (await import('@vben/locales')).$t }));
+vi.mock('#/locales', async () => {
+  const locales = await import('@vben/locales');
+  return { $t: locales.$t };
+});
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
 vi.mock('#/api/job-center', () => ({
   cancelExecutionApi: vi.fn(),
@@ -40,8 +45,6 @@ vi.mock('#/components/history-range-picker.vue', () => ({
   },
 }));
 vi.mock('../detail-drawer.vue', () => ({ default: { render: () => null } }));
-
-import ExecutionsPage from '../index.vue';
 
 const cleanup: (() => void)[] = [];
 const previousLocale = i18n.global.locale.value;

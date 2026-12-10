@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { JobCenterApi } from '#/api/job-center';
+
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -8,7 +10,6 @@ import {
   getExecutionLogsApi,
   getExecutionShardAttemptsApi,
   getExecutionShardResultApi,
-  type JobCenterApi,
   subscribeExecutionLogsApi,
 } from '#/api/job-center';
 import { $t } from '#/locales';

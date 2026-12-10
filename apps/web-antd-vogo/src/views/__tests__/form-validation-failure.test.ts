@@ -103,7 +103,7 @@ function validationCalls(path: string): ValidationCall[] {
 // 挂载页面的行为测试见 system/user、tenant/list 等页面旁的 __tests__。
 describe('form validation failure handling', () => {
   it('handles a failed form validation wherever it is awaited', () => {
-    const calls = listSourceFiles(appRoot).flatMap(validationCalls);
+    const calls = listSourceFiles(appRoot).flatMap((path) => validationCalls(path));
 
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !call.handled).map((call) => call.location)).toEqual([]);

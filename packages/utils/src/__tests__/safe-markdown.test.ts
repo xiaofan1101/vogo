@@ -55,7 +55,7 @@ describe('safe Markdown rendering', () => {
     expect(renderSafeMarkdown('[docs](/docs/start)')).toContain(
       'href="/docs/start"',
     );
-    for (const href of ['//evil.example', '/\\evil.example']) {
+    for (const href of ['//evil.example', String.raw`/\evil.example`]) {
       expect(renderSafeMarkdown(`[x](${href})`)).not.toContain('href=');
     }
   });

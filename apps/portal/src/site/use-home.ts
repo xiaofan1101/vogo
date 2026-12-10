@@ -44,20 +44,24 @@ export function buildHomeView(
   siteName: string,
 ): HomeView {
   const { announcement, cases, cta, features, pricing, showcase } = sections;
-  const featureItems = items(sectionExtra<{ items?: FeatureItem[] }>(features).items);
-  const showcaseItems = items(sectionExtra<{ items?: ShowcaseItem[] }>(showcase).items);
-  const caseItems = items(sectionExtra<{ items?: CaseItem[] }>(cases).items);
-  const pricingExtra = sectionExtra<PricingExtra>(pricing);
+  const featureItems = items((sectionExtra(features) as { items?: FeatureItem[] }).items);
+  const showcaseItems = items((sectionExtra(showcase) as { items?: ShowcaseItem[] }).items);
+  const caseItems = items((sectionExtra(cases) as { items?: CaseItem[] }).items);
+  const pricingExtra = sectionExtra(pricing) as PricingExtra;
   const plans = items(pricingExtra.plans);
   const rows = items(pricingExtra.rows);
-  const ctaExtra = sectionExtra<{ primaryAction?: SiteAction; secondaryAction?: SiteAction }>(cta);
+  const ctaExtra = sectionExtra(cta) as {
+    primaryAction?: SiteAction;
+    secondaryAction?: SiteAction;
+  };
   return {
     announcement: announcement?.title
       ? { title: announcement.title, url: announcement.linkUrl }
       : undefined,
-    cases: caseItems.length
-      ? { items: caseItems, subtitle: cases!.subtitle, title: cases!.title }
-      : undefined,
+    cases:
+      cases && caseItems.length > 0
+        ? { items: caseItems, subtitle: cases.subtitle, title: cases.title }
+        : undefined,
     cta: cta?.title
       ? {
           primaryAction: ctaExtra.primaryAction,
@@ -66,16 +70,20 @@ export function buildHomeView(
           title: cta.title,
         }
       : undefined,
-    features: featureItems.length
-      ? { items: featureItems, subtitle: features!.subtitle, title: features!.title }
-      : undefined,
+    features:
+      features && featureItems.length > 0
+        ? { items: featureItems, subtitle: features.subtitle, title: features.title }
+        : undefined,
     hero: heroView(sections.hero, siteName),
     news: articles.slice(0, NEWS_LIMIT),
     pricing:
-      plans.length && rows.length
-        ? { plans, rows, subtitle: pricing!.subtitle, title: pricing!.title }
+      pricing && plans.length > 0 && rows.length > 0
+        ? { plans, rows, subtitle: pricing.subtitle, title: pricing.title }
         : undefined,
-    showcase: showcaseItems.length ? { items: showcaseItems, title: showcase!.title } : undefined,
+    showcase:
+      showcase && showcaseItems.length > 0
+        ? { items: showcaseItems, title: showcase.title }
+        : undefined,
   };
 }
 

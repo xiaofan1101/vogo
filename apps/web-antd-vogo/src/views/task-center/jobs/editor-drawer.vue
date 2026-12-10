@@ -1,17 +1,13 @@
 <script lang="ts" setup>
+import type { HandlerType, JobCenterApi, ScheduleType } from '#/api/job-center';
+
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import {
-  getJobDetailApi,
-  type HandlerType,
-  type JobCenterApi,
-  saveJobApi,
-  type ScheduleType,
-} from '#/api/job-center';
+import { getJobDetailApi, saveJobApi } from '#/api/job-center';
 import { $t } from '#/locales';
 
 import {
@@ -252,7 +248,9 @@ async function submit() {
     let agentSelector: Record<string, string>;
     try {
       const parsed = JSON.parse(handlerParamsText.value || '{}');
-      if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
+      if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+        throw new Error('handler params must be a JSON object');
+      }
       handlerParams = parsed;
     } catch {
       message.warning($t('task-center.validation.handlerParams'));
@@ -267,7 +265,7 @@ async function submit() {
         typeof parsed !== 'object' ||
         Object.values(parsed).some((value) => typeof value !== 'string')
       ) {
-        throw new Error();
+        throw new Error('agent selector must map labels to strings');
       }
       agentSelector = parsed;
     } catch {

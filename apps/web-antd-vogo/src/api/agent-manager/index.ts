@@ -322,7 +322,7 @@ export namespace AgentManagerApi {
   }
 }
 
-export const AGENT_DIAGNOSTIC_ANALYSIS_LIMIT = 2_000;
+export const AGENT_DIAGNOSTIC_ANALYSIS_LIMIT = 2000;
 
 const prefix = '/admin/agent-manager';
 const platformPrefix = '/admin/platform/agent-manager';
@@ -482,7 +482,7 @@ export async function getAllAgentNodesApi(
   for (let page = 1; ; page += 1) {
     const result = await getAgentNodesApi({ ...params, page, pageSize });
     items.push(...result.items);
-    if (!result.items.length || items.length >= result.total) return items;
+    if (result.items.length === 0 || items.length >= result.total) return items;
   }
 }
 
@@ -527,7 +527,7 @@ export async function getAgentDiagnosticAnalysisApi(
     });
     total = result.total;
     items.push(...result.items);
-    if (!result.items.length || items.length >= total) break;
+    if (result.items.length === 0 || items.length >= total) break;
   }
   return { items, total, truncated: items.length < total };
 }

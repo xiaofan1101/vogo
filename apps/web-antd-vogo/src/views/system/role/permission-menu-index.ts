@@ -21,12 +21,9 @@ export function buildPermissionMenuIndex(menus: RoleApi.PermissionMenu[]) {
     let parent = byId.get(menu.pid);
     while (parent && !visited.has(parent.id)) {
       visited.add(parent.id);
-      const target =
-        menu.type === 2 && parent.type === 1
-          ? pagesByModule
-          : menu.type === 3 && parent.type === 2 && !operationIndexed
-            ? operationsByPage
-            : undefined;
+      let target: Map<string, RoleApi.PermissionMenu[]> | undefined;
+      if (menu.type === 2 && parent.type === 1) target = pagesByModule;
+      else if (menu.type === 3 && parent.type === 2 && !operationIndexed) target = operationsByPage;
       if (target) {
         const children = target.get(parent.id) ?? [];
         children.push(menu);
@@ -59,16 +56,14 @@ export function buildPermissionMenuIndex(menus: RoleApi.PermissionMenu[]) {
   const navigationPages: RoleApi.PermissionMenu[] = [];
   const navigationPaths = new Map<string, RoleApi.PermissionMenu[]>();
   const pending = navigationRoots
-    .slice()
-    .reverse()
+    .toReversed()
     .map((node) => ({ node, parents: [] as RoleApi.PermissionMenu[] }));
-  while (pending.length) {
-    const { node, parents } = pending.pop()!;
+  for (let entry = pending.pop(); entry; entry = pending.pop()) {
+    const { node, parents } = entry;
     const path = [...parents, node.menu];
     navigationPaths.set(node.menu.id, path);
     if (node.menu.type === 2) navigationPages.push(node.menu);
-    for (const child of node.children.slice().reverse())
-      pending.push({ node: child, parents: path });
+    for (const child of node.children.toReversed()) pending.push({ node: child, parents: path });
   }
   return {
     byId,

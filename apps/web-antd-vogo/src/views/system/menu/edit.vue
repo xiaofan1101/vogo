@@ -1,13 +1,19 @@
 <script lang="ts" setup>
+import type { TreeSelectProps } from 'ant-design-vue';
+
+import type { MenuPageMode } from './menu-page-mode';
+
+import type { MenuApi } from '#/api/system/menu';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
-import { message, type TreeSelectProps } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 
-import { editMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { editMenuApi, getMenuListApi } from '#/api/system/menu';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 
-import { isWebAddress, menuEditPayload, type MenuPageMode, menuPageMode } from './menu-page-mode';
+import { isWebAddress, menuEditPayload, menuPageMode } from './menu-page-mode';
 import { MENU_TYPE } from './menu-type';
 
 defineOptions({ name: 'MenuEdit' });

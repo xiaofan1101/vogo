@@ -103,8 +103,9 @@ export function useLargeUploads(options: LargeUploadsOptions) {
   }
 
   function remove(key: string) {
-    const index = items.findIndex((item) => item.key === key);
-    if (index === -1 || ACTIVE_PHASES.has(items[index]!.phase)) return;
+    const index = items.findIndex((entry) => entry.key === key);
+    const item = items[index];
+    if (!item || ACTIVE_PHASES.has(item.phase)) return;
     items.splice(index, 1);
     uploads.delete(key);
   }

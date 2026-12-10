@@ -44,7 +44,7 @@ function jsonFiles(directory: string) {
   return readdirSync(directory, { withFileTypes: true })
     .filter((entry) => entry.isFile() && extname(entry.name) === '.json')
     .map((entry) => entry.name)
-    .sort();
+    .toSorted();
 }
 
 function readJson(path: string): JsonValue {
@@ -84,7 +84,8 @@ function emptyContainers(value: JsonValue, prefix = '', result: string[] = []) {
 
 function placeholders(value: JsonValue) {
   if (typeof value !== 'string') return [];
-  return [...value.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]).sort();
+  // 捕获组一定参与匹配，?? 只为收窄类型。
+  return [...value.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1] ?? '').toSorted();
 }
 
 function sourceFiles(directory: string): string[] {
@@ -118,10 +119,10 @@ function catalogKeys() {
 
 function withoutCommentsAndStyles(source: string) {
   return source
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
+    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replaceAll(/<!--[\s\S]*?-->/g, '')
+    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+    .replaceAll(/^\s*\/\/.*$/gm, '');
 }
 
 let appLocalesReady: Promise<void> | undefined;
@@ -145,8 +146,8 @@ describe('locale completeness', () => {
         const en = flattenLeaves(enJson);
         const zh = flattenLeaves(zhJson);
 
-        expect([...en.keys()].sort(), `${root.name}/${file} key set`).toEqual(
-          [...zh.keys()].sort(),
+        expect([...en.keys()].toSorted(), `${root.name}/${file} key set`).toEqual(
+          [...zh.keys()].toSorted(),
         );
         expect(emptyContainers(enJson), `${root.name}/en-US/${file} empty containers`).toEqual([]);
         expect(emptyContainers(zhJson), `${root.name}/zh-CN/${file} empty containers`).toEqual([]);
@@ -157,17 +158,16 @@ describe('locale completeness', () => {
           expect(placeholders(enValue), `${root.name}/${file}:${key} placeholders`).toEqual(
             placeholders(zhValue ?? null),
           );
+          // 非字符串叶子不检查文字内容：取不到文字时按 null 处理，下面的断言自然通过。
+          const enText = typeof enValue === 'string' ? enValue : null;
+          const zhText = typeof zhValue === 'string' ? zhValue : null;
           expect(enValue, `${root.name}/en-US/${file}:${key} empty value`).not.toBeNull();
-          if (typeof enValue === 'string') {
-            expect(enValue.trim(), `${root.name}/en-US/${file}:${key} empty string`).not.toBe('');
-            expect(enValue, `${root.name}/en-US/${file}:${key} contains Chinese`).not.toMatch(
-              /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u,
-            );
-          }
+          expect(enText?.trim(), `${root.name}/en-US/${file}:${key} empty string`).not.toBe('');
+          expect(enText ?? '', `${root.name}/en-US/${file}:${key} contains Chinese`).not.toMatch(
+            /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u,
+          );
           expect(zhValue, `${root.name}/zh-CN/${file}:${key} empty value`).not.toBeNull();
-          if (typeof zhValue === 'string') {
-            expect(zhValue.trim(), `${root.name}/zh-CN/${file}:${key} empty string`).not.toBe('');
-          }
+          expect(zhText?.trim(), `${root.name}/zh-CN/${file}:${key} empty string`).not.toBe('');
         }
       }
     }
@@ -200,7 +200,7 @@ describe('locale completeness', () => {
       const source = withoutCommentsAndStyles(readFileSync(file, 'utf8'));
       // 汉字，以及中文标点（、。「」等）和全角符号（（）：，等）：英文界面里也会原样显示。
       for (const match of source.matchAll(
-        /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]+/gu,
+        /[\u3000-\u303F\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]+/gu,
       )) {
         const line = source.slice(0, match.index).split('\n').length;
         hardCoded.push(`${file}:${line} -> ${match[0]}`);

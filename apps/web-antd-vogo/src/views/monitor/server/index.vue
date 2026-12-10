@@ -1,10 +1,13 @@
 <script lang="ts" setup>
+import type { MonitorOperationsApi } from '#/api/monitor/operations';
+import type { ServerApi } from '#/api/monitor/server';
+
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
-import { getHostTrendApi, type MonitorOperationsApi } from '#/api/monitor/operations';
-import { getServerInfoApi, type ServerApi } from '#/api/monitor/server';
+import { getHostTrendApi } from '#/api/monitor/operations';
+import { getServerInfoApi } from '#/api/monitor/server';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';

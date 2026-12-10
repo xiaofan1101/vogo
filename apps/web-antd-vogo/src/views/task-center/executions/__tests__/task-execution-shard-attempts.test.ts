@@ -82,9 +82,10 @@ async function mountDrawer() {
   // 详情每个分片只带最近几次尝试，尝试总数随分片返回。
   api.detail.mockResolvedValue({
     ...execution,
-    attempts: [23, 24, 25]
-      .map((attemptNo) => attemptOf('S-A', attemptNo))
-      .concat(attemptOf('S-B', 1)),
+    attempts: [
+      ...[23, 24, 25].map((attemptNo) => attemptOf('S-A', attemptNo)),
+      attemptOf('S-B', 1),
+    ],
     result: {},
     shards: [shardOf('S-A', 0, 25), shardOf('S-B', 1, 1)],
     triggerParams: {},

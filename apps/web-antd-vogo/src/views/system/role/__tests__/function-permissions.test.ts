@@ -10,10 +10,10 @@ import FunctionPermissions from '../function-permissions.vue';
 
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('#/locales', () => ({
-  $t: (key: string, values?: Record<string, unknown>) => {
+  $t: (key: string, values?: Record<string, number | string>) => {
     const value = labels[key.split('.').at(-1) as keyof typeof labels];
     return typeof value === 'string'
-      ? value.replace(/\{(\w+)\}/g, (_, key) => String(values?.[key] ?? ''))
+      ? value.replaceAll(/\{(\w+)\}/g, (_, key) => String(values?.[key] ?? ''))
       : key;
   },
 }));

@@ -1,8 +1,9 @@
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import {
-  type ConfigCenterApi,
   getConfigAppsApi,
   getConfigClustersApi,
   getConfigEnvironmentsApi,
@@ -46,7 +47,7 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
 
   const routeAppId = computed(() => {
     const value = route.query.appId;
-    return String((Array.isArray(value) ? value[0] : value) ?? '');
+    return (Array.isArray(value) ? value[0] : value) ?? '';
   });
 
   const selectedApp = computed(() => apps.value.find((item) => item.id === selectedAppId.value));
@@ -81,23 +82,36 @@ export function useConfigWorkspace(clearItemSelection: () => void) {
   }
 
   async function loadEnvironments() {
-    if (!selectedAppId.value) return void (environments.value = []);
-    environments.value = (await getConfigEnvironmentsApi(selectedAppId.value)).items;
+    if (!selectedAppId.value) {
+      environments.value = [];
+      return;
+    }
+    const result = await getConfigEnvironmentsApi(selectedAppId.value);
+    environments.value = result.items;
     if (!environments.value.some((item) => item.id === selectedEnvironmentId.value))
       selectedEnvironmentId.value = environments.value[0]?.id;
   }
 
   async function loadClusters() {
-    if (!selectedEnvironmentId.value) return void (clusters.value = []);
-    clusters.value = (await getConfigClustersApi(selectedEnvironmentId.value)).items;
+    if (!selectedEnvironmentId.value) {
+      clusters.value = [];
+      return;
+    }
+    const result = await getConfigClustersApi(selectedEnvironmentId.value);
+    clusters.value = result.items;
     if (!clusters.value.some((item) => item.id === selectedClusterId.value))
       selectedClusterId.value = clusters.value[0]?.id;
   }
 
   async function loadNamespaces() {
-    if (!selectedClusterId.value) return void (namespaces.value = []);
-    namespaces.value = (await getConfigNamespacesApi(selectedClusterId.value)).items;
-    links.value = (await getNamespaceLinksApi(selectedClusterId.value)).items;
+    if (!selectedClusterId.value) {
+      namespaces.value = [];
+      return;
+    }
+    const namespaceResult = await getConfigNamespacesApi(selectedClusterId.value);
+    namespaces.value = namespaceResult.items;
+    const linkResult = await getNamespaceLinksApi(selectedClusterId.value);
+    links.value = linkResult.items;
     if (!namespaces.value.some((item) => item.id === selectedNamespaceId.value)) {
       selectedNamespaceId.value = namespaces.value[0]?.id;
       itemPage.value = 1;

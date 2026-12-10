@@ -8,10 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerFieldAwareControls } from '#/components/field-aware-controls';
 import { registerResizableTable } from '#/components/resizable-table';
 
+import { fieldAwarePayload, refreshFieldAccess, useFieldAccess } from '../use-field-access';
+
 const mocks = vi.hoisted(() => ({ store: { accessToken: 'fixture' }, load: vi.fn() }));
 vi.mock('@vben/stores', () => ({ useAccessStore: () => mocks.store }));
 vi.mock('#/api/core/field-access', () => ({ getFieldAccessApi: mocks.load }));
-import { fieldAwarePayload, refreshFieldAccess, useFieldAccess } from '../use-field-access';
 
 const contract: FieldAccess = {
   modes: {

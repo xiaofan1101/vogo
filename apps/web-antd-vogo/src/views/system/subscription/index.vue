@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { SubscriptionApi } from '#/api/system/subscription';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -10,7 +12,6 @@ import {
   getSubscriptionOrderListApi,
   getSubscriptionOverviewApi,
   renewSubscriptionApi,
-  type SubscriptionApi,
 } from '#/api/system/subscription';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';

@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+import type { GenApi } from '#/api/dev/gen';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteGenCodesApi, type GenApi, getGenCodesListApi, getGenDetailApi } from '#/api/dev/gen';
+import { deleteGenCodesApi, getGenCodesListApi, getGenDetailApi } from '#/api/dev/gen';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';

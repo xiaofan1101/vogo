@@ -1,7 +1,10 @@
 <script lang="ts" setup>
+import type { PropConfig, VisualField } from './field-library';
+
+import type { GenApi } from '#/api/dev/gen';
+
 import { computed } from 'vue';
 
-import { type GenApi } from '#/api/dev/gen';
 import { $t } from '#/locales';
 
 import {
@@ -11,8 +14,6 @@ import {
   defaultTableProps,
   designTypes,
   getDesignTypeLabel,
-  type PropConfig,
-  type VisualField,
 } from './field-library';
 
 defineOptions({ name: 'FieldPropertyPanel' });

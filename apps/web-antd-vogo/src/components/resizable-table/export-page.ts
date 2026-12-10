@@ -58,12 +58,13 @@ export function currentPageRows(
     [...row.children]
       .filter((cell) => !cell.matches(EXTRA_CELLS))
       .filter((_, index) => !isActionColumn(leaves[index]))
-      .map(cellText);
+      .map((cell) => cellText(cell));
   const headerRows = root.querySelectorAll('thead > tr');
-  const header = headerRows.length > 0 ? visibleText(headerRows[headerRows.length - 1]!) : [];
+  const lastHeaderRow = [...headerRows].at(-1);
+  const header = lastHeaderRow ? visibleText(lastHeaderRow) : [];
   const body = [
     ...root.querySelectorAll(selectedOnly ? SELECTED_ROW : 'tbody > tr.ant-table-row'),
-  ].map(visibleText);
+  ].map((row) => visibleText(row));
   return [header, ...body];
 }
 

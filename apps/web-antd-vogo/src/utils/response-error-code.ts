@@ -6,4 +6,4 @@ export function responseErrorCode(error: unknown): number | undefined {
 }
 
 /** 租户要求开启二次验证而当前账号还没绑定（后端 consts.CodeMfaSetupRequired）：只放行绑定需要的接口。 */
-export const MFA_SETUP_REQUIRED_CODE = 30009;
+export const MFA_SETUP_REQUIRED_CODE = 30_009;

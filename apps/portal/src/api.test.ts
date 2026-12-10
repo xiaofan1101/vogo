@@ -12,9 +12,7 @@ afterEach(() => {
 function stubFetch(status: number) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () => new Response(JSON.stringify({ code: 61, message: '登录已失效' }), { status }),
-    ),
+    vi.fn(async () => Response.json({ code: 61, message: '登录已失效' }, { status })),
   );
 }
 
@@ -44,7 +42,7 @@ describe('portal request', () => {
     onMemberUnauthorized(handler);
     stubFetch(401);
 
-    await expect(request('/member/profile')).rejects.toThrow();
+    await expect(request('/member/profile')).rejects.toThrow('登录已失效');
 
     expect(handler).not.toHaveBeenCalled();
   });
@@ -52,7 +50,7 @@ describe('portal request', () => {
   it('keeps the HTTP status so pages can tell a missing item from a failure', async () => {
     stubFetch(400);
 
-    const error = await request('/cms/article/detail').catch((reason: unknown) => reason);
+    const error = await request('/cms/article/detail').catch((error_: unknown) => error_);
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(400);
@@ -60,9 +58,8 @@ describe('portal request', () => {
   });
 
   it('sends the same device id with every request', async () => {
-    const fetchMock = vi.fn(
-      async (_url: string, _init?: RequestInit) =>
-        new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 }),
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ code: 0, data: {} }, { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -84,15 +81,14 @@ describe('portal request', () => {
         throw new DOMException('quota exceeded', 'QuotaExceededError');
       },
     });
-    const fetchMock = vi.fn(
-      async (_url: string, _init?: RequestInit) =>
-        new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 }),
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ code: 0, data: {} }, { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(request('/site/config')).resolves.toEqual({});
 
-    expect(new Headers(fetchMock.mock.calls[0]![1]?.headers).has('X-Device-Id')).toBe(false);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has('X-Device-Id')).toBe(false);
   });
 
   it('treats only 400 and 404 answers as missing content', () => {

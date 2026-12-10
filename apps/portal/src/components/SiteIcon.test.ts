@@ -14,7 +14,7 @@ async function renderIcon(name: string) {
   return html;
 }
 
-describe('SiteIcon', () => {
+describe('siteIcon', () => {
   it('renders a known icon', async () => {
     expect(await renderIcon('layers')).toContain('<svg');
   });

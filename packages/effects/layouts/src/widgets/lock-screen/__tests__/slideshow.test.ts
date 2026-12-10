@@ -11,7 +11,7 @@ describe('lock screen play order', () => {
   it('shuffles every image once and never repeats the previous image first', () => {
     const order = playOrder(5, 'random', 4, () => 0.999);
 
-    expect([...order].sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(order.toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
     expect(order[0]).not.toBe(4);
   });
 });

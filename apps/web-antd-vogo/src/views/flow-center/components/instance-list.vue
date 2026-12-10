@@ -34,13 +34,10 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChange
 const detailOpen = ref(false);
 const selected = ref('');
 const delegationOpen = ref(false);
-const tabs = computed(() =>
-  props.tasks
-    ? ['todo', 'done', 'cc', 'mine']
-    : hasAccessByCodes(['flow:instance:manage'])
-      ? ['related', 'manage']
-      : ['related'],
-);
+const tabs = computed(() => {
+  if (props.tasks) return ['todo', 'done', 'cc', 'mine'];
+  return hasAccessByCodes(['flow:instance:manage']) ? ['related', 'manage'] : ['related'];
+});
 async function load() {
   loading.value = true;
   try {

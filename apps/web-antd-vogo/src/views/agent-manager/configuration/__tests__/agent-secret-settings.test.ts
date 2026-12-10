@@ -28,7 +28,7 @@ const cloudItem = (
   return item;
 };
 
-describe('Agent sensitive setting editor contracts', () => {
+describe('agent sensitive setting editor contracts', () => {
   it('exposes only the tenant-safe explicit credential allowlist', () => {
     expect(secretProviders).toEqual([
       'plaintext',

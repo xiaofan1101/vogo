@@ -1,19 +1,18 @@
 <script lang="ts" setup>
+import type { CronRule } from './cron-builder';
+
+import type { CronApi } from '#/api/system/cron';
+
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { type CronApi, editCronApi, getCronHandlersApi, previewCronApi } from '#/api/system/cron';
+import { editCronApi, getCronHandlersApi, previewCronApi } from '#/api/system/cron';
 import DictSelect from '#/components/dict-select.vue';
 import { $t } from '#/locales';
 import { labelText } from '#/utils/list-text';
 
-import {
-  buildCronExpression,
-  CRON_RULE_KINDS,
-  type CronRule,
-  DEFAULT_CRON_RULE,
-} from './cron-builder';
+import { buildCronExpression, CRON_RULE_KINDS, DEFAULT_CRON_RULE } from './cron-builder';
 import { cronHandlerLabel } from './cron-status';
 
 defineOptions({ name: 'CronEdit' });
@@ -106,34 +105,33 @@ const rules = computed(() => ({
 
 watch(open, async (val) => {
   if (val) {
-    handlers.value = (await getCronHandlersApi()).items;
+    const result = await getCronHandlersApi();
+    handlers.value = result.items;
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        id: props.record.id,
-        name: props.record.name,
-        groupName: props.record.groupName,
-        invokeTarget: props.record.invokeTarget,
-        cronExpression: props.record.cronExpression,
-        misfirePolicy: props.record.misfirePolicy,
-        concurrent: props.record.concurrent,
-        status: props.record.status,
-        sort: props.record.sort,
-        remark: props.record.remark,
-      };
-    } else {
-      formState.value = {
-        name: '',
-        groupName: '',
-        invokeTarget: '',
-        cronExpression: '',
-        misfirePolicy: 1,
-        concurrent: false,
-        status: 1,
-        sort: 0,
-        remark: '',
-      };
-    }
+    formState.value = props.record
+      ? {
+          id: props.record.id,
+          name: props.record.name,
+          groupName: props.record.groupName,
+          invokeTarget: props.record.invokeTarget,
+          cronExpression: props.record.cronExpression,
+          misfirePolicy: props.record.misfirePolicy,
+          concurrent: props.record.concurrent,
+          status: props.record.status,
+          sort: props.record.sort,
+          remark: props.record.remark,
+        }
+      : {
+          name: '',
+          groupName: '',
+          invokeTarget: '',
+          cronExpression: '',
+          misfirePolicy: 1,
+          concurrent: false,
+          status: 1,
+          sort: 0,
+          remark: '',
+        };
     generatorOpen.value = false;
     clearTimeout(previewTimer);
     await loadPreview(formState.value.cronExpression);

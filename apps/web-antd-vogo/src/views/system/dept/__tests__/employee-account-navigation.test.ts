@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import DirectoryEmployees from '../employees.vue';
+
 const api = vi.hoisted(() => ({
   list: vi.fn(),
   primary: vi.fn(),
@@ -25,8 +27,6 @@ vi.mock('#/api/system/employee', () => ({
   setEmployeePrimaryApi: api.primary,
   associateEmployeeApi: api.associate,
 }));
-
-import DirectoryEmployees from '../employees.vue';
 
 const accountId = '9007199254740993';
 const employee = (id: string, userId: string): Employee => ({

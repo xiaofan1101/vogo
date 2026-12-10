@@ -46,7 +46,7 @@ export async function restoreTenantBackupApi(
 }
 
 export async function downloadTenantBackupApi(id: string) {
-  return requestClient.download<Blob>('/admin/platform/backup/download', {
+  return requestClient.download('/admin/platform/backup/download', {
     params: { id },
   });
 }

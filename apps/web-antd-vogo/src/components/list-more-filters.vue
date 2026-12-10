@@ -38,7 +38,7 @@ const visibleFields = computed(() =>
 watch(
   () => props.fields.filter((field) => !fieldAccess.canView(field.key)).map((field) => field.key),
   (hidden) => {
-    for (const key of hidden) delete values.value[key];
+    for (const key of hidden) Reflect.deleteProperty(values.value, key);
   },
 );
 const count = computed(() => {

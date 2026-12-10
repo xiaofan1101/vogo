@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { DeletedDataApi } from '#/api/system/deleted-data';
+
 import { computed, onBeforeUnmount, reactive, ref, useSlots, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -8,7 +10,6 @@ import { formatDateTime } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type DeletedDataApi,
   getDeletedDataListApi,
   previewDeletedDataApi,
   purgeDeletedDataApi,
@@ -173,6 +174,11 @@ function restoreNotice() {
   return '';
 }
 
+function impactMessageKey(action: DeletedDataApi.Action, deferred: boolean | undefined) {
+  if (deferred) return 'deleted-data.deferredPurgeImpact';
+  return action === 'purge' ? 'deleted-data.purgeImpact' : 'deleted-data.restoreImpact';
+}
+
 async function mutate(action: DeletedDataApi.Action, ids: string[]) {
   if (
     busy.value ||
@@ -201,17 +207,10 @@ async function mutate(action: DeletedDataApi.Action, ids: string[]) {
     Modal.confirm({
       title: $t(action === 'purge' ? 'deleted-data.purgeConfirm' : 'deleted-data.restoreConfirm'),
       content:
-        $t(
-          impact.deferred
-            ? 'deleted-data.deferredPurgeImpact'
-            : action === 'purge'
-              ? 'deleted-data.purgeImpact'
-              : 'deleted-data.restoreImpact',
-          {
-            records: impact.records,
-            related: impact.relatedCount,
-          },
-        ) + (action === 'restore' ? ` ${restoreNotice()}` : ''),
+        $t(impactMessageKey(action, impact.deferred), {
+          records: impact.records,
+          related: impact.relatedCount,
+        }) + (action === 'restore' ? ` ${restoreNotice()}` : ''),
       okText: $t(action === 'purge' ? 'deleted-data.purge' : 'deleted-data.restore'),
       okButtonProps: { danger: action === 'purge' },
       onCancel() {

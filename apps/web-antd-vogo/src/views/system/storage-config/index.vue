@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { StorageConfigApi } from '#/api/system/storage-config';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -10,7 +12,6 @@ import {
   getStorageConfigUsageApi,
   migrateStorageConfigApi,
   setDefaultStorageConfigApi,
-  type StorageConfigApi,
   testStorageConfigApi,
 } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';

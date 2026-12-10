@@ -33,7 +33,7 @@ async function flush() {
 
 async function clickButton(text: string) {
   const target = [...document.querySelectorAll<HTMLButtonElement>('button')]
-    .reverse()
+    .toReversed()
     .find((node) => node.textContent?.replaceAll(' ', '') === text);
   expect(target, `button ${text}`).toBeDefined();
   target!.click();

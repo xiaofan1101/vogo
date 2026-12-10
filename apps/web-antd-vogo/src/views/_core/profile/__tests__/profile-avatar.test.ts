@@ -6,6 +6,8 @@ import Antd from 'ant-design-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import ProfileSummary from '../profile-summary.vue';
+
 const state = vi.hoisted(() => ({
   info: vi.fn(),
   setAvatar: vi.fn(),
@@ -29,8 +31,6 @@ vi.mock('#/components/avatar-upload.vue', () => ({
     },
   }),
 }));
-
-import ProfileSummary from '../profile-summary.vue';
 
 const cleanup: (() => void)[] = [];
 const profile = {
@@ -61,7 +61,7 @@ function mount(avatar: string) {
     realName: 'Admin',
     userId: '1',
     username: 'admin',
-  } as never);
+  });
   const host = document.createElement('div');
   document.body.append(host);
   const app = createApp({ render: () => h(ProfileSummary, { profile }) });

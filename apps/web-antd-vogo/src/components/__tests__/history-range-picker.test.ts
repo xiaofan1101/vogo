@@ -3,6 +3,8 @@ import { createApp, h, nextTick, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import HistoryRangePicker from '../history-range-picker.vue';
+
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('ant-design-vue', async () => {
   const { defineComponent, h } = await import('vue');
@@ -59,8 +61,6 @@ vi.mock('ant-design-vue', async () => {
     },
   };
 });
-
-import HistoryRangePicker from '../history-range-picker.vue';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -147,7 +147,7 @@ describe('history range picker', () => {
   ])('asks for what the mode accepts in the placeholders (%o)', (props, placeholder) => {
     const picker = mountPicker(props);
     expect(
-      picker.element.querySelector('[data-placeholder]')?.getAttribute('data-placeholder'),
+      picker.element.querySelector<HTMLElement>('[data-placeholder]')?.dataset.placeholder,
     ).toBe(placeholder);
   });
 

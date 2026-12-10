@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { saveCertificateAuthorityApi } from '#/api/agent-manager';
-import { type AgentManagerApi } from '#/api/agent-manager';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'AgentAuthorityEditor' });

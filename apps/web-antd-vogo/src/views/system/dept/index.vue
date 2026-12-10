@@ -1,11 +1,14 @@
 <script lang="ts" setup>
+import type { DeptApi } from '#/api/system/dept';
+import type { ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
+import { deleteDeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
@@ -18,8 +21,7 @@ import {
   completeListFilterFields,
   matchesCompleteListFilters,
 } from '#/utils/complete-list-filter-fields';
-import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
-import { filterListTree } from '#/utils/list-filters';
+import { filterListTree, resetListFilters } from '#/utils/list-filters';
 import { labelValue } from '#/utils/list-text';
 
 import DeptEdit from './edit.vue';
@@ -66,10 +68,10 @@ async function loadData() {
   loading.value = true;
   try {
     dataSource.value = await getDeptListApi();
-    if (!expandedKeys.value.length)
+    if (expandedKeys.value.length === 0)
       expandedKeys.value = [ALL_ORGANIZATIONS, ...dataSource.value.map((n) => n.id)];
     if (
-      selectedKeys.value.length &&
+      selectedKeys.value.length > 0 &&
       selectedKeys.value[0] !== ALL_ORGANIZATIONS &&
       selectedKeys.value[0] !== UNASSIGNED_DEPARTMENT &&
       !flatten(dataSource.value).some((n) => n.id === selectedKeys.value[0])

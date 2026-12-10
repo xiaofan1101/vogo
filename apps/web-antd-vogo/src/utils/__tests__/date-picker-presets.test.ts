@@ -1,3 +1,5 @@
+import type { SFCDescriptor } from 'vue/compiler-sfc';
+
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -6,7 +8,7 @@ import { setCurrentTimezone } from '@vben/utils';
 import dayjs from 'dayjs';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parse, type SFCDescriptor } from 'vue/compiler-sfc';
+import { parse } from 'vue/compiler-sfc';
 
 import {
   createDatePickerPresets,

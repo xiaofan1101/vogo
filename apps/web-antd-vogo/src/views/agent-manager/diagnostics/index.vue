@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import type { TrendMetric } from './diagnostic-analysis';
+
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -9,7 +13,6 @@ import { Empty } from 'ant-design-vue';
 
 import {
   AGENT_DIAGNOSTIC_ANALYSIS_LIMIT,
-  type AgentManagerApi,
   getAgentDiagnosticAnalysisApi,
   getAgentDiagnosticsApi,
   getAllAgentNodesApi,
@@ -20,11 +23,7 @@ import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
-import {
-  buildDiagnosticTrend,
-  evaluateDiagnosticThresholds,
-  type TrendMetric,
-} from './diagnostic-analysis';
+import { buildDiagnosticTrend, evaluateDiagnosticThresholds } from './diagnostic-analysis';
 
 defineOptions({ name: 'AgentDiagnostics' });
 
@@ -69,7 +68,7 @@ const filters = reactive({
 
 const latest = computed(
   () =>
-    [...analysisSamples.value].sort(
+    analysisSamples.value.toSorted(
       (left, right) => Date.parse(right.collectedAt) - Date.parse(left.collectedAt),
     )[0],
 );
@@ -115,7 +114,7 @@ const comparisonRows = computed<ComparisonRow[]>(() =>
       const node = nodes.value.find((item) => item.id === nodeId);
       const analysis = comparisonSamples.value[nodeId];
       const samples = analysis?.items ?? [];
-      const latestSample = [...samples].sort(
+      const latestSample = samples.toSorted(
         (left, right) => Date.parse(right.collectedAt) - Date.parse(left.collectedAt),
       )[0];
       return {

@@ -72,7 +72,7 @@ export function retryExportTaskApi(id: string) {
 }
 
 export function downloadExportTaskApi(id: string) {
-  return requestClient.download<Blob>('/admin/export-task/download', { params: { id } });
+  return requestClient.download('/admin/export-task/download', { params: { id } });
 }
 
 export function getQueueOverviewApi() {

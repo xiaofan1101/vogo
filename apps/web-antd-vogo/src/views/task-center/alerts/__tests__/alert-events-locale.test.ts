@@ -5,16 +5,19 @@ import { i18n } from '@vben/locales';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import EventsPanel from '../events-panel.vue';
+
 const api = vi.hoisted(() => ({ events: vi.fn(), rules: vi.fn() }));
-vi.mock('#/locales', async () => ({ $t: (await import('@vben/locales')).$t }));
+vi.mock('#/locales', async () => {
+  const locales = await import('@vben/locales');
+  return { $t: locales.$t };
+});
 vi.mock('#/api/job-center', () => ({
   cancelAlertEventApi: vi.fn(),
   getAlertEventsApi: api.events,
   getAlertRulesApi: api.rules,
   retryAlertEventApi: vi.fn(),
 }));
-
-import EventsPanel from '../events-panel.vue';
 
 const cleanup: (() => void)[] = [];
 const previousLocale = i18n.global.locale.value;

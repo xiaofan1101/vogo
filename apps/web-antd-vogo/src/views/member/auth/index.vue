@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import type {
+  MemberAuthHealth,
+  MemberProviderConfig,
+  MemberProviderSave,
+  MemberSMSConfig,
+} from '#/api/member/auth';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 
@@ -8,17 +15,11 @@ import { message } from 'ant-design-vue';
 
 import {
   getMemberAuthHealthApi,
-  type MemberAuthHealth,
-  retryMemberRevokeApi,
-} from '#/api/member/auth';
-import {
   getMemberAvailableAppsApi,
   getMemberProvidersApi,
   getMemberSMSConfigApi,
   grantMemberAppApi,
-  type MemberProviderConfig,
-  type MemberProviderSave,
-  type MemberSMSConfig,
+  retryMemberRevokeApi,
   saveMemberProviderApi,
   saveMemberSMSConfigApi,
 } from '#/api/member/auth';

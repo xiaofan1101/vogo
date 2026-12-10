@@ -10,7 +10,7 @@ export type TableBatchAction = 'delete' | 'disable' | 'enable';
 interface TableBatchSelectionOptions<RecordType> {
   deleteRequest?: (ids: string[]) => Promise<unknown>;
   getCheckboxProps?: (record: RecordType) => { disabled?: boolean };
-  onSuccess?: () => Promise<unknown> | unknown;
+  onSuccess?: () => unknown;
   statusRequest?: (ids: string[], enabled: boolean) => Promise<unknown>;
 }
 

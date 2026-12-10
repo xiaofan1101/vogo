@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useUserStore } from '@vben/stores';
@@ -6,7 +8,6 @@ import { useUserStore } from '@vben/stores';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type AgentManagerApi,
   deletePlatformRuntimeEnvironmentApi,
   deleteRuntimeEnvironmentApi,
   getPlatformRuntimeEnvironmentsApi,
@@ -69,14 +70,14 @@ const {
 } = useTableBatchSelection<AgentManagerApi.RuntimeEnvironment>({
   deleteRequest: (ids) => {
     if (isPlatformTenant.value) {
-      return deletePlatformRuntimeEnvironmentApi(selectedTenantId.value!, ids);
+      return deletePlatformRuntimeEnvironmentApi(selectedTenantId.value ?? '', ids);
     }
     return deleteRuntimeEnvironmentApi(ids);
   },
   onSuccess: loadData,
   statusRequest: (ids, enabled) => {
     if (isPlatformTenant.value) {
-      return setPlatformRuntimeEnvironmentStatusApi(selectedTenantId.value!, ids, enabled);
+      return setPlatformRuntimeEnvironmentStatusApi(selectedTenantId.value ?? '', ids, enabled);
     }
     return setRuntimeEnvironmentStatusApi(ids, enabled);
   },
@@ -101,17 +102,16 @@ async function loadData() {
       pageSize: pagination.pageSize,
       status: filters.status,
     };
-    if (isPlatformTenant.value && !selectedTenantId.value) {
+    const tenantId = selectedTenantId.value;
+    if (isPlatformTenant.value && !tenantId) {
       items.value = [];
       pagination.total = 0;
       return;
     }
-    const data = isPlatformTenant.value
-      ? await getPlatformRuntimeEnvironmentsApi({
-          ...params,
-          tenantId: selectedTenantId.value!,
-        })
-      : await getRuntimeEnvironmentsApi(params);
+    const data =
+      isPlatformTenant.value && tenantId
+        ? await getPlatformRuntimeEnvironmentsApi({ ...params, tenantId })
+        : await getRuntimeEnvironmentsApi(params);
     items.value = data.items;
     pagination.total = data.total;
   } catch {
@@ -183,11 +183,9 @@ async function save() {
 }
 
 async function changeStatus(item: AgentManagerApi.RuntimeEnvironment, enabled: boolean) {
-  if (isPlatformTenant.value) {
-    await setPlatformRuntimeEnvironmentStatusApi(item.tenantId, [item.id], enabled);
-  } else {
-    await setRuntimeEnvironmentStatusApi([item.id], enabled);
-  }
+  await (isPlatformTenant.value
+    ? setPlatformRuntimeEnvironmentStatusApi(item.tenantId, [item.id], enabled)
+    : setRuntimeEnvironmentStatusApi([item.id], enabled));
   message.success($t('agent-manager.common.statusChanged'));
   await loadData();
 }
@@ -197,11 +195,9 @@ function remove(item: AgentManagerApi.RuntimeEnvironment) {
     content: $t('agent-manager.environments.deleteConfirm', { name: item.name }),
     title: $t('agent-manager.environments.delete'),
     async onOk() {
-      if (isPlatformTenant.value) {
-        await deletePlatformRuntimeEnvironmentApi(item.tenantId, [item.id]);
-      } else {
-        await deleteRuntimeEnvironmentApi([item.id]);
-      }
+      await (isPlatformTenant.value
+        ? deletePlatformRuntimeEnvironmentApi(item.tenantId, [item.id])
+        : deleteRuntimeEnvironmentApi([item.id]));
       // 删掉的行不能留在勾选里，否则之后的批量操作会整批失败。
       clearBatchSelection();
       message.success($t('agent-manager.common.deleted'));

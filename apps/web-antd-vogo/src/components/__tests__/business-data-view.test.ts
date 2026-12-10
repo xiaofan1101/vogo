@@ -2,6 +2,8 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import BusinessDataView from '../business-data-view.vue';
+
 const api = vi.hoisted(() => ({
   list: vi.fn(),
   preview: vi.fn(),
@@ -27,8 +29,6 @@ vi.mock('ant-design-vue', () => ({
   message: { success: vi.fn() },
   Modal: { confirm: api.confirm },
 }));
-
-import BusinessDataView from '../business-data-view.vue';
 
 const Table = defineComponent({
   name: 'ATable',

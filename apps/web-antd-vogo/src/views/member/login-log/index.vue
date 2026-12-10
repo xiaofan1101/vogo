@@ -1,18 +1,16 @@
 <script lang="ts" setup>
+import type { MemberApi } from '#/api/member/member';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getMemberLoginLogApi, type MemberApi } from '#/api/member/member';
+import { getMemberLoginLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLoginLog' });
 const extraFilters = reactive<ListFilterValues>({});

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { AttachmentApi } from '#/api/system/attachment';
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { downloadFileFromBlob } from '@vben/utils';
@@ -6,7 +8,6 @@ import { downloadFileFromBlob } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type AttachmentApi,
   beginChunkUploadApi,
   cancelChunkUploadApi,
   deleteAttachmentApi,
@@ -59,13 +60,13 @@ const searchForm = reactive({
   uploadedRange: undefined as [string, string] | undefined,
 });
 // 引用来源表在界面上的名称；vue-i18n 按点拆分键名，表名里的点换成下划线。
-const REFERENCE_TABLES = [
+const REFERENCE_TABLES = new Set([
+  'public.tenant_contract',
+  'public.tenant_invoice',
   'sys_export_task',
   'sys_gallery_image',
   'tenant_member',
-  'public.tenant_contract',
-  'public.tenant_invoice',
-];
+]);
 const PREVIEW_TYPES = new Set([
   'application/pdf',
   'image/bmp',
@@ -104,11 +105,12 @@ const columns = computed(() => [
 ]);
 
 function canPreview(record: AttachmentApi.Item) {
-  return PREVIEW_TYPES.has(record.mimeType.split(';')[0]!.trim());
+  const [mimeType = ''] = record.mimeType.split(';');
+  return PREVIEW_TYPES.has(mimeType.trim());
 }
 
 function referenceTableName(table: string) {
-  return REFERENCE_TABLES.includes(table)
+  return REFERENCE_TABLES.has(table)
     ? $t(`system.texts.attachmentReferenceTables.${table.replaceAll('.', '_')}`)
     : table;
 }
@@ -268,7 +270,8 @@ async function handleReferences(record: AttachmentApi.Item) {
   referencesOpen.value = true;
   referencesLoading.value = true;
   try {
-    references.value = (await getAttachmentReferencesApi(record.id)).items;
+    const result = await getAttachmentReferencesApi(record.id);
+    references.value = result.items;
   } finally {
     referencesLoading.value = false;
   }

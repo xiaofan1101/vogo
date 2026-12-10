@@ -48,7 +48,7 @@ describe('portal routes', () => {
   });
 
   it('returns members to the member page after authorization', () => {
-    const source = readFileSync(resolve(__dirname, 'MemberAuthPanel.vue'), 'utf8');
+    const source = readFileSync(resolve(import.meta.dirname, 'MemberAuthPanel.vue'), 'utf8');
     expect(source).not.toContain('#member');
     expect(source).toContain("'/member'");
   });

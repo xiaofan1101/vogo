@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import type { Recordable } from '@vben/types';
 
+import type { UserApi } from '#/api/system/user';
+
 import { computed, onMounted, reactive } from 'vue';
 
 import { ProfileNotificationSetting } from '@vben/common-ui';
 
 import { message } from 'ant-design-vue';
 
-import {
-  getNotificationPreferencesApi,
-  updateNotificationPreferencesApi,
-  type UserApi,
-} from '#/api/system/user';
+import { getNotificationPreferencesApi, updateNotificationPreferencesApi } from '#/api/system/user';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileNotificationSetting' });

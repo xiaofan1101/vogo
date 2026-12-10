@@ -3,6 +3,8 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import Antd from 'ant-design-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import AvatarUpload from '../avatar-upload.vue';
+
 const state = vi.hoisted(() => ({
   crop: vi.fn(),
   upload: vi.fn(),
@@ -25,8 +27,6 @@ vi.mock('ant-design-vue', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ant-design-vue')>();
   return { ...actual, message: { ...actual.message, error: vi.fn(), warning: state.warning } };
 });
-
-import AvatarUpload from '../avatar-upload.vue';
 
 const cleanup: (() => void)[] = [];
 

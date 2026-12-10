@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { publishConfigApi } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigPublishDialog' });
 const props = defineProps<{

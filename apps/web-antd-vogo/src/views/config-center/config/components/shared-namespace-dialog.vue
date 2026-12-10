@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { reactive, ref } from 'vue';
 
 import {
@@ -6,7 +8,6 @@ import {
   getPublicNamespacesApi,
   saveNamespaceLinkApi,
 } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 
 import { confirmDelete, useConfigSave } from '../use-config-save';
@@ -25,7 +26,8 @@ const publicNamespaces = ref<ConfigCenterApi.NamespaceLink[]>([]);
 
 async function openShared() {
   if (!props.clusterId) return;
-  publicNamespaces.value = (await getPublicNamespacesApi(props.clusterId)).items;
+  const result = await getPublicNamespacesApi(props.clusterId);
+  publicNamespaces.value = result.items;
   Object.assign(sharedForm, { namespaceName: '', sourceNamespaceId: '' });
   sharedOpen.value = true;
 }

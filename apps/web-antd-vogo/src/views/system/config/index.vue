@@ -1,11 +1,14 @@
 <script lang="ts" setup>
+import type { ConfigApi } from '#/api/system/config';
+import type { StorageConfigApi } from '#/api/system/storage-config';
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { type ConfigApi, getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
-import { getStorageConfigListApi, type StorageConfigApi } from '#/api/system/storage-config';
+import { getConfigSettingsApi, saveConfigSettingsApi } from '#/api/system/config';
+import { getStorageConfigListApi } from '#/api/system/storage-config';
 import BusinessDataView from '#/components/business-data-view.vue';
 import LockScreenImagePicker from '#/components/lock-screen-image-picker.vue';
 import { $t } from '#/locales';
@@ -92,7 +95,8 @@ function storageConfigOptions(current: string) {
 async function loadStorageConfigs() {
   if (!settings.value.some((item) => item.kind === 'storage-config')) return;
   try {
-    storageConfigs.value = (await getStorageConfigListApi()).items;
+    const result = await getStorageConfigListApi();
+    storageConfigs.value = result.items;
   } catch {
     // 没有查看存储配置的权限时只显示当前值，不影响页面其他配置。
     storageConfigs.value = [];

@@ -86,9 +86,11 @@ const activeNotice = computed(() =>
 const noticeHtml = computed(() => renderSafeMarkdown(activeNotice.value?.content || ''));
 
 // 未登录时这一页是登录或注册，登录后是会员中心。
-usePageMeta(() => ({
-  name: profile.value ? copy.member : authMode.value === 'register' ? copy.register : copy.login,
-}));
+function pageName() {
+  if (profile.value) return copy.member;
+  return authMode.value === 'register' ? copy.register : copy.login;
+}
+usePageMeta(() => ({ name: pageName() }));
 
 watch(
   profile,

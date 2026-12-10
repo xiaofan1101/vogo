@@ -37,7 +37,7 @@ watch(
     missing.value = false;
     failed.value = false;
     try {
-      const item = (await getArticleDetailApi(String(slug))).item;
+      const { item } = await getArticleDetailApi(String(slug));
       // 快速切换文章时只显示当前地址对应的那一篇。
       if (route.params.slug === slug) article.value = item;
     } catch (error) {

@@ -36,7 +36,7 @@ interface FakeServerOptions {
 }
 
 function fakeServer(options: FakeServerOptions = {}) {
-  const received = new Set(options.received ?? []);
+  const received = new Set(options.received);
   const uploads: number[] = [];
   const attempts = new Map<number, number>();
   const progress = [...(options.progress ?? [])];
@@ -45,7 +45,7 @@ function fakeServer(options: FakeServerOptions = {}) {
     chunkCount: 3,
     chunkSize: CHUNK_BYTES,
     error: '',
-    receivedChunks: [...received].sort(),
+    receivedChunks: [...received].toSorted((a, b) => a - b),
     status: 'uploading',
     uploadId: 'upload-1',
     ...patch,
@@ -97,7 +97,7 @@ describe('chunked attachment upload', () => {
     await expect(upload.start()).resolves.toBe('attachment-1');
 
     expect(server.uploads[0]).toBe(0);
-    expect([...server.uploads].sort()).toEqual([0, 1, 2]);
+    expect(server.uploads.toSorted((a, b) => a - b)).toEqual([0, 1, 2]);
     expect(server.api.merge).toHaveBeenCalledWith('upload-1');
     expect(waits).toEqual([MERGE_POLL_INTERVAL_MS, MERGE_POLL_INTERVAL_MS]);
     expect(last()).toMatchObject({

@@ -22,7 +22,7 @@ vi.mock('@vben/access', () => ({
 }));
 vi.mock('#/locales', () => ({
   $t: (key: string, values: Record<string, number | string> = {}) =>
-    (labels[key.replace('member-auth.', '') as keyof typeof labels] || key).replace(
+    (labels[key.replace('member-auth.', '') as keyof typeof labels] || key).replaceAll(
       /\{(\w+)\}/g,
       (_, name) => String(values[name]),
     ),
@@ -113,7 +113,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('Member SMS rules configuration', () => {
+describe('member SMS rules configuration', () => {
   it('loads tenant rules and saves edited values with the configuration version', async () => {
     const host = await mount();
     for (const [label, previous, value] of [

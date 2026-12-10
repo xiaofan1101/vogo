@@ -1,9 +1,10 @@
 <script lang="ts" setup>
+import type { GenApi } from '#/api/dev/gen';
+
 import { computed, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { type GenApi } from '#/api/dev/gen';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'PreviewPanel' });

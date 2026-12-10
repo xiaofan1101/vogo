@@ -167,7 +167,7 @@ describe('log forwarding list', () => {
 
     await mountPage();
 
-    const table = document.querySelector('.ant-table')!.textContent!;
+    const table = document.querySelector('.ant-table')!.textContent;
     expect(table).toContain('kafka-main');
     expect(table).toContain('operations.logForward.kinds.kafka');
     expect(table).toContain('operations.logForward.logTypes.operation');

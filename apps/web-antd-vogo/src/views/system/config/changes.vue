@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import type { ConfigApi } from '#/api/system/config';
+
 import { computed, reactive, ref, watch } from 'vue';
 
-import { type ConfigApi, getConfigChangesApi } from '#/api/system/config';
+import { getConfigChangesApi } from '#/api/system/config';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 

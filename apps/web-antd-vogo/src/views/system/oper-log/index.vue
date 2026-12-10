@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { OperLogApi } from '#/api/system/oper-log';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -7,7 +9,7 @@ import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
-import { getOperLogListApi, getOperLogModulesApi, type OperLogApi } from '#/api/system/oper-log';
+import { getOperLogListApi, getOperLogModulesApi } from '#/api/system/oper-log';
 import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
@@ -138,7 +140,8 @@ function handleDetail(record: OperLogApi.Item) {
 // 模块列表取不到时（请求层已提示错误）下拉框为空，日志列表照常可用。
 async function loadModules() {
   try {
-    moduleOptions.value = (await getOperLogModulesApi()).items;
+    const result = await getOperLogModulesApi();
+    moduleOptions.value = result.items;
   } catch {
     moduleOptions.value = [];
   }

@@ -40,7 +40,7 @@ vi.mock('../member/use-member', () => ({
 }));
 vi.mock('../api', () => ({
   ApiError: mocked.ApiError,
-  CAPTCHA_REQUIRED_CODE: 30006,
+  CAPTCHA_REQUIRED_CODE: 30_006,
   changePasswordApi: vi.fn(),
   getCaptchaApi: mocked.getCaptchaApi,
   checkinApi: vi.fn(),
@@ -178,17 +178,17 @@ describe('portal member page session state', () => {
     mocked.loginApi.mockResolvedValue({ accessToken: 'token-1' });
     const { host } = await mountAt('/member');
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
-    username!.value = 'alice';
-    username!.dispatchEvent(new Event('input'));
-    password!.value = 'secret-1';
-    password!.dispatchEvent(new Event('input'));
+    username.value = 'alice';
+    username.dispatchEvent(new Event('input'));
+    password.value = 'secret-1';
+    password.dispatchEvent(new Event('input'));
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
     await vi.waitFor(() => expect(mocked.loginApi).toHaveBeenCalled());
     await nextTick();
     await nextTick();
 
-    expect(password!.value).toBe('');
-    expect(username!.value).toBe('alice');
+    expect(password.value).toBe('');
+    expect(username.value).toBe('alice');
   });
 
   it('clears the previous member inputs when the member session ends', async () => {
@@ -255,15 +255,15 @@ describe('portal member page session state', () => {
       image: 'data:image/png;base64,AAA',
     });
     mocked.loginApi
-      .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30006))
+      .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30_006))
       .mockResolvedValueOnce({ accessToken: 'token-1' });
     const { host } = await mountAt('/member');
     expect(host.querySelector('.captcha-row')).toBeNull();
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
-    username!.value = 'alice';
-    username!.dispatchEvent(new Event('input'));
-    password!.value = 'secret-1';
-    password!.dispatchEvent(new Event('input'));
+    username.value = 'alice';
+    username.dispatchEvent(new Event('input'));
+    password.value = 'secret-1';
+    password.dispatchEvent(new Event('input'));
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
 
     await vi.waitFor(() =>
@@ -274,8 +274,8 @@ describe('portal member page session state', () => {
     const answer = host.querySelector<HTMLInputElement>('.captcha-row input')!;
     answer.value = ' abcde ';
     answer.dispatchEvent(new Event('input'));
-    password!.value = 'secret-1';
-    password!.dispatchEvent(new Event('input'));
+    password.value = 'secret-1';
+    password.dispatchEvent(new Event('input'));
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
 
     await vi.waitFor(() => expect(mocked.loginApi).toHaveBeenCalledTimes(2));
@@ -295,8 +295,8 @@ describe('portal member page session state', () => {
       image: 'data:image/png;base64,BBB',
     });
     mocked.loginApi
-      .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30006))
-      .mockRejectedValueOnce(new mocked.ApiError('账号或密码错误', 400, 30001));
+      .mockRejectedValueOnce(new mocked.ApiError('请输入图形验证码', 400, 30_006))
+      .mockRejectedValueOnce(new mocked.ApiError('账号或密码错误', 400, 30_001));
     const { host } = await mountAt('/member');
     const submit = host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!;
     submit.click();
@@ -325,10 +325,10 @@ describe('portal member page session state', () => {
       '/legal/privacy',
     ]);
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
-    username!.value = 'alice';
-    username!.dispatchEvent(new Event('input'));
-    password!.value = 'secret-1';
-    password!.dispatchEvent(new Event('input'));
+    username.value = 'alice';
+    username.dispatchEvent(new Event('input'));
+    password.value = 'secret-1';
+    password.dispatchEvent(new Event('input'));
 
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
     await vi.waitFor(() =>
@@ -343,7 +343,7 @@ describe('portal member page session state', () => {
     checkbox.click();
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
     await vi.waitFor(() => expect(mocked.registerApi).toHaveBeenCalledTimes(1));
-    expect(mocked.registerApi.mock.calls[0]![0]).toMatchObject({
+    expect(mocked.registerApi.mock.calls[0][0]).toMatchObject({
       agreed: true,
       password: 'secret-1',
       username: 'alice',
@@ -351,7 +351,7 @@ describe('portal member page session state', () => {
     });
     // 注册不收集邮箱：邮箱在登录后的账号安全里用验证码绑定。
     expect(host.querySelector('.auth-box input[type="email"]')).toBeNull();
-    expect(mocked.registerApi.mock.calls[0]![0]).not.toHaveProperty('email');
+    expect(mocked.registerApi.mock.calls[0][0]).not.toHaveProperty('email');
   });
 
   it('shows the email read-only with its verification state and never saves it with the profile', async () => {
@@ -359,14 +359,14 @@ describe('portal member page session state', () => {
     mocked.state.profile = { ...PROFILE, email: 'alice@example.com', emailVerified: true };
     const { host } = await mountAt('/member');
     const email = host.querySelector<HTMLInputElement>(
-      'input[readonly][title="' + copy.emailHint + '"]',
+      `input[readonly][title="${copy.emailHint}"]`,
     )!;
     expect(email.value).toBe('alice@example.com');
     expect(host.querySelector('.email-state')!.textContent?.trim()).toBe(copy.emailVerified);
 
     host.querySelector('form.form-grid')!.dispatchEvent(new Event('submit'));
     await vi.waitFor(() => expect(mocked.updateProfileApi).toHaveBeenCalledTimes(1));
-    expect(mocked.updateProfileApi.mock.calls[0]![0]).not.toHaveProperty('email');
+    expect(mocked.updateProfileApi.mock.calls[0][0]).not.toHaveProperty('email');
   });
 
   it('signs the member out and says the account is deleted after self-service deletion', async () => {
@@ -432,8 +432,8 @@ describe('portal member page session state', () => {
     const load = vi.fn(async () => {});
     mocked.load = load;
     const [username, password] = host.querySelectorAll<HTMLInputElement>('.auth-box input');
-    typeInto(username!, 'alice');
-    typeInto(password!, 'secret-1');
+    typeInto(username, 'alice');
+    typeInto(password, 'secret-1');
     host.querySelector<HTMLButtonElement>('.auth-box .primary-btn')!.click();
 
     await vi.waitFor(() => expect(host.querySelector('.mfa-verify')).not.toBeNull());
@@ -471,7 +471,7 @@ describe('portal member page session state', () => {
       new mocked.ApiError(
         'server:mfa_ticket_invalid',
         400,
-        20002,
+        20_002,
         'member_auth.mfa_ticket_invalid',
       ),
     );

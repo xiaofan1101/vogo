@@ -1,15 +1,14 @@
 <script lang="ts" setup>
+import type { AlertChannel, AlertDeliveryStatus, JobCenterApi } from '#/api/job-center';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type AlertChannel,
-  type AlertDeliveryStatus,
   cancelAlertEventApi,
   getAlertEventsApi,
   getAlertRulesApi,
-  type JobCenterApi,
   retryAlertEventApi,
 } from '#/api/job-center';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';

@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import type { FormInstance } from 'ant-design-vue';
 
+import type { LocalKeyRole, VerifyResult } from '../options';
+
 import type { EncryptionApi } from '#/api/system/encryption';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -16,14 +18,12 @@ import {
   KMS_PROVIDERS,
   LOCAL_KEY_ROLE_COLORS,
   localKeyGeneratedText,
-  type LocalKeyRole,
   masterKeySummary,
   MAX_ENTRIES_LIMIT,
   MAX_USES_LIMIT,
   providerLabel,
   REGION_EXAMPLES,
   t,
-  type VerifyResult,
   WINDOW_MAX_SECONDS,
   WINDOW_MIN_SECONDS,
 } from '../options';

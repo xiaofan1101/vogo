@@ -1,21 +1,25 @@
 <script lang="ts" setup>
+import type { TreeSelectProps } from 'ant-design-vue';
+
+import type { GenApi } from '#/api/dev/gen';
+import type { MenuApi } from '#/api/system/menu';
+
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { IconPicker } from '@vben/common-ui';
 
-import { message, Modal, type TreeSelectProps } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import {
   editGenCodesApi,
   executeGenCodeApi,
-  type GenApi,
   getGenDetailApi,
   getGenSelectsApi,
   previewGenCodeApi,
   syncGenColumnsApi,
 } from '#/api/dev/gen';
-import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { getMenuListApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';

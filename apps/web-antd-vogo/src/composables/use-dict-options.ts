@@ -1,8 +1,10 @@
+import type { DictDataApi } from '#/api/system/dict-data';
+
 import { ref, watch } from 'vue';
 
 import { preferences } from '@vben/preferences';
 
-import { type DictDataApi, getDictOptionsApi } from '#/api/system/dict-data';
+import { getDictOptionsApi } from '#/api/system/dict-data';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const cache = new Map<string, { expiresAt: number; options: Promise<DictDataApi.DictOption[]> }>();

@@ -1,17 +1,19 @@
 <script lang="ts" setup>
+import type { TenantPackageApi } from '#/api/tenant/package';
+import type { TenantApi } from '#/api/tenant/tenant';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
-import { getTenantPackageListApi, type TenantPackageApi } from '#/api/tenant/package';
+import { getTenantPackageListApi } from '#/api/tenant/package';
 import {
   getTenantListApi,
   getTenantRenewRecordsApi,
   renewTenantApi,
   setTenantStatusApi,
-  type TenantApi,
 } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';

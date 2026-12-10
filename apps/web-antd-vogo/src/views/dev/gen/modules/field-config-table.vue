@@ -1,11 +1,15 @@
 <script lang="ts" setup>
+import type { DesignTypeConfig, FieldPreset, VisualField } from './field-library';
+
+import type { GenApi } from '#/api/dev/gen';
+
 import { computed, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
 import { message } from 'ant-design-vue';
 
-import { type GenApi, getGenColumnListApi } from '#/api/dev/gen';
+import { getGenColumnListApi } from '#/api/dev/gen';
 import { $t } from '#/locales';
 
 import {
@@ -14,14 +18,11 @@ import {
   createFieldFromPreset,
   defaultFormProps,
   defaultTableProps,
-  type DesignTypeConfig,
   designTypes,
-  type FieldPreset,
   getDesignTypeLabel,
   guessDesignType,
   guessQueryType,
   seniorFields,
-  type VisualField,
 } from './field-library';
 import FieldPropertyPanel from './field-property-panel.vue';
 

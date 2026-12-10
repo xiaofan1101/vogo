@@ -82,7 +82,7 @@ function formItem(label: string) {
   )!;
 }
 
-describe('Agent configuration editor', () => {
+describe('agent configuration editor', () => {
   it('binds an enabled CA of the same environment and caps certificate validity at 3650 days', async () => {
     api.authorities.mockResolvedValue({
       items: [authority('ca-1', 'Production CA'), authority('ca-2', 'Rotated CA')],

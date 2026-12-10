@@ -68,12 +68,14 @@ vi.mock('#/components/table-batch-actions.vue', () => ({
     },
   },
 }));
-vi.mock('#/components/dict-select.vue', async () => ({
-  default: (await stubs()).modelStub('DictSelect'),
-}));
-vi.mock('#/components/history-range-picker.vue', async () => ({
-  default: (await stubs()).modelStub('HistoryRangePicker'),
-}));
+vi.mock('#/components/dict-select.vue', async () => {
+  const { modelStub } = await stubs();
+  return { default: modelStub('DictSelect') };
+});
+vi.mock('#/components/history-range-picker.vue', async () => {
+  const { modelStub } = await stubs();
+  return { default: modelStub('HistoryRangePicker') };
+});
 vi.mock('./generated-list/edit.vue', () => ({ default: { render: () => null } }));
 
 type ModelElement = HTMLElement & { setValue: (value: unknown) => void };

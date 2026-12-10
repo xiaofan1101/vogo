@@ -7,14 +7,14 @@ import { ALERT_METRICS } from '../metrics';
 
 const root = process.cwd();
 
-function backendMetrics() {
+function backendMetrics(): string[] {
   const source = readFileSync(
     join(root, 'apps/server/internal/service/monitor/monitor_alert.go'),
     'utf8',
   );
   const block = source.slice(source.indexOf('var monitorAlertMetrics'));
   const body = block.slice(0, block.indexOf('\n}'));
-  return [...body.matchAll(/"([a-z_.0-9]+)": \{\}/g)].map((match) => match[1]);
+  return [...body.matchAll(/"([a-z_.0-9]+)": \{\}/g)].map((match) => match[1] ?? '');
 }
 
 describe('alert rule metrics', () => {

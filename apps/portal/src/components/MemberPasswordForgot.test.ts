@@ -10,7 +10,7 @@ import MemberPasswordForgot from './MemberPasswordForgot.vue';
 
 /** 接口返回的会员认证报错：提示是服务端翻译好的文字，编码在 reason 里。 */
 function serverError(code: string) {
-  return new ApiError(`server:${code}`, 400, 20002, `member_auth.${code}`);
+  return new ApiError(`server:${code}`, 400, 20_002, `member_auth.${code}`);
 }
 
 const api = vi.hoisted(() => ({ captcha: vi.fn(), reset: vi.fn(), send: vi.fn() }));
@@ -98,12 +98,12 @@ describe('member forgot password', () => {
     expect(host.querySelector('.captcha-row')).toBeNull();
 
     const [code, password, confirm] = host.querySelectorAll<HTMLInputElement>('form input');
-    await type(code!, '123456');
-    await type(password!, 'New-Pass-7395!');
-    await type(confirm!, 'Other-Pass-1!');
+    await type(code, '123456');
+    await type(password, 'New-Pass-7395!');
+    await type(confirm, 'Other-Pass-1!');
     expect(host.textContent).toContain(authCopy.passwordMismatch);
     expect(host.querySelector<HTMLButtonElement>('.forgot-submit')!.disabled).toBe(true);
-    await type(confirm!, 'New-Pass-7395!');
+    await type(confirm, 'New-Pass-7395!');
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
     await flush();
 
@@ -153,9 +153,9 @@ describe('member forgot password', () => {
       username: 'alice',
     });
     const [code, password, confirm] = host.querySelectorAll<HTMLInputElement>('form input');
-    await type(code!, '654321');
-    await type(password!, 'New-Pass-7395!');
-    await type(confirm!, 'New-Pass-7395!');
+    await type(code, '654321');
+    await type(password, 'New-Pass-7395!');
+    await type(confirm, 'New-Pass-7395!');
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
     await flush();
 
@@ -170,8 +170,8 @@ describe('member forgot password', () => {
     );
     expect(onReset).not.toHaveBeenCalled();
     // 失败后新密码不留在页面上，验证码保留便于核对。
-    expect(password!.value).toBe('');
-    expect(confirm!.value).toBe('');
-    expect(code!.value).toBe('654321');
+    expect(password.value).toBe('');
+    expect(confirm.value).toBe('');
+    expect(code.value).toBe('654321');
   });
 });

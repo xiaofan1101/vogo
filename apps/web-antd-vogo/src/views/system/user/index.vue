@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import type { DeptApi } from '#/api/system/dept';
+import type { UserApi } from '#/api/system/user';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -9,7 +13,7 @@ import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { getDeptListApi } from '#/api/system/dept';
 import { createExportTaskApi } from '#/api/system/operations';
 import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
@@ -21,7 +25,6 @@ import {
   resetUserPasswordApi,
   setUserStatusApi,
   unlockUserApi,
-  type UserApi,
 } from '#/api/system/user';
 import { resetUserMfaApi } from '#/api/system/user-mfa';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -37,12 +40,7 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { downloadCsv } from '#/utils/csv';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { joinList } from '#/utils/list-text';
 
 import UserBatchActions from './batch-actions.vue';
@@ -260,12 +258,12 @@ function resetSearchFilters() {
 
 async function handleReset() {
   resetSearchFilters();
-  if (route.query.userId !== undefined) {
+  if (route.query.userId === undefined) {
+    await loadData();
+  } else {
     const query = { ...route.query };
     delete query.userId;
     await router.replace({ query });
-  } else {
-    await loadData();
   }
 }
 

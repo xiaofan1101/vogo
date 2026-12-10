@@ -12,7 +12,7 @@ describe('authError', () => {
   it('shows the message the server translated for an API error', () => {
     const message = 'Enter a complete phone number with a supported country code.';
 
-    expect(authError(new ApiError(message, 400, 20002, 'member_auth.invalid_phone_number'))).toBe(
+    expect(authError(new ApiError(message, 400, 20_002, 'member_auth.invalid_phone_number'))).toBe(
       message,
     );
   });

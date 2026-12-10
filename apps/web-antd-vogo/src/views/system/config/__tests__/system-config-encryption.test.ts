@@ -212,10 +212,16 @@ async function flushFakeTimers() {
   }
 }
 
+interface MountOptions {
+  group?: string;
+  settle?: () => Promise<void>;
+}
+
+/** 不传参数时直接打开加密主密钥分组；传 {} 表示地址里不带分组。 */
+const DEFAULT_MOUNT_OPTIONS: MountOptions = { group: 'encryption' };
+
 /** 打开系统配置页；group 是地址里的 ?group=，默认直接打开加密主密钥分组。 */
-async function mountPage(
-  options: { group?: string; settle?: () => Promise<void> } = { group: 'encryption' },
-) {
+async function mountPage(options: MountOptions = DEFAULT_MOUNT_OPTIONS) {
   router.route.query = options.group ? { group: options.group } : {};
   const host = document.createElement('div');
   document.body.append(host);

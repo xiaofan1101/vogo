@@ -68,7 +68,7 @@ vi.mock('ant-design-vue', async (importOriginal) => {
   return {
     ...actual,
     message: { ...actual.message, success: api.success },
-    Modal: { ...actual.Modal, warning: api.warning },
+    Modal: Object.assign({}, actual.Modal, { warning: api.warning }),
   };
 });
 

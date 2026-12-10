@@ -1,3 +1,5 @@
+import type { UserApi } from '#/api/system/user';
+
 import { createApp, h, nextTick } from 'vue';
 
 import Antd from 'ant-design-vue';
@@ -15,24 +17,21 @@ describe('user detail', () => {
   it('shows the account read-only, including roles and posts', async () => {
     const host = document.createElement('div');
     document.body.append(host);
+    const record = {
+      createdAt: '2026-10-25 10:00:00',
+      deptName: '技术部',
+      email: 'li@example.com',
+      id: '7',
+      lastLoginAt: '2026-10-26 09:30:00',
+      phone: '13800000000',
+      postNames: ['开发'],
+      realName: '李四',
+      roleNames: ['普通用户', '审计员'],
+      status: 1,
+      username: 'lisi',
+    } as UserApi.Item;
     const app = createApp({
-      render: () =>
-        h(UserDetail, {
-          open: true,
-          record: {
-            createdAt: '2026-10-25 10:00:00',
-            deptName: '技术部',
-            email: 'li@example.com',
-            id: '7',
-            lastLoginAt: '2026-10-26 09:30:00',
-            phone: '13800000000',
-            postNames: ['开发'],
-            realName: '李四',
-            roleNames: ['普通用户', '审计员'],
-            status: 1,
-            username: 'lisi',
-          } as never,
-        }),
+      render: () => h(UserDetail, { open: true, record }),
     });
     app.use(Antd);
     app.mount(host);

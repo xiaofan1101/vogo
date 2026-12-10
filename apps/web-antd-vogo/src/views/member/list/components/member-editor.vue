@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { MemberApi } from '#/api/member/member';
+
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 
 import { VCropper } from '@vben/common-ui';
@@ -8,7 +10,6 @@ import { formatDateTime } from '@vben/utils';
 import { message } from 'ant-design-vue';
 
 import { editMemberApi, uploadMemberAvatarApi } from '#/api/member/member';
-import { type MemberApi } from '#/api/member/member';
 import { useDictOptions } from '#/composables/use-dict-options';
 import { $t } from '#/locales';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';

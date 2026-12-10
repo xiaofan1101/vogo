@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { UserMfaApi } from '#/api/system/user-mfa';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { useUserStore } from '@vben/stores';
@@ -6,12 +8,7 @@ import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
-import {
-  disableMfaApi,
-  getMfaStatusApi,
-  regenerateRecoveryCodesApi,
-  type UserMfaApi,
-} from '#/api/system/user-mfa';
+import { disableMfaApi, getMfaStatusApi, regenerateRecoveryCodesApi } from '#/api/system/user-mfa';
 import { $t } from '#/locales';
 
 import { MFA_CODE_PATTERN } from './mfa-recovery';

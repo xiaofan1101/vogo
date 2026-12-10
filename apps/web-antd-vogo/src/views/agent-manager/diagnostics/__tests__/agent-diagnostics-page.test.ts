@@ -22,13 +22,10 @@ const i18n = vi.hoisted(() => {
   const state = { messages: undefined as Record<string, unknown> | undefined };
   // 设了语言包时按真实文案插值，否则返回键名和参数，便于断言页面传了什么。
   function translate(key: string, params?: Record<string, unknown>) {
-    const message = key
-      .replace(/^agent-manager\./, '')
-      .split('.')
-      .reduce<unknown>(
-        (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-        state.messages,
-      );
+    let message: unknown = state.messages;
+    for (const part of key.replace(/^agent-manager\./, '').split('.')) {
+      message = (message as Record<string, unknown> | undefined)?.[part];
+    }
     if (typeof message === 'string') {
       return message.replaceAll(/\{(\w+)\}/g, (placeholder, name: string) =>
         params && name in params ? String(params[name]) : placeholder,
@@ -233,7 +230,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Agent diagnostics page', () => {
+describe('agent diagnostics page', () => {
   it('analyses the selected node with its latest sample, trend line and every reported metric', async () => {
     await mountPage();
     expect(document.querySelector('[data-test="agent-diagnostics-select-node"]')).not.toBeNull();

@@ -88,7 +88,9 @@ describe('login layout attribute inheritance', () => {
       expect(
         container!.querySelector(['ldap', 'local'].includes(kind) ? 'form' : 'button'),
       ).not.toBeNull();
-      if (kind !== 'local') expect(container!.querySelector('select')).not.toBeNull();
+      // 非本地登录要带身份源下拉框；本地登录不检查。
+      const isSelectMissing = kind !== 'local' && container!.querySelector('select') === null;
+      expect(isSelectMissing).toBe(false);
     },
   );
 });

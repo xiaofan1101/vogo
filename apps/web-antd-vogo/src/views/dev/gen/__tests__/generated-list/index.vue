@@ -1,5 +1,9 @@
 <!-- vogo:generated -->
 <script lang="ts" setup>
+import type { AdminRoleApi } from './api';
+
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -17,19 +21,12 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import {
   buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
   resetListFilters,
   setFilterCalendarRange,
   setFilterDateRange,
 } from '#/utils/list-filters';
 
-import {
-  type AdminRoleApi,
-  deleteAdminRoleApi,
-  getAdminRoleListApi,
-  setAdminRoleStatusApi,
-} from './api';
+import { deleteAdminRoleApi, getAdminRoleListApi, setAdminRoleStatusApi } from './api';
 import { completeListFilterFields } from './complete-list-filter-fields';
 import EditModal from './edit.vue';
 

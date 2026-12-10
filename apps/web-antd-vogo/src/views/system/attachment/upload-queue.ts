@@ -68,8 +68,10 @@ export function createUploadQueue<T>(options: UploadQueueOptions<T>): UploadQueu
   }
 
   function pump() {
-    while (!paused && active < concurrency && pending.length > 0) {
-      void run(pending.shift()!);
+    while (!paused && active < concurrency) {
+      const task = pending.shift();
+      if (!task) return;
+      void run(task);
     }
   }
 

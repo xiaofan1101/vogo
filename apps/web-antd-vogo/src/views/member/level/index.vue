@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { MemberApi } from '#/api/member/member';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -7,7 +10,6 @@ import {
   deleteMemberLevelApi,
   editMemberLevelApi,
   getMemberLevelListApi,
-  type MemberApi,
   setMemberLevelStatusApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -21,12 +23,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLevel' });
 const extraFilters = reactive<ListFilterValues>({});

@@ -14,11 +14,11 @@ import FieldResources from '../field-resource-navigation.vue';
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));
 vi.mock('#/locales', () => ({
-  $t: (key: string) =>
-    key
-      .split('.')
-      .slice(1)
-      .reduce((value: any, part) => value?.[part], labels),
+  $t: (key: string) => {
+    let value: any = labels;
+    for (const part of key.split('.').slice(1)) value = value?.[part];
+    return value;
+  },
 }));
 
 /** 服务端按界面语言翻译好内置菜单标题后返回。 */
@@ -27,22 +27,19 @@ const menuTitles: Record<string, string> = JSON.parse(
 );
 const menus = Object.entries(menuTitles)
   .filter(([key]) => key.startsWith('menu.seed.'))
-  .map(
-    ([key, title], index) =>
-      ({
-        assignable: true,
-        authCode: '',
-        id: String(index + 1),
-        name: key.slice('menu.seed.'.length),
-        path: '',
-        pid: '0',
-        readOnly: false,
-        reason: '',
-        status: 1,
-        title,
-        type: 2,
-      }) as RoleApi.PermissionMenu,
-  );
+  .map(([key, title], index) => ({
+    assignable: true,
+    authCode: '',
+    id: String(index + 1),
+    name: key.slice('menu.seed.'.length),
+    path: '',
+    pid: '0',
+    readOnly: false,
+    reason: '',
+    status: 1,
+    title,
+    type: 2,
+  }));
 
 const resource = (code: string, name: string, module = code.split(':')[0]) =>
   ({

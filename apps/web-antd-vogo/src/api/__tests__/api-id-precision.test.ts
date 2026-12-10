@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 function readSource(relativePath: string) {
-  return readFileSync(resolve(__dirname, relativePath), 'utf8');
+  return readFileSync(resolve(import.meta.dirname, relativePath), 'utf8');
 }
 
 describe('admin api id precision', () => {

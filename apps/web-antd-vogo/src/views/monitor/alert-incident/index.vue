@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { MonitorOperationsApi } from '#/api/monitor/operations';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -7,7 +9,6 @@ import {
   acknowledgeAlertIncidentApi,
   getAlertIncidentDetailApi,
   getAlertIncidentListApi,
-  type MonitorOperationsApi,
   resolveAlertIncidentApi,
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -78,7 +79,8 @@ async function loadData() {
 }
 
 async function showDetail(record: MonitorOperationsApi.AlertIncidentItem) {
-  detail.value = (await getAlertIncidentDetailApi(record.id)).item;
+  const result = await getAlertIncidentDetailApi(record.id);
+  detail.value = result.item;
   detailOpen.value = true;
 }
 

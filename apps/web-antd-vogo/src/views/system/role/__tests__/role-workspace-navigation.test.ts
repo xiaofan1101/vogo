@@ -21,14 +21,11 @@ vi.mock('#/composables/use-field-access', () => ({
   useFieldAccess: () => ({ canEdit: () => true, canView: () => true }),
 }));
 vi.mock('#/locales', () => ({
-  $t: (key: string) =>
-    key
-      .split('.')
-      .slice(1)
-      .reduce(
-        (value: any, part) => value?.[part],
-        key.startsWith('api-management.') ? apiLabels : roleLabels,
-      ) || key,
+  $t: (key: string) => {
+    let value: any = key.startsWith('api-management.') ? apiLabels : roleLabels;
+    for (const part of key.split('.').slice(1)) value = value?.[part];
+    return value || key;
+  },
 }));
 
 const cleanup: (() => void)[] = [];
@@ -96,7 +93,7 @@ async function mountWorkspace(initialOpen = true) {
   await flush();
   const button = (label: string, selector = 'button') =>
     [...document.body.querySelectorAll<HTMLButtonElement>(selector)].find(
-      (el) => el.textContent?.replace(/\s+/g, '') === label.replace(/\s+/g, ''),
+      (el) => el.textContent?.replaceAll(/\s+/g, '') === label.replaceAll(/\s+/g, ''),
     )!;
   return { host, router, errors, button, open };
 }

@@ -15,21 +15,20 @@ const jobs = ref<APIOption[]>([]);
 const t = (key: string) => $t(`api-management.${key}`);
 const options = (items: APIOption[]) => items.map((item) => ({ label: item.name, value: item.id }));
 const requests: Record<string, number> = {};
+function optionTarget(kind: string) {
+  if (kind === 'app') return apps;
+  if (kind === 'environment') return environments;
+  if (kind === 'namespace') return namespaces;
+  return jobs;
+}
+function optionParent(kind: string) {
+  if (kind === 'environment') return props.value.configAppId;
+  if (kind === 'namespace') return props.value.configEnvironmentId;
+  return '0';
+}
 async function load(kind: string, keyword = '') {
-  const target =
-    kind === 'app'
-      ? apps
-      : kind === 'environment'
-        ? environments
-        : kind === 'namespace'
-          ? namespaces
-          : jobs;
-  const parent =
-    kind === 'environment'
-      ? props.value.configAppId
-      : kind === 'namespace'
-        ? props.value.configEnvironmentId
-        : '0';
+  const target = optionTarget(kind);
+  const parent = optionParent(kind);
   if ((kind === 'environment' || kind === 'namespace') && (!parent || parent === '0')) {
     target.value = [];
     return;

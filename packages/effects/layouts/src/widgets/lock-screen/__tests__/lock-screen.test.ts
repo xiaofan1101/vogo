@@ -1,8 +1,12 @@
 import type { App } from 'vue';
 
+import type { LockScreenBackground } from '../types';
+
 import { createApp, h, nextTick, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import LockScreen from '../lock-screen.vue';
 
 const accessStore = vi.hoisted(() => ({
   isLockScreen: false,
@@ -34,10 +38,6 @@ vi.mock('@vben/preferences', () => ({
     logo: { enable: true, source: '/logo.svg' },
   },
 }));
-
-import type { LockScreenBackground } from '../types';
-
-import LockScreen from '../lock-screen.vue';
 
 let activeApp: App | undefined;
 

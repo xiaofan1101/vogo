@@ -300,7 +300,7 @@ it('previews template variables as text and keeps management unavailable to read
         id: '123',
         name: '流程提醒',
         code: 'flow',
-        title: '${name}',
+        title: `\${name}`,
         content: '消息',
         channels: ['inbox'],
         variables: ['name'],

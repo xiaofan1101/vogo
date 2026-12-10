@@ -1,11 +1,13 @@
 import type { Preferences } from '@vben/preferences';
 import type { ThemeModeType } from '@vben/types';
 
+import type { TenantPublicApi } from '#/api/core/tenant';
+
 import { ref } from 'vue';
 
 import { preferences, preferencesManager, updatePreferences } from '@vben/preferences';
 
-import { getTenantPublicConfigApi, type TenantPublicApi } from '#/api/core/tenant';
+import { getTenantPublicConfigApi } from '#/api/core/tenant';
 
 const APPEARANCES = new Set<ThemeModeType>(['auto', 'dark', 'light']);
 const APPEARANCE_STORAGE_KEY = 'vogo-brand-appearance';

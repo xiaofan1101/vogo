@@ -13,7 +13,8 @@ function readSource(relativePath: string) {
 function listVueFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
-    return entry.isDirectory() ? listVueFiles(path) : entry.name.endsWith('.vue') ? [path] : [];
+    if (entry.isDirectory()) return listVueFiles(path);
+    return entry.name.endsWith('.vue') ? [path] : [];
   });
 }
 
@@ -65,7 +66,8 @@ function withoutFilterDefinitions(source: string) {
       ranges.push([statement.getFullStart(), statement.end]);
   }
   let result = script;
-  for (const [start, end] of ranges.reverse()) result = result.slice(0, start) + result.slice(end);
+  for (const [start, end] of ranges.toReversed())
+    result = result.slice(0, start) + result.slice(end);
   return source.replace(script, result);
 }
 
@@ -373,7 +375,7 @@ describe('list display consistency', () => {
   });
 
   it('keeps raw actor IDs and soft-delete metadata out of ordinary list columns', () => {
-    const internalAuditFields = ['createdBy', 'deletedAt', 'deletedBy', 'updatedBy'];
+    const internalAuditFields = new Set(['createdBy', 'deletedAt', 'deletedBy', 'updatedBy']);
     const viewsRoot = join(appRoot, 'views');
 
     for (const absolutePath of listVueFiles(viewsRoot)) {
@@ -382,7 +384,7 @@ describe('list display consistency', () => {
       for (const definition of extractColumnDefinitions(source)) {
         const keys = extractColumnKeys(definition.body);
         expect(
-          keys.filter((key) => internalAuditFields.includes(key)),
+          keys.filter((key) => internalAuditFields.has(key)),
           `${relativePath}:${definition.name}`,
         ).toEqual([]);
       }

@@ -208,7 +208,7 @@ describe('config center application catalog', () => {
   it('enters the workspace from the explicit enter action', async () => {
     const { host, router } = await mountConfigCenter();
 
-    await click(buttonByText('config-center.config.enterConfiguration', catalogRow('Billing')!));
+    await click(buttonByText('config-center.config.enterConfiguration', catalogRow('Billing')));
 
     expect(router.currentRoute.value.query).toEqual({ appId: '101' });
     expect(host.querySelector('.app-workspace h2')?.textContent).toBe('Billing');
@@ -217,7 +217,7 @@ describe('config center application catalog', () => {
   it('edits an application from the catalog without entering it', async () => {
     const { host, router } = await mountConfigCenter();
 
-    await click(buttonByText('config-center.common.edit', catalogRow('Billing')!));
+    await click(buttonByText('config-center.common.edit', catalogRow('Billing')));
 
     expect(document.querySelector('.ant-modal-title')?.textContent).toBe(
       'config-center.config.editApplication',

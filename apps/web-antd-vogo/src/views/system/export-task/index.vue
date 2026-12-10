@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { SystemOperationsApi } from '#/api/system/operations';
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -11,7 +13,6 @@ import {
   getExportTaskDetailApi,
   getExportTaskListApi,
   retryExportTaskApi,
-  type SystemOperationsApi,
 } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
@@ -166,7 +167,8 @@ function handleReset() {
 }
 
 async function showDetail(record: SystemOperationsApi.ExportTaskItem) {
-  detail.value = (await getExportTaskDetailApi(record.id)).item;
+  const result = await getExportTaskDetailApi(record.id);
+  detail.value = result.item;
   detailOpen.value = true;
 }
 

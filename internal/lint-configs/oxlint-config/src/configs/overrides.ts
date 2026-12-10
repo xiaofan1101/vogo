@@ -63,6 +63,8 @@ const overrides: OxlintConfig = {
       ],
       rules: {
         'no-console': 'off',
+        // 测试里 `!` 取不到值时照样抛错让用例失败，不会掩盖问题；源码仍禁止。
+        'typescript/no-non-null-assertion': 'off',
       },
     },
     {

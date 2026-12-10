@@ -1,6 +1,3 @@
-import type { Preferences } from '@vben/preferences';
-import type { DeepPartial } from '@vben/types';
-
 import { watch } from 'vue';
 
 import { changeLocale } from '@vben/locales';
@@ -49,7 +46,7 @@ function isPrimitive(value: unknown): boolean {
 
 /** 账号里保存的值与默认值类型一致才使用，挡住格式不对或已经不存在的项。 */
 function sameKind(base: unknown, value: unknown): boolean {
-  if (Array.isArray(base)) return Array.isArray(value) && value.every(isPrimitive);
+  if (Array.isArray(base)) return Array.isArray(value) && value.every((item) => isPrimitive(item));
   return typeof base === typeof value && !Array.isArray(value) && isTree(base) === isTree(value);
 }
 
@@ -103,11 +100,9 @@ export function overlayAccountPreferences(
     const path = joinPath(prefix, key);
     if (!isSynced(path)) continue;
     const value = saved[key];
-    if (isTree(baseValue)) {
-      out[key] = overlayAccountPreferences(baseValue, isTree(value) ? value : {}, path);
-    } else {
-      out[key] = clone(value !== undefined && sameKind(baseValue, value) ? value : baseValue);
-    }
+    out[key] = isTree(baseValue)
+      ? overlayAccountPreferences(baseValue, isTree(value) ? value : {}, path)
+      : clone(value !== undefined && sameKind(baseValue, value) ? value : baseValue);
   }
   return out;
 }
@@ -124,7 +119,7 @@ function savedLocale(saved: PreferenceTree): string | undefined {
 async function applyAccountPreferences(base: PreferenceTree, saved: PreferenceTree) {
   const { app, ...rest } = overlayAccountPreferences(base, saved);
   const { locale: _locale, ...appWithoutLocale } = app as PreferenceTree;
-  updatePreferences({ ...rest, app: appWithoutLocale } as DeepPartial<Preferences>);
+  updatePreferences({ ...rest, app: appWithoutLocale });
   const locale = savedLocale(saved);
   if (locale && locale !== preferences.app.locale) {
     await changeLocale(locale).catch(() => false);
@@ -176,7 +171,8 @@ export async function loadAccountPreferences(tenantId?: string): Promise<void> {
   const brandLoaded = tenantId ? await loadTenantBrand(tenantId) : true;
   let saved: PreferenceTree;
   try {
-    saved = (await getAccountPreferencesApi()).preferences ?? {};
+    const response = await getAccountPreferencesApi();
+    saved = response.preferences ?? {};
   } catch {
     return;
   }

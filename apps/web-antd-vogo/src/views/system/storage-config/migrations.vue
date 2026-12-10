@@ -1,15 +1,13 @@
 <script lang="ts" setup>
+import type { StorageConfigApi } from '#/api/system/storage-config';
+
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
 import { Modal } from 'ant-design-vue';
 
-import {
-  getStorageMigrationsApi,
-  stopStorageMigrationApi,
-  type StorageConfigApi,
-} from '#/api/system/storage-config';
+import { getStorageMigrationsApi, stopStorageMigrationApi } from '#/api/system/storage-config';
 import { $t } from '#/locales';
 
 import { migrationPercent } from './storage-migration';
@@ -39,7 +37,8 @@ async function reload() {
   if (timer) clearTimeout(timer);
   const wasRunning = running.value;
   try {
-    items.value = (await getStorageMigrationsApi()).items;
+    const result = await getStorageMigrationsApi();
+    items.value = result.items;
   } finally {
     // 请求失败时保留上次进度并继续轮询；页面离开后不再续约。
     if (!disposed) {

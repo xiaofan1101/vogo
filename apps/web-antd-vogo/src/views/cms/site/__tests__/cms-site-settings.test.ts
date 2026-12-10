@@ -21,13 +21,10 @@ vi.mock('@vben/access', () => ({
 }));
 vi.mock('#/locales', () => ({
   $t: (key: string, params: Record<string, unknown> = {}) => {
-    const value = key
-      .replace(/^cms\./, '')
-      .split('.')
-      .reduce<unknown>(
-        (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-        cmsLabels,
-      );
+    let value: unknown = cmsLabels;
+    for (const part of key.replace(/^cms\./, '').split('.')) {
+      value = (value as Record<string, unknown> | undefined)?.[part];
+    }
     return typeof value === 'string'
       ? value.replaceAll(/\{(\w+)\}/g, (_, name: string) => String(params[name]))
       : key;
@@ -112,7 +109,7 @@ async function openTab(host: HTMLElement, label: string) {
   await flush();
 }
 
-describe('CMS site settings', () => {
+describe('cMS site settings', () => {
   it('separates content, appearance and SEO into tabs, opening on page content', async () => {
     const host = await mount();
     const tabs = [...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());

@@ -1,19 +1,17 @@
 <script lang="ts" setup>
+import type { MemberApi } from '#/api/member/member';
+import type { ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getMemberCheckinListApi, type MemberApi } from '#/api/member/member';
+import { getMemberCheckinListApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
-import {
-  buildListFilterParams,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
-import { setFilterDateRange } from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters, setFilterDateRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberCheckin' });
 

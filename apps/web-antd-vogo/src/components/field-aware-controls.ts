@@ -1,4 +1,6 @@
-import { type App, defineComponent, h } from 'vue';
+import type { App } from 'vue';
+
+import { defineComponent, h } from 'vue';
 
 import { ConfigProvider, FormItem } from 'ant-design-vue';
 

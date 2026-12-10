@@ -52,7 +52,12 @@ async function showDocument(slug: string | undefined) {
   missing.value = false;
   const target = slug || documents.value[0]?.slug;
   try {
-    selected.value = target ? (await getDocumentDetailApi(target)).item : undefined;
+    if (target) {
+      const { item } = await getDocumentDetailApi(target);
+      selected.value = item;
+    } else {
+      selected.value = undefined;
+    }
   } catch (error) {
     selected.value = undefined;
     // 只有地址里指定的文档不存在才是 404；默认打开的第一篇读取失败不影响文档列表。
@@ -72,7 +77,8 @@ async function search() {
     await loadTree();
     return;
   }
-  documents.value = (await searchDocumentsApi(value)).items;
+  const { items } = await searchDocumentsApi(value);
+  documents.value = items;
 }
 
 watch(

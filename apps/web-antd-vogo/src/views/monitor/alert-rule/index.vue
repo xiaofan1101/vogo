@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { MonitorOperationsApi } from '#/api/monitor/operations';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -6,7 +8,6 @@ import { message, Modal } from 'ant-design-vue';
 import {
   deleteAlertRuleApi,
   getAlertRuleListApi,
-  type MonitorOperationsApi,
   saveAlertRuleApi,
   setAlertRuleStatusApi,
   silenceAlertRuleApi,

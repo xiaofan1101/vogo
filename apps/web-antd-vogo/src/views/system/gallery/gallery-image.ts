@@ -43,7 +43,9 @@ export function galleryUploadProblem(file: {
 /** 用去掉后缀的文件名作为默认图片名称，按字符截到名称上限。 */
 export function galleryNameFromFile(fileName: string): string {
   const base = splitExtension(fileName).base.trim();
-  return [...base].slice(0, GALLERY_NAME_MAX_LENGTH).join('').trim();
+  // 按 Unicode 码点截取：一个 emoji 或汉字算一个字符。
+  const characters = base.match(/./gsu) ?? [];
+  return characters.slice(0, GALLERY_NAME_MAX_LENGTH).join('').trim();
 }
 
 /** 列表里最早到期的临时地址即将失效时返回 true，此时应重新加载列表换取新地址。 */

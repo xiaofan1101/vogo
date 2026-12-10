@@ -102,7 +102,8 @@ const result = ref<Awaited<ReturnType<typeof simulateNotificationApi>>>();
 async function load() {
   loading.value = true;
   try {
-    items.value = (await getNotificationChannelsApi()).items ?? [];
+    const data = await getNotificationChannelsApi();
+    items.value = data.items ?? [];
   } finally {
     loading.value = false;
   }

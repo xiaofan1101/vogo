@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { MemberApi } from '#/api/member/member';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -12,7 +15,6 @@ import {
   getMemberListApi,
   getMemberNoticeListApi,
   getMemberNoticeRecipientsApi,
-  type MemberApi,
   saveMemberNoticeApi,
   setMemberNoticeStatusApi,
 } from '#/api/member/member';
@@ -25,12 +27,7 @@ import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberNotice' });
 const extraFilters = reactive<ListFilterValues>({});

@@ -103,7 +103,7 @@ describe('field resource menu titles', () => {
       'Node certificates',
     );
     for (const item of resources)
-      expect(fieldResourceTitle(item, menus)).not.toMatch(/[\u3400-\u9fff]/u);
+      expect(fieldResourceTitle(item, menus)).not.toMatch(/[\u3400-\u9FFF]/u);
     expect(JSON.stringify(resources)).toBe(before);
   });
 

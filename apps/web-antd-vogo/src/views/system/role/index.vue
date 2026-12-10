@@ -1,11 +1,14 @@
 <script lang="ts" setup>
+import type { RoleApi } from '#/api/system/role';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from '#/api/system/role';
+import { deleteRoleApi, getRoleListApi, setRoleStatusApi } from '#/api/system/role';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
@@ -16,12 +19,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import RoleEdit from './edit.vue';
 import RoleMembers from './members.vue';

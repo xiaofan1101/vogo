@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { computed, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
@@ -6,7 +8,6 @@ import { IconifyIcon } from '@vben/icons';
 import { message } from 'ant-design-vue';
 
 import {
-  type ConfigCenterApi,
   deleteConfigAppApi,
   deleteConfigClusterApi,
   deleteConfigEnvironmentApi,
@@ -179,32 +180,31 @@ function removeApp(record?: ConfigCenterApi.App) {
 }
 
 function removeEnvironment() {
-  if (!selectedEnvironment.value) return;
+  const environment = selectedEnvironment.value;
+  if (!environment) return;
   confirmDelete(
-    $t('config-center.config.deleteEnvironmentConfirm', {
-      name: selectedEnvironment.value.name,
-    }),
-    () => deleteConfigEnvironmentApi(selectedEnvironment.value!.id),
+    $t('config-center.config.deleteEnvironmentConfirm', { name: environment.name }),
+    () => deleteConfigEnvironmentApi(environment.id),
     loadWorkspaceContext,
   );
 }
 
 function removeCluster() {
-  if (!selectedCluster.value) return;
+  const cluster = selectedCluster.value;
+  if (!cluster) return;
   confirmDelete(
-    $t('config-center.config.deleteClusterConfirm', { name: selectedCluster.value.name }),
-    () => deleteConfigClusterApi(selectedCluster.value!.id),
+    $t('config-center.config.deleteClusterConfirm', { name: cluster.name }),
+    () => deleteConfigClusterApi(cluster.id),
     loadWorkspaceContext,
   );
 }
 
 function removeNamespace() {
-  if (!selectedNamespace.value) return;
+  const namespace = selectedNamespace.value;
+  if (!namespace) return;
   confirmDelete(
-    $t('config-center.config.deleteNamespaceConfirm', {
-      name: selectedNamespace.value.name,
-    }),
-    () => deleteConfigNamespaceApi(selectedNamespace.value!.id),
+    $t('config-center.config.deleteNamespaceConfirm', { name: namespace.name }),
+    () => deleteConfigNamespaceApi(namespace.id),
     async () => {
       await loadNamespaces();
       await loadItems();

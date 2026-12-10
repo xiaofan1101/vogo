@@ -29,9 +29,12 @@ function headerAttributes(column: ResizableTableColumn | undefined) {
 /** 模拟表头：各列实际显示的宽度（表格比列宽之和宽时，多出的空间分给了各列）。 */
 function renderedHeader(widths: Record<string, number>) {
   const root = document.createElement('div');
-  const row = root.appendChild(document.createElement('table')).createTHead().insertRow();
+  const table = document.createElement('table');
+  root.append(table);
+  const row = table.createTHead().insertRow();
   for (const [key, width] of Object.entries(widths)) {
-    const cell = row.appendChild(document.createElement('th'));
+    const cell = document.createElement('th');
+    row.append(cell);
     cell.setAttribute(RESIZE_KEY_ATTRIBUTE, key);
     cell.getBoundingClientRect = () => ({ width }) as DOMRect;
   }

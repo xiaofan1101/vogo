@@ -88,4 +88,5 @@ export function fieldChangeTitle(
     const field = resource.fields.find((item) => `${resource.code}.${item.code}` === key);
     if (field) return `${fieldResourceTitle(resource, menus)} · ${field.name}`;
   }
+  return undefined;
 }

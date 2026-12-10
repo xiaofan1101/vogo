@@ -1,6 +1,11 @@
 <script lang="ts" setup>
 import type { TreeSelectProps } from 'ant-design-vue';
 
+import type { DesignTypeConfig, VisualField } from './modules/field-library';
+
+import type { GenApi } from '#/api/dev/gen';
+import type { MenuApi } from '#/api/system/menu';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -12,13 +17,12 @@ import { message } from 'ant-design-vue';
 import {
   editGenCodesApi,
   executeGenCodeApi,
-  type GenApi,
   getGenColumnListApi,
   getGenSelectsApi,
   getGenTableListApi,
   previewGenCodeApi,
 } from '#/api/dev/gen';
-import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { getMenuListApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
@@ -28,13 +32,11 @@ import FieldConfigTable from './modules/field-config-table.vue';
 import {
   defaultFormProps,
   defaultTableProps,
-  type DesignTypeConfig,
   designTypes,
   guessDesignType,
   guessQueryType,
   snakeToCamel,
   snakeToPascal,
-  type VisualField,
 } from './modules/field-library';
 import HistoryList from './modules/history-list.vue';
 import PreviewPanel from './modules/preview-panel.vue';

@@ -1,11 +1,13 @@
 <script lang="ts" setup>
+import type { DictTypeApi } from '#/api/system/dict-type';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteDictTypeApi,
-  type DictTypeApi,
   exportDictTypesApi,
   getDictTypeListApi,
   importDictTypesApi,
@@ -22,12 +24,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import DictData from './data.vue';
 import { dictTypeActions } from './dict-permissions';

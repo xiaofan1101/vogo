@@ -2,7 +2,7 @@
 const SAFE_LINK = /^(?:https?:|mailto:|\/(?![/\\])|#)/i;
 
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => {
+  return value.replaceAll(/[&<>"']/g, (character) => {
     const entities: Record<string, string> = {
       '&': '&amp;',
       '"': '&quot;',
@@ -14,20 +14,23 @@ function escapeHtml(value: string) {
   });
 }
 
+/** 行内记号的占位界符：用私用区字符而不是控制字符，正文里几乎不会出现。 */
+const TOKEN_MARK = '\uE000';
+
 function renderInline(value: string) {
   const tokens: string[] = [];
   const tokenized = value
-    .replace(/`([^`\n]+)`/g, (_match, code: string) => {
-      const token = `\u0000${tokens.length}\u0000`;
+    .replaceAll(/`([^`\n]+)`/g, (_match, code: string) => {
+      const token = `${TOKEN_MARK}${tokens.length}${TOKEN_MARK}`;
       tokens.push(`<code>${escapeHtml(code)}</code>`);
       return token;
     })
     // 标签不含 `[`，地址只允许一层成对括号（两种分支的首字符互斥）：每个 `[` 只向后扫到下一个定界符，
     // 正文最长 20 万字符时仍是线性时间。
-    .replace(
+    .replaceAll(
       /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,
       (_match, label: string, href: string) => {
-        const token = `\u0000${tokens.length}\u0000`;
+        const token = `${TOKEN_MARK}${tokens.length}${TOKEN_MARK}`;
         if (!SAFE_LINK.test(href)) {
           tokens.push(escapeHtml(label));
           return token;
@@ -41,13 +44,13 @@ function renderInline(value: string) {
     );
 
   let html = escapeHtml(tokenized)
-    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
-    .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>')
-    .replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<em>$1</em>');
+    .replaceAll(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replaceAll(/__([^_\n]+)__/g, '<strong>$1</strong>')
+    .replaceAll(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>')
+    .replaceAll(/(?<!_)_([^_\n]+)_(?!_)/g, '<em>$1</em>');
 
-  html = html.replace(
-    /\u0000(\d+)\u0000/g,
+  html = html.replaceAll(
+    /\uE000(\d+)\uE000/g,
     (_match, index: string) => tokens[Number(index)] || '',
   );
   return html;
@@ -67,8 +70,8 @@ export function renderSafeMarkdown(
   options: SafeMarkdownOptions = {},
 ) {
   // Unicode 行分隔符 U+2028 / U+2029 也按换行拆开：`.` 不匹配它们，留在行内会让 `.+$` 在行尾失败并反复回溯。
-  const lines = String(markdown || '')
-    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+  const lines = (markdown || '')
+    .replaceAll(/\r\n?|[\u2028\u2029]/g, '\n')
     .split('\n');
   const output: string[] = [];
   let paragraph: string[] = [];
@@ -85,7 +88,7 @@ export function renderSafeMarkdown(
   function flushParagraph() {
     if (paragraph.length > 0) {
       output.push(
-        `<p${sourceLine(paragraphStart)}>${paragraph.map(renderInline).join('<br>')}</p>`,
+        `<p${sourceLine(paragraphStart)}>${paragraph.map((line) => renderInline(line)).join('<br>')}</p>`,
       );
       paragraph = [];
     }

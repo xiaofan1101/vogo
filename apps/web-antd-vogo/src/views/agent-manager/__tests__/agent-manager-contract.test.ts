@@ -50,7 +50,7 @@ describe('agent manager architecture contract', () => {
     }
     expect(page).toContain('agent-manager:connection:list');
     expect(page).toContain(
-      '`${item.environmentId}:${item.machineId}:${item.agentType}:${item.agentId}`',
+      `\`\${item.environmentId}:\${item.machineId}:\${item.agentType}:\${item.agentId}\``,
     );
     expect(page).toContain('connectionFor(record)?.channels.length');
     for (const field of [
@@ -91,7 +91,7 @@ describe('agent manager architecture contract', () => {
 
     expect(configuration).toContain('secretSettingsMode');
     expect(configuration).toContain("secretSettingsMode: 'preserve'");
-    expect(configuration).toContain("secretSettingsMode = next.length ? 'replace' : 'clear'");
+    expect(configuration).toContain("secretSettingsMode = next.length > 0 ? 'replace' : 'clear'");
     expect(configuration).toContain('agent-manager.secret.clearConfirm');
     expect(api).toContain("secretSettingsMode: 'clear' | 'preserve' | 'replace'");
   });
@@ -102,7 +102,7 @@ describe('agent manager architecture contract', () => {
     const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
     const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
 
-    expect(api).toContain('`${prefix}/configurations/package`');
+    expect(api).toContain(`\`\${prefix}/configurations/package\``);
     expect(configuration).not.toContain('packageForm.tenantId');
     expect(zh.configuration.packageHint).toContain('统一 SaaS 网关地址');
     expect(zh.configuration.packageHint).toContain('租户、运行环境');
@@ -184,7 +184,7 @@ describe('agent manager architecture contract', () => {
     const configuration = configurationSource();
 
     expect(api).toContain('testAgentSecretApi');
-    expect(api).toContain('`${prefix}/configurations/secrets/test`');
+    expect(api).toContain(`\`\${prefix}/configurations/secrets/test\``);
     expect(api).toContain('testedAt: string');
     expect(api).not.toContain('decryptedValue');
     expect(editor).toContain("emit('test', item)");
@@ -207,8 +207,8 @@ describe('agent manager architecture contract', () => {
     expect(api).toContain('PlatformGatewayCertificateStatus');
     expect(api).toContain('getPlatformGatewayCertificateApi');
     expect(api).toContain('savePlatformGatewayCertificateApi');
-    expect(api).toContain('`${platformPrefix}/gateway-certificate`');
-    expect(api).toContain('`${platformPrefix}/gateway-certificate/save`');
+    expect(api).toContain(`\`\${platformPrefix}/gateway-certificate\``);
+    expect(api).toContain(`\`\${platformPrefix}/gateway-certificate/save\``);
     expect(configuration).toContain("userStore.userInfo?.tenantId === 'default'");
     expect(configuration).toContain('canManageGatewayCertificate');
     expect(configuration).toContain('agent-manager.gatewayCertificate.fullchainRequirement');
@@ -238,8 +238,8 @@ describe('agent manager architecture contract', () => {
   it('ships matching complete Chinese and English catalogs', () => {
     const zh = JSON.parse(source('src/locales/langs/zh-CN/agent-manager.json'));
     const en = JSON.parse(source('src/locales/langs/en-US/agent-manager.json'));
-    expect(leafKeys(zh).sort()).toEqual(leafKeys(en).sort());
-    expect(JSON.stringify(en)).not.toMatch(/[\u3400-\u9fff]/);
+    expect(leafKeys(zh).toSorted()).toEqual(leafKeys(en).toSorted());
+    expect(JSON.stringify(en)).not.toMatch(/[\u3400-\u9FFF]/);
     expect(zh.title).toBe('Agent中心');
     expect(en.title).toBe('Agent Center');
     expect(zh.nodes.title).toBe('Agent管理');

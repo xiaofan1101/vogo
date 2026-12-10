@@ -507,7 +507,7 @@ describe('useVbenForm integration', () => {
   });
 
   it('recomputes dependencies only from declared trigger fields', async () => {
-    const dependency = vi.fn((values: Record<string, any>) => {
+    const dependency = vi.fn(async (values: Record<string, any>) => {
       return values.toggle === 'show';
     });
     const [Form, formApi] = useVbenForm({
@@ -656,11 +656,11 @@ describe('useVbenForm integration', () => {
           component: TestInput,
           dependencies: {
             async resolve({ values }) {
-              const rules = await (() => {
-                return values.toggle === true
+              const rules = await Promise.resolve(
+                values.toggle === true
                   ? z.string().min(1, 'Details is required')
-                  : null;
-              })();
+                  : null,
+              );
               return { rules };
             },
             triggerFields: ['toggle'],

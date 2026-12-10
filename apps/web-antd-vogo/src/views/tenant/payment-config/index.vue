@@ -1,13 +1,11 @@
 <script lang="ts" setup>
+import type { CommerceApi } from '#/api/platform/commerce';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import {
-  type CommerceApi,
-  getCommercePaymentConfigApi,
-  saveCommercePaymentConfigApi,
-} from '#/api/platform/commerce';
+import { getCommercePaymentConfigApi, saveCommercePaymentConfigApi } from '#/api/platform/commerce';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 

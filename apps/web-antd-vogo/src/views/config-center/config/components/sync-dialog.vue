@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { getConfigItemSyncTargetsApi, syncConfigItemsApi } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigSyncDialog' });
 const props = defineProps<{
@@ -36,7 +37,8 @@ async function openSync() {
   syncOpen.value = true;
   syncTargetsLoading.value = true;
   try {
-    syncTargets.value = (await getConfigItemSyncTargetsApi(props.namespace.id)).items;
+    const result = await getConfigItemSyncTargetsApi(props.namespace.id);
+    syncTargets.value = result.items;
   } finally {
     syncTargetsLoading.value = false;
   }

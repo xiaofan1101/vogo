@@ -100,7 +100,7 @@ describe('profile lock screen setting', () => {
 
     expect(host.textContent).toContain('core.profile.lockScreenManagedByAdmin');
     expect(host.textContent).toContain(
-      'core.profile.autoLockLimit{"duration":"system.texts.lockScreenDurationMinutes{\\"value\\":15}"}',
+      String.raw`core.profile.autoLockLimit{"duration":"system.texts.lockScreenDurationMinutes{\"value\":15}"}`,
     );
     expect(host.querySelector('input[type="radio"]')).toBeNull();
 

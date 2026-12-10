@@ -124,7 +124,7 @@ async function download() {
   await flush();
 }
 
-describe('Agent package readiness', () => {
+describe('agent package readiness', () => {
   it('renders the missing-template reason and an empty state without enabling download', async () => {
     api.readiness.mockResolvedValue({ ready: false, reasons: ['template_missing'], targets: [] });
 
@@ -173,7 +173,7 @@ describe('Agent package readiness', () => {
   });
 });
 
-describe('Agent package delivery', () => {
+describe('agent package delivery', () => {
   it('appends the one-time enrollment ticket to the single binary download and locks the dialog afterwards', async () => {
     api.readiness.mockResolvedValue(readyReadiness());
     api.download.mockResolvedValue({ data: new Blob(['agent']), headers: {} });

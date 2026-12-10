@@ -6,7 +6,7 @@ export interface FileNameParts {
 /** 拆出后缀（含点）；只改名称部分，后缀保持不变。与后端一致，以点开头的名称整体是后缀。 */
 export function splitFileName(name: string): FileNameParts {
   const index = name.lastIndexOf('.');
-  if (index < 0) return { ext: '', stem: name };
+  if (index === -1) return { ext: '', stem: name };
   return { ext: name.slice(index), stem: name.slice(0, index) };
 }
 

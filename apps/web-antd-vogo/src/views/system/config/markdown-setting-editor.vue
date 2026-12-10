@@ -1,16 +1,13 @@
 <script lang="ts" setup>
+import type { ScrollAnchor } from './markdown-scroll-sync';
+
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { renderSafeMarkdown } from '@vben/utils';
 
 import { $t } from '#/locales';
 
-import {
-  buildScrollAnchors,
-  interpolateScroll,
-  lineStartOffsets,
-  type ScrollAnchor,
-} from './markdown-scroll-sync';
+import { buildScrollAnchors, interpolateScroll, lineStartOffsets } from './markdown-scroll-sync';
 
 interface Props {
   disabled?: boolean;
@@ -94,9 +91,9 @@ function measureAnchors(area: HTMLTextAreaElement, view: HTMLElement): ScrollAnc
   const lines = blocks.map((block) => Number(block.dataset.sourceLine));
   const sourceTops = measureSourceLines(area, lines);
   const paddingTop = Number.parseFloat(getComputedStyle(view).paddingTop) || 0;
-  const pairs = blocks.map((block, index) => ({
+  const pairs = blocks.map((block) => ({
     preview: block.offsetTop - paddingTop,
-    source: sourceTops.get(lines[index]!) ?? Number.NaN,
+    source: sourceTops.get(Number(block.dataset.sourceLine)) ?? Number.NaN,
   }));
   return buildScrollAnchors(
     pairs,

@@ -1,11 +1,12 @@
 <script lang="ts" setup>
+import type { MonitorOperationsApi } from '#/api/monitor/operations';
+
 import { computed, onMounted, ref } from 'vue';
 
 import {
   getRequestModulesApi,
   getRequestTrendApi,
   getSlowRoutesApi,
-  type MonitorOperationsApi,
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';

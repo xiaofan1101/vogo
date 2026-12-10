@@ -213,35 +213,39 @@ export function toDraft(section: CmsSiteApi.Section): SectionDraft {
   return {
     badge: asString(extra.badge),
     cases: asArray(extra.items)
-      .map(asRecord)
+      .map((value) => asRecord(value))
       .map((item) => ({
         logo: asString(item.logo),
         name: asString(item.name),
         summary: asString(item.summary),
       })),
     columns: asArray(extra.columns)
-      .map(asRecord)
+      .map((value) => asRecord(value))
       .map((column) => ({
         links: asArray(column.links)
-          .map(toAction)
+          .map((value) => toAction(value))
           .map((link) => `${link.text}|${link.url}`)
           .join('\n'),
         title: asString(column.title),
       })),
     content: section.content,
     features: asArray(extra.items)
-      .map(asRecord)
+      .map((value) => asRecord(value))
       .map((item) => ({
         description: asString(item.description),
         icon: asString(item.icon),
-        points: asArray(item.points).map(asString).join('\n'),
+        points: asArray(item.points)
+          .map((value) => asString(value))
+          .join('\n'),
         title: asString(item.title),
       })),
-    highlights: asArray(extra.highlights).map(asString).join('\n'),
+    highlights: asArray(extra.highlights)
+      .map((value) => asString(value))
+      .join('\n'),
     image: section.image,
     linkUrl: section.linkUrl,
     plans: asArray(extra.plans)
-      .map(asRecord)
+      .map((value) => asRecord(value))
       .map((plan) => ({
         highlighted: plan.highlighted === true,
         name: asString(plan.name),
@@ -249,18 +253,21 @@ export function toDraft(section: CmsSiteApi.Section): SectionDraft {
       })),
     primaryAction: toAction(extra.primaryAction),
     rows: asArray(extra.rows)
-      .map(asRecord)
-      .map((row) => ({ label: asString(row.label), values: asArray(row.values).map(asString) })),
+      .map((value) => asRecord(value))
+      .map((row) => ({
+        label: asString(row.label),
+        values: asArray(row.values).map((value) => asString(value)),
+      })),
     secondaryAction: toAction(extra.secondaryAction),
     showcase: asArray(extra.items)
-      .map(asRecord)
+      .map((value) => asRecord(value))
       .map((item) => ({
         description: asString(item.description),
         image: asString(item.image),
         kicker: asString(item.kicker),
         link: toAction(item.link),
         points: asArray(item.points)
-          .map(asRecord)
+          .map((value) => asRecord(value))
           .map((point) => ({ text: asString(point.text), title: asString(point.title) })),
         title: asString(item.title),
       })),

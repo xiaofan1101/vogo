@@ -1,11 +1,15 @@
 <script lang="ts" setup>
+import type { DictItemListFlags } from './dict-permissions';
+
+import type { DictDataApi } from '#/api/system/dict-data';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteDictDataApi,
-  type DictDataApi,
   getDictDataListApi,
   setDictDataStatusApi,
 } from '#/api/system/dict-data';
@@ -20,15 +24,10 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import DictDataEdit from './data-edit.vue';
-import { dictItemActions, type DictItemListFlags } from './dict-permissions';
+import { dictItemActions } from './dict-permissions';
 import { isPlatformDictType } from './dict-type-code';
 
 defineOptions({ name: 'DictData' });

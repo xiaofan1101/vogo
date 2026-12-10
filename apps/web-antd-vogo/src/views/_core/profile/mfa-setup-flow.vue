@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import type { UserMfaApi } from '#/api/system/user-mfa';
+
 import { computed, nextTick, onMounted, ref } from 'vue';
 
 import { QrCodeImage } from '@vben/common-ui';
 
 import { message } from 'ant-design-vue';
 
-import { enableMfaApi, setupMfaApi, type UserMfaApi } from '#/api/system/user-mfa';
+import { enableMfaApi, setupMfaApi } from '#/api/system/user-mfa';
 import { $t } from '#/locales';
 
 import { groupSecret, MFA_CODE_PATTERN } from './mfa-recovery';

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { importConfigItemsApi } from '#/api/config-center';
-import { type ConfigCenterApi } from '#/api/config-center';
 import { $t } from '#/locales';
 defineOptions({ name: 'ConfigImportDialog' });
 const props = defineProps<{ namespaceId?: string; reload: () => Promise<void> }>();

@@ -1,12 +1,15 @@
 <script lang="ts" setup>
+import type { RoleApi } from '#/api/system/role';
+import type { UserApi } from '#/api/system/user';
+
 import { computed, reactive, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { addRoleMembersApi, removeRoleMembersApi, type RoleApi } from '#/api/system/role';
-import { getUserListApi, type UserApi } from '#/api/system/user';
+import { addRoleMembersApi, removeRoleMembersApi } from '#/api/system/role';
+import { getUserListApi } from '#/api/system/user';
 import DictTag from '#/components/dict-tag.vue';
 import UserSelect from '#/components/user-select.vue';
 import { $t } from '#/locales';

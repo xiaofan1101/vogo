@@ -24,9 +24,10 @@ export function completeListFilterFields(
   if (!existing.some((field) => field.key === 'createdFrom'))
     fields.push({ key: 'createdAt', kind: 'timestamp' });
   if (definition.audit) {
-    fields.push(...['createdBy', 'updatedBy'].map((key) => ({ key, kind: 'id' })));
-
-    fields.push({ key: 'updatedAt', kind: 'timestamp' });
+    fields.push(...['createdBy', 'updatedBy'].map((key) => ({ key, kind: 'id' })), {
+      key: 'updatedAt',
+      kind: 'timestamp',
+    });
   }
   for (const actor of ['createdBy', 'updatedBy']) {
     if (fields.some((field) => field.key === actor))
@@ -98,6 +99,14 @@ export function completeListFilterFields(
   ];
 }
 
+/** 单元格按文字比较：筛选字段都是标量（见 catalog.json 的 kind），对象和数组没有可比较的文字。 */
+function cellText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint')
+    return String(value);
+  return '';
+}
+
 /** Tree endpoints already return the complete authorised tree, before pagination. */
 export function matchesCompleteListFilters(item: object, values: ListFilterValues): boolean {
   const row = item as Record<string, unknown>;
@@ -110,14 +119,15 @@ export function matchesCompleteListFilters(item: object, values: ListFilterValue
     if (field.endsWith('ByName') && !current && String(row[field.slice(0, -4)]) === '0')
       current = $t('operations.common.systemUser');
     if (current === undefined || current === null || current === '') return false;
+    const text = cellText(current);
     if (bound === 'from' || bound === 'to') {
-      const time = dayjs(String(current)).valueOf();
+      const time = dayjs(text).valueOf();
       const limit = dayjs(String(value)).valueOf();
       return bound === 'from' ? time >= limit : time < limit;
     }
     if (bound === 'min' || bound === 'max') {
       try {
-        const number = BigInt(String(current));
+        const number = BigInt(text);
         const limit = BigInt(String(value));
         return bound === 'min' ? number >= limit : number <= limit;
       } catch {
@@ -125,7 +135,7 @@ export function matchesCompleteListFilters(item: object, values: ListFilterValue
       }
     }
     if (field === 'id' || field === 'pid' || field.endsWith('By') || typeof current === 'boolean')
-      return String(current) === String(value).trim();
-    return String(current).toLocaleLowerCase().includes(String(value).trim().toLocaleLowerCase());
+      return text === String(value).trim();
+    return text.toLocaleLowerCase().includes(String(value).trim().toLocaleLowerCase());
   });
 }

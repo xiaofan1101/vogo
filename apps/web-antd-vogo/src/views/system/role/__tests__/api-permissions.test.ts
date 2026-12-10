@@ -12,14 +12,11 @@ import APIPermissions from '../api-permissions.vue';
 vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));
 vi.mock('#/locales', () => ({
-  $t: (key: string) =>
-    key
-      .split('.')
-      .slice(1)
-      .reduce(
-        (value: any, part) => value?.[part],
-        key.startsWith('api-management.') ? apiLabels : roleLabels,
-      ),
+  $t: (key: string) => {
+    let value: any = key.startsWith('api-management.') ? apiLabels : roleLabels;
+    for (const part of key.split('.').slice(1)) value = value?.[part];
+    return value;
+  },
 }));
 
 const cleanup: (() => void)[] = [];

@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import type { AsyncComponentLoader, Component } from 'vue';
+
+import type { PermissionChange, PermissionDraft, PermissionSection } from './permission-draft';
+
+import type { RoleApi } from '#/api/system/role';
+
 import {
-  type AsyncComponentLoader,
-  type Component,
   computed,
   defineAsyncComponent,
   h,
@@ -18,7 +22,7 @@ import { IconifyIcon } from '@vben/icons';
 import { message, Modal, Spin, theme } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
-import { getRoleWorkspaceApi, type RoleApi, saveRolePermissionsApi } from '#/api/system/role';
+import { getRoleWorkspaceApi, saveRolePermissionsApi } from '#/api/system/role';
 import DictSelect from '#/components/dict-select.vue';
 import DictTag from '#/components/dict-tag.vue';
 import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
@@ -29,10 +33,7 @@ import { fieldChangeTitle } from './field-resource-titles';
 import {
   copyDraftFromWorkspace,
   draftFromWorkspace,
-  type PermissionChange,
   permissionChanges,
-  type PermissionDraft,
-  type PermissionSection,
   revertPermissionChange,
 } from './permission-draft';
 
@@ -182,7 +183,7 @@ watch(
 async function confirmLeave() {
   if (!open.value) return true;
   if (saving.value) return false;
-  if (!changes.value.length) return true;
+  if (changes.value.length === 0) return true;
   return new Promise<boolean>((resolve) =>
     Modal.confirm({
       title: text('unsavedTitle'),
@@ -202,7 +203,7 @@ async function back() {
 }
 onBeforeRouteLeave(confirmLeave);
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (open.value && changes.value.length) {
+  if (open.value && changes.value.length > 0) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -258,8 +259,8 @@ async function save() {
     conflict.value =
       error?.response?.status === 409 ||
       error?.status === 409 ||
-      error?.code === 30005 ||
-      error?.response?.data?.code === 30005;
+      error?.code === 30_005 ||
+      error?.response?.data?.code === 30_005;
   } finally {
     saving.value = false;
   }

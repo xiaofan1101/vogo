@@ -113,7 +113,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Agent configuration page access', () => {
+describe('agent configuration page access', () => {
   it('shows and loads only the CA tab for CA managers', async () => {
     await mountPage(['agent-manager:ca:manage']);
 

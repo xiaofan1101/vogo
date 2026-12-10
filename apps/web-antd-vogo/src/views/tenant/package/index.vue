@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { TenantPackageApi } from '#/api/tenant/package';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -9,7 +11,6 @@ import {
   previewTenantPackageSyncApi,
   setTenantPackageStatusApi,
   syncTenantPackageApi,
-  type TenantPackageApi,
 } from '#/api/tenant/package';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';

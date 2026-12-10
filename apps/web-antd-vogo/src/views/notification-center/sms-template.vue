@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { SmsApi } from '#/api/notification-center/sms';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
@@ -10,7 +13,6 @@ import {
   saveSmsTemplateApi,
   sendSmsApi,
   setSmsTemplateStatusApi,
-  type SmsApi,
 } from '#/api/notification-center/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
@@ -22,12 +24,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'SmsTemplate' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -179,7 +176,8 @@ function parseVariables() {
 async function previewMessage() {
   const variables = parseVariables();
   if (!variables) return;
-  preview.value = (await previewSmsApi(sendForm.templateId, variables)).content;
+  const data = await previewSmsApi(sendForm.templateId, variables);
+  preview.value = data.content;
 }
 async function sendMessage() {
   const variables = parseVariables();

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { CmsDocumentApi } from '#/api/cms/document';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -7,7 +9,6 @@ import { renderSafeMarkdown } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type CmsDocumentApi,
   deleteCmsDocumentApi,
   deleteCmsDocumentCategoryApi,
   getCmsDocumentCategoryListApi,
@@ -224,11 +225,9 @@ async function changeStatus(record: CmsDocumentApi.DocumentItem, status: number)
   await loadData();
 }
 function statusLabel(status: number) {
-  return status === 1
-    ? $t('operations.docs.published')
-    : status === 2
-      ? $t('operations.common.disabled')
-      : $t('operations.docs.draft');
+  if (status === 1) return $t('operations.docs.published');
+  if (status === 2) return $t('operations.common.disabled');
+  return $t('operations.docs.draft');
 }
 
 function handleDocumentSearch() {

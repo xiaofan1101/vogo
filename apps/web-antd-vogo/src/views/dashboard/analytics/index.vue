@@ -3,13 +3,15 @@ import type { AnalysisOverviewItem } from '@vben/common-ui';
 import type { EchartsUIType } from '@vben/plugins/echarts';
 import type { TabOption } from '@vben/types';
 
+import type { DashboardApi } from '#/api/system/dashboard';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { AnalysisChartsTabs, AnalysisOverview } from '@vben/common-ui';
 import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from '@vben/icons';
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
 
-import { type DashboardApi, getDashboardStatsApi } from '#/api/system/dashboard';
+import { getDashboardStatsApi } from '#/api/system/dashboard';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'Analytics' });

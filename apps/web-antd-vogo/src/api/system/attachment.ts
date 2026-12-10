@@ -103,7 +103,7 @@ export async function renameAttachmentApi(id: string, name: string) {
 
 /** 把选中的文件打包成 zip 下载 */
 export async function downloadAttachmentsApi(ids: string[]) {
-  return requestClient.download<Blob>('/admin/attachment/download', {
+  return requestClient.download('/admin/attachment/download', {
     params: { ids },
     paramsSerializer: 'brackets',
   });

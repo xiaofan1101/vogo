@@ -1,7 +1,9 @@
 <script lang="ts" setup>
+import type { JobCenterApi } from '#/api/job-center';
+
 import { onMounted, ref } from 'vue';
 
-import { getJobOptionsApi, type JobCenterApi } from '#/api/job-center';
+import { getJobOptionsApi } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
@@ -17,7 +19,8 @@ const jobs = ref<JobCenterApi.JobOption[]>([]);
 async function loadJobs() {
   errorMessage.value = '';
   try {
-    jobs.value = (await getJobOptionsApi()).items;
+    const data = await getJobOptionsApi();
+    jobs.value = data.items;
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   }

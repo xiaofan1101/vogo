@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getExecutionShardResultApi, subscribeExecutionLogsApi } from '#/api/job-center';
+
 const client = vi.hoisted(() => ({ get: vi.fn(async () => ({})), post: vi.fn(async () => ({})) }));
 vi.mock('#/api/request', () => ({ apiBaseURL: 'https://vogo.test/api', requestClient: client }));
 vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'access-token' }) }));
 vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'en-US' } } }));
-
-import { getExecutionShardResultApi, subscribeExecutionLogsApi } from '#/api/job-center';
 
 function eventStream(chunks: string[]) {
   const encoder = new TextEncoder();

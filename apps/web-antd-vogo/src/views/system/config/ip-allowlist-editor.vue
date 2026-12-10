@@ -1,11 +1,11 @@
 <script lang="ts" setup>
+import type { AllowlistEntry, AllowlistEntryError } from './ip-allowlist';
+
 import { computed, ref, watch } from 'vue';
 
 import { $t } from '#/locales';
 
 import {
-  type AllowlistEntry,
-  type AllowlistEntryError,
   allowlistIncludes,
   entryErrors,
   MAX_ALLOWLIST_ENTRIES,

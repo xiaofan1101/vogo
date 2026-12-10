@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { JobCenterApi } from '#/api/job-center';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -8,7 +11,6 @@ import { message } from 'ant-design-vue';
 import {
   getTaskAgentConfigurationsApi,
   getTaskEnvironmentOptionsApi,
-  type JobCenterApi,
   saveTaskAgentConfigurationApi,
   setTaskAgentConfigurationStatusApi,
 } from '#/api/job-center';
@@ -21,12 +23,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'JobCenterConfiguration' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -98,7 +95,8 @@ const {
 });
 
 async function loadEnvironments() {
-  environments.value = (await getTaskEnvironmentOptionsApi()).items;
+  const data = await getTaskEnvironmentOptionsApi();
+  environments.value = data.items;
 }
 
 async function loadConfigurations() {
@@ -161,7 +159,9 @@ async function saveConfiguration() {
   let settings: Record<string, unknown>;
   try {
     const parsed = JSON.parse(settingsText.value || '{}');
-    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+      throw new Error('settings must be a JSON object');
+    }
     settings = parsed;
   } catch {
     message.warning($t('task-center.configuration.invalidSettings'));

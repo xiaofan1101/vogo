@@ -91,8 +91,7 @@ export function hostSampleState(
   if (!sample || !Number.isFinite(Date.parse(sample.at))) return 'unknown';
   // A timestamp is displayed alongside the sample; stale readings must not imply current health.
   if (now - Date.parse(sample.at) > 5 * 60_000) return 'stale';
-  if (sample.available === false) return 'unavailable';
-  return sample.available === true ? 'healthy' : 'unknown';
+  return sample.available ? 'healthy' : 'unavailable';
 }
 
 export type ModuleSort = 'errorRate' | 'p95Ms' | 'requestCount';

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -10,7 +12,6 @@ import {
   saveAgentConfigurationApi,
   testAgentSecretApi,
 } from '#/api/agent-manager';
-import { type AgentManagerApi } from '#/api/agent-manager';
 import { $t } from '#/locales';
 
 import { authMethods, validateSecretSettings } from '../secret-setting-options';
@@ -98,7 +99,7 @@ async function editConfiguration(item: AgentManagerApi.AgentConfiguration) {
 
 function configurationSecretsChanged(next: AgentManagerApi.SecretSettingSaveParams[]) {
   configurationForm.secretSettings = next;
-  configurationForm.secretSettingsMode = next.length ? 'replace' : 'clear';
+  configurationForm.secretSettingsMode = next.length > 0 ? 'replace' : 'clear';
 }
 
 function diagnosticReference(value: unknown) {

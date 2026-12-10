@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+import type { GenApi } from '#/api/dev/gen';
+
 import { computed, reactive, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { createGenTableApi, type GenApi } from '#/api/dev/gen';
+import { createGenTableApi } from '#/api/dev/gen';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 

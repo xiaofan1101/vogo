@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { ConfigCenterApi } from '#/api/config-center';
+
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
@@ -6,7 +8,6 @@ import { IconifyIcon } from '@vben/icons';
 import { message, Modal } from 'ant-design-vue';
 
 import {
-  type ConfigCenterApi,
   getConfigAppsApi,
   getConfigEnvironmentsApi,
   getConfigReleaseDetailApi,
@@ -88,11 +89,17 @@ const typeMeta = computed<Record<string, { color: string; label: string }>>(() =
 }));
 
 async function loadApps() {
-  apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;
+  const result = await getConfigAppsApi({ page: 1, pageSize: 200 });
+  apps.value = result.items;
 }
 
 async function loadEnvironments() {
-  environments.value = filters.appId ? (await getConfigEnvironmentsApi(filters.appId)).items : [];
+  if (filters.appId) {
+    const result = await getConfigEnvironmentsApi(filters.appId);
+    environments.value = result.items;
+  } else {
+    environments.value = [];
+  }
   if (!environments.value.some((item) => item.id === filters.environmentId))
     filters.environmentId = undefined;
 }

@@ -17,6 +17,8 @@ const test: OxlintConfig = {
     'vitest/prefer-hooks-in-order': 'error',
     'vitest/prefer-lowercase-title': 'error',
     'vitest/require-mock-type-parameters': 'off',
+    // vitest 支持 expect(actual, message)：第二个参数是失败说明，默认 maxArgs 1 沿用 jest 限制。
+    'vitest/valid-expect': ['error', { maxArgs: 2 }],
   },
 };
 

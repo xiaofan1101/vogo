@@ -78,9 +78,7 @@ export function changeMenuGrant(
   menus: RoleApi.PermissionMenu[],
 ) {
   const selected = new Set(ids);
-  if (!allowed) {
-    for (const value of descendants(id, menus)) selected.delete(value);
-  } else {
+  if (allowed) {
     const visited = new Set<string>();
     let current = menus.find((item) => item.id === id);
     while (current && !visited.has(current.id)) {
@@ -89,8 +87,10 @@ export function changeMenuGrant(
       current = menus.find((item) => item.id === current?.pid);
     }
     for (const value of visited) selected.add(value);
+  } else {
+    for (const value of descendants(id, menus)) selected.delete(value);
   }
-  return [...selected].sort();
+  return [...selected].toSorted();
 }
 
 export function grantPages(
@@ -122,7 +122,7 @@ export function normalizeDepartments(ids: string[], departments: RoleApi.Permiss
   const selected = new Set(ids);
   for (const id of ids)
     for (const child of descendants(id, departments)) if (child !== id) selected.delete(child);
-  return [...selected].sort();
+  return [...selected].toSorted();
 }
 
 function fieldMap(values: string[]) {

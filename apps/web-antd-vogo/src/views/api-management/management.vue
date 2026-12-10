@@ -151,6 +151,12 @@ const codeName = (code: string) => {
     apiForm.nameEn = item.nameEn;
   }
 };
+// 编辑已登记接口带出整条记录；从未登记接口新增时只带编码和名称；令牌记录原样带入。
+function apiFormSource(record?: APIRegistration | APIToken) {
+  if (!record || !('registered' in record)) return record ?? {};
+  if (record.registered) return { ...record, name: record.nameZh };
+  return { code: record.code, name: record.nameZh, nameEn: record.nameEn };
+}
 async function edit(record?: APIRegistration | APIToken) {
   if (mode.value === 'apis')
     Object.assign(
@@ -165,11 +171,7 @@ async function edit(record?: APIRegistration | APIToken) {
         status: 2,
         remark: '',
       },
-      record && 'registered' in record
-        ? record.registered
-          ? { ...record, name: record.nameZh }
-          : { code: record.code, name: record.nameZh, nameEn: record.nameEn }
-        : (record ?? {}),
+      apiFormSource(record),
     );
   else {
     Object.assign(
@@ -187,7 +189,8 @@ async function edit(record?: APIRegistration | APIToken) {
     );
     expiry.value = tokenForm.expiresAt ? parseInterfaceTime(tokenForm.expiresAt) : undefined;
     expiryMode.value = expiry.value ? 'at' : 'never';
-    roles.value = (await getAPIBindingOptionsApi('role')).items;
+    const roleOptions = await getAPIBindingOptionsApi('role');
+    roles.value = roleOptions.items;
   }
   open.value = true;
 }
@@ -231,8 +234,7 @@ function remove(record: APIRegistration | APIToken) {
     content: t('revokeHelp'),
     okButtonProps: { danger: true },
     onOk: async () => {
-      if (mode.value === 'apis') await deleteManagedAPIApi(record.id);
-      else await deleteAPITokenApi(record.id);
+      await (mode.value === 'apis' ? deleteManagedAPIApi(record.id) : deleteAPITokenApi(record.id));
       message.success(t('saved'));
       await load();
     },
@@ -243,7 +245,8 @@ function rotate(record: APIToken) {
     title: t('rotateTitle'),
     content: t('rotateHelp'),
     onOk: async () => {
-      secret.value = (await rotateAPITokenApi(record.id)).token;
+      const rotated = await rotateAPITokenApi(record.id);
+      secret.value = rotated.token;
       await load();
     },
   });

@@ -1,18 +1,16 @@
 <script lang="ts" setup>
+import type { SmsApi } from '#/api/notification-center/sms';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getSmsLogListApi, type SmsApi } from '#/api/notification-center/sms';
+import { getSmsLogListApi } from '#/api/notification-center/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 defineOptions({ name: 'SmsLog' });
 const extraFilters = reactive<ListFilterValues>({});

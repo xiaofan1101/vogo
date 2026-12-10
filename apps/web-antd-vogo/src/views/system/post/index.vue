@@ -1,9 +1,12 @@
 <script lang="ts" setup>
+import type { PostApi } from '#/api/system/post';
+import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deletePostApi, getPostListApi, type PostApi, setPostStatusApi } from '#/api/system/post';
+import { deletePostApi, getPostListApi, setPostStatusApi } from '#/api/system/post';
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
@@ -14,12 +17,7 @@ import { useTableBatchSelection } from '#/composables/use-table-batch-selection'
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
-import {
-  buildListFilterParams,
-  type ListFilterField,
-  type ListFilterValues,
-  resetListFilters,
-} from '#/utils/list-filters';
+import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
 import PostEdit from './edit.vue';
 import PostMembers from './members.vue';

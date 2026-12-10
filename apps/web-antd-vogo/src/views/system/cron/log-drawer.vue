@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { CronApi } from '#/api/system/cron';
+
 import { computed, reactive, ref, watch } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
@@ -7,7 +9,6 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   confirmCronLogApi,
-  type CronApi,
   getCronHandlersApi,
   getCronLogApi,
   getCronLogDetailApi,
@@ -85,7 +86,8 @@ function executionStatus(status: number) {
 // 未指定任务时查看全部执行记录（含已删除任务），按执行时的任务名称和调用目标筛选。
 const handlerOptions = ref<{ label: string; value: string }[]>([]);
 async function loadHandlers() {
-  handlerOptions.value = (await getCronHandlersApi()).items.map((value) => ({
+  const result = await getCronHandlersApi();
+  handlerOptions.value = result.items.map((value) => ({
     label: cronHandlerLabel(value),
     value,
   }));
@@ -150,7 +152,8 @@ function handleSearch() {
 }
 
 async function showDetail(record: CronApi.LogItem) {
-  detail.value = (await getCronLogDetailApi(record.id)).item;
+  const result = await getCronLogDetailApi(record.id);
+  detail.value = result.item;
   detailOpen.value = true;
 }
 

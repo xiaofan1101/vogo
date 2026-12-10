@@ -151,7 +151,7 @@ describe('server performance diagnostics', () => {
     await mountPage();
 
     expect(mocks.list).toHaveBeenCalledWith('server');
-    const table = document.querySelector('.ant-table')!.textContent!;
+    const table = document.querySelector('.ant-table')!.textContent;
     expect(table).toContain('vogo-0 #3');
     expect(table).toContain('operations.profiling.profileTypeLabels.cpu');
     expect(table).toContain('operations.profiling.profileTypeLabels.goroutine');

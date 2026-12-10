@@ -28,7 +28,7 @@ export function buildListFilterParams(values: ListFilterValues) {
   const filters: Record<string, ListFilterValue | Record<string, ListFilterValue>> = {};
   for (const [key, value] of Object.entries(params)) {
     if (!key.startsWith('filter.')) continue;
-    delete params[key];
+    Reflect.deleteProperty(params, key);
     const [, field, bound] = key.split('.');
     if (!field) continue;
     if (bound) {
@@ -66,7 +66,7 @@ export function getFilterCalendarRange(
 }
 
 export function resetListFilters(values: ListFilterValues) {
-  for (const key of Object.keys(values)) delete values[key];
+  for (const key of Object.keys(values)) Reflect.deleteProperty(values, key);
 }
 
 /**
@@ -120,7 +120,7 @@ export function filterListTree<T extends { children?: T[] }>(
   return items.flatMap((item) => {
     const children = item.children ? filterListTree(item.children, matches) : [];
     return matches(item) || children.length > 0
-      ? [{ ...item, children: children.length ? children : undefined }]
+      ? [{ ...item, children: children.length > 0 ? children : undefined }]
       : [];
   });
 }

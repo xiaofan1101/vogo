@@ -31,7 +31,7 @@ describe('gallery image name prefill', () => {
 
   it('caps the name at 64 characters, counting each emoji or CJK character once', () => {
     const name = galleryNameFromFile(`${'山'.repeat(63)}🌄🌄.png`);
-    expect([...name]).toHaveLength(64);
+    expect(name.match(/./gsu)).toHaveLength(64);
     expect(name.endsWith('🌄')).toBe(true);
   });
 });

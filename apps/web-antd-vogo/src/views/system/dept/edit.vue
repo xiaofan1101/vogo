@@ -1,13 +1,18 @@
 <script lang="ts" setup>
+import type { TreeSelectProps } from 'ant-design-vue';
+
+import type { DeptApi } from '#/api/system/dept';
+import type { UserOption } from '#/components/user-select.vue';
+
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
-import { message, type TreeSelectProps } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 
-import { type DeptApi, editDeptApi, getDeptListApi } from '#/api/system/dept';
+import { editDeptApi, getDeptListApi } from '#/api/system/dept';
 import DictSelect from '#/components/dict-select.vue';
-import UserSelect, { type UserOption } from '#/components/user-select.vue';
+import UserSelect from '#/components/user-select.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'DeptEdit' });

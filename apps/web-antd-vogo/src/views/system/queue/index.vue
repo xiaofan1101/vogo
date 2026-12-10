@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { SystemOperationsApi } from '#/api/system/operations';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Modal } from 'ant-design-vue';
@@ -8,7 +10,6 @@ import {
   getQueueListApi,
   getQueueOverviewApi,
   retryQueueItemsApi,
-  type SystemOperationsApi,
 } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
@@ -108,7 +109,8 @@ function handleReset() {
 async function loadData() {
   loading.value = true;
   try {
-    overview.value = (await getQueueOverviewApi()).items;
+    const result = await getQueueOverviewApi();
+    overview.value = result.items;
     // 首次打开或当前队列不在概览中时，选中第一个队列。
     if (!overview.value.some((item) => item.queue === search.queue)) {
       search.queue = overview.value[0]?.queue ?? '';

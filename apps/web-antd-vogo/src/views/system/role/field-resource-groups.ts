@@ -127,12 +127,12 @@ export function groupFieldResources(resources: RoleApi.FieldPermissionResource[]
         (a, b) =>
           (positions.get(a.code)?.order ?? Infinity) - (positions.get(b.code)?.order ?? Infinity),
       );
-    if (!children.length) continue;
+    if (children.length === 0) continue;
     children.forEach((resource) => grouped.add(resource.code));
     groups.push({ module, resources: children });
   }
   // Keep newly returned resources visible even before their display order is registered.
   const other = resources.filter((resource) => !grouped.has(resource.code));
-  if (other.length) groups.push({ module: 'other', resources: other });
+  if (other.length > 0) groups.push({ module: 'other', resources: other });
   return groups;
 }

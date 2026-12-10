@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { OperLogApi } from '#/api/system/oper-log';
+import type { TenantApi } from '#/api/tenant/tenant';
+
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -6,12 +9,11 @@ import { formatDateTime } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
-import { getTenantActivitiesApi, type OperLogApi } from '#/api/system/oper-log';
+import { getTenantActivitiesApi } from '#/api/system/oper-log';
 import {
   getTenantDetailApi,
   setTenantStatusApi,
   TENANT_RATE_LIMIT_SCALE,
-  type TenantApi,
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
@@ -169,7 +171,8 @@ async function loadActivities() {
   if (!props.tenantId || !canViewActivities.value) return;
   activitiesLoading.value = true;
   try {
-    activities.value = (await getTenantActivitiesApi(props.tenantId)).items;
+    const result = await getTenantActivitiesApi(props.tenantId);
+    activities.value = result.items;
   } catch {
     activities.value = [];
   } finally {

@@ -85,7 +85,8 @@ export async function vue(): Promise<Linter.Config[]> {
         'vue/dot-location': ['error', 'property'],
         'vue/dot-notation': ['error', { allowKeywords: true }],
         'vue/eqeqeq': ['error', 'smart'],
-        'vue/html-closing-bracket-newline': 'error',
+        // 标签结尾 `>` 的换行由 oxfmt 决定（按空白敏感度把 `>` 换到下一行），与这条规则相反，交给 oxfmt。
+        'vue/html-closing-bracket-newline': 'off',
         'vue/html-indent': 'off',
         // 'vue/html-indent': ['error', 2],
         'vue/html-quotes': ['error', 'double'],
@@ -103,7 +104,8 @@ export async function vue(): Promise<Linter.Config[]> {
         ],
         'vue/max-attributes-per-line': 'off',
         'vue/multi-word-component-names': 'off',
-        'vue/multiline-html-element-content-newline': 'error',
+        // 多行元素内容前后的换行同样由 oxfmt 决定，与这条规则相反，交给 oxfmt。
+        'vue/multiline-html-element-content-newline': 'off',
         'vue/no-empty-pattern': 'error',
         'vue/no-extra-parens': ['error', 'functions'],
         'vue/no-irregular-whitespace': 'error',

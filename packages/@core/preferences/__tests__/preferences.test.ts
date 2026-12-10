@@ -144,7 +144,7 @@ describe('preferences', () => {
   });
 
   it.each([false, true])(
-    'follows system changes by default (initial dark: %s)',
+    'follows system changes in auto mode (initial dark: %s)',
     async (initialDark) => {
       let systemDark = initialDark;
       const systemEvents = new EventTarget();
@@ -168,6 +168,7 @@ describe('preferences', () => {
       try {
         await preferenceManager.initPreferences({
           namespace: `system-theme-${initialDark}`,
+          overrides: { theme: { mode: 'auto' } },
         });
         expect(document.documentElement.classList.contains('dark')).toBe(
           initialDark,
@@ -220,10 +221,13 @@ describe('preferences', () => {
       );
     };
 
-    // 模拟打开（或刷新）页面：新建一个偏好设置实例并从本浏览器的存储加载。
+    // 模拟打开（或刷新）页面：新建一个偏好设置实例并从本浏览器的存储加载，外观默认跟随系统。
     const openPage = async () => {
       const manager = new PreferenceManager();
-      await manager.initPreferences({ namespace: NAMESPACE });
+      await manager.initPreferences({
+        namespace: NAMESPACE,
+        overrides: { theme: { mode: 'auto' } },
+      });
       await waitForSave();
       return manager;
     };

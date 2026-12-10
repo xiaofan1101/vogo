@@ -8,8 +8,11 @@ import { defineOverridesPreferences } from '@vben/preferences';
 export const overridesPreferences = defineOverridesPreferences({
   // overrides
   app: {
+    // 菜单和路由按后端下发的权限生成。
+    accessMode: 'backend',
     // 默认头像和 logo 用本地资源（public 目录，随部署路径前缀），不从第三方 CDN 加载。
     defaultAvatar: `${import.meta.env.BASE_URL}avatar.svg`,
+    defaultHomePath: '/analytics',
     name: import.meta.env.VITE_APP_TITLE,
     // 账号没选过时区时跟随本机时区；选过的时区随偏好设置保存到账号（见 composables/account-timezone.ts）。
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -19,6 +22,8 @@ export const overridesPreferences = defineOverridesPreferences({
     companyName: import.meta.env.VITE_APP_TITLE,
     companySiteLink: '',
     date: String(new Date().getFullYear()),
+    icp: '',
+    icpLink: '',
   },
   logo: {
     source: `${import.meta.env.BASE_URL}logo.svg`,

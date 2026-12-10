@@ -7,7 +7,7 @@
 ### 前端
 
 - 主应用：`apps/web-antd-vogo`。
-- 权限路由：`packages/@core/preferences/src/config.ts` 当前 `accessMode` 为 `backend`，普通租户不会加载平台开发工具菜单。
+- 权限路由：`apps/web-antd-vogo/src/preferences.ts` 把 `accessMode` 设为 `backend`，普通租户不会加载平台开发工具菜单。
 - 系统管理页面：`apps/web-antd-vogo/src/router/routes/modules/system.ts`，包含用户、角色、菜单、部门、岗位、字典、配置、文件、定时任务、通知。
 - 平台管理页面：`apps/web-antd-vogo/src/router/routes/modules/tenant.ts` 和 `apps/web-antd-vogo/src/router/routes/modules/dev.ts`。
 - 登录页支持输入 `tenantId`：`apps/web-antd-vogo/src/views/_core/authentication/login.vue`。

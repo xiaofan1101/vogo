@@ -8,9 +8,9 @@
 
 - 建表、事务、索引、Raw SQL、初始化 SQL：[数据库开发规范](database.md)
 - 字典：[字典约定](dictionaries.md)
-- `service` 子包清单与边界：[服务包边界](server-service-boundaries.md)
+- `service` 子包清单与边界：[服务包边界](backend-service-boundaries.md)
 - 后端文字翻译的设计与已知局限：[后端文字按编码翻译](../design/2026-12-05-server-text-i18n.md)
-- 列表筛选：[业务列表筛选](list-page-search.md)
+- 列表筛选：[业务列表筛选](../features/system/list-filters.md)
 - GoFrame 用法：[仓库 goframe-v2 技能](../../../.agents/skills/goframe-v2/SKILL.md)
 
 ## 1. 目录结构
@@ -51,7 +51,7 @@ apps/server/
 
 - 后台接口放 `api/admin/<模块>`，不用 `v1/v2`；开放接口放 `api/api/<模块>/v1`、`v2` 等版本目录。`controller/admin/<模块>`、`service/<模块>` 与 `api/admin/<模块>` 一一对应；开放接口也按模块及版本对应拆分。
 - 路由：`routes.go` 只放全局中间件和入口；`/api/v1` 下的公开接口放 `internal/router/api`；后台接口放 `internal/router/admin`，各模块路由放与 `controller/admin/<模块>` 同名的文件，新模块新建文件并在 `Bind` 里调用。路由直接引用 `controller/<admin|api>/<模块>` 包里的控制器，不经过别名聚合。依赖方向只能是 `cmd → router → router/api、router/admin`，其他包不引用它们。
-- `service/system` 按子域分成子包（清单见[服务包边界](server-service-boundaries.md)），子包间只能按层单向依赖；根目录只放跨子包的契约测试和集成测试。新功能放进对应子包，找不到合适的子包时先提出新建子包，不放根目录。
+- `service/system` 按子域分成子包（清单见[服务包边界](backend-service-boundaries.md)），子包间只能按层单向依赖；根目录只放跨子包的契约测试和集成测试。新功能放进对应子包，找不到合适的子包时先提出新建子包，不放根目录。
 - `model` 只放内部公共 `Input/Output`、业务模型和复用结构。
 - 分层以外的代码按用途放，不在 `internal` 根目录新建目录：
   - 只有一个使用方的代码放进使用方的包。

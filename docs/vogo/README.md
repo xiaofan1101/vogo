@@ -6,7 +6,7 @@
 
 | 目录                        | 放什么                                                                                                                                                                                          |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [development/](development) | 开发规范和约定：写代码前按任务读。入口见根目录 [AGENTS.md](../../AGENTS.md)                                                                                                                     |
+| [development/](development) | 开发规范和约定：写代码前按任务读，入口见根目录 [AGENTS.md](../../AGENTS.md)，索引见 [development/README.md](development/README.md)                                                              |
 | [features/](features)       | 功能说明：现有功能怎么运作、边界和取舍，按模块分子目录，索引见 [features/README.md](features/README.md)                                                                                         |
 | [design/](design)           | 设计方案：功能和重构的设计、取舍和决定，含字段权限的设计包（含原型页面）；文件名以日期开头，索引见 [design/README.md](design/README.md)，列出每篇现在实施到哪一步；其中的执行步骤不作为当前流程 |
 | [history/](history)         | 某个时间点的评审、计划、验证和验收记录（含截图），内容不再随代码更新；文件名以日期开头，索引见 [history/README.md](history/README.md)                                                           |

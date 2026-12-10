@@ -137,7 +137,7 @@ func TestServicesHaveModuleOwnershipAndNoRootFacade(t *testing.T) {
 	}
 }
 
-// service/system 按子域分成子包（见 docs/vogo/development/server-service-boundaries.md），根目录只放跨子包的契约测试和集成测试；
+// service/system 按子域分成子包（见 docs/vogo/development/backend-service-boundaries.md），根目录只放跨子包的契约测试和集成测试；
 // 手写的业务代码放回根目录会重新长成一个大包。代码生成器按模块名写出的 generated_*.go 带 vogo:generated 标记，不在此限。
 func TestSystemRootKeepsOnlyCrossPackageTests(t *testing.T) {
 	systemDir := filepath.Join(currentTestDir(t), "system")

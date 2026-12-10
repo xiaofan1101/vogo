@@ -143,7 +143,7 @@ apps/server/
 | 3 | `hack` 工具分目录（4.4） | 5 个文件 | 运行一次各工具的 `--check` 或干跑 |
 | 4 | （仅当选方案 B）`model` 按模块拆 | 约 450 个文件 | 全量测试 |
 
-每步完成后同步后端规则、`docs/vogo/development/server-service-boundaries.md` 和全仓文档里的路径（按「改代码同步改文档」的约定）。
+每步完成后同步后端规则、`docs/vogo/development/backend-service-boundaries.md` 和全仓文档里的路径（按「改代码同步改文档」的约定）。
 
 ## 七、风险和自知的弱点
 

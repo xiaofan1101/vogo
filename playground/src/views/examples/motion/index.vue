@@ -3,9 +3,19 @@ import { reactive } from 'vue';
 
 import { Page } from '@vben/common-ui';
 import { Motion, MotionGroup, MotionPresets } from '@vben/plugins/motion';
+import { openWindow } from '@vben/utils';
 
 import { refAutoReset, watchDebounced } from '@vueuse/core';
-import { Button, Card, Col, Form, FormItem, InputNumber, Row, Select } from 'antdv-next';
+import {
+  Button,
+  Card,
+  Col,
+  Form,
+  FormItem,
+  InputNumber,
+  Row,
+  Select,
+} from 'antdv-next';
 // 本例子用不到visible类型的动画。带有VisibleOnce和Visible的类型会在组件进入视口被显示时执行动画，
 const presets = MotionPresets.filter((v) => !v.includes('Visible'));
 const showCard1 = refAutoReset(true, 100);
@@ -46,7 +56,7 @@ watchDebounced(
 );
 
 function openDocPage() {
-  window.open('https://motion.vueuse.org/', '_blank');
+  openWindow('https://motion.vueuse.org/');
 }
 </script>
 <template>
@@ -76,7 +86,11 @@ function openDocPage() {
       :styles="{ body: { padding: 0 } }"
     >
       <div class="relative flex-center min-h-32 gap-2 overflow-hidden">
-        <Motion v-bind="motionProps" v-if="showCard2" class="flex items-center gap-2">
+        <Motion
+          v-bind="motionProps"
+          v-if="showCard2"
+          class="flex items-center gap-2"
+        >
           <Button size="large">这个按钮在显示时会有动画效果</Button>
           <span>附属组件，会作为整体处理动画</span>
         </Motion>

@@ -12,5 +12,5 @@ REVOKE vogo_schema_owner FROM vogo_app, vogo_ddl;
 GRANT CONNECT ON DATABASE vogo TO vogo_app;
 GRANT CONNECT ON DATABASE vogo TO vogo_ddl;
 
--- PG 15+ 需要显式授予 schema 权限；具体表和序列权限由 manifest/sql 初始化脚本授予。
+-- PG 15+ 需要显式授予 schema 权限；其余账号、schema 和函数权限由 manifest/sql/roles.sql 授予，表和序列权限由 public.sql、shared.sql 授予。
 GRANT USAGE ON SCHEMA public TO vogo_app;

@@ -30,7 +30,7 @@ pnpm install --frozen-lockfile
 go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 ```
 
-Prepare an **empty PostgreSQL database** as the operator. With an initialization account allowed to create roles, execute [public.sql](apps/server/manifest/sql/public.sql) and then [shared.sql](apps/server/manifest/sql/shared.sql). These are current initialization snapshots, not repeatable upgrade scripts. Do not run them again on an initialized database. Runtime database access uses the restricted application role; initialization privileges do not belong to the Server process. See [database development standards](docs/vogo/development/database.md).
+Prepare an **empty PostgreSQL database** as the operator. A database superuser executes [roles.sql](apps/server/manifest/sql/roles.sql) once (database accounts, schema privileges and the controlled visual-table function); then the database owner account executes [public.sql](apps/server/manifest/sql/public.sql) and [shared.sql](apps/server/manifest/sql/shared.sql), which need no superuser. These are current initialization snapshots, not repeatable upgrade scripts. Do not run them again on an initialized database. Runtime database access uses the restricted application role; initialization privileges do not belong to the Server process. See [database development standards](docs/vogo/development/database.md).
 
 Set startup dependencies in [Server configuration](apps/server/manifest/config/config.yaml), including the PostgreSQL and Redis connections and required security settings. Use environment-appropriate credentials; business configuration is maintained through the application's administrative features.
 

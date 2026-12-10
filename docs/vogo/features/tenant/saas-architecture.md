@@ -39,7 +39,7 @@
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
 - `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
 - Server 配置里没有数据库超级用户连接；初始化数据库由运维用超级用户手工执行，不经过 Server。
-- `public.sql`、`shared.sql` 必须由管理账号执行；`vogo_app` 只有 public/shared 数据权限，不再具有数据库或 schema `CREATE`。生产启动会同时校验 `vogo_app`、`vogo_ddl` 的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
+- `roles.sql` 由运维用超级用户执行，`public.sql`、`shared.sql` 由数据库属主账号执行，都不经过 Server；`vogo_app` 只有 public/shared 数据权限，不再具有数据库或 schema `CREATE`。生产启动会同时校验 `vogo_app`、`vogo_ddl` 的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
 - 生产启动还会拒绝空的或仓库默认的 `database.default.pass`、`database.ddl.pass`；GoFrame `link` 配置先由框架解析为连接节点后检查 `Pass`，错误信息只标识配置键，不回显密码或原始连接串。
 - `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）只拥有可视化建表的 `SECURITY DEFINER` 函数和它新建的表：没有数据库 `CREATE`，也没有既有业务表的读写权限。函数固定安全 `search_path` 并撤销 `PUBLIC EXECUTE`。
 - 可视化建表函数固定在 `shared` schema 建表，独立校验标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。请求事务的 search_path 是 `shared, public`，所以可视化建表拒绝与 public、pg_catalog 中任何关系同名的表名（建表函数与服务端各检查一次），public 表的读写一律经 `pgmodel.Public/PublicTX` 写明 schema，契约测试禁止直接用 public 表的 DAO。

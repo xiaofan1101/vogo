@@ -3114,7 +3114,6 @@ ALTER TABLE shared.admin_identity_source FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_source' AND policyname='tenant_isolation_admin_identity_source') THEN
  CREATE POLICY tenant_isolation_admin_identity_source ON shared.admin_identity_source USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_source TO vogo_app;
 
 CREATE TABLE shared.admin_external_identity (
  id bigint PRIMARY KEY,
@@ -3143,7 +3142,6 @@ ALTER TABLE shared.admin_external_identity FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_external_identity' AND policyname='tenant_isolation_admin_external_identity') THEN
  CREATE POLICY tenant_isolation_admin_external_identity ON shared.admin_external_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_external_identity TO vogo_app;
 
 CREATE TABLE shared.admin_identity_org_unit (
  id bigint PRIMARY KEY,
@@ -3164,7 +3162,6 @@ ALTER TABLE shared.admin_identity_org_unit FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_org_unit' AND policyname='tenant_isolation_admin_identity_org_unit') THEN
  CREATE POLICY tenant_isolation_admin_identity_org_unit ON shared.admin_identity_org_unit USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_org_unit TO vogo_app;
 
 CREATE TABLE shared.admin_identity_mapping (
  id bigint PRIMARY KEY,
@@ -3182,7 +3179,6 @@ ALTER TABLE shared.admin_identity_mapping FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_mapping' AND policyname='tenant_isolation_admin_identity_mapping') THEN
  CREATE POLICY tenant_isolation_admin_identity_mapping ON shared.admin_identity_mapping USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_mapping TO vogo_app;
 
 CREATE TABLE shared.admin_identity_role_grant (
  id bigint PRIMARY KEY,
@@ -3202,7 +3198,6 @@ ALTER TABLE shared.admin_identity_role_grant FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_role_grant' AND policyname='tenant_isolation_admin_identity_role_grant') THEN
  CREATE POLICY tenant_isolation_admin_identity_role_grant ON shared.admin_identity_role_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_role_grant TO vogo_app;
 
 CREATE TABLE shared.admin_identity_sync_run (
  id bigint PRIMARY KEY,
@@ -3225,7 +3220,6 @@ ALTER TABLE shared.admin_identity_sync_run FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_sync_run' AND policyname='tenant_isolation_admin_identity_sync_run') THEN
  CREATE POLICY tenant_isolation_admin_identity_sync_run ON shared.admin_identity_sync_run USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_sync_run TO vogo_app;
 
 CREATE TABLE shared.admin_identity_sync_item (
  id bigint PRIMARY KEY,
@@ -3247,7 +3241,6 @@ ALTER TABLE shared.admin_identity_sync_item FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_sync_item' AND policyname='tenant_isolation_admin_identity_sync_item') THEN
  CREATE POLICY tenant_isolation_admin_identity_sync_item ON shared.admin_identity_sync_item USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_sync_item TO vogo_app;
 
 CREATE TABLE shared.admin_identity_ticket (
  id bigint PRIMARY KEY,
@@ -3268,7 +3261,6 @@ ALTER TABLE shared.admin_identity_ticket FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_identity_ticket' AND policyname='tenant_isolation_admin_identity_ticket') THEN
  CREATE POLICY tenant_isolation_admin_identity_ticket ON shared.admin_identity_ticket USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_identity_ticket TO vogo_app;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_identity_active_binding ON shared.admin_external_identity(tenant_id,user_id) WHERE user_id IS NOT NULL AND status <> 'revoked';
 CREATE INDEX IF NOT EXISTS idx_identity_freshness ON shared.admin_external_identity(tenant_id,source_id,status,valid_until);
@@ -3354,8 +3346,6 @@ COMMENT ON COLUMN shared.admin_identity_ticket.expires_at IS '浏览器登录请
 COMMENT ON COLUMN shared.admin_identity_ticket.created_at IS '创建时间';
 COMMENT ON COLUMN shared.admin_identity_ticket.payload IS 'SAML 已验证身份的加密临时快照；租户和票据 ID 绑定，OAuth/OIDC 留空，随票据消费或过期删除';
 
-
-
 -- Member authentication: current tenant schema.
 COMMENT ON COLUMN shared.tenant_member.local_login_enabled IS '仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭';
 COMMENT ON COLUMN shared.tenant_member.terms_version IS '注册时同意的用户协议版本（协议内容的最后修改时间）；后台创建的会员为空';
@@ -3389,8 +3379,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AN
 CREATE POLICY tenant_isolation_tenant_member_oauth_provider ON shared.tenant_member_oauth_provider USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
 
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_oauth_provider TO vogo_app;
-
 CREATE TABLE shared.tenant_member_identity (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL,
@@ -3415,8 +3403,6 @@ ALTER TABLE shared.tenant_member_identity FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_identity' AND policyname='tenant_isolation_tenant_member_identity') THEN
 CREATE POLICY tenant_isolation_tenant_member_identity ON shared.tenant_member_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_identity TO vogo_app;
 
 CREATE TABLE shared.tenant_member_oauth_flow (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3444,8 +3430,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AN
 CREATE POLICY tenant_isolation_tenant_member_oauth_flow ON shared.tenant_member_oauth_flow USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
 
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_oauth_flow TO vogo_app;
-
 CREATE TABLE shared.tenant_member_identity_event (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL DEFAULT 0, identity_id bigint NOT NULL DEFAULT 0,
@@ -3461,8 +3445,6 @@ ALTER TABLE shared.tenant_member_identity_event FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_identity_event' AND policyname='tenant_isolation_tenant_member_identity_event') THEN
 CREATE POLICY tenant_isolation_tenant_member_identity_event ON shared.tenant_member_identity_event USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_identity_event TO vogo_app;
 
 CREATE TABLE shared.tenant_member_oauth_revoke_task (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3485,8 +3467,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AN
 CREATE POLICY tenant_isolation_tenant_member_oauth_revoke_task ON shared.tenant_member_oauth_revoke_task USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
 
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_oauth_revoke_task TO vogo_app;
-
 CREATE TABLE shared.tenant_member_qr_session (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 provider_id bigint NOT NULL, config_version bigint NOT NULL,
@@ -3506,8 +3486,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AN
 CREATE POLICY tenant_isolation_tenant_member_qr_session ON shared.tenant_member_qr_session USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
 
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_qr_session TO vogo_app;
-
 CREATE TABLE shared.tenant_member_phone_identity (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL, phone_cipher text NOT NULL, phone_hash varchar(64) NOT NULL,
@@ -3524,8 +3502,6 @@ ALTER TABLE shared.tenant_member_phone_identity FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='tenant_member_phone_identity' AND policyname='tenant_isolation_tenant_member_phone_identity') THEN
 CREATE POLICY tenant_isolation_tenant_member_phone_identity ON shared.tenant_member_phone_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_phone_identity TO vogo_app;
 
 CREATE TABLE shared.tenant_member_sms_challenge (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
@@ -3552,8 +3528,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AN
 CREATE POLICY tenant_isolation_tenant_member_sms_challenge ON shared.tenant_member_sms_challenge USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
 
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_sms_challenge TO vogo_app;
-
 CREATE TABLE shared.tenant_member_operation_grant (
 id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL, session_version bigint NOT NULL, session_hash varchar(64) NOT NULL,
@@ -3571,7 +3545,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='shared' AN
 CREATE POLICY tenant_isolation_tenant_member_operation_grant ON shared.tenant_member_operation_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
 
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.tenant_member_operation_grant TO vogo_app;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_oauth_primary ON shared.tenant_member_oauth_provider(tenant_id,provider) WHERE is_primary;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_identity_subject ON shared.tenant_member_identity(tenant_id,provider,identity_namespace,subject) WHERE status<>'unlinked';
 CREATE UNIQUE INDEX IF NOT EXISTS uk_member_identity_account ON shared.tenant_member_identity(tenant_id,member_id,provider,identity_namespace) WHERE status='active';
@@ -3663,7 +3636,6 @@ CREATE POLICY tenant_isolation_open_api_registration ON shared.open_api_registra
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 COMMENT ON COLUMN shared.open_api_registration.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
 COMMENT ON COLUMN shared.open_api_registration.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
-GRANT SELECT, INSERT, UPDATE, DELETE ON shared.open_api_registration TO vogo_app;
 ALTER TABLE shared.open_api_token ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.open_api_token FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_open_api_token ON shared.open_api_token
@@ -3671,7 +3643,6 @@ CREATE POLICY tenant_isolation_open_api_token ON shared.open_api_token
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 COMMENT ON COLUMN shared.open_api_token.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
 COMMENT ON COLUMN shared.open_api_token.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
-GRANT SELECT, INSERT, UPDATE, DELETE ON shared.open_api_token TO vogo_app;
 COMMENT ON COLUMN shared.open_api_registration.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
 COMMENT ON COLUMN shared.open_api_registration.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
 COMMENT ON COLUMN shared.open_api_registration.namespace_scopes IS '配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配';
@@ -3749,12 +3720,10 @@ COMMENT ON COLUMN shared.notification_delivery.status IS 'queued排队，sending
 ALTER TABLE shared.notification_channel ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.notification_channel FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_notification_channel ON shared.notification_channel USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.notification_channel TO vogo_app;
 COMMENT ON COLUMN shared.notification_channel.created_by IS '操作人弱引用，允许系统0或人员清理后失联';
 ALTER TABLE shared.notification_delivery ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.notification_delivery FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_notification_delivery ON shared.notification_delivery USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.notification_delivery TO vogo_app;
 COMMENT ON COLUMN shared.notification_delivery.created_by IS '操作人弱引用，允许系统0或人员清理后失联';
 COMMENT ON COLUMN shared.notification_channel.updated_by IS '最后操作人弱引用，允许人员清理后失联';
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
@@ -3795,7 +3764,6 @@ COMMENT ON COLUMN shared.flow_definition.updated_by IS '同租户身份或历史
 ALTER TABLE shared.flow_definition ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_definition FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_definition ON shared.flow_definition USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_definition TO vogo_app;
 CREATE TABLE shared.flow_version (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3814,7 +3782,6 @@ COMMENT ON COLUMN shared.flow_version.created_by IS '同租户身份或历史快
 ALTER TABLE shared.flow_version ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_version FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_version ON shared.flow_version USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_version TO vogo_app;
 CREATE TABLE shared.flow_definition_role (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3828,7 +3795,6 @@ COMMENT ON COLUMN shared.flow_definition_role.role_id IS '同租户身份或历�
 ALTER TABLE shared.flow_definition_role ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_definition_role FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_definition_role ON shared.flow_definition_role USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_definition_role TO vogo_app;
 CREATE TABLE shared.flow_instance (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3866,7 +3832,6 @@ COMMENT ON COLUMN shared.flow_instance.dept_id IS '同租户身份或历史快�
 ALTER TABLE shared.flow_instance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_instance FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_instance ON shared.flow_instance USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_instance TO vogo_app;
 CREATE TABLE shared.flow_task (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3892,7 +3857,6 @@ COMMENT ON COLUMN shared.flow_task.original_user_id IS '同租户身份或历史
 ALTER TABLE shared.flow_task ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_task FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_task ON shared.flow_task USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_task TO vogo_app;
 CREATE TABLE shared.flow_event (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3916,7 +3880,6 @@ COMMENT ON COLUMN shared.flow_event.text_params IS 'comment 的参数：系统�
 ALTER TABLE shared.flow_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_event FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_event ON shared.flow_event USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_event TO vogo_app;
 CREATE TABLE shared.flow_delegation (
     id bigint PRIMARY KEY,
     tenant_id varchar(32) NOT NULL,
@@ -3937,7 +3900,6 @@ COMMENT ON COLUMN shared.flow_delegation.delegate_id IS '同租户身份或历�
 ALTER TABLE shared.flow_delegation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.flow_delegation TO vogo_app;
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
@@ -3993,7 +3955,6 @@ CREATE INDEX notification_template_list_idx ON shared.notification_message_templ
 ALTER TABLE shared.notification_message_template ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.notification_message_template FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_notification_message_template ON shared.notification_message_template USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.notification_message_template TO vogo_app;
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
 (1906,'default',1900,2,'0/1900/','NotificationTemplateCenter','menu.seed.NotificationTemplateCenter','/notification-center/templates','','lucide:files',1,'',1,2),
 (1907,'default',1900,2,'0/1900/','NotificationDeliveryCenter','menu.seed.NotificationDeliveryCenter','/notification-center/deliveries','','lucide:history',1,'',1,4),
@@ -4059,7 +4020,6 @@ ALTER TABLE shared.admin_employee FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_employee' AND policyname='tenant_isolation_admin_employee') THEN
  CREATE POLICY tenant_isolation_admin_employee ON shared.admin_employee USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_employee TO vogo_app;
 
 CREATE TABLE shared.admin_employee_department (
  id bigint PRIMARY KEY,
@@ -4080,7 +4040,6 @@ ALTER TABLE shared.admin_employee_department FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_employee_department' AND policyname='tenant_isolation_admin_employee_department') THEN
  CREATE POLICY tenant_isolation_admin_employee_department ON shared.admin_employee_department USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 END IF; END $$;
-GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_employee_department TO vogo_app;
 
 COMMENT ON COLUMN shared.admin_external_identity.employee_id IS '目录身份创建时关联的员工 ID；纯登录身份为 0';
 COMMENT ON COLUMN shared.admin_external_identity.employment_status IS '目录员工状态，与后台登录准入状态分开';

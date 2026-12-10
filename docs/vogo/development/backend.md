@@ -33,7 +33,7 @@ apps/server/
 │   ├── consts/                 只有常量的定义
 │   └── test/                   测试辅助（pgtest、bizfixture 等）和仓库规则检查 repocheck
 ├── utility/<名称>/              通用工具：不含业务规则、不读配置、不连数据库和 Redis
-├── manifest/sql/               public.sql、shared.sql：当前初始化结构和种子
+├── manifest/sql/               roles.sql：数据库账号和权限；public.sql、shared.sql：当前初始化结构和种子
 ├── manifest/config/            只放启动强依赖的配置
 └── hack/                       hack.mk、gf 的配置、tools/（gen-api-contract、field-catalog）
 ```
@@ -532,7 +532,7 @@ return err
 - 业务测试用 `bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {...})`：在默认租户建好操作人、用户、角色，结束后一定回滚，service 的 `WithTenantContext` 会并入它的事务。
 - 需要已提交数据时用 `bizfixture.NewCommittedTenant` 或 `pgtest.NewTenant`；这类测试失败时可能留下数据，遇到「领到别人的记录」这类怪失败先重建测试库。不经这两者、直接连库的测试开头先调用 `pgtest.RequireDB(t)`。并发场景用 `pgtest.ContendWithHeldLocks` 复现。
 - 连库测试只连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：没开 `VOGO_RUN_DB_TESTS` 时 `pgtest.Main` 把配置里的数据库换成连不上的地址。需要 Redis 的设置 `VOGO_REDIS_INTEGRATION_ADDR`。
-- 测试库用 `manifest/sql/public.sql`、`shared.sql` 新建的一次性库，不连开发库。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
+- 测试库用 `manifest/sql/roles.sql`、`public.sql`、`shared.sql` 新建的一次性库，不连开发库。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
 
 ### 15.3 仓库规则检查
 

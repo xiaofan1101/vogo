@@ -20,7 +20,5 @@ type JobLogChunk struct {
 	Level       string      `json:"level"        orm:"level"        description:""`
 	Content     string      `json:"content"      orm:"content"      description:""`
 	LoggedAt    *gtime.Time `json:"logged_at"    orm:"logged_at"    description:""`
-	CreatedBy   int64       `json:"created_by"   orm:"created_by"   description:""`
 	CreatedAt   *gtime.Time `json:"created_at"   orm:"created_at"   description:""`
-	UpdatedAt   *gtime.Time `json:"updated_at"   orm:"updated_at"   description:""`
 }

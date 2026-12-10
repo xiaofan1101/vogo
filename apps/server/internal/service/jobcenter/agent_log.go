@@ -184,8 +184,8 @@ func insertAttemptLogChunkTx(
 ) (bool, error) {
 	result, err := tx.ExecContext(ctx, `
 		INSERT INTO job_log_chunk
-			(id,tenant_id,execution_id,shard_id,attempt_id,seq,stream,level,content,logged_at,created_by)
-		VALUES ($1,$2,$3,NULLIF($4::bigint,0::bigint),$5,$6,$7,$8,$9,$10,0)
+			(id,tenant_id,execution_id,shard_id,attempt_id,seq,stream,level,content,logged_at)
+		VALUES ($1,$2,$3,NULLIF($4::bigint,0::bigint),$5,$6,$7,$8,$9,$10)
 		ON CONFLICT (tenant_id,attempt_id,seq) DO NOTHING
 	`, snowflake.GenID(), tenantId, chunk.ExecutionId, chunk.ShardId, chunk.AttemptId, seq, stream, level, content, loggedAt)
 	if err != nil {

@@ -1379,12 +1379,7 @@
         "level",
         "content",
         "logged_at",
-        "created_by",
-        "updated_by",
-        "deleted_by",
-        "created_at",
-        "updated_at",
-        "deleted_at"
+        "created_at"
       ],
       "owner": "job-center:log",
       "table": "job_log_chunk"
@@ -20377,36 +20372,6 @@
           "writable": false
         },
         {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedAt",
-          "column": "deleted_at",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除时间",
-          "nameEn": "Deleted at",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deletedBy",
-          "column": "deleted_by",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "audit",
-          "name": "删除人",
-          "nameEn": "Deleted by",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
           "allowedModes": [],
           "code": "attemptId",
           "column": "attempt_id",
@@ -20430,20 +20395,6 @@
           "group": "fixed",
           "name": "创建时间",
           "nameEn": "Created at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "createdBy",
-          "column": "created_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "创建人",
-          "nameEn": "Created by",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -20500,34 +20451,6 @@
           "group": "fixed",
           "name": "租户标识",
           "nameEn": "Tenant id",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedAt",
-          "column": "updated_at",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改时间",
-          "nameEn": "Updated at",
-          "output": false,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": [],
-          "code": "updatedBy",
-          "column": "updated_by",
-          "columnPath": [],
-          "defaultMode": "hidden",
-          "fixedReason": "internal",
-          "group": "fixed",
-          "name": "修改人",
-          "nameEn": "Updated by",
           "output": false,
           "sensitive": false,
           "writable": false

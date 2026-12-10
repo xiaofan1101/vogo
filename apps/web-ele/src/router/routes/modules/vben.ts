@@ -9,7 +9,11 @@ import {
   VBEN_NAIVE_PREVIEW_URL,
   VBEN_TD_PREVIEW_URL,
 } from '@vben/constants';
-import { SvgAntdvLogoIcon, SvgAntdvNextLogoIcon, SvgTDesignIcon } from '@vben/icons';
+import {
+  SvgAntdvLogoIcon,
+  SvgAntdvNextLogoIcon,
+  SvgTDesignIcon,
+} from '@vben/icons';
 
 import { IFrameView } from '#/layouts';
 import { $t } from '#/locales';

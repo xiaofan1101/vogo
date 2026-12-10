@@ -43,17 +43,16 @@ const formSchema = computed((): VbenFormSchema[] => {
         placeholder: $t('authentication.confirmPassword'),
       },
       dependencies: {
-        async resolve({ values }) {
-          const rules = await (() => {
-            const { password } = values;
-            return z
+        resolve({ values }) {
+          const { password } = values;
+          return {
+            rules: z
               .string({ error: $t('authentication.passwordTip') })
               .min(1, { message: $t('authentication.passwordTip') })
               .refine((value) => value === password, {
                 message: $t('authentication.confirmPasswordTip'),
-              });
-          })();
-          return { rules };
+              }),
+          };
         },
         triggerFields: ['password'],
       },
@@ -90,5 +89,9 @@ async function handleSubmit(value: Recordable<any>) {
 </script>
 
 <template>
-  <AuthenticationRegister :form-schema="formSchema" :loading="loading" @submit="handleSubmit" />
+  <AuthenticationRegister
+    :form-schema="formSchema"
+    :loading="loading"
+    @submit="handleSubmit"
+  />
 </template>

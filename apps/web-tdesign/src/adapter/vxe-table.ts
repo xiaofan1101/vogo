@@ -5,7 +5,10 @@ import type { ComponentPropsMap, ComponentType } from './component';
 
 import { h } from 'vue';
 
-import { setupVbenVxeTable, useVbenVxeGrid as useGrid } from '@vben/plugins/vxe-table';
+import {
+  setupVbenVxeTable,
+  useVbenVxeGrid as useGrid,
+} from '@vben/plugins/vxe-table';
 
 import { Button, Image } from 'tdesign-vue-next';
 
@@ -74,8 +77,17 @@ export const useVbenVxeGrid = <
   TSubmitValues extends FormValues = TFormValues,
 >(
   ...rest: Parameters<
-    typeof useGrid<T, ComponentType, ComponentPropsMap, TFormValues, TSubmitValues>
+    typeof useGrid<
+      T,
+      ComponentType,
+      ComponentPropsMap,
+      TFormValues,
+      TSubmitValues
+    >
   >
-) => useGrid<T, ComponentType, ComponentPropsMap, TFormValues, TSubmitValues>(...rest);
+) =>
+  useGrid<T, ComponentType, ComponentPropsMap, TFormValues, TSubmitValues>(
+    ...rest,
+  );
 
 export type * from '@vben/plugins/vxe-table';

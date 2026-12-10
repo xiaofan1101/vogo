@@ -1,5 +1,9 @@
 import { eventHandler, getRouterParam, readBody } from 'h3';
-import { findDictTypeById, isDictCodeExists, updateDictType } from '~/utils/dict-utils';
+import {
+  findDictTypeById,
+  isDictCodeExists,
+  updateDictType,
+} from '~/utils/dict-utils';
 import { verifyAccessToken } from '~/utils/jwt-utils';
 import {
   sleep,

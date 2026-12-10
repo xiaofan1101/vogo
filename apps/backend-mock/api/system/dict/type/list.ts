@@ -21,10 +21,14 @@ export default eventHandler(async (event) => {
 
   let listData = structuredClone(getDictTypes());
   if (nameValue) {
-    listData = listData.filter((item) => item.name.toLowerCase().includes(nameValue.toLowerCase()));
+    listData = listData.filter((item) =>
+      item.name.toLowerCase().includes(nameValue.toLowerCase()),
+    );
   }
   if (codeValue) {
-    listData = listData.filter((item) => item.code.toLowerCase().includes(codeValue.toLowerCase()));
+    listData = listData.filter((item) =>
+      item.code.toLowerCase().includes(codeValue.toLowerCase()),
+    );
   }
   if (['0', '1'].includes(statusValue)) {
     listData = listData.filter((item) => item.status === Number(statusValue));

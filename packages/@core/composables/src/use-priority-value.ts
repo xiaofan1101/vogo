@@ -2,7 +2,10 @@ import type { ComputedRef, Ref } from 'vue';
 
 import { computed, getCurrentInstance, unref, useAttrs, useSlots } from 'vue';
 
-import { getFirstNonNullOrUndefined, kebabToCamelCase } from '@vben-core/shared/utils';
+import {
+  getFirstNonNullOrUndefined,
+  kebabToCamelCase,
+} from '@vben-core/shared/utils';
 
 /**
  * 依次从插槽、attrs、props、state 中获取值
@@ -40,7 +43,8 @@ export function usePriorityValue<
     // 总是读取 props[key] 以建立响应式依赖：否则初始未传入的 prop
     // （原始值为 undefined）在后续被传入时，computed 不会重新求值
     const propsValue = props[key];
-    const propsKey = standardRawProps?.[key] === undefined ? undefined : propsValue;
+    const propsKey =
+      standardRawProps?.[key] === undefined ? undefined : propsValue;
 
     // slot可以关闭
     return getFirstNonNullOrUndefined(

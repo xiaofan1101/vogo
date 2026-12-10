@@ -216,8 +216,8 @@ useFieldAccess('member:menu');
               { label: $t('system.texts.menu'), value: 'menu' },
               { label: $t('listFilter.link'), value: 'link' },
             ]"
-          />
-</a-form-item><a-form-item>
+          /> </a-form-item
+        ><a-form-item>
           <ListMoreFilters
             :model-value="extraFilters"
             :fields="completeFilterFields"
@@ -225,7 +225,8 @@ useFieldAccess('member:menu');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">
+          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button
+          ><a-button class="ml-2" @click="handleListReset">
             {{ $t('listFilter.reset') }}
           </a-button>
         </a-form-item>
@@ -281,8 +282,8 @@ useFieldAccess('member:menu');
                 type="link"
                 @click="edit(record)"
               >
-                {{ $t('operations.common.edit') }}
-</a-button><a-button
+                {{ $t('operations.common.edit') }} </a-button
+              ><a-button
                 v-access:code="'member:menu:manage'"
                 danger
                 size="small"
@@ -305,7 +306,8 @@ useFieldAccess('member:menu');
         <a-form :label-col="{ span: 6 }" :model="form">
           <a-form-item :label="$t('operations.member.parentMenu')" data-field="pid">
             <a-select v-model:value="form.pid">
-              <a-select-option value="0">{{ $t('operations.member.rootMenu') }}</a-select-option><a-select-option v-for="item in parentOptions" :key="item.id" :value="item.id">
+              <a-select-option value="0">{{ $t('operations.member.rootMenu') }}</a-select-option
+              ><a-select-option v-for="item in parentOptions" :key="item.id" :value="item.id">
                 {{ item.name }}
               </a-select-option>
             </a-select>
@@ -321,7 +323,8 @@ useFieldAccess('member:menu');
           </a-form-item>
           <a-form-item :label="$t('operations.member.menuType')" data-field="menuType">
             <a-radio-group v-model:value="form.menuType">
-              <a-radio value="menu">{{ $t('operations.member.internalMenu') }}</a-radio><a-radio value="link">{{ $t('operations.member.link') }}</a-radio>
+              <a-radio value="menu">{{ $t('operations.member.internalMenu') }}</a-radio
+              ><a-radio value="link">{{ $t('operations.member.link') }}</a-radio>
             </a-radio-group>
           </a-form-item>
           <a-form-item :label="$t('operations.member.external')" data-field="external">

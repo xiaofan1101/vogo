@@ -4,14 +4,14 @@
 
 Vogo は GoFrame Server、Vue/Vben 管理画面、会員ポータル、および独立して配備する Agent で構成されるマルチテナントシステムです。
 
-| ディレクトリ                                  | 役割                                                             |
-| --------------------------------------------- | ---------------------------------------------------------------- |
-| [apps/server](apps/server/)                   | API、テナント業務、バックグラウンド処理、Agent ゲートウェイ      |
-| [apps/web-antd-vogo](apps/web-antd-vogo/)     | 製品の管理画面。リリース時に Server に組み込み、`/admin/` で提供 |
-| [apps/portal](apps/portal/)                   | 会員ポータル。Server に組み込み、`/` で提供。管理者とは別の認証  |
-| [apps/agent](apps/agent/README.md)            | 独立した実行プログラム。WSS で Server に接続                     |
-| [packages](packages/) / [internal](internal/) | フロントエンドの共有ライブラリと開発ツール                       |
-| [apps/docker](apps/docker/)                   | PostgreSQL、Redis などの開発環境                                 |
+| ディレクトリ | 役割 |
+| --- | --- |
+| [apps/server](apps/server/) | API、テナント業務、バックグラウンド処理、Agent ゲートウェイ |
+| [apps/web-antd-vogo](apps/web-antd-vogo/) | 製品の管理画面。リリース時に Server に組み込み、`/admin/` で提供 |
+| [apps/portal](apps/portal/) | 会員ポータル。Server に組み込み、`/` で提供。管理者とは別の認証 |
+| [apps/agent](apps/agent/README.md) | 独立した実行プログラム。WSS で Server に接続 |
+| [packages](packages/) / [internal](internal/) | フロントエンドの共有ライブラリと開発ツール |
+| [apps/docker](apps/docker/) | PostgreSQL、Redis などの開発環境 |
 
 `web-antd`、`web-antdv-next`、`web-ele`、`web-naive`、`web-tdesign`、`playground` は Vben の参考アプリです。Vogo の製品ビルド対象は管理画面と会員ポータルです。
 

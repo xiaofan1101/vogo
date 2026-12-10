@@ -15,7 +15,11 @@ export default eventHandler(async (event) => {
   }
 
   const body = await readBody(event);
-  if (!body?.dictCode || body?.label === undefined || body?.value === undefined) {
+  if (
+    !body?.dictCode ||
+    body?.label === undefined ||
+    body?.value === undefined
+  ) {
     return useResponseError('dictCode, label and value are required');
   }
   if (!findDictTypeByCode(body.dictCode)) {

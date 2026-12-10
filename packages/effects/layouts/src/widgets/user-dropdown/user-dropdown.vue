@@ -20,7 +20,11 @@ import {
   Settings,
 } from '@vben/icons';
 import { $t } from '@vben/locales';
-import { preferences, setTemporaryThemeMode, usePreferences } from '@vben/preferences';
+import {
+  preferences,
+  setTemporaryThemeMode,
+  usePreferences,
+} from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 import { isWindowsOs } from '@vben/utils';
 
@@ -180,7 +184,8 @@ const showLanguageToggleInDropdown = computed(
 
 const showTimezoneInDropdown = computed(
   () =>
-    preferences.widget.timezone && preferences.widget.timezoneButtonPosition === 'user-dropdown',
+    preferences.widget.timezone &&
+    preferences.widget.timezoneButtonPosition === 'user-dropdown',
 );
 
 const showFullscreenInDropdown = computed(
@@ -196,7 +201,9 @@ const showNotificationInDropdown = computed(
 );
 
 const showRefreshInDropdown = computed(
-  () => preferences.widget.refresh && preferences.widget.refreshButtonPosition === 'user-dropdown',
+  () =>
+    preferences.widget.refresh &&
+    preferences.widget.refreshButtonPosition === 'user-dropdown',
 );
 
 const hasAnyInDropdown = computed(
@@ -349,7 +356,11 @@ if (preferences.shortcutKeys.enable) {
     :show-button="false"
   />
 
-  <TimezoneButton v-if="showTimezoneInDropdown" ref="refTimezone" :show-button="false" />
+  <TimezoneButton
+    v-if="showTimezoneInDropdown"
+    ref="refTimezone"
+    :show-button="false"
+  />
 
   <DropdownMenu v-model:open="openPopover" :modal="false">
     <DropdownMenuTrigger ref="refTrigger" :disabled="props.trigger === 'hover'">
@@ -382,7 +393,11 @@ if (preferences.shortcutKeys.enable) {
             >
               {{ text }}
               <slot name="tagText">
-                <Badge v-if="tagText" variant="secondary" class="ml-2 text-green-400">
+                <Badge
+                  v-if="tagText"
+                  variant="secondary"
+                  class="ml-2 text-green-400"
+                >
                   {{ tagText }}
                 </Badge>
               </slot>
@@ -482,7 +497,9 @@ if (preferences.shortcutKeys.enable) {
               @select="(e: Event) => handleLocaleChange(e, lang.value)"
             >
               <span
-                :class="lang.value === preferences.app.locale ? 'bg-foreground' : ''"
+                :class="
+                  lang.value === preferences.app.locale ? 'bg-foreground' : ''
+                "
                 class="mr-2 size-1.5 rounded-full"
               ></span>
               {{ lang.label }}
@@ -525,7 +542,9 @@ if (preferences.shortcutKeys.enable) {
             {{ $t('preferences.widget.refresh') }}
           </DropdownMenuItem>
         </template>
-        <DropdownMenuSeparator v-if="hasAnyInDropdown || preferencesButtonPosition.userDropdown" />
+        <DropdownMenuSeparator
+          v-if="hasAnyInDropdown || preferencesButtonPosition.userDropdown"
+        />
         <DropdownMenuItem
           v-if="preferencesButtonPosition.userDropdown"
           class="mx-1 flex cursor-pointer items-center rounded-sm py-1 leading-8"

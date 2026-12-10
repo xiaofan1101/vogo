@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
+import type {
+  OnActionClickParams,
+  VxeTableGridOptions,
+} from '#/adapter/vxe-table';
 import type { SystemDictApi } from '#/api';
 
 import { useRouter } from 'vue-router';
@@ -58,7 +61,10 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<SystemDictApi.SystemDictType>,
 });
 
-function onActionClick({ code, row }: OnActionClickParams<SystemDictApi.SystemDictType>) {
+function onActionClick({
+  code,
+  row,
+}: OnActionClickParams<SystemDictApi.SystemDictType>) {
   switch (code) {
     case 'data': {
       onOpenData(row);

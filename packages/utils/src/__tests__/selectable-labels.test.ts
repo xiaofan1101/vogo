@@ -28,7 +28,9 @@ function selectWord(text: Node, start: number, end: number) {
 }
 
 function doubleClick(element: Element) {
-  element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  element.dispatchEvent(
+    new MouseEvent('dblclick', { bubbles: true, cancelable: true }),
+  );
 }
 
 function click(element: Element) {
@@ -73,7 +75,9 @@ describe('selectable form labels', () => {
   });
 
   it('selects the whole name on double click instead of the browser word', () => {
-    render('<label for="code">二次验证动态码<span>默认值</span></label><input id="code" />');
+    render(
+      '<label for="code">二次验证动态码<span>默认值</span></label><input id="code" />',
+    );
     const label = document.querySelector('label')!;
     const text = label.firstChild!;
     // 浏览器双击中文只选中一个词，例如「验证」。
@@ -83,7 +87,9 @@ describe('selectable form labels', () => {
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(word);
 
-    label.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    label.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, cancelable: true }),
+    );
 
     expect(window.getSelection()?.toString()).toBe('二次验证动态码');
   });
@@ -120,7 +126,9 @@ describe('selectable form labels', () => {
     render('<label>昵称<input /></label>');
     selectTextOf(document.querySelector('label')!);
 
-    expect(click(document.querySelector('input')!).defaultPrevented).toBe(false);
+    expect(click(document.querySelector('input')!).defaultPrevented).toBe(
+      false,
+    );
   });
 
   it('keeps label components from blocking the double-click selection', () => {
@@ -131,9 +139,17 @@ describe('selectable form labels', () => {
       if (event.detail > 1) event.preventDefault();
     });
 
-    const secondPress = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+    const secondPress = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      detail: 2,
+    });
     label.dispatchEvent(secondPress);
-    const firstPress = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 });
+    const firstPress = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
     label.dispatchEvent(firstPress);
 
     expect(secondPress.defaultPrevented).toBe(false);
@@ -143,7 +159,9 @@ describe('selectable form labels', () => {
   it('still focuses the input on a plain click without a selection', () => {
     render('<label for="code">二次验证动态码</label><input id="code" />');
 
-    expect(click(document.querySelector('label')!).defaultPrevented).toBe(false);
+    expect(click(document.querySelector('label')!).defaultPrevented).toBe(
+      false,
+    );
   });
 
   it('leaves checkbox labels alone so a click still toggles them', () => {
@@ -157,10 +175,14 @@ describe('selectable form labels', () => {
   });
 
   it('ignores a selection elsewhere on the page', () => {
-    render('<p>说明文字</p><label for="code">二次验证动态码</label><input id="code" />');
+    render(
+      '<p>说明文字</p><label for="code">二次验证动态码</label><input id="code" />',
+    );
     selectTextOf(document.querySelector('p')!);
 
-    expect(click(document.querySelector('label')!).defaultPrevented).toBe(false);
+    expect(click(document.querySelector('label')!).defaultPrevented).toBe(
+      false,
+    );
   });
 
   it('stops listening after teardown', () => {

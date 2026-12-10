@@ -102,11 +102,8 @@ function useVbenForm<TValues extends FormValues = FormValues>(
 }
 
 export { useVbenForm, z };
-export type VbenFormSchema<TValues extends FormValues = FormValues> = FormSchema<
-  ComponentType,
-  Record<never, never>,
-  TValues
->;
+export type VbenFormSchema<TValues extends FormValues = FormValues> =
+  FormSchema<ComponentType, Record<never, never>, TValues>;
 export type VbenFormProps<TValues extends FormValues = FormValues> = FormProps<
   ComponentType,
   Record<never, never>,
@@ -156,7 +153,10 @@ import {
   Upload,
 } from 'antdv-next';
 
-const withDefaultPlaceholder = <T extends Component>(component: T, type: 'input' | 'select') => {
+const withDefaultPlaceholder = <T extends Component>(
+  component: T,
+  type: 'input' | 'select',
+) => {
   return (props: any, { attrs, slots }: Omit<SetupContext, 'expose'>) => {
     const placeholder = props?.placeholder || $t(`ui.placeholder.${type}`);
     return h(component, { ...props, ...attrs, placeholder }, slots);
@@ -420,7 +420,9 @@ async function fillForm() {
     <template #email="{ componentField, field, formApi, values }">
       <!-- field.state.value、componentField.modelValue 均为 string -->
       <input v-bind="componentField" :data-email="values.email" />
-      <button type="button" @click="formApi.clearValidation('email')">Clear</button>
+      <button type="button" @click="formApi.clearValidation('email')">
+        Clear
+      </button>
     </template>
     <template #default="{ formApi, shapes, values }">
       <!-- values: AccountFormValues -->
@@ -440,28 +442,28 @@ async function fillForm() {
 
 useVbenForm 返回的第二个参数，是一个对象，包含了一些表单的方法。
 
-| 方法名               | 描述                                                                                                             | 类型                                                                                                       | 版本号 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ |
-| submit               | 提交表单                                                                                                         | `(e?: Event) => Promise<TSubmitValues>`                                                                    | -      |
-| validateAndSubmit    | 校验通过后提交表单                                                                                               | `() => Promise<TSubmitValues \| undefined>`                                                                | -      |
-| reset                | 重置表单                                                                                                         | `(state?: FormResetState<TFormValues>, options?: FormResetOptions) => Promise<void>`                       | -      |
-| clearValidation      | 清空指定字段或全部校验，并取消进行中的异步校验                                                                   | `(fieldNames?: FormFieldName<TFormValues> \| FormFieldName<TFormValues>[]) => Promise<void>`               | -      |
-| setValues            | 深层补丁更新表单值，默认会过滤不在 schema 中定义的字段                                                           | `(fields: FormValuePatch<TFormValues>, filterFields?: boolean, shouldValidate?: boolean) => Promise<void>` | -      |
-| setSubmitValues      | 通过 codec.decode 回填完整提交值                                                                                 | `(values: TSubmitValues, filterFields?: boolean, shouldValidate?: boolean) => Promise<void>`               | -      |
-| getValues            | 获取经过 codec.encode 或旧格式化管道的提交值                                                                     | `() => Promise<TSubmitValues>`                                                                             | -      |
-| getRawValues         | 获取未格式化的独立表单值快照                                                                                     | `() => Promise<TFormValues>`                                                                               | -      |
-| getValueSnapshot     | 一次获取表单值和提交值                                                                                           | `() => Promise<FormValueSnapshot<TFormValues, TSubmitValues>>`                                             | -      |
-| formatValues         | 编码指定的表单值快照                                                                                             | `(rawValues: Readonly<TFormValues>) => TSubmitValues`                                                      | -      |
-| validate             | 表单校验                                                                                                         | `() => Promise<FormValidationResult>`                                                                      | -      |
-| validateField        | 校验指定字段                                                                                                     | `(fieldName: string) => Promise<FormValidationResult>`                                                     | -      |
-| isFieldValid         | 检查某个字段是否已通过校验                                                                                       | `(fieldName: string)=>Promise<boolean>`                                                                    | -      |
-| updateSchema         | 更新formSchema                                                                                                   | `(schema:FormSchema[])=>void`                                                                              | -      |
-| setFieldValue        | 设置字段值                                                                                                       | `(field: string, value: any, shouldValidate?: boolean)=>Promise<void>`                                     | -      |
-| setState             | 设置组件状态（props）                                                                                            | `(stateOrFn:\| ((prev: VbenFormProps) => Partial<VbenFormProps>)\| Partial<VbenFormProps>)=>Promise<void>` | -      |
-| getState             | 获取组件状态（props）                                                                                            | `()=>Promise<VbenFormProps>`                                                                               | -      |
-| form                 | 稳定的 `FormContextApi`，提供 values、errors、set/reset/validate/submit 与数组字段操作，不暴露底层 TanStack 泛型 | `FormContextApi`                                                                                           | -      |
-| getFieldComponentRef | 获取指定字段的组件实例                                                                                           | `<T=unknown>(fieldName: string)=>T`                                                                        | >5.5.3 |
-| getFocusedField      | 获取当前已获得焦点的字段                                                                                         | `()=>string\|undefined`                                                                                    | >5.5.3 |
+| 方法名 | 描述 | 类型 | 版本号 |
+| --- | --- | --- | --- |
+| submit | 提交表单 | `(e?: Event) => Promise<TSubmitValues>` | - |
+| validateAndSubmit | 校验通过后提交表单 | `() => Promise<TSubmitValues \| undefined>` | - |
+| reset | 重置表单 | `(state?: FormResetState<TFormValues>, options?: FormResetOptions) => Promise<void>` | - |
+| clearValidation | 清空指定字段或全部校验，并取消进行中的异步校验 | `(fieldNames?: FormFieldName<TFormValues> \| FormFieldName<TFormValues>[]) => Promise<void>` | - |
+| setValues | 深层补丁更新表单值，默认会过滤不在 schema 中定义的字段 | `(fields: FormValuePatch<TFormValues>, filterFields?: boolean, shouldValidate?: boolean) => Promise<void>` | - |
+| setSubmitValues | 通过 codec.decode 回填完整提交值 | `(values: TSubmitValues, filterFields?: boolean, shouldValidate?: boolean) => Promise<void>` | - |
+| getValues | 获取经过 codec.encode 或旧格式化管道的提交值 | `() => Promise<TSubmitValues>` | - |
+| getRawValues | 获取未格式化的独立表单值快照 | `() => Promise<TFormValues>` | - |
+| getValueSnapshot | 一次获取表单值和提交值 | `() => Promise<FormValueSnapshot<TFormValues, TSubmitValues>>` | - |
+| formatValues | 编码指定的表单值快照 | `(rawValues: Readonly<TFormValues>) => TSubmitValues` | - |
+| validate | 表单校验 | `() => Promise<FormValidationResult>` | - |
+| validateField | 校验指定字段 | `(fieldName: string) => Promise<FormValidationResult>` | - |
+| isFieldValid | 检查某个字段是否已通过校验 | `(fieldName: string)=>Promise<boolean>` | - |
+| updateSchema | 更新formSchema | `(schema:FormSchema[])=>void` | - |
+| setFieldValue | 设置字段值 | `(field: string, value: any, shouldValidate?: boolean)=>Promise<void>` | - |
+| setState | 设置组件状态（props） | `(stateOrFn:\| ((prev: VbenFormProps) => Partial<VbenFormProps>)\| Partial<VbenFormProps>)=>Promise<void>` | - |
+| getState | 获取组件状态（props） | `()=>Promise<VbenFormProps>` | - |
+| form | 稳定的 `FormContextApi`，提供 values、errors、set/reset/validate/submit 与数组字段操作，不暴露底层 TanStack 泛型 | `FormContextApi` | - |
+| getFieldComponentRef | 获取指定字段的组件实例 | `<T=unknown>(fieldName: string)=>T` | >5.5.3 |
+| getFocusedField | 获取当前已获得焦点的字段 | `()=>string\|undefined` | >5.5.3 |
 
 `setValues` 在默认的 `filterFields=true` 模式下会将普通对象作为深层补丁合并，因此更新 `profile.email` 时会保留 `profile` 下其他已声明字段和默认值。数组、日期、Day.js、`null`、`undefined` 等叶值仍会整体覆盖。需要替换整个对象分支时，请使用 `setFieldValue('profile', nextProfile)`；需要绕过 schema 字段过滤时，可以将 `filterFields` 设为 `false`。
 
@@ -469,13 +471,13 @@ useVbenForm 返回的第二个参数，是一个对象，包含了一些表单�
 
 `formApi.form` 提供细粒度 selector。字段组件应优先使用字段级方法，避免订阅整份 values 或 errors：
 
-| 方法                         | 返回值                               | 用途                                                         |
-| ---------------------------- | ------------------------------------ | ------------------------------------------------------------ |
-| `useFieldValue(fieldName)`   | `Readonly<Ref<FormFieldValue>>`      | 订阅一个字段值。                                             |
-| `useFieldValues(fieldNames)` | `Readonly<Ref<FormFieldValue[]>>`    | 订阅一组声明字段值。                                         |
-| `useFieldError(fieldName)`   | `Readonly<Ref<string \| undefined>>` | 订阅一个字段错误。                                           |
-| `useValues()`                | `Readonly<Ref<TValues>>`             | 订阅整份表单值。                                             |
-| `useSelector(selector)`      | `Readonly<Ref<TResult>>`             | 组合选择入口，可从 `{ values, errors, meta }` 组合选择状态。 |
+| 方法 | 返回值 | 用途 |
+| --- | --- | --- |
+| `useFieldValue(fieldName)` | `Readonly<Ref<FormFieldValue>>` | 订阅一个字段值。 |
+| `useFieldValues(fieldNames)` | `Readonly<Ref<FormFieldValue[]>>` | 订阅一组声明字段值。 |
+| `useFieldError(fieldName)` | `Readonly<Ref<string \| undefined>>` | 订阅一个字段错误。 |
+| `useValues()` | `Readonly<Ref<TValues>>` | 订阅整份表单值。 |
+| `useSelector(selector)` | `Readonly<Ref<TResult>>` | 组合选择入口，可从 `{ values, errors, meta }` 组合选择状态。 |
 
 ```ts
 const email = formApi.form.useFieldValue('email');
@@ -487,32 +489,32 @@ const submitting = formApi.form.useSelector((state) => state.meta.submitting);
 
 所有属性都可以传入 `useVbenForm` 的第一个参数中。
 
-| 属性名                | 描述                                                           | 类型                                                                                                           | 默认值       |
-| --------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------ |
-| layout                | 表单项布局                                                     | `'horizontal' \| 'vertical'\| 'inline'`                                                                        | `horizontal` |
-| showCollapseButton    | 是否显示折叠按钮                                               | `boolean`                                                                                                      | `false`      |
-| wrapperClass          | 表单的布局，基于tailwindcss                                    | `any`                                                                                                          | -            |
-| actionWrapperClass    | 表单操作区域class                                              | `any`                                                                                                          | -            |
-| actionLayout          | 表单操作按钮位置                                               | `'newLine' \| 'rowEnd' \| 'inline'`                                                                            | `rowEnd`     |
-| actionPosition        | 表单操作按钮对齐方式                                           | `'left' \| 'center' \| 'right'`                                                                                | `right`      |
-| handleReset           | 表单重置回调                                                   | `(values: Record<string, any>,) => Promise<void> \| void`                                                      | -            |
-| codec                 | 表单值与提交值的双向编解码器                                   | `FormCodec<TFormValues, TSubmitValues>`                                                                        | -            |
-| handleSubmit          | 表单提交回调                                                   | `(values: TSubmitValues, rawValues: Readonly<TFormValues>) => Promise<void> \| void`                           | -            |
-| handleValuesChange    | 表单值变化回调                                                 | `(rawValues: Readonly<TFormValues>, fieldsChanged: string[], getFormattedValues: () => TSubmitValues) => void` | -            |
-| handleCollapsedChange | 表单收起展开状态变化回调                                       | `(collapsed: boolean) => void`                                                                                 | -            |
-| actionButtonsReverse  | 调换操作按钮位置                                               | `boolean`                                                                                                      | `false`      |
-| resetButtonOptions    | 重置按钮组件参数                                               | `ActionButtonOptions`                                                                                          | -            |
-| submitButtonOptions   | 提交按钮组件参数                                               | `ActionButtonOptions`                                                                                          | -            |
-| showDefaultActions    | 是否显示默认操作按钮                                           | `boolean`                                                                                                      | `true`       |
-| collapsed             | 是否折叠，在`showCollapseButton`为`true`时生效                 | `boolean`                                                                                                      | `false`      |
-| collapseTriggerResize | 折叠时，触发`resize`事件                                       | `boolean`                                                                                                      | `false`      |
-| collapsedRows         | 折叠时保持的行数                                               | `number`                                                                                                       | `1`          |
-| commonConfig          | 表单项的通用配置，每个配置都会传递到每个表单项，表单项可覆盖   | `FormCommonConfig`                                                                                             | -            |
-| schema                | 表单项的每一项配置                                             | `FormSchema[]`                                                                                                 | -            |
-| submitOnEnter         | 按下回车健时提交表单                                           | `boolean`                                                                                                      | false        |
-| submitOnChange        | 字段值改变时提交表单(内部防抖，这个属性一般用于表格的搜索表单) | `boolean`                                                                                                      | false        |
-| compact               | 是否紧凑模式(忽略为校验信息所预留的空间)                       | `boolean`                                                                                                      | false        |
-| scrollToFirstError    | 表单验证失败时是否自动滚动到第一个错误字段                     | `boolean`                                                                                                      | false        |
+| 属性名 | 描述 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| layout | 表单项布局 | `'horizontal' \| 'vertical'\| 'inline'` | `horizontal` |
+| showCollapseButton | 是否显示折叠按钮 | `boolean` | `false` |
+| wrapperClass | 表单的布局，基于tailwindcss | `any` | - |
+| actionWrapperClass | 表单操作区域class | `any` | - |
+| actionLayout | 表单操作按钮位置 | `'newLine' \| 'rowEnd' \| 'inline'` | `rowEnd` |
+| actionPosition | 表单操作按钮对齐方式 | `'left' \| 'center' \| 'right'` | `right` |
+| handleReset | 表单重置回调 | `(values: Record<string, any>,) => Promise<void> \| void` | - |
+| codec | 表单值与提交值的双向编解码器 | `FormCodec<TFormValues, TSubmitValues>` | - |
+| handleSubmit | 表单提交回调 | `(values: TSubmitValues, rawValues: Readonly<TFormValues>) => Promise<void> \| void` | - |
+| handleValuesChange | 表单值变化回调 | `(rawValues: Readonly<TFormValues>, fieldsChanged: string[], getFormattedValues: () => TSubmitValues) => void` | - |
+| handleCollapsedChange | 表单收起展开状态变化回调 | `(collapsed: boolean) => void` | - |
+| actionButtonsReverse | 调换操作按钮位置 | `boolean` | `false` |
+| resetButtonOptions | 重置按钮组件参数 | `ActionButtonOptions` | - |
+| submitButtonOptions | 提交按钮组件参数 | `ActionButtonOptions` | - |
+| showDefaultActions | 是否显示默认操作按钮 | `boolean` | `true` |
+| collapsed | 是否折叠，在`showCollapseButton`为`true`时生效 | `boolean` | `false` |
+| collapseTriggerResize | 折叠时，触发`resize`事件 | `boolean` | `false` |
+| collapsedRows | 折叠时保持的行数 | `number` | `1` |
+| commonConfig | 表单项的通用配置，每个配置都会传递到每个表单项，表单项可覆盖 | `FormCommonConfig` | - |
+| schema | 表单项的每一项配置 | `FormSchema[]` | - |
+| submitOnEnter | 按下回车健时提交表单 | `boolean` | false |
+| submitOnChange | 字段值改变时提交表单(内部防抖，这个属性一般用于表格的搜索表单) | `boolean` | false |
+| compact | 是否紧凑模式(忽略为校验信息所预留的空间) | `boolean` | false |
+| scrollToFirstError | 表单验证失败时是否自动滚动到第一个错误字段 | `boolean` | false |
 
 ::: warning formApi.form 的挂载时机
 
@@ -641,7 +643,9 @@ export interface FormFieldSchema<
   /** 组件 */
   component: Component | T;
   /** 组件参数 */
-  componentProps?: MaybeComponentProps | ((ctx: FormSchemaContext<TValues>) => MaybeComponentProps);
+  componentProps?:
+    | MaybeComponentProps
+    | ((ctx: FormSchemaContext<TValues>) => MaybeComponentProps);
   /** 默认值 */
   defaultValue?: any;
   /** 依赖 */
@@ -657,7 +661,9 @@ export interface FormFieldSchema<
   /** 表单的标签（如果是一个string，会用于默认必选规则的消息提示） */
   label?: CustomRenderType;
   /** 自定义组件内部渲染  */
-  renderComponentContent?: (ctx: FormSchemaContext<TValues>) => Record<string, any>;
+  renderComponentContent?: (
+    ctx: FormSchemaContext<TValues>,
+  ) => Record<string, any>;
   /** 字段规则 */
   rules?: FormSchemaRuleType;
   /** 后缀 */

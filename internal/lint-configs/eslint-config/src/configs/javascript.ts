@@ -43,7 +43,8 @@ export async function javascript(): Promise<Linter.Config[]> {
         'no-restricted-properties': [
           'error',
           {
-            message: 'Use `Object.getPrototypeOf` or `Object.setPrototypeOf` instead.',
+            message:
+              'Use `Object.getPrototypeOf` or `Object.setPrototypeOf` instead.',
             property: '__proto__',
           },
           {

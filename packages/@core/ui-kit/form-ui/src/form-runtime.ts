@@ -51,11 +51,18 @@ export function useFormRuntime<TValues extends FormValues>(
   const values = rawForm.useSelector((formState) => formState.values);
   const fieldMeta = rawForm.useSelector((formState) => formState.fieldMeta);
   const isDirty = rawForm.useSelector((formState) => formState.isDirty);
-  const isSubmitting = rawForm.useSelector((formState) => formState.isSubmitting);
+  const isSubmitting = rawForm.useSelector(
+    (formState) => formState.isSubmitting,
+  );
   const isValid = rawForm.useSelector((formState) => formState.isValid);
-  const isValidating = rawForm.useSelector((formState) => formState.isValidating);
+  const isValidating = rawForm.useSelector(
+    (formState) => formState.isValidating,
+  );
   const manualErrors = shallowRef(new Map<string, string>());
-  const validationInvalidators = new Map<string, Set<FieldValidationInvalidator>>();
+  const validationInvalidators = new Map<
+    string,
+    Set<FieldValidationInvalidator>
+  >();
 
   function registerValidationInvalidator(
     fieldName: string,
@@ -87,7 +94,10 @@ export function useFormRuntime<TValues extends FormValues>(
     }
   }
 
-  const RuntimeField = createRuntimeFieldComponent(rawForm.Field, registerValidationInvalidator);
+  const RuntimeField = createRuntimeFieldComponent(
+    rawForm.Field,
+    registerValidationInvalidator,
+  );
 
   function getErrors() {
     const result: Record<string, string> = {};
@@ -127,19 +137,29 @@ export function useFormRuntime<TValues extends FormValues>(
     const schemaError = rawForm.useSelector((formState) =>
       normalizeFieldMetaError(Reflect.get(formState.fieldMeta, fieldName)),
     );
-    return computed(() => manualErrors.value.get(fieldName) ?? schemaError.value);
+    return computed(
+      () => manualErrors.value.get(fieldName) ?? schemaError.value,
+    );
   }
 
-  function useFieldValue<TFieldName extends FormFieldName<TValues>>(fieldName: TFieldName) {
+  function useFieldValue<TFieldName extends FormFieldName<TValues>>(
+    fieldName: TFieldName,
+  ) {
     return rawForm.useSelector(
-      () => rawForm.getFieldValue(fieldName as never) as FormFieldValue<TValues, TFieldName>,
+      () =>
+        rawForm.getFieldValue(fieldName as never) as FormFieldValue<
+          TValues,
+          TFieldName
+        >,
     );
   }
 
   function useFieldValues<TFieldName extends FormFieldName<TValues>>(
     fieldNames: readonly TFieldName[],
   ) {
-    const selectedValues = fieldNames.map((fieldName) => useFieldValue(fieldName));
+    const selectedValues = fieldNames.map((fieldName) =>
+      useFieldValue(fieldName),
+    );
     return computed(() => selectedValues.map((value) => value.value));
   }
 
@@ -181,7 +201,9 @@ export function useFormRuntime<TValues extends FormValues>(
     }));
   }
 
-  function clearValidation(fieldNames?: FormFieldName<TValues> | FormFieldName<TValues>[]) {
+  function clearValidation(
+    fieldNames?: FormFieldName<TValues> | FormFieldName<TValues>[],
+  ) {
     let requestedFieldNames: FormFieldName<TValues>[] | undefined;
     if (Array.isArray(fieldNames)) {
       requestedFieldNames = fieldNames;
@@ -201,7 +223,10 @@ export function useFormRuntime<TValues extends FormValues>(
     }
   }
 
-  async function reset(resetState?: { values?: Partial<TValues> }, options?: FormResetOptions) {
+  async function reset(
+    resetState?: { values?: Partial<TValues> },
+    options?: FormResetOptions,
+  ) {
     for (const fieldName of validationInvalidators.keys()) {
       invalidateFieldValidation(fieldName);
     }
@@ -239,7 +264,10 @@ export function useFormRuntime<TValues extends FormValues>(
     },
     getFieldError,
     getFieldValue(fieldName) {
-      return rawForm.getFieldValue(fieldName as never) as FormFieldValue<TValues, typeof fieldName>;
+      return rawForm.getFieldValue(fieldName as never) as FormFieldValue<
+        TValues,
+        typeof fieldName
+      >;
     },
     handleSubmit(callback?) {
       return async (event?: Event) => {

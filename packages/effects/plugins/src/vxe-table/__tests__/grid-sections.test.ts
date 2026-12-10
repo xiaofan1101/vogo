@@ -49,7 +49,9 @@ describe('resolveSeparatorVisible', () => {
 
 describe('resolveSeparatorFullBleed', () => {
   it('explicit fullBleed wins', () => {
-    expect(resolveSeparatorFullBleed({ fullBleed: false }, 'default')).toBe(false);
+    expect(resolveSeparatorFullBleed({ fullBleed: false }, 'default')).toBe(
+      false,
+    );
     expect(resolveSeparatorFullBleed({ fullBleed: true }, 'card')).toBe(true);
   });
 
@@ -64,8 +66,12 @@ describe('resolveSeparatorFullBleed', () => {
 describe('default band spacing (uniform 8px rhythm)', () => {
   it('band preset is flush and spacing belongs to the surfaces', () => {
     // 分隔条自身无外边距,面板内边距与字段行间距分别管理
-    expect(resolveSeparatorStripClass(undefined, 'default')).toBe('bg-background-deep h-2');
-    expect(resolveSeparatorStripClass(undefined, 'zone')).toBe('h-px bg-border');
+    expect(resolveSeparatorStripClass(undefined, 'default')).toBe(
+      'bg-background-deep h-2',
+    );
+    expect(resolveSeparatorStripClass(undefined, 'zone')).toBe(
+      'h-px bg-border',
+    );
   });
 
   it('default surface keeps its bottom padding when the separator is hidden', () => {
@@ -84,7 +90,9 @@ describe('resolveSeparatorStripClass', () => {
   });
 
   it('uses hairline preset for zone', () => {
-    expect(resolveSeparatorStripClass(undefined, 'zone')).toBe('h-px bg-border');
+    expect(resolveSeparatorStripClass(undefined, 'zone')).toBe(
+      'h-px bg-border',
+    );
   });
 });
 
@@ -177,7 +185,9 @@ describe('resolveGridSectionVars', () => {
     const vars = resolveGridSectionVars('card');
     expect(vars['--vben-grid-body-background']).toBe('hsl(var(--card))');
     expect(vars['--vben-grid-body-radius']).toBe('var(--radius)');
-    expect(vars['--vben-grid-fullscreen-bg']).toBe('hsl(var(--background-deep))');
+    expect(vars['--vben-grid-fullscreen-bg']).toBe(
+      'hsl(var(--background-deep))',
+    );
     expect(vars['--vben-grid-section-gap']).toBe('0.5rem');
   });
 
@@ -195,7 +205,9 @@ describe('resolveGridSectionVars', () => {
 
   it('non-card modes only set body vars when explicitly configured', () => {
     expect(resolveGridSectionVars('zone')).toEqual({});
-    expect(resolveGridSectionVars('default', { body: { backgroundColor: 'pink' } })).toEqual({
+    expect(
+      resolveGridSectionVars('default', { body: { backgroundColor: 'pink' } }),
+    ).toEqual({
       '--vben-grid-body-background': 'pink',
     });
   });
@@ -204,13 +216,18 @@ describe('resolveGridSectionVars', () => {
 describe('validateSectionLayouts', () => {
   it('accepts the vxe default layouts', () => {
     expect(
-      validateSectionLayouts([['Form'], ['Toolbar', 'Top', 'Table', 'Bottom', 'Pager']]),
+      validateSectionLayouts([
+        ['Form'],
+        ['Toolbar', 'Top', 'Table', 'Bottom', 'Pager'],
+      ]),
     ).toEqual([]);
   });
 
   it('accepts body reordering and trimming', () => {
     expect(validateSectionLayouts([['Form'], ['Table']])).toEqual([]);
-    expect(validateSectionLayouts([['Form'], ['Pager', 'Table', 'Toolbar']])).toEqual([]);
+    expect(
+      validateSectionLayouts([['Form'], ['Pager', 'Table', 'Toolbar']]),
+    ).toEqual([]);
   });
 
   it('normalizes flat arrays as body-only and reports missing header form', () => {
@@ -220,20 +237,26 @@ describe('validateSectionLayouts', () => {
   });
 
   it('reports duplicated or missing Table', () => {
-    expect(validateSectionLayouts([['Form'], ['Toolbar', 'Bottom']])).toContainEqual(
-      expect.stringContaining('exactly one "Table"'),
-    );
-    expect(validateSectionLayouts([['Form'], ['Table', 'Table']])).toContainEqual(
-      expect.stringContaining('exactly one "Table"'),
-    );
+    expect(
+      validateSectionLayouts([['Form'], ['Toolbar', 'Bottom']]),
+    ).toContainEqual(expect.stringContaining('exactly one "Table"'));
+    expect(
+      validateSectionLayouts([['Form'], ['Table', 'Table']]),
+    ).toContainEqual(expect.stringContaining('exactly one "Table"'));
   });
 
   it('reports disallowed body keys (including Form) and footer keys', () => {
-    const problems = validateSectionLayouts([['Form'], ['Table', 'Form'], ['Pager']]);
+    const problems = validateSectionLayouts([
+      ['Form'],
+      ['Table', 'Form'],
+      ['Pager'],
+    ]);
     expect(problems).toContainEqual(
       expect.stringContaining('only allows Toolbar/Top/Table/Bottom/Pager'),
     );
-    expect(problems).toContainEqual(expect.stringContaining('footer layout must be empty'));
+    expect(problems).toContainEqual(
+      expect.stringContaining('footer layout must be empty'),
+    );
   });
 
   it('accepts undefined layouts (vxe default)', () => {
@@ -247,7 +270,11 @@ describe('validateSectionLayouts', () => {
       expect.stringContaining('body layout must be an array, got string'),
     );
     // footer 配成对象:同样守卫
-    const problems2 = validateSectionLayouts([['Form'], ['Table'], { bad: true }]);
+    const problems2 = validateSectionLayouts([
+      ['Form'],
+      ['Table'],
+      { bad: true },
+    ]);
     expect(problems2).toContainEqual(
       expect.stringContaining('footer layout must be an array, got object'),
     );

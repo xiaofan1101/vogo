@@ -37,20 +37,25 @@ const widgetLockScreenButtonPosition = defineModel<string | undefined>(
   'widgetLockScreenButtonPosition',
   { default: undefined },
 );
-const widgetLogoutButtonPosition = defineModel<string | undefined>('widgetLogoutButtonPosition', {
-  default: undefined,
-});
-const widgetRefreshButtonPosition = defineModel<string | undefined>('widgetRefreshButtonPosition', {
-  default: undefined,
-});
+const widgetLogoutButtonPosition = defineModel<string | undefined>(
+  'widgetLogoutButtonPosition',
+  {
+    default: undefined,
+  },
+);
+const widgetRefreshButtonPosition = defineModel<string | undefined>(
+  'widgetRefreshButtonPosition',
+  {
+    default: undefined,
+  },
+);
 const widgetTimezoneButtonPosition = defineModel<string | undefined>(
   'widgetTimezoneButtonPosition',
   { default: undefined },
 );
-const appPreferencesButtonPosition = defineModel<PreferencesButtonPositionType | undefined>(
-  'appPreferencesButtonPosition',
-  { default: undefined },
-);
+const appPreferencesButtonPosition = defineModel<
+  PreferencesButtonPositionType | undefined
+>('appPreferencesButtonPosition', { default: undefined });
 
 const buttonPositionItems = computed((): SelectOption[] => [
   {
@@ -126,11 +131,14 @@ const draggableItems = computed(() =>
     key,
     label: $t(labelMap[key] ?? key),
     position: getPosition(key),
-    positionItems: key === 'preferences' ? preferencesPositionItems.value : undefined,
+    positionItems:
+      key === 'preferences' ? preferencesPositionItems.value : undefined,
   })),
 );
 
-function getPosition(key: string): 'auto' | 'fixed' | 'header' | 'none' | 'user-dropdown' {
+function getPosition(
+  key: string,
+): 'auto' | 'fixed' | 'header' | 'none' | 'user-dropdown' {
   const modelName = positionMap[key];
   if (!modelName) return 'none';
   const modelMap: Record<string, any> = {

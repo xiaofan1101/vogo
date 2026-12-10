@@ -103,7 +103,9 @@ function getFormApi(): FormContextApi {
 }
 
 const FieldComponent = computed(() => {
-  const finalComponent = isString(component) ? componentMap.value[component] : component;
+  const finalComponent = isString(component)
+    ? componentMap.value[component]
+    : component;
   if (!finalComponent) {
     // 组件未注册
     console.warn(`Component ${component} is not registered`);
@@ -111,7 +113,9 @@ const FieldComponent = computed(() => {
   return finalComponent ? markRaw(toRaw(finalComponent)) : finalComponent;
 });
 
-const isRadioGroup = computed(() => isString(component) && component === 'RadioGroup');
+const isRadioGroup = computed(
+  () => isString(component) && component === 'RadioGroup',
+);
 
 const {
   dynamicComponentProps,
@@ -140,7 +144,9 @@ const { labelRef, labelStyle } = useFieldLabelWidth({
 
 const currentRules = computed(() => {
   const currentRule = dynamicRulesResolved.value ? dynamicRules.value : rules;
-  return currentRule && !isString(currentRule) ? toRaw(currentRule) : currentRule;
+  return currentRule && !isString(currentRule)
+    ? toRaw(currentRule)
+    : currentRule;
 });
 
 const visible = computed(() => {
@@ -216,7 +222,9 @@ async function validateFieldValue({ value }: { value: any }) {
   return result.success ? undefined : result.error.issues[0]?.message;
 }
 
-const validateTriggers = computed(() => new Set(formFieldProps?.validateOn ?? ['blur', 'change']));
+const validateTriggers = computed(
+  () => new Set(formFieldProps?.validateOn ?? ['blur', 'change']),
+);
 
 const fieldValidators = computed(() => {
   const validators: Record<string, typeof validateFieldValue> = {
@@ -249,7 +257,8 @@ const computedHelp = computed(() => {
   if (!helpContent) {
     return undefined;
   }
-  return () => (isFunction(helpContent) ? helpContent({ fieldName }) : helpContent);
+  return () =>
+    isFunction(helpContent) ? helpContent({ fieldName }) : helpContent;
 });
 
 watch(
@@ -317,7 +326,8 @@ function conflictsWithFormProperty(fieldName: string): boolean {
     cached = false;
     if (typeof document !== 'undefined') {
       try {
-        cached = Reflect.get(document.createElement('form'), fieldName) !== undefined;
+        cached =
+          Reflect.get(document.createElement('form'), fieldName) !== undefined;
       } catch {
         cached = false;
       }
@@ -333,7 +343,8 @@ function conflictsWithFormProperty(fieldName: string): boolean {
 // 解析后再内省；未注册的字符串组件（解析结果为 undefined）按未声明处理，
 // 维持原生剥离的默认安全性。
 function declaresNameProp(comp: unknown): boolean {
-  const compProps = (comp as undefined | { props?: undefined | unknown })?.props;
+  const compProps = (comp as undefined | { props?: undefined | unknown })
+    ?.props;
   if (Array.isArray(compProps)) {
     return compProps.includes('name');
   }
@@ -363,7 +374,10 @@ function createFieldSlotProps(slotProps: RuntimeFieldSlotProps) {
 }
 
 function resolveModelPropName() {
-  return modelPropName || (isString(component) ? componentBindEventMap.value?.[component] : null);
+  return (
+    modelPropName ||
+    (isString(component) ? componentBindEventMap.value?.[component] : null)
+  );
 }
 
 function fieldBindEvent(
@@ -385,7 +399,9 @@ function fieldBindEvent(
     const eventField = bindEventField;
 
     function handleChangeEvent(event: Record<string, any>) {
-      const value = isEventObjectLike(event) ? (event?.target?.[eventField] ?? event) : event;
+      const value = isEventObjectLike(event)
+        ? (event?.target?.[eventField] ?? event)
+        : event;
       return handler?.(value);
     }
 
@@ -405,7 +421,10 @@ function fieldBindEvent(
 function createComponentProps(slotProps: RuntimeFieldSlotProps) {
   const normalizedSlotProps = createFieldSlotProps(slotProps);
   const bindEventField = resolveModelPropName();
-  const bindEvents = fieldBindEvent(normalizedSlotProps.componentField, bindEventField);
+  const bindEvents = fieldBindEvent(
+    normalizedSlotProps.componentField,
+    bindEventField,
+  );
 
   const binds = {
     ...computedProps.value,
@@ -560,7 +579,9 @@ onUnmounted(() => {
         <div class="flex-auto overflow-hidden p-px">
           <VbenCollapsible :show-trigger="false" v-model:open="collapseOpen">
             <template #collapsibleContent>
-              <div :class="cn('relative flex w-full items-center', wrapperClass)">
+              <div
+                :class="cn('relative flex w-full items-center', wrapperClass)"
+              >
                 <FormControl
                   :class="cn(controlClass)"
                   :has-group-label="!hideLabel && Boolean(label)"
@@ -591,7 +612,11 @@ onUnmounted(() => {
                       </template>
                       <!-- <slot></slot> -->
                     </component>
-                    <VbenTooltip v-if="compact && isInValid" :delay-duration="300" side="left">
+                    <VbenTooltip
+                      v-if="compact && isInValid"
+                      :delay-duration="300"
+                      side="left"
+                    >
                       <template #trigger>
                         <slot name="trigger">
                           <CircleAlert

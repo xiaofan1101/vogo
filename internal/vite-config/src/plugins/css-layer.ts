@@ -91,7 +91,10 @@ export function injectCssLayerOrder(html: string): string {
   const $ = load(html, { sourceCodeLocationInfo: true });
   const head = $('head').first();
   const insertOffset = head[0]?.sourceCodeLocation?.startTag?.endOffset;
-  if (insertOffset === undefined || head.find(`style[${LAYER_ORDER_ATTRIBUTE}]`).length > 0) {
+  if (
+    insertOffset === undefined ||
+    head.find(`style[${LAYER_ORDER_ATTRIBUTE}]`).length > 0
+  ) {
     return html;
   }
 
@@ -126,7 +129,9 @@ export function injectCssLayerOrder(html: string): string {
  * plugins: [viteCssLayerPlugin({ packageName: 'element-plus', layerName: 'el' })]
  * ```
  */
-export function viteCssLayerPlugin(rules: CssLayerRule | CssLayerRule[]): Plugin[] {
+export function viteCssLayerPlugin(
+  rules: CssLayerRule | CssLayerRule[],
+): Plugin[] {
   const list = Array.isArray(rules) ? rules : [rules];
   const matchers = list.map(({ layerName, packageName }) => {
     const packagePath = `(?:^|/)node_modules/${escapeRegExp(packageName)}/`;
@@ -143,7 +148,9 @@ export function viteCssLayerPlugin(rules: CssLayerRule | CssLayerRule[]): Plugin
       enforce: 'pre',
       transform(code, id) {
         const file = getStyleFile(id);
-        const matched = file ? matchers.find((m) => m.cssRegex.test(file)) : undefined;
+        const matched = file
+          ? matchers.find((m) => m.cssRegex.test(file))
+          : undefined;
         if (matched) {
           return { code: wrapInLayer(matched.layerName, code), map: null };
         }
@@ -155,13 +162,17 @@ export function viteCssLayerPlugin(rules: CssLayerRule | CssLayerRule[]): Plugin
             continue;
           }
           const css = file.source.toString();
-          const matched = matchers.some((m) => css.includes(`@layer ${m.layerName}`));
+          const matched = matchers.some((m) =>
+            css.includes(`@layer ${m.layerName}`),
+          );
           if (!matched) {
             continue;
           }
           // 先去除可能的 BOM 再判断，避免重复注入层顺序声明
           const normalized = css.startsWith(BOM) ? css.slice(1) : css;
-          const hasStatement = normalized.trimStart().startsWith(LAYER_ORDER_STATEMENT);
+          const hasStatement = normalized
+            .trimStart()
+            .startsWith(LAYER_ORDER_STATEMENT);
           if (hasStatement) {
             continue;
           }
@@ -173,7 +184,9 @@ export function viteCssLayerPlugin(rules: CssLayerRule | CssLayerRule[]): Plugin
       name: 'vite-plugin-css-layer-scss',
       transform(code, id) {
         const file = getStyleFile(id);
-        const matched = file ? matchers.find((m) => m.scssRegex.test(file)) : undefined;
+        const matched = file
+          ? matchers.find((m) => m.scssRegex.test(file))
+          : undefined;
         if (matched) {
           return { code: wrapInLayer(matched.layerName, code), map: null };
         }

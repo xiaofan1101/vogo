@@ -24,11 +24,16 @@ const appTimezone = defineModel<string | undefined>('appTimezone', {
 });
 const appDynamicTitle = defineModel<boolean>('appDynamicTitle');
 const appWatermark = defineModel<boolean>('appWatermark');
-const appWatermarkContent = defineModel<string | undefined>('appWatermarkContent', {
-  default: undefined,
-});
+const appWatermarkContent = defineModel<string | undefined>(
+  'appWatermarkContent',
+  {
+    default: undefined,
+  },
+);
 const appEnableCheckUpdates = defineModel<boolean>('appEnableCheckUpdates');
-const appEnableCopyPreferences = defineModel<boolean>('appEnableCopyPreferences');
+const appEnableCopyPreferences = defineModel<boolean>(
+  'appEnableCopyPreferences',
+);
 const timezoneStore = useTimezoneStore();
 
 const languageList = ref<LanguageOption[]>([]);
@@ -55,7 +60,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <SelectItem v-model="appLocale" :items="languageList" @reselect="changeAppLocale($event)">
+  <SelectItem
+    v-model="appLocale"
+    :items="languageList"
+    @reselect="changeAppLocale($event)"
+  >
     {{ $t('preferences.language') }}
   </SelectItem>
   <SelectItem v-model="appTimezone" :items="timezoneOptionsRef">

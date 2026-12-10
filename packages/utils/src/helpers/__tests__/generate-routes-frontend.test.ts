@@ -2,7 +2,10 @@ import type { RouteRecordRaw } from 'vue-router';
 
 import { describe, expect, it } from 'vitest';
 
-import { generateRoutesByFrontend, hasAuthority } from '../generate-routes-frontend';
+import {
+  generateRoutesByFrontend,
+  hasAuthority,
+} from '../generate-routes-frontend';
 
 // Mock 路由数据（具名 fixture，避免 noUncheckedIndexedAccess 下的索引访问）
 const dashboardRoute = {
@@ -30,7 +33,11 @@ const profileRoute = {
   meta: { hideInMenu: false },
   path: '/profile',
 } as RouteRecordRaw;
-const mockRoutes: RouteRecordRaw[] = [dashboardRoute, settingsRoute, profileRoute];
+const mockRoutes: RouteRecordRaw[] = [
+  dashboardRoute,
+  settingsRoute,
+  profileRoute,
+];
 
 describe('hasAuthority', () => {
   it('should return true if there is no authority defined', () => {
@@ -48,7 +55,9 @@ describe('hasAuthority', () => {
 
 describe('generateRoutesByFrontend', () => {
   it('should handle routes without children', async () => {
-    const generatedRoutes = await generateRoutesByFrontend(mockRoutes, ['user']);
+    const generatedRoutes = await generateRoutesByFrontend(mockRoutes, [
+      'user',
+    ]);
     expect(generatedRoutes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -115,6 +124,8 @@ describe('generateRoutesByFrontend', () => {
     await generateRoutesByFrontend(routes, ['user']);
     const asAdmin = await generateRoutesByFrontend(routes, ['admin']);
 
-    expect(asAdmin[0]?.children?.map((child) => child.path)).toEqual(['/dashboard/overview']);
+    expect(asAdmin[0]?.children?.map((child) => child.path)).toEqual([
+      '/dashboard/overview',
+    ]);
   });
 });

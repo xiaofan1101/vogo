@@ -14,10 +14,10 @@ services:
       - ./data:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d
     ports:
-      - "127.0.0.1:5432:5432"
+      - '127.0.0.1:5432:5432'
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d vogo"]
+      test: [CMD-SHELL, pg_isready -U postgres -d vogo]
       interval: 5s
       timeout: 5s
       retries: 5

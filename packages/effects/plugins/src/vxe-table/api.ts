@@ -1,6 +1,10 @@
 import type { VxeGridInstance } from 'vxe-table';
 
-import type { BaseFormComponentType, ExtendedFormApi, FormValues } from '@vben-core/form-ui';
+import type {
+  BaseFormComponentType,
+  ExtendedFormApi,
+  FormValues,
+} from '@vben-core/form-ui';
 
 import type { VxeGridProps } from './types';
 import type { ViewedRowHelper } from './viewed-row';
@@ -149,7 +153,9 @@ export class VxeGridApi<
   }
 
   setGridOptions(
-    options: Partial<VxeGridProps<T, D, P, TFormValues, TSubmitValues>['gridOptions']>,
+    options: Partial<
+      VxeGridProps<T, D, P, TFormValues, TSubmitValues>['gridOptions']
+    >,
   ) {
     this.setState({
       gridOptions: options,

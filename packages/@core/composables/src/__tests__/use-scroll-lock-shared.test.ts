@@ -2,7 +2,14 @@
 
 import type { App, WritableComputedRef } from 'vue';
 
-import { createApp, defineComponent, h, nextTick, onMounted, shallowRef } from 'vue';
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  onMounted,
+  shallowRef,
+} from 'vue';
 
 import { ELEMENT_ID_LAYOUT_SCROLL } from '@vben-core/shared/constants';
 
@@ -104,7 +111,9 @@ describe('useScrollLock', () => {
       clientHeight: { configurable: true, value: 100 },
       scrollHeight: { configurable: true, value: 120 },
     });
-    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(120);
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(
+      120,
+    );
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(100);
     const fixed = document.createElement('header');
     fixed.className = SCROLL_FIXED_CLASS;
@@ -122,7 +131,9 @@ describe('useScrollLock', () => {
     second.value = false;
     expect(document.body.style.overflow).toBe('auto');
     expect(document.body.style.paddingRight).toBe('6px');
-    expect(document.body.style.getPropertyPriority('padding-right')).toBe('important');
+    expect(document.body.style.getPropertyPriority('padding-right')).toBe(
+      'important',
+    );
     expect(fixed.style.paddingRight).toBe('4px');
     expect(fixed.style.getPropertyPriority('padding-right')).toBe('important');
 
@@ -143,7 +154,9 @@ describe('useScrollLock', () => {
         clientHeight: { configurable: true, value: 100 },
         scrollHeight: { configurable: true, value: 120 },
       });
-      vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(120);
+      vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(
+        120,
+      );
       vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(100);
       const fixed = document.createElement('header');
       fixed.className = SCROLL_FIXED_CLASS;
@@ -181,7 +194,9 @@ describe('useScrollLock', () => {
     await nextTick();
     expect(firstTarget.style.overflow).toBe('auto');
     expect(firstTarget.style.getPropertyValue('scrollbar-gutter')).toBe('auto');
-    expect(firstTarget.style.getPropertyPriority('scrollbar-gutter')).toBe('important');
+    expect(firstTarget.style.getPropertyPriority('scrollbar-gutter')).toBe(
+      'important',
+    );
     expect(secondTarget.style.overflow).toBe('hidden');
     second.value = false;
     expect(secondTarget.style.overflow).toBe('auto');

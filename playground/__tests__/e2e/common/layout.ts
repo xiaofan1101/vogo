@@ -107,7 +107,9 @@ async function getLayoutMetrics(page: Page): Promise<LayoutMetrics> {
       const visualWidth =
         selector === selectors.sidebar
           ? Math.max(
-              ...[...element.children].map((child) => child.getBoundingClientRect().right),
+              ...[...element.children].map(
+                (child) => child.getBoundingClientRect().right,
+              ),
               rect.left,
             ) - rect.left
           : rect.width;
@@ -144,7 +146,10 @@ async function getLayoutMetrics(page: Page): Promise<LayoutMetrics> {
         scrollWidth: document.documentElement.scrollWidth,
       },
       regions: Object.fromEntries(
-        Object.entries(selectors).map(([name, selector]) => [name, getRegionMetrics(selector)]),
+        Object.entries(selectors).map(([name, selector]) => [
+          name,
+          getRegionMetrics(selector),
+        ]),
       ),
       scroll:
         layoutScroll instanceof HTMLElement
@@ -159,5 +164,10 @@ async function getLayoutMetrics(page: Page): Promise<LayoutMetrics> {
   });
 }
 
-export { getLayoutMetrics, LAYOUT_TYPES, updateLayoutPreferences, waitForLayoutSettled };
+export {
+  getLayoutMetrics,
+  LAYOUT_TYPES,
+  updateLayoutPreferences,
+  waitForLayoutSettled,
+};
 export type { LayoutMetrics, RegionMetrics };

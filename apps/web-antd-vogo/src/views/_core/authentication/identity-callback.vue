@@ -32,13 +32,11 @@ onMounted(async () => {
     status="error"
     :title="$t('identity.loginFailed')"
     :sub-title="$t('identity.loginFailedHint')"
-    >
-<template #extra>
-<a-button type="primary" @click="router.replace('/auth/login')">
-{{
-        $t('identity.backToLogin')
-      }}
-</a-button>
-</template>
-</a-result><a-spin v-else :tip="$t('identity.loggingIn')"><div style="height: 160px"></div></a-spin>
+  >
+    <template #extra>
+      <a-button type="primary" @click="router.replace('/auth/login')">
+        {{ $t('identity.backToLogin') }}
+      </a-button>
+    </template> </a-result
+  ><a-spin v-else :tip="$t('identity.loggingIn')"><div style="height: 160px"></div></a-spin>
 </template>

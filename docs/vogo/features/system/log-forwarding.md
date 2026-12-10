@@ -25,12 +25,12 @@
 
 ## 各类目标的设置
 
-| 类型                     | 设置                                                                                                    | 发送方式                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Kafka                    | broker 地址（`host:port`）、topic、SASL（PLAIN、SCRAM-SHA-256、SCRAM-SHA-512）、TLS                     | 每条一个消息，消息键是租户编号，消息头带 `id`、`type`；所有副本确认、幂等发送 |
-| Elasticsearch/OpenSearch | 地址、索引名（默认 `vogo-logs-{yyyy.MM.dd}`，按日志时间 UTC 展开）、认证（不认证、API Key、用户名密码） | `_bulk`，文档编号就是日志编号，重发不重复                                     |
-| Splunk                   | HEC 地址（如 `https://splunk:8088/services/collector/event`）、HEC 令牌、index、sourcetype              | 一批事件一次请求                                                              |
-| 通用 HTTP                | 接收地址、可选的认证请求头                                                                              | 一批一次 POST，每行一条 JSON（`application/x-ndjson`）                        |
+| 类型 | 设置 | 发送方式 |
+| --- | --- | --- |
+| Kafka | broker 地址（`host:port`）、topic、SASL（PLAIN、SCRAM-SHA-256、SCRAM-SHA-512）、TLS | 每条一个消息，消息键是租户编号，消息头带 `id`、`type`；所有副本确认、幂等发送 |
+| Elasticsearch/OpenSearch | 地址、索引名（默认 `vogo-logs-{yyyy.MM.dd}`，按日志时间 UTC 展开）、认证（不认证、API Key、用户名密码） | `_bulk`，文档编号就是日志编号，重发不重复 |
+| Splunk | HEC 地址（如 `https://splunk:8088/services/collector/event`）、HEC 令牌、index、sourcetype | 一批事件一次请求 |
+| 通用 HTTP | 接收地址、可选的认证请求头 | 一批一次 POST，每行一条 JSON（`application/x-ndjson`） |
 
 密码、令牌、API Key 用信封加密保存，页面只显示「已设置」。加密主密钥在后台「系统管理 → 系统配置 → 加密主密钥」配置；没配置时，带密码、令牌或 API Key 的目标保存不了。
 

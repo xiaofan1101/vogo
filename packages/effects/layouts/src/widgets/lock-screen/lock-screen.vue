@@ -55,11 +55,15 @@ const { locale } = useI18n();
 const accessStore = useAccessStore();
 const userStore = useUserStore();
 
-const now = useNow({ scheduler: (callback) => useIntervalFn(callback, CLOCK_TICK_MS) });
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, CLOCK_TICK_MS),
+});
 const clock = useDateFormat(now, 'HH:mm');
 const clockDateTime = useDateFormat(now, 'YYYY-MM-DDTHH:mm');
 const date = computed(() =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }).format(now.value),
+  new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }).format(
+    now.value,
+  ),
 );
 const seconds = computed(() => now.value.getSeconds());
 /** 秒进度条：第 59 秒走满，整分时归零且不做过渡，避免倒着动画。 */
@@ -71,13 +75,19 @@ const displayName = computed(
 const greeting = computed(() => {
   if (!displayName.value) return '';
   const hour = now.value.getHours();
-  const period = DAY_PERIODS.findLast(({ from }) => from <= hour)?.period ?? 'evening';
-  return $t(`ui.widgets.lockScreen.greeting.${period}`, { name: displayName.value });
+  const period =
+    DAY_PERIODS.findLast(({ from }) => from <= hour)?.period ?? 'evening';
+  return $t(`ui.widgets.lockScreen.greeting.${period}`, {
+    name: displayName.value,
+  });
 });
 const lockedFor = computed(() => {
   const { lockedAt } = accessStore;
   if (!lockedAt) return '';
-  const minutes = Math.max(0, Math.floor((now.value.getTime() - lockedAt) / MS_PER_MINUTE));
+  const minutes = Math.max(
+    0,
+    Math.floor((now.value.getTime() - lockedAt) / MS_PER_MINUTE),
+  );
   if (minutes < 1) return $t('ui.widgets.lockScreen.lockedJustNow');
   if (minutes < MINUTES_PER_HOUR) {
     return $t('ui.widgets.lockScreen.lockedMinutes', { minutes });
@@ -87,22 +97,32 @@ const lockedFor = computed(() => {
     minutes: minutes % MINUTES_PER_HOUR,
   });
 });
-const showBrand = computed(() => preferences.logo.enable && !!preferences.logo.source);
+const showBrand = computed(
+  () => preferences.logo.enable && !!preferences.logo.source,
+);
 
 /** 自选颜色替换渐变里的主题色；颜色不合法时仍用主题色。 */
 const rootStyle = computed(() => {
   const { mode, color } = props.background ?? {};
-  return mode === 'color' && color && COLOR_PATTERN.test(color) ? { '--lock-tint': color } : {};
+  return mode === 'color' && color && COLOR_PATTERN.test(color)
+    ? { '--lock-tint': color }
+    : {};
 });
 
 const images = computed(() =>
   props.background?.mode === 'gallery' ? (props.background.images ?? []) : [],
 );
-const imageIds = computed(() => images.value.map((image) => image.id).join(','));
+const imageIds = computed(() =>
+  images.value.map((image) => image.id).join(','),
+);
 const order = ref<number[]>([]);
 const position = ref(0);
-const currentImage = computed(() => images.value[order.value[position.value] ?? 0]);
-const playing = computed(() => images.value.length > 1 && props.background?.playMode !== 'fixed');
+const currentImage = computed(
+  () => images.value[order.value[position.value] ?? 0],
+);
+const playing = computed(
+  () => images.value.length > 1 && props.background?.playMode !== 'fixed',
+);
 
 // 只有图片组合变化才重排；同一批图片换了新地址时保持当前这张。
 watch(
@@ -121,21 +141,31 @@ function showNextImage() {
     position.value = next;
     return;
   }
-  order.value = playOrder(images.value.length, props.background?.playMode, order.value.at(-1));
+  order.value = playOrder(
+    images.value.length,
+    props.background?.playMode,
+    order.value.at(-1),
+  );
   position.value = 0;
 }
 
 const slideshow = useIntervalFn(
   showNextImage,
-  () => (props.background?.intervalSeconds || DEFAULT_INTERVAL_SECONDS) * MS_PER_SECOND,
+  () =>
+    (props.background?.intervalSeconds || DEFAULT_INTERVAL_SECONDS) *
+    MS_PER_SECOND,
   { immediate: false },
 );
-watch(playing, (value) => (value ? slideshow.resume() : slideshow.pause()), { immediate: true });
+watch(playing, (value) => (value ? slideshow.resume() : slideshow.pause()), {
+  immediate: true,
+});
 
 // 提前加载下一张，切换时不出现空白。
 watch(currentImage, () => {
-  const upcoming = images.value[order.value[position.value + 1] ?? order.value[0] ?? 0];
-  if (upcoming && upcoming !== currentImage.value) new Image().src = upcoming.url;
+  const upcoming =
+    images.value[order.value[position.value + 1] ?? order.value[0] ?? 0];
+  if (upcoming && upcoming !== currentImage.value)
+    new Image().src = upcoming.url;
 });
 
 const password = ref('');
@@ -182,7 +212,11 @@ useScrollLock();
     class="lock-screen fixed inset-0 z-2000 overflow-y-auto text-white"
     role="dialog"
   >
-    <div v-if="currentImage" aria-hidden="true" class="fixed inset-0 overflow-hidden">
+    <div
+      v-if="currentImage"
+      aria-hidden="true"
+      class="fixed inset-0 overflow-hidden"
+    >
       <Transition name="lock-screen-fade">
         <img
           :key="currentImage.url"
@@ -195,14 +229,26 @@ useScrollLock();
       <div class="lock-screen-scrim absolute inset-0"></div>
     </div>
     <div class="relative flex min-h-full flex-col px-6 py-6 sm:px-10 sm:py-8">
-      <div v-if="showBrand" class="flex items-center gap-2.5 text-sm font-medium text-white/85">
-        <img :src="preferences.logo.source" alt="" class="size-7 object-contain" />
+      <div
+        v-if="showBrand"
+        class="flex items-center gap-2.5 text-sm font-medium text-white/85"
+      >
+        <img
+          :src="preferences.logo.source"
+          alt=""
+          class="size-7 object-contain"
+        />
         <span>{{ preferences.app.name }}</span>
       </div>
 
-      <div class="flex flex-1 flex-col items-center justify-center gap-12 py-10 text-center">
+      <div
+        class="flex flex-1 flex-col items-center justify-center gap-12 py-10 text-center"
+      >
         <div class="flex flex-col items-center">
-          <time :datetime="clockDateTime" class="lock-screen-clock block tabular-nums">
+          <time
+            :datetime="clockDateTime"
+            class="lock-screen-clock block tabular-nums"
+          >
             {{ clock }}
           </time>
           <div
@@ -210,7 +256,11 @@ useScrollLock();
             class="mt-3 h-0.5 w-full overflow-hidden rounded-full bg-white/20 motion-reduce:hidden"
           >
             <div
-              :class="seconds === 0 ? '' : 'transition-transform duration-1000 ease-linear'"
+              :class="
+                seconds === 0
+                  ? ''
+                  : 'transition-transform duration-1000 ease-linear'
+              "
               :style="{ transform: `scaleX(${secondProgress})` }"
               class="h-full origin-left bg-white/90"
             ></div>
@@ -228,8 +278,13 @@ useScrollLock();
             :src="avatar"
             class="size-18 rounded-full text-foreground ring-2 ring-white/40"
           />
-          <p v-if="greeting" class="mt-4 text-xl font-semibold">{{ greeting }}</p>
-          <p v-if="lockedFor" class="mt-1 flex items-center gap-1.5 text-sm text-white/75">
+          <p v-if="greeting" class="mt-4 text-xl font-semibold">
+            {{ greeting }}
+          </p>
+          <p
+            v-if="lockedFor"
+            class="mt-1 flex items-center gap-1.5 text-sm text-white/75"
+          >
             <LockKeyhole class="size-3.5" />
             {{ lockedFor }}
           </p>
@@ -263,7 +318,11 @@ useScrollLock();
               <ArrowRight v-else class="size-4" />
             </button>
           </div>
-          <p id="lock-screen-error" class="mt-2 min-h-5 text-sm text-red-100" role="alert">
+          <p
+            id="lock-screen-error"
+            class="mt-2 min-h-5 text-sm text-red-100"
+            role="alert"
+          >
             {{ errorMessage }}
           </p>
 

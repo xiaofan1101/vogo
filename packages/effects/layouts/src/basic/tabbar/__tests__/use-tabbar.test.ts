@@ -97,7 +97,9 @@ describe('useTabbar context menus', () => {
     toggleMaximize();
 
     expect(contentIsMaximize.value).toBe(true);
-    expect(createContextMenus(tab).find((entry) => entry.key === 'maximize')).toBeDefined();
+    expect(
+      createContextMenus(tab).find((entry) => entry.key === 'maximize'),
+    ).toBeDefined();
     scope.stop();
   });
 
@@ -118,7 +120,9 @@ describe('useTabbar context menus', () => {
       const [restore] = entries;
       assert.isDefined(restore);
       expect(restore.key).toBe('maximize');
-      expect(restore.text).toBe('preferences.tabbar.contextMenu.restoreMaximize');
+      expect(restore.text).toBe(
+        'preferences.tabbar.contextMenu.restoreMaximize',
+      );
 
       await Promise.resolve(restore.handler?.(tab));
       expect(contentIsMaximize.value).toBe(false);
@@ -134,7 +138,9 @@ describe('useTabbar context menus', () => {
 
     const { createContextMenus, scope } = withTabbar();
 
-    expect(createContextMenus(tab).map((entry) => entry.key)).toEqual(['close']);
+    expect(createContextMenus(tab).map((entry) => entry.key)).toEqual([
+      'close',
+    ]);
     scope.stop();
   });
 });

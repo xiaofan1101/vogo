@@ -73,7 +73,9 @@ describe('sSE', () => {
 
   it('should throw error if fetch response not ok', async () => {
     vi.stubGlobal('fetch', createFetchMock([], false));
-    await expect(sse.requestSSE('/bad')).rejects.toThrow('HTTP error! status: 500');
+    await expect(sse.requestSSE('/bad')).rejects.toThrow(
+      'HTTP error! status: 500',
+    );
   });
 
   it('should trigger onMessage and onEnd callbacks', async () => {
@@ -101,7 +103,10 @@ describe('sSE', () => {
       },
     });
     const onEnd = vi.fn();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ body: stream, ok: true }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ body: stream, ok: true }),
+    );
 
     await expect(
       sse.requestSSE('/sse', undefined, {
@@ -124,7 +129,10 @@ describe('sSE', () => {
         controller.error(error);
       },
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ body: stream, ok: true }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ body: stream, ok: true }),
+    );
 
     await expect(sse.requestSSE('/sse')).rejects.toBe(error);
 
@@ -138,7 +146,10 @@ describe('sSE', () => {
         controller.close();
       },
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ body: stream, ok: true }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ body: stream, ok: true }),
+    );
 
     await expect(
       sse.requestSSE('/sse', undefined, {
@@ -161,7 +172,10 @@ describe('sSE', () => {
         controller.enqueue(new TextEncoder().encode('data: hello'));
       },
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ body: stream, ok: true }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ body: stream, ok: true }),
+    );
 
     await expect(
       sse.requestSSE('/sse', undefined, {
@@ -181,7 +195,10 @@ describe('sSE', () => {
       },
     });
     const onEnd = vi.fn();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ body: stream, ok: true }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ body: stream, ok: true }),
+    );
 
     await sse.requestSSE('/sse', undefined, { onEnd });
 
@@ -255,8 +272,12 @@ describe('sSE', () => {
     await sse.requestSSE('chat/summary', undefined, {});
 
     // Same joining rule axios applies to `client.post('/chat/stream')`.
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost/api/chat/stream');
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('http://localhost/api/chat/summary');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      'http://localhost/api/chat/stream',
+    );
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'http://localhost/api/chat/summary',
+    );
   });
 
   it('keeps the baseURL untouched for an empty request url', async () => {

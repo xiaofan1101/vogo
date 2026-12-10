@@ -18,7 +18,10 @@ import {
 } from '@nolebase/vitepress-plugin-git-changelog/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, postcssIsolateStyles } from 'vitepress';
-import { groupIconMdPlugin, groupIconVitePlugin } from 'vitepress-plugin-group-icons';
+import {
+  groupIconMdPlugin,
+  groupIconVitePlugin,
+} from 'vitepress-plugin-group-icons';
 
 import { demoPreviewPlugin } from './plugins/demo-preview';
 import { search as zhSearch } from './zh.mts';
@@ -35,7 +38,8 @@ export const shared = defineConfig({
     config(md) {
       const fence = md.renderer.rules.fence;
       if (!fence) return;
-      md.renderer.rules.fence = (...args) => unwrapDuplicateCodeFence(fence(...args));
+      md.renderer.rules.fence = (...args) =>
+        unwrapDuplicateCodeFence(fence(...args));
     },
   },
   pwa: pwa(),
@@ -52,7 +56,9 @@ export const shared = defineConfig({
       provider: 'local',
     },
     siteTitle: 'Vben Admin',
-    socialLinks: [{ icon: 'github', link: 'https://github.com/vbenjs/vue-vben-admin' }],
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/vbenjs/vue-vben-admin' },
+    ],
   },
   title: 'Vben Admin',
   // VitePress 构建自行生成 HTML，需在其构建钩子中补上最前置的层序声明。
@@ -167,7 +173,8 @@ function pwa(): PwaOptions {
   return {
     includeManifestIcons: false,
     manifest: {
-      description: 'Vben Admin is a modern admin dashboard template based on Vue 3. ',
+      description:
+        'Vben Admin is a modern admin dashboard template based on Vue 3. ',
       icons: [
         {
           sizes: '192x192',

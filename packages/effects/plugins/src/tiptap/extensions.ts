@@ -21,7 +21,10 @@ import StarterKit from '@tiptap/starter-kit';
 
 const DEFAULT_ACCEPT = 'image/*';
 
-function validateFile(file: File, options: ImageUploadOptions): string | undefined {
+function validateFile(
+  file: File,
+  options: ImageUploadOptions,
+): string | undefined {
   if (options.maxSize !== undefined && file.size > options.maxSize) {
     return $t('ui.tiptap.upload.fileTooLarge');
   }
@@ -47,7 +50,9 @@ function handleUploadError(error: unknown, options: ImageUploadOptions): void {
   if (options.onUploadError) {
     options.onUploadError(error);
   } else {
-    alert(getErrorMessage(error), $t('ui.tiptap.upload.uploadFailed')).catch(() => {});
+    alert(getErrorMessage(error), $t('ui.tiptap.upload.uploadFailed')).catch(
+      () => {},
+    );
   }
 }
 
@@ -172,7 +177,10 @@ function createUploadProcess(
   return uploadContext;
 }
 
-function createCustomImage(imageUpload: ImageUploadOptions, blobUrlTracker?: Set<string>) {
+function createCustomImage(
+  imageUpload: ImageUploadOptions,
+  blobUrlTracker?: Set<string>,
+) {
   return Image.extend({
     addAttributes() {
       return {
@@ -243,7 +251,11 @@ function createCustomImage(imageUpload: ImageUploadOptions, blobUrlTracker?: Set
             }
 
             const newProgress = updatedNode.attrs['data-upload-progress'];
-            if (newProgress !== null && newProgress !== undefined && newProgress > 0) {
+            if (
+              newProgress !== null &&
+              newProgress !== undefined &&
+              newProgress > 0
+            ) {
               spinner.style.display = 'none';
               progressBar.style.display = '';
               progressFill.style.width = `${newProgress}%`;
@@ -311,7 +323,10 @@ function createCustomImage(imageUpload: ImageUploadOptions, blobUrlTracker?: Set
               const file = imageFiles[0];
               if (!file) return false;
               if (imageFiles.length > 1) {
-                handleUploadError(new Error($t('ui.tiptap.upload.onlySingleImage')), imageUpload);
+                handleUploadError(
+                  new Error($t('ui.tiptap.upload.onlySingleImage')),
+                  imageUpload,
+                );
               }
 
               const error = validateFile(file, imageUpload);
@@ -327,7 +342,13 @@ function createCustomImage(imageUpload: ImageUploadOptions, blobUrlTracker?: Set
 
               const pos = coordinates?.pos ?? view.state.selection.from;
 
-              createUploadProcess(editor, file, imageUpload, blobUrlTracker, pos);
+              createUploadProcess(
+                editor,
+                file,
+                imageUpload,
+                blobUrlTracker,
+                pos,
+              );
               return true;
             },
           },
@@ -354,7 +375,10 @@ function createCustomImage(imageUpload: ImageUploadOptions, blobUrlTracker?: Set
               const imageFile = imageFiles[0];
               if (!imageFile) return false;
               if (imageFiles.length > 1) {
-                handleUploadError(new Error($t('ui.tiptap.upload.onlySingleImage')), imageUpload);
+                handleUploadError(
+                  new Error($t('ui.tiptap.upload.onlySingleImage')),
+                  imageUpload,
+                );
               }
 
               const error = validateFile(imageFile, imageUpload);
@@ -363,7 +387,12 @@ function createCustomImage(imageUpload: ImageUploadOptions, blobUrlTracker?: Set
                 return true;
               }
 
-              createUploadProcess(editor, imageFile, imageUpload, blobUrlTracker);
+              createUploadProcess(
+                editor,
+                imageFile,
+                imageUpload,
+                blobUrlTracker,
+              );
               return true;
             },
           },
@@ -401,7 +430,10 @@ export function createDefaultTiptapExtensions(
       protocols: ['mailto', { optionalSlashes: true, scheme: 'tel' }],
     }),
     options.imageUpload
-      ? createCustomImage(options.imageUpload, options._blobUrlTracker).configure({
+      ? createCustomImage(
+          options.imageUpload,
+          options._blobUrlTracker,
+        ).configure({
           allowBase64: true,
           HTMLAttributes: {
             class: 'vben-tiptap__image',

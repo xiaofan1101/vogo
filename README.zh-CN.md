@@ -6,16 +6,16 @@ Vogo 是一个多租户业务系统，由 GoFrame Server、Vue/Vben 管理后台
 
 ## 产品与目录
 
-| 目录                                      | 用途                                                    | 运行方式与产物                                        |
-| ----------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
-| [apps/server](apps/server/)               | GoFrame HTTP API、租户业务、Worker 和 Agent 网关        | Server 二进制；API 前缀 `/api/v1`                     |
-| [apps/web-antd-vogo](apps/web-antd-vogo/) | Vogo 主后台                                             | 构建后内嵌 Server，入口 `/admin/`                     |
-| [apps/portal](apps/portal/)               | 会员网站；会员账号与会话独立于管理员                    | 构建后内嵌 Server，入口 `/`                           |
-| [apps/agent](apps/agent/README.md)        | `task` 执行器、共享 `client` 通信和 `bundle` 编解码模块 | 独立 Agent 程序，通过 WSS 主动连接 Server             |
-| [packages](packages/)                     | 前端共享组件和库                                        | 由前端应用引用                                        |
-| [internal](internal/)                     | 前端构建、检查和开发工具                                | 工作区工具，与 Go 的 `apps/server/internal/` 职责不同 |
-| [apps/docker](apps/docker/)               | 中间件环境定义                                          | 本地核心依赖为 PostgreSQL、Redis                      |
-| [scripts/vogo](scripts/vogo/README.md)    | 产品构建、打包和本地进程管理                            | 发布产物在 `dist/vogo`，本地运行目录为 `.dev`         |
+| 目录 | 用途 | 运行方式与产物 |
+| --- | --- | --- |
+| [apps/server](apps/server/) | GoFrame HTTP API、租户业务、Worker 和 Agent 网关 | Server 二进制；API 前缀 `/api/v1` |
+| [apps/web-antd-vogo](apps/web-antd-vogo/) | Vogo 主后台 | 构建后内嵌 Server，入口 `/admin/` |
+| [apps/portal](apps/portal/) | 会员网站；会员账号与会话独立于管理员 | 构建后内嵌 Server，入口 `/` |
+| [apps/agent](apps/agent/README.md) | `task` 执行器、共享 `client` 通信和 `bundle` 编解码模块 | 独立 Agent 程序，通过 WSS 主动连接 Server |
+| [packages](packages/) | 前端共享组件和库 | 由前端应用引用 |
+| [internal](internal/) | 前端构建、检查和开发工具 | 工作区工具，与 Go 的 `apps/server/internal/` 职责不同 |
+| [apps/docker](apps/docker/) | 中间件环境定义 | 本地核心依赖为 PostgreSQL、Redis |
+| [scripts/vogo](scripts/vogo/README.md) | 产品构建、打包和本地进程管理 | 发布产物在 `dist/vogo`，本地运行目录为 `.dev` |
 
 `web-antd`、`web-antdv-next`、`web-ele`、`web-naive`、`web-tdesign` 和 `playground` 保留为 Vben 参考应用；`docs/src` 为上游 UI 文档站。它们与 Vogo 产品发布范围分开：产品 CI 构建主后台和会员门户，共享包及工作区检查仍可能覆盖参考应用。
 
@@ -53,12 +53,12 @@ pnpm dev:portal
 
 生产拓扑为一个 Server 提供后台、门户和 API，连接 PostgreSQL、Redis；需要任务执行时独立部署 Agent。管理员与会员认证保持独立，Server 本身不启动 Agent 进程。
 
-| 命令                                  | 用途                                                               |
-| ------------------------------------- | ------------------------------------------------------------------ |
-| `pnpm build:vogo`                     | 构建两套前端并内嵌 Server，同时构建 Agent 模板，输出到 `dist/vogo` |
-| `pnpm package:vogo`                   | 构建并生成发布压缩包                                               |
-| `pnpm run:vogo`                       | 重新编译并在 `.dev` 下启动 Server 和本地 Agent 进程                |
-| `pnpm status:vogo` / `pnpm stop:vogo` | 查看或停止本地启动器管理的进程                                     |
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm build:vogo` | 构建两套前端并内嵌 Server，同时构建 Agent 模板，输出到 `dist/vogo` |
+| `pnpm package:vogo` | 构建并生成发布压缩包 |
+| `pnpm run:vogo` | 重新编译并在 `.dev` 下启动 Server 和本地 Agent 进程 |
+| `pnpm status:vogo` / `pnpm stop:vogo` | 查看或停止本地启动器管理的进程 |
 
 生产构建需要提供 Agent 固定基础配置和公开 Server 根 CA。管理员从 Agent 中心下载时，Server 为模板附加租户、环境和接入信息。本地启动器管理开发 PKI 与进程，生产部署由外部进程管理器及运行配置接管。完整的资源、证书和启动契约见 [统一构建与调试](scripts/vogo/README.md)、[Agent 身份与部署](apps/agent/README.md)。
 

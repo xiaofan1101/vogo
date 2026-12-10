@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 平台控制面 | `/admin/tenant/*`、`/admin/tenant/package/*`、`/admin/gen/*` 与 `/admin/platform/*` 双挂载 | 只保留 `/admin/platform/tenant/*`、`/admin/platform/package/*`、`/admin/platform/gen/*` | Server 路由、权限、租户事务例外、OpenAPI、架构文档 |
 | 用户/会员导出 | 保留同步 CSV 下载接口，页面实际已使用导出任务 | 删除 `/admin/user/export`、`/admin/member/export`；统一创建导出任务 | API、controller、权限、前端 API、OpenAPI、测试 |
-| 字段权限 | 接受 `resource:field` 旧码并解释为可编辑 | 只接受 `resource.field:hidden|readonly|editable`；平台超级管理员继续使用 `*` | Server、前端矩阵、SQL 种子、测试、设计文档 |
+| 字段权限 | 接受 `resource:field` 旧码并解释为可编辑 | 只接受 `resource.field:hidden | readonly | editable`；平台超级管理员继续使用 `*` | Server、前端矩阵、SQL 种子、测试、设计文档 |
 | 可视化建表 | 接受 `tenant_id` 固定默认值后静默丢弃 | 非空默认值直接拒绝，数据库函数只从受信租户上下文写入 | Server 校验、测试 |
 | 附件定位 | 删除队列缺失/损坏定位快照时回读当前存储配置 | 每条队列记录必须携带创建时定位快照；缺失或损坏即失败 | SQL 约束、附件 service、备份契约、测试 |
 | 在线会话 | 单会话和多会话使用两种 Redis key 结构并相互兼容 | 全部使用带 `session_id` 的 key；单会话模式先撤销旧会话再写新 key | 鉴权 service、在线用户 service、测试 |

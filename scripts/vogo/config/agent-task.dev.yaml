@@ -1,23 +1,23 @@
 server:
-  url: "wss://localhost:8443"
-  bearerTokenFile: "data/task/credentials/bearer-token"
+  url: 'wss://localhost:8443'
+  bearerTokenFile: data/task/credentials/bearer-token
   tls:
-    certFile: "data/task/credentials/client.crt"
-    keyFile: "data/task/credentials/client.key"
-    serverName: "localhost"
+    certFile: data/task/credentials/client.crt
+    keyFile: data/task/credentials/client.key
+    serverName: localhost
 
 agent:
-  machineIdFile: "data/machine-id"
-  idFile: "data/task/agent-id"
-  dataDir: "data/task"
+  machineIdFile: data/machine-id
+  idFile: data/task/agent-id
+  dataDir: data/task
   labels:
-    environment: "local-development"
+    environment: local-development
 
 handlers:
   enabled: [shell, nodejs, http]
-  workspaceRoot: "data/task/workspace"
+  workspaceRoot: data/task/workspace
 
 logger:
-  path: "data/task/logs"
-  level: "info"
+  path: data/task/logs
+  level: info
   stdout: true

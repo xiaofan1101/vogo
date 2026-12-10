@@ -12,7 +12,8 @@ const route = useRoute();
 
 const tabbarStore = useTabbarStore();
 
-const { getTabs, getCachedRoutes, getExcludeCachedTabs } = storeToRefs(tabbarStore);
+const { getTabs, getCachedRoutes, getExcludeCachedTabs } =
+  storeToRefs(tabbarStore);
 const { removeCachedRoute } = tabbarStore;
 
 const { getEnabledTransition, getTransitionName } = useLayoutHook();

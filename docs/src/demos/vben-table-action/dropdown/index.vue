@@ -7,7 +7,9 @@ import { VbenTableAction } from '@vben/common-ui';
 
 const last = ref('无');
 
-const actions: ActionItem[] = [{ key: 'edit', onClick: () => (last.value = '编辑'), text: '编辑' }];
+const actions: ActionItem[] = [
+  { key: 'edit', onClick: () => (last.value = '编辑'), text: '编辑' },
+];
 
 const dropdownActions: ActionItem[] = [
   { key: 'copy', onClick: () => (last.value = '复制'), text: '复制' },
@@ -35,6 +37,8 @@ const dropdownActions: ActionItem[] = [
       divider
       more-text="更多"
     />
-    <p style="margin-top: 8px; font-size: 13px; opacity: 0.7">最近点击：{{ last }}</p>
+    <p style="margin-top: 8px; font-size: 13px; opacity: 0.7">
+      最近点击：{{ last }}
+    </p>
   </div>
 </template>

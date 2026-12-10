@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { PopoverContentProps, PopoverRootEmits, PopoverRootProps } from 'reka-ui';
+import type {
+  PopoverContentProps,
+  PopoverRootEmits,
+  PopoverRootProps,
+} from 'reka-ui';
 
 import type { ClassType } from '@vben-core/typings';
 
@@ -7,7 +11,11 @@ import { computed } from 'vue';
 
 import { useForwardPropsEmits } from 'reka-ui';
 
-import { PopoverContent, Popover as PopoverRoot, PopoverTrigger } from '../../ui';
+import {
+  PopoverContent,
+  Popover as PopoverRoot,
+  PopoverTrigger,
+} from '../../ui';
 
 interface Props extends PopoverRootProps {
   class?: ClassType;
@@ -40,7 +48,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
     <PopoverTrigger as="span" :class="triggerClass">
       <slot name="trigger"></slot>
 
-      <PopoverContent :class="contentClass" class="side-content z-popup" v-bind="contentProps">
+      <PopoverContent
+        :class="contentClass"
+        class="side-content z-popup"
+        v-bind="contentProps"
+      >
         <slot></slot>
       </PopoverContent>
     </PopoverTrigger>

@@ -53,7 +53,8 @@ export function useVbenForm(
         api.unmount();
       });
       api.setState({ ...props, ...attrs });
-      return () => h(VbenUseForm, { ...props, ...attrs, formApi: extendedApi }, slots);
+      return () =>
+        h(VbenUseForm, { ...props, ...attrs, formApi: extendedApi }, slots);
     },
     {
       name: 'VbenUseForm',
@@ -71,5 +72,10 @@ export function useVbenForm(
     );
   }
 
-  return [Form, extendedApi] as unknown as UseVbenFormReturn<any, any, any, any>;
+  return [Form, extendedApi] as unknown as UseVbenFormReturn<
+    any,
+    any,
+    any,
+    any
+  >;
 }

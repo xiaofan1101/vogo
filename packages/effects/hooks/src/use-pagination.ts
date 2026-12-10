@@ -16,7 +16,9 @@ function pagination<T = any>(list: T[], pageNo: number, pageSize: number): T[] {
 
   const offset = (pageNo - 1) * pageSize;
   const ret =
-    offset + pageSize >= list.length ? list.slice(offset) : list.slice(offset, offset + pageSize);
+    offset + pageSize >= list.length
+      ? list.slice(offset)
+      : list.slice(offset, offset + pageSize);
   return ret;
 }
 
@@ -28,7 +30,9 @@ export function usePagination<T = any>(
   const currentPage = ref(1);
   const pageSizeRef = ref(pageSize);
 
-  const totalPages = computed(() => Math.ceil(unref(list).length / unref(pageSizeRef)));
+  const totalPages = computed(() =>
+    Math.ceil(unref(list).length / unref(pageSizeRef)),
+  );
 
   const paginationList = computed(() => {
     return pagination(unref(list), unref(currentPage), unref(pageSizeRef));

@@ -46,7 +46,10 @@ function renderInline(value: string) {
     .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>')
     .replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<em>$1</em>');
 
-  html = html.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => tokens[Number(index)] || '');
+  html = html.replace(
+    /\u0000(\d+)\u0000/g,
+    (_match, index: string) => tokens[Number(index)] || '',
+  );
   return html;
 }
 
@@ -59,7 +62,10 @@ export interface SafeMarkdownOptions {
  * Renders the intentionally small Markdown subset used by the CMS and notices.
  * Raw HTML is always escaped and unsafe link schemes are rendered as plain text.
  */
-export function renderSafeMarkdown(markdown: string, options: SafeMarkdownOptions = {}) {
+export function renderSafeMarkdown(
+  markdown: string,
+  options: SafeMarkdownOptions = {},
+) {
   // Unicode 行分隔符 U+2028 / U+2029 也按换行拆开：`.` 不匹配它们，留在行内会让 `.+$` 在行尾失败并反复回溯。
   const lines = String(markdown || '')
     .replace(/\r\n?|[\u2028\u2029]/g, '\n')
@@ -73,7 +79,8 @@ export function renderSafeMarkdown(markdown: string, options: SafeMarkdownOption
   let codeLanguage = '';
   let codeStart = 0;
   let inCode = false;
-  const sourceLine = (line: number) => (options.sourceLines ? ` data-source-line="${line}"` : '');
+  const sourceLine = (line: number) =>
+    options.sourceLines ? ` data-source-line="${line}"` : '';
 
   function flushParagraph() {
     if (paragraph.length > 0) {
@@ -87,9 +94,14 @@ export function renderSafeMarkdown(markdown: string, options: SafeMarkdownOption
   function flushList() {
     if (listTag) {
       const items = listItems
-        .map((item) => `<li${sourceLine(item.line)}>${renderInline(item.text)}</li>`)
+        .map(
+          (item) =>
+            `<li${sourceLine(item.line)}>${renderInline(item.text)}</li>`,
+        )
         .join('');
-      output.push(`<${listTag}${sourceLine(listItems[0]?.line ?? 0)}>${items}</${listTag}>`);
+      output.push(
+        `<${listTag}${sourceLine(listItems[0]?.line ?? 0)}>${items}</${listTag}>`,
+      );
       listItems = [];
       listTag = '';
     }
@@ -102,7 +114,9 @@ export function renderSafeMarkdown(markdown: string, options: SafeMarkdownOption
       flushParagraph();
       flushList();
       if (inCode) {
-        const languageClass = codeLanguage ? ` class="language-${escapeHtml(codeLanguage)}"` : '';
+        const languageClass = codeLanguage
+          ? ` class="language-${escapeHtml(codeLanguage)}"`
+          : '';
         output.push(
           `<pre${sourceLine(codeStart)}><code${languageClass}>${escapeHtml(codeLines.join('\n'))}</code></pre>`,
         );
@@ -133,17 +147,24 @@ export function renderSafeMarkdown(markdown: string, options: SafeMarkdownOption
       flushParagraph();
       flushList();
       const level = heading[1]?.length || 1;
-      output.push(`<h${level}${sourceLine(index)}>${renderInline(heading[2] || '')}</h${level}>`);
+      output.push(
+        `<h${level}${sourceLine(index)}>${renderInline(heading[2] || '')}</h${level}>`,
+      );
     } else if (unordered || ordered) {
       flushParagraph();
       const nextTag = unordered ? 'ul' : 'ol';
       if (listTag && listTag !== nextTag) flushList();
       listTag = nextTag;
-      listItems.push({ line: index, text: (unordered?.[1] || ordered?.[1] || '').trim() });
+      listItems.push({
+        line: index,
+        text: (unordered?.[1] || ordered?.[1] || '').trim(),
+      });
     } else if (quote) {
       flushParagraph();
       flushList();
-      output.push(`<blockquote${sourceLine(index)}>${renderInline(quote[1] || '')}</blockquote>`);
+      output.push(
+        `<blockquote${sourceLine(index)}>${renderInline(quote[1] || '')}</blockquote>`,
+      );
     } else {
       flushList();
       if (paragraph.length === 0) paragraphStart = index;
@@ -152,7 +173,9 @@ export function renderSafeMarkdown(markdown: string, options: SafeMarkdownOption
   }
 
   if (inCode) {
-    const languageClass = codeLanguage ? ` class="language-${escapeHtml(codeLanguage)}"` : '';
+    const languageClass = codeLanguage
+      ? ` class="language-${escapeHtml(codeLanguage)}"`
+      : '';
     output.push(
       `<pre${sourceLine(codeStart)}><code${languageClass}>${escapeHtml(codeLines.join('\n'))}</code></pre>`,
     );

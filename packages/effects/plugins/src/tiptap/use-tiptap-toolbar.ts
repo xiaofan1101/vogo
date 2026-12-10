@@ -132,7 +132,8 @@ export function useTiptapToolbar(options: UseTiptapToolbarOptions) {
       'transition-[transform,color,background-color,border-color,box-shadow] duration-200 ease-out',
       'enabled:hover:-translate-y-px enabled:hover:border-border disabled:opacity-45',
       'enabled:hover:bg-accent enabled:hover:text-foreground',
-      isActionActive(action) && 'border-primary/30 bg-accent text-primary shadow-primary',
+      isActionActive(action) &&
+        'border-primary/30 bg-accent text-primary shadow-primary',
     );
   }
 
@@ -142,7 +143,8 @@ export function useTiptapToolbar(options: UseTiptapToolbarOptions) {
       'shadow-accent',
       'transition-[transform,box-shadow,border-color] duration-200 ease-out',
       'hover:-translate-y-px hover:scale-[1.04]',
-      getPaletteCurrentColor(action) === color && 'border-primary shadow-primary',
+      getPaletteCurrentColor(action) === color &&
+        'border-primary shadow-primary',
     );
   }
 

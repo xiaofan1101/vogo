@@ -8,15 +8,15 @@
 
 ## 实际交互
 
-| 范围           | 验收行为与结果                                                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 基本信息及保护 | 新角色草稿可填写名称和编码、切换永久 / 指定有效期。超级管理员角色受保护的授权控件禁用，无变更时保存禁用。                                                         |
-| 功能权限       | 搜索“新增用户”，选择操作自动带上页面入口；撤销入口清空其操作，撤销上一步恢复。批量授予查看保留原有新增许可，搜索切到其他页面时取消旧选择。                        |
-| 数据权限       | 本人范围与部门及子部门范围分别计算；选择技术部门后预览为 1 个部门。草稿范围与真实账号当前合并范围分别展示，不把草稿当成已生效授权。                               |
-| 字段权限       | 搜索邮箱并在草稿中改为只读，数量及“仅已调整”筛选同步更新。部门“负责人”合并后只有 `leader` 一行，变更预览只产生一项，逐项撤销恢复默认。                            |
-| API 权限       | 目录只列配置读取、原始配置、订阅与任务触发四项对外接口。搜索 POST 仅返回任务触发；详情包含凭证、资源范围及角色校验说明。后台管理接口未混入 API 目录。             |
-| 跨页签草稿     | 基本信息及四类权限共 11 项变更，预览按 5 组展示；撤销单项后为 10 项，撤销上一步恢复 11 项。返回触发未保存提示，继续编辑保留草稿，放弃全部后归零。                 |
-| 收尾           | 新增草稿没有保存成角色；管理员及普通角色的验收改动均已撤销。角色列表仍为原 3 条，修改时间未变化。恢复浏览器原始尺寸，主题恢复并保持“跟随系统”，页面无未保存变更。 |
+| 范围 | 验收行为与结果 |
+| --- | --- |
+| 基本信息及保护 | 新角色草稿可填写名称和编码、切换永久 / 指定有效期。超级管理员角色受保护的授权控件禁用，无变更时保存禁用。 |
+| 功能权限 | 搜索“新增用户”，选择操作自动带上页面入口；撤销入口清空其操作，撤销上一步恢复。批量授予查看保留原有新增许可，搜索切到其他页面时取消旧选择。 |
+| 数据权限 | 本人范围与部门及子部门范围分别计算；选择技术部门后预览为 1 个部门。草稿范围与真实账号当前合并范围分别展示，不把草稿当成已生效授权。 |
+| 字段权限 | 搜索邮箱并在草稿中改为只读，数量及“仅已调整”筛选同步更新。部门“负责人”合并后只有 `leader` 一行，变更预览只产生一项，逐项撤销恢复默认。 |
+| API 权限 | 目录只列配置读取、原始配置、订阅与任务触发四项对外接口。搜索 POST 仅返回任务触发；详情包含凭证、资源范围及角色校验说明。后台管理接口未混入 API 目录。 |
+| 跨页签草稿 | 基本信息及四类权限共 11 项变更，预览按 5 组展示；撤销单项后为 10 项，撤销上一步恢复 11 项。返回触发未保存提示，继续编辑保留草稿，放弃全部后归零。 |
+| 收尾 | 新增草稿没有保存成角色；管理员及普通角色的验收改动均已撤销。角色列表仍为原 3 条，修改时间未变化。恢复浏览器原始尺寸，主题恢复并保持“跟随系统”，页面无未保存变更。 |
 
 浏览器使用有权管理角色的账号检查不同角色配置，没有冒充普通用户登录。真实越权、保存事务和撤权效果由下面的服务端回归验证；没有为了验收修改真实角色、签发凭证或改变既有 API 绑定。
 
@@ -24,22 +24,22 @@
 
 采用 1440 × 900 桌面、1024 × 768 平板、390 × 844 手机 CSS 视口。截图直接保存浏览器返回的原始 JPEG，并裁定截取区域为实际视口；未进行图像修补。
 
-| 发现                                                       | 修复及复查结果                                                                                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 数据预览内的复选框被外层 label 样式影响，文字与方框错位。  | 选择器限定为预览区域的直接子标签，复选框恢复行内对齐。                                                                                          |
-| 手机保存区落在视口外，标题和返回图标受挤压，页签空间不足。 | 工作区内部滚动，底部操作区留在视口内；返回按钮固定尺寸，图标宽度实测 14px，五个页签完整显示。                                                   |
-| 平板仍保留过宽资源侧栏，字段内容拥挤。                     | 1250px 以下使用资源选择器；1024px 下表格宽度与容器一致，没有横向溢出。                                                                          |
-| 部分资源名直接使用长表注释，部分字段只有英文标识。         | 77 个资源使用明确中英文业务名称，补齐 170 项字段中文标签，标识仍单独显示。                                                                      |
-| 根数组输出把 `.leader` 等传输路径误作为独立业务字段。      | 修正生成器并统一输入 / 输出字段；最终 77 个资源、1788 个字段、295 条受保护路由、38 条专用路由、92 张表的清单保持一致。45 个旧标识保留兼容映射。 |
+| 发现 | 修复及复查结果 |
+| --- | --- |
+| 数据预览内的复选框被外层 label 样式影响，文字与方框错位。 | 选择器限定为预览区域的直接子标签，复选框恢复行内对齐。 |
+| 手机保存区落在视口外，标题和返回图标受挤压，页签空间不足。 | 工作区内部滚动，底部操作区留在视口内；返回按钮固定尺寸，图标宽度实测 14px，五个页签完整显示。 |
+| 平板仍保留过宽资源侧栏，字段内容拥挤。 | 1250px 以下使用资源选择器；1024px 下表格宽度与容器一致，没有横向溢出。 |
+| 部分资源名直接使用长表注释，部分字段只有英文标识。 | 77 个资源使用明确中英文业务名称，补齐 170 项字段中文标签，标识仍单独显示。 |
+| 根数组输出把 `.leader` 等传输路径误作为独立业务字段。 | 修正生成器并统一输入 / 输出字段；最终 77 个资源、1788 个字段、295 条受保护路由、38 条专用路由、92 张表的清单保持一致。45 个旧标识保留兼容映射。 |
 
 [布局度量记录](screenshots/role-permission-acceptance/production/metrics.json) 中，16 个场景的文档宽度均等于视口宽度；底部操作区均位于视口内。桌面保存区底边 863px，平板 735px，手机 821px。字段、功能、数据和 API 内容均已实际检查。
 
-| 页面 | 桌面浅色                                                                              | 桌面深色                                                                             | 窄屏                                                                                                                                                                                                                                                                  |
-| ---- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 功能 | [截图](screenshots/role-permission-acceptance/production/functions-desktop-light.jpg) | [截图](screenshots/role-permission-acceptance/production/functions-desktop-dark.jpg) | [手机](screenshots/role-permission-acceptance/production/functions-mobile-light.jpg)                                                                                                                                                                                  |
-| 数据 | [截图](screenshots/role-permission-acceptance/production/data-desktop-light.jpg)      | [截图](screenshots/role-permission-acceptance/production/data-desktop-dark.jpg)      | [手机浅色](screenshots/role-permission-acceptance/production/data-mobile-light.jpg)、[手机深色](screenshots/role-permission-acceptance/production/data-mobile-dark.jpg)                                                                                               |
-| 字段 | [截图](screenshots/role-permission-acceptance/production/fields-desktop-light.jpg)    | [截图](screenshots/role-permission-acceptance/production/fields-desktop-dark.jpg)    | [手机浅色](screenshots/role-permission-acceptance/production/fields-mobile-light.jpg)、[手机深色](screenshots/role-permission-acceptance/production/fields-mobile-dark.jpg)、[平板合并字段](screenshots/role-permission-acceptance/production/fields-tablet-dark.jpg) |
-| API  | [截图](screenshots/role-permission-acceptance/production/api-desktop-light.jpg)       | [截图](screenshots/role-permission-acceptance/production/api-desktop-dark.jpg)       | [手机浅色](screenshots/role-permission-acceptance/production/api-mobile-light.jpg)、[手机深色](screenshots/role-permission-acceptance/production/api-mobile-dark.jpg)                                                                                                 |
+| 页面 | 桌面浅色 | 桌面深色 | 窄屏 |
+| --- | --- | --- | --- |
+| 功能 | [截图](screenshots/role-permission-acceptance/production/functions-desktop-light.jpg) | [截图](screenshots/role-permission-acceptance/production/functions-desktop-dark.jpg) | [手机](screenshots/role-permission-acceptance/production/functions-mobile-light.jpg) |
+| 数据 | [截图](screenshots/role-permission-acceptance/production/data-desktop-light.jpg) | [截图](screenshots/role-permission-acceptance/production/data-desktop-dark.jpg) | [手机浅色](screenshots/role-permission-acceptance/production/data-mobile-light.jpg)、[手机深色](screenshots/role-permission-acceptance/production/data-mobile-dark.jpg) |
+| 字段 | [截图](screenshots/role-permission-acceptance/production/fields-desktop-light.jpg) | [截图](screenshots/role-permission-acceptance/production/fields-desktop-dark.jpg) | [手机浅色](screenshots/role-permission-acceptance/production/fields-mobile-light.jpg)、[手机深色](screenshots/role-permission-acceptance/production/fields-mobile-dark.jpg)、[平板合并字段](screenshots/role-permission-acceptance/production/fields-tablet-dark.jpg) |
+| API | [截图](screenshots/role-permission-acceptance/production/api-desktop-light.jpg) | [截图](screenshots/role-permission-acceptance/production/api-desktop-dark.jpg) | [手机浅色](screenshots/role-permission-acceptance/production/api-mobile-light.jpg)、[手机深色](screenshots/role-permission-acceptance/production/api-mobile-dark.jpg) |
 
 最后一次重新载入后，控制台没有 error。仍有既有 StorageManager 空前缀 warning；本次没有改动存储组件或调用其清理方法。
 

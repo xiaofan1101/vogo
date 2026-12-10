@@ -247,8 +247,8 @@ function handleListReset() {
             allow-clear
             style="width: 120px"
             :options="MENU_TYPES.map((value) => ({ label: menuTypeMap[value], value }))"
-          />
-</a-form-item><a-form-item>
+          /> </a-form-item
+        ><a-form-item>
           <ListMoreFilters
             :model-value="extraFilters"
             :fields="completeFilterFields"
@@ -256,7 +256,8 @@ function handleListReset() {
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">
+          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button
+          ><a-button class="ml-2" @click="handleListReset">
             {{ $t('listFilter.reset') }}
           </a-button>
         </a-form-item>

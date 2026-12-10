@@ -9,32 +9,32 @@ services:
       apollo-db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8080:8080"
-      - "127.0.0.1:8070:8070"
-      - "127.0.0.1:8090:8090"
+      - '127.0.0.1:8080:8080'
+      - '127.0.0.1:8070:8070'
+      - '127.0.0.1:8090:8090'
     links:
       - apollo-db
-      #environment:
-      #JAVA_OPTS: '-Xms100m -Xmx1000m -Xmn100m -Xss256k -XX:MetaspaceSize=10m -XX:MaxMetaspaceSize=250m'
-      #APOLLO_CONFIG_DB_USERNAME: 'root'
-      #APOLLO_CONFIG_DB_PASSWORD: 'apollo'
-      #APOLLO_PORTAL_DB_USERNAME: 'root'
-      #APOLLO_PORTAL_DB_PASSWORD: 'apollo'
+      # e nvironment:
+      # J AVA_OPTS: '-Xms100m -Xmx1000m -Xmn100m -Xss256k -XX:MetaspaceSize=10m -XX:MaxMetaspaceSize=250m'
+      # A POLLO_CONFIG_DB_USERNAME: 'root'
+      # A POLLO_CONFIG_DB_PASSWORD: 'apollo'
+      # A POLLO_PORTAL_DB_USERNAME: 'root'
+      # A POLLO_PORTAL_DB_PASSWORD: 'apollo'
 
   apollo-db:
     image: mysql:8.0
     container_name: apollo-db
     environment:
       TZ: Asia/Shanghai
-      MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-      #MYSQL_ROOT_PASSWORD: 'apollo'
+      MYSQL_ALLOW_EMPTY_PASSWORD: yes
+      # M YSQL_ROOT_PASSWORD: 'apollo'
     healthcheck:
-      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      test: [CMD, mysqladmin, ping, -h, localhost]
       interval: 5s
       timeout: 1s
       retries: 10
     ports:
-      - "127.0.0.1:13306:3306"
+      - '127.0.0.1:13306:3306'
     volumes:
       - ./data/mysql:/var/lib/mysql
       - ./sql:/docker-entrypoint-initdb.d

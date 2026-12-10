@@ -79,10 +79,15 @@ describe('formApi', () => {
     formApi.setState({
       codec: {
         encode: (values) => ({
-          filters: { startTime: values.filters.range[0], endTime: values.filters.range[1] },
+          filters: {
+            startTime: values.filters.range[0],
+            endTime: values.filters.range[1],
+          },
         }),
         decode: (values) => ({
-          filters: { range: [values.filters.startTime, values.filters.endTime] },
+          filters: {
+            range: [values.filters.startTime, values.filters.endTime],
+          },
         }),
       },
     });
@@ -174,8 +179,14 @@ describe('formApi', () => {
       values: { endTime: 2, startTime: 1, tags: 'admin,user' },
     });
 
-    await codecFormApi.setSubmitValues({ endTime: 4, startTime: 3, tags: 'editor' }, false);
-    expect(setValues).toHaveBeenCalledWith({ period: [3, 4], tags: ['editor'] }, false);
+    await codecFormApi.setSubmitValues(
+      { endTime: 4, startTime: 3, tags: 'editor' },
+      false,
+    );
+    expect(setValues).toHaveBeenCalledWith(
+      { period: [3, 4], tags: ['editor'] },
+      false,
+    );
   });
 
   it('should isolate codec results from live form values', async () => {
@@ -238,7 +249,9 @@ describe('formApi', () => {
       '[Vben Form] Failed to encode initial values. Falling back to raw form values.',
       expect.objectContaining({ phase: 'encode' }),
     );
-    await expect(codecFormApi.getValues()).rejects.toBeInstanceOf(FormCodecError);
+    await expect(codecFormApi.getValues()).rejects.toBeInstanceOf(
+      FormCodecError,
+    );
   });
 
   it('should encode array rows without mutating form values', async () => {
@@ -270,7 +283,10 @@ describe('formApi', () => {
     expect(values).toEqual({
       contacts: [{ normalizedName: 'Ada' }, { normalizedName: 'Grace' }],
     });
-    expect(formActions.values.contacts).toEqual([{ name: ' Ada ' }, { name: ' Grace ' }]);
+    expect(formActions.values.contacts).toEqual([
+      { name: ' Ada ' },
+      { name: ' Grace ' },
+    ]);
   });
 
   it('should set field value', async () => {
@@ -283,7 +299,11 @@ describe('formApi', () => {
 
     formApi.mount(formActions, new Map());
     await formApi.setFieldValue('name', 'new value');
-    expect(setFieldValueMock).toHaveBeenCalledWith('name', 'new value', undefined);
+    expect(setFieldValueMock).toHaveBeenCalledWith(
+      'name',
+      'new value',
+      undefined,
+    );
   });
 
   it('should set only known fields without losing provided values', async () => {
@@ -346,7 +366,10 @@ describe('formApi', () => {
       unknown: 'ignored',
     });
 
-    expect(setValuesMock).toHaveBeenCalledWith({ email: 'ada@example.com', name: 'Ada' }, false);
+    expect(setValuesMock).toHaveBeenCalledWith(
+      { email: 'ada@example.com', name: 'Ada' },
+      false,
+    );
   });
 
   it('should clear values of fields removed from a group', async () => {
@@ -484,7 +507,9 @@ describe('formApi', () => {
       },
       true,
     );
-    expect(setValuesMock.mock.calls[0]?.[0]?.atomicValue).toBeInstanceOf(AtomicValue);
+    expect(setValuesMock.mock.calls[0]?.[0]?.atomicValue).toBeInstanceOf(
+      AtomicValue,
+    );
   });
 
   it('should handle cyclic plain-object patches without recursion overflow', async () => {
@@ -504,7 +529,10 @@ describe('formApi', () => {
     await formApi.setValues({ profile });
 
     expect(setValuesMock).toHaveBeenCalledTimes(1);
-    expect(setValuesMock).toHaveBeenCalledWith({ profile: { email: 'new@example.com' } }, false);
+    expect(setValuesMock).toHaveBeenCalledWith(
+      { profile: { email: 'new@example.com' } },
+      false,
+    );
   });
 
   it('should preserve raw-key fields during filtered updates', async () => {
@@ -521,7 +549,10 @@ describe('formApi', () => {
     formApi.mount(formActions, new Map());
     await formApi.setValues({ 'profile.email': 'new@example.com' });
 
-    expect(setValuesMock).toHaveBeenCalledWith({ 'profile.email': 'new@example.com' }, false);
+    expect(setValuesMock).toHaveBeenCalledWith(
+      { 'profile.email': 'new@example.com' },
+      false,
+    );
   });
 
   it('should reset form', async () => {
@@ -554,7 +585,10 @@ describe('formApi', () => {
 
     const result = await formApi.submit();
     expect(formActions.submit).toHaveBeenCalled();
-    expect(handleSubmitMock).toHaveBeenCalledWith({ name: 'test' }, { name: 'test' });
+    expect(handleSubmitMock).toHaveBeenCalledWith(
+      { name: 'test' },
+      { name: 'test' },
+    );
     expect(result).toEqual({ name: 'test' });
   });
 
@@ -698,8 +732,12 @@ describe('updateSchema', () => {
       },
     ]);
 
-    expect((instance.state?.schema?.[0] as any)?.children?.[0]?.label).toBe('Full Name');
-    expect((instance.state?.schema?.[0] as any)?.children?.[1]?.label).toBe('Phone');
+    expect((instance.state?.schema?.[0] as any)?.children?.[0]?.label).toBe(
+      'Full Name',
+    );
+    expect((instance.state?.schema?.[0] as any)?.children?.[1]?.label).toBe(
+      'Phone',
+    );
   });
 
   it('should update fields nested inside groups', () => {
@@ -734,7 +772,9 @@ describe('updateSchema', () => {
       { component: 'number' },
     ];
 
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
 
     instance.updateSchema(newSchema);
 

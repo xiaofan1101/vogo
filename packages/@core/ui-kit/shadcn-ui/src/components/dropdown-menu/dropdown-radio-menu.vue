@@ -34,7 +34,11 @@ function handleItemClick(value: string) {
       <DropdownMenuGroup>
         <template v-for="menu in menus" :key="menu.value">
           <DropdownMenuItem
-            :class="menu.value === modelValue ? 'bg-accent text-accent-foreground' : ''"
+            :class="
+              menu.value === modelValue
+                ? 'bg-accent text-accent-foreground'
+                : ''
+            "
             class="text-foreground/80 data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground mb-1 cursor-pointer"
             @select="handleItemClick(menu.value)"
           >

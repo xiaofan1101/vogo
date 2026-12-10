@@ -1,6 +1,11 @@
 import type { Component } from 'vue';
 
-import type { ExtendedModalApi, InferModalData, ModalApiOptions, ModalProps } from './modal';
+import type {
+  ExtendedModalApi,
+  InferModalData,
+  ModalApiOptions,
+  ModalProps,
+} from './modal';
 
 import {
   defineComponent,
@@ -31,7 +36,9 @@ type ModalDataNotProvided = {
 type ResolvedModalData<
   TData,
   TConnectedComponent extends Component,
-> = TData extends ModalDataNotProvided ? InferModalData<TConnectedComponent> : TData;
+> = TData extends ModalDataNotProvided
+  ? InferModalData<TConnectedComponent>
+  : TData;
 
 interface ModalInjectData<TData> {
   consumed?: boolean;
@@ -108,7 +115,10 @@ export function useVbenModal<
     return [Modal, extendedApi] as const;
   }
 
-  const injectData = inject<ModalInjectData<TResolvedData>>(USER_MODAL_INJECT_KEY, {});
+  const injectData = inject<ModalInjectData<TResolvedData>>(
+    USER_MODAL_INJECT_KEY,
+    {},
+  );
   const isConsumed = injectData.consumed;
   const effectiveOptions = isConsumed ? {} : injectData.options;
   if (!isConsumed && injectData.consumed !== undefined) {
@@ -177,14 +187,17 @@ export function useVbenModal<
 }
 
 export function createVbenModal<TData = unknown>() {
-  return function useTypedVbenModal<TConnectedComponent extends Component = Component>(
-    options: ModalApiOptions<TConnectedComponent> = {},
-  ) {
+  return function useTypedVbenModal<
+    TConnectedComponent extends Component = Component,
+  >(options: ModalApiOptions<TConnectedComponent> = {}) {
     return useVbenModal<TData, TConnectedComponent>(options);
   };
 }
 
-async function checkProps<TData>(api: ExtendedModalApi<TData>, attrs: Record<string, any>) {
+async function checkProps<TData>(
+  api: ExtendedModalApi<TData>,
+  attrs: Record<string, any>,
+) {
   if (!attrs || Object.keys(attrs).length === 0) {
     return;
   }

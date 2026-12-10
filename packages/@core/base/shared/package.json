@@ -3,16 +3,21 @@
   "version": "5.8.0",
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
-  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
     "directory": "packages/@vben-core/base/shared"
   },
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm exec tsdown",
+    "stub": "pnpm run build",
+    "typecheck": "vue-tsc --noEmit"
+  },
   "files": [
     "dist"
   ],
-  "type": "module",
   "sideEffects": false,
   "exports": {
     "./constants": {
@@ -79,11 +84,6 @@
         "default": "./dist/global-state.mjs"
       }
     }
-  },
-  "scripts": {
-    "build": "pnpm exec tsdown",
-    "stub": "pnpm run build",
-    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@ctrl/tinycolor": "catalog:",

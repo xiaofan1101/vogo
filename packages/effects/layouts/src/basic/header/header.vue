@@ -8,7 +8,11 @@ import { preferences, usePreferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 
 import { useVbenModal } from '@vben-core/popup-ui';
-import { VbenFullScreen, VbenIconButton, VbenTooltip } from '@vben-core/shadcn-ui';
+import {
+  VbenFullScreen,
+  VbenIconButton,
+  VbenTooltip,
+} from '@vben-core/shadcn-ui';
 
 import { useMagicKeys, whenever } from '@vueuse/core';
 
@@ -65,10 +69,14 @@ const slots = useSlots();
 const { refresh } = useRefresh();
 
 const showLockInHeader = computed(
-  () => preferences.widget.lockScreen && preferences.widget.lockScreenButtonPosition === 'header',
+  () =>
+    preferences.widget.lockScreen &&
+    preferences.widget.lockScreenButtonPosition === 'header',
 );
 
-const showLogoutInHeader = computed(() => preferences.widget.logoutButtonPosition === 'header');
+const showLogoutInHeader = computed(
+  () => preferences.widget.logoutButtonPosition === 'header',
+);
 
 const enableLockScreenShortcutKey = computed(() => {
   return showLockInHeader.value && globalLockScreenShortcutKey.value;
@@ -149,7 +157,8 @@ const rightSlots = computed(() => {
     },
     themeToggle: {
       visible:
-        preferences.widget.themeToggle && preferences.widget.themeToggleButtonPosition === 'header',
+        preferences.widget.themeToggle &&
+        preferences.widget.themeToggleButtonPosition === 'header',
       slotName: 'theme-toggle',
     },
     languageToggle: {
@@ -160,16 +169,20 @@ const rightSlots = computed(() => {
     },
     timezone: {
       visible:
-        preferences.widget.timezone && preferences.widget.timezoneButtonPosition === 'header',
+        preferences.widget.timezone &&
+        preferences.widget.timezoneButtonPosition === 'header',
       slotName: 'timezone',
     },
     fullscreen: {
       visible:
-        preferences.widget.fullscreen && preferences.widget.fullscreenButtonPosition === 'header',
+        preferences.widget.fullscreen &&
+        preferences.widget.fullscreenButtonPosition === 'header',
       slotName: 'fullscreen',
     },
     refresh: {
-      visible: preferences.widget.refresh && preferences.widget.refreshButtonPosition === 'header',
+      visible:
+        preferences.widget.refresh &&
+        preferences.widget.refreshButtonPosition === 'header',
       slotName: 'refresh',
     },
     notification: {
@@ -180,7 +193,8 @@ const rightSlots = computed(() => {
     },
     lockScreenBtn: {
       visible:
-        preferences.widget.lockScreen && preferences.widget.lockScreenButtonPosition === 'header',
+        preferences.widget.lockScreen &&
+        preferences.widget.lockScreenButtonPosition === 'header',
       slotName: 'lock-screen-btn',
     },
     logoutBtn: {
@@ -235,7 +249,8 @@ const leftSlots = computed(() => {
  * @param list 列表
  */
 function nextIndex(list: Array<SlotItem>) {
-  const index = list.length > 0 ? Math.max(...list.map((item) => item.index)) : 0;
+  const index =
+    list.length > 0 ? Math.max(...list.map((item) => item.index)) : 0;
   return index + 1;
 }
 
@@ -325,7 +340,10 @@ function clearPreferencesAndLogout() {
           </VbenTooltip>
         </template>
         <template v-else-if="slot.name === 'fullscreen'">
-          <VbenFullScreen class="mr-1" :tooltip="$t('preferences.widget.fullscreen')" />
+          <VbenFullScreen
+            class="mr-1"
+            :tooltip="$t('preferences.widget.fullscreen')"
+          />
         </template>
         <template v-else-if="slot.name === 'timezone'">
           <TimezoneButton class="mt-0.5 mr-1" />
@@ -340,7 +358,11 @@ function clearPreferencesAndLogout() {
           </VbenIconButton>
         </template>
         <template v-else-if="slot.name === 'logout-btn'">
-          <VbenIconButton class="mr-1" :tooltip="$t('common.logout')" @click="handleLogout">
+          <VbenIconButton
+            class="mr-1"
+            :tooltip="$t('common.logout')"
+            @click="handleLogout"
+          >
             <LogOut class="size-4" />
           </VbenIconButton>
         </template>

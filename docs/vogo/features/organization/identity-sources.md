@@ -6,13 +6,13 @@
 
 仅 `admin_user` 后台账号接入。会员账号、会员分组、会员登录和会员 Token 不接入，也不迁移到企业通讯录。
 
-| 身份源                  | 后台登录                                | 组织来源                 | 稳定身份                                 |
-| ----------------------- | --------------------------------------- | ------------------------ | ---------------------------------------- |
-| LDAP / Active Directory | 企业用户名、密码，经 TLS 连接 Bind 验证 | LDAP OU 层级             | AD 二进制 objectGUID；OpenLDAP entryUUID |
-| 企业微信                | 企业应用网页扫码授权                    | 应用可见部门与成员       | 企业应用内 userid                        |
-| 飞书                    | 企业应用 OAuth 授权                     | 应用可见通讯录部门与成员 | 当前应用内 open_id                       |
-| Lark                    | 独立 Lark 应用 OAuth 授权               | Lark 应用可见通讯录      | 当前应用内 open_id                       |
-| 钉钉                    | 企业应用 OAuth 授权                     | 应用可见部门与成员       | unionId 经企业应用换取的 userid          |
+| 身份源 | 后台登录 | 组织来源 | 稳定身份 |
+| --- | --- | --- | --- |
+| LDAP / Active Directory | 企业用户名、密码，经 TLS 连接 Bind 验证 | LDAP OU 层级 | AD 二进制 objectGUID；OpenLDAP entryUUID |
+| 企业微信 | 企业应用网页扫码授权 | 应用可见部门与成员 | 企业应用内 userid |
+| 飞书 | 企业应用 OAuth 授权 | 应用可见通讯录部门与成员 | 当前应用内 open_id |
+| Lark | 独立 Lark 应用 OAuth 授权 | Lark 应用可见通讯录 | 当前应用内 open_id |
+| 钉钉 | 企业应用 OAuth 授权 | 应用可见部门与成员 | unionId 经企业应用换取的 userid |
 
 飞书与 Lark 的应用和服务域名独立。LDAP Bind 是密码认证；另已适配 Okta、Authing、Entra ID、Google Workspace、Keycloak 的 OIDC 登录与目录读取。Moka People、北森仅同步组织和员工记录。另支持后台配置的 [通用 OAuth 2.0、OIDC 1.0 和 SAML 2.0 登录](identity-source-federation.md)。没有实现 Kerberos。
 
@@ -96,16 +96,16 @@ flowchart LR
 
 新增八张业务表，全部带 `tenant_id`，启用并强制 RLS，没有数据库外键。
 
-| 表                        | 关系与保留规则                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| admin_identity_source     | 加密来源配置；通过停用保留历史，当前不提供硬删除入口                                           |
-| admin_external_identity   | `(tenant, source, external_id)` 跨撤销状态唯一；本地用户硬删除后保留最小撤销标记，user_id 置空 |
-| admin_identity_org_unit   | 同来源组织到同租户部门的稳定强关系；来源部门失联只停用，不物理删除                             |
-| admin_identity_mapping    | 来源组到同租户非内置角色的强关系；保存映射时检查目标角色                                       |
-| admin_identity_role_grant | 来源、身份、映射、用户及角色共同决定有效授权；撤销时删除派生记录                               |
-| admin_identity_sync_run   | 配置版本、租约、状态、加密预览及统计；终态保留 30 天                                           |
-| admin_identity_sync_item  | 同批次差异项，随批次清理                                                                       |
-| admin_identity_ticket     | 浏览器、租户和来源绑定的一次性登录票据，过期清理                                               |
+| 表 | 关系与保留规则 |
+| --- | --- |
+| admin_identity_source | 加密来源配置；通过停用保留历史，当前不提供硬删除入口 |
+| admin_external_identity | `(tenant, source, external_id)` 跨撤销状态唯一；本地用户硬删除后保留最小撤销标记，user_id 置空 |
+| admin_identity_org_unit | 同来源组织到同租户部门的稳定强关系；来源部门失联只停用，不物理删除 |
+| admin_identity_mapping | 来源组到同租户非内置角色的强关系；保存映射时检查目标角色 |
+| admin_identity_role_grant | 来源、身份、映射、用户及角色共同决定有效授权；撤销时删除派生记录 |
+| admin_identity_sync_run | 配置版本、租约、状态、加密预览及统计；终态保留 30 天 |
+| admin_identity_sync_item | 同批次差异项，随批次清理 |
+| admin_identity_ticket | 浏览器、租户和来源绑定的一次性登录票据，过期清理 |
 
 `admin_user` 使用 `identity_source_id` 区分来源，使用 `local_login_enabled` 控制本地密码登录；密码允许为空，但启用本地登录时必须有密码。`admin_dept` 直接定义来源 ID 和 text 类型的 tree_path。
 

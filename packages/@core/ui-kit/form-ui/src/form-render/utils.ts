@@ -65,17 +65,24 @@ export interface ResolveLabelStyleInput {
   labelWidth: number | string | undefined;
 }
 
-export function resolveLabelStyle(input: ResolveLabelStyleInput): Record<string, string> {
-  const { labelWidth, labelClass, isVertical, autoLabelWidth, computedWidth } = input;
+export function resolveLabelStyle(
+  input: ResolveLabelStyleInput,
+): Record<string, string> {
+  const { labelWidth, labelClass, isVertical, autoLabelWidth, computedWidth } =
+    input;
 
   if (labelClass?.includes('w-') || isVertical) {
     return {};
   }
 
   if (labelWidth === 'auto' && autoLabelWidth) {
-    const marginWidth = Math.max(0, Number.parseInt(autoLabelWidth, 10) - computedWidth);
+    const marginWidth = Math.max(
+      0,
+      Number.parseInt(autoLabelWidth, 10) - computedWidth,
+    );
     const labelPosition = labelClass === 'justify-start' ? 'left' : 'right';
-    const marginPosition = labelPosition === 'left' ? 'marginRight' : 'marginLeft';
+    const marginPosition =
+      labelPosition === 'left' ? 'marginRight' : 'marginLeft';
     return {
       width: 'auto',
       [marginPosition]: `${marginWidth}px`,

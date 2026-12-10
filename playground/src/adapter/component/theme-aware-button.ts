@@ -9,7 +9,10 @@ import { useConfig } from 'antdv-next/config-provider/context';
 import ConfigProvider from 'antdv-next/dist/config-provider/index';
 import theme from 'antdv-next/dist/theme/index';
 
-function createThemeAwareButton(Button: Component, type: 'default' | 'primary') {
+function createThemeAwareButton(
+  Button: Component,
+  type: 'default' | 'primary',
+) {
   return defineComponent({
     inheritAttrs: false,
     setup(props, { attrs, slots }) {
@@ -22,7 +25,9 @@ function createThemeAwareButton(Button: Component, type: 'default' | 'primary') 
       const { isDark } = usePreferences();
       const { tokens } = useAntdDesignTokens();
       const buttonTheme = computed(() => {
-        const algorithm = [isDark.value ? theme.darkAlgorithm : theme.defaultAlgorithm];
+        const algorithm = [
+          isDark.value ? theme.darkAlgorithm : theme.defaultAlgorithm,
+        ];
         if (preferences.app.compact) {
           algorithm.push(theme.compactAlgorithm);
         }

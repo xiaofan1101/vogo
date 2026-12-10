@@ -98,7 +98,8 @@ const floats = computed(() => view.value.hero.highlights.slice(0, 2));
               <li v-for="point in item.points" :key="point.title">
                 <span class="tg-feat-icon"><SiteIcon name="check" /></span>
                 <div>
-                  <b>{{ point.title }}</b><span v-if="point.text">{{ point.text }}</span>
+                  <b>{{ point.title }}</b
+                  ><span v-if="point.text">{{ point.text }}</span>
                 </div>
               </li>
             </ul>

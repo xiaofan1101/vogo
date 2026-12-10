@@ -12,16 +12,16 @@
 
 设计阶段核对的代码、表结构、测试及 Git 历史基线：
 
-| 当前事实                                                                                                                          | 对本方案的影响                                                                                           |
-| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [会员服务](../../../apps/server/internal/service/member/member.go)已有密码注册、登录、Redis 会话和数据库 `sessionVersion`            | 第三方登录复用会员会话签发与有效性校验；不能复制一套绕开禁用、删除与版本检查的登录逻辑                   |
-| [会员中心](../../../apps/portal/src/App.vue)已有资料、签到、积分、余额、通知和安全页签                                               | 增加短信登录、第三方按钮、扫码/登录完成页及安全页中的登录方式管理                                        |
-| [会员业务服务](../../../apps/server/internal/service/member/member_operations.go)按登录身份限定租户和会员；分组主要过滤导航菜单      | 登录方式不改变数据范围、等级、分组和业务权限                                                             |
-| [后台企业身份源](../../../apps/server/internal/service/system/identity/identity_login.go)已有一次性 state、浏览器绑定、配置版本与加密配置     | 可借鉴机制和复用独立的加密/随机数等工具；不复用后台账号建号、部门同步和角色映射                          |
-| [初始化结构](../../../apps/server/manifest/sql/shared.sql)中会员密码必填，手机号和邮箱非空时租户内唯一                               | 需要显式支持无本地密码的会员；不能伪造密码、手机号、邮箱来通过约束                                       |
+| 当前事实 | 对本方案的影响 |
+| --- | --- |
+| [会员服务](../../../apps/server/internal/service/member/member.go)已有密码注册、登录、Redis 会话和数据库 `sessionVersion` | 第三方登录复用会员会话签发与有效性校验；不能复制一套绕开禁用、删除与版本检查的登录逻辑 |
+| [会员中心](../../../apps/portal/src/App.vue)已有资料、签到、积分、余额、通知和安全页签 | 增加短信登录、第三方按钮、扫码/登录完成页及安全页中的登录方式管理 |
+| [会员业务服务](../../../apps/server/internal/service/member/member_operations.go)按登录身份限定租户和会员；分组主要过滤导航菜单 | 登录方式不改变数据范围、等级、分组和业务权限 |
+| [后台企业身份源](../../../apps/server/internal/service/system/identity/identity_login.go)已有一次性 state、浏览器绑定、配置版本与加密配置 | 可借鉴机制和复用独立的加密/随机数等工具；不复用后台账号建号、部门同步和角色映射 |
+| [初始化结构](../../../apps/server/manifest/sql/shared.sql)中会员密码必填，手机号和邮箱非空时租户内唯一 | 需要显式支持无本地密码的会员；不能伪造密码、手机号、邮箱来通过约束 |
 | [短信服务](../../../apps/server/internal/service/sms/sms.go)已有租户通道、模板、幂等发送与不确定结果处理，但会保存渲染正文和模板变量 | 可复用投递基础，须增加认证短信专用入口；验证码不得进入现有明文快照和变量留存路径，当前不等于已有短信登录 |
-| 官网当前将会员 Access Token 存在 `localStorage`，退出只清前端状态                                                                 | 本期增加服务端会员退出；不自动扩展为一套新的刷新 Token 系统                                              |
-| [开放 API 守卫](../../../apps/server/internal/middleware/open_api.go)采用明确的协议入口白名单                                        | 新会员认证路径必须逐条登记，并使用自己的认证协议，不加入后台开放集成 Token 目录                          |
+| 官网当前将会员 Access Token 存在 `localStorage`，退出只清前端状态 | 本期增加服务端会员退出；不自动扩展为一套新的刷新 Token 系统 |
+| [开放 API 守卫](../../../apps/server/internal/middleware/open_api.go)采用明确的协议入口白名单 | 新会员认证路径必须逐条登记，并使用自己的认证协议，不加入后台开放集成 Token 目录 |
 
 后台企业身份源的独立范围继续以 [LDAP / 企业身份源说明](../features/organization/identity-sources.md)为准。该能力最近由 `1036f2a9e` 引入，不能因为其实现了 OAuth 就将个人社交账号接入后台。
 
@@ -31,15 +31,15 @@
 
 ### 2.1 登录、首次建号与已有账号
 
-| 场景                                       | 建议行为                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------ |
-| 外部身份已经绑定当前租户的正常会员         | 登录原会员，保留原有资料、积分、余额、等级和分组                   |
-| 外部身份未绑定                             | 显示“创建新会员并继续”和“已有会员账号，先登录绑定”；不悄悄创建会员 |
-| 租户未开放对应方式建号                     | 只允许已绑定会员登录；短信验证成功也不能绕过注册开关               |
-| 用户确认创建新会员                         | 在同一事务中创建会员及身份绑定；新会员余额和积分为 0，不赠送权益   |
-| 第三方返回的邮箱与现有会员相同             | 不自动合并、不登录该会员；用户需证明原账号所有权后绑定             |
-| 外部身份关联禁用、删除或被安全撤销的会员   | 拒绝登录，不重新建号，不恢复会员，不转绑其他会员                   |
-| 用户拒绝授权、关闭页面、资料缺失或上游故障 | 可重试或选择其他入口；不降级到其他租户、应用或账号                 |
+| 场景 | 建议行为 |
+| --- | --- |
+| 外部身份已经绑定当前租户的正常会员 | 登录原会员，保留原有资料、积分、余额、等级和分组 |
+| 外部身份未绑定 | 显示“创建新会员并继续”和“已有会员账号，先登录绑定”；不悄悄创建会员 |
+| 租户未开放对应方式建号 | 只允许已绑定会员登录；短信验证成功也不能绕过注册开关 |
+| 用户确认创建新会员 | 在同一事务中创建会员及身份绑定；新会员余额和积分为 0，不赠送权益 |
+| 第三方返回的邮箱与现有会员相同 | 不自动合并、不登录该会员；用户需证明原账号所有权后绑定 |
+| 外部身份关联禁用、删除或被安全撤销的会员 | 拒绝登录，不重新建号，不恢复会员，不转绑其他会员 |
+| 用户拒绝授权、关闭页面、资料缺失或上游故障 | 可重试或选择其他入口；不降级到其他租户、应用或账号 |
 
 新配置默认停用。第三方与短信分别配置 `allow_registration`，建议初始为 `false`；允许注册时也需要用户确认网站条款后才建号。短信验证未匹配登录手机号时同样提供创建/绑定选择，涉及原有联系手机号冲突按第 7 节处理。现有密码注册入口的开关策略不在本期顺带改变。
 
@@ -67,27 +67,27 @@
 
 产品层为账号密码、短信验证码和七个第三方品牌。后端使用八个第三方适配器：`wechat_open`、`wechat_mp`、`qq`、`douyin`、`alipay`、`github`、`google`、`apple`；扫码、网页跳转与 JSAPI 是适配器的场景能力，短信使用独立挑战协议。
 
-| 登录方式                | 电脑网站                                                    | 对应 App 内打开会员网站          | 接入边界                                                       |
-| ----------------------- | ----------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------- |
-| 手机号验证码            | 输入手机号、接收短信、输入验证码                            | 同样使用网站短信表单             | 依赖已配置的短信通道、签名模板与可送达地区                     |
-| 微信                    | 网站应用官方扫码授权                                        | 公众号网页授权                   | 两套凭据；需申请相应能力与域名                                 |
-| QQ                      | QQ 互联官方登录页扫码，已在官方演示页确认入口               | **目标保留，官方支持条件待确认** | 官方明确限制 App 内嵌 H5；不能承诺 QQ 内浏览器自动识别当前账号 |
-| 抖音                    | 官方网页扫码授权                                            | 支持端内唤醒的抖音版本展示授权页 | 需要网站应用权限及真机验证                                     |
-| 支付宝                  | PC 网页授权；网站自有二维码可引导手机 H5 授权并确认电脑登录 | 官方 H5 JSAPI 授权               | 需已获准的应用与授权回调页面；自有二维码不是支付二维码         |
-| GitHub / Google / Apple | 官方网页授权                                                | 按各供应商支持的浏览器完成授权   | 本次未扩展为各家 App 内专用授权或品牌扫码能力                  |
+| 登录方式 | 电脑网站 | 对应 App 内打开会员网站 | 接入边界 |
+| --- | --- | --- | --- |
+| 手机号验证码 | 输入手机号、接收短信、输入验证码 | 同样使用网站短信表单 | 依赖已配置的短信通道、签名模板与可送达地区 |
+| 微信 | 网站应用官方扫码授权 | 公众号网页授权 | 两套凭据；需申请相应能力与域名 |
+| QQ | QQ 互联官方登录页扫码，已在官方演示页确认入口 | **目标保留，官方支持条件待确认** | 官方明确限制 App 内嵌 H5；不能承诺 QQ 内浏览器自动识别当前账号 |
+| 抖音 | 官方网页扫码授权 | 支持端内唤醒的抖音版本展示授权页 | 需要网站应用权限及真机验证 |
+| 支付宝 | PC 网页授权；网站自有二维码可引导手机 H5 授权并确认电脑登录 | 官方 H5 JSAPI 授权 | 需已获准的应用与授权回调页面；自有二维码不是支付二维码 |
+| GitHub / Google / Apple | 官方网页授权 | 按各供应商支持的浏览器完成授权 | 本次未扩展为各家 App 内专用授权或品牌扫码能力 |
 
 ### 3.1 应用与身份标识
 
-| 通道         | 接入方式与准备                                                                                   | 身份依据与特别处理                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| 微信电脑扫码 | 微信开放平台网站应用；AppID、AppSecret、获准的回调域；网站扫码授权                               | 应用内 OpenID 为基础标识；UnionID 仅在已验证的同一开放平台身份范围内使用               |
-| 微信内网页   | 具有网页授权能力的公众号；AppID、AppSecret、网页授权域名                                         | 与网站扫码独立配置；不能拿网站应用凭据代替公众号凭据；返回资料不是每次都完整           |
-| QQ           | QQ 互联网站应用；AppID、AppKey、回调配置；服务端换码并取用户身份                                 | 使用应用范围内 OpenID；UnionID 作为可选证据，不假设所有应用都会返回                    |
-| 抖音         | 开放平台网站应用；Client Key、Client Secret、获准 scope、HTTPS 回调；官方网页授权                | 使用应用范围内 `open_id`，可选 UnionID 不直接触发会员合并                              |
-| 支付宝       | 已开通获取会员信息能力的网页应用；AppID、签名私钥和验签公钥/证书、授权回调配置                   | 新应用按官方建议启用 `open_id`；历史 `user_id` 显式记录标识类型，不能与 `open_id` 混用 |
-| GitHub       | GitHub OAuth App；Client ID、Client Secret、固定回调；服务端换码后调用认证用户接口               | 使用数字 `id`，不使用可改名的 `login`；纯登录不申请仓库权限                            |
-| Google       | Google Cloud Web OAuth Client；同意屏幕、Client ID/Secret、精确回调；OIDC 授权码流程             | 验证 ID Token，使用 `iss + sub`；邮箱可能变化，不作为身份键                            |
-| Apple        | 启用 Sign in with Apple 的 Primary App ID、关联 Services ID、Team ID、Key ID、私钥和网站回调配置 | 验证 ID Token 的 `sub` 及应用归属；处理 `form_post`、首次姓名、隐藏邮箱及授权撤销      |
+| 通道 | 接入方式与准备 | 身份依据与特别处理 |
+| --- | --- | --- |
+| 微信电脑扫码 | 微信开放平台网站应用；AppID、AppSecret、获准的回调域；网站扫码授权 | 应用内 OpenID 为基础标识；UnionID 仅在已验证的同一开放平台身份范围内使用 |
+| 微信内网页 | 具有网页授权能力的公众号；AppID、AppSecret、网页授权域名 | 与网站扫码独立配置；不能拿网站应用凭据代替公众号凭据；返回资料不是每次都完整 |
+| QQ | QQ 互联网站应用；AppID、AppKey、回调配置；服务端换码并取用户身份 | 使用应用范围内 OpenID；UnionID 作为可选证据，不假设所有应用都会返回 |
+| 抖音 | 开放平台网站应用；Client Key、Client Secret、获准 scope、HTTPS 回调；官方网页授权 | 使用应用范围内 `open_id`，可选 UnionID 不直接触发会员合并 |
+| 支付宝 | 已开通获取会员信息能力的网页应用；AppID、签名私钥和验签公钥/证书、授权回调配置 | 新应用按官方建议启用 `open_id`；历史 `user_id` 显式记录标识类型，不能与 `open_id` 混用 |
+| GitHub | GitHub OAuth App；Client ID、Client Secret、固定回调；服务端换码后调用认证用户接口 | 使用数字 `id`，不使用可改名的 `login`；纯登录不申请仓库权限 |
+| Google | Google Cloud Web OAuth Client；同意屏幕、Client ID/Secret、精确回调；OIDC 授权码流程 | 验证 ID Token，使用 `iss + sub`；邮箱可能变化，不作为身份键 |
+| Apple | 启用 Sign in with Apple 的 Primary App ID、关联 Services ID、Team ID、Key ID、私钥和网站回调配置 | 验证 ID Token 的 `sub` 及应用归属；处理 `form_post`、首次姓名、隐藏邮箱及授权撤销 |
 
 GitHub 当前官方流程已支持并推荐 PKCE `S256`；认证用户接口明确区分稳定数字 ID 与可变登录名。默认只取登录所需公开身份，确实需要邮箱时才增加邮箱权限。[GitHub OAuth 流程](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)、[认证用户接口](https://docs.github.com/en/rest/users/users)
 
@@ -281,12 +281,12 @@ JSAPI 返回授权码给页面，不一定重定向到服务端回调。中央�
 
 现有 `tenant_member.phone` 是联系资料，不能批量视为已验证。会员资料修改、后台 CRUD、导入都不能直接改变登录手机号；界面明确区分“联系手机号”和“登录手机号（已验证）”。联系手机号只能由后台录入或导入：门户注册和资料修改不接受手机号（门户只读显示），否则会员可以把任意号码写成自己的联系手机号，让号码主人在短信注册、绑定时被判为“已有账号”而受阻。邮箱不要求唯一（两个会员可以验证同一个邮箱），避免借唯一冲突探测别的会员；门户注册和资料修改不接受邮箱，会员只能在「账号安全」里凭再验证许可和新邮箱验证码更换，后台编辑或导入改了邮箱会清除验证状态。历史号码先检查归一化冲突，不覆盖、不自动迁移。
 
-| 短信验证后的场景                           | 行为                                                                                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| 已存在活动登录手机号                       | 复核会员正常、手机号版本与短信入口状态后登录原会员                                                                 |
-| 无登录绑定，也不与本租户现有联系号码冲突   | 允许注册时提供建号确认，或先登录已有账号再绑定；不直接建号                                                         |
+| 短信验证后的场景 | 行为 |
+| --- | --- |
+| 已存在活动登录手机号 | 复核会员正常、手机号版本与短信入口状态后登录原会员 |
+| 无登录绑定，也不与本租户现有联系号码冲突 | 允许注册时提供建号确认，或先登录已有账号再绑定；不直接建号 |
 | 与现有联系号码相同，但没有验证过的登录绑定 | 要求通过已有账号登录方式证明归属后启用短信登录；不能只凭收到短信接管旧会员，也不绕过唯一约束另建相同联系号码的会员 |
-| 号码或原绑定会员被禁用、删除、安全封禁     | 拒绝，不落入“未注册”分支                                                                                           |
+| 号码或原绑定会员被禁用、删除、安全封禁 | 拒绝，不落入“未注册”分支 |
 
 验证前的发送/校验响应不暴露账号是否存在；号码验证后也不展示冲突会员的信息。历史联系手机号冲突只给出继续验证原账号或恢复入口，不暗示存在自动找回能力。号码被运营商回收时，收到短信不等于拥有原会员；不能用此作为合并或转绑的唯一证据。
 
@@ -296,15 +296,15 @@ JSAPI 返回授权码给页面，不一定重定向到服务端回调。中央�
 
 流程为：输入区号和手机号 → 请求验证码 → 输入验证码 → 验证并一次性消费挑战 → 登录已有会员或确认创建/绑定。发送成功不是验证成功，也不是注册成功。
 
-| 参数       | 建议初始值及规则                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 验证码     | 安全随机生成 6 位数字，默认有效期 5 分钟，后台按租户配置 1–30 分钟；不使用时间戳或普通伪随机数                                        |
-| 保存       | 仅保存 `HMAC(tenant + normalized_phone + purpose + challenge_id + generation + code)`，密钥与数据分开；不能仅对 6 位验证码做普通 hash |
-| 绑定范围   | 可信租户、号码、用途、挑战、浏览器完成摘要；`login / bind_phone / change_phone / reauth` 不互换                                       |
-| 尝试次数   | 默认每个挑战最多 5 次，后台按租户配置 1–10 次；并行错误请求通过条件更新累计，失败计数提交后才返回业务错误，避免事务回滚恢复次数       |
-| 重发       | 默认同号码至少间隔 60 秒，后台按租户配置 30–300 秒，默认每小时 5 次、每日 10 次；跨浏览器、换 IP、重新建挑战不能清空号码级限制        |
-| 有效代次   | 同租户、号码和用途只有最新代次有效；重发原子废弃旧挑战，短信延迟到达不会恢复旧码                                                      |
-| 成功后许可 | 挑战只消费一次；需后续注册/绑定的场景签发用途受限的短期许可，总时限不超过原挑战，不重复签发登录结果                                   |
+| 参数 | 建议初始值及规则 |
+| --- | --- |
+| 验证码 | 安全随机生成 6 位数字，默认有效期 5 分钟，后台按租户配置 1–30 分钟；不使用时间戳或普通伪随机数 |
+| 保存 | 仅保存 `HMAC(tenant + normalized_phone + purpose + challenge_id + generation + code)`，密钥与数据分开；不能仅对 6 位验证码做普通 hash |
+| 绑定范围 | 可信租户、号码、用途、挑战、浏览器完成摘要；`login / bind_phone / change_phone / reauth` 不互换 |
+| 尝试次数 | 默认每个挑战最多 5 次，后台按租户配置 1–10 次；并行错误请求通过条件更新累计，失败计数提交后才返回业务错误，避免事务回滚恢复次数 |
+| 重发 | 默认同号码至少间隔 60 秒，后台按租户配置 30–300 秒，默认每小时 5 次、每日 10 次；跨浏览器、换 IP、重新建挑战不能清空号码级限制 |
+| 有效代次 | 同租户、号码和用途只有最新代次有效；重发原子废弃旧挑战，短信延迟到达不会恢复旧码 |
+| 成功后许可 | 挑战只消费一次；需后续注册/绑定的场景签发用途受限的短期许可，总时限不超过原挑战，不重复签发登录结果 |
 
 有效期、尝试次数、重发间隔及号码/租户发送限额在后台配置，保存时检查范围和版本；修改后旧版本的未完成验证码失效，已登录会话不因单纯调整规则失效。验证码固定不写入日志，不提供关闭脱敏的开关。发送和验证都需组合租户、号码摘要、IP、设备/浏览器与全平台额度限制；多个挑战的累计错误预算也要限制。正常情况下不额外要求图形验证，风险升高时增加人机验证。国家/地区白名单由实际通道能力和租户配置决定，不默认承诺全球送达。
 
@@ -328,20 +328,20 @@ JSAPI 返回授权码给页面，不一定重定向到服务端回调。中央�
 
 以下为目标结构；当前增量 DDL 和实际字段见实现记录。全部记录使用稳定主键；租户表显式携带 `tenant_id`、启用并强制 RLS；UTC 时间；不增加数据库外键。公共表遵循现有平台数据访问边界，不对租户提供任意读取接口。
 
-| 表                                        | 核心字段与用途                                                                                                                                                                                                                                                                                                                    |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `public.platform_member_oauth_app`        | `id/provider/client_id/identity_namespace/status/version/credentials_cipher`，平台公共应用；保存非敏感展示配置、主体归属核验状态                                                                                                                                                                                                  |
-| `public.platform_member_oauth_app_tenant` | `app_id/tenant_id/status`，哪些租户可使用指定公共应用；`(tenant_id,app_id)` 唯一                                                                                                                                                                                                                                                  |
-| `shared.tenant_member_oauth_provider`     | `id/tenant_id/provider/mode/platform_app_id/client_id/identity_namespace/version/status/allow_registration`，自有凭据密文、默认入口及迁移状态；同通道一个主入口，可暂存迁移旧入口                                                                                                                                                 |
-| `shared.tenant_member_identity`           | `id/tenant_id/member_id/provider/identity_namespace/subject/union_namespace/union_subject/status/last_provider_id/last_authenticated_at`，稳定外部身份与会员关联；可选展示资料和 Apple 授权密文单独限定用途                                                                                                                       |
-| `shared.tenant_member_oauth_flow`         | `id/tenant_id/provider_id/config_version/platform_app_version/state_hash/browser_hash/completion_challenge/purpose/member_id/session_version/origin/return_path/status/expires_at`，含短期密文 PKCE verifier、Apple 表单收件、验证结果、结果票据摘要和确认许可摘要                                                                |
-| `shared.tenant_member_identity_event`     | 会员绑定/解绑、冲突、配置切换、失败、授权撤销审计；保存来源和会员的必要历史快照、稳定错误码、`trace_id`，不保存密钥、授权码或原始 Token                                                                                                                                                                                           |
-| `public.platform_member_oauth_grant`      | 仅共享上游授权需要：`app_id/authorization_namespace/subject_hash/status/generation/active_reference_count`；Apple 公共应用按真实团队/应用分组授权范围协调跨租户引用和撤销，不向租户暴露全局关联                                                                                                                                   |
-| `shared.tenant_member_oauth_revoke_task`  | `tenant_id/identity_id/grant_id/idempotency_key/status/credential_cipher/attempts/next_attempt_at/lease_until/last_error_code`；解绑后可靠执行供应商撤销。公共授权由平台租户任务处理，自有授权由所属租户处理                                                                                                                      |
-| `shared.tenant_member_qr_session`         | `tenant_id/provider_id/app_version/scan_ticket_hash/poll_proof_hash/completion_challenge/approved_flow_id/status/origin/expires_at/consumed_at`；公开核对码与目标设备提示，关联独立手机 flow；不保存可直接登录的明文票据                                                                                                          |
-| `shared.tenant_member_phone_identity`     | `tenant_id/member_id/phone_cipher/phone_hash/hash_key_version/phone_masked/status/verified_at/security_version`；已验证登录手机号；历史拒绝复用语义与第三方身份一致                                                                                                                                                               |
-| 系统配置内部键 `member.smsLogin`          | 每租户一份 JSON：启用、允许注册、认证模板、允许的国家区号、额度、验证码有效期、最多输错次数、重发间隔，以及 `configVersion`（保存后作废未用验证码）和 `securityVersion`（启停后旧短信登录会话失效）；只由会员认证页维护，系统配置页不显示，租户备份恢复不回滚；发送额度按短信发送记录统计过去 1 小时、24 小时的条数，不另设计数表 |
-| `shared.tenant_member_sms_challenge`      | `tenant_id/phone_hash/phone_hash_version/purpose/generation/code_mac/mac_key_version/browser_challenge/member_id/session_version/config_version/attempts/send_log_id/delivery_status/status/expires_at/consumed_at`；必要手机号短期密文、后续操作许可摘要，无明文验证码                                                           |
+| 表 | 核心字段与用途 |
+| --- | --- |
+| `public.platform_member_oauth_app` | `id/provider/client_id/identity_namespace/status/version/credentials_cipher`，平台公共应用；保存非敏感展示配置、主体归属核验状态 |
+| `public.platform_member_oauth_app_tenant` | `app_id/tenant_id/status`，哪些租户可使用指定公共应用；`(tenant_id,app_id)` 唯一 |
+| `shared.tenant_member_oauth_provider` | `id/tenant_id/provider/mode/platform_app_id/client_id/identity_namespace/version/status/allow_registration`，自有凭据密文、默认入口及迁移状态；同通道一个主入口，可暂存迁移旧入口 |
+| `shared.tenant_member_identity` | `id/tenant_id/member_id/provider/identity_namespace/subject/union_namespace/union_subject/status/last_provider_id/last_authenticated_at`，稳定外部身份与会员关联；可选展示资料和 Apple 授权密文单独限定用途 |
+| `shared.tenant_member_oauth_flow` | `id/tenant_id/provider_id/config_version/platform_app_version/state_hash/browser_hash/completion_challenge/purpose/member_id/session_version/origin/return_path/status/expires_at`，含短期密文 PKCE verifier、Apple 表单收件、验证结果、结果票据摘要和确认许可摘要 |
+| `shared.tenant_member_identity_event` | 会员绑定/解绑、冲突、配置切换、失败、授权撤销审计；保存来源和会员的必要历史快照、稳定错误码、`trace_id`，不保存密钥、授权码或原始 Token |
+| `public.platform_member_oauth_grant` | 仅共享上游授权需要：`app_id/authorization_namespace/subject_hash/status/generation/active_reference_count`；Apple 公共应用按真实团队/应用分组授权范围协调跨租户引用和撤销，不向租户暴露全局关联 |
+| `shared.tenant_member_oauth_revoke_task` | `tenant_id/identity_id/grant_id/idempotency_key/status/credential_cipher/attempts/next_attempt_at/lease_until/last_error_code`；解绑后可靠执行供应商撤销。公共授权由平台租户任务处理，自有授权由所属租户处理 |
+| `shared.tenant_member_qr_session` | `tenant_id/provider_id/app_version/scan_ticket_hash/poll_proof_hash/completion_challenge/approved_flow_id/status/origin/expires_at/consumed_at`；公开核对码与目标设备提示，关联独立手机 flow；不保存可直接登录的明文票据 |
+| `shared.tenant_member_phone_identity` | `tenant_id/member_id/phone_cipher/phone_hash/hash_key_version/phone_masked/status/verified_at/security_version`；已验证登录手机号；历史拒绝复用语义与第三方身份一致 |
+| 系统配置内部键 `member.smsLogin` | 每租户一份 JSON：启用、允许注册、认证模板、允许的国家区号、额度、验证码有效期、最多输错次数、重发间隔，以及 `configVersion`（保存后作废未用验证码）和 `securityVersion`（启停后旧短信登录会话失效）；只由会员认证页维护，系统配置页不显示，租户备份恢复不回滚；发送额度按短信发送记录统计过去 1 小时、24 小时的条数，不另设计数表 |
+| `shared.tenant_member_sms_challenge` | `tenant_id/phone_hash/phone_hash_version/purpose/generation/code_mac/mac_key_version/browser_challenge/member_id/session_version/config_version/attempts/send_log_id/delivery_status/status/expires_at/consumed_at`；必要手机号短期密文、后续操作许可摘要，无明文验证码 |
 
 `tenant_member` 增加 `local_login_enabled boolean NOT NULL DEFAULT true`，允许 `password=NULL`；约束本地登录开启时密码必须非空。旧会员保持现有密码登录，新第三方/短信会员显式写入 `local_login_enabled=false, password=NULL`。密码登录、后台重置密码、会员改密、设置初始密码、导出、备份恢复都检查新语义；不能只改表后任由旧接口绕过。
 
@@ -399,48 +399,48 @@ Apple server-to-server 通知采用独立入口，校验 JWT 签名、issuer/aud
 
 短信挑战与手机号归属放 `internal/service/member/member_sms.go`、`member_sms_credentials.go`，底层复用经过敏感变量改造的短信传输；QR 编排放 `internal/service/member/member_qr.go`。三者复用统一的会员身份解析、凭据变更锁、注册确认和会话签发，不各写一套忽略会员状态的登录逻辑。
 
-| 方法与路径                                                               | 主体与作用                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /member/auth/options`                                               | 按可信官网域解析租户，统一返回密码/短信/第三方、可用场景、区号范围和注册策略，不返回凭据；取代早期方案中的 oauth/providers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /member/oauth/start`                                               | 校验 Origin、通道、用途、完成摘要；返回短期启动票据；bind/reauth 用途另校验会员身份                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `GET /member/oauth/entry`                                                | 仅登录域使用，消费启动票据并建立浏览器绑定                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `GET /member/oauth/callback/{provider}/{appRef}`                         | 非 Apple 的供应商回调，按 state/flow 确定原租户；appRef 不是授权凭证                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST /member/oauth/callback/apple/{appRef}`                             | Apple 表单收件；有大小/类型限制，不使用会员 Bearer Token 放行                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `GET /member/oauth/resume`                                               | 登录域两步回调的浏览器绑定校验与后续换码                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `POST /member/oauth/jsapi/code`                                          | 仅中央授权页同源调用，浏览器 Cookie + flow 证明 + 授权码；只允许已配置 JSAPI 的供应商和场景                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `POST /member/oauth/complete`                                            | 原官网提交结果票据及原标签页 verifier；返回会员 Token、`registration_required` 或绑定/再验证下一步许可                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `POST /member/oauth/register/confirm`                                    | 消费绑定原 flow/浏览器的短期许可、条款版本及明确建号选择；最终事务建号并登录                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `GET /member/oauth/flow/status`                                          | 请求头携带 flow 的访问证明，不能放查询参数；只返回本人流程状态，不返回任何 Token 或原始身份                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `POST /member/qr/start`                                                  | 可信租户、已启用的本站扫码能力、电脑证明摘要；创建短期二维码会话                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /member/qr/scan`                                                    | 登录域扫码页，短期扫码票据定位租户；GET 不领取批准结果，手机建立独立授权 flow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `POST /member/qr/approve`                                                | 手机自身 Cookie/flow 证明 + 已核验身份结果 + 明确电脑登录确认；不接受客户端自报身份                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `GET /member/qr/status`                                                  | 电脑请求头携带专用查询证明，只返回状态                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `POST /member/qr/complete`                                               | 原电脑一次性完成 verifier，复核已批准结果，登录或返回建号确认许可                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `POST /member/qr/register/confirm`                                       | 绑定目标电脑和 QR 会话的建号许可、原电脑证明与条款选择；不接受手机 flow 的普通完成许可代替                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /member/qr/cancel`                                                 | 原电脑证明取消当前会话；刷新先取消再创建，新旧票据不能混用                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /member/sms/send`                                                  | 号码、用途、请求 ID、浏览器摘要；服务端选择模板并限流；bind/change/reauth 另需会员及相应操作许可                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `POST /member/sms/verify`                                                | 挑战、验证码、浏览器证明；login 登录原会员或返回注册选择，其他用途只返回对应操作许可                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST /member/sms/register/confirm`                                      | 已消费验证码产生的一次性许可 + 原浏览器证明 + 条款选择，最终事务建号与手机号绑定                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `POST /member/phone/bind`                                                | 当前会员、原账号再验证许可及新号码验证许可；禁止根据联系资料直接绑定                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST /member/phone/change`                                              | 当前会员、原登录方式许可、新号码许可；原子替换、增加版本、注销旧会话                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST /member/phone/unbind`                                              | 当前会员及另一保留入口的验证许可，事务内防止移除最后入口                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `POST /member/email/code`                                                | 当前会员 + 更换邮箱（`change_email`）许可（只核对不消费）；平台邮件服务可用时向新邮箱发验证码，按会员 60 秒一次、每天 10 次，另按来源 IP 限额                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `POST /member/email/change`                                              | 当前会员 + `change_email` 许可 + 新邮箱验证码；保存邮箱并记为已验证，消费许可。找回密码只发到已验证的邮箱                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `POST /member/email/unbind`                                              | 当前会员 + 解除邮箱（`unbind_email`）许可；清空邮箱和验证状态                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `POST /member/account/delete`                                            | 当前会员 + 注销账号（`delete_account`）许可 + 输入本人账号；余额未结清时拒绝。只给会员打删除标记（删除人为空表示本人注销），作废进行中的验证和未用许可、注销全部会话；资料、积分、头像、登录方式和各类记录都不动，账号名、联系电话、登录手机号和第三方账号仍被占用。保留期（系统配置「删除会员保留年数」，平台级，默认 10 年）内本人用原来的账号密码、短信或第三方登录即恢复，后台删除的会员只能由商家在回收站恢复。满期后后台任务清除个人数据，不物理删除记录：积分清零留流水，清除短信发送记录里的号码，释放登录手机号和第三方账号（Apple 撤销授权，撤销完成后授权记录不再保留账号摘要），登录记录去掉账号名、IP 和浏览器信息，收件记录软删除，会员行匿名化并记下清除时间，头像附件软删除进回收站；清除后不能再恢复；会员不能彻底删除（user_id 永久保留） |
-| `GET /member/phone`                                                      | 自身脱敏登录手机号、验证状态及版本；不返回验证码、完整历史号码                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `GET /member/identities`                                                 | 会员查看自己的绑定品牌、脱敏账号及可用状态                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /member/identities/bind/confirm`                                   | 当前会员会话 + 一次性原账号再验证许可 + 新外部身份许可，确认绑定                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `POST /member/identities/unbind`                                         | 当前会员 + 验证另一可用登录方式的操作许可，解绑                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `POST /member/security/reauth/password`                                  | 有本地密码会员验证旧密码，签发用途受限的操作许可；第三方走 OAuth，手机号走绑定当前会员的短信 reauth                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `POST /member/password/set`                                              | 无本地密码会员凭已绑定身份的设置密码许可创建本地凭据                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST /member/logout`                                                    | 注销当前会员服务端会话                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `POST /member/oauth/events/apple/{appRef}`                               | 经签名验证的供应商服务端事件；独立幂等与租户分发                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `POST /member/oauth/events/alipay/{appRef}`                              | 官方用户撤销授权消息，独立验签、持久化幂等与租户分发                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/admin/member/oauth-provider/{list,save,test,status,migration-preview}` | 租户管理员维护本租户通道、测试和迁移预览                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `/admin/member/identity/{list,revoke}`                                   | 有权管理员查看脱敏绑定、撤销有风险身份；不提供直接转绑接口                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `/admin/platform/member-oauth-app/{list,save,test,status,grants}`        | 平台权限管理公共应用与允许使用的租户                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/admin/member/sms-login/{config,save,test,status,usage}`                | 本租户短信入口、模板引用、注册策略、限流与脱敏用量；test 只检查配置，真实发短信是独立显式操作                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 方法与路径 | 主体与作用 |
+| --- | --- |
+| `GET /member/auth/options` | 按可信官网域解析租户，统一返回密码/短信/第三方、可用场景、区号范围和注册策略，不返回凭据；取代早期方案中的 oauth/providers |
+| `POST /member/oauth/start` | 校验 Origin、通道、用途、完成摘要；返回短期启动票据；bind/reauth 用途另校验会员身份 |
+| `GET /member/oauth/entry` | 仅登录域使用，消费启动票据并建立浏览器绑定 |
+| `GET /member/oauth/callback/{provider}/{appRef}` | 非 Apple 的供应商回调，按 state/flow 确定原租户；appRef 不是授权凭证 |
+| `POST /member/oauth/callback/apple/{appRef}` | Apple 表单收件；有大小/类型限制，不使用会员 Bearer Token 放行 |
+| `GET /member/oauth/resume` | 登录域两步回调的浏览器绑定校验与后续换码 |
+| `POST /member/oauth/jsapi/code` | 仅中央授权页同源调用，浏览器 Cookie + flow 证明 + 授权码；只允许已配置 JSAPI 的供应商和场景 |
+| `POST /member/oauth/complete` | 原官网提交结果票据及原标签页 verifier；返回会员 Token、`registration_required` 或绑定/再验证下一步许可 |
+| `POST /member/oauth/register/confirm` | 消费绑定原 flow/浏览器的短期许可、条款版本及明确建号选择；最终事务建号并登录 |
+| `GET /member/oauth/flow/status` | 请求头携带 flow 的访问证明，不能放查询参数；只返回本人流程状态，不返回任何 Token 或原始身份 |
+| `POST /member/qr/start` | 可信租户、已启用的本站扫码能力、电脑证明摘要；创建短期二维码会话 |
+| `GET /member/qr/scan` | 登录域扫码页，短期扫码票据定位租户；GET 不领取批准结果，手机建立独立授权 flow |
+| `POST /member/qr/approve` | 手机自身 Cookie/flow 证明 + 已核验身份结果 + 明确电脑登录确认；不接受客户端自报身份 |
+| `GET /member/qr/status` | 电脑请求头携带专用查询证明，只返回状态 |
+| `POST /member/qr/complete` | 原电脑一次性完成 verifier，复核已批准结果，登录或返回建号确认许可 |
+| `POST /member/qr/register/confirm` | 绑定目标电脑和 QR 会话的建号许可、原电脑证明与条款选择；不接受手机 flow 的普通完成许可代替 |
+| `POST /member/qr/cancel` | 原电脑证明取消当前会话；刷新先取消再创建，新旧票据不能混用 |
+| `POST /member/sms/send` | 号码、用途、请求 ID、浏览器摘要；服务端选择模板并限流；bind/change/reauth 另需会员及相应操作许可 |
+| `POST /member/sms/verify` | 挑战、验证码、浏览器证明；login 登录原会员或返回注册选择，其他用途只返回对应操作许可 |
+| `POST /member/sms/register/confirm` | 已消费验证码产生的一次性许可 + 原浏览器证明 + 条款选择，最终事务建号与手机号绑定 |
+| `POST /member/phone/bind` | 当前会员、原账号再验证许可及新号码验证许可；禁止根据联系资料直接绑定 |
+| `POST /member/phone/change` | 当前会员、原登录方式许可、新号码许可；原子替换、增加版本、注销旧会话 |
+| `POST /member/phone/unbind` | 当前会员及另一保留入口的验证许可，事务内防止移除最后入口 |
+| `POST /member/email/code` | 当前会员 + 更换邮箱（`change_email`）许可（只核对不消费）；平台邮件服务可用时向新邮箱发验证码，按会员 60 秒一次、每天 10 次，另按来源 IP 限额 |
+| `POST /member/email/change` | 当前会员 + `change_email` 许可 + 新邮箱验证码；保存邮箱并记为已验证，消费许可。找回密码只发到已验证的邮箱 |
+| `POST /member/email/unbind` | 当前会员 + 解除邮箱（`unbind_email`）许可；清空邮箱和验证状态 |
+| `POST /member/account/delete` | 当前会员 + 注销账号（`delete_account`）许可 + 输入本人账号；余额未结清时拒绝。只给会员打删除标记（删除人为空表示本人注销），作废进行中的验证和未用许可、注销全部会话；资料、积分、头像、登录方式和各类记录都不动，账号名、联系电话、登录手机号和第三方账号仍被占用。保留期（系统配置「删除会员保留年数」，平台级，默认 10 年）内本人用原来的账号密码、短信或第三方登录即恢复，后台删除的会员只能由商家在回收站恢复。满期后后台任务清除个人数据，不物理删除记录：积分清零留流水，清除短信发送记录里的号码，释放登录手机号和第三方账号（Apple 撤销授权，撤销完成后授权记录不再保留账号摘要），登录记录去掉账号名、IP 和浏览器信息，收件记录软删除，会员行匿名化并记下清除时间，头像附件软删除进回收站；清除后不能再恢复；会员不能彻底删除（user_id 永久保留） |
+| `GET /member/phone` | 自身脱敏登录手机号、验证状态及版本；不返回验证码、完整历史号码 |
+| `GET /member/identities` | 会员查看自己的绑定品牌、脱敏账号及可用状态 |
+| `POST /member/identities/bind/confirm` | 当前会员会话 + 一次性原账号再验证许可 + 新外部身份许可，确认绑定 |
+| `POST /member/identities/unbind` | 当前会员 + 验证另一可用登录方式的操作许可，解绑 |
+| `POST /member/security/reauth/password` | 有本地密码会员验证旧密码，签发用途受限的操作许可；第三方走 OAuth，手机号走绑定当前会员的短信 reauth |
+| `POST /member/password/set` | 无本地密码会员凭已绑定身份的设置密码许可创建本地凭据 |
+| `POST /member/logout` | 注销当前会员服务端会话 |
+| `POST /member/oauth/events/apple/{appRef}` | 经签名验证的供应商服务端事件；独立幂等与租户分发 |
+| `POST /member/oauth/events/alipay/{appRef}` | 官方用户撤销授权消息，独立验签、持久化幂等与租户分发 |
+| `/admin/member/oauth-provider/{list,save,test,status,migration-preview}` | 租户管理员维护本租户通道、测试和迁移预览 |
+| `/admin/member/identity/{list,revoke}` | 有权管理员查看脱敏绑定、撤销有风险身份；不提供直接转绑接口 |
+| `/admin/platform/member-oauth-app/{list,save,test,status,grants}` | 平台权限管理公共应用与允许使用的租户 |
+| `/admin/member/sms-login/{config,save,test,status,usage}` | 本租户短信入口、模板引用、注册策略、限流与脱敏用量；test 只检查配置，真实发短信是独立显式操作 |
 
 所有写操作使用 POST；管理组中的 list、config、usage、migration-preview 使用 GET，其余 POST。敏感字段不进入普通字段可编辑授权目录。错误返回稳定业务码，如 `provider_unavailable`、`scenario_unsupported`、`authorization_expired`、`identity_conflict`、`registration_disabled`、`last_login_method`、`qr_expired`、`qr_already_used`、`sms_code_invalid_or_expired`、`sms_rate_limited`、`sms_delivery_unconfirmed`，中英文文案映射；不透传供应商原始错误、完整 SQL 或账号线索。
 
@@ -464,37 +464,37 @@ Apple server-to-server 通知采用独立入口，校验 JWT 签名、issuer/aud
 
 建议权限码：
 
-| 权限码                                                     | 范围                                                                           |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `member:oauth-provider:list/manage/test/switch`            | 分别拆成四个实际权限码；本租户查看、配置、测试、启停/切换                      |
-| `member:identity:list/revoke`                              | 分别拆成两个实际权限码；本租户绑定查询和安全撤销                               |
-| `member:sms-login:view/manage/test/status/usage`           | 分别拆成五个实际权限码；本租户短信登录配置、检查、启停与用量，不能读取平台密钥 |
-| `platform:member-oauth-app:list/manage/test/grant/disable` | 分别拆成五个实际权限码；仅平台管理能力可用                                     |
+| 权限码 | 范围 |
+| --- | --- |
+| `member:oauth-provider:list/manage/test/switch` | 分别拆成四个实际权限码；本租户查看、配置、测试、启停/切换 |
+| `member:identity:list/revoke` | 分别拆成两个实际权限码；本租户绑定查询和安全撤销 |
+| `member:sms-login:view/manage/test/status/usage` | 分别拆成五个实际权限码；本租户短信登录配置、检查、启停与用量，不能读取平台密钥 |
+| `platform:member-oauth-app:list/manage/test/grant/disable` | 分别拆成五个实际权限码；仅平台管理能力可用 |
 
 菜单、角色菜单、租户套餐授权及 API 权限映射同时登记。会员自助绑定不授予这些后台权限。普通管理员不提供人工“将外部身份改绑到另一个会员”操作。
 
 ## 12. 交付拆分与跨层检查
 
-| 阶段                 | 交付范围                                                                                           | 完成条件                                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| A：公共基础          | 表结构与非破坏迁移、应用托管、租户权限、中央回调、状态机、绑定、会话来源、无密码会员、场景能力模型 | 真实 PostgreSQL 隔离/并发与浏览器绑定回归通过                                            |
-| B：短信验证码        | 已验证手机号、历史联系号码冲突、敏感模板留存改造、挑战与额度、安全设置                             | 投递/未知结果、日志无验证码、并发重放和手机号归属全部验收                                |
-| C：GitHub + Google   | 两个适配器、登录/首次建号/绑定/解绑、安全页和配置页                                                | 测试应用完成真实授权；未绑定、老账号和冲突全部验收                                       |
-| D：国内扫码与 App 内 | 微信双通道、QQ 官方扫码、抖音双场景、支付宝 PC/H5、本站 QR 确认；QQ 内支持依据确认                 | 已申请应用的电脑与各 App 真机验收；QQ 内支持限制未解除时该项保持未完成，不以降级冒充通过 |
-| E：Apple 与完整上线  | Services ID、表单回调、首次资料、凭据、Apple/支付宝事件和撤销队列、应用切换                        | Apple 真实授权与撤销通过，七品牌与短信按场景登记验收结果                                 |
+| 阶段 | 交付范围 | 完成条件 |
+| --- | --- | --- |
+| A：公共基础 | 表结构与非破坏迁移、应用托管、租户权限、中央回调、状态机、绑定、会话来源、无密码会员、场景能力模型 | 真实 PostgreSQL 隔离/并发与浏览器绑定回归通过 |
+| B：短信验证码 | 已验证手机号、历史联系号码冲突、敏感模板留存改造、挑战与额度、安全设置 | 投递/未知结果、日志无验证码、并发重放和手机号归属全部验收 |
+| C：GitHub + Google | 两个适配器、登录/首次建号/绑定/解绑、安全页和配置页 | 测试应用完成真实授权；未绑定、老账号和冲突全部验收 |
+| D：国内扫码与 App 内 | 微信双通道、QQ 官方扫码、抖音双场景、支付宝 PC/H5、本站 QR 确认；QQ 内支持依据确认 | 已申请应用的电脑与各 App 真机验收；QQ 内支持限制未解除时该项保持未完成，不以降级冒充通过 |
+| E：Apple 与完整上线 | Services ID、表单回调、首次资料、凭据、Apple/支付宝事件和撤销队列、应用切换 | Apple 真实授权与撤销通过，七品牌与短信按场景登记验收结果 |
 
 七个品牌和短信均属于范围；分阶段不表示只交付部分供应商。各家申请与域名准备可先行，工程完成、应用审核和真实授权分别记录。QQ 内授权属于尚待平台确认的外部依赖，只有支持证据与真机成功才能标为完成；若最终不获支持，要明确调整产品范围，不能把剩余目标隐去。
 
-| 层面       | 实施时需要对齐的内容                                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 层面 | 实施时需要对齐的内容 |
+| --- | --- |
 | 官网 UI/UX | `apps/portal/src/App.vue` 拆出短信/扫码/授权组件、手机确认页及登录方式管理；完成页路由不能被官网兜底吞掉；授权、送达、业务失败分别提示 |
-| 后台 UI    | `apps/web-antd-vogo/src/views/member`、API 文件与路由；平台公共应用页面；沿用现有 Vue/Vben 表单模式                                    |
-| 后端/API   | member API/controller/service、八个适配器、中央回调/JSAPI、QR 会话、短信挑战与安全投递、可信租户解析、会话核验、OpenAPIGuard 精确入口  |
-| 共享类型   | 会员 `hasLocalPassword`、登录手机号验证状态、品牌/场景联合类型、flow/QR/SMS 结果、配置脱敏类型；不向浏览器暴露服务器秘密或验证码答案   |
-| 数据库     | `public.sql/shared.sql`、唯一约束、RLS、审计、队列、软删除恢复及备份；增量迁移后再 `gf gen dao`，不手写生成文件                        |
-| 文档/注释  | API 契约、各品牌场景限制、扫码确认、短信投递和号码归属、关系删除、迁移与恢复；不把联系号码描述成已验证凭据                             |
-| 测试       | 供应商协议、真实 PostgreSQL、短信敏感变量与额度、前端交互、双设备确认、JSAPI 和 Apple POST；认证改动执行后端全量回归                   |
-| i18n       | 官网 `copy.ts` 与后台 `zh-CN/en-US` 同步品牌/场景、验证码/重发、未知送达、扫描确认、注册、绑定、迁移和错误状态                         |
+| 后台 UI | `apps/web-antd-vogo/src/views/member`、API 文件与路由；平台公共应用页面；沿用现有 Vue/Vben 表单模式 |
+| 后端/API | member API/controller/service、八个适配器、中央回调/JSAPI、QR 会话、短信挑战与安全投递、可信租户解析、会话核验、OpenAPIGuard 精确入口 |
+| 共享类型 | 会员 `hasLocalPassword`、登录手机号验证状态、品牌/场景联合类型、flow/QR/SMS 结果、配置脱敏类型；不向浏览器暴露服务器秘密或验证码答案 |
+| 数据库 | `public.sql/shared.sql`、唯一约束、RLS、审计、队列、软删除恢复及备份；增量迁移后再 `gf gen dao`，不手写生成文件 |
+| 文档/注释 | API 契约、各品牌场景限制、扫码确认、短信投递和号码归属、关系删除、迁移与恢复；不把联系号码描述成已验证凭据 |
+| 测试 | 供应商协议、真实 PostgreSQL、短信敏感变量与额度、前端交互、双设备确认、JSAPI 和 Apple POST；认证改动执行后端全量回归 |
+| i18n | 官网 `copy.ts` 与后台 `zh-CN/en-US` 同步品牌/场景、验证码/重发、未知送达、扫描确认、注册、绑定、迁移和错误状态 |
 
 会员的积分、余额、等级、分组和菜单权限语义不变；这是身份认证入口变化，不增加业务权益。后台企业目录/角色同步、普通通知短信保持原有业务行为。备份恢复后暂停新增认证入口、清除未完成 flow/QR/SMS 挑战和旧会话，保守重建发送预算、检查密文关联数据及号码摘要版本，重新核验凭据和来源；不能使旧票据生效或清空付费限额。本次仅更新设计，上表各代码、类型、数据库、测试和 i18n 项均未实施。
 
@@ -526,18 +526,18 @@ Apple server-to-server 通知采用独立入口，校验 JWT 签名、issuer/aud
 
 以下说明设计主动补充的边界。当前已实现与未实现项见实现记录；本轮开发授权不代表生产发布授权。
 
-| 补充设计                                               | 必要性及影响                                                         | 风险与复核点                                                       |
-| ------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 首次建号确认、默认不开放新会员注册                     | 防止启用登录即无意开放注册；影响首次第三方用户                       | 产品规则需复核，已有密码注册不顺带改变                             |
-| 显式绑定、禁止按邮箱合并                               | 避免误接管老会员；影响重复邮箱及多供应商用户                         | **高风险账号归属**，必须覆盖冲突和并发                             |
-| 无密码会员、另一入口验证后解绑                         | 支持纯三方会员并防止锁死账号                                         | **高风险凭据变更**，覆盖后台重置密码及所有会话失效路径             |
-| 统一登录域、浏览器双重绑定、Apple 两步回调             | 支持自定义租户域名与跨站回调                                         | **高风险认证边界**，真实浏览器、租户路由和票据重放必须复核         |
-| 应用身份范围及显式迁移                                 | 防止平台/自有切换造成重复会员                                        | **高风险持久化身份**，不得直接重写 namespace 或合并资产            |
-| 服务端退出、会话来源复核及 Apple 撤销任务              | 使退出和供应商撤权对本地登录实际生效                                 | **高风险会话与跨租户公共授权**，普通轮换与紧急停用分开测试         |
-| 独立登录手机号、旧联系号码证明、换绑和号码摘要迁移     | 防止把可编辑资料直接变为登录凭据；影响旧账号开通短信及号码回收场景   | **高风险账号归属**，无原账号证明不接管，不新增自动恢复             |
+| 补充设计 | 必要性及影响 | 风险与复核点 |
+| --- | --- | --- |
+| 首次建号确认、默认不开放新会员注册 | 防止启用登录即无意开放注册；影响首次第三方用户 | 产品规则需复核，已有密码注册不顺带改变 |
+| 显式绑定、禁止按邮箱合并 | 避免误接管老会员；影响重复邮箱及多供应商用户 | **高风险账号归属**，必须覆盖冲突和并发 |
+| 无密码会员、另一入口验证后解绑 | 支持纯三方会员并防止锁死账号 | **高风险凭据变更**，覆盖后台重置密码及所有会话失效路径 |
+| 统一登录域、浏览器双重绑定、Apple 两步回调 | 支持自定义租户域名与跨站回调 | **高风险认证边界**，真实浏览器、租户路由和票据重放必须复核 |
+| 应用身份范围及显式迁移 | 防止平台/自有切换造成重复会员 | **高风险持久化身份**，不得直接重写 namespace 或合并资产 |
+| 服务端退出、会话来源复核及 Apple 撤销任务 | 使退出和供应商撤权对本地登录实际生效 | **高风险会话与跨租户公共授权**，普通轮换与紧急停用分开测试 |
+| 独立登录手机号、旧联系号码证明、换绑和号码摘要迁移 | 防止把可编辑资料直接变为登录凭据；影响旧账号开通短信及号码回收场景 | **高风险账号归属**，无原账号证明不接管，不新增自动恢复 |
 | 验证码专用敏感变量、一次性挑战、失败计数提交与发送预算 | 现有短信快照不能保存验证码，避免重放与重复付费；影响认证短信投递链路 | **高风险认证与费用边界**，阈值需运营复核，未知投递和并发需真实测试 |
-| 本站 QR 双设备证明、手机明确批准、电脑一次性完成       | 支持 H5 授权后登录电脑，防止跨设备时删掉原浏览器校验                 | **高风险会话绑定**，验证扫码转发和批准竞态；不能宣称杜绝实时钓鱼   |
-| 能力矩阵及 QQ 内授权待确认状态                         | 保留用户场景目标并如实呈现外部支持限制                               | QQ 内场景在官方确认/真机通过前不可发布，降级路径不等于验收通过     |
-| 支付宝授权取消事件                                     | 使第三方撤权能影响对应本地会话                                       | **高风险来源验签与跨租户分发**，不能混用支付通知                   |
+| 本站 QR 双设备证明、手机明确批准、电脑一次性完成 | 支持 H5 授权后登录电脑，防止跨设备时删掉原浏览器校验 | **高风险会话绑定**，验证扫码转发和批准竞态；不能宣称杜绝实时钓鱼 |
+| 能力矩阵及 QQ 内授权待确认状态 | 保留用户场景目标并如实呈现外部支持限制 | QQ 内场景在官方确认/真机通过前不可发布，降级路径不等于验收通过 |
+| 支付宝授权取消事件 | 使第三方撤权能影响对应本地会话 | **高风险来源验签与跨租户分发**，不能混用支付通知 |
 
 本次设计完成条件：用户选项写入、当前实现依据可追溯、七个品牌与短信覆盖、国内四品牌扫码/App 内目标及 QQ 限制清楚、数据/接口/权限/迁移/测试边界明确。核心代码和本地增量迁移已完成，真实短信投递、应用申请及供应商授权联调仍需实际环境；设计和本地测试通过不代表所有平台已经审核或上线。

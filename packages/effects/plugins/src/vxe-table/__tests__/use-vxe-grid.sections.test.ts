@@ -88,8 +88,10 @@ vi.mock('vxe-table', async () => {
         return () =>
           h('div', { class: 'vxe-grid' }, [
             slots.form?.({}),
-            slots.top && h('div', { class: 'vxe-grid--top-wrapper' }, slots.top({})),
-            slots.bottom && h('div', { class: 'vxe-grid--bottom-wrapper' }, slots.bottom({})),
+            slots.top &&
+              h('div', { class: 'vxe-grid--top-wrapper' }, slots.top({})),
+            slots.bottom &&
+              h('div', { class: 'vxe-grid--bottom-wrapper' }, slots.bottom({})),
           ]);
       },
     }),
@@ -196,7 +198,10 @@ class ResizeObserverStub {
   }
 
   emit(target: Element) {
-    this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver);
+    this.callback(
+      [{ target } as ResizeObserverEntry],
+      this as unknown as ResizeObserver,
+    );
   }
 
   observe(target: Element) {
@@ -331,7 +336,9 @@ describe('vben vxe grid segmented rendering', () => {
 
     const shell = req(queryShell(req(gridEl)));
     expect(getSurface(shell).className).toContain('bg-background-deep');
-    expect(getSurface(req(shell)).className).toContain('rounded-[var(--radius)]');
+    expect(getSurface(req(shell)).className).toContain(
+      'rounded-[var(--radius)]',
+    );
 
     // zone 默认隐藏分隔条(面板色差即分隔,避免与表格头边线形成双线)
     expect(queryStrip(shell)).toBeNull();
@@ -370,7 +377,9 @@ describe('vben vxe grid segmented rendering', () => {
 
     // card 默认无分隔条,分隔区承载两卡间距
     expect(queryStrip(req(shell))).toBeNull();
-    expect(getZone(req(shell)).style.height).toContain('--vben-grid-section-gap');
+    expect(getZone(req(shell)).style.height).toContain(
+      '--vben-grid-section-gap',
+    );
 
     // 根节点变量与分段标记
     const style = gridEl?.getAttribute('style') ?? '';
@@ -434,15 +443,23 @@ describe('vben vxe grid segmented rendering', () => {
     await flushLayoutFrame();
 
     const shell = req(queryShell(root));
-    expect(shell.style.getPropertyValue('--vben-grid-separator-bleed-left')).toBe('12px');
-    expect(shell.style.getPropertyValue('--vben-grid-separator-bleed-right')).toBe('24px');
+    expect(
+      shell.style.getPropertyValue('--vben-grid-separator-bleed-left'),
+    ).toBe('12px');
+    expect(
+      shell.style.getPropertyValue('--vben-grid-separator-bleed-right'),
+    ).toBe('24px');
 
     root.style.paddingLeft = '20px';
     root.style.paddingRight = '4px';
     refOf('gridClass').value = 'pl-5 pr-1';
     await flushLayoutFrame();
-    expect(shell.style.getPropertyValue('--vben-grid-separator-bleed-left')).toBe('20px');
-    expect(shell.style.getPropertyValue('--vben-grid-separator-bleed-right')).toBe('4px');
+    expect(
+      shell.style.getPropertyValue('--vben-grid-separator-bleed-left'),
+    ).toBe('20px');
+    expect(
+      shell.style.getPropertyValue('--vben-grid-separator-bleed-right'),
+    ).toBe('4px');
   });
 
   it('observes forms created after mount and rebinds after replacement', async () => {
@@ -513,7 +530,9 @@ describe('vben vxe grid segmented rendering', () => {
 
     visible.value = false;
     await nextTick();
-    expect(resizeObservers.every(({ targets }) => targets.size === 0)).toBe(true);
+    expect(resizeObservers.every(({ targets }) => targets.size === 0)).toBe(
+      true,
+    );
     expect(animationFrames.size).toBe(0);
     await flushLayoutFrame();
     expect(api.grid.recalculate).not.toHaveBeenCalled();
@@ -527,7 +546,9 @@ describe('vben vxe grid segmented rendering', () => {
     observer.emit(shell);
     cleanup();
     expect(animationFrames.size).toBe(0);
-    expect(resizeObservers.every(({ targets }) => targets.size === 0)).toBe(true);
+    expect(resizeObservers.every(({ targets }) => targets.size === 0)).toBe(
+      true,
+    );
     await flushLayoutFrame();
     expect(api.grid.recalculate).not.toHaveBeenCalled();
   });
@@ -541,7 +562,9 @@ describe('vben vxe grid segmented rendering', () => {
     };
     const { cleanup } = await mountGrid();
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('footer layout must be empty'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('footer layout must be empty'),
+    );
 
     warn.mockRestore();
     cleanup();

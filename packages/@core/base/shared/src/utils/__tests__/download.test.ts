@@ -16,11 +16,11 @@ describe('downloadFileFromUrl', () => {
 
   beforeEach(() => {
     clicked = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function mockClick(
-      this: HTMLAnchorElement,
-    ) {
-      clicked.push(this.download);
-    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      function mockClick(this: HTMLAnchorElement) {
+        clicked.push(this.download);
+      },
+    );
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -96,11 +96,11 @@ describe('downloadFileFromImageUrl', () => {
 
   beforeEach(() => {
     clicked = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function mockClick(
-      this: HTMLAnchorElement,
-    ) {
-      clicked.push(this.download);
-    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      function mockClick(this: HTMLAnchorElement) {
+        clicked.push(this.download);
+      },
+    );
   });
 
   afterEach(() => {

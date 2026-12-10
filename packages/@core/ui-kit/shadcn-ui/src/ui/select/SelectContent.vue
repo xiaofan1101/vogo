@@ -6,7 +6,12 @@ import type { HTMLAttributes } from 'vue';
 import { cn } from '@vben-core/shared/utils';
 
 import { reactiveOmit } from '@vueuse/core';
-import { SelectContent, SelectPortal, SelectViewport, useForwardPropsEmits } from 'reka-ui';
+import {
+  SelectContent,
+  SelectPortal,
+  SelectViewport,
+  useForwardPropsEmits,
+} from 'reka-ui';
 
 import SelectScrollDownButton from './SelectScrollDownButton.vue';
 import SelectScrollUpButton from './SelectScrollUpButton.vue';

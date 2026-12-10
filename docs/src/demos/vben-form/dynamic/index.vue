@@ -84,7 +84,9 @@ const [Form] = useVbenForm({
     {
       component: 'Input',
       dependencies: {
-        resolve: ({ values }) => ({ rules: values.field1 === '123' ? 'required' : null }),
+        resolve: ({ values }) => ({
+          rules: values.field1 === '123' ? 'required' : null,
+        }),
         triggerFields: ['field1'],
       },
       fieldName: 'field5',

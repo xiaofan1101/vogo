@@ -425,7 +425,8 @@ onMounted(async () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'key'">
-              <span class="font-mono">{{ record.key }}</span><IconifyIcon
+              <span class="font-mono">{{ record.key }}</span
+              ><IconifyIcon
                 v-if="record.isSecret"
                 class="ml-2 text-orange-500"
                 icon="lucide:lock-keyhole"

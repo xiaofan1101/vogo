@@ -7,7 +7,9 @@ import { cn } from '@vben-core/shared/utils';
 
 import { SelectLabel } from 'reka-ui';
 
-const props = defineProps<SelectLabelProps & { class?: HTMLAttributes['class'] }>();
+const props = defineProps<
+  SelectLabelProps & { class?: HTMLAttributes['class'] }
+>();
 </script>
 
 <template>

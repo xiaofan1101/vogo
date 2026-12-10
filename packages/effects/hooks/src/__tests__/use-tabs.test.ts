@@ -96,7 +96,10 @@ describe('useTabs', () => {
     } as any);
 
     Object.assign(currentRoute, {
-      matched: [{ meta: { fullPathKey: false } }, { meta: { title: 'Detail' } }],
+      matched: [
+        { meta: { fullPathKey: false } },
+        { meta: { title: 'Detail' } },
+      ],
       meta: { fullPathKey: false, title: 'Detail' },
     });
 

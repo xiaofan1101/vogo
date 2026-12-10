@@ -2,7 +2,9 @@ export type { SupportedLanguagesType } from '@vben-core/typings';
 
 export type LocaleMessages = Record<string, unknown>;
 export type ImportLocaleFn = () => Promise<{ default: LocaleMessages }>;
-export type LoadMessageFn = (lang: string) => Promise<LocaleMessages | undefined>;
+export type LoadMessageFn = (
+  lang: string,
+) => Promise<LocaleMessages | undefined>;
 export type ResourceLoader<T = unknown> = () => Promise<T>;
 
 export interface LocaleUpdate {

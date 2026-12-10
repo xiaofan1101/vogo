@@ -1,13 +1,21 @@
 /* oxlint-disable unicorn/no-nested-ternary */
 import type { VxeGridProps as VxeTableGridProps } from 'vxe-table';
 
-import type { ViewedRowOptions, ViewedRowPersistOptions, ViewedRowStorageAdapter } from './types';
+import type {
+  ViewedRowOptions,
+  ViewedRowPersistOptions,
+  ViewedRowStorageAdapter,
+} from './types';
 
 import { isRef, shallowRef, toRaw, triggerRef, watch } from 'vue';
 
 import { isBoolean, isFunction } from '@vben/utils';
 
-import { IndexedDBDriver, LocalStorageDriver, StorageManager } from '@vben-core/shared/cache';
+import {
+  IndexedDBDriver,
+  LocalStorageDriver,
+  StorageManager,
+} from '@vben-core/shared/cache';
 
 import { useDebounceFn } from '@vueuse/core';
 
@@ -95,7 +103,9 @@ function createIndexedDBAdapter(
         // 只写入新增的 key，不覆盖已有记录的过期时间
         const toAdd = keys.filter((key) => !existingKeySet.has(String(key)));
         if (toAdd.length > 0) {
-          await Promise.all(toAdd.map((key) => manager.setItem(String(key), key, opts.ttl)));
+          await Promise.all(
+            toAdd.map((key) => manager.setItem(String(key), key, opts.ttl)),
+          );
         }
 
         // 清理不在新集合中的旧 key
@@ -113,7 +123,9 @@ function createIndexedDBAdapter(
 /**
  * 根据 persist 配置创建存储适配器
  */
-function createStorageAdapter(persist?: ViewedRowPersistOptions): null | ViewedRowStorageAdapter {
+function createStorageAdapter(
+  persist?: ViewedRowPersistOptions,
+): null | ViewedRowStorageAdapter {
   if (!persist) return null;
 
   switch (persist.type) {
@@ -131,7 +143,11 @@ function createStorageAdapter(persist?: ViewedRowPersistOptions): null | ViewedR
       return null;
     }
     case 'sessionStorage': {
-      return createWebStorageAdapter('sessionStorage', persist.key, persist.ttl);
+      return createWebStorageAdapter(
+        'sessionStorage',
+        persist.key,
+        persist.ttl,
+      );
     }
     default: {
       return null;
@@ -167,7 +183,9 @@ function enforceMaxSize(set: Set<number | string>, maxSize: number): void {
 
 // ========== 核心 composable ==========
 
-export function useViewedRow<T = any>(options: ViewedRowOptions<T> & { keyField: string }) {
+export function useViewedRow<T = any>(
+  options: ViewedRowOptions<T> & { keyField: string },
+) {
   // ========== 解析持久化配置 ==========
   const persistOpts = options.persist;
 
@@ -237,7 +255,9 @@ export function useViewedRow<T = any>(options: ViewedRowOptions<T> & { keyField:
   void restoreFromStorage()
     .then(() => {
       if (options.viewedKeys && !clearedWhileRestoring) {
-        const keys = isRef(options.viewedKeys) ? options.viewedKeys.value : options.viewedKeys;
+        const keys = isRef(options.viewedKeys)
+          ? options.viewedKeys.value
+          : options.viewedKeys;
         updateViewedSet((set) => {
           let changed = false;
           for (const key of keys) {
@@ -291,7 +311,9 @@ export function useViewedRow<T = any>(options: ViewedRowOptions<T> & { keyField:
 
   // ========== 标记已读 ==========
   function markAsViewed(record: T) {
-    const key = (record as Record<string, any>)[options.keyField] as number | string;
+    const key = (record as Record<string, any>)[options.keyField] as
+      | number
+      | string;
     if (key === null || key === undefined) return;
 
     updateViewedSet((set) => {
@@ -316,7 +338,9 @@ export function useViewedRow<T = any>(options: ViewedRowOptions<T> & { keyField:
 
   // ========== 查询 ==========
   function isViewed(record: T): boolean {
-    const key = (record as Record<string, any>)[options.keyField] as number | string;
+    const key = (record as Record<string, any>)[options.keyField] as
+      | number
+      | string;
     return viewedSet.value.has(key);
   }
 
@@ -455,7 +479,11 @@ function wrapColumnsForViewedRow(
     }
 
     if (Array.isArray(nextColumn.children)) {
-      nextColumn.children = wrapColumnsForViewedRow(nextColumn.children, actionCodes, markAsViewed);
+      nextColumn.children = wrapColumnsForViewedRow(
+        nextColumn.children,
+        actionCodes,
+        markAsViewed,
+      );
     }
 
     return nextColumn;
@@ -472,15 +500,21 @@ export function applyViewedRowOptions(
   helper: ReturnType<typeof useViewedRow>,
 ) {
   // 从最新的配置中读取 rowClassName 和 rowStyle（支持运行时修改）
-  const viewedRowClassName = isBoolean(viewedRowConfig) ? undefined : viewedRowConfig.rowClassName;
-  const viewedRowStyle = isBoolean(viewedRowConfig) ? undefined : viewedRowConfig.rowStyle;
+  const viewedRowClassName = isBoolean(viewedRowConfig)
+    ? undefined
+    : viewedRowConfig.rowClassName;
+  const viewedRowStyle = isBoolean(viewedRowConfig)
+    ? undefined
+    : viewedRowConfig.rowStyle;
 
   // 注入 rowClassName
   const originalRowClassName = mergedOptions.rowClassName;
   mergedOptions.rowClassName = (params: any) => {
     if (!helper.isViewed(params.row)) {
       return normalizeClassName(
-        isFunction(originalRowClassName) ? originalRowClassName(params) : originalRowClassName,
+        isFunction(originalRowClassName)
+          ? originalRowClassName(params)
+          : originalRowClassName,
       );
     }
 
@@ -496,7 +530,9 @@ export function applyViewedRowOptions(
     }
 
     return mergeClassNames(
-      isFunction(originalRowClassName) ? originalRowClassName(params) : originalRowClassName,
+      isFunction(originalRowClassName)
+        ? originalRowClassName(params)
+        : originalRowClassName,
       viewedClass,
     );
   };

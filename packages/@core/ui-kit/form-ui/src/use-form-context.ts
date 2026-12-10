@@ -28,7 +28,9 @@ type ExtendFormProps = VbenFormProps & {
 };
 
 export const [injectFormProps, provideFormProps] =
-  createContext<[ComputedRef<ExtendFormProps> | ExtendFormProps, FormContextApi]>('VbenFormProps');
+  createContext<
+    [ComputedRef<ExtendFormProps> | ExtendFormProps, FormContextApi]
+  >('VbenFormProps');
 
 export const [injectComponentRefMap, provideComponentRefMap] =
   createContext<Map<string, unknown>>('ComponentRefMap');
@@ -73,7 +75,9 @@ function normalizeSchemaForDefaults(rule: ZodType): ZodType {
   return rawRule;
 }
 
-export function useFormInitial(props: ComputedRef<VbenFormProps> | VbenFormProps) {
+export function useFormInitial(
+  props: ComputedRef<VbenFormProps> | VbenFormProps,
+) {
   const slots = useSlots();
   const initialValues = generateInitialValues();
 

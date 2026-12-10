@@ -40,7 +40,11 @@ function mountButton(
   const container = document.createElement('div');
   document.body.append(container);
   app = createApp(() =>
-    wrap(h(component, { ...buttonProps, 'data-probe': 'action', onClick }, () => h(TokenProbe))),
+    wrap(
+      h(component, { ...buttonProps, 'data-probe': 'action', onClick }, () =>
+        h(TokenProbe),
+      ),
+    ),
   );
   app.mount(container);
   const button = container.querySelector('button');
@@ -51,7 +55,9 @@ function mountButton(
     button,
     onClick,
     probe: () => {
-      const probe = container.querySelector<HTMLSpanElement>('span[data-text-color]');
+      const probe = container.querySelector<HTMLSpanElement>(
+        'span[data-text-color]',
+      );
       if (!probe) {
         throw new Error('Expected the button slot to render the theme probe');
       }
@@ -75,8 +81,9 @@ describe('playground adapter buttons', () => {
     document.documentElement.style.setProperty('--primary', '0 100% 50%');
     updatePreferences({ theme: { mode: 'dark' } });
     const parentTheme = ref<{ token: { colorPrimary: string } }>();
-    const { probe } = mountButton(createThemeAwareButton(Button, 'default'), (button) =>
-      h(ConfigProvider, { theme: parentTheme.value }, () => button),
+    const { probe } = mountButton(
+      createThemeAwareButton(Button, 'default'),
+      (button) => h(ConfigProvider, { theme: parentTheme.value }, () => button),
     );
     expect(probe().textColor).toBe('rgba(255,255,255,0.85)');
     const fallbackPrimary = probe().primaryColor;
@@ -98,8 +105,9 @@ describe('playground adapter buttons', () => {
     const parentTheme = ref<undefined | { token: { colorText: string } }>({
       token: { colorText: '#123456' },
     });
-    const { probe } = mountButton(createThemeAwareButton(Button, 'primary'), (button) =>
-      h(ConfigProvider, { theme: parentTheme.value }, () => button),
+    const { probe } = mountButton(
+      createThemeAwareButton(Button, 'primary'),
+      (button) => h(ConfigProvider, { theme: parentTheme.value }, () => button),
     );
     expect(probe().textColor).toBe('#123456');
 
@@ -114,7 +122,9 @@ describe('playground adapter buttons', () => {
       // The application stylesheet normally supplies this base theme variable.
       document.documentElement.style.setProperty('--foreground', '0 0% 100%');
       updatePreferences({ theme: { mode: 'dark' } });
-      const { button, onClick, probe } = mountButton(createThemeAwareButton(Button, type));
+      const { button, onClick, probe } = mountButton(
+        createThemeAwareButton(Button, type),
+      );
       await nextTick();
 
       expect(probe().textColor).toBe('rgba(255,255,255,0.85)');

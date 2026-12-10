@@ -41,7 +41,9 @@ async function getDictTypeList(params: Recordable<any>) {
  * 创建字典类型
  * @param data 字典类型数据
  */
-async function createDictType(data: Omit<SystemDictApi.SystemDictType, 'createTime' | 'id'>) {
+async function createDictType(
+  data: Omit<SystemDictApi.SystemDictType, 'createTime' | 'id'>,
+) {
   return requestClient.post('/system/dict/type', data);
 }
 
@@ -70,7 +72,10 @@ async function deleteDictType(id: string) {
  * @param code 字典编码
  * @param id 当前编辑的字典类型 ID（可选）
  */
-async function isDictCodeExists(code: string, id?: SystemDictApi.SystemDictType['id']) {
+async function isDictCodeExists(
+  code: string,
+  id?: SystemDictApi.SystemDictType['id'],
+) {
   return requestClient.get<boolean>('/system/dict/type/code-exists', {
     params: { code, id },
   });
@@ -90,7 +95,9 @@ async function getDictDataList(params: Recordable<any>) {
  * 创建字典数据
  * @param data 字典数据
  */
-async function createDictData(data: Omit<SystemDictApi.SystemDictData, 'createTime' | 'id'>) {
+async function createDictData(
+  data: Omit<SystemDictApi.SystemDictData, 'createTime' | 'id'>,
+) {
   return requestClient.post('/system/dict/data', data);
 }
 

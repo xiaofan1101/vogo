@@ -24,7 +24,8 @@ const secureLSModule = SecureLS as unknown as {
   SecureLS?: SecureLSCtor;
 };
 
-const SecureLSConstructor = secureLSModule.default ?? secureLSModule.SecureLS ?? SecureLS;
+const SecureLSConstructor =
+  secureLSModule.default ?? secureLSModule.SecureLS ?? SecureLS;
 
 export interface InitStoreOptions {
   /**
@@ -71,7 +72,8 @@ const SETUP_STORE_RESET_NOT_IMPLEMENTED_MESSAGE =
 
 function isSetupStoreResetNotImplementedError(error: unknown): boolean {
   return (
-    error instanceof Error && error.message.includes(SETUP_STORE_RESET_NOT_IMPLEMENTED_MESSAGE)
+    error instanceof Error &&
+    error.message.includes(SETUP_STORE_RESET_NOT_IMPLEMENTED_MESSAGE)
   );
 }
 

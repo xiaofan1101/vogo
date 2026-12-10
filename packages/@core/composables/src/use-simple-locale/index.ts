@@ -9,10 +9,13 @@ interface CoreTranslator {
 
 const translator = shallowRef<CoreTranslator>();
 const standaloneLocale = ref('zh-CN');
-const currentLocale = computed(() => translator.value?.locale() ?? standaloneLocale.value);
+const currentLocale = computed(
+  () => translator.value?.locale() ?? standaloneLocale.value,
+);
 const $t = computed(() => {
   if (translator.value) return translator.value.translate;
-  const messages = standaloneMessages[currentLocale.value] ?? standaloneMessages['en-US'];
+  const messages =
+    standaloneMessages[currentLocale.value] ?? standaloneMessages['en-US'];
   return (key: string) => messages?.[key] ?? key;
 });
 

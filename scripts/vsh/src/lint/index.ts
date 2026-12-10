@@ -94,7 +94,9 @@ async function runParallel(commands: Command[]) {
   // 汇总所有失败的命令，与串行模式保持一致的错误输出。
   // allSettled 结果与 commands 按索引一一对应，用可选链读取即可满足
   // noUncheckedIndexedAccess，无需死守卫分支。
-  const failed: Command[] = commands.filter((_, index) => results[index]?.status === 'rejected');
+  const failed: Command[] = commands.filter(
+    (_, index) => results[index]?.status === 'rejected',
+  );
 
   if (failed.length > 0) {
     throw new LintError(failed);
@@ -107,7 +109,8 @@ async function runLint({ format, threads }: LintCommandOptions) {
 
   // CPU 核心数充足且可用内存充足时，默认线程数提升到 4，否则维持 2；
   // 用户通过 --threads 显式指定时优先使用其值。
-  const defaultThreads = cpuCores > CPU_CORE_THRESHOLD && freemem() > FREE_MEMORY_THRESHOLD ? 4 : 2;
+  const defaultThreads =
+    cpuCores > CPU_CORE_THRESHOLD && freemem() > FREE_MEMORY_THRESHOLD ? 4 : 2;
   const threadsArg = `--threads=${threads || defaultThreads}`;
 
   if (format) {
@@ -129,7 +132,9 @@ async function runLint({ format, threads }: LintCommandOptions) {
 
   // 低配机器（CPU 核心数较少）串行执行，避免多进程并发导致瞬时占用飙升；
   // 高配机器并行执行以缩短整体耗时。
-  await (cpuCores <= CPU_CORE_THRESHOLD ? runSerial(commands) : runParallel(commands));
+  await (cpuCores <= CPU_CORE_THRESHOLD
+    ? runSerial(commands)
+    : runParallel(commands));
 }
 
 function defineLintCommand(cac: CAC) {

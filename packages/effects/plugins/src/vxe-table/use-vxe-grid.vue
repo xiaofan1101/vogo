@@ -32,7 +32,13 @@ import { usePriorityValues } from '@vben/hooks';
 import { EmptyIcon } from '@vben/icons';
 import { $t } from '@vben/locales';
 import { usePreferences } from '@vben/preferences';
-import { cloneDeep, cn, isBoolean, isEqual, mergeWithArrayOverride } from '@vben/utils';
+import {
+  cloneDeep,
+  cn,
+  isBoolean,
+  isEqual,
+  mergeWithArrayOverride,
+} from '@vben/utils';
 
 import { VbenHelpTooltip, VbenLoading } from '@vben-core/shadcn-ui';
 
@@ -189,11 +195,15 @@ const separatorZoneStyle = computed(() => {
   return { height: `var(${GRID_SECTION_GAP_VAR}, 0.5rem)` };
 });
 
-const surfaceClass = computed(() => resolveSurfaceClass(segmentedMode.value, formClass.value));
+const surfaceClass = computed(() =>
+  resolveSurfaceClass(segmentedMode.value, formClass.value),
+);
 
 const surfaceStyle = computed(() => resolveSurfaceStyle(sectionOptions.value));
 
-const isGridSectioned = computed(() => isBodySectioned(segmentedMode.value, sectionOptions.value));
+const isGridSectioned = computed(() =>
+  isBodySectioned(segmentedMode.value, sectionOptions.value),
+);
 
 const gridSectionVars = computed(() =>
   resolveGridSectionVars(segmentedMode.value, sectionOptions.value),
@@ -214,7 +224,9 @@ const showTableTitle = computed(() => {
 });
 
 const showToolbar = computed(() => {
-  return !!slots[TOOLBAR_ACTIONS] || !!slots[TOOLBAR_TOOLS] || showTableTitle.value;
+  return (
+    !!slots[TOOLBAR_ACTIONS] || !!slots[TOOLBAR_TOOLS] || showTableTitle.value
+  );
 });
 
 const toolbarOptions = computed(() => {
@@ -225,11 +237,14 @@ const toolbarOptions = computed(() => {
     icon: 'vxe-icon-search',
     circle: true,
     status: showSearchForm.value ? 'primary' : undefined,
-    title: showSearchForm.value ? $t('common.hideSearchPanel') : $t('common.showSearchPanel'),
+    title: showSearchForm.value
+      ? $t('common.hideSearchPanel')
+      : $t('common.showSearchPanel'),
   };
   // 将搜索按钮合并到用户配置的toolbarConfig.tools中
   const toolbarConfig: VxeGridPropTypes.ToolbarConfig = {
-    tools: (gridOptions.value?.toolbarConfig?.tools ?? []) as VxeToolbarPropTypes.ToolConfig[],
+    tools: (gridOptions.value?.toolbarConfig?.tools ??
+      []) as VxeToolbarPropTypes.ToolConfig[],
   };
   if (gridOptions.value?.toolbarConfig?.search && !!formOptions.value) {
     toolbarConfig.tools = Array.isArray(toolbarConfig.tools)
@@ -245,7 +260,9 @@ const toolbarOptions = computed(() => {
   // 强制使用固定的toolbar配置，不允许用户自定义
   // 减少配置的复杂度，以及后续维护的成本
   toolbarConfig.slots = {
-    ...(hasSlotActions || showTableTitle.value ? { buttons: TOOLBAR_ACTIONS } : {}),
+    ...(hasSlotActions || showTableTitle.value
+      ? { buttons: TOOLBAR_ACTIONS }
+      : {}),
     ...(hasSlotTools ? { tools: TOOLBAR_TOOLS } : {}),
   };
   return { toolbarConfig };
@@ -281,20 +298,38 @@ const options = computed(() => {
     // gridOptions 可能由父组件以 prop 传入（优先级高于 state），写入
     // state 的包装器会被 prop 遮蔽。这里对最终传给 VxeGrid 的克隆选项
     // 就地包装（幂等），父组件的 prop 不会被修改。
-    wrapProxyAjaxOptions(gridApi, mergedOptions, () => formApi.getLatestSubmissionValues());
+    wrapProxyAjaxOptions(gridApi, mergedOptions, () =>
+      formApi.getLatestSubmissionValues(),
+    );
   }
 
   if (mergedOptions.pagerConfig) {
-    const mobileLayouts = ['PrevJump', 'PrevPage', 'Number', 'NextPage', 'NextJump'] as any;
-    const layouts = ['Total', 'Sizes', 'Home', ...mobileLayouts, 'End'] as readonly string[];
-    mergedOptions.pagerConfig = mergeWithArrayOverride({}, mergedOptions.pagerConfig, {
-      pageSize: 20,
-      background: true,
-      pageSizes: [10, 20, 30, 50, 100, 200],
-      className: 'mt-2 w-full',
-      layouts: isMobile.value ? mobileLayouts : layouts,
-      size: 'mini' as const,
-    });
+    const mobileLayouts = [
+      'PrevJump',
+      'PrevPage',
+      'Number',
+      'NextPage',
+      'NextJump',
+    ] as any;
+    const layouts = [
+      'Total',
+      'Sizes',
+      'Home',
+      ...mobileLayouts,
+      'End',
+    ] as readonly string[];
+    mergedOptions.pagerConfig = mergeWithArrayOverride(
+      {},
+      mergedOptions.pagerConfig,
+      {
+        pageSize: 20,
+        background: true,
+        pageSizes: [10, 20, 30, 50, 100, 200],
+        className: 'mt-2 w-full',
+        layouts: isMobile.value ? mobileLayouts : layouts,
+        size: 'mini' as const,
+      },
+    );
   }
   if (mergedOptions.formConfig) {
     mergedOptions.formConfig.enabled = false;
@@ -305,7 +340,11 @@ const options = computed(() => {
 
   // 注入已读行功能（rowClassName、rowStyle、columns 拦截）
   if (viewedRowOptions.value && gridApi.viewedRowHelper) {
-    applyViewedRowOptions(mergedOptions, viewedRowOptions.value, gridApi.viewedRowHelper);
+    applyViewedRowOptions(
+      mergedOptions,
+      viewedRowOptions.value,
+      gridApi.viewedRowHelper,
+    );
   }
 
   return mergedOptions;
@@ -315,7 +354,9 @@ function onToolbarToolClick(event: VxeGridDefines.ToolbarToolClickEventParams) {
   if (event.code === 'search') {
     onSearchBtnClick();
   }
-  (gridEvents.value?.toolbarToolClick as VxeGridListeners['toolbarToolClick'])?.(event);
+  (
+    gridEvents.value?.toolbarToolClick as VxeGridListeners['toolbarToolClick']
+  )?.(event);
 }
 
 function onSearchBtnClick() {
@@ -334,7 +375,15 @@ const delegatedSlots = computed(() => {
 
   for (const key of Object.keys(slots)) {
     if (
-      !['bottom', 'empty', 'form', 'loading', TOOLBAR_ACTIONS, TOOLBAR_TOOLS, 'top'].includes(key)
+      ![
+        'bottom',
+        'empty',
+        'form',
+        'loading',
+        TOOLBAR_ACTIONS,
+        TOOLBAR_TOOLS,
+        'top',
+      ].includes(key)
     ) {
       resultSlots.push(key);
     }
@@ -407,7 +456,11 @@ watch(
   formOptions,
   () => {
     formApi.setState((prev: Record<string, any>) => {
-      const finalFormOptions: VbenFormProps = mergeWithArrayOverride({}, formOptions.value, prev);
+      const finalFormOptions: VbenFormProps = mergeWithArrayOverride(
+        {},
+        formOptions.value,
+        prev,
+      );
       return {
         ...finalFormOptions,
         collapseTriggerResize: !!finalFormOptions.showCollapseButton,
@@ -425,7 +478,11 @@ watch(
 // 包装范围与 init 的 defaultGridOptions 一致（gridOptions + 全局 grid 配置）。
 extendProxyOptions(
   props.api,
-  mergeWithArrayOverride({}, toRaw(gridOptions.value), toRaw(VxeUI?.getConfig()?.grid ?? {})),
+  mergeWithArrayOverride(
+    {},
+    toRaw(gridOptions.value),
+    toRaw(VxeUI?.getConfig()?.grid ?? {}),
+  ),
   () => formApi.getLatestSubmissionValues(),
 );
 
@@ -567,7 +624,12 @@ watch(
 );
 
 watch(
-  [showSearchForm, segmentedMode, isSeparator, () => gridSectionVars.value[GRID_SECTION_GAP_VAR]],
+  [
+    showSearchForm,
+    segmentedMode,
+    isSeparator,
+    () => gridSectionVars.value[GRID_SECTION_GAP_VAR],
+  ],
   () => {
     scheduleRecalculate();
   },
@@ -648,7 +710,11 @@ onUnmounted(() => {
 <template>
   <div
     :class="
-      cn('h-full rounded-md bg-card', segmentedMode === 'card' && 'bg-transparent', className)
+      cn(
+        'h-full rounded-md bg-card',
+        segmentedMode === 'card' && 'bg-transparent',
+        className,
+      )
     "
   >
     <VxeGrid
@@ -689,7 +755,11 @@ onUnmounted(() => {
       </template>
 
       <!-- 继承默认的slot -->
-      <template v-for="slotName in delegatedSlots" :key="slotName" #[slotName]="slotProps">
+      <template
+        v-for="slotName in delegatedSlots"
+        :key="slotName"
+        #[slotName]="slotProps"
+      >
         <slot :name="slotName" v-bind="slotProps"></slot>
       </template>
       <template #toolbar-tools="slotProps">
@@ -709,7 +779,10 @@ onUnmounted(() => {
       <template v-if="needsBodyTopInset || slots.top" #top="slotProps">
         <slot name="top" v-bind="slotProps"></slot>
       </template>
-      <template v-if="segmentedMode === 'card' || slots.bottom" #bottom="slotProps">
+      <template
+        v-if="segmentedMode === 'card' || slots.bottom"
+        #bottom="slotProps"
+      >
         <slot name="bottom" v-bind="slotProps"></slot>
       </template>
 
@@ -723,13 +796,18 @@ onUnmounted(() => {
         >
           <div :class="surfaceClass" :style="surfaceStyle">
             <slot name="form">
-              <Form class="[--vben-form-compact-padding:0px] [--vben-form-compact-row-gap:0.5rem]">
+              <Form
+                class="[--vben-form-compact-padding:0px] [--vben-form-compact-row-gap:0.5rem]"
+              >
                 <template
                   v-for="slotName in delegatedFormSlots"
                   :key="slotName"
                   #[slotName]="slotProps"
                 >
-                  <slot :name="`${FORM_SLOT_PREFIX}${slotName}`" v-bind="slotProps"></slot>
+                  <slot
+                    :name="`${FORM_SLOT_PREFIX}${slotName}`"
+                    v-bind="slotProps"
+                  ></slot>
                 </template>
                 <template #reset-before="slotProps">
                   <slot name="reset-before" v-bind="slotProps"></slot>

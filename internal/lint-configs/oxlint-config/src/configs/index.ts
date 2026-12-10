@@ -31,13 +31,20 @@ function mergeOxlintConfigs(...configs: OxlintConfig[]): OxlintConfig {
         ? { ...merged.categories, ...config.categories }
         : (config.categories ?? merged.categories);
     merged.env =
-      merged.env && config.env ? { ...merged.env, ...config.env } : (config.env ?? merged.env);
+      merged.env && config.env
+        ? { ...merged.env, ...config.env }
+        : (config.env ?? merged.env);
     merged.globals =
       merged.globals && config.globals
         ? { ...merged.globals, ...config.globals }
         : (config.globals ?? merged.globals);
-    merged.jsPlugins = [...new Set([...(merged.jsPlugins ?? []), ...(config.jsPlugins ?? [])])];
-    merged.overrides = [...(merged.overrides ?? []), ...(config.overrides ?? [])];
+    merged.jsPlugins = [
+      ...new Set([...(merged.jsPlugins ?? []), ...(config.jsPlugins ?? [])]),
+    ];
+    merged.overrides = [
+      ...(merged.overrides ?? []),
+      ...(config.overrides ?? []),
+    ];
     // options 必须参与合并：桥接（eslint-plugin-oxlint）依据
     // options.typeAware 推导类型感知规则的关停集合，丢失会导致
     // eslint 与 oxlint/tsgolint 重复检查同一批规则。
@@ -45,7 +52,9 @@ function mergeOxlintConfigs(...configs: OxlintConfig[]): OxlintConfig {
       merged.options && config.options
         ? { ...merged.options, ...config.options }
         : (config.options ?? merged.options);
-    merged.plugins = [...new Set([...(merged.plugins ?? []), ...(config.plugins ?? [])])];
+    merged.plugins = [
+      ...new Set([...(merged.plugins ?? []), ...(config.plugins ?? [])]),
+    ];
     merged.rules =
       merged.rules && config.rules
         ? { ...merged.rules, ...config.rules }

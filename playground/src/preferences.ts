@@ -26,54 +26,61 @@ export const overridesPreferences = defineOverridesPreferences({
 
 export type { PlaygroundPreferencesExtension };
 
-export const preferencesExtension = definePreferencesExtension<PlaygroundPreferencesExtension>({
-  tabLabel: 'demos.preferencesExtensionConfig.tabLabel',
-  title: 'demos.preferencesExtensionConfig.title',
-  fields: [
-    {
-      component: 'input',
-      defaultValue: '',
-      key: 'reportTitle',
-      label: 'demos.preferencesExtensionConfig.fields.reportTitle.label',
-      placeholder: 'demos.preferencesExtensionConfig.fields.reportTitle.placeholder',
-    },
-    {
-      component: 'number',
-      componentProps: {
-        max: 8,
-        min: 1,
-        step: 1,
+export const preferencesExtension =
+  definePreferencesExtension<PlaygroundPreferencesExtension>({
+    tabLabel: 'demos.preferencesExtensionConfig.tabLabel',
+    title: 'demos.preferencesExtensionConfig.title',
+    fields: [
+      {
+        component: 'input',
+        defaultValue: '',
+        key: 'reportTitle',
+        label: 'demos.preferencesExtensionConfig.fields.reportTitle.label',
+        placeholder:
+          'demos.preferencesExtensionConfig.fields.reportTitle.placeholder',
       },
-      defaultValue: 4,
-      key: 'defaultVisibleRows',
-      label: 'demos.preferencesExtensionConfig.fields.defaultVisibleRows.label',
-      tip: 'demos.preferencesExtensionConfig.fields.defaultVisibleRows.tip',
-    },
-    {
-      component: 'switch',
-      defaultValue: true,
-      key: 'enableQuickActions',
-      label: 'demos.preferencesExtensionConfig.fields.enableQuickActions.label',
-    },
-    {
-      component: 'select',
-      defaultValue: 'default',
-      key: 'highlightTone',
-      label: 'demos.preferencesExtensionConfig.fields.highlightTone.label',
-      options: [
-        {
-          label: 'demos.preferencesExtensionConfig.fields.highlightTone.options.default',
-          value: 'default',
+      {
+        component: 'number',
+        componentProps: {
+          max: 8,
+          min: 1,
+          step: 1,
         },
-        {
-          label: 'demos.preferencesExtensionConfig.fields.highlightTone.options.success',
-          value: 'success',
-        },
-        {
-          label: 'demos.preferencesExtensionConfig.fields.highlightTone.options.warning',
-          value: 'warning',
-        },
-      ],
-    },
-  ],
-});
+        defaultValue: 4,
+        key: 'defaultVisibleRows',
+        label:
+          'demos.preferencesExtensionConfig.fields.defaultVisibleRows.label',
+        tip: 'demos.preferencesExtensionConfig.fields.defaultVisibleRows.tip',
+      },
+      {
+        component: 'switch',
+        defaultValue: true,
+        key: 'enableQuickActions',
+        label:
+          'demos.preferencesExtensionConfig.fields.enableQuickActions.label',
+      },
+      {
+        component: 'select',
+        defaultValue: 'default',
+        key: 'highlightTone',
+        label: 'demos.preferencesExtensionConfig.fields.highlightTone.label',
+        options: [
+          {
+            label:
+              'demos.preferencesExtensionConfig.fields.highlightTone.options.default',
+            value: 'default',
+          },
+          {
+            label:
+              'demos.preferencesExtensionConfig.fields.highlightTone.options.success',
+            value: 'success',
+          },
+          {
+            label:
+              'demos.preferencesExtensionConfig.fields.highlightTone.options.warning',
+            value: 'warning',
+          },
+        ],
+      },
+    ],
+  });

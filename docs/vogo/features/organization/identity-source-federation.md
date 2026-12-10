@@ -4,11 +4,11 @@
 
 ## 支持范围
 
-| 后台类型       | 协议与流程                                                                 | 可信用户标识                          | 目录同步 |
-| -------------- | -------------------------------------------------------------------------- | ------------------------------------- | -------- |
-| 通用 OAuth 2.0 | 授权码 + S256 PKCE；客户端 basic / post / none；Bearer 用户信息请求        | 管理员配置的稳定用户 ID 字段          | 无       |
-| 通用 OIDC 1.0  | 授权码 + S256 PKCE + nonce；发现文档；RS256 ID Token 校验                  | Issuer / Client / 来源内的 sub        | 无       |
-| SAML 2.0       | SP 发起；RSA SHA-256 签名的 HTTP-Redirect AuthnRequest；HTTP-POST Response | 稳定 NameID，或配置的不可变 Attribute | 无       |
+| 后台类型 | 协议与流程 | 可信用户标识 | 目录同步 |
+| --- | --- | --- | --- |
+| 通用 OAuth 2.0 | 授权码 + S256 PKCE；客户端 basic / post / none；Bearer 用户信息请求 | 管理员配置的稳定用户 ID 字段 | 无 |
+| 通用 OIDC 1.0 | 授权码 + S256 PKCE + nonce；发现文档；RS256 ID Token 校验 | Issuer / Client / 来源内的 sub | 无 |
+| SAML 2.0 | SP 发起；RSA SHA-256 签名的 HTTP-Redirect AuthnRequest；HTTP-POST Response | 稳定 NameID，或配置的不可变 Attribute | 无 |
 
 不实现 OAuth 1.x、SAML 1.x、隐式授权或密码授权。OAuth 2.1 仍按草案看待，采用其授权码和 PKCE 的安全方向，不新增独立的“2.1”选项。Vogo 在本次接入中是登录客户端 / SP；不是授权服务器或 IdP。没有添加 SCIM、SAML Artifact、IdP 主动登录、单点退出（SLO）或通用组织同步。SAML 元数据不发布未实现的 SLO 地址。
 

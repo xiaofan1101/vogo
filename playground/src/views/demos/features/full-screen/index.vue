@@ -10,7 +10,8 @@ const domRef = ref<HTMLElement>();
 
 const { enter, exit, isFullscreen, toggle } = useFullscreen();
 
-const { isFullscreen: isDomFullscreen, toggle: toggleDom } = useFullscreen(domRef);
+const { isFullscreen: isDomFullscreen, toggle: toggleDom } =
+  useFullscreen(domRef);
 </script>
 
 <template>
@@ -22,7 +23,9 @@ const { isFullscreen: isDomFullscreen, toggle: toggleDom } = useFullscreen(domRe
         </Button>
         <Button @click="toggle"> Toggle Window Full Screen </Button>
 
-        <Button :disabled="!isFullscreen" danger @click="exit"> Exit Window Full Screen </Button>
+        <Button :disabled="!isFullscreen" danger @click="exit">
+          Exit Window Full Screen
+        </Button>
 
         <span class="text-nowrap"> Current State: {{ isFullscreen }} </span>
       </div>
@@ -32,7 +35,10 @@ const { isFullscreen: isDomFullscreen, toggle: toggleDom } = useFullscreen(domRe
       <Button type="primary" @click="toggleDom"> Enter Dom Full Screen </Button>
     </Card>
 
-    <div ref="domRef" class="mx-auto mt-10 flex-center h-64 w-1/2 rounded-md bg-yellow-400">
+    <div
+      ref="domRef"
+      class="mx-auto mt-10 flex-center h-64 w-1/2 rounded-md bg-yellow-400"
+    >
       <Button class="mr-2" type="primary" @click="toggleDom">
         {{ isDomFullscreen ? 'Exit Dom Full Screen' : 'Enter Dom Full Screen' }}
       </Button>

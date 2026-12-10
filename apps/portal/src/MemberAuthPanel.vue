@@ -547,7 +547,8 @@ onUnmounted(() => {
           {{ interpolate(t.deleteBlocked, { balance: profile.balance }) }}
         </p>
       </div>
-      <label>{{ t.selectAction
+      <label
+        >{{ t.selectAction
         }}<select
           :value="action + (target ? `:${target}` : '')"
           @change="resetAction(($event.target as HTMLSelectElement).value)"
@@ -560,17 +561,19 @@ onUnmounted(() => {
           >
             {{ item.label }}
           </option>
-        </select></label>
+        </select></label
+      >
       <div v-if="!grant" class="auth-proof">
         <p>{{ t.passwordHint }}</p>
         <form v-if="security.hasLocalPassword" @submit.prevent="passwordProof">
-          <label>{{ t.password
+          <label
+            >{{ t.password
             }}<input
               v-model="password"
               type="password"
               autocomplete="current-password"
-              required
-/></label><button :disabled="busy">{{ t.verify }}</button>
+              required /></label
+          ><button :disabled="busy">{{ t.verify }}</button>
         </form>
         <div class="provider-list">
           <template v-for="identity in security.identities" :key="identity.id">
@@ -607,18 +610,20 @@ onUnmounted(() => {
         v-else-if="action === 'set_password' && grant"
         @submit.prevent="run(() => finishCredential())"
       >
-        <label>{{ t.newPassword
+        <label
+          >{{ t.newPassword
           }}<input
             v-model="newPassword"
             autocomplete="new-password"
             type="password"
             minlength="8"
             maxlength="128"
-            required
-/></label><button :disabled="busy">{{ t.setPassword }}</button>
+            required /></label
+        ><button :disabled="busy">{{ t.setPassword }}</button>
       </form>
       <div v-else-if="action === 'change_email' && grant" class="email-form">
-        <label>{{ t.newEmail
+        <label
+          >{{ t.newEmail
           }}<input
             v-model="email.address"
             type="email"
@@ -631,15 +636,16 @@ onUnmounted(() => {
           {{ email.remaining > 0 ? `${email.remaining} ${t.cooldown}` : t.send }}
         </button>
         <form v-if="email.sent" @submit.prevent="changeEmail">
-          <label>{{ t.code
+          <label
+            >{{ t.code
             }}<input
               v-model="email.code"
               inputmode="numeric"
               autocomplete="one-time-code"
               pattern="[0-9]{6}"
               maxlength="6"
-              required
-/></label><button :disabled="busy">{{ t.emailSubmit }}</button>
+              required /></label
+          ><button :disabled="busy">{{ t.emailSubmit }}</button>
         </form>
       </div>
       <button v-else-if="action === 'unbind_email' && grant" :disabled="busy" @click="unbindEmail">
@@ -650,8 +656,10 @@ onUnmounted(() => {
         class="danger-zone"
         @submit.prevent="deleteAccount"
       >
-        <label>{{ interpolate(t.deleteConfirm, { username: profile.username })
-          }}<input v-model="deleteUsername" autocomplete="off" maxlength="100" required /></label>
+        <label
+          >{{ interpolate(t.deleteConfirm, { username: profile.username })
+          }}<input v-model="deleteUsername" autocomplete="off" maxlength="100" required
+        /></label>
         <button
           class="danger"
           :disabled="
@@ -679,8 +687,9 @@ onUnmounted(() => {
             @click="social(provider, 'login')"
           >
             {{ providerNames[provider.provider]
-            }}<span v-if="provider.migrationUntil"> · {{ t.legacy }}</span>
-</button><small v-if="!sceneFor(provider, userAgent)">{{ t.unavailable }}</small><button
+            }}<span v-if="provider.migrationUntil"> · {{ t.legacy }}</span></button
+          ><small v-if="!sceneFor(provider, userAgent)">{{ t.unavailable }}</small
+          ><button
             v-if="provider.scenes.includes('broker_qr')"
             :disabled="busy"
             @click="startQR(provider)"
@@ -700,7 +709,8 @@ onUnmounted(() => {
       class="sms-form"
     >
       <h4>{{ authenticated && !grant ? t.currentPhone : t.sms }}</h4>
-      <label>{{ t.phone
+      <label
+        >{{ t.phone
         }}<input
           v-model="sms.phone"
           type="tel"
@@ -715,15 +725,16 @@ onUnmounted(() => {
         {{ sms.remaining > 0 ? `${sms.remaining} ${t.cooldown}` : t.send }}
       </button>
       <form v-if="sms.id" @submit.prevent="verifyCode">
-        <label>{{ t.code
+        <label
+          >{{ t.code
           }}<input
             v-model="sms.code"
             inputmode="numeric"
             autocomplete="one-time-code"
             pattern="[0-9]{6}"
             maxlength="6"
-            required
-/></label><button :disabled="busy">{{ t.verify }}</button>
+            required /></label
+        ><button :disabled="busy">{{ t.verify }}</button>
       </form>
     </div>
     <MemberPasswordForgot
@@ -754,8 +765,8 @@ onUnmounted(() => {
         "
         @click="confirm"
       >
-        {{ confirmation.status === 'binding_required' ? t.continue : t.confirm }}
-</button><button @click="cancelConfirmation">{{ t.cancel }}</button>
+        {{ confirmation.status === 'binding_required' ? t.continue : t.confirm }}</button
+      ><button @click="cancelConfirmation">{{ t.cancel }}</button>
     </div>
   </section>
 </template>

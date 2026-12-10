@@ -48,7 +48,10 @@ describe('useAccessStore', () => {
   it('honors a fullPathKey inherited from a parent route', () => {
     const route: any = {
       fullPath: '/detail?id=7',
-      matched: [{ meta: { fullPathKey: false } }, { meta: { title: 'Detail' } }],
+      matched: [
+        { meta: { fullPathKey: false } },
+        { meta: { title: 'Detail' } },
+      ],
       meta: { fullPathKey: false },
       name: 'Detail',
       path: '/detail',
@@ -292,7 +295,9 @@ describe('useAccessStore', () => {
     await store.closeTabByKey(keyToClose, router);
 
     expect(store.tabs).toHaveLength(2);
-    expect(store.tabs.find((tab) => tab.fullPath === keyToClose)).toBeUndefined();
+    expect(
+      store.tabs.find((tab) => tab.fullPath === keyToClose),
+    ).toBeUndefined();
   });
 
   it('closes a tab whose key contains an encoded percent sign', async () => {
@@ -314,7 +319,9 @@ describe('useAccessStore', () => {
     const keyToClose = store.tabs[1]?.key as string;
     expect(keyToClose).toBe('/search?q=50%');
 
-    await expect(store.closeTabByKey(keyToClose, router)).resolves.toBeUndefined();
+    await expect(
+      store.closeTabByKey(keyToClose, router),
+    ).resolves.toBeUndefined();
     expect(store.tabs.map((tab) => tab.name)).toEqual(['Home']);
   });
 
@@ -384,12 +391,20 @@ describe('useAccessStore', () => {
     }
 
     expect(store.tabs.map((item) => item.key)).toEqual(['/a', '/b', '/home']);
-    expect(store.getTabs.map((item) => item.key)).toEqual(['/home', '/a', '/b']);
+    expect(store.getTabs.map((item) => item.key)).toEqual([
+      '/home',
+      '/a',
+      '/b',
+    ]);
 
     // 拖拽回调给出的是渲染顺序的下标：把 /b 拖到 /a 之前
     await store.sortTabs(2, 1);
 
-    expect(store.getTabs.map((item) => item.key)).toEqual(['/home', '/b', '/a']);
+    expect(store.getTabs.map((item) => item.key)).toEqual([
+      '/home',
+      '/b',
+      '/a',
+    ]);
   });
 
   it('pins a tab at its rendered position', async () => {
@@ -408,12 +423,22 @@ describe('useAccessStore', () => {
 
     // 固定标签在原始数组里排在最后，渲染时排在最前
     expect(store.tabs.map((item) => item.name)).toEqual(['A', 'B', 'P1', 'P2']);
-    expect(store.getTabs.map((item) => item.name)).toEqual(['P1', 'P2', 'A', 'B']);
+    expect(store.getTabs.map((item) => item.name)).toEqual([
+      'P1',
+      'P2',
+      'A',
+      'B',
+    ]);
 
     // B 的原始下标是 1，渲染下标是 3
     await store.pinTab(store.tabs[1] as any);
 
-    expect(store.getTabs.map((item) => item.name)).toEqual(['B', 'P1', 'P2', 'A']);
+    expect(store.getTabs.map((item) => item.name)).toEqual([
+      'B',
+      'P1',
+      'P2',
+      'A',
+    ]);
   });
 
   it('unpins a tab at its rendered position', async () => {
@@ -433,6 +458,11 @@ describe('useAccessStore', () => {
     // 取消固定后 P1 的原始下标是 2，渲染下标是 3
     await store.unpinTab(store.tabs[2] as any);
 
-    expect(store.getTabs.map((item) => item.name)).toEqual(['P2', 'P1', 'A', 'B']);
+    expect(store.getTabs.map((item) => item.name)).toEqual([
+      'P2',
+      'P1',
+      'A',
+      'B',
+    ]);
   });
 });

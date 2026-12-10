@@ -36,7 +36,9 @@ export const defaultResponseInterceptor = ({
             ? successCode(responseData[codeField])
             : responseData[codeField] === successCode
         ) {
-          return isFunction(dataField) ? dataField(responseData) : responseData[dataField];
+          return isFunction(dataField)
+            ? dataField(responseData)
+            : responseData[dataField];
         }
       }
       throw Object.assign({}, response, { response });
@@ -106,7 +108,9 @@ export const authenticateResponseInterceptor = ({
         return client.request(error.config.url, { ...error.config });
       } catch (refreshError) {
         // 如果刷新 token 失败，处理错误（如强制登出或跳转登录页面）
-        client.refreshTokenQueue.forEach((callback) => callback(null, refreshError));
+        client.refreshTokenQueue.forEach((callback) =>
+          callback(null, refreshError),
+        );
         client.refreshTokenQueue = [];
         console.error('Refresh token failed, please login again.');
         await doReAuthenticate();

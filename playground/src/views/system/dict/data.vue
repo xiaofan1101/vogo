@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import type { OnActionClickParams, VxeTableGridOptions } from '#/adapter/vxe-table';
+import type {
+  OnActionClickParams,
+  VxeTableGridOptions,
+} from '#/adapter/vxe-table';
 import type { SystemDictApi } from '#/api';
 
 import { computed, onMounted, watch } from 'vue';
@@ -28,7 +31,9 @@ const dictCode = computed(() => String(route.params.code ?? ''));
 // 标签页在布局里才登记，setup 阶段调用 setTabTitle 找不到标签。
 // 挂载后再写入，并用 computed 跟随编码和语言变化。
 onMounted(() => {
-  setTabTitle(computed(() => `${$t('system.dict.dataTitle')} - ${dictCode.value}`));
+  setTabTitle(
+    computed(() => `${$t('system.dict.dataTitle')} - ${dictCode.value}`),
+  );
 });
 
 const [FormModal, formModalApi] = useVbenModal({
@@ -74,7 +79,10 @@ watch(dictCode, () => {
   refreshGrid();
 });
 
-function onActionClick({ code, row }: OnActionClickParams<SystemDictApi.SystemDictData>) {
+function onActionClick({
+  code,
+  row,
+}: OnActionClickParams<SystemDictApi.SystemDictData>) {
   switch (code) {
     case 'delete': {
       onDelete(row);

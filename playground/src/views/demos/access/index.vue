@@ -83,7 +83,11 @@ async function handleToggleAccessMode() {
         切换为 Super 账号
       </Button>
 
-      <Button :type="roleButtonType('admin')" class="mx-4" @click="changeAccount('admin')">
+      <Button
+        :type="roleButtonType('admin')"
+        class="mx-4"
+        @click="changeAccount('admin')"
+      >
         切换为 Admin 账号
       </Button>
       <Button :type="roleButtonType('user')" @click="changeAccount('user')">

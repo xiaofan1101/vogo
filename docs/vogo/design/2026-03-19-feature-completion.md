@@ -48,11 +48,11 @@
 
 ### 改动文件
 
-| 文件                     | 改动                                                           |
-| ------------------------ | -------------------------------------------------------------- |
-| `service/online.go`      | 重写：SaveSession / List（SCAN） / Kick（DEL） / RemoveSession |
-| `service/auth.go`        | Login 成功后调用 SaveSession，Logout 调用 RemoveSession        |
-| `middleware/auth.go`     | Token 解析后校验 Redis 中是否存在会话 key，不存在则拒绝        |
+| 文件                          | 改动                                                           |
+| ----------------------------- | -------------------------------------------------------------- |
+| `service/online.go`           | 重写：SaveSession / List（SCAN） / Kick（DEL） / RemoveSession |
+| `service/auth.go`             | Login 成功后调用 SaveSession，Logout 调用 RemoveSession        |
+| `middleware/auth.go`          | Token 解析后校验 Redis 中是否存在会话 key，不存在则拒绝        |
 | `api/admin/monitor/online.go` | OnlineItem 增加 `userAgent` 字段                               |
 
 ### 逻辑流程
@@ -124,12 +124,12 @@ ALTER TABLE shared.sys_log RENAME COLUMN resp_body TO response_body;
 
 ### 现有代码同步修改
 
-| 文件                                   | 改动                                                                                          |
-| -------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `service/oper_log.go`                  | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
-| `api/admin/monitor/oper_log.go`             | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步                 |
-| 前端 `api/system/oper-log.ts`          | Item 接口字段名更新                                                                           |
-| 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新                                                                         |
+| 文件 | 改动 |
+| --- | --- |
+| `service/oper_log.go` | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
+| `api/admin/monitor/oper_log.go` | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步 |
+| 前端 `api/system/oper-log.ts` | Item 接口字段名更新 |
+| 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新 |
 
 ---
 
@@ -167,13 +167,13 @@ type CronFunc func(ctx context.Context) error
 
 ### 生命周期
 
-| 事件           | 动作                                                                  |
-| -------------- | --------------------------------------------------------------------- |
-| 服务启动       | `internal/cmd/boot.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
-| SetStatus 启用 | 调用 `AddTask()` 添加调度                                             |
-| SetStatus 禁用 | 调用 `RemoveTask()` 移除调度                                          |
-| Edit 保存      | 如果任务启用中，先 RemoveTask 再 AddTask                              |
-| Delete 删除    | 调用 `RemoveTask()`                                                   |
+| 事件 | 动作 |
+| --- | --- |
+| 服务启动 | `internal/cmd/boot.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
+| SetStatus 启用 | 调用 `AddTask()` 添加调度 |
+| SetStatus 禁用 | 调用 `RemoveTask()` 移除调度 |
+| Edit 保存 | 如果任务启用中，先 RemoveTask 再 AddTask |
+| Delete 删除 | 调用 `RemoveTask()` |
 
 ### 字段说明
 

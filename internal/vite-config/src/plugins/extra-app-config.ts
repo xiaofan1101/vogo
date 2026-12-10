@@ -1,6 +1,10 @@
 import type { PluginOption } from 'vite';
 
-import { colors, generatorContentHash, readPackageJSON } from '@vben/node-utils';
+import {
+  colors,
+  generatorContentHash,
+  readPackageJSON,
+} from '@vben/node-utils';
 
 import { loadEnv } from '../utils/env';
 
@@ -54,7 +58,9 @@ async function viteExtraAppConfigPlugin({
         // 清空 dist 的窗口，ERR_MODULE_NOT_FOUND（post-update 实测）。
         const reason = error instanceof Error ? error.message : String(error);
         console.log(
-          colors.red(`configuration file configuration file failed to package:\n${reason}`),
+          colors.red(
+            `configuration file configuration file failed to package:\n${reason}`,
+          ),
         );
       }
     },

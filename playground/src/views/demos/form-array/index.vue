@@ -38,7 +38,9 @@ function encodeArrayFormValues(values: Readonly<ArrayFormValues>) {
 
 type ArraySubmitValues = ReturnType<typeof encodeArrayFormValues>;
 
-function decodeArrayFormValues(values: Readonly<ArraySubmitValues>): ArrayFormValues {
+function decodeArrayFormValues(
+  values: Readonly<ArraySubmitValues>,
+): ArrayFormValues {
   return {
     ...values,
     contacts: values.contacts.map((contact) => ({
@@ -49,7 +51,9 @@ function decodeArrayFormValues(values: Readonly<ArraySubmitValues>): ArrayFormVa
 }
 
 const submitValues = ref<Partial<ArraySubmitValues>>({});
-const formattedSubmitValues = computed(() => JSON.stringify(submitValues.value, null, 2));
+const formattedSubmitValues = computed(() =>
+  JSON.stringify(submitValues.value, null, 2),
+);
 const outputClass = [
   'bg-muted',
   'text-muted-foreground',
@@ -79,7 +83,9 @@ const schema: VbenFormSchema<ArrayFormValues>[] = [
           const planName = values.planName;
           return {
             disabled: !planName,
-            placeholder: planName ? `${planName} 的补充说明` : '请先填写方案名称',
+            placeholder: planName
+              ? `${planName} 的补充说明`
+              : '请先填写方案名称',
             rows: 2,
           };
         })();
@@ -142,7 +148,8 @@ const schema: VbenFormSchema<ArrayFormValues>[] = [
           async resolve({ schema: ctx }) {
             const componentProps = await {
               disabled: ctx?.row?.role === 'viewer',
-              placeholder: ctx?.row?.role === 'viewer' ? '观察员无需电话' : '请输入电话',
+              placeholder:
+                ctx?.row?.role === 'viewer' ? '观察员无需电话' : '请输入电话',
             };
             return { componentProps };
           },

@@ -10,7 +10,10 @@ import { useAccess } from '@vben/access';
 import { VbenTableAction as VbenTableActionCore } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 import { $te } from '@vben/locales';
-import { setupVbenVxeTable, useVbenVxeGrid as useGrid } from '@vben/plugins/vxe-table';
+import {
+  setupVbenVxeTable,
+  useVbenVxeGrid as useGrid,
+} from '@vben/plugins/vxe-table';
 import { useDictStore } from '@vben/stores';
 import { get, isFunction, isString } from '@vben/utils';
 
@@ -72,7 +75,11 @@ setupVbenVxeTable({
     vxeUI.renderer.add('CellLink', {
       renderTableDefault(renderOpts) {
         const { props } = renderOpts;
-        return h(Button, { size: 'small', type: 'link' }, { default: () => props?.text });
+        return h(
+          Button,
+          { size: 'small', type: 'link' },
+          { default: () => props?.text },
+        );
       },
     });
 
@@ -189,7 +196,9 @@ setupVbenVxeTable({
             text: $t('common.detail'),
           },
         };
-        const operations: Array<Recordable<any>> = (options || ['edit', 'detail', 'delete'])
+        const operations: Array<Recordable<any>> = (
+          options || ['edit', 'detail', 'delete']
+        )
           .map((opt) => {
             if (isString(opt)) {
               return presets[opt]
@@ -231,7 +240,9 @@ setupVbenVxeTable({
               default: () => {
                 const content = [];
                 if (opt.icon) {
-                  content.push(h(IconifyIcon, { class: 'size-5', icon: opt.icon }));
+                  content.push(
+                    h(IconifyIcon, { class: 'size-5', icon: opt.icon }),
+                  );
                 }
                 content.push(opt.text);
                 return content;
@@ -282,7 +293,9 @@ setupVbenVxeTable({
                 h(
                   'div',
                   { class: 'truncate' },
-                  $t('ui.actionMessage.deleteConfirm', [row[attrs?.nameField || 'name']]),
+                  $t('ui.actionMessage.deleteConfirm', [
+                    row[attrs?.nameField || 'name'],
+                  ]),
                 ),
             },
           );
@@ -304,12 +317,18 @@ setupVbenVxeTable({
               default: () => {
                 const content = [];
                 if (menuIcon) {
-                  content.push(h(IconifyIcon, { class: 'size-5', icon: menuIcon }));
+                  content.push(
+                    h(IconifyIcon, { class: 'size-5', icon: menuIcon }),
+                  );
                 }
                 if (menuText) {
                   content.push(h('span', menuText));
                 }
-                return h('div', { class: 'inline-flex items-center gap-1 leading-none' }, content);
+                return h(
+                  'div',
+                  { class: 'inline-flex items-center gap-1 leading-none' },
+                  content,
+                );
               },
             },
           );
@@ -319,7 +338,8 @@ setupVbenVxeTable({
           button: () => btns,
           menu: () => {
             // 未配置 menuCodes 时，renderMode=menu 仍然将全部操作收入下拉菜单。
-            const hasMenuCodes = Array.isArray(menuCodes) && menuCodes.length > 0;
+            const hasMenuCodes =
+              Array.isArray(menuCodes) && menuCodes.length > 0;
             const menuCodeSet = new Set(menuCodes);
             const inlineBtns = hasMenuCodes
               ? operations
@@ -338,7 +358,10 @@ setupVbenVxeTable({
                       Dropdown,
                       {
                         getPopupContainer: () => document.body,
-                        placement: column.align === 'left' ? 'bottomLeft' : 'bottomRight',
+                        placement:
+                          column.align === 'left'
+                            ? 'bottomLeft'
+                            : 'bottomRight',
                         trigger: ['click'],
                         ...dropdownProps,
                       },
@@ -356,9 +379,11 @@ setupVbenVxeTable({
                           h(
                             'div',
                             {
-                              class: 'ant-dropdown-menu flex flex-col gap-1 p-1',
+                              class:
+                                'ant-dropdown-menu flex flex-col gap-1 p-1',
 
-                              onClick: (event: MouseEvent) => event.stopPropagation(),
+                              onClick: (event: MouseEvent) =>
+                                event.stopPropagation(),
 
                               style: {
                                 minWidth: '80px',
@@ -403,9 +428,18 @@ export const useVbenVxeGrid = <
   TSubmitValues extends FormValues = TFormValues,
 >(
   ...rest: Parameters<
-    typeof useGrid<T, ComponentType, ComponentPropsMap, TFormValues, TSubmitValues>
+    typeof useGrid<
+      T,
+      ComponentType,
+      ComponentPropsMap,
+      TFormValues,
+      TSubmitValues
+    >
   >
-) => useGrid<T, ComponentType, ComponentPropsMap, TFormValues, TSubmitValues>(...rest);
+) =>
+  useGrid<T, ComponentType, ComponentPropsMap, TFormValues, TSubmitValues>(
+    ...rest,
+  );
 
 /**
  * 表格操作按钮组件
@@ -421,7 +455,8 @@ export const VbenTableAction = defineComponent(
       if (!auth) return true;
       return hasAccessByCodes(Array.isArray(auth) ? auth : [auth]);
     }
-    return () => h(VbenTableActionCore, { hasPermission, ...props, ...attrs }, slots);
+    return () =>
+      h(VbenTableActionCore, { hasPermission, ...props, ...attrs }, slots);
   },
   {
     name: 'VbenTableAction',
@@ -433,5 +468,7 @@ export type OnActionClickParams<T = Recordable<any>> = {
   code: string;
   row: T;
 };
-export type OnActionClickFn<T = Recordable<any>> = (params: OnActionClickParams<T>) => void;
+export type OnActionClickFn<T = Recordable<any>> = (
+  params: OnActionClickParams<T>,
+) => void;
 export type * from '@vben/plugins/vxe-table';

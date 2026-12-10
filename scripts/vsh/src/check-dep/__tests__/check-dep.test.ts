@@ -151,7 +151,9 @@ describe('runKnipCheck', () => {
     await runKnipCheck();
 
     expect(process.exitCode).toBe(1);
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('unable to parse knip output'));
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('unable to parse knip output'),
+    );
   });
 
   it('exits 1 when knip fails to run', async () => {

@@ -42,9 +42,18 @@ function getDialog() {
 
 function isDisplayed(element: Element | null) {
   if (!(element instanceof HTMLElement) || !element.isConnected) return false;
-  for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+  for (
+    let current: HTMLElement | null = element;
+    current;
+    current = current.parentElement
+  ) {
     const style = getComputedStyle(current);
-    if (current.hidden || style.display === 'none' || style.visibility === 'hidden') return false;
+    if (
+      current.hidden ||
+      style.display === 'none' ||
+      style.visibility === 'hidden'
+    )
+      return false;
   }
   return true;
 }
@@ -52,7 +61,12 @@ function isDisplayed(element: Element | null) {
 async function mountCachedPages(
   options: Pick<
     DrawerApiOptions,
-    'appendToMain' | 'destroyOnClose' | 'onBeforeClose' | 'onClosed' | 'onOpenChange' | 'onOpened'
+    | 'appendToMain'
+    | 'destroyOnClose'
+    | 'onBeforeClose'
+    | 'onClosed'
+    | 'onOpenChange'
+    | 'onOpened'
   > & {
     connected?: boolean;
     openInitially?: boolean;
@@ -136,7 +150,8 @@ async function mountCachedPages(
   const PageB = defineComponent({
     name: 'Issue8444PageB',
     setup() {
-      if (!pageBDrawer) return () => h('section', { 'data-page': 'B' }, 'Page B');
+      if (!pageBDrawer)
+        return () => h('section', { 'data-page': 'B' }, 'Page B');
       const [Drawer, drawerApi] = useVbenDrawer({
         appendToMain: true,
         destroyOnClose: false,
@@ -147,7 +162,9 @@ async function mountCachedPages(
     },
   });
   const current = shallowRef(PageA);
-  activeApp = createApp(() => h(KeepAlive, null, { default: () => h(current.value) }));
+  activeApp = createApp(() =>
+    h(KeepAlive, null, { default: () => h(current.value) }),
+  );
   activeApp.mount(host);
   await settle();
   if (!api) throw new Error('Drawer API was not captured');
@@ -190,8 +207,12 @@ describe('issue #8444: cached page drawer visibility', () => {
     expect(fixture.main.querySelector('[data-page="A"]')).toBeNull();
     // Existing KeepAlive semantics require preserving the logical open state.
     expect(fixture.api.store.state.isOpen).toBe(true);
-    expect.soft(isDisplayed(document.querySelector('[role="dialog"]'))).toBe(false);
-    expect.soft(isDisplayed(document.querySelector('[data-dismissable-drawer]'))).toBe(false);
+    expect
+      .soft(isDisplayed(document.querySelector('[role="dialog"]')))
+      .toBe(false);
+    expect
+      .soft(isDisplayed(document.querySelector('[data-dismissable-drawer]')))
+      .toBe(false);
   });
 
   it('preserves the draft when returning to the cached page', async () => {
@@ -204,9 +225,9 @@ describe('issue #8444: cached page drawer visibility', () => {
     await fixture.activate('A');
     expect(fixture.api.store.state.isOpen).toBe(true);
     expect(isDisplayed(document.querySelector('[role="dialog"]'))).toBe(true);
-    expect(document.querySelector<HTMLInputElement>('[data-draft="A"]')?.value).toBe(
-      'issue-8444-draft',
-    );
+    expect(
+      document.querySelector<HTMLInputElement>('[data-draft="A"]')?.value,
+    ).toBe('issue-8444-draft');
   });
 
   it('closes a body-mounted drawer when its cached page is inactive', async () => {
@@ -240,7 +261,9 @@ describe('issue #8444: cached page drawer visibility', () => {
   it('does not close the inactive drawer when Escape is pressed on another page', async () => {
     const fixture = await mountCachedPages();
     await fixture.activate('B');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
     await settle();
     expect(fixture.api.store.state.isOpen).toBe(true);
   });
@@ -256,9 +279,13 @@ describe('issue #8444: cached page drawer visibility', () => {
     await fixture.activate('A');
     const dialogs = [...document.querySelectorAll('[role="dialog"]')];
     expect(dialogs.filter((dialog) => isDisplayed(dialog))).toEqual([dialogA]);
-    expect(document.querySelectorAll('[data-dismissable-drawer]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-dismissable-drawer]')).toHaveLength(
+      1,
+    );
     expect(document.body.style.overflow).toBe('hidden');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
     await settle();
     expect(fixture.api.store.state.isOpen).toBe(false);
     expect(apiB.store.state.isOpen).toBe(true);
@@ -266,7 +293,12 @@ describe('issue #8444: cached page drawer visibility', () => {
 
   it('does not simulate drawer open or close callbacks when switching cached pages', async () => {
     vi.useFakeTimers({
-      toFake: ['cancelAnimationFrame', 'clearTimeout', 'requestAnimationFrame', 'setTimeout'],
+      toFake: [
+        'cancelAnimationFrame',
+        'clearTimeout',
+        'requestAnimationFrame',
+        'setTimeout',
+      ],
     });
     const onBeforeClose = vi.fn();
     const onClosed = vi.fn();
@@ -308,7 +340,9 @@ describe('issue #8444: cached page drawer visibility', () => {
       expect(onClosed).toHaveBeenCalledTimes(1);
       await fixture.activate('A');
       expect(fixture.api.store.state.isOpen).toBe(false);
-      expect(isDisplayed(document.querySelector('[role="dialog"]'))).toBe(false);
+      expect(isDisplayed(document.querySelector('[role="dialog"]'))).toBe(
+        false,
+      );
     },
   );
 

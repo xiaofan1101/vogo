@@ -168,14 +168,14 @@ async function handleOk() {
 
 `src/views/__tests__` 的测试扫描所有页面：
 
-| 约定                                                                                                                                                                                                                                              | 测试                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 每个列定义写像素 `width`（50～360）；每个 `<a-table>` 有 `:scroll=` 或 `table-layout="fixed"`                                                                                                                                                     | `table-column-widths.test.ts`                                           |
-| 可修改的管理列表有审计四列（`...createAuditColumns()`）；末尾列顺序固定为 `status, sort, createdByName, createdAt, updatedByName, updatedAt`（操作列除外）；不显示 `createdBy`、`updatedBy`、`deletedAt`、`deletedBy`；有排序字段的表显示 sort 列 | `list-display-consistency.test.ts`                                      |
-| 可编辑的二值状态列用 `<TableStatusSwitch>`；日志、只读、多状态列表不用                                                                                                                                                                            | `status-column-consistency.test.ts`                                     |
-| 普通管理表同时有 `<TableBatchActions>` 和 `:row-selection`；树表、只读表、状态机表没有批量操作；单条删除后清空勾选                                                                                                                                | `batch-operation-consistency.test.ts`                                   |
-| `validate()`、`validateFields()` 放在带 `catch` 的 `try` 里，或链式接 `.catch`                                                                                                                                                                    | `form-validation-failure.test.ts`                                       |
-| 模板里的时间格式化后显示，不用 `toLocaleString`；流水、日志类列表的时间列标题按具体业务事件命名                                                                                                                                                   | `template-time-display.test.ts`、`operational-timestamp-labels.test.ts` |
+| 约定 | 测试 |
+| --- | --- |
+| 每个列定义写像素 `width`（50～360）；每个 `<a-table>` 有 `:scroll=` 或 `table-layout="fixed"` | `table-column-widths.test.ts` |
+| 可修改的管理列表有审计四列（`...createAuditColumns()`）；末尾列顺序固定为 `status, sort, createdByName, createdAt, updatedByName, updatedAt`（操作列除外）；不显示 `createdBy`、`updatedBy`、`deletedAt`、`deletedBy`；有排序字段的表显示 sort 列 | `list-display-consistency.test.ts` |
+| 可编辑的二值状态列用 `<TableStatusSwitch>`；日志、只读、多状态列表不用 | `status-column-consistency.test.ts` |
+| 普通管理表同时有 `<TableBatchActions>` 和 `:row-selection`；树表、只读表、状态机表没有批量操作；单条删除后清空勾选 | `batch-operation-consistency.test.ts` |
+| `validate()`、`validateFields()` 放在带 `catch` 的 `try` 里，或链式接 `.catch` | `form-validation-failure.test.ts` |
+| 模板里的时间格式化后显示，不用 `toLocaleString`；流水、日志类列表的时间列标题按具体业务事件命名 | `template-time-display.test.ts`、`operational-timestamp-labels.test.ts` |
 
 查询用的时间范围选择器用 `HistoryRangePicker`，或绑定 `utils/date-picker-presets.ts` 里与类型匹配的快捷项（`utils/__tests__/date-picker-presets.test.ts`）。
 
@@ -244,27 +244,27 @@ async function handleOk() {
 
 ## 15. 通用组件与工具
 
-| 组件或工具                                                               | 用途                                                    |
-| ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| `components/business-data-view.vue`                                      | 列表页外框：标题、搜索、操作区、导出、回收站入口        |
-| `components/list-more-filters.vue`                                       | 「更多筛选」面板                                        |
-| `components/list-page-toolbar.vue`                                       | 搜索区和操作区两栏布局                                  |
-| `components/table-status-switch.vue`                                     | 列表状态开关，自带加载、字段权限和失败回滚              |
-| `components/table-batch-actions.vue`                                     | 批量启用、停用、删除栏，带权限码判断                    |
-| `components/dict-tag.vue`、`dict-select.vue`                             | 字典标签、字典下拉                                      |
-| `components/user-select.vue`                                             | 远程搜索选择用户                                        |
-| `components/history-range-picker.vue`                                    | 历史时间范围选择器，自带快捷项                          |
-| `components/avatar-upload.vue`                                           | 头像裁剪上传                                            |
-| `components/resizable-table/`                                            | 全局替换 `ATable`：按字段权限隐藏列、拖动列宽、注册导出 |
-| `components/field-aware-controls.ts`                                     | 全局替换 `AFormItem`：按字段权限隐藏或置为只读          |
-| `composables/use-table-batch-selection.ts`                               | 批量勾选与批量操作                                      |
-| `composables/use-field-access.ts`                                        | 字段权限                                                |
-| `composables/use-dict-options.ts`                                        | 字典选项与缓存                                          |
-| `utils/audit-columns.ts`                                                 | 审计四列                                                |
-| `utils/list-filters.ts`、`complete-list-filter-fields.ts`                | 列表筛选参数与字段                                      |
-| `utils/list-text.ts`                                                     | `joinList`、`labelText`、`labelValue`、`withNote`       |
-| `utils/interface-time.ts`、`date-time-cell.ts`、`date-picker-presets.ts` | 界面时区时间、时间列、选择器快捷项                      |
-| `utils/csv.ts`、`stored-file-download.ts`                                | CSV 下载、签名地址下载                                  |
+| 组件或工具 | 用途 |
+| --- | --- |
+| `components/business-data-view.vue` | 列表页外框：标题、搜索、操作区、导出、回收站入口 |
+| `components/list-more-filters.vue` | 「更多筛选」面板 |
+| `components/list-page-toolbar.vue` | 搜索区和操作区两栏布局 |
+| `components/table-status-switch.vue` | 列表状态开关，自带加载、字段权限和失败回滚 |
+| `components/table-batch-actions.vue` | 批量启用、停用、删除栏，带权限码判断 |
+| `components/dict-tag.vue`、`dict-select.vue` | 字典标签、字典下拉 |
+| `components/user-select.vue` | 远程搜索选择用户 |
+| `components/history-range-picker.vue` | 历史时间范围选择器，自带快捷项 |
+| `components/avatar-upload.vue` | 头像裁剪上传 |
+| `components/resizable-table/` | 全局替换 `ATable`：按字段权限隐藏列、拖动列宽、注册导出 |
+| `components/field-aware-controls.ts` | 全局替换 `AFormItem`：按字段权限隐藏或置为只读 |
+| `composables/use-table-batch-selection.ts` | 批量勾选与批量操作 |
+| `composables/use-field-access.ts` | 字段权限 |
+| `composables/use-dict-options.ts` | 字典选项与缓存 |
+| `utils/audit-columns.ts` | 审计四列 |
+| `utils/list-filters.ts`、`complete-list-filter-fields.ts` | 列表筛选参数与字段 |
+| `utils/list-text.ts` | `joinList`、`labelText`、`labelValue`、`withNote` |
+| `utils/interface-time.ts`、`date-time-cell.ts`、`date-picker-presets.ts` | 界面时区时间、时间列、选择器快捷项 |
+| `utils/csv.ts`、`stored-file-download.ts` | CSV 下载、签名地址下载 |
 
 ## 16. 测试
 

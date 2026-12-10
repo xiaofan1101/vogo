@@ -188,13 +188,13 @@ function useVersion(config: FlowConfig) {
         <a-tab-pane key="base" :tab="t('base')">
           <a-form layout="vertical" class="grid gap-x-6 md:grid-cols-2" :disabled="!editable">
             <a-form-item :label="t('name')" required>
-              <a-input v-model:value="draft.name" :maxlength="128" />
-</a-form-item><a-form-item :label="t('code')" required>
+              <a-input v-model:value="draft.name" :maxlength="128" /> </a-form-item
+            ><a-form-item :label="t('code')" required>
               <a-input v-model:value="draft.code" :maxlength="80" :placeholder="t('codeHint')" />
             </a-form-item>
             <a-form-item :label="t('category')">
-              <a-input v-model:value="draft.category" :maxlength="80" />
-</a-form-item><a-form-item :label="t('enabled')">
+              <a-input v-model:value="draft.category" :maxlength="80" /> </a-form-item
+            ><a-form-item :label="t('enabled')">
               <a-switch v-model:checked="draft.enabled" />
             </a-form-item>
             <a-form-item :label="t('description')" class="md:col-span-2">
@@ -213,7 +213,8 @@ function useVersion(config: FlowConfig) {
         </a-tab-pane>
         <a-tab-pane key="form" :tab="t('formDesigner')">
           <div class="mb-4 flex justify-between">
-            <span>{{ t('formHint') }}</span><a-button
+            <span>{{ t('formHint') }}</span
+            ><a-button
               v-if="editable"
               :disabled="draft.config.fields.length >= 50"
               @click="addField"
@@ -245,8 +246,8 @@ function useVersion(config: FlowConfig) {
               />
               <div class="flex items-center justify-between">
                 <a-checkbox v-model:checked="field.required" :disabled="!editable">
-                  {{ t('required') }}
-</a-checkbox><a-button
+                  {{ t('required') }} </a-checkbox
+                ><a-button
                   v-if="editable"
                   danger
                   type="text"
@@ -265,7 +266,8 @@ function useVersion(config: FlowConfig) {
               class="mt-3 w-full"
             />
           </div>
-          <a-divider>{{ t('formPreview') }}</a-divider><FlowForm v-model:value="preview" :fields="draft.config.fields" />
+          <a-divider>{{ t('formPreview') }}</a-divider
+          ><FlowForm v-model:value="preview" :fields="draft.config.fields" />
         </a-tab-pane>
         <a-tab-pane key="steps" :tab="t('stepDesigner')">
           <a-alert class="mb-4" type="info" show-icon :message="t('stepHint')" />
@@ -282,8 +284,8 @@ function useVersion(config: FlowConfig) {
                 >
                   <div class="mb-2 flex justify-between">
                     <a-tag :color="node.kind === 'approval' ? 'blue' : 'purple'">
-                      {{ t(node.kind) }}
-</a-tag><span class="text-muted-foreground">{{ index + 1 }}</span>
+                      {{ t(node.kind) }} </a-tag
+                    ><span class="text-muted-foreground">{{ index + 1 }}</span>
                   </div>
                   <strong>{{ node.name }}</strong>
                   <div class="mt-2 text-xs text-muted-foreground">
@@ -295,8 +297,8 @@ function useVersion(config: FlowConfig) {
               </template>
               <div v-if="editable" class="my-5 flex flex-wrap justify-center gap-2">
                 <a-button :disabled="draft.config.steps.length >= 50" @click="addStep('approval')">
-                  + {{ t('approval') }}
-</a-button><a-button :disabled="draft.config.steps.length >= 50" @click="addStep('cc')">
+                  + {{ t('approval') }} </a-button
+                ><a-button :disabled="draft.config.steps.length >= 50" @click="addStep('cc')">
                   + {{ t('cc') }}
                 </a-button>
               </div>
@@ -307,21 +309,21 @@ function useVersion(config: FlowConfig) {
                 <h3 class="text-base font-semibold">{{ t('nodeSettings') }}</h3>
                 <a-space v-if="editable">
                   <a-button :disabled="selected === 0" @click="move(selected, -1)">
-                    {{ t('up') }}
-</a-button><a-button
+                    {{ t('up') }} </a-button
+                  ><a-button
                     :disabled="selected === draft.config.steps.length - 1"
                     @click="move(selected, 1)"
                   >
-                    {{ t('down') }}
-</a-button><a-button danger @click="removeStep">{{ t('remove') }}</a-button>
+                    {{ t('down') }} </a-button
+                  ><a-button danger @click="removeStep">{{ t('remove') }}</a-button>
                 </a-space>
               </div>
               <a-form layout="vertical" :disabled="!editable">
                 <a-form-item :label="t('nodeName')" required>
-                  <a-input v-model:value="step.name" :maxlength="80" />
-</a-form-item><a-form-item :label="t('fieldKey')">
-                  <a-input v-model:value="step.key" :maxlength="80" />
-</a-form-item><a-form-item :label="t('assignees')">
+                  <a-input v-model:value="step.name" :maxlength="80" /> </a-form-item
+                ><a-form-item :label="t('fieldKey')">
+                  <a-input v-model:value="step.key" :maxlength="80" /> </a-form-item
+                ><a-form-item :label="t('assignees')">
                   <a-radio-group
                     v-model:value="step.assigneeType"
                     :options="
@@ -334,8 +336,8 @@ function useVersion(config: FlowConfig) {
                     v-model:value="step.userIds"
                     multiple
                     :disabled="!editable"
-                  />
-</a-form-item><a-form-item v-if="step.assigneeType === 'roles'">
+                  /> </a-form-item
+                ><a-form-item v-if="step.assigneeType === 'roles'">
                   <ActorSelect
                     v-model:value="step.roleIds"
                     kind="roles"
@@ -347,18 +349,19 @@ function useVersion(config: FlowConfig) {
                   <a-radio-group
                     v-model:value="step.mode"
                     :options="['all', 'any'].map((value) => ({ value, label: t(value) }))"
-                  />
-</a-form-item><a-form-item v-if="step.kind === 'approval'" :label="t('dueHours')">
+                  /> </a-form-item
+                ><a-form-item v-if="step.kind === 'approval'" :label="t('dueHours')">
                   <a-input-number v-model:value="step.dueHours" :min="0" :max="8760" /><span
                     class="ml-3 text-muted-foreground"
-                    >{{ t('dueHint') }}</span>
+                    >{{ t('dueHint') }}</span
+                  >
                 </a-form-item>
                 <a-form-item :label="t('conditional')">
                   <a-switch
                     :checked="!!step.condition"
                     @change="(v: any) => condition(!!v)"
-                  />
-</a-form-item><template v-if="step.condition">
+                  /> </a-form-item
+                ><template v-if="step.condition">
                   <div class="grid grid-cols-2 gap-3">
                     <a-select
                       v-model:value="step.condition.field"
@@ -396,26 +399,28 @@ function useVersion(config: FlowConfig) {
                   :title="`${item.name} · v${item.version}`"
                   :description="timeText(item.createdAt)"
                 /><a-tag v-if="item.id === draft.publishedVersionId" color="green">
-                  {{ t('currentVersion') }}
-</a-tag><a-button v-if="editable" @click="useVersion(item.config)">
+                  {{ t('currentVersion') }} </a-tag
+                ><a-button v-if="editable" @click="useVersion(item.config)">
                   {{ t('copyAsDraft') }}
                 </a-button>
               </a-list-item>
             </template>
           </a-list>
         </a-tab-pane>
-      </a-tabs>
-</a-spin><template #footer>
+      </a-tabs> </a-spin
+    ><template #footer>
       <div class="flex items-center justify-between">
-        <span class="text-muted-foreground">{{ dirty ? t('unsaved') : t('savedState') }}</span><a-space>
-          <a-button @click="close">{{ t('close') }}</a-button><a-button
+        <span class="text-muted-foreground">{{ dirty ? t('unsaved') : t('savedState') }}</span
+        ><a-space>
+          <a-button @click="close">{{ t('close') }}</a-button
+          ><a-button
             v-if="hasAccessByCodes(['flow:definition:publish'])"
             :disabled="draft.id === '0' || dirty || loading"
             :loading="saving"
             @click="publish"
           >
-            {{ t('publish') }}
-</a-button><a-button
+            {{ t('publish') }} </a-button
+          ><a-button
             v-if="editable"
             type="primary"
             :disabled="!dirty || loading"

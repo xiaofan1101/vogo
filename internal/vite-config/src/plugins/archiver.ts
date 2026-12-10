@@ -8,7 +8,9 @@ import { join, resolve } from 'node:path';
 
 import { ZipArchive } from 'archiver';
 
-export const viteArchiverPlugin = (options: ArchiverPluginOptions = {}): PluginOption => {
+export const viteArchiverPlugin = (
+  options: ArchiverPluginOptions = {},
+): PluginOption => {
   // vite build --watch 下，BUNDLE_END 事件里对 bundle.close() 的调用既不
   // await 也不 catch（vite 8.3 build.ts），closeBundle 的拒绝会变成
   // unhandled rejection 直接杀死 watcher；记录 watch 状态以便降级处理。
@@ -69,7 +71,10 @@ export const viteArchiverPlugin = (options: ArchiverPluginOptions = {}): PluginO
   };
 };
 
-async function zipFolder(folderPath: string, outputPath: string): Promise<void> {
+async function zipFolder(
+  folderPath: string,
+  outputPath: string,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const output = fs.createWriteStream(outputPath);
 
@@ -78,7 +83,9 @@ async function zipFolder(folderPath: string, outputPath: string): Promise<void> 
     });
 
     output.on('close', () => {
-      console.log(`ZIP file created: ${outputPath} (${archive.pointer()} total bytes)`);
+      console.log(
+        `ZIP file created: ${outputPath} (${archive.pointer()} total bytes)`,
+      );
       resolve();
     });
 

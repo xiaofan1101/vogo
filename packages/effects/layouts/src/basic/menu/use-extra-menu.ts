@@ -25,7 +25,9 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
   const extraMenus = ref<MenuRecordRaw[]>([]);
   const sidebarExtraVisible = ref<boolean>(false);
   const extraActiveMenu = ref('');
-  const parentLevel = computed(() => (preferences.app.layout === 'header-mixed-nav' ? 1 : 0));
+  const parentLevel = computed(() =>
+    preferences.app.layout === 'header-mixed-nav' ? 1 : 0,
+  );
 
   /**
    * 选择混合菜单事件
@@ -45,7 +47,9 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
       await navigation(menu.path);
     } else if (preferences.sidebar.autoActivateChild) {
       await navigation(
-        defaultSubMap.has(menu.path) ? (defaultSubMap.get(menu.path) as string) : menu.path,
+        defaultSubMap.has(menu.path)
+          ? (defaultSubMap.get(menu.path) as string)
+          : menu.path,
       );
     }
   };
@@ -55,7 +59,10 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
    * @param menu
    * @param rootMenu
    */
-  const handleDefaultSelect = async (menu: MenuRecordRaw, rootMenu?: MenuRecordRaw) => {
+  const handleDefaultSelect = async (
+    menu: MenuRecordRaw,
+    rootMenu?: MenuRecordRaw,
+  ) => {
     extraMenus.value = rootMenu?.children ?? extraRootMenus.value ?? [];
     extraActiveMenu.value = menu.parents?.[parentLevel.value] ?? menu.path;
 
@@ -75,7 +82,8 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
       currentPath,
       level,
     );
-    const resolved = rootMenu ?? menus.value.find((item) => item.path === currentPath);
+    const resolved =
+      rootMenu ?? menus.value.find((item) => item.path === currentPath);
     return {
       findMenu,
       rootMenu: resolved,
@@ -118,7 +126,10 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
 
   function calcExtraMenus(path: string) {
     const currentPath = route.meta?.activePath || path;
-    const { findMenu, rootMenu, rootMenuPath } = resolveRootMenu(currentPath, parentLevel.value);
+    const { findMenu, rootMenu, rootMenuPath } = resolveRootMenu(
+      currentPath,
+      parentLevel.value,
+    );
     if (!rootMenuPath && !findMenu) {
       // 当前路由不在菜单树里（例如用户下拉进入的 /profile）：保留上一次的二级菜单，
       // 否则 header 混合布局的侧边栏会整体消失。
@@ -142,7 +153,12 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
 
   watch(
     () =>
-      [route.path, preferences.app.layout, preferences.sidebar.expandOnHover, menus.value] as const,
+      [
+        route.path,
+        preferences.app.layout,
+        preferences.sidebar.expandOnHover,
+        menus.value,
+      ] as const,
     ([path]) => {
       calcExtraMenus(path || '');
     },

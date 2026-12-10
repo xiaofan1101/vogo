@@ -3,13 +3,17 @@
   "version": "5.8.0",
   "private": true,
   "license": "MIT",
-  "bin": {
-    "turbo-run": "./bin/turbo-run.mjs"
+  "type": "module",
+  "scripts": {
+    "stub": "pnpm exec tsdown",
+    "typecheck": "vue-tsc --noEmit"
   },
   "files": [
     "dist"
   ],
-  "type": "module",
+  "bin": {
+    "turbo-run": "./bin/turbo-run.mjs"
+  },
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "exports": {
@@ -17,10 +21,6 @@
       "default": "./dist/index.mjs"
     },
     "./package.json": "./package.json"
-  },
-  "scripts": {
-    "stub": "pnpm exec tsdown",
-    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",

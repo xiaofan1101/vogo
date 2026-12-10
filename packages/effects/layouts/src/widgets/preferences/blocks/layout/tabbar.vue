@@ -29,7 +29,9 @@ const tabbarShowMaximize = defineModel<boolean>('tabbarShowMaximize');
 const tabbarMaxCount = defineModel<number | undefined>('tabbarMaxCount', {
   default: undefined,
 });
-const tabbarMiddleClickToClose = defineModel<boolean>('tabbarMiddleClickToClose');
+const tabbarMiddleClickToClose = defineModel<boolean>(
+  'tabbarMiddleClickToClose',
+);
 
 const styleItems = computed((): SelectOption[] => [
   {

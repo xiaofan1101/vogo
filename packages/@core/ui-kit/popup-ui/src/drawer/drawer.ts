@@ -138,11 +138,10 @@ export type ExtendedDrawerApi<TData = unknown> = DrawerApi<TData> & {
   ) => Readonly<Ref<T>>;
 };
 
-type DrawerComponentInstance<TComponent extends Component> = TComponent extends abstract new (
-  ...args: any[]
-) => infer TInstance
-  ? TInstance
-  : never;
+type DrawerComponentInstance<TComponent extends Component> =
+  TComponent extends abstract new (...args: any[]) => infer TInstance
+    ? TInstance
+    : never;
 
 export type InferDrawerData<TComponent extends Component> = [
   DrawerComponentInstance<TComponent>,

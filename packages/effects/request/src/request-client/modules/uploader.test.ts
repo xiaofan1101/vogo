@@ -31,17 +31,21 @@ describe('fileUploader', () => {
       statusText: 'OK',
     };
 
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      mockResponse,
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce(mockResponse);
 
     const result = await fileUploader.upload(url, { file });
     expect(result).toEqual(mockResponse);
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith(url, expect.any(FormData), {
-      headers: {
-        'Content-Type': 'multipart/form-data',
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+      url,
+      expect.any(FormData),
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
       },
-    });
+    );
   });
 
   it('should merge provided config with default config', async () => {
@@ -55,9 +59,9 @@ describe('fileUploader', () => {
       statusText: 'OK',
     };
 
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      mockResponse,
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce(mockResponse);
 
     const customConfig: AxiosRequestConfig = {
       headers: { 'Custom-Header': 'value' },
@@ -65,12 +69,16 @@ describe('fileUploader', () => {
 
     const result = await fileUploader.upload(url, { file }, customConfig);
     expect(result).toEqual(mockResponse);
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith(url, expect.any(FormData), {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        'Custom-Header': 'value',
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+      url,
+      expect.any(FormData),
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Custom-Header': 'value',
+        },
       },
-    });
+    );
   });
 
   it('should preserve false-valued header sentinels from plain-object headers', async () => {
@@ -78,17 +86,25 @@ describe('fileUploader', () => {
     // （如 Authorization: false 抑制默认令牌），必须在合并时原样透传。
     const url = 'https://example.com/upload';
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      {} as AxiosResponse,
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce({} as AxiosResponse);
 
-    await fileUploader.upload(url, { file }, { headers: { Authorization: false } });
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith(url, expect.any(FormData), {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        Authorization: false,
+    await fileUploader.upload(
+      url,
+      { file },
+      { headers: { Authorization: false } },
+    );
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+      url,
+      expect.any(FormData),
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          Authorization: false,
+        },
       },
-    });
+    );
   });
 
   it('should normalize AxiosHeaders instances into a plain header object', async () => {
@@ -96,9 +112,9 @@ describe('fileUploader', () => {
     // 需归一化为普通对象后再合并默认 Content-Type。
     const url = 'https://example.com/upload';
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      {} as AxiosResponse,
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce({} as AxiosResponse);
 
     await fileUploader.upload(
       url,
@@ -108,13 +124,15 @@ describe('fileUploader', () => {
       },
     );
     // mockAxiosInstance 跨用例共享，取最后一次调用
-    const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mock
-      .lastCall?.[2] as { headers: Record<string, unknown> };
+    const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>)
+      .mock.lastCall?.[2] as { headers: Record<string, unknown> };
     expect(call.headers).toEqual({
       'Content-Type': 'multipart/form-data',
       'X-Custom': 'abc',
     });
-    expect(Object.keys(call.headers).every((key) => Number.isNaN(Number(key)))).toBe(true);
+    expect(
+      Object.keys(call.headers).every((key) => Number.isNaN(Number(key))),
+    ).toBe(true);
   });
 
   it('should preserve false-valued header sentinels from AxiosHeaders instances', async () => {
@@ -123,9 +141,9 @@ describe('fileUploader', () => {
     // 归一化必须浅拷贝实例自身属性，哨兵才能存活到 axios 的配置合并。
     const url = 'https://example.com/upload';
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      {} as AxiosResponse,
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce({} as AxiosResponse);
 
     await fileUploader.upload(
       url,
@@ -138,8 +156,8 @@ describe('fileUploader', () => {
         }),
       },
     );
-    const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mock
-      .lastCall?.[2] as { headers: Record<string, unknown> };
+    const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>)
+      .mock.lastCall?.[2] as { headers: Record<string, unknown> };
     expect(call.headers).toEqual({
       'Content-Type': 'multipart/form-data',
       Authorization: false,
@@ -173,9 +191,9 @@ describe('fileUploader', () => {
 
     const url = 'https://example.com/upload';
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      {} as AxiosResponse,
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce({} as AxiosResponse);
 
     await fileUploader.upload(
       url,
@@ -188,8 +206,8 @@ describe('fileUploader', () => {
         }) as unknown as AxiosRequestConfig['headers'],
       },
     );
-    const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mock
-      .lastCall?.[2] as { headers: Record<string, unknown> };
+    const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>)
+      .mock.lastCall?.[2] as { headers: Record<string, unknown> };
     expect(call.headers).toEqual({
       'Content-Type': 'multipart/form-data',
       Authorization: false,
@@ -201,19 +219,21 @@ describe('fileUploader', () => {
   it('should handle errors gracefully', async () => {
     const url = 'https://example.com/upload';
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error('Network Error'),
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockRejectedValueOnce(new Error('Network Error'));
 
-    await expect(fileUploader.upload(url, { file })).rejects.toThrow('Network Error');
+    await expect(fileUploader.upload(url, { file })).rejects.toThrow(
+      'Network Error',
+    );
   });
 
   it('should handle empty URL gracefully', async () => {
     const url = '';
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error('Request failed with status code 404'),
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockRejectedValueOnce(new Error('Request failed with status code 404'));
 
     await expect(fileUploader.upload(url, { file })).rejects.toThrow(
       'Request failed with status code 404',
@@ -223,9 +243,9 @@ describe('fileUploader', () => {
   it('should handle null URL gracefully', async () => {
     const url = null as unknown as string;
     const file = new File(['file content'], 'test.txt', { type: 'text/plain' });
-    (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error('Request failed with status code 404'),
-    );
+    (
+      mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>
+    ).mockRejectedValueOnce(new Error('Request failed with status code 404'));
 
     await expect(fileUploader.upload(url, { file })).rejects.toThrow(
       'Request failed with status code 404',

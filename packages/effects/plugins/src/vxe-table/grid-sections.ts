@@ -16,7 +16,8 @@ export type SegmentedMode = 'card' | 'default' | 'zone';
  * 分别测量左右内边距,分隔条以对应的负 margin 消费
  */
 export const GRID_SEPARATOR_BLEED_LEFT_VAR = '--vben-grid-separator-bleed-left';
-export const GRID_SEPARATOR_BLEED_RIGHT_VAR = '--vben-grid-separator-bleed-right';
+export const GRID_SEPARATOR_BLEED_RIGHT_VAR =
+  '--vben-grid-separator-bleed-right';
 
 /**
  * 双卡间距变量,消费方为表单壳层内的分隔区
@@ -70,7 +71,11 @@ export function resolveSeparatorFullBleed(
   separator: boolean | SeparatorOptions | undefined,
   mode: SegmentedMode,
 ): boolean {
-  if (separator && typeof separator === 'object' && separator.fullBleed !== undefined) {
+  if (
+    separator &&
+    typeof separator === 'object' &&
+    separator.fullBleed !== undefined
+  ) {
     return separator.fullBleed;
   }
   return mode === 'default';
@@ -84,9 +89,11 @@ export function resolveSeparatorStripClass(
   separator: boolean | SeparatorOptions | undefined,
   mode: SegmentedMode,
 ): string {
-  const userClass = separator && typeof separator === 'object' ? separator.class : undefined;
+  const userClass =
+    separator && typeof separator === 'object' ? separator.class : undefined;
 
-  const preset = mode === 'default' ? 'bg-background-deep h-2' : 'h-px bg-border';
+  const preset =
+    mode === 'default' ? 'bg-background-deep h-2' : 'h-px bg-border';
   return cn(preset, userClass);
 }
 
@@ -126,7 +133,10 @@ export function resolveSeparatorStyle(
  * 默认形态的上/左右留白由 grid 提供,表面只补底部;zone/card
  * 面板四周统一 8px。字段行间距独立管理,不再叠加尾部 padding。
  */
-export function resolveSurfaceClass(mode: SegmentedMode, formClass?: ClassType): string {
+export function resolveSurfaceClass(
+  mode: SegmentedMode,
+  formClass?: ClassType,
+): string {
   let preset: string;
   if (mode === 'card') {
     preset = 'bg-card rounded-[var(--radius)] p-2';
@@ -166,7 +176,10 @@ export function resolveSectionGap(gap?: string): string {
     return value;
   }
   if (value) {
-    console.warn('[Vben Vxe Table]: Invalid sectionOptions.gap, fallback to default:', DEFAULT_GAP);
+    console.warn(
+      '[Vben Vxe Table]: Invalid sectionOptions.gap, fallback to default:',
+      DEFAULT_GAP,
+    );
   }
   return DEFAULT_GAP;
 }
@@ -175,7 +188,10 @@ export function resolveSectionGap(gap?: string): string {
  * 是否需要下段表面适配(zone/card 或显式 body 配置),
  * 决定 data-vben-grid-sectioned 标记与布局契约校验是否生效
  */
-export function isBodySectioned(mode: SegmentedMode, sectionOptions?: GridSectionOptions): boolean {
+export function isBodySectioned(
+  mode: SegmentedMode,
+  sectionOptions?: GridSectionOptions,
+): boolean {
   return mode !== 'default' || !!sectionOptions?.body;
 }
 
@@ -189,10 +205,13 @@ export function resolveGridSectionVars(
   const vars: CSSProperties = {};
 
   if (mode === 'card') {
-    vars[GRID_BODY_BACKGROUND_VAR] = sectionOptions?.body?.backgroundColor ?? 'hsl(var(--card))';
-    vars[GRID_BODY_RADIUS_VAR] = sectionOptions?.body?.borderRadius ?? 'var(--radius)';
+    vars[GRID_BODY_BACKGROUND_VAR] =
+      sectionOptions?.body?.backgroundColor ?? 'hsl(var(--card))';
+    vars[GRID_BODY_RADIUS_VAR] =
+      sectionOptions?.body?.borderRadius ?? 'var(--radius)';
     vars[GRID_FULLSCREEN_BACKGROUND_VAR] =
-      sectionOptions?.fullscreenBackgroundColor ?? 'hsl(var(--background-deep))';
+      sectionOptions?.fullscreenBackgroundColor ??
+      'hsl(var(--background-deep))';
     vars[GRID_SECTION_GAP_VAR] = resolveSectionGap(sectionOptions?.gap);
   } else if (sectionOptions?.body) {
     if (sectionOptions.body.backgroundColor !== undefined) {
@@ -206,7 +225,13 @@ export function resolveGridSectionVars(
   return vars;
 }
 
-const SECTION_BODY_KEYS = new Set(['Bottom', 'Pager', 'Table', 'Toolbar', 'Top']);
+const SECTION_BODY_KEYS = new Set([
+  'Bottom',
+  'Pager',
+  'Table',
+  'Toolbar',
+  'Top',
+]);
 
 /**
  * vxe 默认布局(grid.js defaultLayouts);layouts 缺省时等效于它
@@ -237,12 +262,16 @@ export function validateSectionLayouts(layouts: unknown): string[] {
       if (Array.isArray(layouts[1])) {
         bodyKeys = layouts[1];
       } else {
-        problems.push(`the body layout must be an array, got ${typeof layouts[1]}`);
+        problems.push(
+          `the body layout must be an array, got ${typeof layouts[1]}`,
+        );
       }
       if (Array.isArray(layouts[2])) {
         footKeys = layouts[2];
       } else if (layouts[2] !== undefined) {
-        problems.push(`the footer layout must be an array, got ${typeof layouts[2]}`);
+        problems.push(
+          `the footer layout must be an array, got ${typeof layouts[2]}`,
+        );
       }
     } else {
       // 扁平数组视为仅 body(header 为空,校验会报告缺少 Form)
@@ -252,12 +281,16 @@ export function validateSectionLayouts(layouts: unknown): string[] {
   }
 
   if (headKeys.length !== 1 || headKeys[0] !== 'Form') {
-    problems.push(`the header layout must be exactly ["Form"], got [${headKeys.join(', ')}]`);
+    problems.push(
+      `the header layout must be exactly ["Form"], got [${headKeys.join(', ')}]`,
+    );
   }
 
   const tableCount = bodyKeys.filter((key) => key === 'Table').length;
   if (tableCount !== 1) {
-    problems.push(`the body layout must contain exactly one "Table", got ${tableCount}`);
+    problems.push(
+      `the body layout must contain exactly one "Table", got ${tableCount}`,
+    );
   }
 
   const invalidBodyKeys = bodyKeys.filter((key) => !SECTION_BODY_KEYS.has(key));
@@ -268,7 +301,9 @@ export function validateSectionLayouts(layouts: unknown): string[] {
   }
 
   if (footKeys.length > 0) {
-    problems.push(`the footer layout must be empty, got [${footKeys.join(', ')}]`);
+    problems.push(
+      `the footer layout must be empty, got [${footKeys.join(', ')}]`,
+    );
   }
 
   return problems;

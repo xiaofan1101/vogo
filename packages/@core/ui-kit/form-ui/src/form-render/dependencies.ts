@@ -35,7 +35,10 @@ interface DependencyState {
  * @param values 表单值
  * @param fieldName 字段名
  */
-function resolveValueByFieldName(values: Record<string, any>, fieldName: string) {
+function resolveValueByFieldName(
+  values: Record<string, any>,
+  fieldName: string,
+) {
   // [] 表示禁用嵌套
   const { rawKey } = resolveFieldNamePath(fieldName);
   if (rawKey) {
@@ -45,13 +48,18 @@ function resolveValueByFieldName(values: Record<string, any>, fieldName: string)
   return get(values, fieldName);
 }
 
-function createDependencyState(patch: FormDependenciesResolvedState = {}): DependencyState {
+function createDependencyState(
+  patch: FormDependenciesResolvedState = {},
+): DependencyState {
   return {
     dynamicComponentProps: patch.componentProps ?? {},
     dynamicHelp: patch.help,
     dynamicHelpResolved: Reflect.has(patch, 'help'),
     dynamicRenderComponentContent: patch.renderComponentContent,
-    dynamicRenderComponentContentResolved: Reflect.has(patch, 'renderComponentContent'),
+    dynamicRenderComponentContentResolved: Reflect.has(
+      patch,
+      'renderComponentContent',
+    ),
     dynamicRules: patch.rules,
     dynamicRulesResolved: Reflect.has(patch, 'rules'),
     isDisabled: patch.disabled ?? false,
@@ -80,7 +88,9 @@ export default function useDependencies(
 
   // 在 dependencies 里提供访问extendApi的能力
   function getController(): ExtendedFormApi {
-    const controller = isRef(extendApi) ? extendApi.value.formApi : extendApi.formApi;
+    const controller = isRef(extendApi)
+      ? extendApi.value.formApi
+      : extendApi.formApi;
 
     if (!controller) {
       throw new Error('formApi is required in useDependencies');
@@ -99,7 +109,9 @@ export default function useDependencies(
     const triggerFields = getDependencies()?.triggerFields ?? [];
     const usesInitialTriggerFields =
       triggerFields.length === initialTriggerFields.length &&
-      triggerFields.every((fieldName, index) => fieldName === initialTriggerFields[index]);
+      triggerFields.every(
+        (fieldName, index) => fieldName === initialTriggerFields[index],
+      );
     if (usesInitialTriggerFields) {
       return initialTriggerValues.value;
     }
@@ -155,9 +167,13 @@ export default function useDependencies(
   });
 
   return {
-    dynamicComponentProps: computed(() => dependencyState.value.dynamicComponentProps),
+    dynamicComponentProps: computed(
+      () => dependencyState.value.dynamicComponentProps,
+    ),
     dynamicHelp: computed(() => dependencyState.value.dynamicHelp),
-    dynamicHelpResolved: computed(() => dependencyState.value.dynamicHelpResolved),
+    dynamicHelpResolved: computed(
+      () => dependencyState.value.dynamicHelpResolved,
+    ),
     dynamicRenderComponentContent: computed(
       () => dependencyState.value.dynamicRenderComponentContent,
     ),
@@ -165,7 +181,9 @@ export default function useDependencies(
       () => dependencyState.value.dynamicRenderComponentContentResolved,
     ),
     dynamicRules: computed(() => dependencyState.value.dynamicRules),
-    dynamicRulesResolved: computed(() => dependencyState.value.dynamicRulesResolved),
+    dynamicRulesResolved: computed(
+      () => dependencyState.value.dynamicRulesResolved,
+    ),
     isDisabled: computed(() => dependencyState.value.isDisabled),
     isIf: computed(() => dependencyState.value.isIf),
     isRequired: computed(() => dependencyState.value.isRequired),

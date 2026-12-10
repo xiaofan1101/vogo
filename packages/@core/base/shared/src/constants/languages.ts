@@ -31,14 +31,23 @@ function cloneLanguages(languages: LanguageOption[]): LanguageOption[] {
 
 let currentLanguages: LanguageOption[] = cloneLanguages(SUPPORT_LANGUAGES);
 const listeners: LanguageListListener[] = [];
-type ReplaceLanguages = (next: LanguageOption[], publish: () => void) => Promise<boolean>;
+type ReplaceLanguages = (
+  next: LanguageOption[],
+  publish: () => void,
+) => Promise<boolean>;
 let replaceLanguages: ReplaceLanguages | undefined;
 let explicitlySet = false;
 
 function validate(languages: LanguageOption[]) {
   const ids = languages.map(({ value }) => value);
-  if (ids.length === 0 || ids.some((id) => !id.trim()) || new Set(ids).size !== ids.length) {
-    throw new Error('Expected a non-empty language list with unique locale IDs.');
+  if (
+    ids.length === 0 ||
+    ids.some((id) => !id.trim()) ||
+    new Set(ids).size !== ids.length
+  ) {
+    throw new Error(
+      'Expected a non-empty language list with unique locale IDs.',
+    );
   }
 }
 
@@ -69,7 +78,10 @@ function publishLanguages(languages: LanguageOption[]) {
 }
 
 /** Connect the locale switcher without making constants depend on Vue I18n. */
-export function connectLanguageRegistry(defaults: LanguageOption[], replace: ReplaceLanguages) {
+export function connectLanguageRegistry(
+  defaults: LanguageOption[],
+  replace: ReplaceLanguages,
+) {
   validate(defaults);
   replaceLanguages = replace;
   if (!explicitlySet) publishLanguages(defaults);
@@ -78,7 +90,9 @@ export function connectLanguageRegistry(defaults: LanguageOption[], replace: Rep
   };
 }
 
-export async function setSupportLanguages(languages: LanguageOption[]): Promise<boolean> {
+export async function setSupportLanguages(
+  languages: LanguageOption[],
+): Promise<boolean> {
   validate(languages);
   const next = cloneLanguages(languages);
   const publish = () => {

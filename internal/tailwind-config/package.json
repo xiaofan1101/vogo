@@ -4,16 +4,19 @@
   "private": true,
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
-  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
     "directory": "internal/tailwind-config"
   },
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
   "files": [
     "src"
   ],
-  "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
@@ -28,9 +31,6 @@
     "./theme": {
       "default": "./src/theme.css"
     }
-  },
-  "scripts": {
-    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@iconify/tailwind4": "catalog:",

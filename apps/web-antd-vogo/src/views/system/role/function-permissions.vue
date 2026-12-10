@@ -340,7 +340,10 @@ function batch(mode: 'all' | 'none' | 'read') {
               :disabled="disabled || !activePage.assignable || !action.assignable"
               @change="(event: any) => grant(action.id, event.target.checked)"
             >
-              <span class="function-action-label"><strong>{{ title(action) }}</strong><code>{{ action.authCode }}</code></span>
+              <span class="function-action-label"
+                ><strong>{{ title(action) }}</strong
+                ><code>{{ action.authCode }}</code></span
+              >
             </a-checkbox>
           </div>
           <a-empty v-else :description="text('noPageOperations')" />

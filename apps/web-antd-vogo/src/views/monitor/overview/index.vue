@@ -364,10 +364,12 @@ onMounted(refresh);
     <div class="monitor-dashboard">
       <div class="monitor-body">
         <div class="monitor-statebar" role="status">
-          <span class="monitor-state-title"><IconifyIcon
+          <span class="monitor-state-title"
+            ><IconifyIcon
               :icon="hosts.loading ? 'lucide:loader-circle' : healthIcon"
               :class="`state-${health}`"
-            />{{ hosts.loading ? t('loading') : healthTitle }}</span>
+            />{{ hosts.loading ? t('loading') : healthTitle }}</span
+          >
           <span v-if="instances.length" class="monitor-state-note">{{
             t('healthNote', { count: instances.length })
           }}</span>
@@ -498,7 +500,8 @@ onMounted(refresh);
                 <p class="monitor-caption">{{ t('trendCaption', { bucket }) }}</p>
               </div>
               <div class="monitor-legend">
-                <span><i class="monitor-dot request-dot"></i>{{ t('requestLegend') }}</span><span><i class="monitor-dot latency-dot"></i>{{ t('latencyLegend') }}</span>
+                <span><i class="monitor-dot request-dot"></i>{{ t('requestLegend') }}</span
+                ><span><i class="monitor-dot latency-dot"></i>{{ t('latencyLegend') }}</span>
               </div>
             </div>
             <PanelMessage
@@ -510,7 +513,8 @@ onMounted(refresh);
             />
             <TrendChart v-else :points="points" :range="range" class="monitor-chart" />
             <div class="monitor-chart-footer">
-              <span>{{ t('trendHint') }}</span><span v-if="refreshedAt">{{
+              <span>{{ t('trendHint') }}</span
+              ><span v-if="refreshedAt">{{
                 t('updatedAt', { time: time(refreshedAt, true) })
               }}</span>
             </div>
@@ -536,7 +540,8 @@ onMounted(refresh);
             <template v-else>
               <div class="monitor-health-body">
                 <div class="monitor-host">
-                  <span class="monitor-host-label"><IconifyIcon icon="lucide:server" /><a-select
+                  <span class="monitor-host-label"
+                    ><IconifyIcon icon="lucide:server" /><a-select
                       v-if="instances.length > 1"
                       :value="host.instanceId"
                       :aria-label="t('instance')"
@@ -550,7 +555,10 @@ onMounted(refresh);
                       @change="(value: string) => (selectedInstance = value)"
                     /><span v-else class="monitor-host-name" :title="host.instanceId">{{
                       host.instanceId
-                    }}</span></span><span class="monitor-status" :class="`state-${hostState}`"><i class="monitor-dot"></i>{{ t(hostState) }}</span>
+                    }}</span></span
+                  ><span class="monitor-status" :class="`state-${hostState}`"
+                    ><i class="monitor-dot"></i>{{ t(hostState) }}</span
+                  >
                 </div>
                 <div v-for="resource in resources" :key="resource.label" class="monitor-resource">
                   <span>{{ resource.label }}</span>
@@ -570,13 +578,16 @@ onMounted(refresh);
                     <IconifyIcon :icon="item.icon" />
                     <div>
                       <p>{{ item.name }}</p>
-                      <span class="monitor-status" :class="`state-${item.status}`"><i class="monitor-dot"></i>{{ t(item.status) }}</span>
+                      <span class="monitor-status" :class="`state-${item.status}`"
+                        ><i class="monitor-dot"></i>{{ t(item.status) }}</span
+                      >
                     </div>
                   </div>
                 </div>
               </div>
               <div class="monitor-panel-foot">
-                <span :title="time(host.at)">{{ time(host.at, true) }}</span><button type="button" class="monitor-link" @click="showHost">
+                <span :title="time(host.at)">{{ time(host.at, true) }}</span
+                ><button type="button" class="monitor-link" @click="showHost">
                   {{ t('viewResources') }}<IconifyIcon icon="lucide:arrow-up-right" />
                 </button>
               </div>
@@ -629,21 +640,27 @@ onMounted(refresh);
                           class="monitor-module-button"
                           @click="showModule(item)"
                         >
-                          <span class="monitor-module-icon"><IconifyIcon
-                              :icon="`lucide:${moduleIcons[item.module] ?? 'box'}`"
-/></span><span>{{ moduleName(item.module)
+                          <span class="monitor-module-icon"
+                            ><IconifyIcon
+                              :icon="`lucide:${moduleIcons[item.module] ?? 'box'}`" /></span
+                          ><span
+                            >{{ moduleName(item.module)
                             }}<small v-if="moduleName(item.module) !== item.module">{{
                               item.module
-                            }}</small></span>
+                            }}</small></span
+                          >
                         </button>
                       </td>
                       <td>
                         <div class="monitor-volume">
-                          <span>{{ formatMetric(item.requestCount) }}</span><span class="monitor-volume-bar" aria-hidden="true"><i
+                          <span>{{ formatMetric(item.requestCount) }}</span
+                          ><span class="monitor-volume-bar" aria-hidden="true"
+                            ><i
                               :style="{
                                 width: `${isMetric(item.requestCount) ? (item.requestCount / maximumVolume) * 100 : 0}%`,
                               }"
-                            ></i></span>
+                            ></i
+                          ></span>
                         </div>
                       </td>
                       <td>{{ formatPercent(item.errorRate) }}</td>
@@ -658,7 +675,8 @@ onMounted(refresh);
               <div class="monitor-panel-foot">
                 <span>{{
                   t('moduleScope', { visible: visibleModules.length, total: sortedModules.length })
-                }}</span><button
+                }}</span
+                ><button
                   v-if="sortedModules.length > 5"
                   type="button"
                   class="monitor-link"
@@ -696,7 +714,8 @@ onMounted(refresh);
             />
             <div v-else class="monitor-events">
               <article v-for="item in alerts.data" :key="item.id" class="monitor-event">
-                <span class="monitor-event-symbol" :class="`event-${item.status}`"><IconifyIcon
+                <span class="monitor-event-symbol" :class="`event-${item.status}`"
+                  ><IconifyIcon
                     :icon="item.status === 'resolved' ? 'lucide:check' : 'lucide:triangle-alert'"
                 /></span>
                 <div class="monitor-event-body">
@@ -707,7 +726,8 @@ onMounted(refresh);
                     {{ item.summary }}
                   </p>
                   <div class="monitor-event-bottom">
-                    <span>{{ time(item.lastSeenAt || item.createdAt) }}</span><span class="monitor-tag" :class="`event-${item.status}`">{{
+                    <span>{{ time(item.lastSeenAt || item.createdAt) }}</span
+                    ><span class="monitor-tag" :class="`event-${item.status}`">{{
                       incidentStatus(item.status)
                     }}</span>
                   </div>
@@ -718,7 +738,8 @@ onMounted(refresh);
         </div>
         <section class="monitor-activity" :aria-label="t('summaryLabel')">
           <div v-for="item in activities" :key="item.label" class="monitor-activity-item">
-            <IconifyIcon :icon="item.icon" aria-hidden="true" /><span>{{ item.label }}</span><strong>{{ formatMetric(item.value) }}</strong>
+            <IconifyIcon :icon="item.icon" aria-hidden="true" /><span>{{ item.label }}</span
+            ><strong>{{ formatMetric(item.value) }}</strong>
           </div>
         </section>
       </div>

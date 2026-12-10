@@ -123,7 +123,10 @@ async function findAccounts(username = '') {
           :class="{ active: scope === option.id }"
           @click="emit('change', option.id, deptIds)"
         >
-          <IconifyIcon :icon="option.icon" /><span><strong>{{ text(`scopes.${option.id}`) }}</strong><small>{{ text(`scopeDetails.${option.id}`) }}</small></span><IconifyIcon v-if="scope === option.id" icon="lucide:circle-check" />
+          <IconifyIcon :icon="option.icon" /><span
+            ><strong>{{ text(`scopes.${option.id}`) }}</strong
+            ><small>{{ text(`scopeDetails.${option.id}`) }}</small></span
+          ><IconifyIcon v-if="scope === option.id" icon="lucide:circle-check" />
         </button>
       </div>
       <div class="extra-dept-head">
@@ -168,10 +171,11 @@ async function findAccounts(username = '') {
             "
             @change="(event: any) => toggle(dept.id, event.target.checked)"
           >
-            <IconifyIcon icon="lucide:network" />{{ dept.name }}
-</a-checkbox><small v-if="included.has(dept.id) && !deptIds.includes(dept.id)">{{
+            <IconifyIcon icon="lucide:network" />{{ dept.name }} </a-checkbox
+          ><small v-if="included.has(dept.id) && !deptIds.includes(dept.id)">{{
             text('inheritedDepartment')
-          }}</small><small v-else-if="!dept.assignable">{{ text('outsideGrantScope') }}</small>
+          }}</small
+          ><small v-else-if="!dept.assignable">{{ text('outsideGrantScope') }}</small>
         </div>
       </div>
     </section>
@@ -183,7 +187,8 @@ async function findAccounts(username = '') {
         </div>
         <a-tag>{{ text('liveCalculation') }}</a-tag>
       </header>
-      <label>{{ text('previewAccount') }}</label><a-select
+      <label>{{ text('previewAccount') }}</label
+      ><a-select
         v-if="hasAccessByCodes(['system:user:list'])"
         v-model:value="account"
         show-search
@@ -219,14 +224,17 @@ async function findAccounts(username = '') {
             </div>
           </dl>
           <div class="preview-result">
-            <strong>{{ scope === 1 ? departments.length : preview.proposedDeptIds.length }}</strong><span>{{ text('visibleDepartments') }}</span><a-tag v-if="preview.selfIncluded" color="blue">{{ text('selfRecords') }}</a-tag>
+            <strong>{{ scope === 1 ? departments.length : preview.proposedDeptIds.length }}</strong
+            ><span>{{ text('visibleDepartments') }}</span
+            ><a-tag v-if="preview.selfIncluded" color="blue">{{ text('selfRecords') }}</a-tag>
           </div>
           <a-checkbox v-model:checked="showOutside">
             {{ text('showOutsideDepartments') }}
           </a-checkbox>
           <div class="scope-preview-rows">
             <div v-for="dept in previewDepts" :key="dept.id">
-              <span>{{ dept.name }}</span><span
+              <span>{{ dept.name }}</span
+              ><span
                 :class="{ included: scope === 1 || preview.proposedDeptIds.includes(dept.id) }"
                 >{{
                   text(
@@ -238,7 +246,8 @@ async function findAccounts(username = '') {
                           : 'byBase'
                         : 'outside',
                   )
-                }}</span>
+                }}</span
+              >
             </div>
             <a-empty v-if="!previewDepts.length" :description="text('selfRecordsOnly')" />
           </div>

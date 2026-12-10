@@ -18,7 +18,10 @@ export namespace SystemUserApi {
  * 获取用户列表数据
  */
 async function getUserList(params: Recordable<any>) {
-  return requestClient.get<Array<SystemUserApi.SystemUser>>('/system/user/list', { params });
+  return requestClient.get<Array<SystemUserApi.SystemUser>>(
+    '/system/user/list',
+    { params },
+  );
 }
 
 /**
@@ -35,7 +38,10 @@ async function createUser(data: Omit<SystemUserApi.SystemUser, 'id'>) {
  * @param id 用户 ID
  * @param data 用户数据
  */
-async function updateUser(id: string, data: Omit<SystemUserApi.SystemUser, 'id'>) {
+async function updateUser(
+  id: string,
+  data: Omit<SystemUserApi.SystemUser, 'id'>,
+) {
   return requestClient.put(`/system/user/${id}`, data);
 }
 

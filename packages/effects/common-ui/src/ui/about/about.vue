@@ -3,7 +3,11 @@ import type { AboutProps, DescriptionItem } from './about';
 
 import { computed, h } from 'vue';
 
-import { VBEN_DOC_URL, VBEN_GITHUB_URL, VBEN_PREVIEW_URL } from '@vben/constants';
+import {
+  VBEN_DOC_URL,
+  VBEN_GITHUB_URL,
+  VBEN_PREVIEW_URL,
+} from '@vben/constants';
 import { $t } from '@vben/locales';
 
 import { VbenRenderContent } from '@vben-core/shadcn-ui';
@@ -22,7 +26,9 @@ const props = withDefaults(defineProps<Props>(), {
   title: '',
 });
 
-const pageDescription = computed(() => props.description || $t('ui.about.description'));
+const pageDescription = computed(
+  () => props.description || $t('ui.about.description'),
+);
 const pageTitle = computed(() => props.title || $t('ui.about.title'));
 
 declare global {
@@ -42,7 +48,11 @@ declare global {
 }
 
 const renderLink = (href: string, text: string) =>
-  h('a', { href, target: '_blank', class: 'vben-link' }, { default: () => text });
+  h(
+    'a',
+    { href, target: '_blank', class: 'vben-link' },
+    { default: () => text },
+  );
 
 const {
   authorEmail,

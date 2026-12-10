@@ -8,7 +8,12 @@ import { $t } from '@vben/locales';
 import { useTimezoneStore } from '@vben/stores';
 
 import { useVbenModal } from '@vben-core/popup-ui';
-import { Input, RadioGroup, RadioGroupItem, VbenIconButton } from '@vben-core/shadcn-ui';
+import {
+  Input,
+  RadioGroup,
+  RadioGroupItem,
+  VbenIconButton,
+} from '@vben-core/shadcn-ui';
 
 import { filterTimezoneOptions } from './filter';
 
@@ -98,7 +103,9 @@ defineExpose({ open });
               :data-timezone="item.value"
             >
               <RadioGroupItem :id="item.value" :value="item.value" />
-              <label :for="item.value" class="cursor-pointer">{{ item.label }}</label>
+              <label :for="item.value" class="cursor-pointer">{{
+                item.label
+              }}</label>
             </div>
           </RadioGroup>
           <p

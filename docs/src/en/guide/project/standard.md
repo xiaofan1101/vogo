@@ -228,7 +228,7 @@ pre-commit:
   commands:
     lint-js:
       run: pnpm oxfmt {staged_files} && pnpm oxlint --fix {staged_files} && pnpm eslint --cache --fix {staged_files}
-      glob: "*.{js,jsx,ts,tsx}"
+      glob: '*.{js,jsx,ts,tsx}'
 ```
 
 Where:

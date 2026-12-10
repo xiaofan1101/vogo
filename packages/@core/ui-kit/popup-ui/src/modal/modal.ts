@@ -158,11 +158,10 @@ export type ExtendedModalApi<TData = unknown> = ModalApi<TData> & {
   ) => Readonly<Ref<T>>;
 };
 
-type ModalComponentInstance<TComponent extends Component> = TComponent extends abstract new (
-  ...args: any[]
-) => infer TInstance
-  ? TInstance
-  : never;
+type ModalComponentInstance<TComponent extends Component> =
+  TComponent extends abstract new (...args: any[]) => infer TInstance
+    ? TInstance
+    : never;
 
 export type InferModalData<TComponent extends Component> = [
   ModalComponentInstance<TComponent>,

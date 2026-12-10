@@ -45,23 +45,34 @@ function checkVisible(item: ActionItem): boolean {
   return true;
 }
 
-const visibleActions = computed(() => (props.actions ?? []).filter((item) => checkVisible(item)));
+const visibleActions = computed(() =>
+  (props.actions ?? []).filter((item) => checkVisible(item)),
+);
 const visibleDropdownActions = computed(() =>
   (props.dropdownActions ?? []).filter((item) => checkVisible(item)),
 );
 
 const alignClass = computed(
-  () => ({ center: 'justify-center', end: 'justify-end', start: 'justify-start' })[props.align],
+  () =>
+    ({ center: 'justify-center', end: 'justify-end', start: 'justify-start' })[
+      props.align
+    ],
 );
 
 // 缓存根节点类名，避免每次渲染都执行 cn()（内部 tailwind-merge 解析开销较大）
-const wrapperClass = computed(() => cn('flex items-center gap-1', alignClass.value, props.class));
+const wrapperClass = computed(() =>
+  cn('flex items-center gap-1', alignClass.value, props.class),
+);
 
 function tooltipSide(action: ActionItem) {
-  return typeof action.tooltip === 'object' ? (action.tooltip.side ?? 'top') : 'top';
+  return typeof action.tooltip === 'object'
+    ? (action.tooltip.side ?? 'top')
+    : 'top';
 }
 function tooltipContent(action: ActionItem) {
-  return typeof action.tooltip === 'object' ? action.tooltip.content : action.tooltip;
+  return typeof action.tooltip === 'object'
+    ? action.tooltip.content
+    : action.tooltip;
 }
 
 /**
@@ -137,7 +148,11 @@ function onContentInteractOutside(event: Event) {
               :variant="item.variant"
               @click="onActionClick(item.action)"
             >
-              <VbenIcon v-if="item.action.icon" :icon="item.action.icon" class="size-4" />
+              <VbenIcon
+                v-if="item.action.icon"
+                :icon="item.action.icon"
+                class="size-4"
+              />
               <span v-if="item.action.text">{{ item.action.text }}</span>
             </VbenButton>
           </TooltipTrigger>
@@ -159,7 +174,11 @@ function onContentInteractOutside(event: Event) {
           :variant="item.variant"
           @click="onActionClick(item.action)"
         >
-          <VbenIcon v-if="item.action.icon" :icon="item.action.icon" class="size-4" />
+          <VbenIcon
+            v-if="item.action.icon"
+            :icon="item.action.icon"
+            class="size-4"
+          />
           <span v-if="item.action.text">{{ item.action.text }}</span>
         </VbenButton>
 
@@ -167,17 +186,31 @@ function onContentInteractOutside(event: Event) {
       </template>
     </TooltipProvider>
 
-    <DropdownMenu v-if="visibleDropdownActions.length > 0" v-model:open="dropdownOpen">
+    <DropdownMenu
+      v-if="visibleDropdownActions.length > 0"
+      v-model:open="dropdownOpen"
+    >
       <DropdownMenuTrigger as-child>
         <VbenButton class="gap-1 px-2 py-0" variant="link">
           <Ellipsis class="size-4" />
           <span v-if="moreText">{{ moreText }}</span>
         </VbenButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" @interact-outside="onContentInteractOutside">
-        <template v-for="(item, index) in visibleDropdownActions" :key="item.key ?? index">
-          <ActionDropdownItemComp :action="item" @confirm="dropdownOpen = false" />
-          <DropdownMenuSeparator v-if="divider && index < visibleDropdownActions.length - 1" />
+      <DropdownMenuContent
+        align="end"
+        @interact-outside="onContentInteractOutside"
+      >
+        <template
+          v-for="(item, index) in visibleDropdownActions"
+          :key="item.key ?? index"
+        >
+          <ActionDropdownItemComp
+            :action="item"
+            @confirm="dropdownOpen = false"
+          />
+          <DropdownMenuSeparator
+            v-if="divider && index < visibleDropdownActions.length - 1"
+          />
         </template>
       </DropdownMenuContent>
     </DropdownMenu>

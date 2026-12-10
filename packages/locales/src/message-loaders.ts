@@ -28,7 +28,10 @@ function loadLocalesMapFromDir(
   regexp: RegExp,
   modules: Record<string, () => Promise<unknown>>,
 ): Record<Locale, ImportLocaleFn> {
-  const localesRaw: Record<Locale, Record<string, () => Promise<unknown>>> = Object.create(null);
+  const localesRaw: Record<
+    Locale,
+    Record<string, () => Promise<unknown>>
+  > = Object.create(null);
   const localesMap: Record<Locale, ImportLocaleFn> = Object.create(null);
 
   // Iterate over the modules to extract language and file names
@@ -80,13 +83,19 @@ function isNamespace(value: unknown): value is LocaleMessages {
   );
 }
 
-export function overlayMessages(shared: LocaleMessages, app: LocaleMessages): LocaleMessages {
+export function overlayMessages(
+  shared: LocaleMessages,
+  app: LocaleMessages,
+): LocaleMessages {
   const result: LocaleMessages = { ...shared };
   for (const [key, value] of Object.entries(app)) {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+      continue;
     const previous = result[key];
     result[key] =
-      isNamespace(previous) && isNamespace(value) ? overlayMessages(previous, value) : value;
+      isNamespace(previous) && isNamespace(value)
+        ? overlayMessages(previous, value)
+        : value;
   }
   return result;
 }

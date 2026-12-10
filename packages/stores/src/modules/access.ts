@@ -47,7 +47,10 @@ interface AccessState {
 export const useAccessStore = defineStore('core-access', {
   actions: {
     getMenuByPath(path: string) {
-      function findMenu(menus: MenuRecordRaw[], path: string): MenuRecordRaw | undefined {
+      function findMenu(
+        menus: MenuRecordRaw[],
+        path: string,
+      ): MenuRecordRaw | undefined {
         for (const menu of menus) {
           if (menu.path === path) {
             return menu;

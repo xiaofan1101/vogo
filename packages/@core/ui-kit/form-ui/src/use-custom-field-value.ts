@@ -38,8 +38,9 @@ export interface UseCustomFieldValueReturn<T> {
   value: ComputedRef<T | undefined>;
 }
 
-const CUSTOM_FIELD_INJECTION_KEY: InjectionKey<FormCustomFieldContext> =
-  Symbol('VbenFormCustomField');
+const CUSTOM_FIELD_INJECTION_KEY: InjectionKey<FormCustomFieldContext> = Symbol(
+  'VbenFormCustomField',
+);
 
 export function provideFormCustomField(context: FormCustomFieldContext) {
   provide(CUSTOM_FIELD_INJECTION_KEY, context);
@@ -75,7 +76,9 @@ export function useCustomFieldValue<T = any>(
 
   // 一个字段只能有一个值来源，后来者会互相覆盖
   if (field.customValue.value) {
-    console.warn(`表单项 ${field.fieldName} 已存在自定义取值函数，本次注册被忽略`);
+    console.warn(
+      `表单项 ${field.fieldName} 已存在自定义取值函数，本次注册被忽略`,
+    );
   } else {
     field.customValue.value = customValue;
 
@@ -87,7 +90,8 @@ export function useCustomFieldValue<T = any>(
 
     // deep 时组件原地改的就是这个对象，存一份副本进表单，
     // 下次比较才不是拿它跟自己比，原地改动也就不会被当成没变
-    const toFormValue = (value: T) => (options.deep ? cloneDeep(toRaw(value)) : value);
+    const toFormValue = (value: T) =>
+      options.deep ? cloneDeep(toRaw(value)) : value;
 
     if (options.immediate) {
       field.setValue(toFormValue(customValue()));

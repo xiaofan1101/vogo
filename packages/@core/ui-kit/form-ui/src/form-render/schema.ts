@@ -12,11 +12,18 @@ import type {
   MaybeComponentProps,
 } from '../types';
 
-import { get, isFunction, mergeWithArrayOverride } from '@vben-core/shared/utils';
+import {
+  get,
+  isFunction,
+  mergeWithArrayOverride,
+} from '@vben-core/shared/utils';
 
 import { resolveChildUpdateFieldName } from '../field-name';
 
-type AnyFormFieldSchema = FormFieldSchema<BaseFormComponentType, Record<string, any>>;
+type AnyFormFieldSchema = FormFieldSchema<
+  BaseFormComponentType,
+  Record<string, any>
+>;
 
 export type NormalizedFormFieldSchema = FormFieldProps & {
   commonComponentProps: MaybeComponentProps;
@@ -45,7 +52,10 @@ function createSchemaContext(
   return {
     ...baseContext,
     rootValues,
-    row: baseContext.rowPath && rootValues ? get(rootValues, baseContext.rowPath) : undefined,
+    row:
+      baseContext.rowPath && rootValues
+        ? get(rootValues, baseContext.rowPath)
+        : undefined,
   };
 }
 
@@ -90,7 +100,10 @@ function wrapCommonConfig(
 
   return {
     ...commonConfig,
-    componentProps: wrapComponentProps(commonConfig.componentProps, baseContext),
+    componentProps: wrapComponentProps(
+      commonConfig.componentProps,
+      baseContext,
+    ),
   };
 }
 
@@ -130,12 +143,17 @@ function scopeDependencies(
   }
 
   const triggerFields =
-    dependencies.triggerFields?.map((fieldName) => scopeRowFieldName(rowPath, fieldName)) ?? [];
+    dependencies.triggerFields?.map((fieldName) =>
+      scopeRowFieldName(rowPath, fieldName),
+    ) ?? [];
   return {
     resolve(context: FormDependenciesResolveContext) {
       return dependencies.resolve({
         ...context,
-        schema: createSchemaContext(baseContext, context.values as Partial<Record<string, any>>),
+        schema: createSchemaContext(
+          baseContext,
+          context.values as Partial<Record<string, any>>,
+        ),
       });
     },
     triggerFields,
@@ -154,7 +172,10 @@ function createArrayComponentProps(
   };
 }
 
-function createArrayFieldSchema(schema: AnyFormFieldSchema, options: CreateFormFieldSchemaOptions) {
+function createArrayFieldSchema(
+  schema: AnyFormFieldSchema,
+  options: CreateFormFieldSchemaOptions,
+) {
   const restSchema = {
     ...(schema as AnyFormFieldSchema & Record<string, any>),
   };
@@ -200,7 +221,9 @@ export function getFormFieldSchemas<
   P extends Record<string, any>,
   TValues extends FormValues,
 >(schemas: FormSchema<T, P, TValues>[]): FormFieldSchema<T, P, TValues>[] {
-  return schemas.flatMap((schema) => (isFormGroupSchema(schema) ? schema.children : [schema]));
+  return schemas.flatMap((schema) =>
+    isFormGroupSchema(schema) ? schema.children : [schema],
+  );
 }
 
 function setSchemaChildren<TSchema extends UpdatableFormSchemaLike>(
@@ -253,7 +276,9 @@ export function updateFormSchemaList<TSchema extends UpdatableFormSchemaLike>(
       return schema;
     }
 
-    const exactUpdatedData = updated.find((item) => item.fieldName === schemaFieldName);
+    const exactUpdatedData = updated.find(
+      (item) => item.fieldName === schemaFieldName,
+    );
     if (exactUpdatedData) {
       return mergeWithArrayOverride(exactUpdatedData, schema) as TSchema;
     }
@@ -271,17 +296,19 @@ export function updateFormSchemaList<TSchema extends UpdatableFormSchemaLike>(
     if (childUpdates.length === 0) {
       return schema;
     }
-    return setSchemaChildren(schema, updateFormSchemaList(children, childUpdates));
+    return setSchemaChildren(
+      schema,
+      updateFormSchemaList(children, childUpdates),
+    );
   });
 }
 
 /**
  * 按字段名移除 schema，分组内的字段一并处理，分组壳子保留
  */
-export function removeFormSchemaByFields<TSchema extends UpdatableFormSchemaLike>(
-  currentSchema: TSchema[],
-  fields: string[],
-): TSchema[] {
+export function removeFormSchemaByFields<
+  TSchema extends UpdatableFormSchemaLike,
+>(currentSchema: TSchema[], fields: string[]): TSchema[] {
   const fieldSet = new Set(fields);
   const result: TSchema[] = [];
 
@@ -290,7 +317,10 @@ export function removeFormSchemaByFields<TSchema extends UpdatableFormSchemaLike
       result.push(
         setSchemaChildren(
           schema,
-          removeFormSchemaByFields((schema.children ?? []) as TSchema[], fields),
+          removeFormSchemaByFields(
+            (schema.children ?? []) as TSchema[],
+            fields,
+          ),
         ),
       );
       continue;
@@ -357,7 +387,9 @@ export function createFormFieldSchema(
     ...normalizedSchema,
     commonComponentProps,
     componentProps: normalizedSchema.componentProps,
-    controlClass: [controlClass, normalizedSchema.controlClass].filter(Boolean).join(' '),
+    controlClass: [controlClass, normalizedSchema.controlClass]
+      .filter(Boolean)
+      .join(' '),
     formFieldProps: {
       ...formFieldProps,
       ...normalizedSchema.formFieldProps,
@@ -370,9 +402,12 @@ export function createFormFieldSchema(
     ]
       .filter(Boolean)
       .join(' '),
-    labelClass: [labelClass, normalizedSchema.labelClass].filter(Boolean).join(' '),
+    labelClass: [labelClass, normalizedSchema.labelClass]
+      .filter(Boolean)
+      .join(' '),
     disabled: options.disabled ?? normalizedSchema.disabled ?? disabled,
-    hideLabel: options.forceHideLabel ?? normalizedSchema.hideLabel ?? hideLabel,
+    hideLabel:
+      options.forceHideLabel ?? normalizedSchema.hideLabel ?? hideLabel,
   } as NormalizedFormFieldSchema;
 }
 
@@ -406,7 +441,10 @@ export function createArrayChildSchema(
       commonConfig: wrapCommonConfig(options.commonConfig, baseContext),
       disabled: options.disabled || schema.disabled,
       forceHideLabel: true,
-      globalCommonConfig: wrapCommonConfig(options.globalCommonConfig, baseContext),
+      globalCommonConfig: wrapCommonConfig(
+        options.globalCommonConfig,
+        baseContext,
+      ),
     },
   );
 }

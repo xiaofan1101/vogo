@@ -8,9 +8,14 @@ export const rawPathRegexp =
   /^(.+?(?:\.([\da-z]+))?)(#[\w-]+)?(?: ?{(\d+(?:[,-]\d+)*)? ?(\S+)?})? ?(?:\[(.+)])?$/;
 
 function rawPathToToken(rawPath: string) {
-  const [filepath = '', extension = '', region = '', lines = '', lang = '', rawTitle = ''] = (
-    rawPathRegexp.exec(rawPath) || []
-  ).slice(1);
+  const [
+    filepath = '',
+    extension = '',
+    region = '',
+    lines = '',
+    lang = '',
+    rawTitle = '',
+  ] = (rawPathRegexp.exec(rawPath) || []).slice(1);
 
   const title = rawTitle || filepath.split('/').pop() || '';
 
@@ -30,7 +35,10 @@ export const demoPreviewPlugin = (md: MarkdownRenderer) => {
       } else {
         if (state.tokens[index]) {
           const content = state.tokens[index].content;
-          state.tokens[index].content = content.replace('</script>', `${importString}\n</script>`);
+          state.tokens[index].content = content.replace(
+            '</script>',
+            `${importString}\n</script>`,
+          );
         }
       }
     };
@@ -38,7 +46,10 @@ export const demoPreviewPlugin = (md: MarkdownRenderer) => {
     const regex = /<DemoPreview[^>]*\sdir="([^"]*)"/g;
     // Iterate through the Markdown content and replace the pattern
     state.src = state.src.replaceAll(regex, (_match, dir) => {
-      const componentDir = join(process.cwd(), 'src', dir).replaceAll('\\', '/');
+      const componentDir = join(process.cwd(), 'src', dir).replaceAll(
+        '\\',
+        '/',
+      );
 
       let childFiles: string[] = [];
       let dirExists = true;
@@ -61,7 +72,9 @@ export const demoPreviewPlugin = (md: MarkdownRenderer) => {
       const uniqueWord = generateContentHash(componentDir);
 
       const ComponentName = `DemoComponent_${uniqueWord}`;
-      insertComponentImport(`import ${ComponentName} from '${componentDir}/index.vue'`);
+      insertComponentImport(
+        `import ${ComponentName} from '${componentDir}/index.vue'`,
+      );
       const { path: _path } = state.env as MarkdownEnv;
 
       const index = state.tokens.findIndex((i) => i.content.match(regex));

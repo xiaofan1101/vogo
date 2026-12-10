@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import type { ApiComponentProps, ApiComponentOptionsItem as OptionsItem } from './types';
+import type {
+  ApiComponentProps,
+  ApiComponentOptionsItem as OptionsItem,
+} from './types';
 
 import { computed, nextTick, ref, unref, useAttrs, watch } from 'vue';
 
@@ -45,7 +48,9 @@ const usesDefaultModelValue = computed(() => {
   return ['model-value', 'modelValue'].includes(props.modelPropName);
 });
 const currentModelValue = computed(() => {
-  return usesDefaultModelValue.value ? modelValue.value : attrs[props.modelPropName];
+  return usesDefaultModelValue.value
+    ? modelValue.value
+    : attrs[props.modelPropName];
 });
 const innerParams = ref({});
 const refOptions = ref<OptionsItem[]>([]);
@@ -56,7 +61,14 @@ const isFirstLoaded = ref(false);
 const hasPendingRequest = ref(false);
 
 const getOptions = computed(() => {
-  const { labelField, labelFn, valueField, disabledField, childrenField, numberToString } = props;
+  const {
+    labelField,
+    labelFn,
+    valueField,
+    disabledField,
+    childrenField,
+    numberToString,
+  } = props;
 
   function transformData(data: OptionsItem[] = []): OptionsItem[] {
     return data.map((item) => {
@@ -133,7 +145,11 @@ async function fetchApi() {
       finalParams = (await beforeFetch(cloneDeep(finalParams))) || finalParams;
     }
     // 判断是否需要控制执行中断
-    if (shouldFetch && isFunction(shouldFetch) && !(await shouldFetch(finalParams))) {
+    if (
+      shouldFetch &&
+      isFunction(shouldFetch) &&
+      !(await shouldFetch(finalParams))
+    ) {
       return;
     }
     let res = await api(finalParams);
@@ -195,7 +211,11 @@ watch(
 );
 
 function emitChange() {
-  if (currentModelValue.value === undefined && props.autoSelect && unref(getOptions).length > 0) {
+  if (
+    currentModelValue.value === undefined &&
+    props.autoSelect &&
+    unref(getOptions).length > 0
+  ) {
     let firstOption;
     if (isFunction(props.autoSelect)) {
       firstOption = props.autoSelect(unref(getOptions));

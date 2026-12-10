@@ -72,9 +72,15 @@ describe('authenticateResponseInterceptor', () => {
         }),
     );
 
-    const results = await Promise.allSettled([client.get('/initiator'), client.get('/queued')]);
+    const results = await Promise.allSettled([
+      client.get('/initiator'),
+      client.get('/queued'),
+    ]);
 
-    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+    expect(results.map((result) => result.status)).toEqual([
+      'rejected',
+      'rejected',
+    ]);
     // One failed refresh must not start another one from the queue, and every
     // queued request must fail instead of being replayed without a token.
     expect(refreshToken).toHaveBeenCalledTimes(1);
@@ -93,7 +99,10 @@ describe('authenticateResponseInterceptor', () => {
           }, 100);
         }),
     );
-    const { client, reAuthenticate } = createClient(refreshToken, () => currentToken);
+    const { client, reAuthenticate } = createClient(
+      refreshToken,
+      () => currentToken,
+    );
 
     const initiatorHeaders: (null | string)[] = [];
     const queuedHeaders: (null | string)[] = [];
@@ -133,11 +142,16 @@ describe('authenticateResponseInterceptor', () => {
           }, 100);
         }),
     );
-    const { client, reAuthenticate } = createClient(refreshToken, () => currentToken);
+    const { client, reAuthenticate } = createClient(
+      refreshToken,
+      () => currentToken,
+    );
 
     const queuedHeaders: (null | string)[] = [];
     mock.onGet('/initiator').reply((config) => {
-      return config.headers?.Authorization === 'Bearer new-token' ? [200, {}] : [401];
+      return config.headers?.Authorization === 'Bearer new-token'
+        ? [200, {}]
+        : [401];
     });
     // This endpoint keeps answering 401 even with the refreshed token, so its
     // replay must count as a retry instead of opening another refresh cycle.
@@ -148,9 +162,15 @@ describe('authenticateResponseInterceptor', () => {
       });
     });
 
-    const results = await Promise.allSettled([client.get('/initiator'), client.get('/queued')]);
+    const results = await Promise.allSettled([
+      client.get('/initiator'),
+      client.get('/queued'),
+    ]);
 
-    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
     expect(refreshToken).toHaveBeenCalledTimes(1);
     expect(queuedHeaders).toEqual([null, 'Bearer new-token']);
     expect(reAuthenticate).toHaveBeenCalledTimes(1);

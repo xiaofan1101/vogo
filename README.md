@@ -6,16 +6,16 @@ Vogo is a multi-tenant application with a GoFrame Server, a Vue/Vben administrat
 
 ## Product and repository map
 
-| Path                                      | Purpose                                                                       | Runtime / output                                             |
-| ----------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [apps/server](apps/server/)               | GoFrame HTTP API, tenant services, workers, Agent gateway                     | Server binary; API prefix `/api/v1`                          |
-| [apps/web-antd-vogo](apps/web-antd-vogo/) | Product administration UI                                                     | Embedded in Server at `/admin/`                              |
-| [apps/portal](apps/portal/)               | Member website; member accounts and sessions are separate from administrators | Embedded in Server at `/`                                    |
-| [apps/agent](apps/agent/README.md)        | `task` executor, shared `client` transport and `bundle` codec                 | Separate Agent executable; outbound WSS connection to Server |
-| [packages](packages/)                     | Shared frontend components and libraries                                      | Dependencies of the frontend applications                    |
-| [internal](internal/)                     | Frontend build and development tooling                                        | Workspace tools; distinct from Go's `apps/server/internal/`  |
-| [apps/docker](apps/docker/)               | Middleware environment definitions                                            | PostgreSQL and Redis are the core local dependencies         |
-| [scripts/vogo](scripts/vogo/README.md)    | Product build, package and local process management                           | `dist/vogo` releases; `.dev` local runtime                   |
+| Path | Purpose | Runtime / output |
+| --- | --- | --- |
+| [apps/server](apps/server/) | GoFrame HTTP API, tenant services, workers, Agent gateway | Server binary; API prefix `/api/v1` |
+| [apps/web-antd-vogo](apps/web-antd-vogo/) | Product administration UI | Embedded in Server at `/admin/` |
+| [apps/portal](apps/portal/) | Member website; member accounts and sessions are separate from administrators | Embedded in Server at `/` |
+| [apps/agent](apps/agent/README.md) | `task` executor, shared `client` transport and `bundle` codec | Separate Agent executable; outbound WSS connection to Server |
+| [packages](packages/) | Shared frontend components and libraries | Dependencies of the frontend applications |
+| [internal](internal/) | Frontend build and development tooling | Workspace tools; distinct from Go's `apps/server/internal/` |
+| [apps/docker](apps/docker/) | Middleware environment definitions | PostgreSQL and Redis are the core local dependencies |
+| [scripts/vogo](scripts/vogo/README.md) | Product build, package and local process management | `dist/vogo` releases; `.dev` local runtime |
 
 The `web-antd`, `web-antdv-next`, `web-ele`, `web-naive`, `web-tdesign`, and `playground` apps remain Vben reference applications. `docs/src` contains the upstream UI documentation site. They are separate from Vogo's product release; product CI builds `web-antd-vogo` and `portal`. Shared-library and workspace checks can also cover these reference apps.
 
@@ -53,12 +53,12 @@ Open the Vite URLs printed in the terminals. Both frontend development servers p
 
 The production topology is one Server serving both frontends and the API, connected to PostgreSQL and Redis, plus separate Agents where task execution is needed. Administrator and member authentication remain independent. Server does not start Agent processes.
 
-| Command                               | Result                                                                                  |
-| ------------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm build:vogo`                     | Builds both frontends, embeds them in Server, and builds Agent templates in `dist/vogo` |
-| `pnpm package:vogo`                   | Builds and creates a release archive                                                    |
-| `pnpm run:vogo`                       | Builds and starts Server plus local Agent processes under `.dev`                        |
-| `pnpm status:vogo` / `pnpm stop:vogo` | Inspects or stops only processes managed by the local launcher                          |
+| Command | Result |
+| --- | --- |
+| `pnpm build:vogo` | Builds both frontends, embeds them in Server, and builds Agent templates in `dist/vogo` |
+| `pnpm package:vogo` | Builds and creates a release archive |
+| `pnpm run:vogo` | Builds and starts Server plus local Agent processes under `.dev` |
+| `pnpm status:vogo` / `pnpm stop:vogo` | Inspects or stops only processes managed by the local launcher |
 
 Production builds require the Agent base configuration and public Server CA. Agent templates receive tenant/environment enrollment information when downloaded from Agent Center. The local launcher handles development PKI and process ownership; production uses an external process supervisor and runtime configuration. Follow [unified build and deployment](scripts/vogo/README.md) and [Agent identity and deployment](apps/agent/README.md) for the complete resource, certificate and startup contract.
 

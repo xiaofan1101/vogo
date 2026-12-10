@@ -86,7 +86,8 @@ const view = useHomeView();
               <li v-for="point in item.points" :key="point.title">
                 <SiteIcon name="check" />
                 <div>
-                  <b>{{ point.title }}</b><span v-if="point.text">{{ point.text }}</span>
+                  <b>{{ point.title }}</b
+                  ><span v-if="point.text">{{ point.text }}</span>
                 </div>
               </li>
             </ul>

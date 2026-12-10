@@ -344,7 +344,8 @@ async function appSaved(id: string, creating: boolean) {
         <div v-else class="guided-empty app-empty">
           <a-empty :description="$t('config-center.config.noApplications')">
             <a-button type="primary" @click="appEditor?.open()">
-              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createFirstApplication') }}
+              <template #icon><IconifyIcon icon="lucide:plus" /></template
+              >{{ $t('config-center.config.createFirstApplication') }}
             </a-button>
           </a-empty>
         </div>
@@ -377,7 +378,8 @@ async function appSaved(id: string, creating: boolean) {
             </a-button>
             <a-dropdown>
               <a-button>
-                <template #icon><IconifyIcon icon="lucide:settings-2" /></template>{{ $t('config-center.config.environmentsClusters') }}
+                <template #icon><IconifyIcon icon="lucide:settings-2" /></template
+                >{{ $t('config-center.config.environmentsClusters') }}
               </a-button>
               <template #overlay>
                 <a-menu>
@@ -463,7 +465,8 @@ async function appSaved(id: string, creating: boolean) {
               <template #icon><IconifyIcon icon="lucide:upload" /></template>
             </a-button>
             <a-button :disabled="!selectedNamespace" type="primary" @click="publishDialog?.open()">
-              <template #icon><IconifyIcon icon="lucide:rocket" /></template>{{ $t('config-center.config.publish') }}
+              <template #icon><IconifyIcon icon="lucide:rocket" /></template
+              >{{ $t('config-center.config.publish') }}
             </a-button>
           </div>
         </div>
@@ -502,7 +505,8 @@ async function appSaved(id: string, creating: boolean) {
                   type="link"
                   @click="namespaceEditor?.open()"
                 >
-                  <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createNamespace') }}
+                  <template #icon><IconifyIcon icon="lucide:plus" /></template
+                  >{{ $t('config-center.config.createNamespace') }}
                 </a-button>
               </div>
             </div>
@@ -597,13 +601,16 @@ async function appSaved(id: string, creating: boolean) {
                       size="small"
                       @click="removeNamespace"
                     >
-                      <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
+                      <template #icon><IconifyIcon icon="lucide:file-x-2" /></template
+                      >{{ $t('config-center.config.deleteNamespace') }}
                     </a-button>
                     <a-button :disabled="itemTotal === 0" size="small" @click="syncDialog?.open()">
-                      <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
+                      <template #icon><IconifyIcon icon="lucide:copy-check" /></template
+                      >{{ $t('config-center.config.syncToEnvironment') }}
                     </a-button>
                     <a-button size="small" type="primary" @click="itemEditor?.open()">
-                      <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
+                      <template #icon><IconifyIcon icon="lucide:plus" /></template
+                      >{{ $t('config-center.config.createConfig') }}
                     </a-button>
                   </div>
                 </template>
@@ -673,7 +680,8 @@ async function appSaved(id: string, creating: boolean) {
               <div v-else class="guided-empty config-empty">
                 <a-empty :description="$t('config-center.config.noConfigItems')">
                   <a-button type="primary" @click="itemEditor?.open()">
-                    <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.addFirstConfig') }}
+                    <template #icon><IconifyIcon icon="lucide:plus" /></template
+                    >{{ $t('config-center.config.addFirstConfig') }}
                   </a-button>
                 </a-empty>
               </div>

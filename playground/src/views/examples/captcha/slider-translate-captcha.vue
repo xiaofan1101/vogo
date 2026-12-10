@@ -9,7 +9,10 @@ function handleSuccess() {
 </script>
 
 <template>
-  <Page description="用于前端简单的拼图滑块水平拖动校验场景" title="拼图滑块校验">
+  <Page
+    description="用于前端简单的拼图滑块水平拖动校验场景"
+    title="拼图滑块校验"
+  >
     <Card class="mb-5" title="基本示例">
       <div class="flex-center p-4">
         <SliderTranslateCaptcha

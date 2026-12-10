@@ -63,10 +63,18 @@ describe('application locales', () => {
     expect(button.value('common.cancel')).toBe('Annuler');
     expect(button.value('common.submit')).toBe('送出');
     expect(app.i18n.global.t('authentication.welcomeBack')).toBe('Bienvenue');
-    expect([ui.locale.value, dates.locale.value, table.locale.value]).toEqual(['fr', 'tw', 'tw']);
+    expect([ui.locale.value, dates.locale.value, table.locale.value]).toEqual([
+      'fr',
+      'tw',
+      'tw',
+    ]);
     await app.changeLocale('en-US');
     await app.changeLocale('fr-FR');
-    expect([ui.locale.value, dates.locale.value, table.locale.value]).toEqual(['fr', 'tw', 'tw']);
+    expect([ui.locale.value, dates.locale.value, table.locale.value]).toEqual([
+      'fr',
+      'tw',
+      'tw',
+    ]);
   });
 
   it('uses only the new setup dictionaries before and after the default locale recovers', async () => {
@@ -104,7 +112,9 @@ describe('application locales', () => {
       initialLocale: 'en-US',
       messageFallback: false,
       loadMessages: async (lang) =>
-        lang === 'zh-CN' ? { common: { 'zh-only': '只有中文' } } : { common: { cancel: 'Cancel' } },
+        lang === 'zh-CN'
+          ? { common: { 'zh-only': '只有中文' } }
+          : { common: { cancel: 'Cancel' } },
     });
     expect(app.i18n.global.locale.value).toBe('en-US');
     expect(app.i18n.global.fallbackLocale.value).toBe(false);
@@ -139,9 +149,13 @@ describe('application locales', () => {
       onLocaleChanged: changed,
     });
     const original = app.getSupportLanguages();
-    await expect(app.setSupportLanguages([menu('offline')])).rejects.toThrow('offline');
+    await expect(app.setSupportLanguages([menu('offline')])).rejects.toThrow(
+      'offline',
+    );
     await expect(app.setSupportLanguages([])).rejects.toThrow('non-empty');
-    await expect(app.setSupportLanguages([menu('en-US'), menu('en-US')])).rejects.toThrow('unique');
+    await expect(
+      app.setSupportLanguages([menu('en-US'), menu('en-US')]),
+    ).rejects.toThrow('unique');
     expect(app.getSupportLanguages()).toEqual(original);
     expect(document.documentElement.lang).toBe('en-US');
     expect(changed).toHaveBeenCalledTimes(1);
@@ -197,7 +211,9 @@ describe('application locales', () => {
       () => app.i18n.global.locale.value,
       (lang) => {
         if (lang === 'en-US') {
-          nested = app.changeLocale('zh-CN', () => applied(app.i18n.global.locale.value));
+          nested = app.changeLocale('zh-CN', () =>
+            applied(app.i18n.global.locale.value),
+          );
         }
       },
       (lang: string) => lang,
@@ -238,12 +254,17 @@ describe('application locales', () => {
         },
       });
       const change =
-        operation === 'menu' ? app.setSupportLanguages([menu('en-US')]) : app.changeLocale('en-US');
-      await expect(app.changeLocale('unknown')).rejects.toThrow('Unsupported locale');
+        operation === 'menu'
+          ? app.setSupportLanguages([menu('en-US')])
+          : app.changeLocale('en-US');
+      await expect(app.changeLocale('unknown')).rejects.toThrow(
+        'Unsupported locale',
+      );
       pending.resolve(undefined);
       expect(await change).toBe(true);
       expect(app.i18n.global.locale.value).toBe('en-US');
-      const expectedMenu = operation === 'menu' ? [menu('en-US')] : app.SUPPORT_LANGUAGES;
+      const expectedMenu =
+        operation === 'menu' ? [menu('en-US')] : app.SUPPORT_LANGUAGES;
       expect(app.getSupportLanguages()).toEqual(expectedMenu);
     },
   );
@@ -267,7 +288,9 @@ describe('application locales', () => {
     });
     const first = app.changeLocale('zh-CN');
     const last = app.changeLocale('zh-TW');
-    await expect(app.changeLocale('en-US')).rejects.toThrow('Unsupported locale');
+    await expect(app.changeLocale('en-US')).rejects.toThrow(
+      'Unsupported locale',
+    );
     await startup;
     expect(await first).toBe(false);
     expect(await last).toBe(true);
@@ -278,7 +301,8 @@ describe('application locales', () => {
     const app = await runtime();
     const received: string[] = [];
     app.onSupportLanguagesChange(([first]) => {
-      if (first?.value === 'fr-FR') void app.setSupportLanguages([menu('en-US')]);
+      if (first?.value === 'fr-FR')
+        void app.setSupportLanguages([menu('en-US')]);
     });
     app.onSupportLanguagesChange(([first]) => {
       if (first) received.push(first.value);
@@ -316,7 +340,11 @@ describe('application locales', () => {
       },
     });
     await expect(app.loadLocaleMessages('en-US')).rejects.toThrow('en-US');
-    expect([ui.locale.value, value, document.documentElement.lang]).toEqual(['zh', 'old', 'zh-CN']);
+    expect([ui.locale.value, value, document.documentElement.lang]).toEqual([
+      'zh',
+      'old',
+      'zh-CN',
+    ]);
     expect(notify).toHaveBeenCalledTimes(1);
     notify.mockImplementationOnce(() => {
       throw new Error('Storage failed');

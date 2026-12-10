@@ -323,7 +323,8 @@ function changeValue(change: PermissionChange, value: string) {
       <a-spin v-if="loading && !workspace" class="workspace-loading" />
       <a-result v-else-if="loadFailed" status="error" :title="text('loadFailed')">
         <template #extra>
-          <a-button @click="back">{{ text('back') }}</a-button><a-button type="primary" @click="load">{{ text('retry') }}</a-button>
+          <a-button @click="back">{{ text('back') }}</a-button
+          ><a-button type="primary" @click="load">{{ text('retry') }}</a-button>
         </template>
       </a-result>
       <template v-else-if="workspace && draft">
@@ -336,7 +337,8 @@ function changeValue(change: PermissionChange, value: string) {
               {{ text('title') }}<span>{{ draft.name || text('newRole') }}</span>
             </h1>
             <p>
-              {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code><DictTag type="sys_common_status" :value="draft.status" />
+              {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code
+              ><DictTag type="sys_common_status" :value="draft.status" />
             </p>
           </div>
           <a-button @click="previewOpen = true">
@@ -383,29 +385,29 @@ function changeValue(change: PermissionChange, value: string) {
                     :value="draft.name"
                     :maxlength="64"
                     @update:value="(name: string) => update({ name })"
-                  />
-</a-form-item><a-form-item :label="text('basicFields.code')" data-field="code" required>
+                  /> </a-form-item
+                ><a-form-item :label="text('basicFields.code')" data-field="code" required>
                   <a-input
                     :value="draft.code"
                     :disabled="workspace.role.isBuiltin"
                     :maxlength="64"
                     @update:value="(code: string) => update({ code })"
-                  />
-</a-form-item><a-form-item :label="text('basicFields.status')" data-field="status">
+                  /> </a-form-item
+                ><a-form-item :label="text('basicFields.status')" data-field="status">
                   <DictSelect
                     :value="draft.status"
                     :disabled="lifecycleLocked"
                     type="sys_common_status"
                     value-type="number"
                     @update:value="(status) => update({ status: Number(status) })"
-                  />
-</a-form-item><a-form-item :label="text('basicFields.sort')" data-field="sort">
+                  /> </a-form-item
+                ><a-form-item :label="text('basicFields.sort')" data-field="sort">
                   <a-input-number
                     :value="draft.sort"
                     :precision="0"
                     @change="(sort: number) => update({ sort: sort || 0 })"
-                  />
-</a-form-item><a-form-item
+                  /> </a-form-item
+                ><a-form-item
                   :label="$t('system.texts.roleValidity')"
                   data-field="validityRange"
                   class="col-span-full"
@@ -487,10 +489,10 @@ function changeValue(change: PermissionChange, value: string) {
           </div>
           <div>
             <a-button :disabled="!history.length || saving" @click="undo">
-              <IconifyIcon icon="lucide:undo-2" />{{ text('undo') }}
-</a-button><a-button :disabled="!changes.length || saving" @click="discard">
-              {{ text('discard') }}
-</a-button><a-button
+              <IconifyIcon icon="lucide:undo-2" />{{ text('undo') }} </a-button
+            ><a-button :disabled="!changes.length || saving" @click="discard">
+              {{ text('discard') }} </a-button
+            ><a-button
               type="primary"
               :loading="saving"
               :disabled="(!changes.length && !!record?.id) || conflict"
@@ -520,21 +522,28 @@ function changeValue(change: PermissionChange, value: string) {
                 <a-tag>{{ changes.filter((change) => change.section === section).length }}</a-tag>
               </h3>
               <div class="change-head">
-                <span>{{ text('changeItem') }}</span><span>{{ text('before') }}</span><span>{{ text('after') }}</span><span></span>
+                <span>{{ text('changeItem') }}</span
+                ><span>{{ text('before') }}</span
+                ><span>{{ text('after') }}</span
+                ><span></span>
               </div>
               <div
                 v-for="change in changes.filter((item) => item.section === section)"
                 :key="`${section}.${change.key}`"
                 class="change-row"
               >
-                <strong>{{ changeLabel(change) }}</strong><span>{{ changeValue(change, change.before) }}</span><span>{{ changeValue(change, change.after) }}</span><a-button type="link" size="small" :disabled="saving" @click="revert(change)">
+                <strong>{{ changeLabel(change) }}</strong
+                ><span>{{ changeValue(change, change.before) }}</span
+                ><span>{{ changeValue(change, change.after) }}</span
+                ><a-button type="link" size="small" :disabled="saving" @click="revert(change)">
                   {{ text('revert') }}
                 </a-button>
               </div>
             </section>
           </div>
           <div class="change-footer">
-            <a-button @click="previewOpen = false">{{ text('continueEditing') }}</a-button><a-button
+            <a-button @click="previewOpen = false">{{ text('continueEditing') }}</a-button
+            ><a-button
               type="primary"
               :loading="saving"
               :disabled="!changes.length || conflict"

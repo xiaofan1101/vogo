@@ -13,7 +13,11 @@ import {
   defineLocaleConfig,
 } from '@vben/locales';
 import { vxeLocaleAdapter, vxeLocales } from '@vben/plugins/vxe-table/locales';
-import { preferences, preferencesManager, updatePreferences } from '@vben/preferences';
+import {
+  preferences,
+  preferencesManager,
+  updatePreferences,
+} from '@vben/preferences';
 
 import dayjs from 'dayjs';
 

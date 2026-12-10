@@ -24,13 +24,19 @@ describe('cn', () => {
     expect(cn('flex-center', 'inline-flex')).toBe('flex-center inline-flex');
     expect(cn('flex-center', 'hidden')).toBe('flex-center hidden');
     expect(cn('flex-col-center', 'inline')).toBe('flex-col-center inline');
-    expect(cn('flex-col-center', 'hidden md:flex')).toBe('flex-col-center hidden md:flex');
+    expect(cn('flex-col-center', 'hidden md:flex')).toBe(
+      'flex-col-center hidden md:flex',
+    );
   });
 
   it('removes preceding atomic classes fully covered by a compound utility', () => {
     expect(cn('hidden', 'flex-center')).toBe('flex-center');
-    expect(cn('inline-flex items-start justify-end', 'flex-center')).toBe('flex-center');
-    expect(cn('flex-row items-start justify-end', 'flex-col-center')).toBe('flex-col-center');
+    expect(cn('inline-flex items-start justify-end', 'flex-center')).toBe(
+      'flex-center',
+    );
+    expect(cn('flex-row items-start justify-end', 'flex-col-center')).toBe(
+      'flex-col-center',
+    );
   });
 
   it('preserves properties only partially covered by a later utility', () => {
@@ -39,7 +45,9 @@ describe('cn', () => {
     );
     expect(cn('flex-col-center', 'flex-row')).toBe('flex-col-center flex-row');
     expect(cn('flex-row', 'flex-center')).toBe('flex-row flex-center');
-    expect(cn('flex-col-center', 'flex-center')).toBe('flex-col-center flex-center');
+    expect(cn('flex-col-center', 'flex-center')).toBe(
+      'flex-col-center flex-center',
+    );
     expect(cn('flex-center', 'flex-col-center')).toBe('flex-col-center');
   });
 

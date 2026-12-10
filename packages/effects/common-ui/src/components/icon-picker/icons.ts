@@ -1,6 +1,6 @@
-import type { Recordable } from "@vben/types";
+import type { Recordable } from '@vben/types';
 
-import { getOfflineIconNames, hasOfflineIconCollection } from "@vben/icons";
+import { getOfflineIconNames, hasOfflineIconCollection } from '@vben/icons';
 
 /**
  * 一个缓存对象，在不刷新页面时，无需重复请求远程接口

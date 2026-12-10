@@ -54,13 +54,19 @@ const showTheme = computed(() => props.toolbarList.includes('theme'));
       </VbenTooltip>
     </div>
     <!-- Always show Language and Theme toggles -->
-    <VbenTooltip v-if="showLanguage && preferences.widget.languageToggle" side="bottom">
+    <VbenTooltip
+      v-if="showLanguage && preferences.widget.languageToggle"
+      side="bottom"
+    >
       <template #trigger>
         <LanguageToggle />
       </template>
       {{ $t('preferences.widget.languageToggle') }}
     </VbenTooltip>
-    <VbenTooltip v-if="showTheme && preferences.widget.themeToggle" side="bottom">
+    <VbenTooltip
+      v-if="showTheme && preferences.widget.themeToggle"
+      side="bottom"
+    >
       <template #trigger>
         <ThemeToggle />
       </template>

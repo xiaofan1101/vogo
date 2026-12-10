@@ -86,7 +86,9 @@ function filterTree<T extends Record<string, any>>(
         filteredChildren.length === children.length &&
         filteredChildren.every((child, index) => child === children[index]);
 
-      result.push(childrenUnchanged ? node : { ...node, [childProps]: filteredChildren });
+      result.push(
+        childrenUnchanged ? node : { ...node, [childProps]: filteredChildren },
+      );
     }
 
     return result;
@@ -113,7 +115,12 @@ function mapTree<T, V extends Record<string, any>>(
   return tree.map((node) => {
     const mapperNode: Record<string, any> = mapper(node, parent);
     if (mapperNode[childProps]) {
-      mapperNode[childProps] = mapTree(mapperNode[childProps], mapper, options, mapperNode as V);
+      mapperNode[childProps] = mapTree(
+        mapperNode[childProps],
+        mapper,
+        options,
+        mapperNode as V,
+      );
     }
     return mapperNode as V;
   });

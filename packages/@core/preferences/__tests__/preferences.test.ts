@@ -1,13 +1,23 @@
 import type { PreferencesExtension } from '../src/types';
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { defaultPreferences } from '../src/config';
 import { isDarkTheme } from '../src/update-css-variables';
 
 describe('preferences', () => {
   let PreferenceManager: typeof import('../src/preferences').PreferenceManager;
-  let preferenceManager: InstanceType<typeof import('../src/preferences').PreferenceManager>;
+  let preferenceManager: InstanceType<
+    typeof import('../src/preferences').PreferenceManager
+  >;
 
   // 持有 stub 的 mock 引用：断言与重置都走 mock 本体，
   // 避免经由全局 Storage 类型读取方法引用（unbound-method 误报）。
@@ -84,9 +94,13 @@ describe('preferences', () => {
         expect.any(String),
       );
       expect(
-        localStorageMock.setItem.mock.calls.every(([key]) => key.startsWith('testNamespace-')),
+        localStorageMock.setItem.mock.calls.every(([key]) =>
+          key.startsWith('testNamespace-'),
+        ),
       ).toBe(true);
-      expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('empty prefix'));
+      expect(warnSpy).not.toHaveBeenCalledWith(
+        expect.stringContaining('empty prefix'),
+      );
     } finally {
       vi.clearAllTimers();
       warnSpy.mockRestore();
@@ -134,39 +148,51 @@ describe('preferences', () => {
     async (initialDark) => {
       let systemDark = initialDark;
       const systemEvents = new EventTarget();
-      const mediaMock = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
-        const isSystemTheme = query === '(prefers-color-scheme: dark)';
-        const events = isSystemTheme ? systemEvents : new EventTarget();
-        return {
-          addEventListener: events.addEventListener.bind(events),
-          addListener: vi.fn(),
-          dispatchEvent: events.dispatchEvent.bind(events),
-          matches: isSystemTheme && systemDark,
-          media: query,
-          onchange: null,
-          removeEventListener: events.removeEventListener.bind(events),
-          removeListener: vi.fn(),
-        };
-      });
+      const mediaMock = vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation((query) => {
+          const isSystemTheme = query === '(prefers-color-scheme: dark)';
+          const events = isSystemTheme ? systemEvents : new EventTarget();
+          return {
+            addEventListener: events.addEventListener.bind(events),
+            addListener: vi.fn(),
+            dispatchEvent: events.dispatchEvent.bind(events),
+            matches: isSystemTheme && systemDark,
+            media: query,
+            onchange: null,
+            removeEventListener: events.removeEventListener.bind(events),
+            removeListener: vi.fn(),
+          };
+        });
 
       try {
         await preferenceManager.initPreferences({
           namespace: `system-theme-${initialDark}`,
         });
-        expect(document.documentElement.classList.contains('dark')).toBe(initialDark);
+        expect(document.documentElement.classList.contains('dark')).toBe(
+          initialDark,
+        );
 
         for (const dark of [!initialDark, initialDark, !initialDark]) {
           systemDark = dark;
-          systemEvents.dispatchEvent(Object.assign(new Event('change'), { matches: dark }));
-          expect(document.documentElement.classList.contains('dark')).toBe(dark);
+          systemEvents.dispatchEvent(
+            Object.assign(new Event('change'), { matches: dark }),
+          );
+          expect(document.documentElement.classList.contains('dark')).toBe(
+            dark,
+          );
           expect(preferenceManager.getPreferences().theme.mode).toBe('auto');
         }
 
         const manualMode = initialDark ? 'dark' : 'light';
         preferenceManager.updatePreferences({ theme: { mode: manualMode } });
         systemDark = !initialDark;
-        systemEvents.dispatchEvent(Object.assign(new Event('change'), { matches: systemDark }));
-        expect(document.documentElement.classList.contains('dark')).toBe(initialDark);
+        systemEvents.dispatchEvent(
+          Object.assign(new Event('change'), { matches: systemDark }),
+        );
+        expect(document.documentElement.classList.contains('dark')).toBe(
+          initialDark,
+        );
         expect(preferenceManager.getPreferences().theme.mode).toBe(manualMode);
       } finally {
         mediaMock.mockRestore();
@@ -184,11 +210,14 @@ describe('preferences', () => {
     let mediaMock: ReturnType<typeof vi.spyOn>;
 
     // 保存偏好设置有 150ms 防抖，等它结束再观察。
-    const waitForSave = () => new Promise((resolve) => setTimeout(resolve, 200));
+    const waitForSave = () =>
+      new Promise((resolve) => setTimeout(resolve, 200));
 
     const changeSystem = (dark: boolean) => {
       systemDark = dark;
-      systemEvents.dispatchEvent(Object.assign(new Event('change'), { matches: dark }));
+      systemEvents.dispatchEvent(
+        Object.assign(new Event('change'), { matches: dark }),
+      );
     };
 
     // 模拟打开（或刷新）页面：新建一个偏好设置实例并从本浏览器的存储加载。
@@ -201,25 +230,32 @@ describe('preferences', () => {
 
     beforeEach(() => {
       stored = new Map();
-      localStorageMock.getItem.mockImplementation((key: string) => stored.get(key) ?? null);
-      localStorageMock.setItem.mockImplementation((key: string, value: string) => {
-        stored.set(key, value);
-      });
+      localStorageMock.getItem.mockImplementation(
+        (key: string) => stored.get(key) ?? null,
+      );
+      localStorageMock.setItem.mockImplementation(
+        (key: string, value: string) => {
+          stored.set(key, value);
+        },
+      );
       localStorageMock.removeItem.mockImplementation((key: string) => {
         stored.delete(key);
       });
       systemDark = false;
       systemEvents = new EventTarget();
-      mediaMock = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-        addEventListener: systemEvents.addEventListener.bind(systemEvents),
-        addListener: vi.fn(),
-        dispatchEvent: systemEvents.dispatchEvent.bind(systemEvents),
-        matches: query === '(prefers-color-scheme: dark)' && systemDark,
-        media: query,
-        onchange: null,
-        removeEventListener: systemEvents.removeEventListener.bind(systemEvents),
-        removeListener: vi.fn(),
-      }));
+      mediaMock = vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation((query) => ({
+          addEventListener: systemEvents.addEventListener.bind(systemEvents),
+          addListener: vi.fn(),
+          dispatchEvent: systemEvents.dispatchEvent.bind(systemEvents),
+          matches: query === '(prefers-color-scheme: dark)' && systemDark,
+          media: query,
+          onchange: null,
+          removeEventListener:
+            systemEvents.removeEventListener.bind(systemEvents),
+          removeListener: vi.fn(),
+        }));
     });
 
     afterEach(() => {
@@ -236,7 +272,9 @@ describe('preferences', () => {
       expect(reloaded.isDarkMode()).toBe(true);
       expect(root.classList.contains('dark')).toBe(true);
       expect(reloaded.getPreferences().theme.mode).toBe('auto');
-      expect(JSON.parse(stored.get(`${NAMESPACE}-preferences-theme`)!).value).toBe('auto');
+      expect(
+        JSON.parse(stored.get(`${NAMESPACE}-preferences-theme`)!).value,
+      ).toBe('auto');
     });
 
     it('ends at the next system change while the page is open', async () => {
@@ -332,7 +370,9 @@ describe('preferences', () => {
 
     const resetPromise = preferenceManager.resetPreferences();
 
-    expect(preferenceManager.getPreferences().theme.mode).toBe(defaultPreferences.theme.mode);
+    expect(preferenceManager.getPreferences().theme.mode).toBe(
+      defaultPreferences.theme.mode,
+    );
     expect(document.documentElement.classList.contains('dark')).toBe(true);
 
     await resetPromise;
@@ -388,7 +428,9 @@ describe('preferences', () => {
       navigation: { styleType: 'flat' },
     } as any);
 
-    expect(preferenceManager.getPreferences().navigation.styleType).toBe('flat');
+    expect(preferenceManager.getPreferences().navigation.styleType).toBe(
+      'flat',
+    );
   });
 
   it('resets preferences to default correctly', async () => {
@@ -534,9 +576,10 @@ describe('preferences', () => {
       namespace: 'custom-readonly',
     });
 
-    const initialCustomPreferences = preferenceManager.getInitialCustomPreferences<{
-      pageSize: number;
-    }>() as { pageSize: number };
+    const initialCustomPreferences =
+      preferenceManager.getInitialCustomPreferences<{
+        pageSize: number;
+      }>() as { pageSize: number };
     const preferencesExtension = preferenceManager.getPreferencesExtension<{
       pageSize: number;
     }>() as {
@@ -635,7 +678,9 @@ describe('preferences', () => {
       unknownField: 'value',
     } as any);
 
-    expect(preferenceManager.getCustomPreferences()).toEqual(originalCustomPreferences);
+    expect(preferenceManager.getCustomPreferences()).toEqual(
+      originalCustomPreferences,
+    );
   });
 
   it('enforces custom number field min max and step constraints', async () => {
@@ -753,6 +798,8 @@ describe('isDarkTheme', () => {
     }));
 
     expect(isDarkTheme('auto')).toBe(true);
-    expect(window.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
+    expect(window.matchMedia).toHaveBeenCalledWith(
+      '(prefers-color-scheme: dark)',
+    );
   });
 });

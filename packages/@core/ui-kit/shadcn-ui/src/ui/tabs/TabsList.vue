@@ -8,7 +8,9 @@ import { cn } from '@vben-core/shared/utils';
 import { reactiveOmit } from '@vueuse/core';
 import { TabsList } from 'reka-ui';
 
-const props = defineProps<TabsListProps & { class?: HTMLAttributes['class'] }>();
+const props = defineProps<
+  TabsListProps & { class?: HTMLAttributes['class'] }
+>();
 
 const delegatedProps = reactiveOmit(props, 'class');
 </script>

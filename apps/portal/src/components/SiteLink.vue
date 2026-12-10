@@ -30,7 +30,8 @@ const isRoute = computed(
     :href="target"
     :rel="newTab ? 'noopener noreferrer' : undefined"
     :target="newTab ? '_blank' : undefined"
-    ><slot></slot></a>
+    ><slot></slot
+  ></a>
   <!-- 不在白名单内的地址（如 javascript:、data:、协议相对地址）只显示文字，不生成链接。 -->
   <span v-else><slot></slot></span>
 </template>

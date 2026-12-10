@@ -18,12 +18,18 @@ const copyrightIcp = defineModel<string | undefined>('copyrightIcp', {
 const copyrightIcpLink = defineModel<string | undefined>('copyrightIcpLink', {
   default: undefined,
 });
-const copyrightCompanyName = defineModel<string | undefined>('copyrightCompanyName', {
-  default: undefined,
-});
-const copyrightCompanySiteLink = defineModel<string | undefined>('copyrightCompanySiteLink', {
-  default: undefined,
-});
+const copyrightCompanyName = defineModel<string | undefined>(
+  'copyrightCompanyName',
+  {
+    default: undefined,
+  },
+);
+const copyrightCompanySiteLink = defineModel<string | undefined>(
+  'copyrightCompanySiteLink',
+  {
+    default: undefined,
+  },
+);
 
 const itemDisabled = computed(() => props.disabled || !copyrightEnable.value);
 </script>

@@ -39,7 +39,10 @@ describe('useDictStore', () => {
     setDictHandler({ getDict });
 
     const store = useDictStore();
-    const [a, b] = await Promise.all([store.getDict('user_gender'), store.getDict('user_gender')]);
+    const [a, b] = await Promise.all([
+      store.getDict('user_gender'),
+      store.getDict('user_gender'),
+    ]);
 
     expect(getDict).toHaveBeenCalledTimes(1);
     expect(a).toEqual(b);

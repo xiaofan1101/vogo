@@ -58,7 +58,10 @@ const imageUpload: ImageUploadOptions = {
         <span class="text-sm">启用图片上传：</span>
         <Switch v-model:checked="enableUpload" />
       </div>
-      <VbenTiptap v-model="content" :image-upload="enableUpload ? imageUpload : undefined" />
+      <VbenTiptap
+        v-model="content"
+        :image-upload="enableUpload ? imageUpload : undefined"
+      />
     </Card>
 
     <Card class="mb-5" title="富文本预览">

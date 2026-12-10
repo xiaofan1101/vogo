@@ -136,16 +136,16 @@ const columns = computed(() => [
         </header>
         <a-descriptions bordered :column="2" size="small">
           <a-descriptions-item :label="t('initiator')">
-            {{ detail.instance.initiatorName }}
-</a-descriptions-item><a-descriptions-item :label="t('priority')">
-            {{ t(detail.instance.priority) }}
-</a-descriptions-item><a-descriptions-item :label="t('createdAt')">
-            {{ timeText(detail.instance.createdAt) }}
-</a-descriptions-item><a-descriptions-item :label="t('endedAt')">
-            {{ timeText(detail.instance.endedAt) }}
-</a-descriptions-item><a-descriptions-item :label="t('businessKey')">
-            {{ detail.instance.businessKey || '—' }}
-</a-descriptions-item><a-descriptions-item :label="t('round')">
+            {{ detail.instance.initiatorName }} </a-descriptions-item
+          ><a-descriptions-item :label="t('priority')">
+            {{ t(detail.instance.priority) }} </a-descriptions-item
+          ><a-descriptions-item :label="t('createdAt')">
+            {{ timeText(detail.instance.createdAt) }} </a-descriptions-item
+          ><a-descriptions-item :label="t('endedAt')">
+            {{ timeText(detail.instance.endedAt) }} </a-descriptions-item
+          ><a-descriptions-item :label="t('businessKey')">
+            {{ detail.instance.businessKey || '—' }} </a-descriptions-item
+          ><a-descriptions-item :label="t('round')">
             {{ detail.instance.round }}
           </a-descriptions-item>
         </a-descriptions>
@@ -162,10 +162,13 @@ const columns = computed(() => [
               </p>
             </div>
             <a-space v-if="item.kind === 'approval' && detail.instance.status === 'running'" wrap>
-              <a-button type="primary" @click="begin('approve', item)">{{ t('approve') }}</a-button><a-button @click="begin('return', item)">{{ t('return') }}</a-button><a-button @click="begin('transfer', item)">{{ t('transfer') }}</a-button><a-button danger @click="begin('reject', item)">
+              <a-button type="primary" @click="begin('approve', item)">{{ t('approve') }}</a-button
+              ><a-button @click="begin('return', item)">{{ t('return') }}</a-button
+              ><a-button @click="begin('transfer', item)">{{ t('transfer') }}</a-button
+              ><a-button danger @click="begin('reject', item)">
                 {{ t('reject') }}
-              </a-button>
-</a-space><a-button v-else-if="item.kind === 'cc'" type="primary" @click="begin('read', item)">
+              </a-button> </a-space
+            ><a-button v-else-if="item.kind === 'cc'" type="primary" @click="begin('read', item)">
               {{ t('markRead') }}
             </a-button>
           </article>
@@ -200,8 +203,9 @@ const columns = computed(() => [
                 :key="node.key"
                 :title="node.name"
                 :description="`${t(node.kind)} · ${t(node.kind === 'cc' ? 'nonBlocking' : node.mode)}`"
-              />
-</a-steps><a-divider>{{ t('tasks') }}</a-divider><a-table
+              /> </a-steps
+            ><a-divider>{{ t('tasks') }}</a-divider
+            ><a-table
               :columns="columns"
               :data-source="detail.tasks"
               row-key="id"
@@ -231,15 +235,16 @@ const columns = computed(() => [
             <a-timeline class="pt-3">
               <a-timeline-item v-for="event in detail.events" :key="event.id">
                 <div class="flex justify-between gap-3">
-                  <strong>{{ event.actorName || t('system') }} · {{ t(event.action) }}</strong><time class="text-xs text-muted-foreground">{{
+                  <strong>{{ event.actorName || t('system') }} · {{ t(event.action) }}</strong
+                  ><time class="text-xs text-muted-foreground">{{
                     timeText(event.createdAt)
                   }}</time>
                 </div>
                 <p class="mt-2 whitespace-pre-wrap text-muted-foreground">
                   {{ event.comment }}
                 </p>
-              </a-timeline-item>
-</a-timeline><a-pagination
+              </a-timeline-item> </a-timeline
+            ><a-pagination
               v-if="detail.eventTotal > 50"
               :current="pages.eventPage"
               :page-size="50"
@@ -249,26 +254,27 @@ const columns = computed(() => [
             />
           </a-tab-pane>
         </a-tabs>
-      </template>
-</a-spin><template #footer>
+      </template> </a-spin
+    ><template #footer>
       <div class="flex flex-wrap justify-between gap-3">
-        <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button><a-space wrap>
+        <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button
+        ><a-space wrap>
           <template v-if="mine && hasAccessByCodes(['flow:start'])">
             <a-button
               v-if="detail?.instance.status === 'returned'"
               type="primary"
               @click="begin('resubmit')"
             >
-              {{ t('resubmit') }}
-</a-button><a-button v-if="detail?.instance.status === 'running'" @click="begin('remind')">
-              {{ t('remind') }}
-</a-button><a-button v-if="active" danger @click="begin('cancel')">
+              {{ t('resubmit') }} </a-button
+            ><a-button v-if="detail?.instance.status === 'running'" @click="begin('remind')">
+              {{ t('remind') }} </a-button
+            ><a-button v-if="active" danger @click="begin('cancel')">
               {{ t('cancel') }}
-            </a-button>
-</template><template v-if="detail?.canManage">
+            </a-button> </template
+          ><template v-if="detail?.canManage">
             <a-button v-if="detail.instance.status === 'blocked'" @click="begin('retry')">
-              {{ t('retry') }}
-</a-button><a-button v-if="active" danger @click="begin('terminate')">
+              {{ t('retry') }} </a-button
+            ><a-button v-if="active" danger @click="begin('terminate')">
               {{ t('terminate') }}
             </a-button>
           </template>
@@ -285,8 +291,8 @@ const columns = computed(() => [
       <p class="mb-4">{{ t(`${action}Hint`) }}</p>
       <a-form layout="vertical">
         <a-form-item v-if="action === 'transfer'" :label="t('targetUser')" required>
-          <ActorSelect v-model:value="target" />
-</a-form-item><a-form-item
+          <ActorSelect v-model:value="target" /> </a-form-item
+        ><a-form-item
           :label="t('comment')"
           :required="['reject', 'return', 'terminate', 'transfer'].includes(action)"
         >

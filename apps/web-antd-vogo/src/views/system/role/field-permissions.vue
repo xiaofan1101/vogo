@@ -114,7 +114,8 @@ function change(codes: string[], mode?: FieldPermissionMode) {
         </div>
         <div class="field-metrics">
           <div v-for="item in modes" :key="item" class="permission-metric">
-            <strong>{{ resource.fields.filter((field) => mode(field) === item).length }}</strong><span>{{ text(item) }}</span>
+            <strong>{{ resource.fields.filter((field) => mode(field) === item).length }}</strong
+            ><span>{{ text(item) }}</span>
           </div>
         </div>
       </div>
@@ -127,8 +128,9 @@ function change(codes: string[], mode?: FieldPermissionMode) {
       />
       <div class="permission-search">
         <a-input v-model:value="search" allow-clear :placeholder="text('findField')">
-          <template #prefix><IconifyIcon icon="lucide:search" /></template>
-</a-input><a-checkbox v-model:checked="sensitive">{{ text('onlySensitive') }}</a-checkbox><a-checkbox v-model:checked="customized">{{ text('onlyCustomized') }}</a-checkbox>
+          <template #prefix><IconifyIcon icon="lucide:search" /></template> </a-input
+        ><a-checkbox v-model:checked="sensitive">{{ text('onlySensitive') }}</a-checkbox
+        ><a-checkbox v-model:checked="customized">{{ text('onlyCustomized') }}</a-checkbox>
       </div>
       <div class="permission-batch">
         <a-checkbox
@@ -137,8 +139,8 @@ function change(codes: string[], mode?: FieldPermissionMode) {
           :indeterminate="selected.length > 0 && selected.length < selectable.length"
           @change="(event: any) => (selected = event.target.checked ? [...selectable] : [])"
         >
-          {{ text('selectResults') }}
-</a-checkbox><span class="muted">{{ text('selected') }} {{ selected.length }}</span>
+          {{ text('selectResults') }} </a-checkbox
+        ><span class="muted">{{ text('selected') }} {{ selected.length }}</span>
         <div class="batch-actions">
           <a-button
             v-for="item in modes"
@@ -146,17 +148,20 @@ function change(codes: string[], mode?: FieldPermissionMode) {
             :disabled="!canBatch(item)"
             @click="change(selected, item)"
           >
-            {{ text(`set.${item}`) }}
-</a-button><a-button :disabled="disabled || !selected.length" @click="change(selected)">
-            {{ text('restoreDefault') }}
-</a-button><a-button type="text" :disabled="!selected.length" @click="selected = []">
+            {{ text(`set.${item}`) }} </a-button
+          ><a-button :disabled="disabled || !selected.length" @click="change(selected)">
+            {{ text('restoreDefault') }} </a-button
+          ><a-button type="text" :disabled="!selected.length" @click="selected = []">
             {{ text('clearSelection') }}
           </a-button>
         </div>
       </div>
       <div class="permission-scroll field-table">
         <div class="field-table-head field-grid">
-          <span></span><span>{{ text('field') }}</span><span>{{ text('nature') }}</span><span>{{ text('accessMode') }}</span><span>{{ text('source') }}</span>
+          <span></span><span>{{ text('field') }}</span
+          ><span>{{ text('nature') }}</span
+          ><span>{{ text('accessMode') }}</span
+          ><span>{{ text('source') }}</span>
         </div>
         <a-empty v-if="!visible.length" :description="text('noResults')" />
         <template v-for="group in groups" :key="group">
@@ -183,14 +188,19 @@ function change(codes: string[], mode?: FieldPermissionMode) {
               "
             />
             <div class="field-name">
-              <strong>{{ field.name }}</strong><code>{{ field.code }}</code>
+              <strong>{{ field.name }}</strong
+              ><code>{{ field.code }}</code>
             </div>
-            <span class="field-nature"><a-tag :color="field.sensitive ? 'orange' : undefined">{{
+            <span class="field-nature"
+              ><a-tag :color="field.sensitive ? 'orange' : undefined">{{
                 text(field.fixedReason ? 'fixed' : field.sensitive ? 'sensitive' : 'normal')
-              }}</a-tag></span>
+              }}</a-tag></span
+            >
             <div class="field-access">
-              <span v-if="field.fixedReason" class="muted"><IconifyIcon icon="lucide:lock-keyhole" />
-                {{ text(`fixedReasons.${field.fixedReason}`) }}</span><a-radio-group
+              <span v-if="field.fixedReason" class="muted"
+                ><IconifyIcon icon="lucide:lock-keyhole" />
+                {{ text(`fixedReasons.${field.fixedReason}`) }}</span
+              ><a-radio-group
                 v-else
                 :value="mode(field)"
                 size="small"
@@ -207,11 +217,16 @@ function change(codes: string[], mode?: FieldPermissionMode) {
                 </a-radio-button>
               </a-radio-group>
             </div>
-            <span class="field-source" :class="{ customized: explicit(field) }">• {{ text(explicit(field) ? 'customized' : 'default')
+            <span class="field-source" :class="{ customized: explicit(field) }"
+              >• {{ text(explicit(field) ? 'customized' : 'default')
               }}<a-tooltip
                 v-if="field.sources?.length"
                 :title="`${text('sourceConstraint')} ${sourceLabel(field)}`"
-                ><span class="field-source-hint" tabindex="0"><IconifyIcon icon="lucide:link" />{{ text('linkedSource') }}</span></a-tooltip></span>
+                ><span class="field-source-hint" tabindex="0"
+                  ><IconifyIcon icon="lucide:link" />{{ text('linkedSource') }}</span
+                ></a-tooltip
+              ></span
+            >
           </div>
         </template>
       </div>

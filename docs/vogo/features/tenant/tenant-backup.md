@@ -30,13 +30,13 @@
 
 租户在「系统管理 → 数据导出」（菜单 217，按钮 2170～2172）把本租户的全部数据和附件导出成一个 zip，用于留存或迁移到其他系统。它复用备份的任务表和 worker，但用途不同：
 
-|          | 备份（`manual` / `archive`）   | 数据导出（`data_export`）                                                         |
-| -------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| 发起人   | 平台管理员                     | 租户自己，权限码 `system:data-export:list/create/download`                        |
-| 内容     | 完整快照，含密码哈希、密钥密文 | 同一快照剔除敏感列，加附件文件和中文说明                                          |
-| 格式     | 一个 JSON 文件                 | zip：`tables/<schema>.<table>.json`、`attachments/<附件ID>_<文件名>`、`README.md` |
-| 能否恢复 | 能                             | 不能，说明文件里写明                                                              |
-| 保留     | 不自动删除                     | `export.retentionDays` 天（默认 7，取 1～90）后自动删除                           |
+|  | 备份（`manual` / `archive`） | 数据导出（`data_export`） |
+| --- | --- | --- |
+| 发起人 | 平台管理员 | 租户自己，权限码 `system:data-export:list/create/download` |
+| 内容 | 完整快照，含密码哈希、密钥密文 | 同一快照剔除敏感列，加附件文件和中文说明 |
+| 格式 | 一个 JSON 文件 | zip：`tables/<schema>.<table>.json`、`attachments/<附件ID>_<文件名>`、`README.md` |
+| 能否恢复 | 能 | 不能，说明文件里写明 |
+| 保留 | 不自动删除 | `export.retentionDays` 天（默认 7，取 1～90）后自动删除 |
 
 - **复用备份 worker 的原因**：数据导出要的正是备份已经有的东西——同一 `REPEATABLE READ` 快照、带租约和隔离写回的后台执行、重启后重新领取、排他创建的尝试文件、对象存储上传、安全的本地下载路径和对象存储临时地址。通用导出任务框架（`export_task`）只导出单张列表的 CSV，没有全平台并发上限，文件还会占用租户的附件配额，所以不用它。
 - **记录**：`public.tenant_backup_record` 的 `type = 'data_export'`，状态多一个 `expired`，并有 `expires_at`（只有数据导出有，CHECK 约束保证）。平台的备份列表、下载和恢复只处理 `manual` / `archive`，看不到也恢复不了数据导出。

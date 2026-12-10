@@ -90,7 +90,10 @@ vi.mock('vxe-table', async () => {
           observedColumns.push(attrs.columns);
           observedToolbarConfigs.push(attrs.toolbarConfig);
           observedData.push(attrs.data);
-          return h('div', [slots['toolbar-actions']?.({}), slots['toolbar-tools']?.({})]);
+          return h('div', [
+            slots['toolbar-actions']?.({}),
+            slots['toolbar-tools']?.({}),
+          ]);
         };
       },
     }),
@@ -173,7 +176,11 @@ describe('vben vxe grid reactivity', () => {
         () => () =>
           h(VbenVxeGrid, { api } as any, {
             [slotName]: () =>
-              h('span', { 'data-slot-state': '' }, loading.value ? 'loading' : 'idle'),
+              h(
+                'span',
+                { 'data-slot-state': '' },
+                loading.value ? 'loading' : 'idle',
+              ),
           }),
       );
       const host = document.createElement('div');
@@ -185,14 +192,18 @@ describe('vben vxe grid reactivity', () => {
         await nextTick();
         await nextTick();
 
-        expect(host.querySelector('[data-slot-state]')?.textContent).toBe('idle');
+        expect(host.querySelector('[data-slot-state]')?.textContent).toBe(
+          'idle',
+        );
         const initialToolbarConfig = observedToolbarConfigs.at(-1);
 
         loading.value = true;
         await nextTick();
         await nextTick();
 
-        expect(host.querySelector('[data-slot-state]')?.textContent).toBe('loading');
+        expect(host.querySelector('[data-slot-state]')?.textContent).toBe(
+          'loading',
+        );
         expect(observedToolbarConfigs.at(-1)).toBe(initialToolbarConfig);
       } finally {
         app.unmount();
@@ -207,7 +218,9 @@ describe('vben vxe grid reactivity', () => {
       pagerConfig: {},
     };
     const api = createGridApi();
-    const Consumer = defineComponent(() => () => h(VbenVxeGrid, { api } as any));
+    const Consumer = defineComponent(
+      () => () => h(VbenVxeGrid, { api } as any),
+    );
     const host = document.createElement('div');
     document.body.append(host);
     const app: App = createApp(Consumer);
@@ -235,7 +248,9 @@ describe('vben vxe grid reactivity', () => {
       pagerConfig: {},
     };
     const api = createGridApi();
-    const Consumer = defineComponent(() => () => h(VbenVxeGrid, { api } as any));
+    const Consumer = defineComponent(
+      () => () => h(VbenVxeGrid, { api } as any),
+    );
     const host = document.createElement('div');
     document.body.append(host);
     const app: App = createApp(Consumer);
@@ -269,7 +284,9 @@ describe('vben vxe grid reactivity', () => {
     };
     const commitProxy = vi.fn();
     const api = createGridApi(commitProxy);
-    const Consumer = defineComponent(() => () => h(VbenVxeGrid, { api } as any));
+    const Consumer = defineComponent(
+      () => () => h(VbenVxeGrid, { api } as any),
+    );
     const host = document.createElement('div');
     document.body.append(host);
     const app: App = createApp(Consumer);
@@ -287,8 +304,10 @@ describe('vben vxe grid reactivity', () => {
       expect(commitProxy).toHaveBeenCalledWith('initial', {});
       const mountCallOrder = api.mount.mock.invocationCallOrder[0];
       const setStateCallOrder = api.setState.mock.invocationCallOrder[0];
-      const setupWrapCallOrder = extendProxyOptionsMock.mock.invocationCallOrder[0];
-      const initRewrapCallOrder = extendProxyOptionsMock.mock.invocationCallOrder[1];
+      const setupWrapCallOrder =
+        extendProxyOptionsMock.mock.invocationCallOrder[0];
+      const initRewrapCallOrder =
+        extendProxyOptionsMock.mock.invocationCallOrder[1];
       const commitProxyCallOrder = commitProxy.mock.invocationCallOrder[0];
       if (
         mountCallOrder === undefined ||
@@ -320,7 +339,9 @@ describe('vben vxe grid reactivity', () => {
       },
     };
     const api = createGridApi();
-    const Consumer = defineComponent(() => () => h(VbenVxeGrid, { api } as any));
+    const Consumer = defineComponent(
+      () => () => h(VbenVxeGrid, { api } as any),
+    );
     const host = document.createElement('div');
     document.body.append(host);
     const app: App = createApp(Consumer);

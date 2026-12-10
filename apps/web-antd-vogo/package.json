@@ -2,27 +2,27 @@
   "name": "@vben/web-antd-vogo",
   "version": "5.7.0",
   "homepage": "https://vben.pro",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
+    "directory": "apps/web-antd-vogo"
+  },
   "license": "MIT",
   "author": {
     "name": "vben",
     "email": "ann.vben@gmail.com",
     "url": "https://github.com/anncwb"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
-    "directory": "apps/web-antd-vogo"
-  },
   "type": "module",
-  "imports": {
-    "#/*": "./src/*"
-  },
   "scripts": {
     "build": "pnpm vite build --mode production",
     "build:analyze": "pnpm vite build --mode analyze",
     "dev": "pnpm vite --mode development",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit --skipLibCheck"
+  },
+  "imports": {
+    "#/*": "./src/*"
   },
   "dependencies": {
     "@vben/access": "workspace:*",

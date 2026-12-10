@@ -34,9 +34,13 @@ describe('traverseTreeValues', () => {
   ];
 
   it('traverses tree and returns all node values', () => {
-    const values = traverseTreeValues<Node, NodeValue>(sampleTree, (node) => node.name, {
-      childProps: 'children',
-    });
+    const values = traverseTreeValues<Node, NodeValue>(
+      sampleTree,
+      (node) => node.name,
+      {
+        childProps: 'children',
+      },
+    );
     expect(values).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
   });
 
@@ -47,13 +51,19 @@ describe('traverseTreeValues', () => {
 
   it('handles tree with only root node', () => {
     const rootNode = { name: 'A' };
-    const values = traverseTreeValues<Node, NodeValue>([rootNode], (node) => node.name);
+    const values = traverseTreeValues<Node, NodeValue>(
+      [rootNode],
+      (node) => node.name,
+    );
     expect(values).toEqual(['A']);
   });
 
   it('handles tree with only leaf nodes', () => {
     const leafNodes = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
-    const values = traverseTreeValues<Node, NodeValue>(leafNodes, (node) => node.name);
+    const values = traverseTreeValues<Node, NodeValue>(
+      leafNodes,
+      (node) => node.name,
+    );
     expect(values).toEqual(['A', 'B', 'C']);
   });
 });
@@ -62,7 +72,11 @@ describe('filterTree', () => {
   const tree = [
     {
       id: 1,
-      children: [{ id: 2 }, { id: 3, children: [{ id: 4 }, { id: 5 }, { id: 6 }] }, { id: 7 }],
+      children: [
+        { id: 2 },
+        { id: 3, children: [{ id: 4 }, { id: 5 }, { id: 6 }] },
+        { id: 7 },
+      ],
     },
     { id: 8, children: [{ id: 9 }, { id: 10 }] },
     { id: 11 },
@@ -108,7 +122,10 @@ describe('filterTree', () => {
         ],
       },
     ];
-    const result = filterTree(tree, (node) => node.name.includes('leaf') || node.name === 'root');
+    const result = filterTree(
+      tree,
+      (node) => node.name.includes('leaf') || node.name === 'root',
+    );
     expect(result).toEqual([
       {
         name: 'root',
@@ -129,7 +146,11 @@ describe('filterTree immutability', () => {
   const buildTree = (): TreeNode[] => [
     {
       id: 1,
-      children: [{ id: 2 }, { id: 3, children: [{ id: 4 }, { id: 5 }, { id: 6 }] }, { id: 7 }],
+      children: [
+        { id: 2 },
+        { id: 3, children: [{ id: 4 }, { id: 5 }, { id: 6 }] },
+        { id: 7 },
+      ],
     },
     { id: 8, children: [{ id: 9 }, { id: 10 }] },
     { id: 11 },

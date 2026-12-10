@@ -8,11 +8,16 @@ import type { ClassType, MaybeComputedRef } from '@vben-core/typings';
 import type { FormApi } from './form-api';
 import type { useFormLabelWidth } from './form-render/utils';
 
-export type FormLabelWidthContext = UnwrapNestedRefs<ReturnType<typeof useFormLabelWidth>>;
+export type FormLabelWidthContext = UnwrapNestedRefs<
+  ReturnType<typeof useFormLabelWidth>
+>;
 
 export type FormValues = Record<string, any>;
 
-export type FormValuePatch<T> = T extends ((...args: any[]) => unknown) | Date | readonly unknown[]
+export type FormValuePatch<T> = T extends
+  | ((...args: any[]) => unknown)
+  | Date
+  | readonly unknown[]
   ? T
   : T extends object
     ? { [K in keyof T]?: FormValuePatch<T[K]> }
@@ -54,7 +59,9 @@ type Breakpoints = '2xl:' | '3xl:' | '' | 'lg:' | 'md:' | 'sm:' | 'xl:';
 
 type GridCols = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
-export type WrapperClassType = `${Breakpoints}grid-cols-${GridCols}` | (string & {});
+export type WrapperClassType =
+  | `${Breakpoints}grid-cols-${GridCols}`
+  | (string & {});
 
 export type FormItemClassType =
   | `${Breakpoints}cols-end-${'auto' | GridCols}`
@@ -94,7 +101,10 @@ export interface FormRuntimeField<TValue = unknown> {
   };
 }
 
-export interface FormComponentField<TValue = unknown, TFieldName extends string = string> {
+export interface FormComponentField<
+  TValue = unknown,
+  TFieldName extends string = string,
+> {
   modelValue: TValue;
   name: TFieldName;
   onBlur: () => void;
@@ -148,7 +158,9 @@ export interface FormResetOptions {
 }
 
 export interface FormContextApi<TValues extends FormValues = FormValues> {
-  clearValidation: (fieldNames?: FormFieldName<TValues> | FormFieldName<TValues>[]) => void;
+  clearValidation: (
+    fieldNames?: FormFieldName<TValues> | FormFieldName<TValues>[],
+  ) => void;
   readonly errors: Record<string, string>;
   readonly fieldComponent: Component;
   getFieldError: (fieldName: string) => string | undefined;
@@ -162,14 +174,20 @@ export interface FormContextApi<TValues extends FormValues = FormValues> {
   readonly meta: FormMeta;
   pushFieldValue: (fieldName: string, value: any) => void;
   removeFieldValue: (fieldName: string, index: number) => Promise<void>;
-  reset: (state?: FormResetState<TValues>, options?: FormResetOptions) => Promise<void>;
+  reset: (
+    state?: FormResetState<TValues>,
+    options?: FormResetOptions,
+  ) => Promise<void>;
   setFieldError: (fieldName: string, error?: string) => void;
   setFieldValue: <TFieldName extends FormFieldName<TValues>>(
     fieldName: TFieldName,
     value: FormFieldValue<TValues, NoInfer<TFieldName>>,
     shouldValidate?: boolean,
   ) => Promise<void>;
-  setValues: (values: Partial<TValues>, shouldValidate?: boolean) => Promise<void>;
+  setValues: (
+    values: Partial<TValues>,
+    shouldValidate?: boolean,
+  ) => Promise<void>;
   submit: () => Promise<void>;
   useFieldError: (fieldName: string) => Readonly<Ref<string | undefined>>;
   useFieldValue: <TFieldName extends FormFieldName<TValues>>(
@@ -178,7 +196,9 @@ export interface FormContextApi<TValues extends FormValues = FormValues> {
   useFieldValues: <TFieldName extends FormFieldName<TValues>>(
     fieldNames: readonly TFieldName[],
   ) => Readonly<Ref<FormFieldValue<TValues, TFieldName>[]>>;
-  useSelector: <T>(selector: (state: FormRuntimeState<TValues>) => T) => Readonly<Ref<T>>;
+  useSelector: <T>(
+    selector: (state: FormRuntimeState<TValues>) => T,
+  ) => Readonly<Ref<T>>;
   useValues: () => Readonly<Ref<TValues>>;
   validate: () => Promise<FormValidationResult>;
   validateField: (fieldName: string) => Promise<FormValidationResult>;
@@ -223,8 +243,14 @@ export interface VbenFormFieldSlotProps<
   P extends Record<string, any> = Record<string, never>,
   TSubmitValues extends FormValues = TValues,
 > extends VbenFormActionSlotProps<TValues, T, P, TSubmitValues> {
-  componentField: FormComponentField<FormFieldValue<TValues, TFieldName>, TFieldName>;
-  componentProps: VbenFormResolvedComponentProps<FormFieldValue<TValues, TFieldName>, TFieldName>;
+  componentField: FormComponentField<
+    FormFieldValue<TValues, TFieldName>,
+    TFieldName
+  >;
+  componentProps: VbenFormResolvedComponentProps<
+    FormFieldValue<TValues, TFieldName>,
+    TFieldName
+  >;
   disabled: boolean;
   field: FormRuntimeField<FormFieldValue<TValues, TFieldName>>;
   isInValid: boolean;
@@ -258,13 +284,25 @@ type VbenFormFieldSlots<
     ? Record<
         string,
         | ((
-            props: VbenFormFieldSlotProps<TValues, FormFieldName<TValues>, T, P, TSubmitValues>,
+            props: VbenFormFieldSlotProps<
+              TValues,
+              FormFieldName<TValues>,
+              T,
+              P,
+              TSubmitValues
+            >,
           ) => any)
         | undefined
       >
     : {
         [TFieldName in KnownFormFieldName<TValues>]?: (
-          props: VbenFormFieldSlotProps<TValues, TFieldName, T, P, TSubmitValues>,
+          props: VbenFormFieldSlotProps<
+            TValues,
+            TFieldName,
+            T,
+            P,
+            TSubmitValues
+          >,
         ) => any;
       };
 
@@ -274,11 +312,21 @@ export type VbenFormSlots<
   P extends Record<string, any> = Record<string, never>,
   TSubmitValues extends FormValues = TValues,
 > = VbenFormFieldSlots<TValues, T, P, TSubmitValues> & {
-  default?: (props: VbenFormDefaultSlotProps<TValues, T, P, TSubmitValues>) => any;
-  'expand-after'?: (props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>) => any;
-  'expand-before'?: (props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>) => any;
-  'reset-before'?: (props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>) => any;
-  'submit-before'?: (props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>) => any;
+  default?: (
+    props: VbenFormDefaultSlotProps<TValues, T, P, TSubmitValues>,
+  ) => any;
+  'expand-after'?: (
+    props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>,
+  ) => any;
+  'expand-before'?: (
+    props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>,
+  ) => any;
+  'reset-before'?: (
+    props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>,
+  ) => any;
+  'submit-before'?: (
+    props: VbenFormActionSlotProps<TValues, T, P, TSubmitValues>,
+  ) => any;
 };
 
 export type VbenFormComponent<
@@ -315,7 +363,12 @@ export type CustomParamsRenderType<TValues extends FormValues = FormValues> =
   | ((ctx: FormSchemaContext<TValues>) => Component | string)
   | string;
 
-export type FormSchemaRuleType = 'required' | 'selectRequired' | null | (string & {}) | ZodType;
+export type FormSchemaRuleType =
+  | 'required'
+  | 'selectRequired'
+  | null
+  | (string & {})
+  | ZodType;
 
 interface FormItemDependenciesBase {
   /**
@@ -324,7 +377,9 @@ interface FormItemDependenciesBase {
   triggerFields: string[];
 }
 
-export interface FormDependenciesResolveContext<TValues extends FormValues = FormValues> {
+export interface FormDependenciesResolveContext<
+  TValues extends FormValues = FormValues,
+> {
   actions: FormContextApi<TValues>;
   controller: ExtendedFormApi<TValues>;
   schema: FormSchemaContext<TValues>;
@@ -488,7 +543,10 @@ type FormSchemaDiscriminated<
   } & FormSchemaBody<TValues>;
 }[Extract<keyof P, T>];
 
-type FormSchemaFallback<T extends BaseFormComponentType, TValues extends FormValues> = {
+type FormSchemaFallback<
+  T extends BaseFormComponentType,
+  TValues extends FormValues,
+> = {
   /** 组件 */
   component: Component | T;
   /** 组件参数 */
@@ -611,7 +669,10 @@ export interface VbenFormFieldArrayProps<
 export type HandleSubmitFn<
   TFormValues extends FormValues = FormValues,
   TSubmitValues extends FormValues = TFormValues,
-> = (values: NoInfer<TSubmitValues>, rawValues: Readonly<TFormValues>) => Promise<void> | void;
+> = (
+  values: NoInfer<TSubmitValues>,
+  rawValues: Readonly<TFormValues>,
+) => Promise<void> | void;
 
 export type HandleResetFn<TSubmitValues extends FormValues = FormValues> = (
   values: TSubmitValues,
@@ -702,7 +763,10 @@ export interface VbenFormProps<
   P extends Record<string, any> = Record<string, never>,
   TValues extends FormValues = FormValues,
   TSubmitValues extends FormValues = TValues,
-> extends Omit<FormRenderProps<T, P, TValues>, 'componentBindEventMap' | 'componentMap' | 'form'> {
+> extends Omit<
+  FormRenderProps<T, P, TValues>,
+  'componentBindEventMap' | 'componentMap' | 'form'
+> {
   /**
    * 操作按钮是否反转（提交按钮前置）
    */
@@ -790,11 +854,15 @@ export type ExtendedFormApi<
   TSubmitValues extends FormValues = TValues,
 > = FormApi<TValues, T, P, TSubmitValues> & {
   useStore: <TResult = NoInfer<VbenFormProps<T, P, TValues, TSubmitValues>>>(
-    selector?: (state: NoInfer<VbenFormProps<T, P, TValues, TSubmitValues>>) => TResult,
+    selector?: (
+      state: NoInfer<VbenFormProps<T, P, TValues, TSubmitValues>>,
+    ) => TResult,
   ) => Readonly<Ref<TResult>>;
 };
 
-export interface VbenFormAdapterOptions<T extends BaseFormComponentType = BaseFormComponentType> {
+export interface VbenFormAdapterOptions<
+  T extends BaseFormComponentType = BaseFormComponentType,
+> {
   config?: {
     baseModelPropName?: string;
     /**

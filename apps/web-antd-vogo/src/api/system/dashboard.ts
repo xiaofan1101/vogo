@@ -1,8 +1,8 @@
-import { requestClient } from "#/api/request";
+import { requestClient } from '#/api/request';
 
 export namespace DashboardApi {
   export interface Overview {
-    scope: "platform" | "tenant";
+    scope: 'platform' | 'tenant';
     tenantTotal?: number;
     userTotal: number;
     onlineCount: number;
@@ -21,5 +21,5 @@ export namespace DashboardApi {
 
 /** 获取 Dashboard 统计数据 */
 export async function getDashboardStatsApi() {
-  return requestClient.get<DashboardApi.StatsResult>("/admin/dashboard/stats");
+  return requestClient.get<DashboardApi.StatsResult>('/admin/dashboard/stats');
 }

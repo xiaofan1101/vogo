@@ -44,17 +44,26 @@ setupVbenForm<ComponentType>({
 function useVbenForm<
   TFormValues extends FormValues = FormValues,
   TSubmitValues extends FormValues = TFormValues,
->(options: FormProps<ComponentType, Record<never, never>, TFormValues, TSubmitValues>) {
-  return useForm<TFormValues, ComponentType, Record<never, never>, TSubmitValues>(options);
+>(
+  options: FormProps<
+    ComponentType,
+    Record<never, never>,
+    TFormValues,
+    TSubmitValues
+  >,
+) {
+  return useForm<
+    TFormValues,
+    ComponentType,
+    Record<never, never>,
+    TSubmitValues
+  >(options);
 }
 
 export { useVbenForm, z };
 
-export type VbenFormSchema<TValues extends FormValues = FormValues> = FormSchema<
-  ComponentType,
-  Record<never, never>,
-  TValues
->;
+export type VbenFormSchema<TValues extends FormValues = FormValues> =
+  FormSchema<ComponentType, Record<never, never>, TValues>;
 export type VbenFormProps<
   TFormValues extends FormValues = FormValues,
   TSubmitValues extends FormValues = TFormValues,

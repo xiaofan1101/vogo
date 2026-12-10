@@ -55,11 +55,15 @@ export function downloadFileFromBase64({ fileName, source }: DownloadOptions) {
 /**
  * 通过图片 URL 下载图片文件
  */
-export async function downloadFileFromImageUrl({ fileName, source }: DownloadOptions) {
+export async function downloadFileFromImageUrl({
+  fileName,
+  source,
+}: DownloadOptions) {
   const base64 = await urlToBase64(source);
   // urlToBase64 总是把图片重新编码为 data url，缺省名要跟随产物真实扩展名，
   // 否则保存下来的文件没有后缀，双击打不开
-  const extension = base64.slice(base64.indexOf('/') + 1, base64.indexOf(';')) || 'png';
+  const extension =
+    base64.slice(base64.indexOf('/') + 1, base64.indexOf(';')) || 'png';
   const derivedName = resolveFileName(source).replace(/\.[^.]*$/, '');
 
   downloadFileFromBase64({
@@ -92,7 +96,9 @@ export function downloadFileFromBlobPart({
 }: DownloadOptions<BlobPart>): void {
   // 如果 data 不是 Blob，则转换为 Blob
   const blob =
-    source instanceof Blob ? source : new Blob([source], { type: 'application/octet-stream' });
+    source instanceof Blob
+      ? source
+      : new Blob([source], { type: 'application/octet-stream' });
 
   // 创建对象 URL 并触发下载
   const url = URL.createObjectURL(blob);

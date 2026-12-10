@@ -40,7 +40,9 @@ const useCustomRadius = ref(false);
 const customRadius = ref(12);
 
 const segmented = computed(() => {
-  return segmentedValue.value === 'default' ? false : (segmentedValue.value as 'card' | 'zone');
+  return segmentedValue.value === 'default'
+    ? false
+    : (segmentedValue.value as 'card' | 'zone');
 });
 
 // undefined = 跟随模式默认(默认形态显示色带,zone/card 隐藏)
@@ -145,7 +147,9 @@ const [Grid] = useVbenVxeGrid({
 <template>
   <Page auto-content-height>
     <div class="flex h-full flex-col gap-2">
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md bg-card p-3">
+      <div
+        class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md bg-card p-3"
+      >
         <div class="flex items-center gap-2">
           <span>分段模式</span>
           <RadioGroup
@@ -185,7 +189,11 @@ const [Grid] = useVbenVxeGrid({
         </div>
       </div>
       <div class="min-h-0 flex-1">
-        <Grid :section-options="sectionOptions" :segmented="segmented" :separator="separator" />
+        <Grid
+          :section-options="sectionOptions"
+          :segmented="segmented"
+          :separator="separator"
+        />
       </div>
     </div>
   </Page>

@@ -25,7 +25,7 @@
 ### 1.1 现状数字
 
 | 项 | 数 | 来源 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | 根包非测试文件 | 106 个，25,873 行 | `wc -l`，不含现有子包 |
 | 根包测试文件 | 180 个，24,725 行 | 同上 |
 | 根包顶层声明（函数、方法、类型、变量、常量） | 1,464 个 | go/types 统计 |
@@ -256,7 +256,7 @@ apps/server/internal/
 层次从下往上编号，0 层不依赖任何子包；每个子包只依赖层号比它小的子包。「文件」是拆分后的非测试文件数，与 3.0 的目录树一致。「约行数」是把每个文件的行数按其中声明的行数比例分摊到各子包后的估算，合计等于 25,873。
 
 | 层 | 子包 | 管什么 | 文件 | 约行数 | 直接依赖的子包 | 包外主要调用方 |
-| ---: | --- | --- | ---: | ---: | --- | --- |
+| --: | --- | --- | --: | --: | --- | --- |
 | 0 | `csvio` | CSV 导入解析、导出下载写出、并发槽 | 1 | 447 | — | member、exporttask |
 | 0 | `credential` | 密码策略、哈希、历史、过期，临时密码，密码校验并发槽与限流，二次验证密钥与恢复码，敏感操作复核 | 10 | 851 | — | member、tenant、encryption、middleware |
 | 1 | `access` | 当前操作人的权限读取：数据范围、字段权限、权限码、平台权限保护，账号与角色是否生效 | 11 | 2,104 | csvio | 中间件和十几个业务服务 |
@@ -323,27 +323,27 @@ graph BT
 
 #### csvio
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `csv.go` | 447 | 整文件搬入 |
+| 文件     | 行数 | 处理       |
+| -------- | ---: | ---------- |
+| `csv.go` |  447 | 整文件搬入 |
 
 #### credential
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `account_mfa.go` | 146 | 整文件搬入 |
-| `auth_password_slots.go` | 112 | 整文件搬入 |
-| `mfa_shared.go` | 143 | 整文件搬入 |
-| `operator_verify.go` | 55 | 整文件搬入 |
-| `password_expiry.go` | 30 | 整文件搬入 |
-| `password_history.go` | 114 | 整文件搬入 |
-| `temporary_password.go` | 63 | 整文件搬入 |
-| `verify_rate.go` | 49 | 整文件搬入 |
+| 文件                     | 行数 | 处理       |
+| ------------------------ | ---: | ---------- |
+| `account_mfa.go`         |  146 | 整文件搬入 |
+| `auth_password_slots.go` |  112 | 整文件搬入 |
+| `mfa_shared.go`          |  143 | 整文件搬入 |
+| `operator_verify.go`     |   55 | 整文件搬入 |
+| `password_expiry.go`     |   30 | 整文件搬入 |
+| `password_history.go`    |  114 | 整文件搬入 |
+| `temporary_password.go`  |   63 | 整文件搬入 |
+| `verify_rate.go`         |   49 | 整文件搬入 |
 
 #### access
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `data_scope.go` | 754 | 方法从 sRole 改挂到 access（见 3.4） |
 | `data_scope_coverage.go` | 45 | 整文件搬入 |
 | `field_permission.go` | 116 | 方法从 sRole 改挂到 access（见 3.4） |
@@ -355,66 +355,66 @@ graph BT
 
 #### openapi
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `open_api_access.go` | 154 | 整文件搬入 |
-| `open_api_gate.go` | 197 | 整文件搬入 |
-| `open_api_integrity.go` | 27 | 整文件搬入 |
-| `open_api_management.go` | 558 | 整文件搬入 |
-| `open_api_permission.go` | 167 | 整文件搬入 |
+| 文件                     | 行数 | 处理       |
+| ------------------------ | ---: | ---------- |
+| `open_api_access.go`     |  154 | 整文件搬入 |
+| `open_api_gate.go`       |  197 | 整文件搬入 |
+| `open_api_integrity.go`  |   27 | 整文件搬入 |
+| `open_api_management.go` |  558 | 整文件搬入 |
+| `open_api_permission.go` |  167 | 整文件搬入 |
 
 #### guard
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `account_field_timeline.go` | 195 | 整文件搬入 |
-| `admin_protection.go` | 410 | 整文件搬入 |
-| `grant_scope.go` | 353 | 整文件搬入 |
-| `role_grant_effects.go` | 462 | 整文件搬入 |
+| 文件                        | 行数 | 处理       |
+| --------------------------- | ---: | ---------- |
+| `account_field_timeline.go` |  195 | 整文件搬入 |
+| `admin_protection.go`       |  410 | 整文件搬入 |
+| `grant_scope.go`            |  353 | 整文件搬入 |
+| `role_grant_effects.go`     |  462 | 整文件搬入 |
 
 #### auditlog
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `auth_lock.go` | 94 | 整文件搬入 |
-| `login_alert.go` | 96 | 整文件搬入 |
-| `login_log.go` | 286 | 整文件搬入 |
-| `oper_log.go` | 145 | 整文件搬入 |
-| `oper_log_tenant_activity.go` | 73 | 整文件搬入 |
-| `oper_log_title.go` | 125 | 整文件搬入 |
+| 文件                          | 行数 | 处理       |
+| ----------------------------- | ---: | ---------- |
+| `auth_lock.go`                |   94 | 整文件搬入 |
+| `login_alert.go`              |   96 | 整文件搬入 |
+| `login_log.go`                |  286 | 整文件搬入 |
+| `oper_log.go`                 |  145 | 整文件搬入 |
+| `oper_log_tenant_activity.go` |   73 | 整文件搬入 |
+| `oper_log_title.go`           |  125 | 整文件搬入 |
 
 #### dict
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `dict_builtin.go` | 116 | 其余搬入；拆出到 pgmodel（包外）：requireAllRowsAffected |
-| `dict_data.go` | 233 | 整文件搬入 |
-| `dict_options.go` | 242 | 整文件搬入 |
-| `dict_text.go` | 22 | 整文件搬入 |
-| `dict_transfer.go` | 210 | 整文件搬入 |
-| `dict_type.go` | 254 | 整文件搬入 |
+| 文件               | 行数 | 处理                                                     |
+| ------------------ | ---: | -------------------------------------------------------- |
+| `dict_builtin.go`  |  116 | 其余搬入；拆出到 pgmodel（包外）：requireAllRowsAffected |
+| `dict_data.go`     |  233 | 整文件搬入                                               |
+| `dict_options.go`  |  242 | 整文件搬入                                               |
+| `dict_text.go`     |   22 | 整文件搬入                                               |
+| `dict_transfer.go` |  210 | 整文件搬入                                               |
+| `dict_type.go`     |  254 | 整文件搬入                                               |
 
 #### attachment
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `attachment.go` | 1546 | 整文件搬入 |
-| `attachment_antivirus.go` | 79 | 整文件搬入 |
-| `attachment_archive.go` | 229 | 整文件搬入 |
-| `attachment_chunk.go` | 728 | 整文件搬入 |
-| `attachment_chunk_cleanup.go` | 56 | 整文件搬入 |
-| `attachment_chunk_merge.go` | 533 | 整文件搬入 |
-| `attachment_content.go` | 107 | 整文件搬入 |
-| `attachment_purge_access.go` | 65 | 整文件搬入 |
-| `attachment_references.go` | 97 | 整文件搬入 |
-| `attachment_secure.go` | 418 | 整文件搬入 |
-| `deleted_attachment.go` | 147 | 整文件搬入 |
-| `object_storage.go` | 127 | 整文件搬入 |
+| 文件                          | 行数 | 处理       |
+| ----------------------------- | ---: | ---------- |
+| `attachment.go`               | 1546 | 整文件搬入 |
+| `attachment_antivirus.go`     |   79 | 整文件搬入 |
+| `attachment_archive.go`       |  229 | 整文件搬入 |
+| `attachment_chunk.go`         |  728 | 整文件搬入 |
+| `attachment_chunk_cleanup.go` |   56 | 整文件搬入 |
+| `attachment_chunk_merge.go`   |  533 | 整文件搬入 |
+| `attachment_content.go`       |  107 | 整文件搬入 |
+| `attachment_purge_access.go`  |   65 | 整文件搬入 |
+| `attachment_references.go`    |   97 | 整文件搬入 |
+| `attachment_secure.go`        |  418 | 整文件搬入 |
+| `deleted_attachment.go`       |  147 | 整文件搬入 |
+| `object_storage.go`           |  127 | 整文件搬入 |
 
 #### storage
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `object_presign.go` | 50 | 整文件搬入 |
 | `storage_config.go` | 427 | 其余搬入；拆出到 attachment：decodeStorageConfig, defaultStorageConfig, loadStorageConfig, markStorageConfigInUseTx, sameStorageLocation, storageConfigIdFromRef, storageCredentialRef, storageCredentialRefPrefix, storageSecretPurpose, storageSecretTenant, type storageConfig, type storageConfigRow |
 | `storage_config_backup.go` | 137 | 整文件搬入 |
@@ -423,29 +423,29 @@ graph BT
 
 #### gallery
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `gallery.go` | 275 | 整文件搬入 |
-| `lock_screen.go` | 222 | 整文件搬入 |
+| 文件             | 行数 | 处理       |
+| ---------------- | ---: | ---------- |
+| `gallery.go`     |  275 | 整文件搬入 |
+| `lock_screen.go` |  222 | 整文件搬入 |
 
 #### maintenance
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `database_maintenance.go` | 784 | 其余搬入；拆出到 pgmodel（包外）：DeleteInBatchesWithinBudget<br>拆出到 auditlog：deleteLogsInIDBatches, logDeleteBatchSize, type logIDRange<br>拆出到 openapi：formatOrphanCount, orphanScanRowLimit |
 
 #### session
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `admin_stream_session.go` | 18 | 整文件搬入 |
-| `online.go` | 529 | 整文件搬入 |
-| `session_version.go` | 213 | 整文件搬入 |
+| 文件                      | 行数 | 处理       |
+| ------------------------- | ---: | ---------- |
+| `admin_stream_session.go` |   18 | 整文件搬入 |
+| `online.go`               |  529 | 整文件搬入 |
+| `session_version.go`      |  213 | 整文件搬入 |
 
 #### menu
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `menu.go` | 887 | 其余搬入；改挂或拆出到 access：RequireAccessCode, RoleIdsForUserTx, hasPlatformSuperRoleCode, menuTypeButton, roleCodesForIds, roleCodesForIdsModel, roleCodesForIdsTx, roleIdsForUser, roleIdsForUserModel, sMenu.GetAccessCodes, sMenu.HasAnyAccessCode |
 | `menu_move.go` | 92 | 整文件搬入 |
 | `menu_ownership.go` | 108 | 整文件搬入 |
@@ -453,18 +453,18 @@ graph BT
 
 #### org
 
-| 文件 | 行数 | 处理 |
-| --- | ---: | --- |
-| `dept.go` | 475 | 整文件搬入 |
-| `dept_capacity.go` | 34 | 整文件搬入 |
-| `employee.go` | 305 | 整文件搬入 |
-| `employee_account.go` | 164 | 整文件搬入 |
-| `post.go` | 172 | 整文件搬入 |
+| 文件                  | 行数 | 处理       |
+| --------------------- | ---: | ---------- |
+| `dept.go`             |  475 | 整文件搬入 |
+| `dept_capacity.go`    |   34 | 整文件搬入 |
+| `employee.go`         |  305 | 整文件搬入 |
+| `employee_account.go` |  164 | 整文件搬入 |
+| `post.go`             |  172 | 整文件搬入 |
 
 #### auth
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `admin_ip_allowlist.go` | 34 | 整文件搬入 |
 | `auth.go` | 327 | 其余搬入；拆出到 access：AuthSessionExpiredError, accountSessionUnavailableError<br>拆出到 credential：sAuth.HashPassword, sAuth.VerifyPassword |
 | `auth_captcha.go` | 75 | 整文件搬入 |
@@ -476,7 +476,7 @@ graph BT
 #### role
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `role.go` | 664 | 其余搬入；改挂或拆出到 access：currentFieldPermissionsTx, sRole.CurrentFieldPermissions |
 | `role_identity_mapping_guard.go` | 71 | 整文件搬入 |
 | `role_members.go` | 188 | 整文件搬入 |
@@ -486,7 +486,7 @@ graph BT
 #### user
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `account_mfa_reset.go` | 126 | sUser.ResetMfa 随 sUser 留在 user |
 | `account_mfa_self.go` | 245 | 整文件搬入 |
 | `account_remark.go` | 19 | 整文件搬入 |
@@ -500,7 +500,7 @@ graph BT
 #### identity
 
 | 文件 | 行数 | 处理 |
-| --- | ---: | --- |
+| --- | --: | --- |
 | `identity_account_scope.go` | 162 | 整文件搬入 |
 | `identity_callback.go` | 93 | 整文件搬入 |
 | `identity_dispatcher.go` | 187 | 整文件搬入 |
@@ -593,18 +593,18 @@ graph BT
 
 23 个非测试 controller 文件里有 15 个导入根包，只改导入和调用前缀，不改方法、不改 Req/Res：
 
-| controller 文件 | 改为导入 |
-| --- | --- |
-| `dept.go`、`post.go` | `org`（`dept.go` 现在就同时调 `Dept()` 和 `Employee()`） |
-| `dict_data.go`、`dict_type.go` | `dict` |
-| `field_access.go` | `access` |
-| `gallery.go`、`lock_screen.go` | `gallery` |
-| `identity_source.go` | `identity` |
-| `menu.go` | `menu` |
-| `open_api_management.go` | `openapi` |
-| `role.go`、`role_permissions.go` | `role` |
-| `storage_config.go` | `storage` |
-| `user.go`、`user_mfa.go` | `user` |
+| controller 文件                  | 改为导入                                                 |
+| -------------------------------- | -------------------------------------------------------- |
+| `dept.go`、`post.go`             | `org`（`dept.go` 现在就同时调 `Dept()` 和 `Employee()`） |
+| `dict_data.go`、`dict_type.go`   | `dict`                                                   |
+| `field_access.go`                | `access`                                                 |
+| `gallery.go`、`lock_screen.go`   | `gallery`                                                |
+| `identity_source.go`             | `identity`                                               |
+| `menu.go`                        | `menu`                                                   |
+| `open_api_management.go`         | `openapi`                                                |
+| `role.go`、`role_permissions.go` | `role`                                                   |
+| `storage_config.go`              | `storage`                                                |
+| `user.go`、`user_mfa.go`         | `user`                                                   |
 
 另外 8 个（`config.go`、`deleted_data.go`、`encryption.go`、`export_task.go`、`mapping.go`、`notice.go`、`notification_center.go`、`queue.go`）不导入根包，不动；该目录的 8 个测试文件也不导入根包。
 
@@ -807,18 +807,18 @@ git diff --check
 | 开放 API | `openapi` | `apiaccess` | 与现有文件前缀 `open_api_` 一致 |
 | 账号与授权变更守卫 | `guard` | `grant`、`protect` | 里面全是「变更前先检查」的函数 |
 | 登录日志与操作日志 | `auditlog` | `syslog`、`logs` | `operlog` 已被 `internal/library/operlog` 占用 |
-| 字典 | `dict` | — | |
-| 附件 | `attachment` | `file` | |
-| 存储配置 | `storage` | `objectstorage` | |
-| 图库与锁屏 | `gallery` | — | |
+| 字典 | `dict` | — |  |
+| 附件 | `attachment` | `file` |  |
+| 存储配置 | `storage` | `objectstorage` |  |
+| 图库与锁屏 | `gallery` | — |  |
 | 定时维护 | `maintenance` | `retention` | 不只清理保留期，还有孤儿扫描、租户清除 |
 | 后台会话 | `session` | `online`、`adminsession` | 已有 `service/member/sessioncache`，名字相近，介意可以用 `adminsession` |
-| 菜单 | `menu` | — | |
+| 菜单 | `menu` | — |  |
 | 部门、岗位、员工 | `org` | `organization` | 见 8.2 |
-| 登录 | `auth` | `login` | |
-| 角色 | `role` | — | |
-| 用户 | `user` | `account` | |
-| 身份源 | `identity` | `idp`、`directory` | |
+| 登录 | `auth` | `login` |  |
+| 角色 | `role` | — |  |
+| 用户 | `user` | `account` |  |
+| 身份源 | `identity` | `idp`、`directory` |  |
 
 **要你回答**：这些名字是否照用，哪些要换。
 
@@ -881,27 +881,27 @@ git diff --check
 
 18 个子包都按第 3 节建好，子包间没有导入循环；`service/system` 根目录已经没有正式代码，新加的结构测试 `TestSystemRootKeepsOnlyCrossPackageTests` 会拦住以后放回根目录的业务文件（代码生成器带 `vogo:generated` 标记的 `generated_*.go` 不拦）。
 
-| 子包 | 正式文件 | 测试文件 | 行数 |
-| --- | ---: | ---: | ---: |
-| csvio | 1 | 1 | 447 |
-| credential | 10 | 3 | 887 |
-| access | 11 | 6 | 2,130 |
-| openapi | 5 | 7 | 1,117 |
-| guard | 7 | 2 | 1,699 |
-| auditlog | 7 | 11 | 874 |
-| dict | 6 | 6 | 1,068 |
-| attachment | 13 | 23 | 4,285 |
-| storage | 5 | 5 | 1,155 |
-| gallery | 2 | 3 | 499 |
-| maintenance | 1 | 3 | 716 |
-| session | 3 | 3 | 781 |
-| menu | 3 | 10 | 960 |
-| org | 5 | 7 | 1,187 |
-| auth | 6 | 5 | 960 |
-| role | 5 | 17 | 1,376 |
-| user | 8 | 29 | 2,557 |
-| identity | 15 | 25 | 3,307 |
-| 根目录 | 0 | 32 | — |
+| 子包        | 正式文件 | 测试文件 |  行数 |
+| ----------- | -------: | -------: | ----: |
+| csvio       |        1 |        1 |   447 |
+| credential  |       10 |        3 |   887 |
+| access      |       11 |        6 | 2,130 |
+| openapi     |        5 |        7 | 1,117 |
+| guard       |        7 |        2 | 1,699 |
+| auditlog    |        7 |       11 |   874 |
+| dict        |        6 |        6 | 1,068 |
+| attachment  |       13 |       23 | 4,285 |
+| storage     |        5 |        5 | 1,155 |
+| gallery     |        2 |        3 |   499 |
+| maintenance |        1 |        3 |   716 |
+| session     |        3 |        3 |   781 |
+| menu        |        3 |       10 |   960 |
+| org         |        5 |        7 | 1,187 |
+| auth        |        6 |        5 |   960 |
+| role        |        5 |       17 | 1,376 |
+| user        |        8 |       29 | 2,557 |
+| identity    |       15 |       25 | 3,307 |
+| 根目录      |        0 |       32 |     — |
 
 行数比 25,873 多出约 140 行，来自新增的导入别名行和 `init` 拆分。
 
@@ -1125,7 +1125,6 @@ git diff --check
 | `user_preferences_pg_test.go` | user |  |
 | `user_preferences_test.go` | user |  |
 | `verify_rate_pg_test.go` | user | 用到其他子包未导出的 1 个符号，其中 1 个只有测试用：credential.currentPasswordAccountLimit（建议把相应断言拆到所属子包，拆不开再导出） |
-
 
 ## 附录 C：按路径读源码或扫描目录的测试
 

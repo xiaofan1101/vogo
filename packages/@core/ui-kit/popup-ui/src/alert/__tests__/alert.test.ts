@@ -100,7 +100,9 @@ describe('vben alert', () => {
   it('closes when Escape is pressed', async () => {
     const { onConfirm, onUpdateOpen, state } = await mountAlert();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    );
     await nextTick();
 
     expect(onConfirm).not.toHaveBeenCalled();

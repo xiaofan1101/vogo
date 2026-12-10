@@ -52,7 +52,9 @@ const formSchema = computed((): VbenFormSchema[] => {
       dependencies: {
         async resolve({ values, actions: form }) {
           if (values.selectAccount) {
-            const findUser = MOCK_USER_OPTIONS.find((item) => item.value === values.selectAccount);
+            const findUser = MOCK_USER_OPTIONS.find(
+              (item) => item.value === values.selectAccount,
+            );
             if (findUser) {
               form.setValues({
                 password: '123456',

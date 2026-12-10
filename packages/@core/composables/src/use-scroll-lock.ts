@@ -1,8 +1,16 @@
 import { computed, effectScope, nextTick, shallowRef } from 'vue';
 
-import { getLayoutScrollElement, getScrollbarWidth, needsScrollbar } from '@vben-core/shared/utils';
+import {
+  getLayoutScrollElement,
+  getScrollbarWidth,
+  needsScrollbar,
+} from '@vben-core/shared/utils';
 
-import { useScrollLock as _useScrollLock, tryOnBeforeUnmount, tryOnMounted } from '@vueuse/core';
+import {
+  useScrollLock as _useScrollLock,
+  tryOnBeforeUnmount,
+  tryOnMounted,
+} from '@vueuse/core';
 
 export const SCROLL_FIXED_CLASS = `_scroll__fixed_`;
 
@@ -70,10 +78,15 @@ function applyScrollbarStyles(target: HTMLElement): (() => void)[] {
   const width = `${getScrollbarWidth()}px`;
   const restore = [captureStyle(target, 'padding-right')];
   target.style.paddingRight = width;
-  document.querySelectorAll<HTMLElement>(`.${SCROLL_FIXED_CLASS}`).forEach((node) => {
-    restore.push(captureStyle(node, 'padding-right'), disableTransition(node));
-    node.style.paddingRight = width;
-  });
+  document
+    .querySelectorAll<HTMLElement>(`.${SCROLL_FIXED_CLASS}`)
+    .forEach((node) => {
+      restore.push(
+        captureStyle(node, 'padding-right'),
+        disableTransition(node),
+      );
+      node.style.paddingRight = width;
+    });
 
   return restore;
 }

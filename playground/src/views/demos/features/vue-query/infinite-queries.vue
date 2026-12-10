@@ -45,7 +45,10 @@ const {
           {{ product.title }}
         </li>
       </ul>
-      <Button :disabled="!hasNextPage || isFetchingNextPage" @click="() => fetchNextPage()">
+      <Button
+        :disabled="!hasNextPage || isFetchingNextPage"
+        @click="() => fetchNextPage()"
+      >
         <span v-if="isFetchingNextPage">加载中...</span>
         <span v-else-if="hasNextPage">加载更多</span>
         <span v-else>没有更多了</span>

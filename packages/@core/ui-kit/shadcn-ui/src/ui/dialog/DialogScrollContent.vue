@@ -17,9 +17,12 @@ defineOptions({
   inheritAttrs: false,
 });
 
-const props = withDefaults(defineProps<DialogContentProps & { class?: any; zIndex?: number }>(), {
-  zIndex: 1000,
-});
+const props = withDefaults(
+  defineProps<DialogContentProps & { class?: any; zIndex?: number }>(),
+  {
+    zIndex: 1000,
+  },
+);
 const emits = defineEmits<DialogContentEmits>();
 
 const delegatedProps = reactiveOmit(props, 'class');

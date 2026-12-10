@@ -77,7 +77,9 @@ describe('date range codec', () => {
     // （下方 'requiredRange' 报错）。注：TS 对「声明为联合类型的变量」
     // 会延迟求值参数位置的条件类型，任何守卫形态都拦不住此类值——
     // 这是类型系统的已知限制，不另设断言用例。
-    const createUnionCodec = createDateRangeCodec<LooseFieldCandidates & RangeFieldCandidates>();
+    const createUnionCodec = createDateRangeCodec<
+      LooseFieldCandidates & RangeFieldCandidates
+    >();
     createUnionCodec({
       endField: 'end',
       // @ts-expect-error The required member of a union cannot be picked.
@@ -99,10 +101,9 @@ describe('date range codec', () => {
     });
     const formValues = codec.decode(submitValues);
     expect(formValues.keyword).toBe('admin');
-    expect(formValues.createdAt?.map((value) => value.format('YYYY-MM-DD'))).toEqual([
-      '2026-07-01',
-      '2026-07-23',
-    ]);
+    expect(
+      formValues.createdAt?.map((value) => value.format('YYYY-MM-DD')),
+    ).toEqual(['2026-07-01', '2026-07-23']);
   });
 
   it('does not reconstruct a range with a missing bound', () => {

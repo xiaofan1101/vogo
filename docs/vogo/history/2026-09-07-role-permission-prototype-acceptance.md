@@ -6,13 +6,13 @@
 
 延续用户已接受的完整字段工作区。将原有 `desktop-light.jpg` 与本次 `fields-after.jpg`、功能及数据页截图放在同一次图像输入中比较；随后将原桌面 / 手机深色参考与 API 页截图并排输入检查。采用相同的 1440 × 900 桌面、390 × 844 手机 CSS 视口；原型业务页状态不同，比较设计语言及布局，不声称逐像素相同。
 
-| 场景                                        | 证据                                                                                                                                                                                        |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 已接受的字段页与扩展后回归                  | [原字段页](screenshots/permission-prototype/desktop-light.jpg)、[扩展后的字段页](screenshots/permission-prototype/fields-after.jpg)                                                         |
-| 功能权限，系统管理模块                      | [浅色](screenshots/permission-prototype/functions-light.jpg)、[深色](screenshots/permission-prototype/functions-dark.jpg)、[手机](screenshots/permission-prototype/functions-mobile.jpg)    |
+| 场景 | 证据 |
+| --- | --- |
+| 已接受的字段页与扩展后回归 | [原字段页](screenshots/permission-prototype/desktop-light.jpg)、[扩展后的字段页](screenshots/permission-prototype/fields-after.jpg) |
+| 功能权限，系统管理模块 | [浅色](screenshots/permission-prototype/functions-light.jpg)、[深色](screenshots/permission-prototype/functions-dark.jpg)、[手机](screenshots/permission-prototype/functions-mobile.jpg) |
 | 数据权限，默认账号、部门及子部门 + 客服补充 | [浅色](screenshots/permission-prototype/data-scope-light.jpg)、[深色](screenshots/permission-prototype/data-scope-dark.jpg)、[手机](screenshots/permission-prototype/data-scope-mobile.jpg) |
-| 外部 API，按服务与接口配置                  | [浅色](screenshots/permission-prototype/api-light.jpg)、[深色](screenshots/permission-prototype/api-dark.jpg)、[手机深色](screenshots/permission-prototype/api-mobile-dark.jpg)             |
-| 跨四类权限变更                              | [四组统一预览](screenshots/permission-prototype/role-changes.jpg)；内容内部滚动，底部保存始终可见                                                                                           |
+| 外部 API，按服务与接口配置 | [浅色](screenshots/permission-prototype/api-light.jpg)、[深色](screenshots/permission-prototype/api-dark.jpg)、[手机深色](screenshots/permission-prototype/api-mobile-dark.jpg) |
+| 跨四类权限变更 | [四组统一预览](screenshots/permission-prototype/role-changes.jpg)；内容内部滚动，底部保存始终可见 |
 
 截图保存工具返回的原始 JPEG。桌面图像为 1440 × 900；手机 CSS 视口为 390 × 844，工具归一化输出 375 × 812。初始 `functions-before.jpg` 为旧占位页的现场参考，保留之前的默认窗口尺寸。视口差异没有被当作页面缺陷。
 
@@ -28,13 +28,13 @@
 
 ## 发现与修复
 
-| 发现                                                                    | 处理与复查                                                                                  |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 示例初始页面 ID 包含平台专属页面，与当前租户角色不一致。                | 初始许可排除平台页面；租户管理的 7 个页面均禁用、无勾选，并解释平台边界。                   |
+| 发现 | 处理与复查 |
+| --- | --- |
+| 示例初始页面 ID 包含平台专属页面，与当前租户角色不一致。 | 初始许可排除平台页面；租户管理的 7 个页面均禁用、无勾选，并解释平台边界。 |
 | 多页签共享 `.resource-panel` 后，原字段手机导航可能找到其他页签的侧栏。 | 选择器限定为 `#field-workspace .resource-panel`；实际点击字段资源选择器，只有字段侧栏展开。 |
-| 新页面重绘复选框会丢失键盘焦点。                                        | 按稳定数据标识恢复焦点；勾选“新增用户”后焦点仍在该控件。数据范围方向键选择与焦点同步。      |
-| 多组变更表自动列宽不同，旧值 / 新值难以纵向对照。                       | 统一变更表列宽；四组列起点均为 x=361、628、814、1000，没有横向溢出。                        |
-| 截图接口曾返回切换后的画面，文件名与内容不符。                          | 最终截图在独立调用中捕获并立即查看；API 截图重新保存后与参考共同复核。                      |
+| 新页面重绘复选框会丢失键盘焦点。 | 按稳定数据标识恢复焦点；勾选“新增用户”后焦点仍在该控件。数据范围方向键选择与焦点同步。 |
+| 多组变更表自动列宽不同，旧值 / 新值难以纵向对照。 | 统一变更表列宽；四组列起点均为 x=361、628、814、1000，没有横向溢出。 |
+| 截图接口曾返回切换后的画面，文件名与内容不符。 | 最终截图在独立调用中捕获并立即查看；API 截图重新保存后与参考共同复核。 |
 
 没有发现尚未解决的原型布局或核心交互阻断。生产未接入项单独列在后文，不归为“已经通过”。
 

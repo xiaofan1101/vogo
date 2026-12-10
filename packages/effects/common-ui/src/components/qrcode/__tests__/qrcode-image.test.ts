@@ -21,7 +21,11 @@ vi.mock('@vueuse/integrations/useQRCode', async () => {
 describe('qrcode-image.vue', () => {
   it('renders the QR code for the given value locally', async () => {
     const wrapper = mount(QrCodeImage, {
-      props: { alt: 'authenticator', size: 120, value: 'otpauth://totp/Vogo:admin?secret=ABC' },
+      props: {
+        alt: 'authenticator',
+        size: 120,
+        value: 'otpauth://totp/Vogo:admin?secret=ABC',
+      },
     });
     await flushPromises();
 
@@ -37,6 +41,8 @@ describe('qrcode-image.vue', () => {
     await wrapper.setProps({ value: 'second' });
     await flushPromises();
 
-    expect(wrapper.get('img').attributes('src')).toBe(`data:image/png;base64,${btoa('second')}`);
+    expect(wrapper.get('img').attributes('src')).toBe(
+      `data:image/png;base64,${btoa('second')}`,
+    );
   });
 });

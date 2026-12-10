@@ -265,7 +265,11 @@ function createRowDropdownActions(row: RowType): ActionItem[] {
           {{ item }}
         </Button>
       </template>
-      <VbenTableAction :actions="basicActions" :align="align" :divider="divider" />
+      <VbenTableAction
+        :actions="basicActions"
+        :align="align"
+        :divider="divider"
+      />
     </Card>
 
     <Card class="mb-5" title="提示">
@@ -344,8 +348,8 @@ function createRowDropdownActions(row: RowType): ActionItem[] {
 
     <Card title="在表格中使用">
       <p class="mb-3 text-sm opacity-70">
-        Guest 行不可编辑；Admin 行不显示删除；「重置密码」需要 AC_100030， 「删除」需要
-        AC_100100，切换不同账号登录可观察差异。
+        Guest 行不可编辑；Admin 行不显示删除；「重置密码」需要 AC_100030，
+        「删除」需要 AC_100100，切换不同账号登录可观察差异。
       </p>
       <Grid>
         <template #status="{ row }">

@@ -142,7 +142,9 @@ const handleClick = (point: CaptchaPoint) => {
       <PointSelectionCaptcha
         :captcha-image="params.captchaImageUrl || params.captchaImage"
         :height="params.height || 220"
-        :hint-image="params.showHintImage ? params.hintImageUrl || params.hintImage : ''"
+        :hint-image="
+          params.showHintImage ? params.hintImageUrl || params.hintImage : ''
+        "
         :hint-text="params.hintText"
         :padding-x="params.paddingX"
         :padding-y="params.paddingY"
@@ -160,10 +162,18 @@ const handleClick = (point: CaptchaPoint) => {
 
       <ol class="float-left p-5">
         <li v-for="point in selectedPoints" :key="point.i" class="flex">
-          <span class="mr-3 w-16">{{ $t('examples.captcha.index') + point.i }}</span>
-          <span class="mr-3 w-52">{{ $t('examples.captcha.timestamp') + point.t }}</span>
-          <span class="mr-3 w-16">{{ $t('examples.captcha.x') + point.x }}</span>
-          <span class="mr-3 w-16">{{ $t('examples.captcha.y') + point.y }}</span>
+          <span class="mr-3 w-16">{{
+            $t('examples.captcha.index') + point.i
+          }}</span>
+          <span class="mr-3 w-52">{{
+            $t('examples.captcha.timestamp') + point.t
+          }}</span>
+          <span class="mr-3 w-16">{{
+            $t('examples.captcha.x') + point.x
+          }}</span>
+          <span class="mr-3 w-16">{{
+            $t('examples.captcha.y') + point.y
+          }}</span>
         </li>
       </ol>
     </Card>

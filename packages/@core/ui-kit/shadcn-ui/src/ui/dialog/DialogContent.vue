@@ -10,7 +10,12 @@ import { computed, ref } from 'vue';
 import { cn } from '@vben-core/shared/utils';
 
 import { X } from '@lucide/vue';
-import { DialogClose, DialogContent, DialogPortal, useForwardPropsEmits } from 'reka-ui';
+import {
+  DialogClose,
+  DialogContent,
+  DialogPortal,
+  useForwardPropsEmits,
+} from 'reka-ui';
 
 import DialogOverlay from './DialogOverlay.vue';
 import { useDialogStateEvents } from './use-dialog-state-events';
@@ -44,7 +49,9 @@ const props = withDefaults(
     showCloseButton: true,
   },
 );
-const emits = defineEmits<DialogContentEmits & { close: []; closed: []; opened: [] }>();
+const emits = defineEmits<
+  DialogContentEmits & { close: []; closed: []; opened: [] }
+>();
 
 const delegatedProps = computed(() => {
   const {
@@ -61,7 +68,11 @@ const delegatedProps = computed(() => {
 });
 
 function isAppendToBody() {
-  return props.appendTo === 'body' || props.appendTo === document.body || !props.appendTo;
+  return (
+    props.appendTo === 'body' ||
+    props.appendTo === document.body ||
+    !props.appendTo
+  );
 }
 
 const position = computed(() => {

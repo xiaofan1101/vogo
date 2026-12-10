@@ -112,7 +112,8 @@ describe('useExtraMenu', () => {
   it('解析出二级菜单：默认子路由 path 为空导致父子菜单路径相同', async () => {
     try {
       setPath('/cards');
-      const { extraActiveMenu, extraMenus, sidebarExtraVisible } = mountExtraMenu(createMenus());
+      const { extraActiveMenu, extraMenus, sidebarExtraVisible } =
+        mountExtraMenu(createMenus());
 
       await vi.waitFor(() => {
         expect(extraMenus.value).toHaveLength(1);
@@ -143,7 +144,8 @@ describe('useExtraMenu', () => {
   it('路径不在菜单树中时二级菜单为空且不报错', async () => {
     try {
       setPath('/non-existent');
-      const { extraActiveMenu, extraMenus, sidebarExtraVisible } = mountExtraMenu(createMenus());
+      const { extraActiveMenu, extraMenus, sidebarExtraVisible } =
+        mountExtraMenu(createMenus());
 
       await vi.waitFor(() => {
         expect(extraMenus.value).toHaveLength(0);

@@ -164,7 +164,10 @@ export function getEnabledDictData(code: string) {
 }
 
 export function getAllEnabledDicts() {
-  const result: Record<string, { color?: string; label: string; value: number | string }[]> = {};
+  const result: Record<
+    string,
+    { color?: string; label: string; value: number | string }[]
+  > = {};
   for (const type of dictTypes) {
     if (type.status === 1) {
       result[type.code] = getEnabledDictData(type.code);
@@ -185,7 +188,9 @@ export function isDictCodeExists(code: string, id?: string) {
   return dictTypes.some((item) => item.code === code && item.id !== id);
 }
 
-export function createDictType(data: Omit<MockDictType, 'createTime' | 'id'>): MockDictType {
+export function createDictType(
+  data: Omit<MockDictType, 'createTime' | 'id'>,
+): MockDictType {
   const item: MockDictType = {
     ...data,
     id: createId(),
@@ -196,7 +201,10 @@ export function createDictType(data: Omit<MockDictType, 'createTime' | 'id'>): M
   return item;
 }
 
-export function updateDictType(id: string, data: Partial<Omit<MockDictType, 'createTime' | 'id'>>) {
+export function updateDictType(
+  id: string,
+  data: Partial<Omit<MockDictType, 'createTime' | 'id'>>,
+) {
   const index = dictTypes.findIndex((item) => item.id === id);
   const current = index === -1 ? undefined : dictTypes[index];
   if (!current) {
@@ -237,7 +245,9 @@ export function findDictDataById(id: string) {
   return dictDataList.find((item) => item.id === id);
 }
 
-export function createDictData(data: Omit<MockDictData, 'createTime' | 'id'>): MockDictData {
+export function createDictData(
+  data: Omit<MockDictData, 'createTime' | 'id'>,
+): MockDictData {
   const item: MockDictData = {
     ...data,
     id: createId(),
@@ -248,7 +258,10 @@ export function createDictData(data: Omit<MockDictData, 'createTime' | 'id'>): M
   return item;
 }
 
-export function updateDictData(id: string, data: Partial<Omit<MockDictData, 'createTime' | 'id'>>) {
+export function updateDictData(
+  id: string,
+  data: Partial<Omit<MockDictData, 'createTime' | 'id'>>,
+) {
   const index = dictDataList.findIndex((item) => item.id === id);
   const current = index === -1 ? undefined : dictDataList[index];
   if (!current) {

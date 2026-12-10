@@ -4,16 +4,20 @@
   "private": true,
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
-  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
     "directory": "internal/lint-configs/oxlint-config"
   },
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "stub": "pnpm exec tsdown",
+    "typecheck": "vue-tsc --noEmit"
+  },
   "files": [
     "dist"
   ],
-  "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -22,10 +26,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs"
     }
-  },
-  "scripts": {
-    "stub": "pnpm exec tsdown",
-    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "catalog:",

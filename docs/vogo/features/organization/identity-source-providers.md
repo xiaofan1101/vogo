@@ -4,15 +4,15 @@
 
 ## 协议与数据范围
 
-| 来源               | 本次登录协议               | 目录读取                                                   | 组织与身份语义                                                                                             |
-| ------------------ | -------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Okta               | 组织授权服务器 OIDC 授权码 | Core API，SSWS API Token                                   | 用户、直接用户组；稳定用户 ID；组不转换为部门                                                              |
-| Authing            | 应用 OIDC 授权码           | Management API v3，用户池管理令牌                          | 组织、部门层级、用户、分组；稳定 userId                                                                    |
-| Microsoft Entra ID | 单租户 OIDC 授权码         | Microsoft Graph v1.0，client credentials                   | 用户、传递用户组；department 字符串按名称形成平级部门；以 tid + oid 标识身份，不使用 pairwise sub 查 Graph |
-| Google Workspace   | Google OIDC 授权码         | Admin SDK Directory API，服务账号全域委派                  | 组织单位层级、用户、直接群组；强校验实际 customerId，个人 Google 账号不能登录                              |
-| Keycloak           | 指定 Realm 的 OIDC 授权码  | Admin REST API，Realm 服务账号                             | 用户、用户组；逐层读取组的 children，不把组当部门                                                          |
-| Moka People        | 不接入后台认证             | People 组织 v1、员工 v3 API；Basic API Key + 厂商 RSA 签名 | 部门层级与启停、员工标识、工号、姓名、联系方式、部门和在职状态                                             |
-| 北森 iTalent       | 不接入后台认证             | 连接器 client credentials + TenantBaseExternal v5 API      | 指定根组织内的组织层级与启停、当前有效在职员工记录                                                         |
+| 来源 | 本次登录协议 | 目录读取 | 组织与身份语义 |
+| --- | --- | --- | --- |
+| Okta | 组织授权服务器 OIDC 授权码 | Core API，SSWS API Token | 用户、直接用户组；稳定用户 ID；组不转换为部门 |
+| Authing | 应用 OIDC 授权码 | Management API v3，用户池管理令牌 | 组织、部门层级、用户、分组；稳定 userId |
+| Microsoft Entra ID | 单租户 OIDC 授权码 | Microsoft Graph v1.0，client credentials | 用户、传递用户组；department 字符串按名称形成平级部门；以 tid + oid 标识身份，不使用 pairwise sub 查 Graph |
+| Google Workspace | Google OIDC 授权码 | Admin SDK Directory API，服务账号全域委派 | 组织单位层级、用户、直接群组；强校验实际 customerId，个人 Google 账号不能登录 |
+| Keycloak | 指定 Realm 的 OIDC 授权码 | Admin REST API，Realm 服务账号 | 用户、用户组；逐层读取组的 children，不把组当部门 |
+| Moka People | 不接入后台认证 | People 组织 v1、员工 v3 API；Basic API Key + 厂商 RSA 签名 | 部门层级与启停、员工标识、工号、姓名、联系方式、部门和在职状态 |
+| 北森 iTalent | 不接入后台认证 | 连接器 client credentials + TenantBaseExternal v5 API | 指定根组织内的组织层级与启停、当前有效在职员工记录 |
 
 OIDC 是基于 OAuth 2.0 的身份认证协议。五家登录适配复用 OIDC，不再各造一套账号密码入口。后续已增加 [通用 OAuth 2.0、OIDC 1.0 和 SAML 2.0 登录适配](identity-source-federation.md)，可在后台独立配置；未实现 SCIM 推送端点。组织同步使用独立目录 API，登录授权本身不会返回完整组织树。
 

@@ -9,7 +9,9 @@ import { Plus } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
 import { NumberFieldIncrement, useForwardProps } from 'reka-ui';
 
-const props = defineProps<NumberFieldIncrementProps & { class?: HTMLAttributes['class'] }>();
+const props = defineProps<
+  NumberFieldIncrementProps & { class?: HTMLAttributes['class'] }
+>();
 
 const delegatedProps = reactiveOmit(props, 'class');
 

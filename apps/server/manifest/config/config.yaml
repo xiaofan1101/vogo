@@ -1,16 +1,16 @@
 server:
-  address: ":8888"
+  address: ':8888'
   # 只信任明确的反向代理 CIDR；默认忽略所有转发头。可用 VOGO_TRUSTED_PROXY_CIDRS 覆盖。
   trustedProxyCidrs: []
   # /api.json 与 /swagger 由内置的生成契约提供，关闭 GoFrame 运行时自动推导。
-  openapiPath: ""
-  swaggerPath: ""
+  openapiPath: ''
+  swaggerPath: ''
   cors:
     # 仅填写需要跨域访问 API 的前端 Origin；同源请求自动允许，禁止使用 *。
     # 生产环境也可用 VOGO_CORS_ALLOWED_ORIGINS（逗号分隔）覆盖。
     allowedOrigins:
-      - "http://localhost:5666"
-      - "http://127.0.0.1:5666"
+      - 'http://localhost:5666'
+      - 'http://127.0.0.1:5666'
   securityHeaders:
     # 后台 /admin/ 与门户 / 入口页的 Content-Security-Policy，留空使用内置默认值（理由见 internal/middleware/security_headers.go）：
     #   default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:;
@@ -19,43 +19,43 @@ server:
     # 服务端把入口页内联脚本（后台加载页的主题脚本）的 sha256 自动追加到 script-src。自定义时保留 script-src 指令，
     # 且不要在 script-src 里写 'unsafe-inline'（带哈希时浏览器忽略它）。其他安全头（nosniff、SAMEORIGIN、
     # Referrer-Policy、Permissions-Policy、HTTPS 下的 HSTS）固定发送，不可配置。
-    contentSecurityPolicy: ""
+    contentSecurityPolicy: ''
 
 database:
   default:
-    type: "pgsql"
-    host: "127.0.0.1"
-    port: "5432"
+    type: pgsql
+    host: 127.0.0.1
+    port: '5432'
     # Server 请求只使用受限角色；生产环境通过密钥管理覆盖密码。
-    user: "vogo_app"
-    pass: "123456"
-    name: "vogo"
-    timezone: "Asia/Shanghai"
-    extra: "sslmode=disable"
-    createdAt: "created_at"
-    updatedAt: "updated_at"
-    deletedAt: "deleted_at"
+    user: vogo_app
+    pass: '123456'
+    name: vogo
+    timezone: Asia/Shanghai
+    extra: sslmode=disable
+    createdAt: created_at
+    updatedAt: updated_at
+    deletedAt: deleted_at
     # 不设 maxOpen：请求事务持有连接期间，部分路径（附件、租户作用域等）还会用 RequiresNew 另取连接，
     # 硬上限会让高并发请求互相等待连接而永久阻塞（取连接没有超时）。并发由统一限流和语句超时控制。
     # 常驻的空闲连接，覆盖日常并发，突发过后多余连接被回收。
     maxIdle: 10
     # 连接最长复用时间：主从切换、连接代理重平衡后旧连接逐步替换；GoFrame 默认 30 秒过短，会频繁重建连接。
-    maxLifeTime: "30m"
+    maxLifeTime: 30m
   ddl:
     # 仅可执行固定的结构化可视化建表函数；无数据库/schema CREATE、无业务表 DML、无角色继承，不能绕过 RLS。
-    type: "pgsql"
-    host: "127.0.0.1"
-    port: "5432"
-    user: "vogo_ddl"
-    pass: "123456"
-    name: "vogo"
-    timezone: "Asia/Shanghai"
-    extra: "sslmode=disable"
+    type: pgsql
+    host: 127.0.0.1
+    port: '5432'
+    user: vogo_ddl
+    pass: '123456'
+    name: vogo
+    timezone: Asia/Shanghai
+    extra: sslmode=disable
 
 redis:
   default:
-    address: "127.0.0.1:6379"
-    pass: "123456"
+    address: '127.0.0.1:6379'
+    pass: '123456'
     db: 0
 
 configCenter:
@@ -87,14 +87,14 @@ jobCenter:
     maxRedirects: 3
     smtp:
       # SMTP 密码生产环境必须通过环境变量或密钥管理系统注入；留空时 Email 事件会进入 failed 重试。
-      host: ""
+      host: ''
       port: 587
-      username: ""
-      password: ""
-      from: ""
+      username: ''
+      password: ''
+      from: ''
       # starttls（587）或 tls（465），不支持远端明文 SMTP 认证。
-      tlsMode: "starttls"
-      serverName: ""
+      tlsMode: starttls
+      serverName: ''
 
 # Agent 独立 mTLS WebSocket 网关。默认关闭，不影响未部署 Agent 的开发环境。
 # 启用但缺少服务端证书时，管理 Server 仍会启动，Gateway 保持未就绪；平台管理员可随后在
@@ -102,10 +102,10 @@ jobCenter:
 # tls 文件仅作为数据库尚无 Gateway 证书时的启动回退，生产环境使用绝对路径。
 agentManager:
   enabled: false
-  address: ":8443"
+  address: ':8443'
   tls:
-    certFile: ""
-    keyFile: ""
+    certFile: ''
+    keyFile: ''
   readTimeoutSeconds: 75
   writeTimeoutSeconds: 10
   pingIntervalSeconds: 25
@@ -123,14 +123,14 @@ agentManager:
   packaging:
     # 预编译、已内嵌统一 SaaS 地址和 Server 根 CA 的 Agent 模板目录。
     # 生产环境建议通过 VOGO_AGENT_TEMPLATE_DIR 指向只读目录。
-    templateDir: "./agents"
+    templateDir: ./agents
     # 与模板二进制同步发布的版本号；也可用 VOGO_AGENT_TEMPLATE_VERSION 覆盖。
-    version: ""
+    version: ''
   # 数据库里的 CA 私钥、云认证材料和敏感配置用平台的加密主密钥（后台「系统管理 → 系统配置 → 加密主密钥」）加密；
   # 租户自带 KMS 的密文、认证方式和认证材料在「Agent中心 / Agent 配置」页面按运行环境维护。
 
 tenant:
-  mode: "saas"
+  mode: saas
 
 security:
   outboundHttp:
@@ -143,26 +143,26 @@ security:
 openApi:
   # 开放接口凭据（Token、publicKey）的签名密钥：门禁和限流在进程内验签，伪造或改动过的凭据不查库直接拒绝。
   # 下值仅供开发；生产必须换成至少 32 字节、与 JWT 密钥不同的随机值。更换后已发出的 Token 和 publicKey 全部失效，需要重新生成。
-  credentialSecret: "vogo-open-api-credential-secret-change-in-production"
+  credentialSecret: vogo-open-api-credential-secret-change-in-production
 
 jwt:
-  accessSecret: "vogo-access-secret-key-change-in-production"
-  memberAccessSecret: "vogo-member-access-secret-key-change-in-production"
+  accessSecret: vogo-access-secret-key-change-in-production
+  memberAccessSecret: vogo-member-access-secret-key-change-in-production
 
 logger:
   # 默认日志（g.Log()）：没有配置 path 时写到数据目录的 logs/（开发环境是运行目录下的 vogo/logs/，生产是 /data/vogo/logs/），
   # 按天一个文件 YYYY-MM-DD.log，同时输出到标准输出；要放到别处时在这里配置 path。
   # Server 访问日志未开启，Server 框架错误日志和数据库日志不写文件（没有配置 server.logPath、database.logger），
   # 只输出到标准输出；本项目没有命名 logger。新增写文件的 logger 时同样配置下面的轮转项（internal/cmd/log_rotation_config_test.go 会检查）。
-  level: "info"
-  format: "json"
+  level: info
+  format: json
   stdout: true
-  ctxKeys: ["traceId", "tenantId", "userId"]
+  ctxKeys: [traceId, tenantId, userId]
   # 轮转：当天文件超过 100M 时切出备份；前一天的文件不再写入满 1 天后也转为备份（否则按天的旧文件永远不会被清理）。
   # 备份用 gzip 压缩（9 为压缩级别），最多保留 30 个且不超过 30 天，每小时检查一次。
-  rotateSize: "100M"
-  rotateExpire: "1d"
+  rotateSize: 100M
+  rotateExpire: 1d
   rotateBackupLimit: 30
-  rotateBackupExpire: "30d"
+  rotateBackupExpire: 30d
   rotateBackupCompress: 9
-  rotateCheckInterval: "1h"
+  rotateCheckInterval: 1h

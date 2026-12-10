@@ -6,7 +6,11 @@ import { computed } from 'vue';
 
 import { useSimpleLocale } from '@vben-core/composables';
 import { Plus, X } from '@vben-core/icons';
-import { VbenButton, VbenIconButton, VbenRenderContent } from '@vben-core/shadcn-ui';
+import {
+  VbenButton,
+  VbenIconButton,
+  VbenRenderContent,
+} from '@vben-core/shadcn-ui';
 import { cn, get, set } from '@vben-core/shared/utils';
 
 import { injectRenderFormProps } from '../form-render/context';
@@ -62,9 +66,15 @@ const props = withDefaults(
 );
 
 const { $t: simpleT } = useSimpleLocale();
-const actionText = computed(() => props.actionText ?? simpleT.value('common.actions'));
-const addButtonText = computed(() => props.addButtonText ?? simpleT.value('common.add-row'));
-const emptyText = computed(() => props.emptyText ?? simpleT.value('common.noData'));
+const actionText = computed(
+  () => props.actionText ?? simpleT.value('common.actions'),
+);
+const addButtonText = computed(
+  () => props.addButtonText ?? simpleT.value('common.add-row'),
+);
+const emptyText = computed(
+  () => props.emptyText ?? simpleT.value('common.noData'),
+);
 
 const arrayPath = computed(() => props.name);
 const formRenderProps = injectRenderFormProps();
@@ -77,13 +87,17 @@ const arrayLength = formActions.useSelector((state) => {
   const value = get(state.values, props.name);
   return Array.isArray(value) ? value.length : 0;
 });
-const rowIndexes = computed(() => Array.from({ length: arrayLength.value }, (_, index) => index));
+const rowIndexes = computed(() =>
+  Array.from({ length: arrayLength.value }, (_, index) => index),
+);
 
 const DEFAULT_COLUMN_WIDTH = 'minmax(0, 1fr)';
 
 function resolveColumnWidth(width?: number | string): string {
   if (typeof width === 'number') {
-    return Number.isFinite(width) && width > 0 ? `${width}px` : DEFAULT_COLUMN_WIDTH;
+    return Number.isFinite(width) && width > 0
+      ? `${width}px`
+      : DEFAULT_COLUMN_WIDTH;
   }
   if (typeof width === 'string') {
     const trimmed = width.trim();
@@ -177,7 +191,9 @@ const normalizedRowSchemas = computed(() =>
         >
           <VbenRenderContent :content="col.label" />
         </div>
-        <div class="text-muted-foreground px-2 py-2 text-left text-sm font-normal">
+        <div
+          class="text-muted-foreground px-2 py-2 text-left text-sm font-normal"
+        >
           {{ actionText }}
         </div>
       </div>
@@ -187,7 +203,10 @@ const normalizedRowSchemas = computed(() =>
         :key="`${arrayPath}-${index}`"
         class="border-border/60 border-b p-3 last:border-b-0 sm:grid sm:grid-cols-(--form-field-array-columns) sm:p-0 sm:supports-[grid-template-columns:subgrid]:col-span-full sm:supports-[grid-template-columns:subgrid]:grid-cols-subgrid"
       >
-        <div v-if="showIndex" class="text-muted-foreground mb-2 text-sm sm:mb-0 sm:px-4 sm:py-3">
+        <div
+          v-if="showIndex"
+          class="text-muted-foreground mb-2 text-sm sm:mb-0 sm:px-4 sm:py-3"
+        >
           <span class="sm:hidden">#</span>
           {{ index + 1 }}
         </div>
@@ -197,10 +216,15 @@ const normalizedRowSchemas = computed(() =>
           :key="childSchema.fieldName"
         >
           <div class="min-w-0 py-2 sm:px-2">
-            <div class="text-muted-foreground mb-1 text-xs font-medium sm:hidden">
+            <div
+              class="text-muted-foreground mb-1 text-xs font-medium sm:hidden"
+            >
               <VbenRenderContent :content="schema?.[childIndex]?.label" />
             </div>
-            <FormField v-bind="childSchema" :class="childSchema.formItemClass" />
+            <FormField
+              v-bind="childSchema"
+              :class="childSchema.formItemClass"
+            />
           </div>
         </template>
 

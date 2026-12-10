@@ -23,9 +23,12 @@ const TagPicker = defineComponent({
   },
   setup(props) {
     const tags = ref<string[]>([]);
-    const { disabled, error, fieldName, value } = useCustomFieldValue(() => [...tags.value], {
-      immediate: props.immediate,
-    });
+    const { disabled, error, fieldName, value } = useCustomFieldValue(
+      () => [...tags.value],
+      {
+        immediate: props.immediate,
+      },
+    );
 
     return () =>
       h(
@@ -84,7 +87,10 @@ const BoundTagPicker = defineComponent({
           'data-error': error.value ?? '',
           'data-value': JSON.stringify(value.value ?? null),
           onClick: () => {
-            emit('update:modelValue', [...props.modelValue, `tag-${props.modelValue.length}`]);
+            emit('update:modelValue', [
+              ...props.modelValue,
+              `tag-${props.modelValue.length}`,
+            ]);
           },
         },
         'add',
@@ -227,7 +233,9 @@ describe('useCustomFieldValue', () => {
     await flushPromises();
 
     expect(await formApi.getValues()).toEqual({ tags: ['tag-0'] });
-    expect(wrapper.get('.tag-picker').attributes('data-value')).toBe('["tag-0"]');
+    expect(wrapper.get('.tag-picker').attributes('data-value')).toBe(
+      '["tag-0"]',
+    );
 
     await formApi.reset();
     await flushPromises();
@@ -282,7 +290,9 @@ describe('useCustomFieldValue', () => {
     wrappers.push(wrapper);
     await flushPromises();
 
-    expect(warn).toHaveBeenCalledWith('表单项 tags 已存在自定义取值函数，本次注册被忽略');
+    expect(warn).toHaveBeenCalledWith(
+      '表单项 tags 已存在自定义取值函数，本次注册被忽略',
+    );
   });
 
   it('warns when used outside a form field', async () => {
@@ -291,7 +301,9 @@ describe('useCustomFieldValue', () => {
     wrappers.push(wrapper);
     await flushPromises();
 
-    expect(warn).toHaveBeenCalledWith('useCustomFieldValue 只能在 VbenForm 的表单项内部使用');
+    expect(warn).toHaveBeenCalledWith(
+      'useCustomFieldValue 只能在 VbenForm 的表单项内部使用',
+    );
     expect(wrapper.get('.tag-picker').attributes('data-field-name')).toBe('');
   });
 });

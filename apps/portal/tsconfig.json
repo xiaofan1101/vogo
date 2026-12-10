@@ -2,18 +2,18 @@
   "compilerOptions": {
     "composite": true,
     "ignoreDeprecations": "6.0",
+    "target": "ESNext",
     "jsx": "preserve",
     "lib": ["ESNext", "DOM"],
+    "useDefineForClassFields": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
       "#/*": ["./src/*"]
     },
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ESNext",
     "types": ["vite/client"],
-    "useDefineForClassFields": true
+    "strict": true,
+    "skipLibCheck": true
   },
   "include": [
     "src/**/*.ts",

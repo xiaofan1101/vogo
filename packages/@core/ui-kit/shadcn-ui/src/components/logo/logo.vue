@@ -92,7 +92,12 @@ const shouldUseFullLogo = computed(() => {
  * @zh_CN 根据配置展示 logo text
  */
 const shouldShowText = computed(() => {
-  return props.showText && !props.collapsed && !shouldUseFullLogo.value && !!props.text;
+  return (
+    props.showText &&
+    !props.collapsed &&
+    !shouldUseFullLogo.value &&
+    !!props.text
+  );
 });
 
 /**
@@ -100,7 +105,9 @@ const shouldShowText = computed(() => {
  */
 const fullLogoStyle = computed(() => ({
   height:
-    typeof props.fullLogoHeight === 'number' ? `${props.fullLogoHeight}px` : props.fullLogoHeight,
+    typeof props.fullLogoHeight === 'number'
+      ? `${props.fullLogoHeight}px`
+      : props.fullLogoHeight,
   objectFit: props.fit,
 }));
 </script>
@@ -110,7 +117,9 @@ const fullLogoStyle = computed(() => ({
     <a
       :class="[
         $attrs.class,
-        shouldShowText ? 'gap-2 px-3 justify-start' : 'w-full p-0 justify-center',
+        shouldShowText
+          ? 'gap-2 px-3 justify-start'
+          : 'w-full p-0 justify-center',
       ]"
       :href="href"
       class="flex h-full items-center overflow-hidden text-lg leading-normal transition-all duration-500"

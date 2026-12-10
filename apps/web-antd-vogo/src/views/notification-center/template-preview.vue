@@ -78,7 +78,8 @@ function apply() {
       <p class="mb-0 whitespace-pre-wrap break-words">{{ result.content }}</p>
     </div>
     <div class="flex justify-end gap-2">
-      <a-button :loading="busy" @click="preview">{{ t('preview') }}</a-button><a-button v-if="allowApply" type="primary" :disabled="!result" @click="apply">
+      <a-button :loading="busy" @click="preview">{{ t('preview') }}</a-button
+      ><a-button v-if="allowApply" type="primary" :disabled="!result" @click="apply">
         {{ t('applyTemplate') }}
       </a-button>
     </div>

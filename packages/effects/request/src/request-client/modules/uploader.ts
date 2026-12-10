@@ -20,11 +20,14 @@ function isAxiosHeadersInstance(value: object): boolean {
   // axios 自身暴露、跨副本稳定的实例标记。
   return (
     value instanceof AxiosHeaders ||
-    (value as Record<PropertyKey, unknown>)[Symbol.toStringTag] === 'AxiosHeaders'
+    (value as Record<PropertyKey, unknown>)[Symbol.toStringTag] ===
+      'AxiosHeaders'
   );
 }
 
-function normalizeHeaders(headers: RequestClientConfig['headers']): RawAxiosRequestHeaders {
+function normalizeHeaders(
+  headers: RequestClientConfig['headers'],
+): RawAxiosRequestHeaders {
   if (headers && typeof headers === 'object') {
     if (isAxiosHeadersInstance(headers)) {
       // 拷贝自身属性，不经迭代器（会经 toJSON 过滤哨兵）

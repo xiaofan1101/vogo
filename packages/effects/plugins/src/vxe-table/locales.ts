@@ -33,7 +33,10 @@ export const vxeLocaleAdapter = defineLocaleAdapter(
     selected = selection;
     apply();
   },
-  ({ default: messages }: { default: NonNullable<Selection['messages']> }, lang) => ({
+  (
+    { default: messages }: { default: NonNullable<Selection['messages']> },
+    lang,
+  ) => ({
     lang,
     messages,
   }),

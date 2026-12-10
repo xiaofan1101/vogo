@@ -76,12 +76,15 @@ function grant(codes: string[], enabled: boolean) {
           :class="{ active: service === item }"
           @click="service = item"
         >
-          <span>{{ serviceName(item) }}</span><small>{{
+          <span>{{ serviceName(item) }}</span
+          ><small
+            >{{
               apis.filter(
                 (api) => (item === 'all' || api.service === item) && value.includes(api.code),
               ).length
             }}
-            / {{ apis.filter((api) => item === 'all' || api.service === item).length }}</small>
+            / {{ apis.filter((api) => item === 'all' || api.service === item).length }}</small
+          >
         </button>
       </nav>
       <div class="nav-bottom">
@@ -97,7 +100,8 @@ function grant(codes: string[], enabled: boolean) {
           <p>{{ text('apiDescription') }}</p>
         </div>
         <div class="permission-metric">
-          <strong>{{ value.length }}</strong><span>{{ text('allowedCalls') }}</span>
+          <strong>{{ value.length }}</strong
+          ><span>{{ text('allowedCalls') }}</span>
         </div>
       </div>
       <a-alert
@@ -114,8 +118,8 @@ function grant(codes: string[], enabled: boolean) {
       </a-alert>
       <div class="permission-search">
         <a-input v-model:value="search" allow-clear :placeholder="text('findAPIs')">
-          <template #prefix><IconifyIcon icon="lucide:search" /></template>
-</a-input><a-checkbox v-model:checked="onlyGranted">{{ text('onlyGranted') }}</a-checkbox>
+          <template #prefix><IconifyIcon icon="lucide:search" /></template> </a-input
+        ><a-checkbox v-model:checked="onlyGranted">{{ text('onlyGranted') }}</a-checkbox>
       </div>
       <div class="permission-batch">
         <a-checkbox
@@ -126,12 +130,12 @@ function grant(codes: string[], enabled: boolean) {
             (event: any) => (selected = event.target.checked ? visible.map((api) => api.code) : [])
           "
         >
-          {{ text('selectResults') }}
-</a-checkbox><span class="muted">{{ text('selected') }} {{ selected.length }}</span>
+          {{ text('selectResults') }} </a-checkbox
+        ><span class="muted">{{ text('selected') }} {{ selected.length }}</span>
         <div class="batch-actions">
           <a-button :disabled="disabled || !selected.length" @click="grant(selected, true)">
-            {{ text('allowCall') }}
-</a-button><a-button :disabled="disabled || !selected.length" @click="grant(selected, false)">
+            {{ text('allowCall') }} </a-button
+          ><a-button :disabled="disabled || !selected.length" @click="grant(selected, false)">
             {{ text('revoke') }}
           </a-button>
         </div>
@@ -150,8 +154,9 @@ function grant(codes: string[], enabled: boolean) {
                     : selected.filter((code) => code !== api.code))
               "
             >
-              <strong>{{ name(api) }}</strong>
-</a-checkbox><a-tag>{{ text(`kinds.${api.kind}`) }}</a-tag><a-button
+              <strong>{{ name(api) }}</strong> </a-checkbox
+            ><a-tag>{{ text(`kinds.${api.kind}`) }}</a-tag
+            ><a-button
               class="api-grant"
               :type="value.includes(api.code) ? 'primary' : 'default'"
               :ghost="value.includes(api.code)"
@@ -164,13 +169,16 @@ function grant(codes: string[], enabled: boolean) {
             </a-button>
           </div>
           <div class="api-path">
-            <a-tag color="blue">{{ api.method }}</a-tag><code>{{ api.path }}</code>
+            <a-tag color="blue">{{ api.method }}</a-tag
+            ><code>{{ api.path }}</code>
           </div>
           <p v-if="!api.enabled">{{ $t('api-management.disabledAPI') }}</p>
           <div class="api-card-foot">
-            <span class="muted"><IconifyIcon icon="lucide:key-round" />{{
+            <span class="muted"
+              ><IconifyIcon icon="lucide:key-round" />{{
                 text(`credentials.${api.credential}`)
-              }}</span><a-button type="link" @click="detail = api">{{ text('details') }}</a-button>
+              }}</span
+            ><a-button type="link" @click="detail = api">{{ text('details') }}</a-button>
           </div>
         </article>
       </div>
@@ -189,7 +197,8 @@ function grant(codes: string[], enabled: boolean) {
         <p class="break-all font-mono">{{ detail.path }}</p>
         <a-divider />
         <p>{{ text('permissionCode') }}</p>
-        <code>{{ detail.code }}</code><a-divider />
+        <code>{{ detail.code }}</code
+        ><a-divider />
         <p>{{ text('credentialRule') }}</p>
         <p>{{ text('externalBoundary') }}</p>
         <a-alert type="info" show-icon :message="text('apiRevocation')" />

@@ -92,12 +92,18 @@ describe('form group rendering', () => {
     await flushPromises();
 
     expect(getGroupState(wrapper)).toBe('closed');
-    expect(wrapper.get('button.form-group-trigger').attributes('type')).toBe('button');
-    expect(wrapper.get('button.form-group-trigger').attributes('aria-expanded')).toBe('false');
+    expect(wrapper.get('button.form-group-trigger').attributes('type')).toBe(
+      'button',
+    );
+    expect(
+      wrapper.get('button.form-group-trigger').attributes('aria-expanded'),
+    ).toBe('false');
 
     await wrapper.get('button.form-group-trigger').trigger('click');
     expect(getGroupState(wrapper)).toBe('open');
-    expect(wrapper.get('button.form-group-trigger').attributes('aria-expanded')).toBe('true');
+    expect(
+      wrapper.get('button.form-group-trigger').attributes('aria-expanded'),
+    ).toBe('true');
 
     await wrapper.get('button.form-group-trigger').trigger('click');
     expect(getGroupState(wrapper)).toBe('closed');
@@ -105,7 +111,9 @@ describe('form group rendering', () => {
 
   it('keeps a non-collapsible group open despite defaultCollapsed', async () => {
     const [Form] = useVbenForm({
-      schema: [createContactGroup({ collapsible: false, defaultCollapsed: true })],
+      schema: [
+        createContactGroup({ collapsible: false, defaultCollapsed: true }),
+      ],
     });
     const wrapper = mount(Form);
     wrappers.push(wrapper);

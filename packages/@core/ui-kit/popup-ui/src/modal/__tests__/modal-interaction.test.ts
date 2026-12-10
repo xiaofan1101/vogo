@@ -88,7 +88,9 @@ function pointerDownOverlay() {
   if (!(overlay instanceof HTMLElement)) {
     return false;
   }
-  overlay.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+  overlay.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
+  );
   return true;
 }
 

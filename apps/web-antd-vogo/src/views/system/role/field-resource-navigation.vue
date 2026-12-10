@@ -103,9 +103,11 @@ watch(
           :aria-expanded="isExpanded(group.module)"
           @click="toggle(group.module)"
         >
-          <span><IconifyIcon
+          <span
+            ><IconifyIcon
               :icon="isExpanded(group.module) ? 'lucide:chevron-down' : 'lucide:chevron-right'"
-            />{{ text(`resourceModules.${group.module}`) }}</span>
+            />{{ text(`resourceModules.${group.module}`) }}</span
+          >
           <small>{{ group.resources.length }}</small>
         </button>
         <template v-if="isExpanded(group.module)">
@@ -120,9 +122,12 @@ watch(
             @click="emit('select', resource.code)"
           >
             <span :title="name(resource)">{{ name(resource) }}</span>
-            <small>{{ resource.fields.length
+            <small
+              >{{ resource.fields.length
               }}<template v-if="hasConfiguration(resource)">
-                · {{ text('configured') }}</template></small>
+                · {{ text('configured') }}</template
+              ></small
+            >
           </button>
         </template>
       </section>

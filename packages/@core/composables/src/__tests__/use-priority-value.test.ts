@@ -8,13 +8,20 @@ import { usePriorityValue } from '../use-priority-value';
 
 let activeApp: App | undefined;
 
-function mountPriority(initialProps: Record<string, any>, stateValue?: Record<string, any>) {
+function mountPriority(
+  initialProps: Record<string, any>,
+  stateValue?: Record<string, any>,
+) {
   const result: Record<string, any> = {};
   const state = stateValue ? ref(stateValue) : undefined;
 
   const Consumer = defineComponent(
     (props: Record<string, any>) => {
-      result.sectionOptions = usePriorityValue('sectionOptions', props as any, state as any);
+      result.sectionOptions = usePriorityValue(
+        'sectionOptions',
+        props as any,
+        state as any,
+      );
       return () => h('div');
     },
     { props: ['sectionOptions'] },
@@ -60,7 +67,11 @@ describe('usePriorityValue', () => {
 
     const Consumer = defineComponent(
       (props: Record<string, any>) => {
-        result.sectionOptions = usePriorityValue('sectionOptions', props as any, undefined);
+        result.sectionOptions = usePriorityValue(
+          'sectionOptions',
+          props as any,
+          undefined,
+        );
         return () => h('div');
       },
       { props: ['sectionOptions'] },
@@ -68,7 +79,9 @@ describe('usePriorityValue', () => {
 
     const host = document.createElement('div');
     document.body.append(host);
-    const app = createApp(defineComponent(() => () => h(Consumer, { ...props.value })));
+    const app = createApp(
+      defineComponent(() => () => h(Consumer, { ...props.value })),
+    );
     activeApp = app;
     app.mount(host);
 
@@ -98,7 +111,9 @@ describe('usePriorityValue', () => {
 
     const host = document.createElement('div');
     document.body.append(host);
-    const app = createApp(defineComponent(() => () => h(Consumer, { ...props.value })));
+    const app = createApp(
+      defineComponent(() => () => h(Consumer, { ...props.value })),
+    );
     activeApp = app;
     app.mount(host);
 
@@ -146,7 +161,9 @@ describe('usePriorityValue', () => {
 
     const host = document.createElement('div');
     document.body.append(host);
-    const app = createApp(defineComponent(() => () => h(Consumer, { ...props.value })));
+    const app = createApp(
+      defineComponent(() => () => h(Consumer, { ...props.value })),
+    );
     activeApp = app;
     app.mount(host);
 

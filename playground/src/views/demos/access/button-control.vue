@@ -67,7 +67,11 @@ async function changeAccount(role: string) {
         切换为 Super 账号
       </Button>
 
-      <Button :type="roleButtonType('admin')" class="mx-4" @click="changeAccount('admin')">
+      <Button
+        :type="roleButtonType('admin')"
+        class="mx-4"
+        @click="changeAccount('admin')"
+      >
         切换为 Admin 账号
       </Button>
       <Button :type="roleButtonType('user')" @click="changeAccount('user')">
@@ -86,11 +90,17 @@ async function changeAccount(role: string) {
         <Button class="mr-4"> User 账号可见 ["AC_1000001"] </Button>
       </AccessControl>
       <AccessControl :codes="['AC_100100', 'AC_100030']" type="code">
-        <Button class="mr-4"> Super & Admin 账号可见 ["AC_100100","AC_100030"] </Button>
+        <Button class="mr-4">
+          Super & Admin 账号可见 ["AC_100100","AC_100030"]
+        </Button>
       </AccessControl>
     </Card>
 
-    <Card v-if="accessMode === 'frontend'" class="mb-5" title="组件形式控制 - 角色">
+    <Card
+      v-if="accessMode === 'frontend'"
+      class="mb-5"
+      title="组件形式控制 - 角色"
+    >
       <AccessControl :codes="['super']" type="role">
         <Button class="mr-4"> Super 角色可见 </Button>
       </AccessControl>
@@ -121,9 +131,15 @@ async function changeAccount(role: string) {
     </Card>
 
     <Card class="mb-5" title="指令方式 - 权限码">
-      <Button class="mr-4" v-access:code="['AC_100100']"> Super 账号可见 ["AC_100100"] </Button>
-      <Button class="mr-4" v-access:code="['AC_100030']"> Admin 账号可见 ["AC_100030"] </Button>
-      <Button class="mr-4" v-access:code="['AC_1000001']"> User 账号可见 ["AC_1000001"] </Button>
+      <Button class="mr-4" v-access:code="['AC_100100']">
+        Super 账号可见 ["AC_100100"]
+      </Button>
+      <Button class="mr-4" v-access:code="['AC_100030']">
+        Admin 账号可见 ["AC_100030"]
+      </Button>
+      <Button class="mr-4" v-access:code="['AC_1000001']">
+        User 账号可见 ["AC_1000001"]
+      </Button>
       <Button class="mr-4" v-access:code="['AC_100100', 'AC_100030']">
         Super & Admin 账号可见 ["AC_100100","AC_100030"]
       </Button>
@@ -133,7 +149,9 @@ async function changeAccount(role: string) {
       <Button class="mr-4" v-access:role="['super']"> Super 角色可见 </Button>
       <Button class="mr-4" v-access:role="['admin']"> Admin 角色可见 </Button>
       <Button class="mr-4" v-access:role="['user']"> User 角色可见 </Button>
-      <Button class="mr-4" v-access:role="['super', 'admin']"> Super & Admin 角色可见 </Button>
+      <Button class="mr-4" v-access:role="['super', 'admin']">
+        Super & Admin 角色可见
+      </Button>
     </Card>
   </Page>
 </template>

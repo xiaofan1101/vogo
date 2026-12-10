@@ -13,6 +13,7 @@ export function filterTimezoneOptions<T extends TimezoneChoice>(
   if (!needle) return options;
   return options.filter(
     (option) =>
-      option.label.toLowerCase().includes(needle) || option.value.toLowerCase().includes(needle),
+      option.label.toLowerCase().includes(needle) ||
+      option.value.toLowerCase().includes(needle),
   );
 }

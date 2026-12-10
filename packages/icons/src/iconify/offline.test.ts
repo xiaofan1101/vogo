@@ -17,7 +17,9 @@ describe('offline iconify collections', () => {
 
   it('lists local icon names for icon picker search', () => {
     expect(getOfflineIconNames('lucide')).toContain('lucide:settings');
-    expect(getOfflineIconNames('ant-design')).toContain('ant-design:upload-outlined');
+    expect(getOfflineIconNames('ant-design')).toContain(
+      'ant-design:upload-outlined',
+    );
   });
 
   it('does not fall back to Iconify API for missing icons in bundled collections', async () => {
@@ -37,9 +39,9 @@ describe('offline iconify collections', () => {
     const remoteFetch = iconifyApi.getFetch();
 
     expect(remoteFetch).toBeTypeOf('function');
-    await expect(remoteFetch!('https://api.iconify.design/tabler.json?icons=home')).rejects.toThrow(
-      /离线图标/,
-    );
+    await expect(
+      remoteFetch!('https://api.iconify.design/tabler.json?icons=home'),
+    ).rejects.toThrow(/离线图标/);
     await expect(loadIcon('tabler:home')).rejects.toBeTruthy();
   });
 });

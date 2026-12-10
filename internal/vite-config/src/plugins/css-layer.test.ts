@@ -52,10 +52,11 @@ function callTransform(plugin: Plugin, code: string, id: string) {
 }
 
 describe('viteCssLayerPlugin', () => {
-  const [maybeCssPlugin, maybeScssPlugin, maybeOrderPlugin] = viteCssLayerPlugin({
-    layerName: 'el',
-    packageName: 'element-plus',
-  });
+  const [maybeCssPlugin, maybeScssPlugin, maybeOrderPlugin] =
+    viteCssLayerPlugin({
+      layerName: 'el',
+      packageName: 'element-plus',
+    });
   const [maybeThirdCssPlugin, maybeThirdScssPlugin] = viteCssLayerPlugin(
     THIRD_PARTY_CSS_LAYER_RULES,
   );
@@ -122,7 +123,11 @@ describe('viteCssLayerPlugin', () => {
 
   it('does not wrap css modules outside the target package', () => {
     expect(
-      callTransform(cssPlugin, '.local { color: red; }', '/src/views/home/index.css'),
+      callTransform(
+        cssPlugin,
+        '.local { color: red; }',
+        '/src/views/home/index.css',
+      ),
     ).toBeUndefined();
   });
 
@@ -140,10 +145,18 @@ describe('viteCssLayerPlugin', () => {
     (query) => {
       const code = 'export default "asset";';
       expect(
-        callTransform(thirdCssPlugin, code, `/node_modules/vxe-table/es/table/style.css?${query}`),
+        callTransform(
+          thirdCssPlugin,
+          code,
+          `/node_modules/vxe-table/es/table/style.css?${query}`,
+        ),
       ).toBeUndefined();
       expect(
-        callTransform(thirdScssPlugin, code, `/node_modules/vxe-table/styles/cssvar.scss?${query}`),
+        callTransform(
+          thirdScssPlugin,
+          code,
+          `/node_modules/vxe-table/styles/cssvar.scss?${query}`,
+        ),
       ).toBeUndefined();
     },
   );
@@ -152,12 +165,15 @@ describe('viteCssLayerPlugin', () => {
     '/node_modules/.pnpm/vxe-table@4/node_modules/vxe-table/es/table/style.css',
     String.raw`C:\project\node_modules\vxe-table\es\table\style.css`,
     '/node_modules/vxe-table/es/table/style.css?inline',
-  ])('wraps package styles across package layouts and CSS queries: %s', (id) => {
-    expect(callTransform(thirdCssPlugin, '.vxe-table{}', id)).toEqual({
-      code: '@layer vxe {\n.vxe-table{}\n}',
-      map: null,
-    });
-  });
+  ])(
+    'wraps package styles across package layouts and CSS queries: %s',
+    (id) => {
+      expect(callTransform(thirdCssPlugin, '.vxe-table{}', id)).toEqual({
+        code: '@layer vxe {\n.vxe-table{}\n}',
+        map: null,
+      });
+    },
+  );
 
   it('keeps the css plugin away from sass/scss modules', () => {
     expect(
@@ -217,16 +233,32 @@ describe('viteCssLayerPlugin', () => {
 
   it('maps every third-party rule to its layer', () => {
     expect(
-      callTransform(thirdCssPlugin, '.vxe-table{}', '/node_modules/vxe-table/es/table/style.css'),
+      callTransform(
+        thirdCssPlugin,
+        '.vxe-table{}',
+        '/node_modules/vxe-table/es/table/style.css',
+      ),
     ).toEqual({ code: '@layer vxe {\n.vxe-table{}\n}', map: null });
     expect(
-      callTransform(thirdCssPlugin, '.vxe-button{}', '/node_modules/vxe-pc-ui/es/button/style.css'),
+      callTransform(
+        thirdCssPlugin,
+        '.vxe-button{}',
+        '/node_modules/vxe-pc-ui/es/button/style.css',
+      ),
     ).toEqual({ code: '@layer vxe {\n.vxe-button{}\n}', map: null });
     expect(
-      callTransform(thirdCssPlugin, '.tippy-box{}', '/node_modules/tippy.js/dist/tippy.css'),
+      callTransform(
+        thirdCssPlugin,
+        '.tippy-box{}',
+        '/node_modules/tippy.js/dist/tippy.css',
+      ),
     ).toEqual({ code: '@layer lib {\n.tippy-box{}\n}', map: null });
     expect(
-      callTransform(thirdCssPlugin, '.vjsv{}', '/node_modules/vue-json-pretty/lib/styles.css'),
+      callTransform(
+        thirdCssPlugin,
+        '.vjsv{}',
+        '/node_modules/vue-json-pretty/lib/styles.css',
+      ),
     ).toEqual({ code: '@layer lib {\n.vjsv{}\n}', map: null });
   });
 
@@ -331,7 +363,9 @@ describe('viteCssLayerPlugin', () => {
 
     await callGenerateBundle(generateBundle, bundle);
 
-    expect(bundle['element-x.js']?.source).toBe('@layer el{.el-button{color:red}}');
+    expect(bundle['element-x.js']?.source).toBe(
+      '@layer el{.el-button{color:red}}',
+    );
   });
 });
 
@@ -370,7 +404,9 @@ describe('hTML layer order', () => {
       const html = htmlAsset.source.toString();
       expect(html).toContain(LAYER_ORDER_STATEMENT);
       expect(html.match(/data-vben-css-layer-order/g)).toHaveLength(1);
-      expect(html.indexOf(LAYER_ORDER_STATEMENT)).toBeLessThan(html.indexOf('<link'));
+      expect(html.indexOf(LAYER_ORDER_STATEMENT)).toBeLessThan(
+        html.indexOf('<link'),
+      );
     } finally {
       await rm(root, { force: true, recursive: true });
     }
@@ -382,7 +418,9 @@ describe('hTML layer order', () => {
     const injected = injectCssLayerOrder(html);
 
     expect(injected.indexOf(LAYER_ORDER_STATEMENT)).toBeGreaterThan(-1);
-    expect(injected.indexOf(LAYER_ORDER_STATEMENT)).toBeLessThan(injected.indexOf('<link'));
+    expect(injected.indexOf(LAYER_ORDER_STATEMENT)).toBeLessThan(
+      injected.indexOf('<link'),
+    );
     expect(injectCssLayerOrder(injected)).toBe(injected);
   });
 
@@ -452,7 +490,10 @@ describe('layer order statement sync', () => {
    */
   it('theme.css declares exactly the same layer order as LAYER_ORDER_STATEMENT', () => {
     const root = findMonorepoRoot(dirname(fileURLToPath(import.meta.url)));
-    const css = readFileSync(join(root, 'internal/tailwind-config/src/theme.css'), 'utf8');
+    const css = readFileSync(
+      join(root, 'internal/tailwind-config/src/theme.css'),
+      'utf8',
+    );
     // 取首个不含花括号的 @layer 纯声明(即层顺序声明;@layer 组件块带 {})
     const declared = css.match(/^@layer\s+[^;{}]+;/m)?.[0];
 
@@ -467,7 +508,8 @@ describe('layer order statement sync', () => {
    */
   it('antd patches declare the layer order prefix up to antd', () => {
     const root = findMonorepoRoot(dirname(fileURLToPath(import.meta.url)));
-    const readPatch = (name: string) => readFileSync(join(root, 'patches', name), 'utf8');
+    const readPatch = (name: string) =>
+      readFileSync(join(root, 'patches', name), 'utf8');
     const layers = LAYER_ORDER_STATEMENT.replace(/^@layer\s+/, '')
       .replace(/;$/, '')
       .split(',')
@@ -475,7 +517,9 @@ describe('layer order statement sync', () => {
     const prefix = layers.slice(0, layers.indexOf('antd') + 1).join(', ');
 
     expect(layers).toContain('antd');
-    expect(readPatch('ant-design-vue@4.2.6.patch')).toContain(`+  layer: '${prefix}'`);
+    expect(readPatch('ant-design-vue@4.2.6.patch')).toContain(
+      `+  layer: '${prefix}'`,
+    );
     expect(readPatch('@ant-design__icons-vue@7.0.1.patch')).toContain(
       `"@layer ${prefix};@layer antd{"`,
     );

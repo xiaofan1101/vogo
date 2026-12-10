@@ -63,7 +63,10 @@ export function useTypeFormSchema(
       rules: z
         .string()
         .min(2, $t('ui.formRules.minLength', [$t('system.dict.dictName'), 2]))
-        .max(50, $t('ui.formRules.maxLength', [$t('system.dict.dictName'), 50])),
+        .max(
+          50,
+          $t('ui.formRules.maxLength', [$t('system.dict.dictName'), 50]),
+        ),
     },
     {
       component: 'Input',
@@ -80,7 +83,10 @@ export function useTypeFormSchema(
           },
           {
             error: (issue) =>
-              $t('ui.formRules.alreadyExists', [$t('system.dict.code'), issue.input]),
+              $t('ui.formRules.alreadyExists', [
+                $t('system.dict.code'),
+                issue.input,
+              ]),
           },
         ),
     },

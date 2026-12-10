@@ -21,7 +21,9 @@ type OptionalDateRangeField<
 > = TRangeField extends keyof TFormValues
   ? IsAny<TFormValues[TRangeField]> extends true
     ? never
-    : Pick<TFormValues, TRangeField> extends Required<Pick<TFormValues, TRangeField>>
+    : Pick<TFormValues, TRangeField> extends Required<
+          Pick<TFormValues, TRangeField>
+        >
       ? never
       : [Exclude<TFormValues[TRangeField], undefined>] extends [never]
         ? never
@@ -35,7 +37,8 @@ type DateRangeSubmitValues<
   TRangeField extends keyof TFormValues,
   TStartField extends string,
   TEndField extends string,
-> = Omit<TFormValues, TRangeField> & Record<TEndField | TStartField, string | undefined>;
+> = Omit<TFormValues, TRangeField> &
+  Record<TEndField | TStartField, string | undefined>;
 
 interface DateRangeCodecOptions<
   TFormValues extends Record<string, unknown>,
@@ -48,15 +51,29 @@ interface DateRangeCodecOptions<
   startField: TStartField;
 }
 
-export function createDateRangeCodec<TFormValues extends Record<string, unknown>>() {
+export function createDateRangeCodec<
+  TFormValues extends Record<string, unknown>,
+>() {
   return function createCodec<
     TRangeField extends keyof TFormValues & string,
     TStartField extends string,
     TEndField extends string,
-  >(options: DateRangeCodecOptions<TFormValues, TRangeField, TStartField, TEndField>) {
+  >(
+    options: DateRangeCodecOptions<
+      TFormValues,
+      TRangeField,
+      TStartField,
+      TEndField
+    >,
+  ) {
     const { endField, startField } = options;
     const rangeField = options.rangeField as TRangeField;
-    type SubmitValues = DateRangeSubmitValues<TFormValues, TRangeField, TStartField, TEndField>;
+    type SubmitValues = DateRangeSubmitValues<
+      TFormValues,
+      TRangeField,
+      TStartField,
+      TEndField
+    >;
 
     return {
       decode(values: Readonly<SubmitValues>): TFormValues {

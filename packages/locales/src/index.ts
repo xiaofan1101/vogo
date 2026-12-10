@@ -1,16 +1,34 @@
-import { cancelLocaleChange, changeLocale, i18n, loadLocaleMessages, setupI18n } from './i18n';
+import {
+  cancelLocaleChange,
+  changeLocale,
+  i18n,
+  loadLocaleMessages,
+  setupI18n,
+} from './i18n';
 
 const $t = i18n.global.t.bind(i18n.global);
 const $te = i18n.global.te.bind(i18n.global);
 
-export { $t, $te, cancelLocaleChange, changeLocale, i18n, loadLocaleMessages, setupI18n };
+export {
+  $t,
+  $te,
+  cancelLocaleChange,
+  changeLocale,
+  i18n,
+  loadLocaleMessages,
+  setupI18n,
+};
 export {
   createDayjsLocale,
   createUiLocale,
   defineLocaleAdapter,
   defineLocaleConfig,
 } from './locale-configs';
-export { createMessageLoader, loadLocalesMap, loadLocalesMapFromDir } from './message-loaders';
+export {
+  createMessageLoader,
+  loadLocalesMap,
+  loadLocalesMapFromDir,
+} from './message-loaders';
 export {
   type ImportLocaleFn,
   type LocaleAdapter,

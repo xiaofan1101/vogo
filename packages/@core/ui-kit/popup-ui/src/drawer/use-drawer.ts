@@ -1,6 +1,11 @@
 import type { Component } from 'vue';
 
-import type { DrawerApiOptions, DrawerProps, ExtendedDrawerApi, InferDrawerData } from './drawer';
+import type {
+  DrawerApiOptions,
+  DrawerProps,
+  ExtendedDrawerApi,
+  InferDrawerData,
+} from './drawer';
 
 import {
   defineComponent,
@@ -31,7 +36,9 @@ type DrawerDataNotProvided = {
 type ResolvedDrawerData<
   TData,
   TConnectedComponent extends Component,
-> = TData extends DrawerDataNotProvided ? InferDrawerData<TConnectedComponent> : TData;
+> = TData extends DrawerDataNotProvided
+  ? InferDrawerData<TConnectedComponent>
+  : TData;
 
 interface DrawerInjectData<TData> {
   consumed?: boolean;
@@ -90,7 +97,11 @@ export function useVbenDrawer<
           ...slots,
         });
         return () =>
-          h(isDrawerReady.value ? connectedComponent : 'div', { ...props, ...attrs }, slots);
+          h(
+            isDrawerReady.value ? connectedComponent : 'div',
+            { ...props, ...attrs },
+            slots,
+          );
       },
       // eslint-disable-next-line vue/one-component-per-file
       {
@@ -102,7 +113,10 @@ export function useVbenDrawer<
     return [Drawer, extendedApi] as const;
   }
 
-  const injectData = inject<DrawerInjectData<TResolvedData>>(USER_DRAWER_INJECT_KEY, {});
+  const injectData = inject<DrawerInjectData<TResolvedData>>(
+    USER_DRAWER_INJECT_KEY,
+    {},
+  );
   const isConsumed = injectData.consumed;
   const effectiveOptions = isConsumed ? {} : injectData.options;
   if (!isConsumed && injectData.consumed !== undefined) {
@@ -147,7 +161,8 @@ export function useVbenDrawer<
 
   const Drawer = defineComponent(
     (props: DrawerProps, { attrs, slots }) => {
-      return () => h(VbenDrawer, { ...props, ...attrs, drawerApi: extendedApi }, slots);
+      return () =>
+        h(VbenDrawer, { ...props, ...attrs, drawerApi: extendedApi }, slots);
     },
     // eslint-disable-next-line vue/one-component-per-file
     {
@@ -160,14 +175,17 @@ export function useVbenDrawer<
 }
 
 export function createVbenDrawer<TData = unknown>() {
-  return function useTypedVbenDrawer<TConnectedComponent extends Component = Component>(
-    options: DrawerApiOptions<TConnectedComponent> = {},
-  ) {
+  return function useTypedVbenDrawer<
+    TConnectedComponent extends Component = Component,
+  >(options: DrawerApiOptions<TConnectedComponent> = {}) {
     return useVbenDrawer<TData, TConnectedComponent>(options);
   };
 }
 
-async function checkProps<TData>(api: ExtendedDrawerApi<TData>, attrs: Record<string, any>) {
+async function checkProps<TData>(
+  api: ExtendedDrawerApi<TData>,
+  attrs: Record<string, any>,
+) {
   if (!attrs || Object.keys(attrs).length === 0) {
     return;
   }

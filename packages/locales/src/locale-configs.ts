@@ -3,7 +3,9 @@ import type { LoadMessageFn, LocaleAdapter, ResourceLoader } from './typing';
 import { shallowRef } from 'vue';
 
 type Resources<A> = {
-  [K in keyof A]?: A[K] extends LocaleAdapter<infer T> ? ResourceLoader<T> : never;
+  [K in keyof A]?: A[K] extends LocaleAdapter<infer T>
+    ? ResourceLoader<T>
+    : never;
 };
 
 /** Infer locale IDs from the menu and resource types from their adapters. */

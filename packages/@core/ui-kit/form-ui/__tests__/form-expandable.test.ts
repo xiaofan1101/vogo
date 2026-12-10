@@ -37,7 +37,9 @@ it('counts grid gaps and recalculates when collapsedRows changes', async () => {
               rowGap: '48px',
             },
           },
-          Array.from({ length: 8 }, (_, index) => h('div', { 'data-row': Math.floor(index / 2) })),
+          Array.from({ length: 8 }, (_, index) =>
+            h('div', { 'data-row': Math.floor(index / 2) }),
+          ),
         );
     },
   });

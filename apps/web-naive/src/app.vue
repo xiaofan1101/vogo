@@ -20,7 +20,9 @@ defineOptions({ name: 'App' });
 
 const { commonTokens } = useNaiveDesignTokens();
 
-const tokenTheme = computed(() => (preferences.theme.mode === 'dark' ? darkTheme : lightTheme));
+const tokenTheme = computed(() =>
+  preferences.theme.mode === 'dark' ? darkTheme : lightTheme,
+);
 
 const themeOverrides = computed((): GlobalThemeOverrides => {
   return {

@@ -59,7 +59,9 @@ interface RequestInterceptorConfig {
 }
 
 interface ResponseInterceptorConfig<T = any> {
-  fulfilled?: (response: RequestResponse<T>) => Promise<RequestResponse> | RequestResponse;
+  fulfilled?: (
+    response: RequestResponse<T>,
+  ) => Promise<RequestResponse> | RequestResponse;
   rejected?: (error: any) => any;
 }
 

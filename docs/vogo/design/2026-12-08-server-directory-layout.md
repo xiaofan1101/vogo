@@ -98,7 +98,7 @@ apps/server/
 | 节点号租约 `snowflake_lease.go` | `boot/snowflake_lease.go` | 启动时领取、运行中续期 |
 | 启动顺序（检查 → 指标 → 节点号 → 中间件配置 → 建服务 → 数据目录与主密钥 → 注册路由 → 14 个后台任务 → 监听） | `boot/boot.go` 的 `Run` | 一处列出启动顺序和失败处理 |
 | 全局中间件、接口文档、`/api/v1` 下全部路由（含后台） | `router/routes.go` 的 `Bind` | 原样搬成一个函数：路由树的嵌套和挂载顺序一眼能核对，生成接口契约的工具按它解析；以后要拆成按模块的文件，再单独做 |
-| 建 HTTP 服务、安全头钩子、前端页面和静态文件 | `router/server.go`、`router/frontend.go` | |
+| 建 HTTP 服务、安全头钩子、前端页面和静态文件 | `router/server.go`、`router/frontend.go` |  |
 | 站点文件 `site_files.go`、接口文档页 `openapi.go` 与 `admin-openapi.json` | `router/` | `openapi.go` 是路由，不是命令 |
 | 25 个测试文件 | 跟着被测代码走：10 个到 `router`、7 个到 `boot`，其余 8 个与启动无关，留在 `cmd` | 读源码的契约测试改读 `routes.go`、`boot.go` |
 

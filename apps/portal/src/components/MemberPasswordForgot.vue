@@ -169,7 +169,8 @@ onUnmounted(stopTicker);
           <span>{{ item === 'sms' ? t.forgotSms : t.forgotEmail }}</span>
         </label>
       </fieldset>
-      <label v-if="channel === 'sms'">{{ t.phone
+      <label v-if="channel === 'sms'"
+        >{{ t.phone
         }}<input
           v-model="form.phone"
           autocomplete="tel"
@@ -178,7 +179,8 @@ onUnmounted(stopTicker);
           :placeholder="`${allowedPrefixes[0] || '+86'} …`"
           type="tel"
       /></label>
-      <label v-else>{{ t.forgotAccount
+      <label v-else
+        >{{ t.forgotAccount
         }}<input
           v-model="form.username"
           autocomplete="username"
@@ -199,7 +201,8 @@ onUnmounted(stopTicker);
       <form v-if="sent" @submit.prevent="submit">
         <p role="status">{{ t.forgotSent }}</p>
         <p class="forgot-muted">{{ t.forgotCodeTip }}</p>
-        <label>{{ t.code
+        <label
+          >{{ t.code
           }}<input
             v-model="form.code"
             autocomplete="one-time-code"
@@ -208,7 +211,8 @@ onUnmounted(stopTicker);
             pattern="[0-9]{6}"
             required
         /></label>
-        <label>{{ t.newPassword
+        <label
+          >{{ t.newPassword
           }}<input
             v-model="form.newPassword"
             autocomplete="new-password"
@@ -216,7 +220,8 @@ onUnmounted(stopTicker);
             required
             type="password"
         /></label>
-        <label>{{ t.confirmPassword
+        <label
+          >{{ t.confirmPassword
           }}<input
             v-model="form.confirmPassword"
             autocomplete="new-password"

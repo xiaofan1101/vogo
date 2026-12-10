@@ -15,14 +15,15 @@ describe('timezone dialog search', () => {
   });
 
   it('matches the timezone name or the offset without case sensitivity', () => {
-    expect(filterTimezoneOptions(options, 'shanghai').map((item) => item.value)).toEqual([
-      'Asia/Shanghai',
-    ]);
-    expect(filterTimezoneOptions(options, ' ASIA ').map((item) => item.value)).toEqual([
-      'Asia/Shanghai',
-      'Asia/Tokyo',
-    ]);
-    expect(filterTimezoneOptions(options, '+09').map((item) => item.value)).toEqual(['Asia/Tokyo']);
+    expect(
+      filterTimezoneOptions(options, 'shanghai').map((item) => item.value),
+    ).toEqual(['Asia/Shanghai']);
+    expect(
+      filterTimezoneOptions(options, ' ASIA ').map((item) => item.value),
+    ).toEqual(['Asia/Shanghai', 'Asia/Tokyo']);
+    expect(
+      filterTimezoneOptions(options, '+09').map((item) => item.value),
+    ).toEqual(['Asia/Tokyo']);
   });
 
   it('matches the value when the label does not contain it', () => {

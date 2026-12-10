@@ -42,12 +42,12 @@ apps/server/
 
 调用方向是 `router → controller → service → dao`，没有 `internal/logic`，也不新增或恢复它。
 
-| 层              | 做什么                                                                                              | 不做什么                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `api`           | 对外 `Req/Res`、`g.Meta`、参数校验和接口说明                                                        | 不放业务逻辑                                                 |
-| `controller`    | 接收 `Req`、入口校验、调用 `service`，把 Output 转成 `Res`；简单且不可复用的逻辑可直接用 `dao + do` | 不开事务，不包装 `service` 返回的报错，不手写响应            |
-| `service`       | 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用                                            | 不以 `api` 的 `Req/Res` 为入参或返回值，不引用 HTTP 请求对象 |
-| `dao/do/entity` | 数据访问与表结构                                                                                    | 只由 `gf gen dao` 生成                                       |
+| 层 | 做什么 | 不做什么 |
+| --- | --- | --- |
+| `api` | 对外 `Req/Res`、`g.Meta`、参数校验和接口说明 | 不放业务逻辑 |
+| `controller` | 接收 `Req`、入口校验、调用 `service`，把 Output 转成 `Res`；简单且不可复用的逻辑可直接用 `dao + do` | 不开事务，不包装 `service` 返回的报错，不手写响应 |
+| `service` | 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用 | 不以 `api` 的 `Req/Res` 为入参或返回值，不引用 HTTP 请求对象 |
+| `dao/do/entity` | 数据访问与表结构 | 只由 `gf gen dao` 生成 |
 
 - 后台接口放 `api/admin/<模块>`，不用 `v1/v2`；开放接口放 `api/api/<模块>/v1`、`v2` 等版本目录。`controller/admin/<模块>`、`service/<模块>` 与 `api/admin/<模块>` 一一对应；开放接口也按模块及版本对应拆分。
 - 路由：`routes.go` 只放全局中间件和入口；`/api/v1` 下的公开接口放 `internal/router/api`；后台接口放 `internal/router/admin`，各模块路由放与 `controller/admin/<模块>` 同名的文件，新模块新建文件并在 `Bind` 里调用。路由直接引用 `controller/<admin|api>/<模块>` 包里的控制器，不经过别名聚合。依赖方向只能是 `cmd → router → router/api、router/admin`，其他包不引用它们。
@@ -69,25 +69,25 @@ apps/server/
 
 新的后台 CRUD 模块照「岗位」（权限前缀 `system:post`）写；需要部门数据范围时，再参考「CMS 文档分类」（`internal/service/content/cms_document.go`、`internal/service/content/field_permission.go`）。
 
-| 层           | 参考文件                                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| API          | `api/admin/system/post.go`                                                                             |
-| Controller   | `internal/controller/admin/system/post.go`，转换函数在同包 `mapping.go`                                |
+| 层 | 参考文件 |
+| --- | --- |
+| API | `api/admin/system/post.go` |
+| Controller | `internal/controller/admin/system/post.go`，转换函数在同包 `mapping.go` |
 | Input/Output | `internal/model/admin_operations.go` 的 `PostListInput`、`PostItem`、`PostListOutput`、`PostEditInput` |
-| Service      | `internal/service/system/org/post.go`                                                                  |
-| 路由         | `internal/router/admin/system.go` 的 `/post` 分组                                                      |
-| 权限         | `internal/middleware/permission.go` 的 `permissionRules`                                               |
-| 前端         | 见[前端开发规范](frontend.md)第 4 节                                                                   |
+| Service | `internal/service/system/org/post.go` |
+| 路由 | `internal/router/admin/system.go` 的 `/post` 分组 |
+| 权限 | `internal/middleware/permission.go` 的 `permissionRules` |
+| 前端 | 见[前端开发规范](frontend.md)第 4 节 |
 
 ### 3.1 标准接口
 
-| 接口             | 方法 | 请求                                                                                                  | 权限码                                                 |
-| ---------------- | ---- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `/<资源>/list`   | GET  | `page`（`d:"1"`）、`pageSize`（`d:"10"`，最大 100）、搜索栏字段、`filters`、`createdFrom`/`createdTo` | `<领域>:<资源>:list`                                   |
-| `/<资源>/detail` | GET  | `id`；只在列表项不含全部可编辑字段时提供，给编辑弹窗作初值                                            | `<领域>:<资源>:edit`                                   |
-| `/<资源>/edit`   | POST | `id` 为 0 新增，大于 0 编辑                                                                           | 新增 `:add`，编辑 `:edit`（`createCode`/`updateCode`） |
-| `/<资源>/delete` | POST | `ids []int64`，`required                                                                              | max-length:100`                                        | `:delete` |
-| `/<资源>/status` | POST | `ids []int64` + `status`（`in:1,2`）                                                                  | `:edit`                                                |
+| 接口 | 方法 | 请求 | 权限码 |
+| --- | --- | --- | --- |
+| `/<资源>/list` | GET | `page`（`d:"1"`）、`pageSize`（`d:"10"`，最大 100）、搜索栏字段、`filters`、`createdFrom`/`createdTo` | `<领域>:<资源>:list` |
+| `/<资源>/detail` | GET | `id`；只在列表项不含全部可编辑字段时提供，给编辑弹窗作初值 | `<领域>:<资源>:edit` |
+| `/<资源>/edit` | POST | `id` 为 0 新增，大于 0 编辑 | 新增 `:add`，编辑 `:edit`（`createCode`/`updateCode`） |
+| `/<资源>/delete` | POST | `ids []int64`，`required | max-length:100` | `:delete` |
+| `/<资源>/status` | POST | `ids []int64` + `status`（`in:1,2`） | `:edit` |
 
 - 权限码格式 `<领域>:<资源>:<动作>`，全小写，多词用连字符（`system:dict-type:list`）。
 - 按需求裁剪，不强制全部实现；不做后端未实现的假功能。
@@ -226,11 +226,11 @@ return err
 
 **强关系与历史引用怎么选**（逐条登记在 `relations` 的 `tenantHistoricalReferences`，没列进去的都是强关系）：
 
-| 关系     | 子记录是什么                                                                                                                         | 删除父记录时                           | 例子                                                                     |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
-| 强关系   | 还在起作用的配置或业务数据，父记录删了它就指向一条无效的记录                                                                         | 拦下，先处理子记录                     | 上级部门、所属分类、部门负责人、会员等级和分组、任务的告警规则           |
-| 历史引用 | 已经发生的事：日志、流水、发送和执行记录、收件记录、已撤销的凭证、用过或过期的票据；或父记录删除后自动失效、恢复后重新生效的授权映射 | 照常删除，子记录保留、照样显示         | 登录日志、积分流水、短信发送记录、告警事件、任务执行记录、身份源角色映射 |
-| 从属关系 | 随父记录一起删除、一起恢复（`recyclecatalog.DeletedPermissionRelations`，删除时用 `relations.SoftDeletePermissionRelationsTx`）      | 不算引用；从属记录被别的数据引用时拦下 | 用户角色、角色菜单、公告收件人、任务依赖、运行环境的 Agent 配置          |
+| 关系 | 子记录是什么 | 删除父记录时 | 例子 |
+| --- | --- | --- | --- |
+| 强关系 | 还在起作用的配置或业务数据，父记录删了它就指向一条无效的记录 | 拦下，先处理子记录 | 上级部门、所属分类、部门负责人、会员等级和分组、任务的告警规则 |
+| 历史引用 | 已经发生的事：日志、流水、发送和执行记录、收件记录、已撤销的凭证、用过或过期的票据；或父记录删除后自动失效、恢复后重新生效的授权映射 | 照常删除，子记录保留、照样显示 | 登录日志、积分流水、短信发送记录、告警事件、任务执行记录、身份源角色映射 |
+| 从属关系 | 随父记录一起删除、一起恢复（`recyclecatalog.DeletedPermissionRelations`，删除时用 `relations.SoftDeletePermissionRelationsTx`） | 不算引用；从属记录被别的数据引用时拦下 | 用户角色、角色菜单、公告收件人、任务依赖、运行环境的 Agent 配置 |
 
 拿不准时选强关系：拦下删除不丢数据，以后可以再放开；历史引用的子记录要能在父记录删除后独立显示（保存追溯需要的名称、编码等快照）。流程（`FlowSnapshotReferences`）和开放 API 令牌（`managedAPIRevocableReferences`）引用用户、角色、部门、配置应用、任务的列是可撤销的授权或快照，不进孤儿关系，删除父记录时不拦。
 
@@ -242,11 +242,11 @@ return err
 
 按保留期、过期或定时删除数据的清理（定时任务里的日志清理、运维历史数据清理、附件删除队列、归档租户清理，后台循环里的任务执行历史、流程历史、身份同步记录、Agent 诊断、会员认证记录、通知投递记录），执行后不能留下孤儿巡检会报出的记录。孤儿巡检（`system/maintenance` 的 `ScanOrphanDataCron`，即每天的「数据完整性巡检」）按 `relations.TenantOrphanRelations` 逐条查：强关系要求父记录存在，父表能软删除时还要求未删除；历史引用只要求父记录物理上还在。平台表另有一组关系（`publicOrphanRelationQueries`）。所以清理删除的表只要被别的表引用，不论强关系还是历史引用，都要在同一个事务里处理引用它的记录，按业务语义选做法：
 
-| 做法                           | 什么时候用                                                                 | 例子                                                                                                                                                                                                                  |
-| ------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 父子一起删                     | 子记录只是父记录的组成部分，随父记录一起过保留期                           | 任务执行连同分片、尝试、日志；流程实例连同任务、事件；身份同步记录连同明细；分片上传记录连同分片                                                                                                                      |
+| 做法 | 什么时候用 | 例子 |
+| --- | --- | --- |
+| 父子一起删 | 子记录只是父记录的组成部分，随父记录一起过保留期 | 任务执行连同分片、尝试、日志；流程实例连同任务、事件；身份同步记录连同明细；分片上传记录连同分片 |
 | 父记录等引用它的记录清掉后再删 | 引用它的记录有自己的保留期、可能更晚到期，父记录先删会让它指向不存在的记录 | 还有未清理告警事件、还被子执行引用的任务执行（`jobcenter` 的 `buildDeleteExpiredExecutionsSQL`）；还有付款、退款、发票、合同的订单（归档租户清理的 `tenantPurgePublicChildReferences`）；保留窗口内配置发布的对比基线 |
-| 清掉引用列                     | 子记录要保留，引用只用来关联，父记录不在了它没有用处                       | 配置发布记录指向已删除基线的 `base_release_id` 清成 0；附件永久删除后，删除队列里重新排队的迁移旧副本把 `attachment_id` 清成 0，队列管理显示为「无主文件」                                                            |
+| 清掉引用列 | 子记录要保留，引用只用来关联，父记录不在了它没有用处 | 配置发布记录指向已删除基线的 `base_release_id` 清成 0；附件永久删除后，删除队列里重新排队的迁移旧副本把 `attachment_id` 清成 0，队列管理显示为「无主文件」 |
 
 不改保留期的长短：「等引用它的记录清掉后再删」只让还被引用的父记录多留一阵，不提前删除没到期的记录。删父记录和处理子记录分在两个事务里时，中途失败或进程退出就会留下孤儿，所以放在同一个事务里（例如过期导出的文件和导出任务的文件引用，`exporttask` 的 `clearExpiredExportArtifact`）。
 
@@ -261,24 +261,24 @@ return err
 
 ## 4. 新模块要同步登记的地方
 
-| 事项               | 位置                                                                                                                                                                                                                                      | 检查                                                   |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 建表、索引、RLS    | `manifest/sql/shared.sql`；新租户表加进 `internal/library/tenancy` 的 `tenantScopedTables`                                                                                                                                                | `repocheck/tenant_table_contract_test.go`              |
-| 生成 dao/do/entity | 按[数据库开发规范](database.md)运行 `gf gen dao`                                                                                                                                                                                          | —                                                      |
-| 路由               | `internal/router/admin/<模块>.go`                                                                                                                                                                                                         | —                                                      |
-| 权限规则           | `internal/middleware/permission.go` 的 `permissionRules`（或免检列表）                                                                                                                                                                    | `middleware/permission_test.go`：受保护路由都要有规则  |
-| 菜单与按钮         | `shared.sql` 的 `admin_menu` 种子：页面行 `type=2`、`component` 写 `#/views/...`；按钮行 `type=3`、带 `auth_code`；标题写 `menu.seed.<Name>`                                                                                              | 种子文字翻译测试                                       |
-| 超管授权           | `shared.sql` 的 `admin_role_menu`，写 `INSERT … SELECT … WHERE code='superadmin'`                                                                                                                                                         | `TestSharedInitSQLRoleMenuSeedsReferenceExistingMenus` |
-| 套餐               | `public.sql` 的 `tenant_package.menu_ids`；租户菜单由 `service/system/menuseed` 按套餐派生                                                                                                                                                | —                                                      |
-| 平台专属权限       | 前缀加进 `service/system/platformmenu/platformmenu.go`                                                                                                                                                                                    | —                                                      |
-| 文案               | `internal/library/i18n/locales/{zh-CN,en-US}/<领域>.json`；菜单标题在 `menu.json`                                                                                                                                                         | `library/i18n` 覆盖测试                                |
-| 操作日志           | `operlog.json` 的 `operlog.modules.<路由第一段>`、`operlog.actions.<动作>`；要记录「查看」时加进 `service/system/config/list_settings.go` 的 `OperationLogModules` 和 `service/system/config/definitions.go` 里 `sys.log.module` 的默认值 | —                                                      |
-| 回收站             | `internal/library/recyclecatalog/deleted_data_catalog.go`；`shared.sql` 的回收站资源行；`permission.go` 的 deleted-data 权限码；`menu.seed.<前缀>_deleted_<动作>` 文案                                                                    | `TestSeededRecycleBinButtonsMatchTheCatalog` 等        |
-| 数据引用           | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节）                   | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等   |
-| 字段权限           | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由                                                       | CI `field_catalog.py --check`                          |
-| 列表筛选           | `internal/library/listfilter/catalog.json` 加资源（前端共用）                                                                                                                                                                             | —                                                      |
-| 生成文档           | `go run ./hack/tools/gen-api-contract`（第 14 节）                                                                                                                                                                                        | CI 的 `TestGeneratedFilesAreCurrent` 比对              |
-| 前端               | API、类型、页面、语言包，见[前端开发规范](frontend.md)                                                                                                                                                                                    | —                                                      |
+| 事项 | 位置 | 检查 |
+| --- | --- | --- |
+| 建表、索引、RLS | `manifest/sql/shared.sql`；新租户表加进 `internal/library/tenancy` 的 `tenantScopedTables` | `repocheck/tenant_table_contract_test.go` |
+| 生成 dao/do/entity | 按[数据库开发规范](database.md)运行 `gf gen dao` | — |
+| 路由 | `internal/router/admin/<模块>.go` | — |
+| 权限规则 | `internal/middleware/permission.go` 的 `permissionRules`（或免检列表） | `middleware/permission_test.go`：受保护路由都要有规则 |
+| 菜单与按钮 | `shared.sql` 的 `admin_menu` 种子：页面行 `type=2`、`component` 写 `#/views/...`；按钮行 `type=3`、带 `auth_code`；标题写 `menu.seed.<Name>` | 种子文字翻译测试 |
+| 超管授权 | `shared.sql` 的 `admin_role_menu`，写 `INSERT … SELECT … WHERE code='superadmin'` | `TestSharedInitSQLRoleMenuSeedsReferenceExistingMenus` |
+| 套餐 | `public.sql` 的 `tenant_package.menu_ids`；租户菜单由 `service/system/menuseed` 按套餐派生 | — |
+| 平台专属权限 | 前缀加进 `service/system/platformmenu/platformmenu.go` | — |
+| 文案 | `internal/library/i18n/locales/{zh-CN,en-US}/<领域>.json`；菜单标题在 `menu.json` | `library/i18n` 覆盖测试 |
+| 操作日志 | `operlog.json` 的 `operlog.modules.<路由第一段>`、`operlog.actions.<动作>`；要记录「查看」时加进 `service/system/config/list_settings.go` 的 `OperationLogModules` 和 `service/system/config/definitions.go` 里 `sys.log.module` 的默认值 | — |
+| 回收站 | `internal/library/recyclecatalog/deleted_data_catalog.go`；`shared.sql` 的回收站资源行；`permission.go` 的 deleted-data 权限码；`menu.seed.<前缀>_deleted_<动作>` 文案 | `TestSeededRecycleBinButtonsMatchTheCatalog` 等 |
+| 数据引用 | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节） | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等 |
+| 字段权限 | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由 | CI `field_catalog.py --check` |
+| 列表筛选 | `internal/library/listfilter/catalog.json` 加资源（前端共用） | — |
+| 生成文档 | `go run ./hack/tools/gen-api-contract`（第 14 节） | CI 的 `TestGeneratedFilesAreCurrent` 比对 |
+| 前端 | API、类型、页面、语言包，见[前端开发规范](frontend.md) | — |
 
 普通 CRUD 不用在代码里调用 `operlog`，中间件会按路由自动记录；只有平台级、关键操作才先 `operlog.Require(ctx)` 再 `operlog.Record(...)`，对象类型登记 `operlog.targets.<类型>` 文案。
 
@@ -286,16 +286,16 @@ return err
 
 后台「代码生成」（`internal/service/devtool`）生成的模块与手写模块接入同样的机制。资源码是 `<模块>:<表名>`，表名去掉模块前缀、下划线换成连字符（如 `demo:order-item`）；权限码、回收站资源、字段权限资源和「更多筛选」目录的键都用它。上表中由生成代码和生成器完成的部分：
 
-| 事项             | 生成后的状态                                                                                                                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 路由、权限规则   | 生成的控制器在 `init` 里调用 `RegisterGeneratedRoute`、`middleware.RegisterPermissionRule`，路由前缀和规则路径写成字面量；接口契约和权限矩阵（`hack/contract`）从生成的控制器读出接口、权限和回收站权限码                                                                           |
-| 租户表、软删除表 | 生成的 service 在 `init` 里调用 `tenancy.RegisterGeneratedTable`（租户备份、恢复、数据导出和租户数据清理按这份白名单逐表处理，不登记就漏掉这张表的数据）和 `relations.RegisterGeneratedSoftDeleteTable`（引用这张表的强关系要求父记录有效）；已登记的表不变                         |
-| 引用列           | 生成配置里引用候选列的「引用的表」：生成的 service 在 `init` 里调用 `relations.RegisterGeneratedReference` 登记（强关系，不改已有登记），保存前调用 `relations.LockReferenceParentsTx` 检查父记录，见下文                                                                           |
-| 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写                                                                       |
-| 回收站           | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列；删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
-| 列表筛选         | 接口带 `filters`、`createdFrom`/`createdTo`，service 按第 3.4 节写；执行生成时在 `listfilter/catalog.json` 末尾追加一项（`audit: true`，没有业务字段），已有这一项时不动，保留后来补的字段                                                                                          |
-| 字段权限         | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
-| 文案             | 字段提示、页面文字合并写进模块的翻译表和前端语言包                                                                                                                                                                                                                                  |
+| 事项 | 生成后的状态 |
+| --- | --- |
+| 路由、权限规则 | 生成的控制器在 `init` 里调用 `RegisterGeneratedRoute`、`middleware.RegisterPermissionRule`，路由前缀和规则路径写成字面量；接口契约和权限矩阵（`hack/contract`）从生成的控制器读出接口、权限和回收站权限码 |
+| 租户表、软删除表 | 生成的 service 在 `init` 里调用 `tenancy.RegisterGeneratedTable`（租户备份、恢复、数据导出和租户数据清理按这份白名单逐表处理，不登记就漏掉这张表的数据）和 `relations.RegisterGeneratedSoftDeleteTable`（引用这张表的强关系要求父记录有效）；已登记的表不变 |
+| 引用列 | 生成配置里引用候选列的「引用的表」：生成的 service 在 `init` 里调用 `relations.RegisterGeneratedReference` 登记（强关系，不改已有登记），保存前调用 `relations.LockReferenceParentsTx` 检查父记录，见下文 |
+| 菜单、按钮、超管 | 执行生成时写进当前租户的 `admin_menu`、`admin_role_menu`：页面，查看、新增、编辑、删除按钮，以及回收站的 `<资源码>:deleted:list`、`:deleted:restore`、`:deleted:purge` 三个按钮；按钮标题按生成人的请求语言写 |
+| 回收站 | 生成的 service 在 `init` 里调用 `recyclecatalog.RegisterGeneratedResource`（显示列表里的字符串列，最多 3 列，跳过敏感列；删除不级联，不按批次恢复），控制器调用 `middleware.RegisterDeletedDataResource`，`/admin/deleted-data/*` 认这三个权限码；页面的回收站入口见前端规范第 4 节 |
+| 列表筛选 | 接口带 `filters`、`createdFrom`/`createdTo`，service 按第 3.4 节写；执行生成时在 `listfilter/catalog.json` 末尾追加一项（`audit: true`，没有业务字段），已有这一项时不动，保留后来补的字段 |
+| 字段权限 | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
+| 文案 | 字段提示、页面文字合并写进模块的翻译表和前端语言包 |
 
 执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent` 和 `field_catalog.py --check` 会失败：
 
@@ -322,17 +322,17 @@ return err
 
 搜索栏的查询方式按列的类型限定（对照表在 `internal/service/devtool/generator/query.go`）。保存生成配置和预览、执行生成时都检查，类型用不了的查询方式直接拒绝并列出这一列支持的方式；自动推断的字段配置已按类型选好默认方式：
 
-| 列的类型                      | 查询方式                                        | 请求参数                                                                                                | 页面控件                                         |
-| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| 文字（varchar、text）         | `=`、`!=`、`LIKE`（前缀）、`LIKE %...%`（包含） | `string`，按列宽限长                                                                                    | 输入框；绑定字典时字典下拉                       |
-|                               | `IN`、`NOT IN`                                  | `[]string`，最多 100 个值，每个值按列宽限长                                                             | 可输入多个值的下拉；绑定字典时字典多选           |
-| 数字（整数、bigint、numeric） | `=`、`!=`、`>`、`>=`、`<`、`<=`                 | 指针（没传不加条件，能按 0 查）                                                                         | 数字输入框；绑定字典时字典下拉                   |
-|                               | `IN`、`NOT IN`                                  | 切片，最多 100 个值                                                                                     | 同文字                                           |
-|                               | `BETWEEN`                                       | `<字段>From`、`<字段>To` 两个指针，两端都包含，可以只填一端                                             | 最小值、最大值两个数字输入框                     |
-| 布尔                          | `=`                                             | `*bool`                                                                                                 | 是、否下拉                                       |
-| 时间（timestamp）             | `BETWEEN`                                       | `<字段>From`、`<字段>To`，带时区偏移的 RFC 3339，用 `listfilter.ParseListCreatedRange` 解析，终点不包含 | `HistoryRangePicker`，按界面时区换算             |
-| 日期（date）                  | `BETWEEN`                                       | `<字段>From`、`<字段>To`，`YYYY-MM-DD`（`date` 校验），终点不包含                                       | `HistoryRangePicker`（只选日期），结束日期加一天 |
-| JSON                          | 不能查询                                        | —                                                                                                       | —                                                |
+| 列的类型 | 查询方式 | 请求参数 | 页面控件 |
+| --- | --- | --- | --- |
+| 文字（varchar、text） | `=`、`!=`、`LIKE`（前缀）、`LIKE %...%`（包含） | `string`，按列宽限长 | 输入框；绑定字典时字典下拉 |
+|  | `IN`、`NOT IN` | `[]string`，最多 100 个值，每个值按列宽限长 | 可输入多个值的下拉；绑定字典时字典多选 |
+| 数字（整数、bigint、numeric） | `=`、`!=`、`>`、`>=`、`<`、`<=` | 指针（没传不加条件，能按 0 查） | 数字输入框；绑定字典时字典下拉 |
+|  | `IN`、`NOT IN` | 切片，最多 100 个值 | 同文字 |
+|  | `BETWEEN` | `<字段>From`、`<字段>To` 两个指针，两端都包含，可以只填一端 | 最小值、最大值两个数字输入框 |
+| 布尔 | `=` | `*bool` | 是、否下拉 |
+| 时间（timestamp） | `BETWEEN` | `<字段>From`、`<字段>To`，带时区偏移的 RFC 3339，用 `listfilter.ParseListCreatedRange` 解析，终点不包含 | `HistoryRangePicker`，按界面时区换算 |
+| 日期（date） | `BETWEEN` | `<字段>From`、`<字段>To`，`YYYY-MM-DD`（`date` 校验），终点不包含 | `HistoryRangePicker`（只选日期），结束日期加一天 |
+| JSON | 不能查询 | — | — |
 
 时间只给区间：只填起点就是 `>=`、只填终点就是 `<`，与创建时间区间一致。审计列（创建人、修改人和时间）不进搜索栏，在「更多筛选」里。字段权限目录脚本把 `<字段>From`、`<字段>To` 归到这一列本身。
 
@@ -455,35 +455,35 @@ return err
 
 新代码先用下面已有的包，不重复造轮子。
 
-| 包                                                                         | 用途                                                             |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `library/bizctx`                                                           | 可信业务上下文：租户、用户、trace、语言                          |
-| `library/tenancy`                                                          | 租户事务、RLS、表白名单、`AfterCommit`、语句超时                 |
-| `library/pgmodel`                                                          | 带 schema 的模型（`Public`、`PublicTX`）、影响行数检查、分批删除 |
-| `library/inputerror`                                                       | 按编码创建报错                                                   |
-| `library/i18n`                                                             | 按编码翻译、内置数据编码、存表文字                               |
-| `library/safelog`                                                          | 日志和落库报错脱敏                                               |
-| `library/fieldpolicy`                                                      | 字段权限目录、`KeywordSQL`、响应裁剪                             |
-| `library/listfilter`                                                       | 列表「更多筛选」白名单、创建时间范围                             |
-| `library/relations`                                                        | 关系元数据、删除前引用检查、孤儿巡检                             |
-| `library/recyclecatalog`                                                   | 回收站资源白名单                                                 |
-| `library/cleanupcatalog`                                                   | 按保留期或定时删除数据的清理目录（孤儿检查测试逐项运行）         |
-| `library/operlog`                                                          | 关键操作写操作日志                                               |
-| `library/envelope`                                                         | 信封加密，敏感配置加密的唯一入口                                 |
-| `library/token`                                                            | JWT 与各类签名密钥                                               |
-| `library/outboundhttp`                                                     | 出站 HTTP 客户端（防 SSRF）                                      |
-| `library/objectstore`、`kms`、`sms`                                        | 对象存储、云 KMS、短信服务商（按能力分包，一家一个文件）         |
-| `library/notification`、`logforward`、`observability`、`diagnostics`       | 机器人通知、日志外发、指标与链路追踪、pprof 采集                 |
-| `library/captcha`、`ratelimit`、`ipallowlist`、`clientip`、`requestorigin` | 验证码、限流、IP 黑白名单、可信客户端 IP、可信 Origin            |
-| `library/accountmfa`、`memberoauth`、`directory`                           | 二次验证算法、会员身份协议、企业目录适配                         |
-| `library/antivirus`、`iplocation`、`datadir`、`buildinfo`、`configenv`     | 病毒扫描、IP 归属地、数据目录、版本信息、环境变量密钥            |
-| `utility/snowflake`                                                        | 雪花 ID                                                          |
-| `utility/batchids`                                                         | 批量 ID 去重、规范化（上限 100）                                 |
-| `utility/viewtime`                                                         | 时间转 UTC RFC 3339 字符串                                       |
-| `utility/tree`                                                             | 按 pid 组装树                                                    |
-| `utility/tablefile`                                                        | 列表导出 CSV/XLSX                                                |
-| `utility/tenantdispatch`、`tenantslots`                                    | 后台投递按租户互不等待；全站、租户、账号的重任务名额             |
-| `utility/phone`、`weburl`、`passwordcheck`、`runmode`                      | 手机号、链接地址、登录密码校验、运行模式                         |
+| 包 | 用途 |
+| --- | --- |
+| `library/bizctx` | 可信业务上下文：租户、用户、trace、语言 |
+| `library/tenancy` | 租户事务、RLS、表白名单、`AfterCommit`、语句超时 |
+| `library/pgmodel` | 带 schema 的模型（`Public`、`PublicTX`）、影响行数检查、分批删除 |
+| `library/inputerror` | 按编码创建报错 |
+| `library/i18n` | 按编码翻译、内置数据编码、存表文字 |
+| `library/safelog` | 日志和落库报错脱敏 |
+| `library/fieldpolicy` | 字段权限目录、`KeywordSQL`、响应裁剪 |
+| `library/listfilter` | 列表「更多筛选」白名单、创建时间范围 |
+| `library/relations` | 关系元数据、删除前引用检查、孤儿巡检 |
+| `library/recyclecatalog` | 回收站资源白名单 |
+| `library/cleanupcatalog` | 按保留期或定时删除数据的清理目录（孤儿检查测试逐项运行） |
+| `library/operlog` | 关键操作写操作日志 |
+| `library/envelope` | 信封加密，敏感配置加密的唯一入口 |
+| `library/token` | JWT 与各类签名密钥 |
+| `library/outboundhttp` | 出站 HTTP 客户端（防 SSRF） |
+| `library/objectstore`、`kms`、`sms` | 对象存储、云 KMS、短信服务商（按能力分包，一家一个文件） |
+| `library/notification`、`logforward`、`observability`、`diagnostics` | 机器人通知、日志外发、指标与链路追踪、pprof 采集 |
+| `library/captcha`、`ratelimit`、`ipallowlist`、`clientip`、`requestorigin` | 验证码、限流、IP 黑白名单、可信客户端 IP、可信 Origin |
+| `library/accountmfa`、`memberoauth`、`directory` | 二次验证算法、会员身份协议、企业目录适配 |
+| `library/antivirus`、`iplocation`、`datadir`、`buildinfo`、`configenv` | 病毒扫描、IP 归属地、数据目录、版本信息、环境变量密钥 |
+| `utility/snowflake` | 雪花 ID |
+| `utility/batchids` | 批量 ID 去重、规范化（上限 100） |
+| `utility/viewtime` | 时间转 UTC RFC 3339 字符串 |
+| `utility/tree` | 按 pid 组装树 |
+| `utility/tablefile` | 列表导出 CSV/XLSX |
+| `utility/tenantdispatch`、`tenantslots` | 后台投递按租户互不等待；全站、租户、账号的重任务名额 |
+| `utility/phone`、`weburl`、`passwordcheck`、`runmode` | 手机号、链接地址、登录密码校验、运行模式 |
 
 ## 13. GoFrame 写法要点
 

@@ -299,8 +299,8 @@ onMounted(loadData);
                 type="link"
                 @click="retry(record)"
               >
-                {{ $t('operations.common.retry') }}
-</a-button><a-button
+                {{ $t('operations.common.retry') }} </a-button
+              ><a-button
                 v-if="queueItemActions(record.queue, record.status, record).cancel"
                 v-access:code="'system:queue:cancel'"
                 size="small"

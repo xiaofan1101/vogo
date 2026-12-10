@@ -86,8 +86,7 @@ GoFrame 资源代码先生成到本次临时目录，再替换指定的 `zz_buil
 `--force`。可通过 `--out-dir` 指定私有目录，通过 `--ca-days` 和
 `--server-days` 设置 1–3650 天的有效期。脚本生成：
 
-- `server-fullchain.crt`、`server.key`：由平台管理员上传到“Agent中心 / Agent 配置 /
-  Gateway 服务端证书”；也可分别配置到 Server 的 `agentManager.tls.certFile/keyFile`
+- `server-fullchain.crt`、`server.key`：由平台管理员上传到“Agent中心 / Agent 配置 / Gateway 服务端证书”；也可分别配置到 Server 的 `agentManager.tls.certFile/keyFile`
   作为数据库尚未配置证书时的部署回退。
 - `server-ca.crt`：通过 `VOGO_AGENT_SERVER_CA` 在发布构建时直接编入 Agent 模板；
   固定基础配置中的 `server.tls.serverName` 必须匹配生成证书时设置的 DNS SAN。

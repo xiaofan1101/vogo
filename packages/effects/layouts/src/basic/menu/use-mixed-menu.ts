@@ -24,7 +24,8 @@ function useMixedMenu() {
   const needSplit = computed(
     () =>
       !isMobile.value &&
-      ((preferences.navigation.split && isMixedNav.value) || isHeaderMixedNav.value),
+      ((preferences.navigation.split && isMixedNav.value) ||
+        isHeaderMixedNav.value),
   );
 
   const sidebarVisible = computed(() => {
@@ -115,7 +116,9 @@ function useMixedMenu() {
    */
   const handleMenuOpen = (key: string, parentsPath: string[]) => {
     if (parentsPath.length <= 1 && preferences.sidebar.autoActivateChild) {
-      void navigation(defaultSubMap.has(key) ? (defaultSubMap.get(key) as string) : key);
+      void navigation(
+        defaultSubMap.has(key) ? (defaultSubMap.get(key) as string) : key,
+      );
     }
   };
 

@@ -82,7 +82,9 @@ function run() {
     onStarted: () => {
       emit('started');
     },
-    ...(props.useEasing ? { transition: TransitionPresets[props.transition] } : {}),
+    ...(props.useEasing
+      ? { transition: TransitionPresets[props.transition] }
+      : {}),
   });
 }
 

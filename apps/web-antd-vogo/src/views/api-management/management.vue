@@ -341,18 +341,20 @@ onMounted(load);
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <strong>{{ record.name }}</strong><small class="api-subtext">{{ record.code }}</small>
+          <strong>{{ record.name }}</strong
+          ><small class="api-subtext">{{ record.code }}</small>
         </template>
         <template v-else-if="column.key === 'service'">
           {{ serviceName(record) }}
         </template>
         <template v-else-if="column.key === 'route'">
-          <a-tag color="blue">{{ record.method }}</a-tag><code>{{ record.path }}</code>
+          <a-tag color="blue">{{ record.method }}</a-tag
+          ><code>{{ record.path }}</code>
         </template>
         <template v-else-if="column.key === 'authMode'">
           <a-tag v-if="record.registered" :color="record.authMode === 'public' ? 'orange' : 'blue'">
-            {{ t(record.authMode === 'public' ? 'public' : 'tokenAuth') }}
-</a-tag><span v-else>—</span>
+            {{ t(record.authMode === 'public' ? 'public' : 'tokenAuth') }} </a-tag
+          ><span v-else>—</span>
         </template>
         <template v-else-if="column.key === 'status'">
           <a-tag v-if="mode === 'apis' && !record.registered">{{ t('unregistered') }}</a-tag>
@@ -367,17 +369,17 @@ onMounted(load);
         <template v-else-if="column.key === 'action'">
           <div class="api-row-actions">
             <a-button v-if="mode === 'apis'" type="link" size="small" @click="detail = record">
-              {{ t('details') }}
-</a-button><a-button v-if="canManage" type="link" size="small" @click="edit(record)">
-              {{ t(mode === 'apis' && !record.registered ? 'register' : 'edit') }}
-</a-button><a-button
+              {{ t('details') }} </a-button
+            ><a-button v-if="canManage" type="link" size="small" @click="edit(record)">
+              {{ t(mode === 'apis' && !record.registered ? 'register' : 'edit') }} </a-button
+            ><a-button
               v-if="canManage && mode === 'tokens'"
               type="link"
               size="small"
               @click="rotate(record)"
             >
-              {{ t('rotate') }}
-</a-button><a-button
+              {{ t('rotate') }} </a-button
+            ><a-button
               v-if="canManage && (mode !== 'apis' || record.registered)"
               type="link"
               danger
@@ -421,7 +423,8 @@ onMounted(load);
         </a-form-item>
         <a-form-item :label="t('accessMode')">
           <a-radio-group v-model:value="apiForm.authMode">
-            <a-radio-button value="token">{{ t('tokenAuth') }}</a-radio-button><a-radio-button value="public" :disabled="!canPublish">
+            <a-radio-button value="token">{{ t('tokenAuth') }}</a-radio-button
+            ><a-radio-button value="public" :disabled="!canPublish">
               {{ t('public') }}
             </a-radio-button>
           </a-radio-group>
@@ -472,7 +475,8 @@ onMounted(load);
             "
           />
         </a-form-item>
-        <a-divider orientation="left">{{ t('businessScope') }}</a-divider><ScopeFields :value="tokenForm" @change="Object.assign(tokenForm, $event)" />
+        <a-divider orientation="left">{{ t('businessScope') }}</a-divider
+        ><ScopeFields :value="tokenForm" @change="Object.assign(tokenForm, $event)" />
         <a-form-item :label="t('expiresAt')" name="expiresAt" :rules="expiryRules">
           <a-space direction="vertical" class="w-full">
             <a-segmented
@@ -506,7 +510,8 @@ onMounted(load);
       </a-form>
       <template #footer>
         <div class="api-drawer-footer">
-          <a-button @click="open = false">{{ t('cancel') }}</a-button><a-button type="primary" :loading="saving" @click="save">{{ t('save') }}</a-button>
+          <a-button @click="open = false">{{ t('cancel') }}</a-button
+          ><a-button type="primary" :loading="saving" @click="save">{{ t('save') }}</a-button>
         </div>
       </template>
     </a-drawer>
@@ -524,7 +529,8 @@ onMounted(load);
         class="api-secret"
       />
       <div class="api-drawer-footer">
-        <a-button @click="copy(secret)">{{ t('copy') }}</a-button><a-button type="primary" @click="secret = ''">{{ t('stored') }}</a-button>
+        <a-button @click="copy(secret)">{{ t('copy') }}</a-button
+        ><a-button type="primary" @click="secret = ''">{{ t('stored') }}</a-button>
       </div>
     </a-modal>
     <a-drawer
@@ -534,9 +540,12 @@ onMounted(load);
       @close="detail = undefined"
     >
       <template v-if="detail">
-        <a-tag color="blue">{{ detail.method }}</a-tag><code class="api-detail-path">{{ detail.path }}</code><a-divider />
+        <a-tag color="blue">{{ detail.method }}</a-tag
+        ><code class="api-detail-path">{{ detail.path }}</code
+        ><a-divider />
         <p>{{ t('permissionCode') }}</p>
-        <code>{{ detail.code }}</code><a-divider /><a-alert
+        <code>{{ detail.code }}</code
+        ><a-divider /><a-alert
           show-icon
           :type="detail.registered ? 'info' : 'warning'"
           :message="t(detail.registered ? 'defaultDeny' : 'notRegisteredHelp')"
@@ -544,8 +553,8 @@ onMounted(load);
           <h3 class="api-detail-heading">{{ t('publicAddress') }}</h3>
           <code class="api-detail-path">{{ publicAddress }}</code>
           <p class="api-subtext">{{ t('publicAddressHelp') }}</p>
-          <a-button @click="copy(publicAddress)">{{ t('copy') }}</a-button>
-</template><template v-else>
+          <a-button @click="copy(publicAddress)">{{ t('copy') }}</a-button> </template
+        ><template v-else>
           <h3 class="api-detail-heading">{{ t('requestHeader') }}</h3>
           <code>Authorization: Bearer &lt;API Token&gt;</code>
         </template>

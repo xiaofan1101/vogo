@@ -16,18 +16,18 @@
 
 ## 统计
 
-| 分类 | 表数 |
-| --- | ---: |
-| 系统内部 | 9 |
-| 只读业务记录 | 24 |
-| 业务资源 | 51 |
-| 从属记录 | 2 |
-| 关联关系 | 6 |
+| 分类         | 表数 |
+| ------------ | ---: |
+| 系统内部     |    9 |
+| 只读业务记录 |   24 |
+| 业务资源     |   51 |
+| 从属记录     |    2 |
+| 关联关系     |    6 |
 
 ## 系统管理（15 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`shared.admin_dept`](../../../../apps/server/manifest/sql/shared.sql#L14) | 部门 | 19 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.admin_menu`](../../../../apps/server/manifest/sql/shared.sql#L37) | 菜单 | 25 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.admin_notice`](../../../../apps/server/manifest/sql/shared.sql#L66) | 系统通知 | 18 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
@@ -47,7 +47,7 @@
 ## 内容管理（4 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`shared.cms_article`](../../../../apps/server/manifest/sql/shared.sql#L249) | 文章与文档 | 22 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.cms_block`](../../../../apps/server/manifest/sql/shared.sql#L277) | 页面区块 | 20 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.cms_category`](../../../../apps/server/manifest/sql/shared.sql#L305) | 内容与文档分类 | 15 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
@@ -56,7 +56,7 @@
 ## 会员管理（11 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`shared.tenant_member`](../../../../apps/server/manifest/sql/shared.sql#L888) | 会员 | 27 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.tenant_member_level`](../../../../apps/server/manifest/sql/shared.sql#L925) | 会员等级 | 15 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.tenant_member_login_log`](../../../../apps/server/manifest/sql/shared.sql#L946) | 会员登录日志 | 9 | 只读业务记录 | 覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。 |
@@ -72,7 +72,7 @@
 ## 短信中心（3 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`shared.sms_template`](../../../../apps/server/manifest/sql/shared.sql#L1095) | 短信模板 | 15 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.sms_variable`](../../../../apps/server/manifest/sql/shared.sql#L1115) | 短信变量 | 13 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.sms_send_log`](../../../../apps/server/manifest/sql/shared.sql#L1133) | 短信发送日志 | 16 | 只读业务记录 | 覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。 |
@@ -80,7 +80,7 @@
 ## 配置中心（11 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`public.config_access_key_locator`](../../../../apps/server/manifest/sql/public.sql#L260) | 配置中心接入密钥租户定位索引，不保存密钥或配置内容 | 7 | 系统内部 | 接入密钥租户定位索引，不独立授权或返回。 |
 | [`shared.config_app`](../../../../apps/server/manifest/sql/shared.sql#L489) | 配置应用 | 13 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.config_environment`](../../../../apps/server/manifest/sql/shared.sql#L506) | 配置环境 | 14 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
@@ -96,7 +96,7 @@
 ## Agent 中心（8 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`public.agent_identity_locator`](../../../../apps/server/manifest/sql/public.sql#L271) | 通用 Agent Bearer token 租户与运行环境定位索引，仅保存公开 token_id 与路由字段，不保存密钥 | 8 | 系统内部 | Agent 身份租户定位索引，不独立授权或返回。 |
 | [`shared.agent_runtime_environment`](../../../../apps/server/manifest/sql/shared.sql#L1156) | 运行环境 | 14 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.agent_configuration`](../../../../apps/server/manifest/sql/shared.sql#L1176) | Agent 配置 | 18 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
@@ -109,7 +109,7 @@
 ## 任务中心（9 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`public.job_trigger_identity_locator`](../../../../apps/server/manifest/sql/public.sql#L285) | 任务 API 触发 token 租户定位索引，仅保存公开 token_id 与路由字段，不保存密钥 | 6 | 系统内部 | 任务触发身份定位索引，不独立授权或返回。 |
 | [`shared.job_definition`](../../../../apps/server/manifest/sql/shared.sql#L1350) | 任务定义 | 36 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.job_dependency`](../../../../apps/server/manifest/sql/shared.sql#L1400) | 任务依赖 | 14 | 关联关系 | 归属「任务 → 依赖关系」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。 |
@@ -123,7 +123,7 @@
 ## 系统监控（11 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`public.cron_distributed_lock`](../../../../apps/server/manifest/sql/public.sql#L45) | 定时任务跨实例锁 | 4 | 系统内部 | 跨实例锁，由锁协议维护。 |
 | [`public.server_node_lease`](../../../../apps/server/manifest/sql/public.sql#L53) | Server 分布式 Snowflake 节点租约表 | 10 | 系统内部 | 节点租约与 ID 分配基础设施。 |
 | [`public.monitor_host_sample`](../../../../apps/server/manifest/sql/public.sql#L83) | 主机监控 | 20 | 只读业务记录 | 覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。 |
@@ -139,7 +139,7 @@
 ## 租户与交易（14 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`public.tenant`](../../../../apps/server/manifest/sql/public.sql#L108) | 租户 | 27 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`public.tenant_backup_record`](../../../../apps/server/manifest/sql/public.sql#L144) | 备份记录 | 15 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`public.tenant_contract`](../../../../apps/server/manifest/sql/public.sql#L163) | 合同 | 17 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
@@ -157,7 +157,7 @@
 ## 公共与开发工具（5 张表）
 
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
-| --- | --- | ---: | --- | --- |
+| --- | --- | --: | --- | --- |
 | [`shared.auth_session_version`](../../../../apps/server/manifest/sql/shared.sql#L213) | 后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增 | 5 | 系统内部 | 认证会话撤销版本，只允许认证安全流程维护。 |
 | [`shared.gen_codes`](../../../../apps/server/manifest/sql/shared.sql#L347) | 代码生成配置 | 21 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.sys_attachment`](../../../../apps/server/manifest/sql/shared.sql#L386) | 附件 | 16 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |

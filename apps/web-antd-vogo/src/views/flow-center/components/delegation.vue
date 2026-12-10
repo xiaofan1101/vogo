@@ -57,8 +57,8 @@ async function save() {
   <a-modal v-model:open="open" :title="t('delegation')" :confirm-loading="saving" @ok="save">
     <a-alert class="mb-5" show-icon :message="t('delegationHint')" /><a-form layout="vertical">
       <a-form-item :label="t('delegateTo')" required>
-        <ActorSelect v-model:value="form.delegateId" />
-</a-form-item><a-form-item :label="t('effectiveTime')" required>
+        <ActorSelect v-model:value="form.delegateId" /> </a-form-item
+      ><a-form-item :label="t('effectiveTime')" required>
         <a-range-picker
           v-model:value="range"
           :presets="futureDateRangePresets"
@@ -66,8 +66,8 @@ async function save() {
           format="YYYY-MM-DD HH:mm:ss"
           value-format="YYYY-MM-DDTHH:mm:ssZ"
           class="w-full"
-        />
-</a-form-item><a-form-item :label="t('enabled')">
+        /> </a-form-item
+      ><a-form-item :label="t('enabled')">
         <a-switch v-model:checked="form.enabled" />
       </a-form-item>
     </a-form>

@@ -81,7 +81,8 @@ defineExpose({ open: openEnvironment });
       >
         <a-switch v-model:checked="environmentForm.requireApproval" /><span
           class="ml-2 text-gray-500"
-          >{{ $t('config-center.config.releaseApprovalTip') }}</span>
+          >{{ $t('config-center.config.releaseApprovalTip') }}</span
+        >
       </a-form-item>
     </a-form>
   </a-modal>

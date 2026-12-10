@@ -11,9 +11,17 @@ import type {
 import { markRaw, reactive, readonly, shallowRef, watch } from 'vue';
 
 import { MemoryStorageDriver, StorageManager } from '@vben-core/shared/cache';
-import { isMacOs, merge, mergeWithArrayOverride } from '@vben-core/shared/utils';
+import {
+  isMacOs,
+  merge,
+  mergeWithArrayOverride,
+} from '@vben-core/shared/utils';
 
-import { breakpointsTailwind, useBreakpoints, useDebounceFn } from '@vueuse/core';
+import {
+  breakpointsTailwind,
+  useBreakpoints,
+  useDebounceFn,
+} from '@vueuse/core';
 
 import { defaultPreferences } from './config';
 import { updateCSSVariables } from './update-css-variables';
@@ -41,12 +49,14 @@ interface TemporaryTheme {
 function isTemporaryTheme(value: unknown): value is TemporaryTheme {
   const theme = value as null | Partial<TemporaryTheme>;
   return (
-    (theme?.mode === 'dark' || theme?.mode === 'light') && typeof theme.systemDark === 'boolean'
+    (theme?.mode === 'dark' || theme?.mode === 'light') &&
+    typeof theme.systemDark === 'boolean'
   );
 }
 
 function systemPrefersDark(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
     ? window.matchMedia(SYSTEM_DARK_QUERY).matches
     : false;
 }
@@ -81,21 +91,29 @@ class PreferenceManager {
    */
   clearCache = async () => {
     this.debouncedSave.cancel();
-    await Promise.all(Object.values(STORAGE_KEYS).map((key) => this.cache.removeItem(key)));
+    await Promise.all(
+      Object.values(STORAGE_KEYS).map((key) => this.cache.removeItem(key)),
+    );
   };
 
   /**
    * 获取扩展偏好设置
    */
-  getCustomPreferences = <TCustomPreferences extends object = CustomPreferencesRecord>() => {
+  getCustomPreferences = <
+    TCustomPreferences extends object = CustomPreferencesRecord,
+  >() => {
     return readonly(this.customState) as Readonly<TCustomPreferences>;
   };
 
   /**
    * 获取初始化扩展偏好设置
    */
-  getInitialCustomPreferences = <TCustomPreferences extends object = CustomPreferencesRecord>() => {
-    return this.cloneValue(this.initialCustomPreferences) as Readonly<TCustomPreferences>;
+  getInitialCustomPreferences = <
+    TCustomPreferences extends object = CustomPreferencesRecord,
+  >() => {
+    return this.cloneValue(
+      this.initialCustomPreferences,
+    ) as Readonly<TCustomPreferences>;
   };
 
   /**
@@ -115,7 +133,9 @@ class PreferenceManager {
   /**
    * 获取扩展偏好设置配置
    */
-  getPreferencesExtension = <TCustomPreferences extends object = CustomPreferencesRecord>() => {
+  getPreferencesExtension = <
+    TCustomPreferences extends object = CustomPreferencesRecord,
+  >() => {
     return this.customPreferencesExtension
       ? (this.cloneValue(this.customPreferencesExtension) as Readonly<
           PreferencesExtension<TCustomPreferences>
@@ -129,7 +149,9 @@ class PreferenceManager {
    * @param options.namespace - 命名空间，用于隔离不同应用的配置
    * @param options.overrides - 要覆盖的偏好设置
    */
-  initPreferences = async <TCustomPreferences extends object = CustomPreferencesRecord>({
+  initPreferences = async <
+    TCustomPreferences extends object = CustomPreferencesRecord,
+  >({
     namespace,
     overrides,
     extension,
@@ -225,7 +247,9 @@ class PreferenceManager {
   setTemporaryThemeMode = (mode: TemporaryThemeMode) => {
     const preferenceMode = this.state.theme.mode;
     const preferenceDark =
-      preferenceMode === 'auto' ? this.systemDark.value : preferenceMode === 'dark';
+      preferenceMode === 'auto'
+        ? this.systemDark.value
+        : preferenceMode === 'dark';
     if ((mode === 'dark') === preferenceDark) {
       this.endTemporaryTheme();
     } else {
@@ -240,7 +264,9 @@ class PreferenceManager {
    * 更新扩展偏好设置
    * @param updates - 要更新的扩展偏好设置
    */
-  updateCustomPreferences = <TCustomPreferences extends object = CustomPreferencesRecord>(
+  updateCustomPreferences = <
+    TCustomPreferences extends object = CustomPreferencesRecord,
+  >(
     updates: DeepPartial<TCustomPreferences>,
   ) => {
     if (!this.customPreferencesExtension) {
@@ -269,7 +295,11 @@ class PreferenceManager {
     // defu(merge) 对数组的语义是 concat 追加，会导致 widget.order 等
     // 数组字段在每次 updatePreferences 时被重复追加，指数级膨胀。
     const previousMode = this.state.theme.mode;
-    const mergedState = mergeWithArrayOverride({}, updates, markRaw(this.state));
+    const mergedState = mergeWithArrayOverride(
+      {},
+      updates,
+      markRaw(this.state),
+    );
     Object.assign(this.state, mergedState);
     this.endTemporaryThemeIfModeChanged(previousMode);
 
@@ -287,10 +317,9 @@ class PreferenceManager {
 
     if (value && typeof value === 'object') {
       return Object.fromEntries(
-        Object.entries(value as Record<string, unknown>).map(([key, nestedValue]) => [
-          key,
-          this.cloneValue(nestedValue),
-        ]),
+        Object.entries(value as Record<string, unknown>).map(
+          ([key, nestedValue]) => [key, this.cloneValue(nestedValue)],
+        ),
       ) as T;
     }
 
@@ -326,11 +355,17 @@ class PreferenceManager {
   private handleUpdates(updates: DeepPartial<Preferences>) {
     const { theme, app } = updates;
 
-    if (theme && (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))) {
+    if (
+      theme &&
+      (Object.keys(theme).length > 0 || Reflect.has(theme, 'fontSize'))
+    ) {
       updateCSSVariables(this.displayState());
     }
 
-    if (app && (Reflect.has(app, 'colorGrayMode') || Reflect.has(app, 'colorWeakMode'))) {
+    if (
+      app &&
+      (Reflect.has(app, 'colorGrayMode') || Reflect.has(app, 'colorWeakMode'))
+    ) {
       this.updateColorMode(this.state);
     }
   }
@@ -346,7 +381,10 @@ class PreferenceManager {
     return Math.abs(value - Math.round(value)) < epsilon;
   }
 
-  private isValidCustomPreferenceValue(field: CustomPreferencesField, value: unknown) {
+  private isValidCustomPreferenceValue(
+    field: CustomPreferencesField,
+    value: unknown,
+  ) {
     switch (field.component) {
       case 'number': {
         if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -381,7 +419,10 @@ class PreferenceManager {
         return true;
       }
       case 'select': {
-        return typeof value === 'string' && field.options.some((option) => option.value === value);
+        return (
+          typeof value === 'string' &&
+          field.options.some((option) => option.value === value)
+        );
       }
       case 'switch': {
         return typeof value === 'boolean';
@@ -412,8 +453,11 @@ class PreferenceManager {
    * 读取本浏览器保存的临时切换：切换之后系统已经换过深浅色的，作废并删除。
    */
   private async loadTemporaryTheme() {
-    const saved = await this.cache.getItem<unknown>(STORAGE_KEYS.THEME_TEMPORARY);
-    const valid = isTemporaryTheme(saved) && saved.systemDark === this.systemDark.value;
+    const saved = await this.cache.getItem<unknown>(
+      STORAGE_KEYS.THEME_TEMPORARY,
+    );
+    const valid =
+      isTemporaryTheme(saved) && saved.systemDark === this.systemDark.value;
     if (saved !== null && !valid) {
       await this.cache.removeItem(STORAGE_KEYS.THEME_TEMPORARY);
     }
@@ -428,7 +472,9 @@ class PreferenceManager {
     Object.assign(this.customState, preferences);
   }
 
-  private resolveCustomPreferencesDefaults(extension: null | PreferencesExtension<any>) {
+  private resolveCustomPreferencesDefaults(
+    extension: null | PreferencesExtension<any>,
+  ) {
     if (!extension) {
       return {};
     }
@@ -443,14 +489,20 @@ class PreferenceManager {
   }
 
   private resolveNumericConstraint(value: unknown) {
-    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+    return typeof value === 'number' && Number.isFinite(value)
+      ? value
+      : undefined;
   }
 
   /**
    * 清理缓存中膨胀的数组字段（保留首次出现的元素）
    * 用于修复早期版本 defu 合并数组时 concat 追加导致的脏数据
    */
-  private sanitizeCachedArray(cached: Record<string, any>, group: string, field: string) {
+  private sanitizeCachedArray(
+    cached: Record<string, any>,
+    group: string,
+    field: string,
+  ) {
     const node = cached?.[group]?.[field];
     if (!Array.isArray(node) || node.length <= 1) return;
     const seen = new Set<unknown>();
@@ -464,7 +516,9 @@ class PreferenceManager {
     }
   }
 
-  private sanitizeCustomPreferences(updates: DeepPartial<CustomPreferencesRecord>) {
+  private sanitizeCustomPreferences(
+    updates: DeepPartial<CustomPreferencesRecord>,
+  ) {
     if (!this.customPreferencesExtension) {
       return {};
     }
@@ -474,7 +528,10 @@ class PreferenceManager {
     for (const field of this.customPreferencesExtension.fields) {
       const value = updates[field.key];
 
-      if (value !== undefined && this.isValidCustomPreferenceValue(field, value)) {
+      if (
+        value !== undefined &&
+        this.isValidCustomPreferenceValue(field, value)
+      ) {
         result[field.key] = value;
       }
     }
@@ -527,15 +584,18 @@ class PreferenceManager {
     );
 
     // 监听系统深浅色变化：结束临时切换，只更新显示，不改写偏好设置。
-    window.matchMedia(SYSTEM_DARK_QUERY).addEventListener('change', ({ matches }) => {
-      this.systemDark.value = matches;
-      this.endTemporaryTheme();
-      updateCSSVariables(this.displayState());
-    });
+    window
+      .matchMedia(SYSTEM_DARK_QUERY)
+      .addEventListener('change', ({ matches }) => {
+        this.systemDark.value = matches;
+        this.endTemporaryTheme();
+        updateCSSVariables(this.displayState());
+      });
 
     // 同一浏览器的其他标签页临时切换或结束切换后，这里跟着变。
     window.addEventListener('storage', ({ key }) => {
-      if (key?.endsWith(`-${STORAGE_KEYS.THEME_TEMPORARY}`)) void this.loadTemporaryTheme();
+      if (key?.endsWith(`-${STORAGE_KEYS.THEME_TEMPORARY}`))
+        void this.loadTemporaryTheme();
     });
   }
 

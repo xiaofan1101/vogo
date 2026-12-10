@@ -1,11 +1,11 @@
 server:
   # Immutable SaaS Agent gateway. Release builds embed this file in every base
   # Agent template; tenant downloads never override this address.
-  url: "wss://scheduler.example.com:8443"
+  url: 'wss://scheduler.example.com:8443'
   # Created locally after automatic enrollment. Tenant ID, runtime environment
   # and the optional one-time ticket come only from the binary footer generated
   # by Server; they must not be added to this immutable base configuration.
-  bearerTokenFile: "data/task/credentials/bearer-token"
+  bearerTokenFile: data/task/credentials/bearer-token
   reconnectMin: 100ms
   reconnectMax: 5s
   pingInterval: 20s
@@ -18,20 +18,20 @@ server:
     # and receiving the signed certificate. mTLS is mandatory after enrollment.
     # URI SAN:
     # spiffe://vogo/tenant/<tenant>/environment/<environment>/machine/<machine-id>/agent/task/<agent-id>.
-    certFile: "data/task/credentials/client.crt"
-    keyFile: "data/task/credentials/client.key"
-    serverName: "scheduler.example.com"
+    certFile: data/task/credentials/client.crt
+    keyFile: data/task/credentials/client.key
+    serverName: scheduler.example.com
 
 agent:
   # Omit machineId/id to create stable local IDs. All Agent types on one host
   # must share machineIdFile, while every Agent instance uses its own idFile.
-  machineIdFile: "data/machine-id"
-  idFile: "data/task/agent-id"
+  machineIdFile: data/machine-id
+  idFile: data/task/agent-id
   labels:
-    region: "local"
+    region: local
   # Protocol range: 1..1000, matching heartbeat and lease-renewal batches.
   slots: 4
-  dataDir: "data/task"
+  dataDir: data/task
   heartbeatInterval: 10s
   # Maximum wait carried by one task.poll RPC over the persistent task channel.
   pollTimeout: 25s
@@ -58,7 +58,7 @@ handlers:
   allowedCommands: [sh, python3, node, php]
   # Defaults to <agent.dataDir>/workspace when omitted. The Agent creates this
   # root, but a task's relative child directory must already exist beneath it.
-  workspaceRoot: "data/task/workspace"
+  workspaceRoot: data/task/workspace
   # Per stdout/stderr stream; must be <= 524288 so the combined completion fits Server's 1 MiB limit.
   maxOutputBytes: 262144
   killGrace: 2s
@@ -82,8 +82,8 @@ runtime:
 # GoFrame logging configuration is packed into the binary together with the
 # immutable Agent settings. Paths remain relative to the executable directory.
 logger:
-  path: "data/task/logs"
-  level: "info"
+  path: data/task/logs
+  level: info
   stdout: true
   # Rotate at 20 MiB, retain ten compressed files for at most seven days.
   rotateSize: 20971520

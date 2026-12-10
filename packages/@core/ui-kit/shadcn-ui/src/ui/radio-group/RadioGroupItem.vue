@@ -9,7 +9,9 @@ import { CircleIcon } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
 import { RadioGroupIndicator, RadioGroupItem, useForwardProps } from 'reka-ui';
 
-const props = defineProps<RadioGroupItemProps & { class?: HTMLAttributes['class'] }>();
+const props = defineProps<
+  RadioGroupItemProps & { class?: HTMLAttributes['class'] }
+>();
 
 const delegatedProps = reactiveOmit(props, 'class');
 

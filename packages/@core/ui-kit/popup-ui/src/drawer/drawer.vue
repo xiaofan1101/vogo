@@ -1,9 +1,22 @@
 <script lang="ts" setup>
 import type { DrawerProps, ExtendedDrawerApi } from './drawer';
 
-import { computed, onActivated, onDeactivated, provide, ref, unref, useId, watch } from 'vue';
+import {
+  computed,
+  onActivated,
+  onDeactivated,
+  provide,
+  ref,
+  unref,
+  useId,
+  watch,
+} from 'vue';
 
-import { useIsMobile, usePriorityValues, useSimpleLocale } from '@vben-core/composables';
+import {
+  useIsMobile,
+  usePriorityValues,
+  useSimpleLocale,
+} from '@vben-core/composables';
 import { X } from '@vben-core/icons';
 import {
   Separator,
@@ -120,7 +133,11 @@ function escapeKeyDown(e: KeyboardEvent) {
 function pointerDownOutside(e: Event) {
   const target = e.target as HTMLElement;
   const dismissableDrawer = target?.dataset.dismissableDrawer;
-  if (submitting.value || !closeOnClickModal.value || dismissableDrawer !== id) {
+  if (
+    submitting.value ||
+    !closeOnClickModal.value ||
+    dismissableDrawer !== id
+  ) {
     e.preventDefault();
   }
 }
@@ -192,7 +209,8 @@ const getForceMount = computed(() => {
         cn(
           'flex w-130 flex-col',
           {
-            'w-full!': isMobile || placement === 'bottom' || placement === 'top',
+            'w-full!':
+              isMobile || placement === 'bottom' || placement === 'top',
             'max-h-screen': placement === 'bottom' || placement === 'top',
             hidden: isClosed || isDeactivated,
           },
@@ -218,10 +236,14 @@ const getForceMount = computed(() => {
       <SheetHeader
         v-if="showHeader"
         :class="
-          cn('flex! flex-row items-center justify-between border-b px-6 py-5', headerClass, {
-            'px-4 py-3': closable,
-            'pl-2': closable && closeIconPlacement === 'left',
-          })
+          cn(
+            'flex! flex-row items-center justify-between border-b px-6 py-5',
+            headerClass,
+            {
+              'px-4 py-3': closable,
+              'pl-2': closable && closeIconPlacement === 'left',
+            },
+          )
         "
       >
         <div class="flex items-center">
@@ -299,7 +321,12 @@ const getForceMount = computed(() => {
       <VbenLoading v-if="showLoading || submitting" spinning />
       <SheetFooter
         v-if="showFooter"
-        :class="cn('w-full flex-row items-center justify-end border-t p-2 px-3', footerClass)"
+        :class="
+          cn(
+            'w-full flex-row items-center justify-end border-t p-2 px-3',
+            footerClass,
+          )
+        "
       >
         <slot name="prepend-footer"></slot>
         <slot name="footer">

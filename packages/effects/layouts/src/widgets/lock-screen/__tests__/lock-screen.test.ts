@@ -24,10 +24,15 @@ vi.mock('@vben/locales', () => ({
 }));
 vi.mock('@vben/stores', () => ({
   useAccessStore: () => accessStore,
-  useUserStore: () => ({ userInfo: { realName: '张三', username: 'zhangsan' } }),
+  useUserStore: () => ({
+    userInfo: { realName: '张三', username: 'zhangsan' },
+  }),
 }));
 vi.mock('@vben/preferences', () => ({
-  preferences: { app: { name: 'Vogo' }, logo: { enable: true, source: '/logo.svg' } },
+  preferences: {
+    app: { name: 'Vogo' },
+    logo: { enable: true, source: '/logo.svg' },
+  },
 }));
 
 import type { LockScreenBackground } from '../types';
@@ -56,20 +61,27 @@ async function mountLockScreen(
 ) {
   const host = document.createElement('div');
   document.body.append(host);
-  activeApp = createApp({ render: () => h(LockScreen, { background, unlock }) });
+  activeApp = createApp({
+    render: () => h(LockScreen, { background, unlock }),
+  });
   activeApp.mount(host);
   await settle();
   return host;
 }
 
-async function submitPassword(unlock: (password: string) => Promise<void>, password: string) {
+async function submitPassword(
+  unlock: (password: string) => Promise<void>,
+  password: string,
+) {
   accessStore.lockScreen();
   const host = await mountLockScreen(unlock);
   const input = host.querySelector<HTMLInputElement>('input[name="password"]')!;
   input.value = password;
   input.dispatchEvent(new Event('input'));
   await settle();
-  host.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  host
+    .querySelector('form')!
+    .dispatchEvent(new Event('submit', { cancelable: true }));
   await settle();
   return { host, input };
 }
@@ -83,9 +95,15 @@ describe('lock screen', () => {
 
     const host = await mountLockScreen(vi.fn(async () => {}));
 
-    expect(host.textContent).toContain('ui.widgets.lockScreen.greeting.evening{"name":"张三"}');
-    expect(host.textContent).toContain('ui.widgets.lockScreen.lockedMinutes{"minutes":12}');
-    expect(host.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
+    expect(host.textContent).toContain(
+      'ui.widgets.lockScreen.greeting.evening{"name":"张三"}',
+    );
+    expect(host.textContent).toContain(
+      'ui.widgets.lockScreen.lockedMinutes{"minutes":12}',
+    );
+    expect(
+      host.querySelector('[role="dialog"][aria-modal="true"]'),
+    ).not.toBeNull();
   });
 
   it('uses a custom color instead of the theme color', async () => {
@@ -105,7 +123,9 @@ describe('lock screen', () => {
       { id: '2', url: 'https://img.test/2.jpg' },
     ];
     const currentSrc = (host: HTMLElement) =>
-      host.querySelector<HTMLImageElement>('img[src^="https://img.test"]')?.getAttribute('src');
+      host
+        .querySelector<HTMLImageElement>('img[src^="https://img.test"]')
+        ?.getAttribute('src');
 
     const host = await mountLockScreen(
       vi.fn(async () => {}),
@@ -119,7 +139,9 @@ describe('lock screen', () => {
     expect(currentSrc(host)).toBe('https://img.test/1.jpg');
     vi.advanceTimersByTime(10_000);
     await settle();
-    expect(host.querySelectorAll('img[src="https://img.test/2.jpg"]')).toHaveLength(1);
+    expect(
+      host.querySelectorAll('img[src="https://img.test/2.jpg"]'),
+    ).toHaveLength(1);
 
     activeApp?.unmount();
     const fixed = await mountLockScreen(

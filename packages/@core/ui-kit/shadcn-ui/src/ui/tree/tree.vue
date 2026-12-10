@@ -53,7 +53,9 @@ function flatten<T = Recordable<any>, P = number | string>(
     };
     result.push(val);
     if (val.hasChildren)
-      result.push(...flatten(children, childrenField, level + 1, id, [...parents, id]));
+      result.push(
+        ...flatten(children, childrenField, level + 1, id, [...parents, id]),
+      );
   });
   return result;
 }
@@ -129,7 +131,10 @@ if (flattenData.value.length > 0) {
 }
 
 // 初始化：展开 — defaultExpandedLevel 优先，否则使用 defaultExpandedKeys
-if (props.defaultExpandedLevel !== undefined && props.defaultExpandedLevel > 0) {
+if (
+  props.defaultExpandedLevel !== undefined &&
+  props.defaultExpandedLevel > 0
+) {
   expandToLevel(props.defaultExpandedLevel);
 } else {
   expanded.value = props.defaultExpandedKeys ?? [];
@@ -153,7 +158,10 @@ watch(
     const currentTreeData = JSON.stringify(props.treeData);
     if (lastTreeData !== currentTreeData) {
       lastTreeData = currentTreeData;
-      if (props.defaultExpandedLevel !== undefined && props.defaultExpandedLevel > 0) {
+      if (
+        props.defaultExpandedLevel !== undefined &&
+        props.defaultExpandedLevel > 0
+      ) {
         expandToLevel(props.defaultExpandedLevel);
       }
     }
@@ -181,7 +189,9 @@ function updateModelValue(val: Arrayable<Recordable<any>>) {
   } else {
     // 单选模式下取消选择时 val 为 null/undefined，需要同步清空
     modelValue.value =
-      val && !get(val, props.disabledField) ? get(val, props.valueField) : undefined;
+      val && !get(val, props.disabledField)
+        ? get(val, props.valueField)
+        : undefined;
   }
 }
 
@@ -278,7 +288,8 @@ function onSelect(item: FlattenedItem<Recordable<any>>, isSelected: boolean) {
   if (props.checkStrictly && props.multiple && props.autoCheckParent) {
     // 获取当前节点在 flattenData 中的记录以读取 parents
     const flatItem = flattenData.value.find(
-      (i) => get(i.value, props.valueField) === get(item.value, props.valueField),
+      (i) =>
+        get(i.value, props.valueField) === get(item.value, props.valueField),
     );
 
     if (isSelected) {
@@ -289,7 +300,10 @@ function onSelect(item: FlattenedItem<Recordable<any>>, isSelected: boolean) {
           return parentItem && !get(parentItem, props.disabledField);
         })
         ?.forEach((p) => {
-          if (Array.isArray(modelValue.value) && !modelValue.value.includes(p)) {
+          if (
+            Array.isArray(modelValue.value) &&
+            !modelValue.value.includes(p)
+          ) {
             modelValue.value.push(p);
           }
         });
@@ -324,7 +338,9 @@ function onSelect(item: FlattenedItem<Recordable<any>>, isSelected: boolean) {
   // 或 includeIndeterminate 需合并半选节点时创建新引用
   if (props.multiple && Array.isArray(modelValue.value)) {
     if (props.includeIndeterminate) {
-      modelValue.value = mergeIndeterminate(modelValue.value as (number | string)[]);
+      modelValue.value = mergeIndeterminate(
+        modelValue.value as (number | string)[],
+      );
     } else if (props.checkStrictly) {
       modelValue.value = [...modelValue.value];
     }
@@ -333,8 +349,15 @@ function onSelect(item: FlattenedItem<Recordable<any>>, isSelected: boolean) {
 }
 
 /** 计算给定选中列表中，处于半选（indeterminate）状态的节点 key */
-function computeIndeterminateKeys(selectedIds: (number | string)[]): (number | string)[] {
-  if (!props.multiple || selectedIds.length === 0 || flattenData.value.length === 0) return [];
+function computeIndeterminateKeys(
+  selectedIds: (number | string)[],
+): (number | string)[] {
+  if (
+    !props.multiple ||
+    selectedIds.length === 0 ||
+    flattenData.value.length === 0
+  )
+    return [];
 
   const selectedSet = new Set(selectedIds);
   // 统计每个祖先节点下有多少个选中后代
@@ -370,7 +393,11 @@ function computeIndeterminateKeysInSelection(
   selectedIds: (number | string)[],
 ): Set<number | string> {
   const result = new Set<number | string>();
-  if (!props.multiple || selectedIds.length === 0 || flattenData.value.length === 0) {
+  if (
+    !props.multiple ||
+    selectedIds.length === 0 ||
+    flattenData.value.length === 0
+  ) {
     return result;
   }
 
@@ -383,7 +410,10 @@ function computeIndeterminateKeysInSelection(
     for (const parentId of node.parents) {
       totalDescendants.set(parentId, (totalDescendants.get(parentId) ?? 0) + 1);
       if (selectedSet.has(nodeId)) {
-        selectedDescendants.set(parentId, (selectedDescendants.get(parentId) ?? 0) + 1);
+        selectedDescendants.set(
+          parentId,
+          (selectedDescendants.get(parentId) ?? 0) + 1,
+        );
       }
     }
   }
@@ -404,13 +434,21 @@ const indeterminateKeys = computed(() => {
   if (!props.multiple || !props.includeIndeterminate) {
     return new Set<number | string>();
   }
-  const ids = Array.isArray(modelValue.value) ? (modelValue.value as (number | string)[]) : [];
+  const ids = Array.isArray(modelValue.value)
+    ? (modelValue.value as (number | string)[])
+    : [];
   return computeIndeterminateKeysInSelection(ids);
 });
 
 /** 根据 includeIndeterminate 配置，将半选节点合并到选中列表 */
-function mergeIndeterminate(selectedIds: (number | string)[]): (number | string)[] {
-  if (!props.includeIndeterminate || !props.multiple || selectedIds.length === 0) {
+function mergeIndeterminate(
+  selectedIds: (number | string)[],
+): (number | string)[] {
+  if (
+    !props.includeIndeterminate ||
+    !props.multiple ||
+    selectedIds.length === 0
+  ) {
     return selectedIds;
   }
   const indeterminate = computeIndeterminateKeys(selectedIds);
@@ -453,13 +491,17 @@ defineExpose({
     "
   >
     <div
-      :class="cn('my-0.5 flex w-full items-center p-1', bordered ? 'border-b' : '')"
+      :class="
+        cn('my-0.5 flex w-full items-center p-1', bordered ? 'border-b' : '')
+      "
       v-if="$slots.header"
     >
       <slot name="header"> </slot>
     </div>
     <div
-      :class="cn('my-0.5 flex w-full items-center p-1', bordered ? 'border-b' : '')"
+      :class="
+        cn('my-0.5 flex w-full items-center p-1', bordered ? 'border-b' : '')
+      "
       v-if="treeData.length > 0"
     >
       <div
@@ -485,7 +527,13 @@ defineExpose({
     <TransitionGroup :name="transition ? 'fade' : ''">
       <TreeItem
         v-for="item in flattenItems"
-        v-slot="{ isExpanded, isSelected, isIndeterminate, handleSelect, handleToggle }"
+        v-slot="{
+          isExpanded,
+          isSelected,
+          isIndeterminate,
+          handleSelect,
+          handleToggle,
+        }"
         :key="item._id"
         :class="
           cn('cursor-pointer', getNodeClass?.(item), {
@@ -550,7 +598,8 @@ defineExpose({
               :model-value="isSelected && !isNodeDisabled(item)"
               :disabled="isNodeDisabled(item)"
               :indeterminate="
-                (isIndeterminate || indeterminateKeys.has(get(item.value, valueField))) &&
+                (isIndeterminate ||
+                  indeterminateKeys.has(get(item.value, valueField))) &&
                 !isNodeDisabled(item)
               "
               @click="
@@ -593,7 +642,9 @@ defineExpose({
       </TreeItem>
     </TransitionGroup>
     <div
-      :class="cn('my-0.5 flex w-full items-center p-1', bordered ? 'border-t' : '')"
+      :class="
+        cn('my-0.5 flex w-full items-center p-1', bordered ? 'border-t' : '')
+      "
       v-if="$slots.footer"
     >
       <slot name="footer"> </slot>

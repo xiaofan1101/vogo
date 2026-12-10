@@ -55,20 +55,36 @@ function reset() {
     <Card class="mb-5" title="标签页操作">
       <div class="mb-3 text-foreground/80">用于动态控制标签页的各种操作</div>
       <div class="flex flex-wrap gap-3">
-        <Button type="primary" @click="closeCurrentTab()"> 关闭当前标签页 </Button>
-        <Button type="primary" @click="closeLeftTabs()"> 关闭左侧标签页 </Button>
-        <Button type="primary" @click="closeRightTabs()"> 关闭右侧标签页 </Button>
+        <Button type="primary" @click="closeCurrentTab()">
+          关闭当前标签页
+        </Button>
+        <Button type="primary" @click="closeLeftTabs()">
+          关闭左侧标签页
+        </Button>
+        <Button type="primary" @click="closeRightTabs()">
+          关闭右侧标签页
+        </Button>
         <Button type="primary" @click="closeAllTabs()"> 关闭所有标签页 </Button>
-        <Button type="primary" @click="closeOtherTabs()"> 关闭其他标签页 </Button>
+        <Button type="primary" @click="closeOtherTabs()">
+          关闭其他标签页
+        </Button>
         <Button type="primary" @click="refreshTab()"> 刷新当前标签页 </Button>
       </div>
     </Card>
 
     <Card class="mb-5" title="动态标题">
-      <div class="mb-3 text-foreground/80">该操作不会影响页面标题，仅修改Tab标题</div>
+      <div class="mb-3 text-foreground/80">
+        该操作不会影响页面标题，仅修改Tab标题
+      </div>
       <div class="flex flex-wrap items-center gap-3">
-        <Input v-model:value="newTabTitle" class="w-40" placeholder="请输入新标题" />
-        <Button type="primary" @click="() => setTabTitle(newTabTitle)"> 修改 </Button>
+        <Input
+          v-model:value="newTabTitle"
+          class="w-40"
+          placeholder="请输入新标题"
+        />
+        <Button type="primary" @click="() => setTabTitle(newTabTitle)">
+          修改
+        </Button>
         <Button @click="reset"> 重置 </Button>
       </div>
     </Card>
@@ -79,7 +95,9 @@ function reset() {
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <template v-for="item in 5" :key="item">
-          <Button type="primary" @click="openTabWithParams(item)"> 打开{{ item }}详情页 </Button>
+          <Button type="primary" @click="openTabWithParams(item)">
+            打开{{ item }}详情页
+          </Button>
         </template>
       </div>
     </Card>

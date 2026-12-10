@@ -1,36 +1,36 @@
 gfcli:
   build:
-    name: "vogo"
-    arch: "amd64"
-    system: "linux"
+    name: vogo
+    arch: amd64
+    system: linux
     cgo: 0
-    packSrc: "manifest,resource"
-    packDst: "internal/packed/build_pack_data.go"
+    packSrc: 'manifest,resource'
+    packDst: internal/packed/build_pack_data.go
   gen:
     dao:
-      - link: "pgsql:postgres:123456@tcp(127.0.0.1:5432)/vogo?sslmode=disable"
-        tables: ""
+      - link: 'pgsql:postgres:123456@tcp(127.0.0.1:5432)/vogo?sslmode=disable'
+        tables: ''
         descriptionTag: true
         noModelComment: true
-        jsonCase: "camelCase"
+        jsonCase: camelCase
         gJsonSupport: true
-      - group: "default"
-        tables: ""
+      - group: default
+        tables: ''
         descriptionTag: true
         noModelComment: true
-        jsonCase: "camelCase"
+        jsonCase: camelCase
         gJsonSupport: true
   docker:
-    build: "-a -installsuffix cgo"
-    tagName: "vogo"
+    build: -a -installsuffix cgo
+    tagName: vogo
 
 database:
   default:
-    type: "pgsql"
-    host: "127.0.0.1"
-    port: "5432"
-    user: "postgres"
-    pass: "123456"
-    name: "vogo"
-    namespace: "shared"
-    extra: "sslmode=disable"
+    type: pgsql
+    host: 127.0.0.1
+    port: '5432'
+    user: postgres
+    pass: '123456'
+    name: vogo
+    namespace: shared
+    extra: sslmode=disable

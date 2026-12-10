@@ -13,7 +13,11 @@ class SSE {
     this.client = client;
   }
 
-  public async postSSE(url: string, data?: any, requestOptions?: SseRequestOptions) {
+  public async postSSE(
+    url: string,
+    data?: any,
+    requestOptions?: SseRequestOptions,
+  ) {
     return this.requestSSE(url, data, {
       ...requestOptions,
       method: 'POST',
@@ -26,7 +30,11 @@ class SSE {
    * @param data - 请求数据
    * @param requestOptions - SSE请求选项
    */
-  public async requestSSE(url: string, data?: any, requestOptions?: SseRequestOptions) {
+  public async requestSSE(
+    url: string,
+    data?: any,
+    requestOptions?: SseRequestOptions,
+  ) {
     const baseUrl = this.client.getBaseUrl() || '';
 
     let axiosConfig: InternalAxiosRequestConfig = {
@@ -34,8 +42,12 @@ class SSE {
       method: (requestOptions?.method as any) ?? 'GET',
       headers: {} as AxiosRequestHeaders,
     };
-    const requestInterceptors = this.client.instance.interceptors.request as any;
-    if (requestInterceptors.handlers && requestInterceptors.handlers.length > 0) {
+    const requestInterceptors = this.client.instance.interceptors
+      .request as any;
+    if (
+      requestInterceptors.handlers &&
+      requestInterceptors.handlers.length > 0
+    ) {
       for (const handler of requestInterceptors.handlers) {
         if (typeof handler?.fulfilled === 'function') {
           const next = await handler.fulfilled(axiosConfig as any);
@@ -45,7 +57,9 @@ class SSE {
     }
 
     const merged = new Headers();
-    Object.entries(axiosConfig.headers ?? {}).forEach(([k, v]) => merged.set(k, v));
+    Object.entries(axiosConfig.headers ?? {}).forEach(([k, v]) =>
+      merged.set(k, v),
+    );
     if (requestOptions?.headers) {
       new Headers(requestOptions.headers).forEach((v, k) => merged.set(k, v));
     }

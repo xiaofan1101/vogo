@@ -34,7 +34,9 @@ const props = withDefaults(defineProps<SheetContentProps>(), {
   inactive: false,
 });
 
-const emits = defineEmits<DialogContentEmits & { close: []; closed: []; opened: [] }>();
+const emits = defineEmits<
+  DialogContentEmits & { close: []; closed: []; opened: [] }
+>();
 
 const delegatedProps = computed(() => {
   const {
@@ -50,7 +52,11 @@ const delegatedProps = computed(() => {
 });
 
 function isAppendToBody() {
-  return props.appendTo === 'body' || props.appendTo === document.body || !props.appendTo;
+  return (
+    props.appendTo === 'body' ||
+    props.appendTo === document.body ||
+    !props.appendTo
+  );
 }
 
 const position = computed(() => {
@@ -76,7 +82,8 @@ const { handleAnimationEvent } = useDialogStateEvents({
         :style="{
           ...(zIndex ? { zIndex } : {}),
           position,
-          backdropFilter: overlayBlur && overlayBlur > 0 ? `blur(${overlayBlur}px)` : 'none',
+          backdropFilter:
+            overlayBlur && overlayBlur > 0 ? `blur(${overlayBlur}px)` : 'none',
         }"
       />
     </Transition>

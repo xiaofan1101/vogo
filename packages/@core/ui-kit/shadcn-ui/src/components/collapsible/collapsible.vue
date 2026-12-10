@@ -48,7 +48,10 @@ defineExpose({
     class="flex flex-col"
     :unmount-on-hide="false"
   >
-    <div class="flex items-center justify-between" v-if="$slots.label || showTrigger">
+    <div
+      class="flex items-center justify-between"
+      v-if="$slots.label || showTrigger"
+    >
       <slot name="label" v-if="$slots.label"> </slot>
       <CollapsibleTrigger
         v-if="showTrigger"

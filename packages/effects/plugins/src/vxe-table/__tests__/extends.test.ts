@@ -5,7 +5,10 @@ import { extendProxyOptions } from '../extends';
 
 const FORM_VALUES = { category: 'cat-42' };
 
-type QueryFn = (params: Record<string, unknown>, formValues: Record<string, unknown>) => unknown;
+type QueryFn = (
+  params: Record<string, unknown>,
+  formValues: Record<string, unknown>,
+) => unknown;
 
 function createApi(query: QueryFn) {
   return new VxeGridApi({

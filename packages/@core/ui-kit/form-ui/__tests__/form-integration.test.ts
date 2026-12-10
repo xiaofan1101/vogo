@@ -250,14 +250,18 @@ describe('useVbenForm integration', () => {
     expect(defaultSlotProps.componentProps.disabled).toBe(false);
     expect(defaultSlotProps.componentProps.modelValue).toBe('default-initial');
     expect(defaultSlotProps.componentProps.name).toBe('defaultField');
-    expect(defaultSlotProps.componentProps).toHaveProperty('onUpdate:modelValue');
+    expect(defaultSlotProps.componentProps).toHaveProperty(
+      'onUpdate:modelValue',
+    );
     expect(defaultSlotProps.componentProps).not.toHaveProperty('value');
 
     expect(valueSlotProps.componentProps.disabled).toBe(false);
     expect(valueSlotProps.componentProps.value).toBe('value-initial');
     expect(valueSlotProps.componentProps).toHaveProperty('onUpdate:value');
     expect(valueSlotProps.componentProps).not.toHaveProperty('modelValue');
-    expect(valueSlotProps.componentProps).not.toHaveProperty('onUpdate:modelValue');
+    expect(valueSlotProps.componentProps).not.toHaveProperty(
+      'onUpdate:modelValue',
+    );
 
     await wrapper.get('.default-protocol-input').trigger('blur');
     await wrapper.get('.default-protocol-input').setValue('default-updated');
@@ -307,7 +311,9 @@ describe('useVbenForm integration', () => {
       name: string;
     }
 
-    let latestSlotProps: undefined | VbenFormFieldSlotProps<SlotFormValues, 'name'>;
+    let latestSlotProps:
+      | undefined
+      | VbenFormFieldSlotProps<SlotFormValues, 'name'>;
     const [Form, formApi] = useVbenForm<SlotFormValues>({
       schema: [
         {
@@ -338,7 +344,9 @@ describe('useVbenForm integration', () => {
     expect(latestSlotProps.modelValue).toBe('Ada');
     expect(latestSlotProps.componentProps.modelValue).toBe('Ada');
     expect(latestSlotProps.componentProps.disabled).toBe(false);
-    expect(latestSlotProps.componentProps).toHaveProperty('onUpdate:modelValue');
+    expect(latestSlotProps.componentProps).toHaveProperty(
+      'onUpdate:modelValue',
+    );
     expect(latestSlotProps.componentProps).not.toHaveProperty('formApi');
     expect(latestSlotProps.componentProps).not.toHaveProperty('values');
     expect(latestSlotProps).not.toHaveProperty('onUpdate:modelValue');
@@ -396,7 +404,9 @@ describe('useVbenForm integration', () => {
     expect(fieldSlotProps.commonDisabled?.disabled).toBe(true);
     expect(fieldSlotProps.commonDisabled?.componentProps.disabled).toBe(true);
     expect(fieldSlotProps.dependencyDisabled?.disabled).toBe(true);
-    expect(fieldSlotProps.dependencyDisabled?.componentProps.disabled).toBe(true);
+    expect(fieldSlotProps.dependencyDisabled?.componentProps.disabled).toBe(
+      true,
+    );
   });
 
   it('supports components that emit only change events', async () => {
@@ -422,11 +432,16 @@ describe('useVbenForm integration', () => {
   });
 
   it('binds fields, renders accessible errors, and submits valid values', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
     const handleSubmit = vi.fn();
     const [Form, formApi] = useVbenForm({
       codec: {
-        encode: (values) => ({ ...values, name: String(values.name ?? '').trim() }),
+        encode: (values) => ({
+          ...values,
+          name: String(values.name ?? '').trim(),
+        }),
         decode: (values) => ({ ...values }),
       },
       handleSubmit,
@@ -642,7 +657,9 @@ describe('useVbenForm integration', () => {
           dependencies: {
             async resolve({ values }) {
               const rules = await (() => {
-                return values.toggle === true ? z.string().min(1, 'Details is required') : null;
+                return values.toggle === true
+                  ? z.string().min(1, 'Details is required')
+                  : null;
               })();
               return { rules };
             },
@@ -813,7 +830,9 @@ describe('useVbenForm integration', () => {
     await formApi.setFieldValue('contacts[0].name', 'Ada Lovelace');
     await flushPromises();
 
-    expect(wrapper.get('input[name="contacts[0].name"]').element).toBe(firstInputElement);
+    expect(wrapper.get('input[name="contacts[0].name"]').element).toBe(
+      firstInputElement,
+    );
     expect(firstInput.element.getAttribute('value')).toBe('Ada Lovelace');
 
     formApi.updateSchema([
@@ -824,8 +843,12 @@ describe('useVbenForm integration', () => {
     ]);
     await flushPromises();
 
-    expect(wrapper.get('input[name="contacts[0].name"]').attributes()).toHaveProperty('disabled');
-    expect(wrapper.get('input[name="contacts[1].name"]').attributes()).toHaveProperty('disabled');
+    expect(
+      wrapper.get('input[name="contacts[0].name"]').attributes(),
+    ).toHaveProperty('disabled');
+    expect(
+      wrapper.get('input[name="contacts[1].name"]').attributes(),
+    ).toHaveProperty('disabled');
   });
 
   it('scopes resolve dependencies to array rows', async () => {
@@ -873,7 +896,9 @@ describe('useVbenForm integration', () => {
         }),
       }),
     );
-    expect(wrapper.get('input[name="contacts[0].phone"]').attributes('disabled')).toBeDefined();
+    expect(
+      wrapper.get('input[name="contacts[0].phone"]').attributes('disabled'),
+    ).toBeDefined();
   });
 
   it('reports changed fields and submits valid changes', async () => {
@@ -882,7 +907,10 @@ describe('useVbenForm integration', () => {
     const handleValuesChange = vi.fn();
     const [Form, formApi] = useVbenForm({
       codec: {
-        encode: (values) => ({ ...values, name: String(values.name ?? '').trim() }),
+        encode: (values) => ({
+          ...values,
+          name: String(values.name ?? '').trim(),
+        }),
         decode: (values) => ({ ...values }),
       },
       changeDebouncedTime: 0,
@@ -916,7 +944,10 @@ describe('useVbenForm integration', () => {
     expect(valuesChangeCall).toBeDefined();
     if (!valuesChangeCall) return;
     expect(valuesChangeCall[2]()).toEqual({ name: 'Ada' });
-    expect(handleSubmit).toHaveBeenCalledWith({ name: 'Ada' }, { name: ' Ada ' });
+    expect(handleSubmit).toHaveBeenCalledWith(
+      { name: 'Ada' },
+      { name: ' Ada ' },
+    );
   });
 
   it('respects blur and change validation triggers', async () => {
@@ -944,7 +975,9 @@ describe('useVbenForm integration', () => {
     expect(wrapper.text()).not.toContain('Name is required');
 
     await input.trigger('blur');
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Name is required'));
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('Name is required'),
+    );
 
     await input.setValue('Ada');
     await flushPromises();
@@ -1024,7 +1057,10 @@ describe('useVbenForm integration', () => {
     await flushPromises();
 
     expect(handleSubmit).toHaveBeenCalledOnce();
-    expect(handleSubmit).toHaveBeenCalledWith({ normalizedName: 'TEST' }, { name: ' test ' });
+    expect(handleSubmit).toHaveBeenCalledWith(
+      { normalizedName: 'TEST' },
+      { name: ' test ' },
+    );
   });
 
   it('does not expose raw values through native form submit events', async () => {
@@ -1219,6 +1255,9 @@ describe('useVbenForm integration', () => {
 
     await formApi.validateAndSubmit();
     await flushPromises();
-    expect(handleSubmit).toHaveBeenCalledWith({ name: 'HELLO' }, { name: ' hello ' });
+    expect(handleSubmit).toHaveBeenCalledWith(
+      { name: 'HELLO' },
+      { name: ' hello ' },
+    );
   });
 });

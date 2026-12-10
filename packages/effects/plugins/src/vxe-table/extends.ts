@@ -85,7 +85,11 @@ const ajaxFnWrappers = new WeakMap<object, WeakMap<object, AjaxFn>>();
 // wrapped callbacks) survives an unmount/remount.
 const formValueGetters = new WeakMap<object, FormValuesGetter>();
 
-function extendProxyOption(key: string, api: VxeGridApi, options: VbenGridOptions) {
+function extendProxyOption(
+  key: string,
+  api: VxeGridApi,
+  options: VbenGridOptions,
+) {
   const { proxyConfig } = options;
   const configFn = (proxyConfig?.ajax as Recordable<any> | undefined)?.[key];
   const wrapperFn = wrapAjaxFn(api, configFn);

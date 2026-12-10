@@ -18,10 +18,10 @@
 
 会员网站位于 `apps/portal`，新增 `MemberAuthPanel.vue`、浏览器证明和场景选择模块。后台入口为“会员管理 → 登录配置”和“登录应用”，原会员登录日志菜单简化为“登录日志”。公共应用管理只允许平台权限，普通租户不能通过分配菜单或伪造请求获得访问。
 
-| 页面     | 管理者与用途                                                                                                                                               |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 页面 | 管理者与用途 |
+| --- | --- |
 | 登录配置 | 有相应权限的租户管理员决定当前会员网站开放哪些登录方式、是否允许首次建号；选择已获授权的公共应用或填写租户自有应用凭据，并配置短信验证码通道、模板与限额。 |
-| 登录应用 | 有平台权限的管理员维护可供多个租户共用的第三方应用，包括 App ID、密钥、启停状态和租户授权范围；这里不直接决定某个租户网站是否显示登录入口。                |
+| 登录应用 | 有平台权限的管理员维护可供多个租户共用的第三方应用，包括 App ID、密钥、启停状态和租户授权范围；这里不直接决定某个租户网站是否显示登录入口。 |
 
 例如：平台在“登录应用”建立微信公共应用并授权租户 A；租户 A 在“登录配置”选择该应用并启用，网站才会出现相应入口。租户自有应用直接在“登录配置”中维护，不需要进入平台公共应用列表。菜单名称与权限以当前初始化 SQL 为准。
 
@@ -31,16 +31,16 @@
 
 实际 API 均以 `/api/v1` 开头；完整参数见[生成接口契约](../../generated/admin-api-contract.md)。
 
-| 接口组       | 实际路径及行为                                                                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 会员登录     | `GET /member/auth/options`；`POST /member/oauth/start`、`/oauth/complete`、`/oauth/register/confirm`                                                                                                          |
-| 中央授权     | `GET /member/oauth/entry`、`/oauth/callback/{provider}/{appRef}`、`/oauth/resume`；Apple 回调为 `POST /member/oauth/callback/apple/{appRef}`；支付宝 JSAPI 为 `POST /member/oauth/jsapi/code`                 |
-| 短信         | `POST /member/sms/send`、`/sms/verify`、`/sms/register/confirm`                                                                                                                                               |
-| 账号安全     | `GET /member/security`；`POST /member/security/reauth/password`、`/identities/bind/confirm`、`/identities/unbind`、`/phone/bind`、`/phone/change`、`/phone/unbind`、`/password/set`、`/logout`                |
+| 接口组 | 实际路径及行为 |
+| --- | --- |
+| 会员登录 | `GET /member/auth/options`；`POST /member/oauth/start`、`/oauth/complete`、`/oauth/register/confirm` |
+| 中央授权 | `GET /member/oauth/entry`、`/oauth/callback/{provider}/{appRef}`、`/oauth/resume`；Apple 回调为 `POST /member/oauth/callback/apple/{appRef}`；支付宝 JSAPI 为 `POST /member/oauth/jsapi/code` |
+| 短信 | `POST /member/sms/send`、`/sms/verify`、`/sms/register/confirm` |
+| 账号安全 | `GET /member/security`；`POST /member/security/reauth/password`、`/identities/bind/confirm`、`/identities/unbind`、`/phone/bind`、`/phone/change`、`/phone/unbind`、`/password/set`、`/logout` |
 | 支付宝二维码 | `POST /member/qr/start`、`/qr/mobile/start`、`/qr/approve`、`/qr/complete`、`/qr/register/confirm`、`/qr/cancel`；`GET /member/qr/scan`、`/qr/confirm`、`/qr/status`。查询证明使用 `X-Member-QR-Proof` 请求头 |
-| 供应商通知   | `POST /member/oauth/events/{apple或alipay}/{appRef}/{scope}`；scope 为 `platform` 或对应租户 ID；管理配置返回准确通知 URL                                                                                     |
-| 租户配置     | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/save`、`/sms-login/config/save`、`/oauth/revoke/retry`            |
-| 平台配置     | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/save`、`/oauth/platform/grant`                                                                                               |
+| 供应商通知 | `POST /member/oauth/events/{apple或alipay}/{appRef}/{scope}`；scope 为 `platform` 或对应租户 ID；管理配置返回准确通知 URL |
+| 租户配置 | `GET /admin/member/oauth/providers`、`/oauth/platform/available`、`/sms-login/config`、`/oauth/health`；`POST /admin/member/oauth/providers/save`、`/sms-login/config/save`、`/oauth/revoke/retry` |
+| 平台配置 | `GET /admin/member/oauth/platform/apps`；`POST /admin/member/oauth/platform/apps/save`、`/oauth/platform/grant` |
 
 以上路径表中逗号后的短路径与所在接口组保持同一个前缀。会员敏感操作要求会员 Token 与原站 Origin；HTML 回调和签名通知使用各自协议校验，不是普通公开 CRUD。首次注册须勾选同意用户协议和隐私政策，提交 `confirm=true` 与 `/api/v1/site/legal/versions` 返回的 `termsVersion`、`privacyVersion`，版本不是当前生效版本时拒绝（见 `docs/vogo/features/member/public-portal.md`）；绑定第三方还需原会话的操作许可和发起浏览器 verifier。
 

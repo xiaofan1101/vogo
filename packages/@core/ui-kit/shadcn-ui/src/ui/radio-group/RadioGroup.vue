@@ -8,7 +8,9 @@ import { cn } from '@vben-core/shared/utils';
 import { reactiveOmit } from '@vueuse/core';
 import { RadioGroupRoot, useForwardPropsEmits } from 'reka-ui';
 
-const props = defineProps<RadioGroupRootProps & { class?: HTMLAttributes['class'] }>();
+const props = defineProps<
+  RadioGroupRootProps & { class?: HTMLAttributes['class'] }
+>();
 const emits = defineEmits<RadioGroupRootEmits>();
 
 const delegatedProps = reactiveOmit(props, 'class');

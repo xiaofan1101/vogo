@@ -29,7 +29,11 @@ import {
 } from '@vben/preferences';
 
 import { useVbenDrawer } from '@vben-core/popup-ui';
-import { VbenButton, VbenIconButton, VbenSegmented } from '@vben-core/shadcn-ui';
+import {
+  VbenButton,
+  VbenIconButton,
+  VbenSegmented,
+} from '@vben-core/shadcn-ui';
 import { globalShareState } from '@vben-core/shared/global-state';
 
 import { useClipboard } from '@vueuse/core';
@@ -74,22 +78,29 @@ const appLayout = defineModel<LayoutType | undefined>('appLayout', {
 });
 const appColorGrayMode = defineModel<boolean>('appColorGrayMode');
 const appColorWeakMode = defineModel<boolean>('appColorWeakMode');
-const appContentCompact = defineModel<ContentCompactType | undefined>('appContentCompact', {
-  default: undefined,
-});
+const appContentCompact = defineModel<ContentCompactType | undefined>(
+  'appContentCompact',
+  {
+    default: undefined,
+  },
+);
 const appWatermark = defineModel<boolean>('appWatermark');
-const appWatermarkContent = defineModel<string | undefined>('appWatermarkContent', {
-  default: undefined,
-});
+const appWatermarkContent = defineModel<string | undefined>(
+  'appWatermarkContent',
+  {
+    default: undefined,
+  },
+);
 const appEnableCheckUpdates = defineModel<boolean>('appEnableCheckUpdates');
-const appEnableCopyPreferences = defineModel<boolean>('appEnableCopyPreferences');
+const appEnableCopyPreferences = defineModel<boolean>(
+  'appEnableCopyPreferences',
+);
 const appEnableStickyPreferencesNavigationBar = defineModel<boolean>(
   'appEnableStickyPreferencesNavigationBar',
 );
-const appPreferencesButtonPosition = defineModel<PreferencesButtonPositionType | undefined>(
-  'appPreferencesButtonPosition',
-  { default: undefined },
-);
+const appPreferencesButtonPosition = defineModel<
+  PreferencesButtonPositionType | undefined
+>('appPreferencesButtonPosition', { default: undefined });
 
 const transitionProgress = defineModel<boolean>('transitionProgress');
 const transitionName = defineModel<string | undefined>('transitionName', {
@@ -101,9 +112,12 @@ const transitionEnable = defineModel<boolean>('transitionEnable');
 const themeColorPrimary = defineModel<string | undefined>('themeColorPrimary', {
   default: undefined,
 });
-const themeBuiltinType = defineModel<BuiltinThemeType | undefined>('themeBuiltinType', {
-  default: undefined,
-});
+const themeBuiltinType = defineModel<BuiltinThemeType | undefined>(
+  'themeBuiltinType',
+  {
+    default: undefined,
+  },
+);
 const themeMode = defineModel<ThemeModeType | undefined>('themeMode', {
   default: undefined,
 });
@@ -123,8 +137,12 @@ const sidebarWidth = defineModel<number | undefined>('sidebarWidth', {
 });
 const sidebarDraggable = defineModel<boolean>('sidebarDraggable');
 const sidebarCollapsed = defineModel<boolean>('sidebarCollapsed');
-const sidebarCollapsedShowTitle = defineModel<boolean>('sidebarCollapsedShowTitle');
-const sidebarAutoActivateChild = defineModel<boolean>('sidebarAutoActivateChild');
+const sidebarCollapsedShowTitle = defineModel<boolean>(
+  'sidebarCollapsedShowTitle',
+);
+const sidebarAutoActivateChild = defineModel<boolean>(
+  'sidebarAutoActivateChild',
+);
 const sidebarExpandOnHover = defineModel<boolean>('sidebarExpandOnHover');
 const sidebarCollapsedButton = defineModel<boolean>('sidebarCollapsedButton');
 const sidebarFixedButton = defineModel<boolean>('sidebarFixedButton');
@@ -132,16 +150,22 @@ const headerEnable = defineModel<boolean>('headerEnable');
 const headerMode = defineModel<LayoutHeaderModeType | undefined>('headerMode', {
   default: undefined,
 });
-const headerMenuAlign = defineModel<LayoutHeaderMenuAlignType | undefined>('headerMenuAlign', {
-  default: undefined,
-});
+const headerMenuAlign = defineModel<LayoutHeaderMenuAlignType | undefined>(
+  'headerMenuAlign',
+  {
+    default: undefined,
+  },
+);
 
 const breadcrumbEnable = defineModel<boolean>('breadcrumbEnable');
 const breadcrumbShowIcon = defineModel<boolean>('breadcrumbShowIcon');
 const breadcrumbShowHome = defineModel<boolean>('breadcrumbShowHome');
-const breadcrumbStyleType = defineModel<BreadcrumbStyleType | undefined>('breadcrumbStyleType', {
-  default: undefined,
-});
+const breadcrumbStyleType = defineModel<BreadcrumbStyleType | undefined>(
+  'breadcrumbStyleType',
+  {
+    default: undefined,
+  },
+);
 const breadcrumbHideOnlyOne = defineModel<boolean>('breadcrumbHideOnlyOne');
 
 const tabbarEnable = defineModel<boolean>('tabbarEnable');
@@ -158,11 +182,16 @@ const tabbarStyleType = defineModel<string | undefined>('tabbarStyleType', {
 const tabbarMaxCount = defineModel<number | undefined>('tabbarMaxCount', {
   default: undefined,
 });
-const tabbarMiddleClickToClose = defineModel<boolean>('tabbarMiddleClickToClose');
+const tabbarMiddleClickToClose = defineModel<boolean>(
+  'tabbarMiddleClickToClose',
+);
 
-const navigationStyleType = defineModel<NavigationStyleType | undefined>('navigationStyleType', {
-  default: undefined,
-});
+const navigationStyleType = defineModel<NavigationStyleType | undefined>(
+  'navigationStyleType',
+  {
+    default: undefined,
+  },
+);
 const navigationSplit = defineModel<boolean>('navigationSplit');
 const navigationAccordion = defineModel<boolean>('navigationAccordion');
 
@@ -173,12 +202,18 @@ const footerFixed = defineModel<boolean>('footerFixed');
 
 const copyrightSettingShow = defineModel<boolean>('copyrightSettingShow');
 const copyrightEnable = defineModel<boolean>('copyrightEnable');
-const copyrightCompanyName = defineModel<string | undefined>('copyrightCompanyName', {
-  default: undefined,
-});
-const copyrightCompanySiteLink = defineModel<string | undefined>('copyrightCompanySiteLink', {
-  default: undefined,
-});
+const copyrightCompanyName = defineModel<string | undefined>(
+  'copyrightCompanyName',
+  {
+    default: undefined,
+  },
+);
+const copyrightCompanySiteLink = defineModel<string | undefined>(
+  'copyrightCompanySiteLink',
+  {
+    default: undefined,
+  },
+);
 const copyrightDate = defineModel<string | undefined>('copyrightDate', {
   default: undefined,
 });
@@ -190,11 +225,19 @@ const copyrightIcpLink = defineModel<string | undefined>('copyrightIcpLink', {
 });
 
 const shortcutKeysEnable = defineModel<boolean>('shortcutKeysEnable');
-const shortcutKeysGlobalSearch = defineModel<boolean>('shortcutKeysGlobalSearch');
-const shortcutKeysGlobalLogout = defineModel<boolean>('shortcutKeysGlobalLogout');
-const shortcutKeysGlobalEscape = defineModel<boolean>('shortcutKeysGlobalEscape');
+const shortcutKeysGlobalSearch = defineModel<boolean>(
+  'shortcutKeysGlobalSearch',
+);
+const shortcutKeysGlobalLogout = defineModel<boolean>(
+  'shortcutKeysGlobalLogout',
+);
+const shortcutKeysGlobalEscape = defineModel<boolean>(
+  'shortcutKeysGlobalEscape',
+);
 
-const shortcutKeysGlobalLockScreen = defineModel<boolean>('shortcutKeysGlobalLockScreen');
+const shortcutKeysGlobalLockScreen = defineModel<boolean>(
+  'shortcutKeysGlobalLockScreen',
+);
 
 const widgetGlobalSearchButtonPosition = defineModel<string | undefined>(
   'widgetGlobalSearchButtonPosition',
@@ -220,13 +263,19 @@ const widgetLockScreenButtonPosition = defineModel<string | undefined>(
   'widgetLockScreenButtonPosition',
   { default: undefined },
 );
-const widgetLogoutButtonPosition = defineModel<string | undefined>('widgetLogoutButtonPosition', {
-  default: undefined,
-});
+const widgetLogoutButtonPosition = defineModel<string | undefined>(
+  'widgetLogoutButtonPosition',
+  {
+    default: undefined,
+  },
+);
 const widgetOrder = defineModel<string[]>('widgetOrder', { required: true });
-const widgetRefreshButtonPosition = defineModel<string | undefined>('widgetRefreshButtonPosition', {
-  default: undefined,
-});
+const widgetRefreshButtonPosition = defineModel<string | undefined>(
+  'widgetRefreshButtonPosition',
+  {
+    default: undefined,
+  },
+);
 const widgetTimezoneButtonPosition = defineModel<string | undefined>(
   'widgetTimezoneButtonPosition',
   { default: undefined },
@@ -257,11 +306,14 @@ const customPreferencesTab = computed(() => {
 });
 
 const customTabLabel = computed(() => {
-  return customPreferencesTab.value?.tabLabel ? $t(customPreferencesTab.value.tabLabel) : '';
+  return customPreferencesTab.value?.tabLabel
+    ? $t(customPreferencesTab.value.tabLabel)
+    : '';
 });
 
 const customTabTitle = computed(() => {
-  const title = customPreferencesTab.value?.title || customPreferencesTab.value?.tabLabel;
+  const title =
+    customPreferencesTab.value?.title || customPreferencesTab.value?.tabLabel;
   return title ? $t(title) : '';
 });
 
@@ -315,7 +367,10 @@ const tabs = computed((): SegmentedItem[] => {
 
 const showBreadcrumbConfig = computed(() => {
   return (
-    !isFullContent.value && !isMixedNav.value && !isHeaderNav.value && preferences.header.enable
+    !isFullContent.value &&
+    !isMixedNav.value &&
+    !isHeaderNav.value &&
+    preferences.header.enable
   );
 });
 
@@ -382,10 +437,14 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
             class="relative"
             @click="
               () =>
-                (appEnableStickyPreferencesNavigationBar = !appEnableStickyPreferencesNavigationBar)
+                (appEnableStickyPreferencesNavigationBar =
+                  !appEnableStickyPreferencesNavigationBar)
             "
           >
-            <PinOff v-if="appEnableStickyPreferencesNavigationBar" class="size-4" />
+            <PinOff
+              v-if="appEnableStickyPreferencesNavigationBar"
+              class="size-4"
+            />
             <Pin v-else class="size-4" />
           </VbenIconButton>
         </div>
@@ -501,7 +560,8 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
                 v-model:breadcrumb-show-icon="breadcrumbShowIcon"
                 v-model:breadcrumb-style-type="breadcrumbStyleType"
                 :disabled="
-                  !showBreadcrumbConfig || !(isSideNav || isSideMixedNav || isHeaderSidebarNav)
+                  !showBreadcrumbConfig ||
+                  !(isSideNav || isSideMixedNav || isHeaderSidebarNav)
                 "
               />
             </Block>
@@ -522,23 +582,49 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
             </Block>
             <Block :title="$t('preferences.widget.title')">
               <Widget
-                v-model:app-preferences-button-position="appPreferencesButtonPosition"
-                v-model:widget-fullscreen-button-position="widgetFullscreenButtonPosition"
-                v-model:widget-global-search-button-position="widgetGlobalSearchButtonPosition"
-                v-model:widget-language-toggle-button-position="widgetLanguageToggleButtonPosition"
-                v-model:widget-lock-screen-button-position="widgetLockScreenButtonPosition"
-                v-model:widget-logout-button-position="widgetLogoutButtonPosition"
+                v-model:app-preferences-button-position="
+                  appPreferencesButtonPosition
+                "
+                v-model:widget-fullscreen-button-position="
+                  widgetFullscreenButtonPosition
+                "
+                v-model:widget-global-search-button-position="
+                  widgetGlobalSearchButtonPosition
+                "
+                v-model:widget-language-toggle-button-position="
+                  widgetLanguageToggleButtonPosition
+                "
+                v-model:widget-lock-screen-button-position="
+                  widgetLockScreenButtonPosition
+                "
+                v-model:widget-logout-button-position="
+                  widgetLogoutButtonPosition
+                "
                 v-model:widget-order="widgetOrder"
-                v-model:widget-notification-button-position="widgetNotificationButtonPosition"
-                v-model:widget-refresh-button-position="widgetRefreshButtonPosition"
-                v-model:widget-theme-toggle-button-position="widgetThemeToggleButtonPosition"
-                v-model:widget-timezone-button-position="widgetTimezoneButtonPosition"
+                v-model:widget-notification-button-position="
+                  widgetNotificationButtonPosition
+                "
+                v-model:widget-refresh-button-position="
+                  widgetRefreshButtonPosition
+                "
+                v-model:widget-theme-toggle-button-position="
+                  widgetThemeToggleButtonPosition
+                "
+                v-model:widget-timezone-button-position="
+                  widgetTimezoneButtonPosition
+                "
               />
             </Block>
             <Block :title="$t('preferences.footer.title')">
-              <Footer v-model:footer-enable="footerEnable" v-model:footer-fixed="footerFixed" />
+              <Footer
+                v-model:footer-enable="footerEnable"
+                v-model:footer-fixed="footerFixed"
+              />
             </Block>
-            <Block v-if="copyrightSettingShow" :title="$t('preferences.copyright.title')">
+            <Block
+              v-if="copyrightSettingShow"
+              :title="$t('preferences.copyright.title')"
+            >
               <Copyright
                 v-model:copyright-company-name="copyrightCompanyName"
                 v-model:copyright-company-site-link="copyrightCompanySiteLink"

@@ -10,7 +10,9 @@ import { useVbenVxeGrid } from '../use-vxe-grid';
 const mockRefs = vi.hoisted(() => ({
   isMobile: undefined as any,
 }));
-const observedAjax = vi.hoisted(() => [] as Array<Record<string, any> | undefined>);
+const observedAjax = vi.hoisted(
+  () => [] as Array<Record<string, any> | undefined>,
+);
 const formApiRefs = vi.hoisted(() => ({ latest: null as any }));
 
 vi.mock('@vben/preferences', async () => {
@@ -124,7 +126,9 @@ describe('vben vxe grid proxy ajax wrapping', () => {
       proxyConfig: { ajax: { query: original } },
     };
     const [Grid] = useVbenVxeGrid({ gridOptions: {} });
-    const { app, host } = mountRender(() => h(Grid, { gridOptions: propGridOptions } as any));
+    const { app, host } = mountRender(() =>
+      h(Grid, { gridOptions: propGridOptions } as any),
+    );
 
     try {
       await flushGridInit();
@@ -141,7 +145,10 @@ describe('vben vxe grid proxy ajax wrapping', () => {
       });
       await query({ page: 1 }, {});
       expect(original).toHaveBeenCalledOnce();
-      expect(original).toHaveBeenCalledWith({ page: 1 }, { category: 'cat-42' });
+      expect(original).toHaveBeenCalledWith(
+        { page: 1 },
+        { category: 'cat-42' },
+      );
 
       // 无关选项变化触发重算时，包装器引用保持稳定
       mockRefs.isMobile.value = true;

@@ -9,10 +9,18 @@ import { get, isEqual } from '@vben-core/shared/utils';
 import { useDebounceFn } from '@vueuse/core';
 
 import FormActions from './components/form-actions.vue';
-import { COMPONENT_BIND_EVENT_MAP, COMPONENT_MAP, DEFAULT_FORM_COMMON_CONFIG } from './config';
+import {
+  COMPONENT_BIND_EVENT_MAP,
+  COMPONENT_MAP,
+  DEFAULT_FORM_COMMON_CONFIG,
+} from './config';
 import { Form } from './form-render';
 import { getFormFieldSchemas } from './form-render/schema';
-import { provideComponentRefMap, provideFormProps, useFormInitial } from './use-form-context';
+import {
+  provideComponentRefMap,
+  provideFormProps,
+  useFormInitial,
+} from './use-form-context';
 
 // 通过 extends 会导致热更新卡死，所以重复写了一遍
 interface Props extends VbenFormProps {
@@ -21,7 +29,8 @@ interface Props extends VbenFormProps {
 
 const props = defineProps<Props>();
 defineSlots<
-  Record<string, ((props: Record<string, any>) => any) | undefined> & VbenFormSlots<any, any, any>
+  Record<string, ((props: Record<string, any>) => any) | undefined> &
+    VbenFormSlots<any, any, any>
 >();
 
 const formApi = props.formApi;
@@ -84,10 +93,15 @@ watch(values, (currentValues, previousValues) => {
   if (!handleValuesChange && !submitOnChange) {
     return;
   }
-  const fields = getFormFieldSchemas(state?.value.schema ?? []).map((item) => item.fieldName);
+  const fields = getFormFieldSchemas(state?.value.schema ?? []).map(
+    (item) => item.fieldName,
+  );
   if (handleValuesChange && fields.length > 0) {
     const changedFields = fields.filter((field) => {
-      return !isEqual(get(currentValues, field), get(previousValues ?? {}, field));
+      return !isEqual(
+        get(currentValues, field),
+        get(previousValues ?? {}, field),
+      );
     });
     if (changedFields.length > 0) {
       handleValuesChange(readonly(currentValues), changedFields, () =>
@@ -111,8 +125,17 @@ watch(values, (currentValues, previousValues) => {
     :form="form"
     :global-common-config="DEFAULT_FORM_COMMON_CONFIG"
   >
-    <template v-for="slotName in delegatedSlots" :key="slotName" #[slotName]="slotProps">
-      <slot :name="slotName" v-bind="slotProps" :form-api="formApi" :values="form.values"></slot>
+    <template
+      v-for="slotName in delegatedSlots"
+      :key="slotName"
+      #[slotName]="slotProps"
+    >
+      <slot
+        :name="slotName"
+        v-bind="slotProps"
+        :form-api="formApi"
+        :values="form.values"
+      ></slot>
     </template>
     <template #default="slotProps">
       <slot

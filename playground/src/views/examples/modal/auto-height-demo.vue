@@ -35,7 +35,11 @@ function handleUpdate(len?: number) {
 
 <template>
   <Modal title="自动计算高度">
-    <div v-for="item in list" :key="item" class="flex-center h-55 w-full bg-muted even:bg-heavy">
+    <div
+      v-for="item in list"
+      :key="item"
+      class="flex-center h-55 w-full bg-muted even:bg-heavy"
+    >
       {{ item }}
     </div>
     <template #prepend-footer>

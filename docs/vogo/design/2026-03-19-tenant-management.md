@@ -62,21 +62,21 @@
 
 ### 1.3 `public.tenant_quota`（新增-配额覆盖表）
 
-| 字段        | 类型                      | 说明                                     |
-| ----------- | ------------------------- | ---------------------------------------- |
-| id          | varchar(32)               | 主键（使用 gf guid 生成）                |
-| tenant_id   | varchar(32)               | 租户ID                                   |
-| quota_key   | varchar(50)               | 配额项（max_users/max_storage）          |
-| quota_value | bigint                    | 覆盖值（0=不限制）                       |
-| status      | smallint default 1        | 状态                                     |
-| sort        | int default 0             | 排序                                     |
-| remark      | text                      | 备注                                     |
-| created_by  | bigint                    | 创建人                                   |
-| updated_by  | bigint                    | 更新人                                   |
-| deleted_by  | bigint                    | 删除人                                   |
-| created_at  | timestamptz default now() | 创建时间                                 |
-| updated_at  | timestamptz default now() | 更新时间                                 |
-| deleted_at  | timestamptz               | 软删除时间                               |
+| 字段        | 类型                      | 说明                            |
+| ----------- | ------------------------- | ------------------------------- |
+| id          | varchar(32)               | 主键（使用 gf guid 生成）       |
+| tenant_id   | varchar(32)               | 租户ID                          |
+| quota_key   | varchar(50)               | 配额项（max_users/max_storage） |
+| quota_value | bigint                    | 覆盖值（0=不限制）              |
+| status      | smallint default 1        | 状态                            |
+| sort        | int default 0             | 排序                            |
+| remark      | text                      | 备注                            |
+| created_by  | bigint                    | 创建人                          |
+| updated_by  | bigint                    | 更新人                          |
+| deleted_by  | bigint                    | 删除人                          |
+| created_at  | timestamptz default now() | 创建时间                        |
+| updated_at  | timestamptz default now() | 更新时间                        |
+| deleted_at  | timestamptz               | 软删除时间                      |
 
 **唯一约束**：`UNIQUE(tenant_id, quota_key) WHERE deleted_at IS NULL`
 
@@ -110,8 +110,8 @@
 
 ### 2.1 套餐管理 `/admin/platform/package`
 
-| 路径                         | 说明                                       |
-| ---------------------------- | ------------------------------------------ |
+| 路径                           | 说明                                       |
+| ------------------------------ | ------------------------------------------ |
 | /admin/platform/package/list   | 套餐列表（分页，支持按名称/编码/状态筛选） |
 | /admin/platform/package/detail | 套餐详情                                   |
 | /admin/platform/package/edit   | 创建或更新套餐（有ID为更新，无ID为创建）   |
@@ -120,8 +120,8 @@
 
 ### 2.2 租户管理 `/admin/platform/tenant`
 
-| 路径                 | 说明                                                            |
-| -------------------- | --------------------------------------------------------------- |
+| 路径                          | 说明                                                            |
+| ----------------------------- | --------------------------------------------------------------- |
 | /admin/platform/tenant/list   | 租户列表（分页，支持按名称/ID/套餐/状态/Schema模式/联系人筛选） |
 | /admin/platform/tenant/detail | 租户详情（含配额使用情况）                                      |
 | /admin/platform/tenant/edit   | 创建或更新租户（有ID为更新，无ID为创建）                        |

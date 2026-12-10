@@ -16,7 +16,11 @@ export function setupSelectableLabels(target: Document = document): () => void {
   const selectableLabel = (event: MouseEvent) => {
     const element = event.target as Element | null;
     const label = element?.closest?.('label');
-    if (!label || element?.closest(CONTROL) || label.querySelector(TOGGLE_CONTROL)) {
+    if (
+      !label ||
+      element?.closest(CONTROL) ||
+      label.querySelector(TOGGLE_CONTROL)
+    ) {
       return undefined;
     }
     return label;
@@ -27,7 +31,9 @@ export function setupSelectableLabels(target: Document = document): () => void {
     if (!label) return undefined;
     const selection = target.getSelection();
     if (!selection || selection.isCollapsed) return undefined;
-    const inLabel = label.contains(selection.anchorNode) || label.contains(selection.focusNode);
+    const inLabel =
+      label.contains(selection.anchorNode) ||
+      label.contains(selection.focusNode);
     return inLabel ? { label, selection } : undefined;
   };
 
@@ -44,7 +50,12 @@ export function setupSelectableLabels(target: Document = document): () => void {
   const onDoubleClick = (event: MouseEvent) => {
     const selected = labelWithSelection(event);
     const text = selected?.selection.anchorNode;
-    if (!selected || text?.nodeType !== Node.TEXT_NODE || !selected.label.contains(text)) return;
+    if (
+      !selected ||
+      text?.nodeType !== Node.TEXT_NODE ||
+      !selected.label.contains(text)
+    )
+      return;
     const range = target.createRange();
     range.selectNodeContents(text);
     selected.selection.removeAllRanges();

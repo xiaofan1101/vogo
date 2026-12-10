@@ -45,7 +45,10 @@ async function mountArrayForm(options: {
   const [Form, formApi] = useVbenForm({
     schema: [
       {
-        arrayProps: options.showIndex === undefined ? undefined : { showIndex: options.showIndex },
+        arrayProps:
+          options.showIndex === undefined
+            ? undefined
+            : { showIndex: options.showIndex },
         children: options.children,
         defaultValue: options.defaultValue ?? [{}],
         fieldName: 'items',
@@ -61,7 +64,9 @@ async function mountArrayForm(options: {
 }
 
 function getGridTemplateColumns(wrapper: VueWrapper) {
-  const grid = wrapper.get<HTMLElement>('[style*="--form-field-array-columns"]');
+  const grid = wrapper.get<HTMLElement>(
+    '[style*="--form-field-array-columns"]',
+  );
   return grid.element.style.getPropertyValue('--form-field-array-columns');
 }
 
@@ -103,7 +108,9 @@ describe('form field array column width', () => {
     expect(grid.element.children).toHaveLength(3);
     for (const row of grid.element.children) {
       expect(
-        row.classList.contains('sm:supports-[grid-template-columns:subgrid]:grid-cols-subgrid'),
+        row.classList.contains(
+          'sm:supports-[grid-template-columns:subgrid]:grid-cols-subgrid',
+        ),
       ).toBe(true);
     }
   });
@@ -146,9 +153,13 @@ describe('form field array column width', () => {
     expect(getGridTemplateColumns(wrapper)).toBe('100px minmax(0, 2fr) 4rem');
     expect(wrapper.find('.custom-field-class').exists()).toBe(true);
 
-    formApi.updateSchema([{ arrayProps: { showIndex: true }, fieldName: 'items' }]);
+    formApi.updateSchema([
+      { arrayProps: { showIndex: true }, fieldName: 'items' },
+    ]);
     await flushPromises();
 
-    expect(getGridTemplateColumns(wrapper)).toBe('3rem 100px minmax(0, 2fr) 4rem');
+    expect(getGridTemplateColumns(wrapper)).toBe(
+      '3rem 100px minmax(0, 2fr) 4rem',
+    );
   });
 });

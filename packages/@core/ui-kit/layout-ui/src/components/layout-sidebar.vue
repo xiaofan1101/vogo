@@ -250,9 +250,13 @@ const collapseStyle = computed((): CSSProperties => {
 });
 
 function getMenuWidthValue(isHiddenDom: boolean) {
-  const { collapseWidth, extraWidth, mixedWidth, isSidebarMixed, width } = props;
+  const { collapseWidth, extraWidth, mixedWidth, isSidebarMixed, width } =
+    props;
 
-  let widthValue = width === 0 ? '0px' : `${width + (extraPanelExpanded.value ? extraWidth : 0)}px`;
+  let widthValue =
+    width === 0
+      ? '0px'
+      : `${width + (extraPanelExpanded.value ? extraWidth : 0)}px`;
 
   if (isHiddenDom && expandOnHovering.value && !expandOnHover.value) {
     widthValue = isSidebarMixed ? `${mixedWidth}px` : `${collapseWidth}px`;
@@ -341,7 +345,8 @@ const handleDragSidebar = (e: MouseEvent) => {
     (newWidth) => {
       if (isSidebarMixed) {
         emit('update:width', newWidth - width);
-        extraCollapse.value = collapse.value = newWidth - width <= collapseWidth;
+        extraCollapse.value = collapse.value =
+          newWidth - width <= collapseWidth;
       } else {
         emit('update:width', newWidth);
         collapse.value = extraCollapse.value = newWidth <= collapseWidth;
@@ -356,7 +361,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="domVisible" :class="theme" :style="hiddenSideStyle" class="h-full"></div>
+  <div
+    v-if="domVisible"
+    :class="theme"
+    :style="hiddenSideStyle"
+    class="h-full"
+  ></div>
   <Transition name="mobile-sidebar">
     <aside
       v-if="!isMobile || !collapse"
@@ -370,7 +380,8 @@ onUnmounted(() => {
         {
           'border-r border-border bg-sidebar transition-[clip-path,transform] duration-300 ease-out':
             !isMobile && !isSidebarMixed,
-          'transition-transform duration-300 ease-out': !isMobile && isSidebarMixed,
+          'transition-transform duration-300 ease-out':
+            !isMobile && isSidebarMixed,
         },
       ]"
       @mouseenter="handleMouseenter"
@@ -432,7 +443,12 @@ onUnmounted(() => {
         <div v-if="!extraCollapse" :style="extraTitleStyle" class="pl-2">
           <slot name="extra-title"></slot>
         </div>
-        <VbenScrollbar :style="extraContentStyle" class="border-border py-2" shadow shadow-border>
+        <VbenScrollbar
+          :style="extraContentStyle"
+          class="border-border py-2"
+          shadow
+          shadow-border
+        >
           <slot name="extra"></slot>
         </VbenScrollbar>
       </div>

@@ -34,8 +34,12 @@ describe('safe Markdown rendering', () => {
     // 标题、列表的前缀后接大段空白再接 U+2028：拆行不认这个分隔符，`.` 也不匹配它，重叠的空白和正文会反复回溯。
     const blockPrefixes = ['#', '###### ', '-', '* ', '+', '1.', '12)', '  - '];
     for (const input of [
-      ...blockPrefixes.map((prefix) => `${prefix}${' '.repeat(limit - prefix.length - 1)}\u2028`),
-      ...blockPrefixes.map((prefix) => `${prefix}${'\t'.repeat(limit - prefix.length - 1)}\u2029`),
+      ...blockPrefixes.map(
+        (prefix) => `${prefix}${' '.repeat(limit - prefix.length - 1)}\u2028`,
+      ),
+      ...blockPrefixes.map(
+        (prefix) => `${prefix}${'\t'.repeat(limit - prefix.length - 1)}\u2029`,
+      ),
       '['.repeat(limit),
       `\`\`\`${' '.repeat(limit - 4)}!`,
       `[a](${'('.repeat(limit - 4)}`,
@@ -48,7 +52,9 @@ describe('safe Markdown rendering', () => {
   });
 
   it('keeps site paths as links but not protocol-relative addresses', () => {
-    expect(renderSafeMarkdown('[docs](/docs/start)')).toContain('href="/docs/start"');
+    expect(renderSafeMarkdown('[docs](/docs/start)')).toContain(
+      'href="/docs/start"',
+    );
     for (const href of ['//evil.example', '/\\evil.example']) {
       expect(renderSafeMarkdown(`[x](${href})`)).not.toContain('href=');
     }
@@ -63,7 +69,8 @@ describe('safe Markdown rendering', () => {
 
   // 编辑器把预览和原文对齐滚动时，需要知道每块内容从原文第几行开始（从 0 数）。
   it('marks where each block starts in the source when asked', () => {
-    const source = '# 标题\n\n第一段\n续行\n\n1. 一\n2. 二\n\n> 引用\n```\ncode\n```';
+    const source =
+      '# 标题\n\n第一段\n续行\n\n1. 一\n2. 二\n\n> 引用\n```\ncode\n```';
     const html = renderSafeMarkdown(source, { sourceLines: true });
 
     expect(html).toContain('<h1 data-source-line="0">标题</h1>');
@@ -71,7 +78,9 @@ describe('safe Markdown rendering', () => {
     expect(html).toContain(
       '<ol data-source-line="5"><li data-source-line="5">一</li><li data-source-line="6">二</li></ol>',
     );
-    expect(html).toContain('<blockquote data-source-line="8">引用</blockquote>');
+    expect(html).toContain(
+      '<blockquote data-source-line="8">引用</blockquote>',
+    );
     expect(html).toContain('<pre data-source-line="9"><code>code</code></pre>');
     expect(renderSafeMarkdown(source)).not.toContain('data-source-line');
   });

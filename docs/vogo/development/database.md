@@ -58,16 +58,16 @@
 
 新租户业务表照下面写（示例由 `shared.cms_category` 精简而来，RLS 策略按新表写法显式写出 `WITH CHECK`）。每张表都写 `COMMENT ON TABLE`、`COMMENT ON COLUMN`。
 
-| 列                                       | 定义                                                       | 说明                                                                                   |
-| ---------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `id`                                     | `bigint NOT NULL`                                          | 主键；由 service 用 `snowflake.GenID()` 生成，数据库不设默认值；种子数据用固定的小整数 |
-| `tenant_id`                              | `character varying(32) DEFAULT 'default' NOT NULL`         | 租户业务表必有                                                                         |
-| `status`                                 | `smallint DEFAULT 1 NOT NULL` + `CHECK (status IN (1, 2))` | 1 启用、2 停用（`consts.StatusEnabled`），多状态按业务定义                             |
-| `sort`                                   | `integer DEFAULT 0 NOT NULL`                               | 有排序需求时加                                                                         |
-| `remark`                                 | `text DEFAULT '' NOT NULL`                                 | 有备注需求时加                                                                         |
-| `created_by`、`updated_by`、`deleted_by` | `bigint`                                                   | 由 service 写入                                                                        |
-| `created_at`、`updated_at`               | `timestamp with time zone DEFAULT now()`                   | 由 GoFrame 自动维护，代码不赋值                                                        |
-| `deleted_at`                             | `timestamp with time zone`                                 | 软删除；有它时 ORM 查询自动加 `IS NULL`                                                |
+| 列 | 定义 | 说明 |
+| --- | --- | --- |
+| `id` | `bigint NOT NULL` | 主键；由 service 用 `snowflake.GenID()` 生成，数据库不设默认值；种子数据用固定的小整数 |
+| `tenant_id` | `character varying(32) DEFAULT 'default' NOT NULL` | 租户业务表必有 |
+| `status` | `smallint DEFAULT 1 NOT NULL` + `CHECK (status IN (1, 2))` | 1 启用、2 停用（`consts.StatusEnabled`），多状态按业务定义 |
+| `sort` | `integer DEFAULT 0 NOT NULL` | 有排序需求时加 |
+| `remark` | `text DEFAULT '' NOT NULL` | 有备注需求时加 |
+| `created_by`、`updated_by`、`deleted_by` | `bigint` | 由 service 写入 |
+| `created_at`、`updated_at` | `timestamp with time zone DEFAULT now()` | 由 GoFrame 自动维护，代码不赋值 |
+| `deleted_at` | `timestamp with time zone` | 软删除；有它时 ORM 查询自动加 `IS NULL` |
 
 ```sql
 CREATE TABLE shared.cms_category (

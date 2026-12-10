@@ -30,7 +30,9 @@ async function openPopConfirm(action: Record<string, any>) {
   trigger?.click();
   await nextTick();
   await vi.waitFor(() => {
-    expect(document.body.querySelector('[data-slot="popover-content"]')).toBeTruthy();
+    expect(
+      document.body.querySelector('[data-slot="popover-content"]'),
+    ).toBeTruthy();
   });
 
   const content = document.body.querySelector('[data-slot="popover-content"]');
@@ -139,18 +141,21 @@ describe('action-item.vue trigger button', () => {
   it.each([
     ['pop confirm', { popConfirm: {}, text: '删除' }],
     ['plain', { text: '编辑' }],
-  ])('does not add vertical padding to the %s button (#8461)', async (_, action) => {
-    const host = document.createElement('div');
-    document.body.append(host);
+  ])(
+    'does not add vertical padding to the %s button (#8461)',
+    async (_, action) => {
+      const host = document.createElement('div');
+      document.body.append(host);
 
-    activeApp = createApp(() => h(ActionItem, { action }));
-    activeApp.mount(host);
-    await nextTick();
+      activeApp = createApp(() => h(ActionItem, { action }));
+      activeApp.mount(host);
+      await nextTick();
 
-    const button = host.querySelector('button');
-    expect(button).toBeTruthy();
-    expect(button?.classList).toContain('py-0');
-    expect(button?.classList).not.toContain('p-2');
-    expect(button?.classList).not.toContain('py-2');
-  });
+      const button = host.querySelector('button');
+      expect(button).toBeTruthy();
+      expect(button?.classList).toContain('py-0');
+      expect(button?.classList).not.toContain('p-2');
+      expect(button?.classList).not.toContain('py-2');
+    },
+  );
 });

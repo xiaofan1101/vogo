@@ -8,7 +8,11 @@ import { ref } from 'vue';
 import { cn } from '@vben-core/shared/utils';
 
 import { reactiveOmit } from '@vueuse/core';
-import { AlertDialogContent, AlertDialogPortal, useForwardPropsEmits } from 'reka-ui';
+import {
+  AlertDialogContent,
+  AlertDialogPortal,
+  useForwardPropsEmits,
+} from 'reka-ui';
 
 import { useDialogStateEvents } from '../dialog/use-dialog-state-events';
 import AlertDialogOverlay from './AlertDialogOverlay.vue';
@@ -30,7 +34,9 @@ const props = withDefaults(
   >(),
   { modal: true },
 );
-const emits = defineEmits<AlertDialogContentEmits & { close: []; closed: []; opened: [] }>();
+const emits = defineEmits<
+  AlertDialogContentEmits & { close: []; closed: []; opened: [] }
+>();
 
 // reka-ui 的 AlertDialog 在 modal=true 时会将 body 设置 pointer-events:none，
 // 弹出层（如 Select 下拉框）会因此无法点击。这里通过在上层传入 :modal="false" 来

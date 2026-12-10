@@ -36,11 +36,27 @@ const contentStyle = computed<StyleValue>(() => {
 </script>
 
 <template>
-  <div :class="cn('relative flex h-full min-h-0 flex-col', autoContentHeight && 'overflow-hidden')">
+  <div
+    :class="
+      cn(
+        'relative flex h-full min-h-0 flex-col',
+        autoContentHeight && 'overflow-hidden',
+      )
+    "
+  >
     <div
-      v-if="description || $slots.description || title || $slots.title || $slots.extra"
+      v-if="
+        description ||
+        $slots.description ||
+        title ||
+        $slots.title ||
+        $slots.extra
+      "
       :class="
-        cn('relative flex shrink-0 items-end border-b border-border bg-card px-6 py-4', headerClass)
+        cn(
+          'relative flex shrink-0 items-end border-b border-border bg-card px-6 py-4',
+          headerClass,
+        )
       "
     >
       <div class="flex-auto">
@@ -65,7 +81,11 @@ const contentStyle = computed<StyleValue>(() => {
     <div
       data-layout-region="page-content"
       :class="
-        cn(autoContentHeight ? 'min-h-0 flex-1 overflow-y-auto' : 'flex-1', 'p-4', contentClass)
+        cn(
+          autoContentHeight ? 'min-h-0 flex-1 overflow-y-auto' : 'flex-1',
+          'p-4',
+          contentClass,
+        )
       "
       :style="contentStyle"
     >

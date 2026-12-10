@@ -3,7 +3,13 @@ import type { MenuRecordRaw } from '@vben/types';
 
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { ArrowDown, ArrowUp, CornerDownLeft, MdiKeyboardEsc, Search } from '@vben/icons';
+import {
+  ArrowDown,
+  ArrowUp,
+  CornerDownLeft,
+  MdiKeyboardEsc,
+  Search,
+} from '@vben/icons';
 import { $t } from '@vben/locales';
 import { isWindowsOs } from '@vben/utils';
 
@@ -105,7 +111,11 @@ defineExpose({
 
 <template>
   <div>
-    <Modal :fullscreen-button="false" class="w-150" header-class="py-2 border-b">
+    <Modal
+      :fullscreen-button="false"
+      class="w-150"
+      header-class="py-2 border-b"
+    >
       <template #title>
         <div class="flex items-center">
           <Search class="mr-2 size-4 text-muted-foreground" />

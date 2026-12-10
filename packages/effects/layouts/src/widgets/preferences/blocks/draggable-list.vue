@@ -25,7 +25,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   updateOrder: [keys: string[]];
-  updatePosition: [key: string, position: 'auto' | 'fixed' | 'header' | 'none' | 'user-dropdown'];
+  updatePosition: [
+    key: string,
+    position: 'auto' | 'fixed' | 'header' | 'none' | 'user-dropdown',
+  ];
 }>();
 
 const listRef = ref<HTMLElement>();
@@ -35,9 +38,13 @@ let sortableInstance: null | Sortable = null;
 // - hidden：position === 'none'（不显示）
 // - sortable：其它（含 auto/fixed，偏好按钮的智能模式视觉归入顶栏组参与排序，
 //   避免 preferences 从 widget.order 丢失）
-const sortableList = computed(() => props.items.filter((item) => item.position !== 'none'));
+const sortableList = computed(() =>
+  props.items.filter((item) => item.position !== 'none'),
+);
 
-const hiddenList = computed(() => props.items.filter((item) => item.position === 'none'));
+const hiddenList = computed(() =>
+  props.items.filter((item) => item.position === 'none'),
+);
 function initSortable() {
   const container = listRef.value;
   if (!container) return;
@@ -64,7 +71,11 @@ onUnmounted(() => {
 
 function setPosition(key: string, value: string | undefined) {
   if (!value) return;
-  emit('updatePosition', key, value as 'auto' | 'fixed' | 'header' | 'none' | 'user-dropdown');
+  emit(
+    'updatePosition',
+    key,
+    value as 'auto' | 'fixed' | 'header' | 'none' | 'user-dropdown',
+  );
   nextTick(() => {
     emit(
       'updateOrder',
@@ -90,7 +101,9 @@ function setPosition(key: string, value: string | undefined) {
           :items="item.positionItems ?? positionItems"
           :model-value="item.position"
           class="min-w-0 flex-1"
-          @update:model-value="(v: string | undefined) => setPosition(item.key, v)"
+          @update:model-value="
+            (v: string | undefined) => setPosition(item.key, v)
+          "
         >
           <span class="truncate">{{ item.label }}</span>
         </SelectItem>
@@ -100,14 +113,22 @@ function setPosition(key: string, value: string | undefined) {
       <div class="text-muted-foreground mb-1 text-xs font-medium">
         {{ $t('preferences.widget.hidden') }}
       </div>
-      <div v-for="item in hiddenList" :key="item.key" class="flex items-center rounded-md">
+      <div
+        v-for="item in hiddenList"
+        :key="item.key"
+        class="flex items-center rounded-md"
+      >
         <SelectItem
           :items="item.positionItems ?? positionItems"
           :model-value="item.position"
           class="min-w-0 flex-1"
-          @update:model-value="(v: string | undefined) => setPosition(item.key, v)"
+          @update:model-value="
+            (v: string | undefined) => setPosition(item.key, v)
+          "
         >
-          <span class="text-muted-foreground truncate line-through decoration-dotted">
+          <span
+            class="text-muted-foreground truncate line-through decoration-dotted"
+          >
             {{ item.label }}
           </span>
         </SelectItem>

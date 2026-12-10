@@ -7,5 +7,7 @@ import { getTabKey } from '@vben/stores';
  * 避免从 meta 重新推导时与 addCachedRoute 用的 key 不一致而误删缓存。
  */
 export function getCachedTabKeys(tabs: TabDefinition[]): string[] {
-  return tabs.filter((item) => item.meta.domCached).map((item) => item.key ?? getTabKey(item));
+  return tabs
+    .filter((item) => item.meta.domCached)
+    .map((item) => item.key ?? getTabKey(item));
 }

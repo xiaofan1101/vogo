@@ -269,8 +269,14 @@ onMounted(member.load);
           </div>
         </div>
         <div class="member-metrics">
-          <span><small>{{ copy.points }}</small><strong>{{ profile.points }}</strong></span>
-          <span><small>{{ copy.balance }}</small><strong>{{ profile.balance }}</strong></span>
+          <span
+            ><small>{{ copy.points }}</small
+            ><strong>{{ profile.points }}</strong></span
+          >
+          <span
+            ><small>{{ copy.balance }}</small
+            ><strong>{{ profile.balance }}</strong></span
+          >
         </div>
         <button
           v-for="tab in MEMBER_TABS"
@@ -331,19 +337,27 @@ onMounted(member.load);
         </div>
         <div v-else-if="memberTab === 'points'" class="data-table">
           <div class="table-row table-head">
-            <span>{{ copy.content }}</span><span>{{ copy.points }}</span> <span>{{ copy.pointsBalance }}</span><span>{{ copy.time }}</span>
+            <span>{{ copy.content }}</span
+            ><span>{{ copy.points }}</span> <span>{{ copy.pointsBalance }}</span
+            ><span>{{ copy.time }}</span>
           </div>
           <div v-for="item in member.state.pointsLogs" :key="item.id" class="table-row">
-            <span>{{ item.reason || item.changeType }}</span><span>{{ item.points }}</span> <span>{{ item.balance }}</span><span>{{ formatLocalDateTime(item.createdAt) }}</span>
+            <span>{{ item.reason || item.changeType }}</span
+            ><span>{{ item.points }}</span> <span>{{ item.balance }}</span
+            ><span>{{ formatLocalDateTime(item.createdAt) }}</span>
           </div>
           <p v-if="member.state.pointsLogs.length === 0">{{ copy.noData }}</p>
         </div>
         <div v-else-if="memberTab === 'balance'" class="data-table">
           <div class="table-row table-head">
-            <span>{{ copy.content }}</span><span>{{ copy.balanceBefore }}</span> <span>{{ copy.balanceAfter }}</span><span>{{ copy.amount }}</span>
+            <span>{{ copy.content }}</span
+            ><span>{{ copy.balanceBefore }}</span> <span>{{ copy.balanceAfter }}</span
+            ><span>{{ copy.amount }}</span>
           </div>
           <div v-for="item in member.state.balanceLogs" :key="item.id" class="table-row">
-            <span>{{ item.reason || item.changeType }}</span><span>{{ item.beforeBalance }}</span> <span>{{ item.afterBalance }}</span><span>{{ item.amount }}</span>
+            <span>{{ item.reason || item.changeType }}</span
+            ><span>{{ item.beforeBalance }}</span> <span>{{ item.afterBalance }}</span
+            ><span>{{ item.amount }}</span>
           </div>
           <p v-if="member.state.balanceLogs.length === 0">{{ copy.noData }}</p>
         </div>

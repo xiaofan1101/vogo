@@ -23,7 +23,9 @@ function generateMockDataList(count: number) {
       name: faker.commerce.product(),
       status: faker.helpers.arrayElement([0, 1]),
       gender: faker.helpers.arrayElement([0, 1, 2]),
-      createTime: formatterCN.format(faker.date.between({ from: '2022-01-01', to: '2025-01-01' })),
+      createTime: formatterCN.format(
+        faker.date.between({ from: '2022-01-01', to: '2025-01-01' }),
+      ),
       deptId: faker.string.uuid(),
       remark: faker.lorem.sentence(),
     };
@@ -42,8 +44,18 @@ export default eventHandler(async (event) => {
     return unAuthorizedResponse(event);
   }
 
-  const { name, id, remark, startTime, endTime, deptId, gender, status, page, pageSize } =
-    getQuery(event);
+  const {
+    name,
+    id,
+    remark,
+    startTime,
+    endTime,
+    deptId,
+    gender,
+    status,
+    page,
+    pageSize,
+  } = getQuery(event);
   // 统一经 firstQueryString 规范化：同名参数重复时取首个字符串值，
   // 非字符串值按空串处理，后续逻辑只需面对 string（不再 as string）。
   const nameValue = firstQueryString(name);
@@ -59,10 +71,14 @@ export default eventHandler(async (event) => {
 
   let listData = structuredClone(mockData);
   if (nameValue) {
-    listData = listData.filter((item) => item.name.toLowerCase().includes(nameValue.toLowerCase()));
+    listData = listData.filter((item) =>
+      item.name.toLowerCase().includes(nameValue.toLowerCase()),
+    );
   }
   if (idValue) {
-    listData = listData.filter((item) => item.id.toLowerCase().includes(idValue.toLowerCase()));
+    listData = listData.filter((item) =>
+      item.id.toLowerCase().includes(idValue.toLowerCase()),
+    );
   }
   if (remarkValue) {
     listData = listData.filter((item) =>

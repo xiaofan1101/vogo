@@ -14,7 +14,9 @@ function createDeferred<T>() {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function createAdapter(overrides: Partial<ViewedRowStorageAdapter> = {}): ViewedRowStorageAdapter {
+function createAdapter(
+  overrides: Partial<ViewedRowStorageAdapter> = {},
+): ViewedRowStorageAdapter {
   return {
     getKeys: vi.fn(async () => []),
     removeKeys: vi.fn(async () => {}),

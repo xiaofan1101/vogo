@@ -13,10 +13,13 @@ describe('resetAllStores', () => {
   });
 
   it('resets options stores and setup stores with custom $reset while skipping setup stores without $reset', () => {
-    const useSetupWithoutResetStore = defineStore('test-setup-without-reset', () => {
-      const value = ref('initial');
-      return { value };
-    });
+    const useSetupWithoutResetStore = defineStore(
+      'test-setup-without-reset',
+      () => {
+        const value = ref('initial');
+        return { value };
+      },
+    );
 
     const useOptionsStore = defineStore('test-options', {
       state: () => ({

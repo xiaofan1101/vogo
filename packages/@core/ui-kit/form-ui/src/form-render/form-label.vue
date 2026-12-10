@@ -2,7 +2,11 @@
 import type { CustomRenderType } from '../types';
 
 import { useForwardExpose } from '@vben-core/composables';
-import { FormLabel, VbenHelpTooltip, VbenRenderContent } from '@vben-core/shadcn-ui';
+import {
+  FormLabel,
+  VbenHelpTooltip,
+  VbenRenderContent,
+} from '@vben-core/shadcn-ui';
 import { cn } from '@vben-core/shared/utils';
 
 interface Props {
@@ -20,7 +24,10 @@ const { forwardRef } = useForwardExpose();
 
 <template>
   <!-- 名称允许选中复制（Label 默认禁止选中文字） -->
-  <FormLabel :ref="forwardRef" :class="cn('flex items-center select-text', props.class)">
+  <FormLabel
+    :ref="forwardRef"
+    :class="cn('flex items-center select-text', props.class)"
+  >
     <span v-if="required" class="mr-0.5 text-destructive">*</span>
     <slot></slot>
     <VbenHelpTooltip v-if="help" trigger-class="size-3.5 ml-1">

@@ -122,7 +122,8 @@ onMounted(async () => {
           type="button"
           @click="openDocument(item)"
         >
-          <strong>{{ item.title }}</strong><span>{{ item.summary }}</span>
+          <strong>{{ item.title }}</strong
+          ><span>{{ item.summary }}</span>
         </button>
         <p v-if="visibleDocuments.length === 0">{{ copy.docsEmpty }}</p>
       </div>

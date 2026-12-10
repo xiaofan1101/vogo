@@ -2,7 +2,11 @@ import type { App } from 'vue';
 
 import type { LanguageOption } from '@vben-core/shared/constants';
 
-import type { LocaleMessages, LocaleSetupOptions, LocaleUpdate } from './typing';
+import type {
+  LocaleMessages,
+  LocaleSetupOptions,
+  LocaleUpdate,
+} from './typing';
 
 import { createI18n } from 'vue-i18n';
 
@@ -36,12 +40,19 @@ function defaultLocale() {
 
 function fallbackChain(lang?: string) {
   return [
-    ...new Set([lang, options.fallbackLocale, defaultLocale()].filter((id): id is string => !!id)),
+    ...new Set(
+      [lang, options.fallbackLocale, defaultLocale()].filter(
+        (id): id is string => !!id,
+      ),
+    ),
   ];
 }
 
 async function loadMessages(lang: string) {
-  const [shared, app] = await Promise.all([loadShared(lang), options.loadMessages?.(lang)]);
+  const [shared, app] = await Promise.all([
+    loadShared(lang),
+    options.loadMessages?.(lang),
+  ]);
   if (!shared && (!app || Object.keys(app).length === 0)) {
     throw new Error(`No translation messages for locale "${lang}".`);
   }
@@ -102,7 +113,8 @@ function commit(
 }
 
 function preferredLanguage(list: LanguageOption[]) {
-  const preferred = list.find(({ value }) => value === defaultLocale()) ?? list[0];
+  const preferred =
+    list.find(({ value }) => value === defaultLocale()) ?? list[0];
   if (!preferred) throw new Error('No supported languages configured.');
   return preferred.value;
 }
@@ -110,7 +122,11 @@ function preferredLanguage(list: LanguageOption[]) {
 async function initialize(app: App) {
   const list = getSupportLanguages();
   const allowed = list.map(({ value }) => value);
-  const candidates = new Set([options.initialLocale, preferredLanguage(list), ...allowed]);
+  const candidates = new Set([
+    options.initialLocale,
+    preferredLanguage(list),
+    ...allowed,
+  ]);
   const cache = new Map<string, ReturnType<typeof loadMessages>>();
   const loadOnce = (lang: string) => {
     const cached = cache.get(lang) ?? loadMessages(lang);
@@ -137,7 +153,10 @@ async function initialize(app: App) {
   for (const lang of candidates) {
     if (!lang || !allowed.includes(lang)) continue;
     try {
-      const [messages, updates] = await Promise.all([loadOnce(lang), prepareAdapters(lang)]);
+      const [messages, updates] = await Promise.all([
+        loadOnce(lang),
+        prepareAdapters(lang),
+      ]);
       commit(
         lang,
         () => {
@@ -145,13 +164,16 @@ async function initialize(app: App) {
           // after this setup has a usable locale, including implicit parent fallbacks.
           dictionaries.set(lang, messages);
           for (const previous of i18n.global.availableLocales) {
-            if (!dictionaries.has(previous)) i18n.global.setLocaleMessage(previous, {});
+            if (!dictionaries.has(previous))
+              i18n.global.setLocaleMessage(previous, {});
           }
           for (const [id, dictionary] of dictionaries) {
             i18n.global.setLocaleMessage(id, dictionary);
           }
           i18n.global.fallbackLocale.value =
-            options.messageFallback !== false && fallbacks.length > 0 ? fallbacks : false;
+            options.messageFallback !== false && fallbacks.length > 0
+              ? fallbacks
+              : false;
           i18n.global.missingWarn = options.missingWarn ?? false;
           i18n.global.fallbackWarn = false;
         },
@@ -169,7 +191,10 @@ async function initialize(app: App) {
     app.use(i18n);
     return;
   }
-  throw new AggregateError(failures, 'Could not initialize any allowed locale.');
+  throw new AggregateError(
+    failures,
+    'Could not initialize any allowed locale.',
+  );
 }
 
 async function select(lang: string, id: number, publish?: () => void) {
@@ -178,11 +203,19 @@ async function select(lang: string, id: number, publish?: () => void) {
     return true;
   }
   try {
-    const [messages, updates] = await Promise.all([loadMessages(lang), prepareAdapters(lang)]);
+    const [messages, updates] = await Promise.all([
+      loadMessages(lang),
+      prepareAdapters(lang),
+    ]);
     if (id !== requestId) return false;
     committing = true;
     try {
-      commit(lang, () => i18n.global.setLocaleMessage(lang, messages), updates, publish);
+      commit(
+        lang,
+        () => i18n.global.setLocaleMessage(lang, messages),
+        updates,
+        publish,
+      );
     } finally {
       committing = false;
     }
@@ -216,7 +249,8 @@ async function runLocaleRequest(
 }
 
 async function setupI18n(app: App, setup: LocaleSetupOptions = {}) {
-  if (initializing) throw new Error('Locale initialization is already in progress.');
+  if (initializing)
+    throw new Error('Locale initialization is already in progress.');
   disconnect?.();
   cancelLocaleChange();
   options = setup;
@@ -253,7 +287,10 @@ function cancelLocaleChange() {
   requestId = ++issuedId;
 }
 
-function changeLocale(lang: string, onApplied?: (locale: string) => void): Promise<boolean> {
+function changeLocale(
+  lang: string,
+  onApplied?: (locale: string) => void,
+): Promise<boolean> {
   return runLocaleRequest(
     async (id) => {
       const applied = await select(lang, id);
@@ -271,4 +308,10 @@ async function loadLocaleMessages(lang: string) {
   await changeLocale(lang);
 }
 
-export { cancelLocaleChange, changeLocale, i18n, loadLocaleMessages, setupI18n };
+export {
+  cancelLocaleChange,
+  changeLocale,
+  i18n,
+  loadLocaleMessages,
+  setupI18n,
+};

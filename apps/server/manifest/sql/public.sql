@@ -419,7 +419,6 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENC
 
 COMMIT;
 
--- BEGIN OPEN API MANAGEMENT
 -- Global lookup only; no secrets or business payloads are stored here.
 CREATE TABLE public.open_api_access_locator (
     key_id varchar(64) PRIMARY KEY,
@@ -431,9 +430,7 @@ CREATE TABLE public.open_api_access_locator (
 );
 COMMENT ON TABLE public.open_api_access_locator IS '开放接口定位；与对应租户 Token 或注册记录事务同步，孤儿拒绝访问';
 COMMENT ON COLUMN public.open_api_access_locator.record_id IS 'kind 指定的同租户主记录强引用；创建删除在同一事务，无外键';
--- END OPEN API MANAGEMENT
 
--- BEGIN STORAGE CONFIG
 -- 平台维护的附件存储配置；附件记录上传时使用的配置，下载、删除按该配置执行。
 CREATE TABLE public.sys_storage_config (
 id bigint PRIMARY KEY,
@@ -485,7 +482,6 @@ COMMENT ON COLUMN public.sys_storage_migration.consecutive_failures IS '连续�
 COMMENT ON COLUMN public.sys_storage_migration.cursor_tenant_id IS '按租户编号顺序处理，记录正在处理的租户';
 COMMENT ON COLUMN public.sys_storage_migration.cursor_attachment_id IS '当前租户已处理到的附件编号，失败的文件跳过并计入 failed_count';
 COMMENT ON COLUMN public.sys_storage_migration.text_params IS 'last_error 的参数：失败原因存翻译编码，读出时按查看人的语言渲染';
--- END STORAGE CONFIG
 
 -- Member social login: current platform objects.
 CREATE TABLE public.platform_member_oauth_app (

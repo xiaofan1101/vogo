@@ -3578,7 +3578,6 @@ INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,c
 ;
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 23000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2300,2301,23010,23011,23012,23013,23014,23015,23016,23017,23018,23019) AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL) ;
 
--- BEGIN OPEN API MANAGEMENT
 -- APIs remain closed until explicitly registered and enabled in the admin UI.
 CREATE TABLE shared.open_api_registration (
     id bigint PRIMARY KEY,
@@ -3660,7 +3659,6 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (18031,'default',1803,3,'0/1800/1803/','APITokenManage','menu.seed.APITokenManage','','','',3,'open-api:token:manage',1,1);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at)
 SELECT 1800000+m.id, 'default', r.id, m.id, CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1800,1801,1803,18011,18012,18031);
--- END OPEN API MANAGEMENT
 
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18010,'default',1801,3,'0/1800/1801/','APIList','menu.seed.APIList',3,'open-api:api:list',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818010,'default',id,18010,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
@@ -3668,7 +3666,6 @@ INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SEL
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18030,'default',1803,3,'0/1800/1803/','APITokenList','menu.seed.APITokenList',3,'open-api:token:list',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818030,'default',id,18030,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
 
--- BEGIN NOTIFICATION CENTER
 COMMENT ON COLUMN shared.admin_notice.source_kind IS '通知来源分类：公告、系统提醒或任务告警';
 COMMENT ON COLUMN shared.admin_notice.source_key IS '系统事件幂等标识，弱引用；允许源事件清理后失联';
 COMMENT ON COLUMN shared.admin_notice.delivery_settings IS '首次发布的渠道与短信模板变量配置；发布后修改不重复投递';
@@ -3736,9 +3733,7 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (19020,'default',1902,3,'0/1900/1902/','NotificationChannelList','menu.seed.NotificationChannelList','','','',3,'notification:channel:list',1,0),
 (19021,'default',1902,3,'0/1900/1902/','NotificationChannelManage','menu.seed.NotificationChannelManage','','','',3,'notification:channel:manage',1,1);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1900000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1900,1901,1902,19010,19011,19012,19020,19021);
--- END NOTIFICATION CENTER
 
--- BEGIN FLOW CENTER
 -- Current tenant schema initialization. No startup DDL.
 CREATE TABLE shared.flow_definition (
     id bigint PRIMARY KEY,
@@ -3929,7 +3924,6 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (20042,'default',2004,3,'0/2000/2004/','FlowDefinitionPublish','menu.seed.FlowDefinitionPublish','','','',3,'flow:definition:publish',1,2),
 (20050,'default',2005,3,'0/2000/2005/','FlowHealthCheck','menu.seed.FlowHealthCheck','','','',3,'flow:health',1,0);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,20010,20011,20020,20030,20031,20040,20041,20042,20050);
--- END FLOW CENTER
 
 CREATE TABLE shared.notification_message_template (
     id bigint PRIMARY KEY,
@@ -3964,7 +3958,6 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (19041,'default',1904,4,'0/1900/1906/1904/','NotificationTemplateManage','menu.seed.NotificationTemplateManage','','','',3,'notification:template:manage',1,1)
 ;
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1900000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1903,1904,1906,1907,19040,19041) ;
--- END NOTIFICATION TEMPLATES
 
 -- Existing notice/SMS role grants need the new directory ancestors, without
 -- granting any additional action, channel configuration or general templates.

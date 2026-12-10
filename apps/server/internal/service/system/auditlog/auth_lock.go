@@ -75,8 +75,7 @@ func LoginFailureWindowStartTx(ctx context.Context, tx gdb.TX, tenantId string) 
 }
 
 // WhereLockCountingLoginFailures 限定为计入失败锁定的登录日志：windowStart 之后用户名或密码错误的失败登录。
-// columnPrefix 是带点的表别名（如 "l."），无别名时传空串。锁定统计与删除、清空登录日志共用这一条件，
-// 能删日志的人也不能把别人仍在计数的失败记录删掉来解除锁定。
+// columnPrefix 是带点的表别名（如 "l."），无别名时传空串。
 func WhereLockCountingLoginFailures(query *gdb.Model, columnPrefix string, windowStart *gtime.Time) *gdb.Model {
 	return query.Where(columnPrefix+"status", loginLogStatus(false)).
 		WhereIn(columnPrefix+"msg", credentialFailureKeys).

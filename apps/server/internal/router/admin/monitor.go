@@ -32,20 +32,15 @@ func monitorRoutes(group *ghttp.RouterGroup) {
 		group.Bind(monitor.ServerProfiling.Delete)
 	})
 
-	// 操作日志
+	// 操作日志和登录日志只能查看，没有删除、清空接口：日志谁都删不掉，只由系统清理超过保留天数的部分。
 	group.Group("/oper-log", func(group *ghttp.RouterGroup) {
 		group.Bind(monitor.OperLog.List)
 		group.Bind(monitor.OperLog.Modules)
 		group.Bind(monitor.OperLog.TenantActivities)
-		group.Bind(monitor.OperLog.Delete)
-		group.Bind(monitor.OperLog.Clean)
 	})
 
-	// 登录日志
 	group.Group("/login-log", func(group *ghttp.RouterGroup) {
 		group.Bind(monitor.LoginLog.List)
-		group.Bind(monitor.LoginLog.Delete)
-		group.Bind(monitor.LoginLog.Clean)
 	})
 
 	// 定时任务只属于平台。

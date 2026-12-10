@@ -16,8 +16,6 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/api/system/oper-log', () => ({
-  cleanOperLogApi: vi.fn(),
-  deleteOperLogApi: vi.fn(),
   getOperLogListApi: api.list,
   getOperLogModulesApi: vi.fn(async () => ({ items: [] })),
 }));

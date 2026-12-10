@@ -42,15 +42,3 @@ func (c *cOperLog) TenantActivities(ctx context.Context, req *v1.OperLogTenantAc
 	}
 	return &v1.OperLogTenantActivitiesRes{Items: items}, nil
 }
-
-// Delete 删除操作日志
-func (c *cOperLog) Delete(ctx context.Context, req *v1.OperLogDeleteReq) (res *v1.OperLogDeleteRes, err error) {
-	err = systemauditlog.OperLog().Delete(ctx, req.Ids)
-	return &v1.OperLogDeleteRes{}, err
-}
-
-// Clean 清空操作日志
-func (c *cOperLog) Clean(ctx context.Context, req *v1.OperLogCleanReq) (res *v1.OperLogCleanRes, err error) {
-	err = systemauditlog.OperLog().Clean(ctx)
-	return &v1.OperLogCleanRes{}, err
-}

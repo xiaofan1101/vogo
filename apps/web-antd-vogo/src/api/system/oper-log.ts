@@ -69,13 +69,3 @@ export async function getTenantActivitiesApi(tenantId: string) {
     { params: { tenantId } },
   );
 }
-
-/** 删除操作日志 */
-export async function deleteOperLogApi(ids: string[]) {
-  return requestClient.post('/admin/oper-log/delete', { ids });
-}
-
-/** 清空操作日志 */
-export async function cleanOperLogApi() {
-  return requestClient.post('/admin/oper-log/clean', {});
-}

@@ -31,7 +31,6 @@
   "monitor.incident_not_found": "告警事件不存在",
   "monitor.incident_status_invalid": "告警事件状态无效",
   "monitor.ip_too_long": "IP 不能超过64个字符",
-  "monitor.log_delete_ids_required": "请选择要删除的日志",
   "monitor.memory_unavailable": "内存信息不可用",
   "monitor.metric_required": "指标不能为空",
   "monitor.metric_unsupported": "告警指标不支持",

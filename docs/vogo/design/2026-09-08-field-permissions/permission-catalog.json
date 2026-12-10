@@ -1639,18 +1639,6 @@
           "name": "查看操作日志",
           "read": true,
           "sensitive": false
-        },
-        {
-          "code": "monitor:oper-log:delete",
-          "name": "删除操作日志",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "monitor:oper-log:clean",
-          "name": "清空操作日志",
-          "read": false,
-          "sensitive": false
         }
       ],
       "platformOnly": false
@@ -1665,18 +1653,6 @@
           "code": "monitor:login-log:list",
           "name": "查看登录日志",
           "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "monitor:login-log:delete",
-          "name": "删除登录日志",
-          "read": false,
-          "sensitive": true
-        },
-        {
-          "code": "monitor:login-log:clean",
-          "name": "清空登录日志",
-          "read": false,
           "sensitive": false
         }
       ],

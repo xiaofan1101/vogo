@@ -30,12 +30,6 @@ type LoginLogListOutput struct {
 	Total int
 }
 
-// LoginLogDeleteOutput 是删除、清空登录日志的结果；Retained 是仍计入登录失败锁定、本次保留未删的记录数。
-type LoginLogDeleteOutput struct {
-	Deleted  int
-	Retained int
-}
-
 type OperLogListInput struct {
 	Page     int
 	PageSize int

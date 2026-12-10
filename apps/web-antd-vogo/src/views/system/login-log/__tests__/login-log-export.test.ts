@@ -21,8 +21,6 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('#/api/system/login-log', () => ({
-  cleanLoginLogApi: vi.fn(),
-  deleteLoginLogApi: vi.fn(),
   getLoginLogListApi: api.list,
 }));
 vi.mock('#/api/system/operations', () => ({ createExportTaskApi: api.createExport }));

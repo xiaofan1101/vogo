@@ -7,19 +7,16 @@ import { $t } from '#/locales';
 type TableRowKey = number | string;
 export type TableBatchAction = 'delete' | 'disable' | 'enable';
 
-interface TableBatchSelectionOptions<RecordType, DeleteResult> {
-  deleteRequest?: (ids: string[]) => Promise<DeleteResult>;
+interface TableBatchSelectionOptions<RecordType> {
+  deleteRequest?: (ids: string[]) => Promise<unknown>;
   getCheckboxProps?: (record: RecordType) => { disabled?: boolean };
-  /** 批量删除后的结果提示，例如说明有多少条被保留；不提供时提示操作成功。 */
-  notifyDeleteResult?: (result: DeleteResult) => void;
   onSuccess?: () => Promise<unknown> | unknown;
   statusRequest?: (ids: string[], enabled: boolean) => Promise<unknown>;
 }
 
-export function useTableBatchSelection<
-  RecordType = Record<string, unknown>,
-  DeleteResult = unknown,
->(options: TableBatchSelectionOptions<RecordType, DeleteResult> = {}) {
+export function useTableBatchSelection<RecordType = Record<string, unknown>>(
+  options: TableBatchSelectionOptions<RecordType> = {},
+) {
   const selectedRowKeys = ref<TableRowKey[]>([]);
   const selectedRows = ref<RecordType[]>([]);
   const loadingAction = ref<'' | TableBatchAction>('');
@@ -55,12 +52,8 @@ export function useTableBatchSelection<
     }
   }
 
-  async function completeBatchAction(notify?: () => void) {
+  async function completeBatchAction() {
     await options.onSuccess?.();
-    if (notify) {
-      notify();
-      return;
-    }
     message.success($t('operations.common.operationSuccess'));
   }
 
@@ -68,9 +61,8 @@ export function useTableBatchSelection<
     const request = options.deleteRequest;
     if (!request) return;
     await runBatchAction('delete', async (ids) => {
-      const result = await request(ids);
-      const notify = options.notifyDeleteResult;
-      await completeBatchAction(notify ? () => notify(result) : undefined);
+      await request(ids);
+      await completeBatchAction();
     });
   }
 

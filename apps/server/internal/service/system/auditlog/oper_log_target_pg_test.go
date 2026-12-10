@@ -20,10 +20,10 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 操作日志按操作对象编号精确筛选；记着操作对象和变更前后的日志不能手动删除或清空，只按保留天数自动清理。
-func TestOperationLogTargetFilterAndProtectedChangesPostgres(t *testing.T) {
+// 操作日志按操作对象编号精确筛选：编号相近的、没有操作对象的日志都不算。
+func TestOperationLogTargetFilterPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"monitor:oper-log:list", "monitor:oper-log:delete"}); err != nil {
+		if err := bizfixture.SetActorPermissions(ctx, tx, f, systemaccess.DataScopeAll, []string{"monitor:oper-log:list"}); err != nil {
 			return err
 		}
 		ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
@@ -42,12 +42,10 @@ func TestOperationLogTargetFilterAndProtectedChangesPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		lookalike, err := insert(operlog.Change{Type: "tenant", Id: target + "x", Action: "status"})
-		if err != nil {
+		if _, err := insert(operlog.Change{Type: "tenant", Id: target + "x", Action: "status"}); err != nil {
 			return err
 		}
-		plain, err := insert()
-		if err != nil {
+		if _, err := insert(); err != nil {
 			return err
 		}
 
@@ -59,23 +57,6 @@ func TestOperationLogTargetFilterAndProtectedChangesPostgres(t *testing.T) {
 			return fmt.Errorf("target filter = %+v, want only the log that changed %s", list.Items, target)
 		}
 
-		if err := OperLog().Delete(ctx, []int64{changed, lookalike, plain}); err != nil {
-			return err
-		}
-		remaining, err := dao.SysLog.Ctx(ctx).TX(tx).Where(do.SysLog{TenantId: consts.DefaultTenantId, Username: username}).Fields("id").Array()
-		if err != nil {
-			return err
-		}
-		kept := make([]int64, 0, len(remaining))
-		for _, id := range remaining {
-			kept = append(kept, id.Int64())
-		}
-		slices.Sort(kept)
-		want := []int64{changed, lookalike}
-		slices.Sort(want)
-		if !slices.Equal(kept, want) {
-			return fmt.Errorf("after delete kept %v, want only the logs with changes %v", kept, want)
-		}
 		return nil
 	})
 }

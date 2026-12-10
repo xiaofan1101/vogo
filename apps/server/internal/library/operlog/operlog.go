@@ -65,7 +65,7 @@ func Record(ctx context.Context, typ, action, id string, before, after any) {
 }
 
 // ReportAction 交来本次请求实际做的动作（同一接口有几种做法时，例如开始上传其实是继续上传）：只改日志标题，
-// 不算对象变更，日志照常可以删除。
+// 不算对象变更。
 func ReportAction(ctx context.Context, action string) {
 	recorder := recorderFrom(ctx)
 	if recorder == nil {

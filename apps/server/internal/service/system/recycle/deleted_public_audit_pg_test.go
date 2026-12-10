@@ -16,7 +16,7 @@ import (
 )
 
 // 回收站恢复或清除套餐、配额、订阅，与在租户管理里直接修改一样把操作对象交给操作日志：每条数据一个操作对象，
-// 请求成功时写进本次请求的日志，这类日志不能手动删除。
+// 请求成功时写进本次请求的日志。
 func TestDeletedPublicResourceChangesAreHandedToTheOperationLogPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		id := fmt.Sprintf("pkg_%d", snowflake.GenID())

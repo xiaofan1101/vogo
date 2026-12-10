@@ -13,9 +13,7 @@ import { setupDatePickerTimezone } from '#/adapter/date-picker-timezone';
 import OperLogPage from '../index.vue';
 
 const api = vi.hoisted(() => ({
-  clean: vi.fn(),
   createExport: vi.fn(),
-  delete: vi.fn(),
   list: vi.fn(),
   modules: vi.fn(),
   push: vi.fn(),
@@ -39,8 +37,6 @@ vi.mock('#/components/business-data-view.vue', () => ({
   },
 }));
 vi.mock('#/api/system/oper-log', () => ({
-  cleanOperLogApi: api.clean,
-  deleteOperLogApi: api.delete,
   getOperLogListApi: api.list,
   getOperLogModulesApi: api.modules,
 }));

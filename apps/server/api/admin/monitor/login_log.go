@@ -32,33 +32,3 @@ type LoginLogItem struct {
 	Msg       string `json:"msg"`
 	LoginTime string `json:"loginTime"`
 }
-
-// LoginLogDeleteReq 登录日志删除请求
-type LoginLogDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"登录日志管理" summary:"删除登录日志"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#monitor.log_delete_ids_required|common.batch_limit"`
-}
-
-// LoginLogDeleteRes 登录日志删除响应
-type LoginLogDeleteRes struct {
-	LoginLogDeleteResult
-}
-
-// LoginLogCleanReq 清空登录日志请求
-type LoginLogCleanReq struct {
-	g.Meta `path:"/clean" method:"post" tags:"登录日志管理" summary:"清空登录日志"`
-}
-
-// LoginLogCleanRes 清空登录日志响应
-type LoginLogCleanRes struct {
-	LoginLogDeleteResult
-}
-
-// LoginLogDeleteResult 删除、清空登录日志的结果。
-type LoginLogDeleteResult struct {
-	// Deleted 是本次删除的条数。
-	Deleted int `json:"deleted"`
-	// Retained 是跳过未删的条数：登录失败锁定统计时长（security.login.lockMinutes）内、
-	// 因用户名或密码错误计入锁定的失败记录要保留到时长结束，否则会把账号的失败计数清零。
-	Retained int `json:"retained"`
-}

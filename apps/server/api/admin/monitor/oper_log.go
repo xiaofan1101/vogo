@@ -77,20 +77,3 @@ type OperLogTenantActivityItem struct {
 	Username   string `json:"username"`
 	CreatedAt  string `json:"createdAt"`
 }
-
-// OperLogDeleteReq 操作日志删除请求
-type OperLogDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"操作日志管理" summary:"删除操作日志"`
-	Ids    []int64 `json:"ids" v:"required|max-length:100#monitor.log_delete_ids_required|common.batch_limit"`
-}
-
-// OperLogDeleteRes 操作日志删除响应
-type OperLogDeleteRes struct{}
-
-// OperLogCleanReq 清空操作日志请求
-type OperLogCleanReq struct {
-	g.Meta `path:"/clean" method:"post" tags:"操作日志管理" summary:"清空操作日志"`
-}
-
-// OperLogCleanRes 清空操作日志响应
-type OperLogCleanRes struct{}

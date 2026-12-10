@@ -90,6 +90,17 @@ func retention(key, value string) Definition {
 	return Definition{Key: key, Group: "audit", Kind: KindNumber, Default: value, Min: 1, Max: maxRetentionDays, Inherit: true, TenantLimit: LimitAtMostPlatform}
 }
 
+// AuditLogRetentionMinDays 是操作日志、后台登录日志和会员登录日志保留天数的下限，等于默认值。日志谁都删不掉，
+// 只由系统清理超过保留天数的部分；保留天数可以调长，不能调短到下限以下，否则调成 1 天就等于删掉了一天以前的日志。
+const AuditLogRetentionMinDays = 180
+
+// auditLogRetention 是上面三类日志的保留天数配置：默认值和下限都是 AuditLogRetentionMinDays。
+func auditLogRetention(key string) Definition {
+	def := retention(key, strconv.Itoa(AuditLogRetentionMinDays))
+	def.Min = AuditLogRetentionMinDays
+	return def
+}
+
 const (
 	// CommerceGroup 是续费收款相关配置的分组。
 	CommerceGroup = "commerce"
@@ -227,10 +238,10 @@ var definitions = []Definition{
 	{Key: LockScreenAllowUserOverrideKey, Group: LockScreenGroup, Kind: KindBool, Default: "false", Inherit: true},
 
 	{Key: OperationLogModuleKey, Group: "audit", Kind: KindMultiSelect, Options: OperationLogModules, Default: "auth,user,role,menu,dept,post,dict-type,dict-data,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,online,login-log,platform,sms,export-task,queue,storage-config,identity-source", Platform: true},
-	retention("audit.loginLog.retentionDays", "180"),
-	retention("audit.operLog.retentionDays", "180"),
+	auditLogRetention("audit.loginLog.retentionDays"),
+	auditLogRetention("audit.operLog.retentionDays"),
 	retention("audit.cronLog.retentionDays", "180"),
-	retention("audit.memberLoginLog.retentionDays", "180"),
+	auditLogRetention("audit.memberLoginLog.retentionDays"),
 	retention("audit.smsSendLog.retentionDays", "180"),
 	retention("audit.queue.retentionDays", "30"),
 	retention("audit.configInstance.retentionDays", "7"),

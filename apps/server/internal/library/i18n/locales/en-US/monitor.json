@@ -31,7 +31,6 @@
   "monitor.incident_not_found": "The alert incident does not exist.",
   "monitor.incident_status_invalid": "The alert incident status is invalid.",
   "monitor.ip_too_long": "The IP address cannot exceed 64 characters.",
-  "monitor.log_delete_ids_required": "Choose the logs to delete.",
   "monitor.memory_unavailable": "Memory information is unavailable.",
   "monitor.metric_required": "Choose an alert metric.",
   "monitor.metric_unsupported": "The alert metric is not supported.",

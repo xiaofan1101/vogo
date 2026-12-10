@@ -52,8 +52,6 @@ func TestAlertRuleRequestsBoundTargetsAndFilters(t *testing.T) {
 	}
 	for name, req := range map[string]any{
 		"rule ids":      AlertRuleDeleteReq{Ids: ids},
-		"login log ids": LoginLogDeleteReq{Ids: ids},
-		"oper log ids":  OperLogDeleteReq{Ids: ids},
 		"cron ids":      CronDeleteReq{Ids: ids},
 		"cron preview":  CronPreviewReq{Expression: strings.Repeat("*", 65)},
 		"oper log time": OperLogListReq{Page: 1, PageSize: 10, BeginTime: strings.Repeat("2", 41)},

@@ -12,8 +12,6 @@ vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => false }) }));
 vi.mock('#/api/system/login-log', () => ({
-  cleanLoginLogApi: vi.fn(),
-  deleteLoginLogApi: vi.fn(),
   getLoginLogListApi: api.list,
 }));
 vi.mock('#/api/system/operations', () => ({ createExportTaskApi: vi.fn() }));

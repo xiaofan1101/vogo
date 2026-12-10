@@ -82,7 +82,7 @@ func TestChunkUploadKeepsOneOperationLogUntilMergedPostgres(t *testing.T) {
 	if _, err := service.StartChunkUpload(resumeCtx, input); err != nil {
 		t.Fatal(err)
 	}
-	// 继续上传只改日志标题，不算对象变更（带变更的日志不能手动删除）。
+	// 继续上传只改日志标题，不算对象变更。
 	if resumeRecorder.Deferred() || resumeRecorder.Action() != "resume" || len(resumeRecorder.Changes()) != 0 {
 		t.Fatalf("resuming must be logged as its own action, deferred=%v action=%q changes=%+v", resumeRecorder.Deferred(), resumeRecorder.Action(), resumeRecorder.Changes())
 	}

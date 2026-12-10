@@ -619,6 +619,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		return err
 	}
 	dropAttachmentChunkUploadRestore(snapshot.TenantTables)
+	dropAuditLogRestore(snapshot.TenantTables)
 	publicTables := snapshot.PublicTables
 	tenantTables := snapshot.TenantTables
 	if sourceTenantId != targetTenantId {

@@ -21523,7 +21523,7 @@
       "module": "monitor",
       "name": "操作日志",
       "nameEn": "Operation logs",
-      "permissions": ["monitor:oper-log:clean", "monitor:oper-log:delete", "monitor:oper-log:list"],
+      "permissions": ["monitor:oper-log:list"],
       "readOnly": true,
       "schema": "shared",
       "table": "sys_log"
@@ -21544,20 +21544,6 @@
           "output": true,
           "sensitive": false,
           "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "deleted",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "Deleted",
-          "nameEn": "Deleted",
-          "output": true,
-          "sensitive": false,
           "writable": false
         },
         {
@@ -21618,20 +21604,6 @@
           "output": true,
           "sensitive": false,
           "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "retained",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "Retained",
-          "nameEn": "Retained",
-          "output": true,
-          "sensitive": false,
           "writable": false
         },
         {
@@ -21753,11 +21725,7 @@
       "module": "monitor",
       "name": "登录日志",
       "nameEn": "Login logs",
-      "permissions": [
-        "monitor:login-log:clean",
-        "monitor:login-log:delete",
-        "monitor:login-log:list"
-      ],
+      "permissions": ["monitor:login-log:list"],
       "readOnly": true,
       "schema": "shared",
       "table": "sys_login_log"
@@ -32151,28 +32119,6 @@
       "recordKey": "id",
       "resource": "job-center:job"
     },
-    "POST /admin/login-log/clean": {
-      "inputs": {},
-      "operation": "LoginLogClean",
-      "outputs": {
-        "deleted": "monitor:login-log.deleted",
-        "retained": "monitor:login-log.retained"
-      },
-      "queries": {},
-      "recordKey": "",
-      "resource": "monitor:login-log"
-    },
-    "POST /admin/login-log/delete": {
-      "inputs": {},
-      "operation": "LoginLogDelete",
-      "outputs": {
-        "deleted": "monitor:login-log.deleted",
-        "retained": "monitor:login-log.retained"
-      },
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "monitor:login-log"
-    },
     "POST /admin/member/avatar/upload": {
       "inputs": {},
       "operation": "TenantMemberAvatarUpload",
@@ -32622,22 +32568,6 @@
       "queries": {},
       "recordKey": "id",
       "resource": "system:notice"
-    },
-    "POST /admin/oper-log/clean": {
-      "inputs": {},
-      "operation": "OperLogClean",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "",
-      "resource": "monitor:oper-log"
-    },
-    "POST /admin/oper-log/delete": {
-      "inputs": {},
-      "operation": "OperLogDelete",
-      "outputs": {},
-      "queries": {},
-      "recordKey": "ids",
-      "resource": "monitor:oper-log"
     },
     "POST /admin/platform/agent-manager/environments/delete": {
       "inputs": {},

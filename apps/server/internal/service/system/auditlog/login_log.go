@@ -21,7 +21,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/service/notification/inbox"
 	systemaccess "vogo/internal/service/system/access"
-	"vogo/utility/batchids"
 	"vogo/utility/snowflake"
 )
 
@@ -219,69 +218,4 @@ func localizeLoginLogItems(ctx context.Context, items []model.LoginLogItem) []mo
 		localized = append(localized, item)
 	}
 	return localized
-}
-
-// Delete 删除登录日志；只删除操作人数据范围内的记录，与列表可见范围一致。
-// 失败锁定统计窗口内计入锁定的失败记录跳过不删，条数记在 Retained 里。
-func (s *sLoginLog) Delete(ctx context.Context, ids []int64) (*model.LoginLogDeleteOutput, error) {
-	ids, err := batchids.NormalizeInt64(ids)
-	if err != nil {
-		return nil, err
-	}
-	return s.deleteInScope(ctx, ids)
-}
-
-// Clean 清空操作人数据范围内的登录日志；失败锁定统计窗口内计入锁定的失败记录保留到窗口结束。
-func (s *sLoginLog) Clean(ctx context.Context) (*model.LoginLogDeleteOutput, error) {
-	return s.deleteInScope(ctx, nil)
-}
-
-// deleteInScope 删除数据范围内（ids 为 nil 时为全部）的登录日志，但保留仍在计入失败锁定的记录：
-// 删掉它们会把账号的失败计数清零、提前解除锁定。按主键分批删除，大租户清空时每条语句也在请求语句超时内完成。
-func (s *sLoginLog) deleteInScope(ctx context.Context, ids []int64) (*model.LoginLogDeleteOutput, error) {
-	tenantId := bizctx.TenantID(ctx)
-	output := &model.LoginLogDeleteOutput{}
-	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
-		if err != nil {
-			return err
-		}
-		visible := func() *gdb.Model {
-			model := dao.SysLoginLog.Ctx(ctx).TX(tx).As("l").Fields("l.id").Where("l.tenant_id", tenantId)
-			if ids != nil {
-				model = model.WhereIn("l.id", ids)
-			}
-			return systemaccess.ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
-		}
-		windowStart := LoginFailureWindowStartTx(ctx, tx, tenantId)
-		if output.Retained, err = WhereLockCountingLoginFailures(visible(), "l.", windowStart).Count(); err != nil {
-			return err
-		}
-		candidates := func() *gdb.Model {
-			model := dao.SysLoginLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId)
-			if ids != nil {
-				model = model.WhereIn("id", ids)
-			}
-			return model
-		}
-		deleted, err := deleteLogsInIDBatches(candidates, func(span logIDRange) (int64, error) {
-			lockCounting := WhereLockCountingLoginFailures(dao.SysLoginLog.Ctx(ctx).TX(tx).As("c").Fields("c.id").
-				Where("c.tenant_id", tenantId).Where("c.id > ? AND c.id <= ?", span.After, span.Through), "c.", windowStart)
-			result, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Where("tenant_id", tenantId).
-				Where("id > ? AND id <= ?", span.After, span.Through).
-				Where("id IN (?)", visible().Where("l.id > ? AND l.id <= ?", span.After, span.Through)).
-				Where("id NOT IN (?)", lockCounting).
-				Delete()
-			if err != nil {
-				return 0, err
-			}
-			return result.RowsAffected()
-		})
-		output.Deleted = int(deleted)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return output, nil
 }

@@ -35,7 +35,7 @@ apps/server/
 ├── utility/<名称>/              通用工具：不含业务规则、不读配置、不连数据库和 Redis
 ├── manifest/sql/               public.sql、shared.sql：当前初始化结构和种子
 ├── manifest/config/            只放启动强依赖的配置
-└── hack/                       hack.mk、gf 的配置、tools/（gen-api-contract、gen-permission-matrix、field-catalog）
+└── hack/                       hack.mk、gf 的配置、tools/（gen-api-contract、field-catalog）
 ```
 
 ## 2. 分层与放置
@@ -277,7 +277,7 @@ return err
 | 数据引用           | `internal/library/relations` 的 `tenantSoftDeleteTables`、`tenantHistoricalReferences`、`TenantRestoreReferenceColumns`、`referenceTableNames`（代码生成的模块由生成的代码登记，见下文）；删除前做引用检查（第 3.5 节）                   | `TestOrphanSoftDeleteMetadataMatchesSharedSchema` 等   |
 | 字段权限           | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由                                                       | CI `field_catalog.py --check`                          |
 | 列表筛选           | `internal/library/listfilter/catalog.json` 加资源（前端共用）                                                                                                                                                                             | —                                                      |
-| 生成文档           | `go run ./hack/tools/gen-api-contract`、`go run ./hack/tools/gen-permission-matrix`（第 14 节）                                                                                                                                           | CI 比对权限矩阵                                        |
+| 生成文档           | `go run ./hack/tools/gen-api-contract`（第 14 节）                                                                                                                                                                                        | CI 的 `TestGeneratedFilesAreCurrent` 比对              |
 | 前端               | API、类型、页面、语言包，见[前端开发规范](frontend.md)                                                                                                                                                                                    | —                                                      |
 
 普通 CRUD 不用在代码里调用 `operlog`，中间件会按路由自动记录；只有平台级、关键操作才先 `operlog.Require(ctx)` 再 `operlog.Record(...)`，对象类型登记 `operlog.targets.<类型>` 文案。
@@ -297,9 +297,9 @@ return err
 | 字段权限         | 执行生成时在 `hack/tools/field-catalog/generated-resources.json` 登记资源码、表名和资源名；`hack/contract` 从生成的控制器读出接口，`field_catalog.py` 按这份清单把接口归到资源下；`repocheck/field_record_scope_test.go` 按这份清单认定生成的模块没有行级范围（列表、编辑只按租户） |
 | 文案             | 字段提示、页面文字合并写进模块的翻译表和前端语言包                                                                                                                                                                                                                                  |
 
-执行生成后还要更新接口契约、权限矩阵和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent`、权限矩阵比对和 `field_catalog.py --check` 会失败：
+执行生成后还要更新接口契约和字段权限目录（生成的控制器开头也写着），漏了 CI 的 `TestGeneratedFilesAreCurrent` 和 `field_catalog.py --check` 会失败：
 
-1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract` 和 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录运行 `pnpm exec oxfmt docs/vogo/generated/admin-permission-matrix.md`。
+1. 在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`。
 2. 运行 `python3 hack/tools/field-catalog/field_catalog.py`，再在仓库根目录运行 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`。
 3. 重新编译启动后端：翻译表、「更多筛选」目录和字段权限目录都嵌在程序里。
 
@@ -500,8 +500,8 @@ return err
 - 动手前先查看同类模块和关键行为测试；局部逻辑、注释、文档修改不自动触发改表或代码生成。
 - 表结构变化：按[数据库开发规范](database.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
 - 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
-- 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md`、`docs/vogo/generated/admin-openapi.json` 和 `internal/router/admin-openapi.json`。
-- 改了权限表后运行 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录 `pnpm exec oxfmt docs/vogo/generated/admin-permission-matrix.md`；CI 会比对。
+- 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md` 和 `internal/router/admin-openapi.json`（`/api.json` 内嵌的就是这一份，仓库里只此一份 OpenAPI）。
+- 改了权限表后同样运行 `go run ./hack/tools/gen-api-contract`：接口契约的 Permission 列就是每个接口的权限码；`permission.go` 里有规则却没有对应接口时，生成直接报错。
 - 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
   - 响应里新增的非业务元数据字段（如 `total`、`items` 这类）加进脚本里的 `STRUCTURAL` 集合。它按字段名全局生效，只放到处都是元数据的名字。
   - 其余新字段在 `hack/tools/field-catalog/field-policy-labels.json` 给中文名，并检查差异里有没有意外的 `-` 行。
@@ -558,7 +558,7 @@ return err
 7. `internal/router/admin/<模块>.go` 路由分组；`middleware/permission.go` 权限规则。
 8. 菜单、按钮、超管授权、套餐、回收站、数据引用、操作日志、列表筛选（第 4 节）。
 9. i18n 中英文文案。
-10. 生成接口契约、权限矩阵、字段目录（第 14 节）。
+10. 生成接口契约、字段目录（第 14 节）。
 11. 连库测试：列表（造数据后查）、编辑、唯一冲突、删除引用、租户隔离。
 12. 前端按[前端开发规范](frontend.md)第 19 节。
 

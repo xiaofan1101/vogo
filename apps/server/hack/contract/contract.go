@@ -150,6 +150,9 @@ func Generate(serverRoot string) (Spec, error) {
 		})
 	}
 
+	if unmatched := unmatchedPermissionRules(permissions, endpoints); len(unmatched) > 0 {
+		return Spec{}, fmt.Errorf("permission rules without a route, remove them from internal/middleware/permission.go: %s", strings.Join(unmatched, "; "))
+	}
 	sort.Slice(endpoints, func(i, j int) bool {
 		if endpoints[i].Path == endpoints[j].Path {
 			return endpoints[i].Method < endpoints[j].Method
@@ -158,6 +161,22 @@ func Generate(serverRoot string) (Spec, error) {
 	})
 	assignUniqueOperationIDs(endpoints)
 	return Spec{Endpoints: endpoints, Schemas: registry.schemas()}, nil
+}
+
+// unmatchedPermissionRules 返回没有对应接口的权限规则，按字母序排列；接口删了而规则没删时会出现在这里。
+func unmatchedPermissionRules(rules map[string]string, endpoints []Endpoint) []string {
+	routes := make(map[string]struct{}, len(endpoints))
+	for _, endpoint := range endpoints {
+		routes[endpoint.Method+" "+stripApiPrefix(normalizeRoutePath(endpoint.Path))] = struct{}{}
+	}
+	var unmatched []string
+	for key := range rules {
+		if _, ok := routes[key]; !ok {
+			unmatched = append(unmatched, key)
+		}
+	}
+	sort.Strings(unmatched)
+	return unmatched
 }
 
 func assignUniqueOperationIDs(endpoints []Endpoint) {
@@ -704,9 +723,6 @@ func WriteGenerated(serverRoot string) error {
 		return err
 	}
 	openAPI = append(openAPI, '\n')
-	if err := os.WriteFile(filepath.Join(outputDir, "admin-openapi.json"), openAPI, 0o644); err != nil {
-		return err
-	}
 	runtimeOutput := filepath.Join(serverRoot, "internal", "router", "admin-openapi.json")
 	return os.WriteFile(runtimeOutput, openAPI, 0o644)
 }

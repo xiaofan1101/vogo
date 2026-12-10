@@ -65,7 +65,7 @@ func TestGeneratedRecycleBinResourceJoinsTheDeletedDataRoutes(t *testing.T) {
 	}
 }
 
-// 接口契约和权限矩阵按 hack/contract 的同一张表给回收站接口加上生成模块的权限码，两边的接口和动作要一致。
+// 接口契约按 hack/contract 的同一张表给回收站接口加上生成模块的权限码，两边的接口和动作要一致。
 func TestDeletedDataRouteActionsMatchTheAPIContract(t *testing.T) {
 	if !reflect.DeepEqual(deletedDataRouteActions, contract.DeletedDataRouteActions) {
 		t.Fatalf("middleware %v and contract %v disagree", deletedDataRouteActions, contract.DeletedDataRouteActions)

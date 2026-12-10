@@ -452,7 +452,6 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/tenant/admins":                {codes: []string{"tenant:admin-password:reset"}},
 	"POST /admin/platform/tenant/admin-password/reset": {codes: []string{"tenant:admin-password:reset"}},
 
-	"GET /admin/platform/commerce/subscription/list":    {codes: []string{"tenant:commerce:list"}},
 	"GET /admin/platform/commerce/order/list":           {codes: []string{"tenant:commerce:list"}},
 	"POST /admin/platform/commerce/order/create":        {codes: []string{"tenant:commerce:order"}},
 	"POST /admin/platform/commerce/order/pay":           {codes: []string{"tenant:commerce:pay"}},

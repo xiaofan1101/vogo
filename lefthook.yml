@@ -10,7 +10,6 @@ pre-commit:
       glob: '*.{js,jsx,ts,tsx,vue,cjs,mjs,cts,mts,json,jsonc}'
       exclude:
         - apps/server/internal/router/admin-openapi.json
-        - docs/vogo/generated/admin-openapi.json
       run: pnpm exec oxfmt --threads=4 --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     - name: eslint

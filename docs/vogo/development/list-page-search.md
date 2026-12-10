@@ -49,7 +49,7 @@
 - 用户角色条件只使用当前租户的活动关联和未删除角色，不会重复计数。普通列表仍排除软删除记录，并保留既有租户及部门数据权限。
 - 用户、会员导出携带新增条件，执行导出时继续校验当前操作者及数据权限。
 
-没有增加接口路径、菜单权限码、表字段或索引；沿用现有列表权限。API 类型、控制器映射、服务查询和 [OpenAPI](../generated/admin-openapi.json) 同步维护。签到接口新增可选的 `createdFrom` / `createdTo`，按 `created_at` 查询；原 `beginDate` / `endDate` 业务日期条件仍然兼容。
+没有增加接口路径、菜单权限码、表字段或索引；沿用现有列表权限。API 类型、控制器映射、服务查询和 [OpenAPI](../../../apps/server/internal/router/admin-openapi.json) 同步维护。签到接口新增可选的 `createdFrom` / `createdTo`，按 `created_at` 查询；原 `beginDate` / `endDate` 业务日期条件仍然兼容。
 
 ## 历史时间范围快捷选择
 

@@ -10,7 +10,7 @@
 - Worker 故障演练：使用受限应用角色，真实终止 Cron/备份子进程，等待自然租约过期并校验双进程接管，见 [运行可靠性验收](../history/2026-09-29-runtime-reliability-validation.md)。
 - 身份源同步：使用受限应用角色，覆盖正常源、慢源、候选缓存溢出和千人员目录；校验持久任务全部应用、并发上限及租户内组织/员工数量，输出容量指标。耗时不作为跨机器性能承诺。
 - Agent：bundle/client/task 的 race 测试、vet 与 build；部署、重启及证书生成脚本回归。
-- 保留字段权限契约与生成权限矩阵检查。CI OK 依赖以上所有任务成功。
+- 字段权限契约检查；接口契约和 OpenAPI 是否为最新生成，由 Server 的 Go 测试（`TestGeneratedFilesAreCurrent`）检查。CI OK 依赖以上所有任务成功。
 
 数据库步骤使用 `scripts/ci/test-postgres.sh`。必须提供 PostgreSQL URL，库名为 `vogo_deleted_test_<name>`，并显式设置 `VOGO_PG_INTEGRATION_RESET=1`；同时通过 `VOGO_REDIS_INTEGRATION_ADDR` 提供专用 Redis 的 `host:port`。CI 为此启动独立 Redis 服务。只用于可销毁测试环境，不能指向开发或生产数据。脚本不打印 DSN；缺少数据库或 Redis 配置时，在数据库初始化前停止。
 

@@ -19,13 +19,12 @@ var generated{{.EntityName}} = cGenerated{{.EntityName}}{}
 // init 登记这个生成模块：路由、各接口的权限码和回收站接口要认的权限码。路由前缀和权限规则的路径写成字面量，
 // 接口契约（hack/contract）按这里的写法读出生成模块的接口。
 //
-// 生成后还要更新接口契约、权限矩阵和字段权限目录（生成器不代跑，CI 会检查），在 apps/server 下依次运行：
+// 生成后还要更新接口契约和字段权限目录（生成器不代跑，CI 会检查），在 apps/server 下依次运行：
 //
 //	go run ./hack/tools/gen-api-contract
-//	go run ./hack/tools/gen-permission-matrix
 //	python3 hack/tools/field-catalog/field_catalog.py
 //
-// 再在仓库根目录运行 pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json docs/vogo/generated/admin-permission-matrix.md，
+// 再在仓库根目录运行 pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json，
 // 然后重新编译启动后端。
 // 字段权限目录要求表 {{.Table}} 写在 manifest/sql/shared.sql 里。详见 docs/vogo/development/backend.md 第 4 节。
 func init() {

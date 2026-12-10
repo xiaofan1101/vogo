@@ -486,13 +486,10 @@ func TestGeneratedFilesAreCurrent(t *testing.T) {
 		generatedDir := filepath.Join(root, "..", "..", "docs", "vogo", "generated")
 		actualContract, err := os.ReadFile(filepath.Join(generatedDir, "admin-api-contract.md"))
 		t.AssertNil(err)
-		actualOpenAPI, err := os.ReadFile(filepath.Join(generatedDir, "admin-openapi.json"))
-		t.AssertNil(err)
 		runtimeOpenAPI, err := os.ReadFile(filepath.Join(root, "internal", "router", "admin-openapi.json"))
 		t.AssertNil(err)
 
 		t.Assert(string(actualContract), string(RenderMarkdown(spec)))
-		t.Assert(string(actualOpenAPI), string(expectedOpenAPI))
 		t.Assert(string(runtimeOpenAPI), string(expectedOpenAPI))
 	})
 }
@@ -641,4 +638,23 @@ func walkJSON(value interface{}, visit func(string)) {
 	case string:
 		visit(item)
 	}
+}
+
+// permission.go 里写了规则、却没有对应接口的（接口删了规则没删），生成契约时报错，避免权限表里留下无主规则。
+func TestUnmatchedPermissionRulesListsRulesWithoutRoutes(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		rules := map[string]string{
+			"GET /admin/user/list":               "system:user:list",
+			"POST /admin/user/edit":              "system:user:edit",
+			"GET /admin/platform/removed/list":   "tenant:removed:list",
+			"POST /admin/platform/removed/close": "tenant:removed:close",
+		}
+		endpoints := []Endpoint{
+			{Method: "GET", Path: "/api/v1/admin/user/list"},
+			{Method: "POST", Path: "/api/v1/admin/user/edit"},
+			{Method: "GET", Path: "/api/v1/member/profile"},
+		}
+		t.Assert(unmatchedPermissionRules(rules, endpoints), []string{"GET /admin/platform/removed/list", "POST /admin/platform/removed/close"})
+		t.Assert(len(unmatchedPermissionRules(map[string]string{"GET /admin/user/list": "system:user:list"}, endpoints)), 0)
+	})
 }

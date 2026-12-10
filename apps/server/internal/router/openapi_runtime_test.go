@@ -1,12 +1,9 @@
 package router
 
 import (
-	"bytes"
-	"encoding/json"
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,20 +12,6 @@ import (
 	"github.com/gogf/gf/v2/util/gmode"
 	"github.com/gogf/gf/v2/util/guid"
 )
-
-func TestRuntimeOpenAPIUsesTheGeneratedContractAsItsSingleSource(t *testing.T) {
-	runtimeSpec, err := os.ReadFile("admin-openapi.json")
-	if err != nil {
-		t.Fatalf("read runtime OpenAPI artifact: %v", err)
-	}
-	generatedSpec, err := os.ReadFile("../../../../docs/vogo/generated/admin-openapi.json")
-	if err != nil {
-		t.Fatalf("read generated OpenAPI artifact: %v", err)
-	}
-	if !json.Valid(runtimeSpec) || !bytes.Equal(runtimeSpec, generatedSpec) {
-		t.Fatal("runtime /api.json artifact must exactly match docs/vogo/generated/admin-openapi.json")
-	}
-}
 
 // 生产模式不对匿名请求公开接口清单；开发模式的文档页只加载固定版本、带 SRI 校验的 Redoc 脚本。
 func TestAPIReferenceIsOnlyServedOutsideProductionMode(t *testing.T) {

@@ -196,8 +196,8 @@ func TestAgentLogsAndHeartbeatDoNotDeadlockPostgres(t *testing.T) {
 	}
 	defer func() { _ = blocker.Rollback() }()
 	if _, err = blocker.ExecContext(ctx, `INSERT INTO shared.job_log_chunk
-		(id,tenant_id,execution_id,shard_id,attempt_id,seq,stream,level,content,logged_at,created_by,updated_by)
-		VALUES($1,'default',$2,$3,$4,1,'stdout','info','held by another upload',NOW(),0,0)`,
+		(id,tenant_id,execution_id,shard_id,attempt_id,seq,stream,level,content,logged_at,created_by)
+		VALUES($1,'default',$2,$3,$4,1,'stdout','info','held by another upload',NOW(),0)`,
 		time.Now().UnixNano()/100+100, fixture.ExecutionId, first.ShardId, first.Id); err != nil {
 		t.Fatal(err)
 	}

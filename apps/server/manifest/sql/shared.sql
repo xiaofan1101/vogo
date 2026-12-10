@@ -1609,11 +1609,8 @@ CREATE TABLE shared.job_log_chunk (
     content text NOT NULL,
     logged_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
     CONSTRAINT job_log_chunk_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_log_chunk_seq CHECK (seq >= 0),
     CONSTRAINT chk_job_log_chunk_stream CHECK (stream IN ('stdout', 'stderr', 'system')),
@@ -1725,9 +1722,9 @@ CREATE INDEX idx_job_execution_attempt_lease ON shared.job_execution_attempt USI
 CREATE INDEX idx_job_execution_attempt_agent ON shared.job_execution_attempt USING btree (tenant_id, agent_id, status) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_execution_attempt_execution ON shared.job_execution_attempt USING btree (tenant_id, execution_id, shard_id, attempt_no) WHERE (deleted_at IS NULL);
 -- shared.job_log_chunk indexes
-CREATE UNIQUE INDEX uk_job_log_chunk_seq ON shared.job_log_chunk USING btree (tenant_id, attempt_id, seq) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_log_chunk_execution ON shared.job_log_chunk USING btree (tenant_id, execution_id, id) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_job_log_chunk_created ON shared.job_log_chunk USING btree (tenant_id, created_at) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_log_chunk_seq ON shared.job_log_chunk USING btree (tenant_id, attempt_id, seq);
+CREATE INDEX idx_job_log_chunk_execution ON shared.job_log_chunk USING btree (tenant_id, execution_id, id);
+CREATE INDEX idx_job_log_chunk_created ON shared.job_log_chunk USING btree (tenant_id, created_at);
 -- shared.job_alert_rule indexes
 CREATE INDEX idx_job_alert_rule_job ON shared.job_alert_rule USING btree (tenant_id, job_id, status) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_alert_rule_status ON shared.job_alert_rule USING btree (tenant_id, status) WHERE (deleted_at IS NULL);

@@ -27,7 +27,7 @@ var generated{{.EntityName}} = cGenerated{{.EntityName}}{}
 //
 // 再在仓库根目录运行 pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json docs/vogo/generated/admin-permission-matrix.md，
 // 然后重新编译启动后端。
-// 字段权限目录要求表 {{.Table}} 写在 manifest/sql/shared.sql 里。详见 docs/vogo/standards/backend-development.md 第 4 节。
+// 字段权限目录要求表 {{.Table}} 写在 manifest/sql/shared.sql 里。详见 docs/vogo/development/backend.md 第 4 节。
 func init() {
 	RegisterGeneratedRoute("/{{.ModulePath}}/{{.ShortTable}}",
 		generated{{.EntityName}}.List,

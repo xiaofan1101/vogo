@@ -37,7 +37,7 @@
 
 - 根包按业务拆成若干子包，每个子包职责单一，子包之间单向依赖。
 - 行为不变：接口路径、Req/Res、权限码、前端、数据库结构、i18n 编码都不改。
-- 遵守项目约束：分层 `api -> controller -> service -> dao`；不留转发层、旧名别名或兼容包装（根目录 AGENTS.md「全新开发，不做历史兼容」，以及 [服务包边界](../../standards/server-service-boundaries.md) 里「不存在为维持根包调用方式而保留的包装函数」）。
+- 遵守项目约束：分层 `api -> controller -> service -> dao`；不留转发层、旧名别名或兼容包装（根目录 AGENTS.md「全新开发，不做历史兼容」，以及 [服务包边界](../../development/server-service-boundaries.md) 里「不存在为维持根包调用方式而保留的包装函数」）。
 
 ### 1.3 不做的事
 
@@ -680,8 +680,8 @@ Go 允许目录里只有测试文件，`go build ./...` 会跳过它，`go test`
 
 要随搬家改路径的地方：
 
-- `docs/vogo/standards/server-service-boundaries.md`「业务归属」表里 `service/system` 一行，改成子包清单（最后一步）。
-- `docs/vogo/features/tenant/saas-architecture.md:18`、`docs/vogo/design/field-permissions/design.md:17`、`docs/vogo/design/field-permissions/role-permissions.md:117-118`、`docs/vogo/design/member-social-login.md:20`、`docs/vogo/standards/dictionaries.md:40`：链接到具体文件，改成子包路径。
+- `docs/vogo/development/server-service-boundaries.md`「业务归属」表里 `service/system` 一行，改成子包清单（最后一步）。
+- `docs/vogo/features/tenant/saas-architecture.md:18`、`docs/vogo/design/field-permissions/design.md:17`、`docs/vogo/design/field-permissions/role-permissions.md:117-118`、`docs/vogo/design/member-social-login.md:20`、`docs/vogo/development/dictionaries.md:40`：链接到具体文件，改成子包路径。
 - `docs/vogo/history/api-management-qa.md:25`、`docs/vogo/history/runtime-reliability-validation-2026-09-29.md:68,73`：命令里的 `./internal/service/system` 改成 `./internal/service/system/...`。
 - `apps/server/hack/permission-regression/main.go:26`：写死了 `./internal/service/system`，要跑的测试会分散到 role、openapi、access、user，改成 `./internal/service/system/...`。
 - `api/admin/input_bounds_test.go:112,118`、`internal/library/i18n/coverage_test.go:28-39`、`internal/library/accountmfa/totp.go:2`：说明文字里的路径。
@@ -740,7 +740,7 @@ go test ./internal/service/system/... ./internal/middleware/... ./internal/contr
 | 5 | 搬出 `session`、`menu` | 13 个子包 | `./internal/service/member/... ./internal/service/monitor/... ./internal/service/notification/... ./internal/service/dashboard/... ./internal/service/tenant/...` |
 | 6 | 搬出 `org`、`auth` | 15 个子包 | `./internal/service/member/... ./internal/service/tenant/...` |
 | 7 | 搬出 `role`、`user` | 17 个子包 | `./internal/service/member/... ./internal/service/notification/... ./internal/service/tenant/...` |
-| 8 | 搬出 `identity`；根目录只剩根测试包；改 `controller_structure_test.go`、`docs/vogo/standards/server-service-boundaries.md`、4.7 列的文档与脚本；加 4.9 的防回流检查 | 18 个子包，根目录无正式代码 | 全量，见下 |
+| 8 | 搬出 `identity`；根目录只剩根测试包；改 `controller_structure_test.go`、`docs/vogo/development/server-service-boundaries.md`、4.7 列的文档与脚本；加 4.9 的防回流检查 | 18 个子包，根目录无正式代码 | 全量，见下 |
 
 每步内的搬家动作：`git mv` 文件到子包目录 → 改 `package` 声明 → 按附录 A 把被别的子包用到的名字改成导出名 → 根包剩余代码、包外调用方改导入（别名见 4.8）→ 搬对应测试（附录 B）、补 `main_test.go`、改源码路径（附录 C）→ 跑上面的命令。文件内容只改 `package`、导出名和导入，改动量远小于文件一半，git 的改名检测能认出，`git log --follow` 可以追到原来的历史。只做 `git mv` 不改内容的提交编译不过，所以不单独提交。
 
@@ -754,7 +754,7 @@ go test ./...
 VOGO_PG_INTEGRATION_RESET=1 bash scripts/ci/test-postgres.sh
 ```
 
-（指向一次性测试库和测试 Redis，见 `docs/vogo/standards/product-ci.md`。）
+（指向一次性测试库和测试 Redis，见 `docs/vogo/development/product-ci.md`。）
 
 ```bash
 go run ./hack/permission-regression test ./internal/service/system/... ./internal/service/configcenter ./internal/service/jobcenter -run '^TestManagedAPI|^TestRoleWorkspace|^TestConfigClientEnforcesFresh|^TestTriggerRechecksRole' -count=1 -v

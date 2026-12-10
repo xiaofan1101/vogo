@@ -4,7 +4,7 @@
 
 新页面照第 4、5 节的参考实现写，不自创新的写法。现有页面里与本页不一致的写法不作为新代码的依据；代码生成器的前端模板（`apps/server/internal/service/devtool/tpl/frontend`）也按本页，生成结果与本页不一致时改模板。
 
-相关规范：后端接口与权限见[后端开发规范](backend-development.md)；列表筛选见[业务列表筛选](list-page-search.md)；页面拆分见[后台页面职责拆分](frontend-page-boundaries.md)；字典见[字典约定](dictionaries.md)；格式化、lint、提交检查见[规范](../../src/guide/project/standard.md)。
+相关规范：后端接口与权限见[后端开发规范](backend.md)；列表筛选见[业务列表筛选](list-page-search.md)；页面拆分见[后台页面职责拆分](frontend-page-boundaries.md)；字典见[字典约定](dictionaries.md)；格式化、lint、提交检查见[规范](../../src/guide/project/standard.md)。
 
 ## 1. 技术栈与目录
 
@@ -95,7 +95,7 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。
 - 查询和重置回到第 1 页并清空勾选；页面末尾调用 `useFieldAccess('<资源码>')`。
 
-代码生成器生成的列表页（`tpl/frontend/index.vue.tpl`）同样按本节写：`BusinessDataView` 传 `resource="<资源码>"` 和回收站列表显示的列 `:fields`（与后端回收站资源的列一致），查询项带 `data-field`，「更多筛选」是 `completeListFilterFields('<资源码>', [创建时间区间])`，末尾调用 `useFieldAccess('<资源码>')`。搜索栏按查询方式生成控件：区间是 `HistoryRangePicker`（时间用 `setFilterDateRange`、日期用 `setFilterCalendarRange` 换算成起止参数）或最小值、最大值两个数字输入框，`IN`、`NOT IN` 是多选（绑定字典时是字典多选，否则可输入多个值），布尔是是、否下拉，绑定字典的单值是 `DictSelect`（各类型支持的查询方式见后端规范第 4 节）。资源码是 `<模块>:<表名>`，表名里的下划线换成连字符，后端的权限码、回收站资源、「更多筛选」目录和字段权限目录都用它（见[后端开发规范](backend-development.md)第 4 节「代码生成的模块」）。生成的列表页的行为测试是 `views/dev/gen/__tests__/generated-list-page.test.ts`，挂载由后端测试保持最新的 golden 页面（同目录的 `generated-list/`）。
+代码生成器生成的列表页（`tpl/frontend/index.vue.tpl`）同样按本节写：`BusinessDataView` 传 `resource="<资源码>"` 和回收站列表显示的列 `:fields`（与后端回收站资源的列一致），查询项带 `data-field`，「更多筛选」是 `completeListFilterFields('<资源码>', [创建时间区间])`，末尾调用 `useFieldAccess('<资源码>')`。搜索栏按查询方式生成控件：区间是 `HistoryRangePicker`（时间用 `setFilterDateRange`、日期用 `setFilterCalendarRange` 换算成起止参数）或最小值、最大值两个数字输入框，`IN`、`NOT IN` 是多选（绑定字典时是字典多选，否则可输入多个值），布尔是是、否下拉，绑定字典的单值是 `DictSelect`（各类型支持的查询方式见后端规范第 4 节）。资源码是 `<模块>:<表名>`，表名里的下划线换成连字符，后端的权限码、回收站资源、「更多筛选」目录和字段权限目录都用它（见[后端开发规范](backend.md)第 4 节「代码生成的模块」）。生成的列表页的行为测试是 `views/dev/gen/__tests__/generated-list-page.test.ts`，挂载由后端测试保持最新的 golden 页面（同目录的 `generated-list/`）。
 
 ```ts
 const columns = computed(() => [
@@ -290,7 +290,7 @@ async function handleOk() {
 
 ## 19. 新增页面检查清单
 
-1. 后端接口、权限码、菜单和按钮行已按[后端开发规范](backend-development.md)第 17 节完成。
+1. 后端接口、权限码、菜单和按钮行已按[后端开发规范](backend.md)第 17 节完成。
 2. `src/api/<领域>/<资源>.ts`：命名空间类型 + `xxxApi` 函数。
 3. `src/views/<领域>/<页面>/index.vue`：照第 4 节；`edit.vue`：照第 5 节。
 4. `src/router/routes/modules/<领域>.ts`：路由镜像，name 与后端菜单、`defineOptions` 一致。

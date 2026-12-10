@@ -6,7 +6,7 @@
 
 相关规范：
 
-- 建表、事务、索引、Raw SQL、初始化 SQL：[数据库开发规范](database-development.md)
+- 建表、事务、索引、Raw SQL、初始化 SQL：[数据库开发规范](database.md)
 - 字典：[字典约定](dictionaries.md)
 - `service` 子包清单与边界：[服务包边界](server-service-boundaries.md)
 - 后端文字翻译的设计与已知局限：[后端文字按编码翻译](../superpowers/specs/2026-12-05-server-text-i18n-design.md)
@@ -77,7 +77,7 @@ apps/server/
 | Service      | `internal/service/system/org/post.go`                                                                  |
 | 路由         | `internal/router/admin/system.go` 的 `/post` 分组                                                      |
 | 权限         | `internal/middleware/permission.go` 的 `permissionRules`                                               |
-| 前端         | 见[前端开发规范](frontend-development.md)第 4 节                                                       |
+| 前端         | 见[前端开发规范](frontend.md)第 4 节                                                                   |
 
 ### 3.1 标准接口
 
@@ -264,7 +264,7 @@ return err
 | 事项               | 位置                                                                                                                                                                                                                                      | 检查                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | 建表、索引、RLS    | `manifest/sql/shared.sql`；新租户表加进 `internal/library/tenancy` 的 `tenantScopedTables`                                                                                                                                                | `repocheck/tenant_table_contract_test.go`              |
-| 生成 dao/do/entity | 按[数据库开发规范](database-development.md)运行 `gf gen dao`                                                                                                                                                                              | —                                                      |
+| 生成 dao/do/entity | 按[数据库开发规范](database.md)运行 `gf gen dao`                                                                                                                                                                                          | —                                                      |
 | 路由               | `internal/router/admin/<模块>.go`                                                                                                                                                                                                         | —                                                      |
 | 权限规则           | `internal/middleware/permission.go` 的 `permissionRules`（或免检列表）                                                                                                                                                                    | `middleware/permission_test.go`：受保护路由都要有规则  |
 | 菜单与按钮         | `shared.sql` 的 `admin_menu` 种子：页面行 `type=2`、`component` 写 `#/views/...`；按钮行 `type=3`、带 `auth_code`；标题写 `menu.seed.<Name>`                                                                                              | 种子文字翻译测试                                       |
@@ -278,7 +278,7 @@ return err
 | 字段权限           | 重新生成 `internal/library/fieldpolicy/catalog.json`（第 14 节）；有行级范围的资源注册 `fieldpolicy.RegisterRecordAccess`，没有的在 `repocheck/field_record_scope_test.go` 写明理由                                                       | CI `field_catalog.py --check`                          |
 | 列表筛选           | `internal/library/listfilter/catalog.json` 加资源（前端共用）                                                                                                                                                                             | —                                                      |
 | 生成文档           | `go run ./hack/tools/gen-api-contract`、`go run ./hack/tools/gen-permission-matrix`（第 14 节）                                                                                                                                           | CI 比对权限矩阵                                        |
-| 前端               | API、类型、页面、语言包，见[前端开发规范](frontend-development.md)                                                                                                                                                                        | —                                                      |
+| 前端               | API、类型、页面、语言包，见[前端开发规范](frontend.md)                                                                                                                                                                                    | —                                                      |
 
 普通 CRUD 不用在代码里调用 `operlog`，中间件会按路由自动记录；只有平台级、关键操作才先 `operlog.Require(ctx)` 再 `operlog.Record(...)`，对象类型登记 `operlog.targets.<类型>` 文案。
 
@@ -308,7 +308,7 @@ return err
 表的要求：
 
 - 主键是名为 `id` 的 `bigint`；有标准列 `tenant_id`、`created_by`、`updated_by`、`deleted_by`、`created_at`、`updated_at`、`deleted_at`。缺任何一列，预览和执行生成都拒绝并列出缺的列：生成的代码按租户查询、写创建人修改人删除人，删除是软删除，回收站按删除人、删除时间列出和恢复。不需要 `delete_batch_id`，生成的删除不级联别的表。
-- 表按[数据库开发规范](database-development.md)的标准建表模板建在 shared schema，并写进 `manifest/sql/shared.sql`。生成器写不了建表语句、RLS 和索引，预览和执行生成前按初始化 SQL 和数据库目录核对，缺的项一次列出并拒绝（`devtool.table_setup_incomplete`）：初始化 SQL 里有建表语句、`ENABLE`/`FORCE ROW LEVEL SECURITY` 和租户隔离策略；数据库里启用并强制了行级安全，有 `FOR ALL`、按 `current_setting('app.tenant_id', true)` 比较 `tenant_id` 的策略（`WITH CHECK` 不写时 PostgreSQL 用 `USING` 检查写入）；`tenant_id` 不能为空，有以 `tenant_id` 开头的索引；没有数据库外键。这些条件也是生成的模块把表登记进租户表白名单的前提：白名单要与初始化 SQL 里启用 RLS 的表一致（`repocheck/tenant_table_contract_test.go`）。
+- 表按[数据库开发规范](database.md)的标准建表模板建在 shared schema，并写进 `manifest/sql/shared.sql`。生成器写不了建表语句、RLS 和索引，预览和执行生成前按初始化 SQL 和数据库目录核对，缺的项一次列出并拒绝（`devtool.table_setup_incomplete`）：初始化 SQL 里有建表语句、`ENABLE`/`FORCE ROW LEVEL SECURITY` 和租户隔离策略；数据库里启用并强制了行级安全，有 `FOR ALL`、按 `current_setting('app.tenant_id', true)` 比较 `tenant_id` 的策略（`WITH CHECK` 不写时 PostgreSQL 用 `USING` 检查写入）；`tenant_id` 不能为空，有以 `tenant_id` 开头的索引；没有数据库外键。这些条件也是生成的模块把表登记进租户表白名单的前提：白名单要与初始化 SQL 里启用 RLS 的表一致（`repocheck/tenant_table_contract_test.go`）。
 - 后台「可视化建表」建出的表直接满足上面的条件：受控建表函数 `public.vogo_create_visual_table` 按模板建表（`tenant_id` 默认 `'default'`、`idx_<表>_tenant` 索引、启用并强制 RLS、租户隔离策略），建好后从数据库目录读出建表语句（列、约束、注释、索引、RLS 和策略，写法同 shared.sql 现有的表），追加到 `shared.sql` 最后的 `COMMIT;` 之前。建表和写文件在同一个 DDL 事务里：写不进文件（`devtool.init_sql_write_failed`）就不建表，文件先写临时文件再改名替换，不留半截内容；`shared.sql` 里已有的同名表拒绝重复建（`devtool.table_in_init_sql`）。和代码生成一样只在开发环境可用。
 - 全新表的端到端（生成模块用一张新表，`repocheck` 的白名单与 RLS 一致检查随之通过）没有自动测试：需要 `gf gen dao` 生成的 dao 才能编译生成的代码。现有覆盖是三部分：白名单登记入口的单元测试（`tenancy`、`relations`）、生成代码的编译测试（`TestGeneratedGoCodeCompiles`，含登记调用）、生成前的表检查和可视化建表的连库测试（保证初始化 SQL 里有这张表的 `ENABLE ROW LEVEL SECURITY`）。
 - 表里引用别的表 ID 的列由生成器登记，不手写：跨租户恢复备份时按登记改写 ID，删除前的引用检查、回收站恢复前的父记录检查和孤儿数据巡检也按它，没登记时跨租户恢复会留下原租户的 ID。规则在 `internal/service/devtool/gen_references.go`：
@@ -390,7 +390,7 @@ return err
 - 接口响应里的时间一律是字符串，由 `viewtime.Format` 转成 UTC RFC 3339（`2026-12-03T08:04:05Z`）；API 响应结构里不放 `gtime` 字段，ORM 扫描目标的时间字段用 `*gtime.Time`（repocheck 检查）。
 - 请求里的时间按带时区偏移的 RFC 3339 接收；列表的创建时间范围用 `listfilter.ParseListCreatedRange`，`createdFrom` 包含、`createdTo` 不包含。
 - 按天统计、到期等业务日界线按租户时区计算，不用服务器本地时区。
-- 前端按界面时区显示，见[前端开发规范](frontend-development.md)第 10 节。
+- 前端按界面时区显示，见[前端开发规范](frontend.md)第 10 节。
 
 ## 8. 日志
 
@@ -443,7 +443,7 @@ return err
 
 - 项目没有消息队列。异步一律是「数据库队列表 + 轮询 worker」：业务事务里写入队列行，worker 在事务外投递；领取任务用 `FOR UPDATE SKIP LOCKED`。参考 `notification_delivery`、`sys_export_task`。
 - 常驻 worker 写成 `Start(ctx)` + `sync.Once` 起一个 goroutine，内部 `time.NewTicker` 循环并响应 `ctx.Done()`（`service/notification/notification_worker.go`）；在 `internal/cmd/boot.go` 里按顺序启动。按租户公平调度用 `utility/tenantdispatch`，重任务名额用 `utility/tenantslots`。
-- 队列表要有保留期和分批清理，见[数据库开发规范](database-development.md)。
+- 队列表要有保留期和分批清理，见[数据库开发规范](database.md)。
 
 ## 11. 配置
 
@@ -493,12 +493,12 @@ return err
 - ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。
 - 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
 - 接口定义变化后按现有模式手写 controller 并在 `internal/router` 绑定。不运行 `gf gen ctrl`：它按 GoFrame 默认目录生成，和本项目按模块分包的控制器结构不符，会生成几百个无用文件。
-- `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database-development.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
+- `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
 
 ## 14. 接口变化后要同步的内容
 
 - 动手前先查看同类模块和关键行为测试；局部逻辑、注释、文档修改不自动触发改表或代码生成。
-- 表结构变化：按[数据库开发规范](database-development.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
+- 表结构变化：按[数据库开发规范](database.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
 - 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
 - 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md`、`docs/vogo/generated/admin-openapi.json` 和 `internal/router/admin-openapi.json`。
 - 改了权限表后运行 `go run ./hack/tools/gen-permission-matrix`，再在仓库根目录 `pnpm exec oxfmt docs/vogo/generated/admin-permission-matrix.md`；CI 会比对。
@@ -560,7 +560,7 @@ return err
 9. i18n 中英文文案。
 10. 生成接口契约、权限矩阵、字段目录（第 14 节）。
 11. 连库测试：列表（造数据后查）、编辑、唯一冲突、删除引用、租户隔离。
-12. 前端按[前端开发规范](frontend-development.md)第 19 节。
+12. 前端按[前端开发规范](frontend.md)第 19 节。
 
 ## 18. 禁止清单
 

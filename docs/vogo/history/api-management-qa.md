@@ -13,7 +13,7 @@
 - 前端生产构建、内嵌资源测试及 Server 构建通过。本地服务 `/api/v1/health` 返回 200，匿名配置 API 和未注册 `/api/v2/` 路由均返回 403。
 - 本地先只读确认数据库目标，仅对 `shared` 执行显式迁移。没有执行全租户批量迁移、清库或自动发布接口。
 
-主要命令（当前数据库回归还需显式提供专用 `VOGO_REDIS_INTEGRATION_ADDR`，见 [产品 CI](../standards/product-ci.md)）：
+主要命令（当前数据库回归还需显式提供专用 `VOGO_REDIS_INTEGRATION_ADDR`，见 [产品 CI](../development/product-ci.md)）：
 
 ```sh
 pnpm -F @vben/web-antd-vogo run typecheck

@@ -30,7 +30,7 @@ pnpm install --frozen-lockfile
 go install github.com/gogf/gf/cmd/gf/v2@v2.10.4
 ```
 
-由操作者准备**空 PostgreSQL 数据库**，使用有创建角色权限的初始化账号，依次执行 [public.sql](apps/server/manifest/sql/public.sql) 和 [shared.sql](apps/server/manifest/sql/shared.sql)。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库开发规范](docs/vogo/standards/database-development.md)。
+由操作者准备**空 PostgreSQL 数据库**，使用有创建角色权限的初始化账号，依次执行 [public.sql](apps/server/manifest/sql/public.sql) 和 [shared.sql](apps/server/manifest/sql/shared.sql)。它们是当前初始化快照，不是可以反复运行的升级脚本，不能在已初始化的库上重复执行。Server 运行使用受限应用角色，不使用初始化管理员权限；细则见 [数据库开发规范](docs/vogo/development/database.md)。
 
 在 [Server 启动配置](apps/server/manifest/config/config.yaml) 中配置 PostgreSQL、Redis 连接和必需的安全设置，凭据按运行环境提供；业务配置通过系统后台管理。
 
@@ -74,9 +74,9 @@ pnpm build:portal
 (cd apps/server && VOGO_RUN_DB_TESTS=0 VOGO_PG_INTEGRATION_DSN= VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test ./...)
 ```
 
-上述 Go 命令跳过数据库集成测试。[产品 CI](docs/vogo/standards/product-ci.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
+上述 Go 命令跳过数据库集成测试。[产品 CI](docs/vogo/development/product-ci.md) 说明完整验证范围、专用可销毁 PostgreSQL 测试库、角色与隔离断言、前端内嵌验证，以及 Agent 和脚本检查。数据库测试跳过不代表通过。
 
-项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/vogo/standards/backend-development.md)、[前端](docs/vogo/standards/frontend-development.md)、[数据库](docs/vogo/standards/database-development.md) 开发规范。[架构审查及整改进度](docs/vogo/history/architecture-review-2026-09-27.md) 区分基线问题、已完成修改和待处理事项。
+项目按全新系统开发，只维护当前的一套契约，直接更新调用方并删除废弃实现，不保留历史兼容分支。开发遵循 [AGENTS.md](AGENTS.md) 和 [后端](docs/vogo/development/backend.md)、[前端](docs/vogo/development/frontend.md)、[数据库](docs/vogo/development/database.md) 开发规范。[架构审查及整改进度](docs/vogo/history/architecture-review-2026-09-27.md) 区分基线问题、已完成修改和待处理事项。
 
 ## 上游与许可证
 

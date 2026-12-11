@@ -33,9 +33,9 @@ const (
 	MessageCommand          = "control.command"
 	MessageConfigGet        = "config.get"
 	MessageDiagnosticReport = "diagnostic.report"
-	// MessageProfileChunk、MessageProfileResult 是 Agent 回传按需采集的剖析文件的一片和采集结果。
+	// MessageProfileChunk、MessageProfileFinish 是 Agent 回传按需采集的剖析文件的一片和采集结果。
 	MessageProfileChunk  = "diagnostic.profile.chunk"
-	MessageProfileResult = "diagnostic.profile.result"
+	MessageProfileFinish = "diagnostic.profile.finish"
 )
 
 type Envelope struct {

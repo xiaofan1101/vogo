@@ -1,10 +1,12 @@
 package monitor
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -199,7 +201,8 @@ func flushTelemetryBuckets(ctx context.Context, buckets map[telemetryBucketKey]*
 	retry := map[telemetryBucketKey]*telemetryBucket{}
 	for tenantID, tenantBuckets := range byTenant {
 		err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-			for key, bucket := range tenantBuckets {
+			for _, key := range sortedTelemetryKeys(tenantBuckets) {
+				bucket := tenantBuckets[key]
 				histogram, err := json.Marshal(bucket.Histogram)
 				if err != nil {
 					return err
@@ -220,6 +223,20 @@ func flushTelemetryBuckets(ctx context.Context, buckets map[telemetryBucketKey]*
 		}
 	}
 	return retry
+}
+
+// sortedTelemetryKeys 按唯一键 (bucket_at, method, route, status_class) 排好写入顺序。多个 Server 节点同时写同一分钟的桶时，
+// 各事务按同一顺序加行锁，只会排队等待；按 map 的随机顺序写会互相锁住对方要的行，被 PostgreSQL 判定死锁。
+func sortedTelemetryKeys(buckets map[telemetryBucketKey]*telemetryBucket) []telemetryBucketKey {
+	keys := make([]telemetryBucketKey, 0, len(buckets))
+	for key := range buckets {
+		keys = append(keys, key)
+	}
+	slices.SortFunc(keys, func(left, right telemetryBucketKey) int {
+		return cmp.Or(left.BucketAt.Compare(right.BucketAt), cmp.Compare(left.Method, right.Method),
+			cmp.Compare(left.Route, right.Route), cmp.Compare(left.StatusClass, right.StatusClass))
+	})
+	return keys
 }
 
 // retainTelemetryRetry 把写入失败的聚合桶放回重试队列，队列最多保留 capacity 个，返回丢弃的数量。

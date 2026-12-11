@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "espaces de noms de configuration",
   "relations.tables.config_namespace_link": "espaces de noms liés",
   "relations.tables.config_release": "historique des publications de configuration",
+  "relations.tables.diagnostic_capture_chunk": "Fichiers de capture de profilage",
   "relations.tables.flow_definition_role": "rôles initiateurs de workflow",
   "relations.tables.flow_event": "événements de workflow",
   "relations.tables.flow_task": "tâches de workflow",

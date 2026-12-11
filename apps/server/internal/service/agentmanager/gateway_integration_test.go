@@ -46,8 +46,8 @@ func (fakeProvider) Control(_ context.Context, _ agentmodel.Identity) ([]agentmo
 	return nil, nil
 }
 
-func (fakeProvider) Handle(_ context.Context, _ agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
-	return map[string]any{"received": message.Type}, nil, nil
+func (fakeProvider) Handle(_ context.Context, _ agentmodel.Identity, message Message) (any, error) {
+	return map[string]any{"received": message.Type}, nil
 }
 
 func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV1(t *testing.T) {

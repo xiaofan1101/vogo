@@ -1424,6 +1424,46 @@ CREATE TABLE shared.agent_diagnostic_sample (
     CONSTRAINT chk_agent_diagnostic_sample_values CHECK (cpu_percent >= 0 AND memory_bytes >= 0 AND heap_bytes >= 0 AND disk_free_bytes >= 0 AND goroutines >= 0 AND gc_pause_ns >= 0 AND open_fds >= 0 AND running_tasks >= 0 AND queue_depth >= 0 AND spool_bytes >= 0 AND outbox_items >= 0 AND dead_letter_items >= 0 AND reconnect_count >= 0 AND websocket_rtt_ms >= 0),
     CONSTRAINT chk_agent_diagnostic_sample_json CHECK (jsonb_typeof(handler_metrics) = 'object')
 );
+-- shared.diagnostic_capture
+CREATE TABLE shared.diagnostic_capture (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    target_type character varying(16) NOT NULL,
+    target_id character varying(32) NOT NULL,
+    target_name character varying(255) DEFAULT ''::character varying NOT NULL,
+    profile_types jsonb DEFAULT '[]'::jsonb NOT NULL,
+    seconds integer DEFAULT 0 NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    error_key character varying(128) DEFAULT ''::character varying NOT NULL,
+    error_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    error_text text DEFAULT ''::text NOT NULL,
+    size bigint DEFAULT 0 NOT NULL,
+    sha256 character varying(64) DEFAULT ''::character varying NOT NULL,
+    received_bytes bigint DEFAULT 0 NOT NULL,
+    next_seq integer DEFAULT 0 NOT NULL,
+    deadline timestamp with time zone NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    created_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT diagnostic_capture_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_diagnostic_capture_target_type CHECK (target_type IN ('server', 'agent')),
+    CONSTRAINT chk_diagnostic_capture_status CHECK (status IN ('pending', 'collecting', 'done', 'failed')),
+    CONSTRAINT chk_diagnostic_capture_json CHECK (jsonb_typeof(profile_types) = 'array' AND jsonb_typeof(error_params) = 'object'),
+    CONSTRAINT chk_diagnostic_capture_values CHECK (seconds >= 0 AND size >= 0 AND size <= 33554432 AND received_bytes >= 0 AND received_bytes <= 33554432 AND next_seq >= 0)
+);
+-- shared.diagnostic_capture_chunk
+CREATE TABLE shared.diagnostic_capture_chunk (
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    capture_id bigint NOT NULL,
+    seq integer NOT NULL,
+    data bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT diagnostic_capture_chunk_pkey PRIMARY KEY (tenant_id, capture_id, seq),
+    CONSTRAINT chk_diagnostic_capture_chunk_seq CHECK (seq >= 0),
+    CONSTRAINT chk_diagnostic_capture_chunk_size CHECK (octet_length(data) > 0 AND octet_length(data) <= 262144)
+);
 -- shared.job_definition
 CREATE TABLE shared.job_definition (
     id bigint NOT NULL,
@@ -1679,6 +1719,8 @@ CREATE INDEX idx_agent_node_certificate_expiry ON shared.agent_node_certificate 
 -- shared.agent_diagnostic_sample indexes
 CREATE INDEX idx_agent_diagnostic_sample_node_time ON shared.agent_diagnostic_sample USING btree (tenant_id, node_id, collected_at DESC);
 CREATE INDEX idx_agent_diagnostic_sample_environment_time ON shared.agent_diagnostic_sample USING btree (tenant_id, runtime_environment_id, collected_at DESC);
+-- shared.diagnostic_capture indexes
+CREATE INDEX idx_diagnostic_capture_tenant_created ON shared.diagnostic_capture USING btree (tenant_id, created_at DESC);
 -- shared.job_definition indexes
 CREATE UNIQUE INDEX uk_job_definition_code ON shared.job_definition USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_definition_due ON shared.job_definition USING btree (tenant_id, status, next_trigger_at) WHERE (deleted_at IS NULL);
@@ -2114,6 +2156,12 @@ ALTER TABLE shared.agent_node_certificate FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.agent_diagnostic_sample ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_agent_diagnostic_sample ON shared.agent_diagnostic_sample USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.agent_diagnostic_sample FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.diagnostic_capture ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_diagnostic_capture ON shared.diagnostic_capture USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.diagnostic_capture FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.diagnostic_capture_chunk ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_diagnostic_capture_chunk ON shared.diagnostic_capture_chunk USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+ALTER TABLE shared.diagnostic_capture_chunk FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.job_definition ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_job_definition ON shared.job_definition USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.job_definition FORCE ROW LEVEL SECURITY;
@@ -2148,6 +2196,31 @@ COMMENT ON COLUMN shared.agent_node.secret_hash IS '完整 Bearer token 的 SHA-
 COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥只保存用平台加密主密钥信封加密的密文';
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
 COMMENT ON TABLE shared.agent_diagnostic_sample IS 'Agent 性能与运行诊断时序样本';
+COMMENT ON TABLE shared.diagnostic_capture IS '性能诊断的一次剖析采集（Server 实例或 Agent），结果文件分片存在 diagnostic_capture_chunk，保留 7 天';
+COMMENT ON COLUMN shared.diagnostic_capture.id IS '采集编号（雪花编号）';
+COMMENT ON COLUMN shared.diagnostic_capture.tenant_id IS '所属租户；Server 实例的采集属于平台租户';
+COMMENT ON COLUMN shared.diagnostic_capture.target_type IS '采集对象：server 是 Server 实例，agent 是本租户的 Agent';
+COMMENT ON COLUMN shared.diagnostic_capture.target_id IS 'Server 实例的雪花节点号，或 Agent 节点记录编号';
+COMMENT ON COLUMN shared.diagnostic_capture.target_name IS '发起时的对象名称，对象删除后仍可显示';
+COMMENT ON COLUMN shared.diagnostic_capture.profile_types IS '所选剖析类型数组：cpu、heap、goroutine、mutex、block';
+COMMENT ON COLUMN shared.diagnostic_capture.seconds IS 'CPU、锁竞争、阻塞共用的采集时长（秒）；只选快照类型时为 0';
+COMMENT ON COLUMN shared.diagnostic_capture.status IS '状态：pending 等待领取，collecting 采集中，done 已完成，failed 失败；过了期限未完成的按超时显示';
+COMMENT ON COLUMN shared.diagnostic_capture.error_key IS '失败原因编码，读出时按查看人的语言翻译';
+COMMENT ON COLUMN shared.diagnostic_capture.error_params IS '失败原因编码的参数';
+COMMENT ON COLUMN shared.diagnostic_capture.error_text IS '采集端或 Agent 报回的失败原文';
+COMMENT ON COLUMN shared.diagnostic_capture.size IS '打包后 zip 的字节数，最大 32 MiB';
+COMMENT ON COLUMN shared.diagnostic_capture.sha256 IS '打包后 zip 的 SHA-256 摘要';
+COMMENT ON COLUMN shared.diagnostic_capture.received_bytes IS 'Agent 回传中已收到的字节数';
+COMMENT ON COLUMN shared.diagnostic_capture.next_seq IS 'Agent 回传中下一片的序号';
+COMMENT ON COLUMN shared.diagnostic_capture.deadline IS '完成期限：等待领取、采集时长和回传余量之和';
+COMMENT ON COLUMN shared.diagnostic_capture.started_at IS '对象领取并开始采集的时间';
+COMMENT ON COLUMN shared.diagnostic_capture.finished_at IS '完成或失败的时间';
+COMMENT ON COLUMN shared.diagnostic_capture.created_by IS '发起人';
+COMMENT ON TABLE shared.diagnostic_capture_chunk IS '性能诊断采集结果 zip 的分片，按序号拼接即完整文件，随采集记录一起删除';
+COMMENT ON COLUMN shared.diagnostic_capture_chunk.tenant_id IS '所属租户，与采集记录一致';
+COMMENT ON COLUMN shared.diagnostic_capture_chunk.capture_id IS '所属采集记录编号';
+COMMENT ON COLUMN shared.diagnostic_capture_chunk.seq IS '分片序号，从 0 开始连续';
+COMMENT ON COLUMN shared.diagnostic_capture_chunk.data IS '分片内容，每片最大 256 KiB';
 COMMENT ON TABLE shared.job_definition IS '任务定义；调度类型与触发来源分离';
 COMMENT ON TABLE shared.job_dependency IS '任务父子依赖边';
 COMMENT ON TABLE shared.job_execution IS '任务执行实例';

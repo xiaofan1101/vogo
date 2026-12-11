@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "Mevcut bir Agent yapılandırmasının çalışma ortamı ve türü değiştirilemez.",
   "agent.configuration_target_invalid": "Agent yapılandırmasının çalışma ortamı veya türü geçersiz.",
   "agent.configuration_unavailable": "Agent yapılandırması mevcut değil veya etkin değil.",
+  "agent.connection_directory_unavailable": "Agent bağlantı dizini geçici olarak kullanılamıyor. Daha sonra yenileyin.",
   "agent.credential_agent_id_mismatch": "Agent kimlik bilgileri Agent kimliğiyle eşleşmiyor.",
   "agent.credential_invalidated": "Agent kimlik bilgileri artık geçerli değil.",
   "agent.csr_invalid": "Agent CSR'si geçersiz veya kimlikle eşleşmiyor.",

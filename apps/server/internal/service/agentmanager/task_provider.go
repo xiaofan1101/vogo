@@ -75,7 +75,7 @@ func (p *TaskProvider) Control(ctx context.Context, identity agentmodel.Identity
 	return append(commandOutbound(commands), profileCommands(ctx, identity)...), nil
 }
 
-func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	switch message.Type {
 	case agentmodel.MessageRegister:
 		return p.register(ctx, identity, message)
@@ -98,60 +98,60 @@ func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity,
 	case agentmodel.MessageDiagnosticReport:
 		return p.diagnostic(ctx, identity, message)
 	case agentmodel.MessageProfileChunk:
-		return p.profileChunk(identity, message)
-	case agentmodel.MessageProfileResult:
-		return p.profileResult(identity, message)
+		return p.profileChunk(ctx, identity, message)
+	case agentmodel.MessageProfileFinish:
+		return p.profileResult(ctx, identity, message)
 	default:
-		return nil, nil, publicInputError("agent.task_message_type_unsupported")
+		return nil, publicInputError("agent.task_message_type_unsupported")
 	}
 }
 
-func (p *TaskProvider) configuration(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) configuration(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.ConfigGetRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	response, err := AgentManager().AgentConfiguration(ctx, identity, request)
-	return response, nil, err
+	return response, err
 }
 
-func (p *TaskProvider) diagnostic(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) diagnostic(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var report agentmodel.DiagnosticReport
 	if err := decodePayload(message.Payload, &report); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := AgentManager().AgentDiagnostic(ctx, identity, report); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
-func (p *TaskProvider) profileChunk(identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) profileChunk(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var chunk agentmodel.ProfileChunk
 	if err := decodePayload(message.Payload, &chunk); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if err := profileChunk(identity, chunk); err != nil {
-		return nil, nil, err
+	if err := profileChunk(ctx, identity, chunk); err != nil {
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
-func (p *TaskProvider) profileResult(identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) profileResult(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var result agentmodel.ProfileResult
 	if err := decodePayload(message.Payload, &result); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if err := profileResult(identity, result); err != nil {
-		return nil, nil, err
+	if err := profileResult(ctx, identity, result); err != nil {
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
-func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskRegisterRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	data, err := p.service.AgentRegister(ctx, taskIdentity(identity), jobmodel.AgentRegisterInput{
 		AgentId: request.AgentId, Environment: request.Environment, Hostname: request.Hostname, Version: request.Version,
@@ -159,40 +159,40 @@ func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identit
 		TotalSlots: request.TotalSlots, Ip: message.RemoteHost,
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	return agentmodel.TaskRegisterResponse{
 		Accepted: data.Accepted, Message: data.Message, HeartbeatIntervalSeconds: data.HeartbeatIntervalSeconds,
 		LeaseTTLSeconds: data.LeaseTTLSeconds, MaxLogChunkBytes: data.MaxLogChunkBytes,
-	}, nil, nil
+	}, nil
 }
 
-func (p *TaskProvider) heartbeat(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) heartbeat(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskHeartbeatRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	running := make([]jobmodel.AgentRunningAttempt, 0, len(request.Running))
 	for _, item := range request.Running {
 		executionID, err := parsePositiveID(item.ExecutionId, "agent.name_execution_id")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		jobID, err := parsePositiveID(item.JobId, "agent.name_job_id")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		shardID, err := parseOptionalID(item.ShardId, "agent.name_shard_id")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		attemptID, err := parsePositiveID(item.AttemptId, "agent.name_attempt_id")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		leaseToken, err := parsePositiveID(item.LeaseToken, "agent.name_lease_token")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		running = append(running, jobmodel.AgentRunningAttempt{
 			ExecutionId: executionID, JobId: jobID, ShardId: shardID, AttemptId: attemptID, LeaseToken: leaseToken,
@@ -204,29 +204,29 @@ func (p *TaskProvider) heartbeat(ctx context.Context, identity agentmodel.Identi
 		TotalSlots: request.TotalSlots, AvailableSlots: request.AvailableSlots, Running: running,
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return agentmodel.TaskHeartbeatResponse{}, nil, nil
+	return agentmodel.TaskHeartbeatResponse{}, nil
 }
 
-func (p *TaskProvider) poll(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) poll(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskPollRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	data, err := p.service.AgentPoll(ctx, taskIdentity(identity), jobmodel.AgentPollInput{
 		AgentId: request.AgentId, Environment: request.Environment, AvailableSlots: request.AvailableSlots,
 		WaitSeconds: request.WaitSeconds, Capabilities: request.Capabilities,
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	assignments := make([]agentmodel.TaskAssignment, 0, len(data.Assignments))
 	for _, item := range data.Assignments {
 		payload := make(map[string]any)
 		if len(item.Payload) > 0 && string(item.Payload) != "null" {
 			if err = json.Unmarshal(item.Payload, &payload); err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 		}
 		assignments = append(assignments, agentmodel.TaskAssignment{
@@ -237,44 +237,44 @@ func (p *TaskProvider) poll(ctx context.Context, identity agentmodel.Identity, m
 			IdempotencyKey: item.IdempotencyKey, ShardIndex: item.ShardIndex, ShardTotal: item.ShardTotal,
 		})
 	}
-	return agentmodel.TaskPollResponse{Assignments: assignments}, nil, nil
+	return agentmodel.TaskPollResponse{Assignments: assignments}, nil
 }
 
-func (p *TaskProvider) start(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) start(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskStartRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	input, err := toStartInput(request)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err = p.service.AgentStart(ctx, taskIdentity(identity), input); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
-func (p *TaskProvider) renew(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) renew(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskRenewRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	items := make([]jobmodel.AgentLeaseRef, 0, len(request.Items))
 	for _, item := range request.Items {
 		attemptID, err := parsePositiveID(item.AttemptId, "agent.name_attempt_id")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		leaseToken, err := parsePositiveID(item.LeaseToken, "agent.name_lease_token")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		items = append(items, jobmodel.AgentLeaseRef{AttemptId: attemptID, LeaseToken: leaseToken})
 	}
 	data, err := p.service.AgentRenew(ctx, taskIdentity(identity), jobmodel.AgentRenewInput{AgentId: request.AgentId, Items: items})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	results := make([]agentmodel.TaskRenewResult, 0, len(data.Items))
 	for _, item := range data.Items {
@@ -283,60 +283,60 @@ func (p *TaskProvider) renew(ctx context.Context, identity agentmodel.Identity, 
 			LeaseExpiresAt: item.LeaseExpiresAt, Reason: item.Reason,
 		})
 	}
-	return agentmodel.TaskRenewResponse{Items: results}, nil, nil
+	return agentmodel.TaskRenewResponse{Items: results}, nil
 }
 
-func (p *TaskProvider) logs(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) logs(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskLogsRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	chunks := make([]jobmodel.AgentLogChunk, 0, len(request.Chunks))
 	for _, item := range request.Chunks {
 		chunk, err := toLogChunk(item)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		chunks = append(chunks, chunk)
 	}
 	if err := p.service.AgentLogs(ctx, taskIdentity(identity), jobmodel.AgentLogsInput{AgentId: request.AgentId, Chunks: chunks}); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
-func (p *TaskProvider) complete(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) complete(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskCompleteRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	input, err := toCompleteInput(request)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err = p.service.AgentComplete(ctx, taskIdentity(identity), input); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
-func (p *TaskProvider) commandAck(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+func (p *TaskProvider) commandAck(ctx context.Context, identity agentmodel.Identity, message Message) (any, error) {
 	var request agentmodel.TaskCommandAckRequest
 	if err := decodePayload(message.Payload, &request); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if id, isProfile := parseProfileCommandID(request.CommandId); isProfile {
 		if err := profileAck(ctx, identity, id, request); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		return agentmodel.EmptyResponse{}, nil, nil
+		return agentmodel.EmptyResponse{}, nil
 	}
 	if err := p.service.AgentCommandAck(ctx, taskIdentity(identity), jobmodel.AgentCommandAckInput{
 		AgentId: request.AgentId, CommandId: request.CommandId, Status: request.Status, Message: request.Message,
 	}); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return agentmodel.EmptyResponse{}, nil, nil
+	return agentmodel.EmptyResponse{}, nil
 }
 
 func decodePayload(payload json.RawMessage, target any) error {

@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "구성 네임스페이스",
   "relations.tables.config_namespace_link": "연결 네임스페이스",
   "relations.tables.config_release": "구성 게시 기록",
+  "relations.tables.diagnostic_capture_chunk": "성능 진단 수집 파일",
   "relations.tables.flow_definition_role": "워크플로 기안 역할",
   "relations.tables.flow_event": "워크플로 이벤트",
   "relations.tables.flow_task": "워크플로 작업",

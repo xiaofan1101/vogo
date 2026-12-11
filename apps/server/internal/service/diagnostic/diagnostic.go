@@ -19,7 +19,10 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/library/tenancy/validation"
+	"vogo/internal/model"
+	"vogo/internal/service/audituser"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/snowflake"
 )
@@ -40,9 +43,9 @@ type CollectInput struct {
 	Seconds      int
 }
 
-// Download 是一次采集的打包文件。
+// Download 是一次采集的打包文件（zip，最大 32 MiB）。
 type Download struct {
-	Path     string
+	Content  []byte
 	FileName string
 }
 
@@ -67,13 +70,13 @@ func requireAccess(ctx context.Context, targetType diagnostics.TargetType) (stri
 	return tenantID, nil
 }
 
-// List 返回数据目录下本租户这一类对象的采集，失败原因按查看人的语言翻译。
+// List 返回本租户这一类对象的采集，失败原因按查看人的语言翻译，发起人显示为账号名称。
 func List(ctx context.Context, targetType diagnostics.TargetType) ([]Item, error) {
 	tenantID, err := requireAccess(ctx, targetType)
 	if err != nil {
 		return nil, err
 	}
-	records, err := diagnostics.DefaultStore.List(tenantID)
+	records, err := diagnostics.DefaultStore.List(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +86,16 @@ func List(ctx context.Context, targetType diagnostics.TargetType) ([]Item, error
 		if record.TargetType == targetType {
 			items = append(items, toItem(ctx, record, now))
 		}
+	}
+	audits := make([]model.AuditInfo, len(items))
+	for index, item := range items {
+		audits[index].CreatedBy = item.CreatedBy
+	}
+	if err := audituser.Fill(ctx, tenantID, audits, func(info *model.AuditInfo) *model.AuditInfo { return info }); err != nil {
+		return nil, err
+	}
+	for index := range items {
+		items[index].CreatedByName = audits[index].CreatedByName
 	}
 	return items, nil
 }
@@ -120,23 +133,28 @@ func Collect(ctx context.Context, input CollectInput) (string, error) {
 	if !target.Online {
 		return "", inputerror.Invalid("diagnostics.target_offline", i18n.Params{"name": target.Name})
 	}
-	if err := ensureCapacity(tenantID); err != nil {
+	if err := ensureCapacity(ctx, tenantID); err != nil {
 		return "", err
 	}
 	now := time.Now()
 	record := diagnostics.Record{
 		ID: strconv.FormatInt(snowflake.GenID(), 10), TenantID: tenantID, TargetType: input.TargetType,
 		TargetID: input.TargetID, TargetName: target.Name, ProfileTypes: types, Seconds: seconds,
-		Status: diagnostics.StatusPending, CreatedBy: bizctx.UserID(ctx), CreatedByName: bizctx.Username(ctx),
-		CreatedAt: now, Deadline: diagnostics.DeadlineFor(now, types, seconds),
+		Status: diagnostics.StatusPending, CreatedBy: bizctx.UserID(ctx), CreatedAt: now,
+		Deadline: diagnostics.DeadlineFor(now, types, seconds),
 	}
-	if err := diagnostics.DefaultStore.Create(record); err != nil {
+	if err := diagnostics.DefaultStore.Create(ctx, record); err != nil {
 		return "", err
 	}
-	if err := diagnostics.Enqueue(ctx, diagnostics.RequestFor(record)); err != nil {
-		_ = diagnostics.DefaultStore.Delete(tenantID, record.ID)
-		return "", err
-	}
+	// 记录提交后才交给对象领取：提交前领取的话，别的节点上的对象读不到这条记录。
+	tenancy.AfterCommit(ctx, func(ctx context.Context) {
+		if err := diagnostics.Enqueue(ctx, diagnostics.RequestFor(record)); err != nil {
+			g.Log().Warningf(ctx, "诊断采集请求登记失败 tenant=%s id=%s error=%s", tenantID, record.ID, safelog.DiagnosticError(err))
+			if failErr := diagnostics.DefaultStore.Fail(ctx, tenantID, record.ID, i18n.M("diagnostics.error_collect_failed"), ""); failErr != nil {
+				g.Log().Warningf(ctx, "诊断采集失败状态写入失败 tenant=%s id=%s error=%s", tenantID, record.ID, safelog.DiagnosticError(failErr))
+			}
+		}
+	})
 	return record.ID, nil
 }
 
@@ -160,8 +178,8 @@ func normalizeRequest(profileTypes []diagnostics.ProfileType, seconds int) ([]di
 }
 
 // ensureCapacity 限制一个租户同时进行的采集数，避免一次点出很多份剖析拖慢目标进程。
-func ensureCapacity(tenantID string) error {
-	records, err := diagnostics.DefaultStore.List(tenantID)
+func ensureCapacity(ctx context.Context, tenantID string) error {
+	records, err := diagnostics.DefaultStore.List(ctx, tenantID)
 	if err != nil {
 		return err
 	}
@@ -183,16 +201,16 @@ func load(ctx context.Context, targetType diagnostics.TargetType, id string) (di
 	if err != nil {
 		return diagnostics.Record{}, err
 	}
-	return loadRecord(tenantID, targetType, id)
+	return loadRecord(ctx, tenantID, targetType, id)
 }
 
 // loadRecord 读取租户的一条采集：对象类型不符的按不存在处理（Agent 页面看不到 Server 的采集，反之亦然），
 // Server 实例的采集只有平台能看到。
-func loadRecord(tenantID string, targetType diagnostics.TargetType, id string) (diagnostics.Record, error) {
+func loadRecord(ctx context.Context, tenantID string, targetType diagnostics.TargetType, id string) (diagnostics.Record, error) {
 	if !diagnostics.ValidID(id) {
 		return diagnostics.Record{}, inputerror.Invalid("diagnostics.not_found")
 	}
-	record, err := diagnostics.DefaultStore.Load(tenantID, id)
+	record, err := diagnostics.DefaultStore.Load(ctx, tenantID, id)
 	if errors.Is(err, diagnostics.ErrNotFound) {
 		return diagnostics.Record{}, inputerror.Invalid("diagnostics.not_found")
 	}
@@ -227,7 +245,7 @@ func Analyze(ctx context.Context, targetType diagnostics.TargetType, id string, 
 	if !record.HasType(profileType) {
 		return Item{}, nil, inputerror.Invalid("diagnostics.profile_type_not_collected")
 	}
-	data, err := diagnostics.DefaultStore.OpenProfile(record.TenantID, record.ID, profileType)
+	data, err := diagnostics.DefaultStore.OpenProfile(ctx, record.TenantID, record.ID, profileType)
 	if errors.Is(err, diagnostics.ErrNotFound) {
 		return Item{}, nil, inputerror.Invalid("diagnostics.not_found")
 	}
@@ -248,7 +266,10 @@ func Open(ctx context.Context, targetType diagnostics.TargetType, id string) (Do
 	if err != nil {
 		return Download{}, err
 	}
-	path, err := diagnostics.DefaultStore.BundlePath(record.TenantID, record.ID)
+	content, err := diagnostics.DefaultStore.ReadBundle(ctx, record.TenantID, record.ID)
+	if errors.Is(err, diagnostics.ErrNotFound) {
+		return Download{}, inputerror.Invalid("diagnostics.not_found")
+	}
 	if err != nil {
 		return Download{}, err
 	}
@@ -256,22 +277,24 @@ func Open(ctx context.Context, targetType diagnostics.TargetType, id string) (Do
 	if name == "" || name == "_" {
 		name = string(record.TargetType) + "-" + record.TargetID
 	}
-	return Download{Path: path, FileName: name + "-" + record.CreatedAt.Format("20060102-150405") + ".zip"}, nil
+	return Download{Content: content, FileName: name + "-" + record.CreatedAt.Format("20060102-150405") + ".zip"}, nil
 }
 
-// Delete 删除采集；还没被领取的同时撤回请求。
+// Delete 删除采集；还没被领取的在提交后撤回请求。
 func Delete(ctx context.Context, targetType diagnostics.TargetType, ids []string) error {
 	for _, id := range ids {
 		record, err := load(ctx, targetType, id)
 		if err != nil {
 			return err
 		}
-		if err := diagnostics.Withdraw(ctx, diagnostics.RequestFor(record)); err != nil {
+		if err := diagnostics.DefaultStore.Delete(ctx, record.TenantID, record.ID); err != nil {
 			return err
 		}
-		if err := diagnostics.DefaultStore.Delete(record.TenantID, record.ID); err != nil {
-			return err
-		}
+		tenancy.AfterCommit(ctx, func(ctx context.Context) {
+			if err := diagnostics.Withdraw(ctx, diagnostics.RequestFor(record)); err != nil {
+				g.Log().Warningf(ctx, "撤回诊断采集请求失败，等它过期 tenant=%s id=%s error=%s", record.TenantID, record.ID, safelog.DiagnosticError(err))
+			}
+		})
 	}
 	return nil
 }

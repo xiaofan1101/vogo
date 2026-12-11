@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "配置命名空间",
   "relations.tables.config_namespace_link": "关联命名空间",
   "relations.tables.config_release": "配置发布记录",
+  "relations.tables.diagnostic_capture_chunk": "性能诊断采集文件",
   "relations.tables.flow_definition_role": "流程发起角色",
   "relations.tables.flow_event": "流程事件",
   "relations.tables.flow_task": "流程任务",

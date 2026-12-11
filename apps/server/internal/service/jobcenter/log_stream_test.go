@@ -1,6 +1,8 @@
 package jobcenter
 
 import (
+	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +20,7 @@ func TestExecutionLogSubscribersAreIsolatedAndUnsubscribed(t *testing.T) {
 	}
 	defer unsubscribeOther()
 
-	service.notifyExecutionLogs("tenant-a", 101)
+	service.notifyExecutionLogs(context.Background(), "tenant-a", 101)
 	select {
 	case <-events:
 	case <-time.After(100 * time.Millisecond):
@@ -31,7 +33,7 @@ func TestExecutionLogSubscribersAreIsolatedAndUnsubscribed(t *testing.T) {
 	}
 
 	unsubscribe()
-	service.notifyExecutionLogs("tenant-a", 101)
+	service.notifyExecutionLogs(context.Background(), "tenant-a", 101)
 	select {
 	case <-events:
 		t.Fatal("unsubscribed execution subscriber still received a notification")
@@ -75,5 +77,30 @@ func TestExecutionLogStreamsAreLimitedPerAccountTenantAndProcess(t *testing.T) {
 	}
 	if _, err = subscribe("tenant-c", 1); err == nil {
 		t.Fatal("cancelling the same stream twice must return its slot only once")
+	}
+}
+
+// 其他 Server 节点收到 Agent 日志时发来的通知，转给本节点看这次执行的推送连接；格式不对的通知忽略。
+func TestExecutionLogEventsFromOtherNodesReachLocalSubscribers(t *testing.T) {
+	service := &Service{}
+	events, unsubscribe, err := service.subscribeExecutionLogs("tenant-a", 1, 202)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unsubscribe()
+	payload, _ := json.Marshal(executionLogEvent{TenantId: "tenant-a", ExecutionId: 202})
+	service.handleExecutionLogEvent(context.Background(), payload)
+	select {
+	case <-events:
+	case <-time.After(time.Second):
+		t.Fatal("a notification from another node must reach the local stream")
+	}
+	service.handleExecutionLogEvent(context.Background(), json.RawMessage(`{"tenantId":"tenant-a"}`))
+	other, _ := json.Marshal(executionLogEvent{TenantId: "tenant-b", ExecutionId: 202})
+	service.handleExecutionLogEvent(context.Background(), other)
+	select {
+	case <-events:
+		t.Fatal("malformed or other-tenant notifications must not reach the stream")
+	case <-time.After(50 * time.Millisecond):
 	}
 }

@@ -3,7 +3,6 @@ package agentmanager
 import (
 	"context"
 	"errors"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -130,59 +129,9 @@ func (r *Registry) Remove(identity agentmodel.Identity, channel agentmodel.Chann
 	}
 }
 
-func (r *Registry) Send(identity agentmodel.Identity, channel agentmodel.Channel, envelope agentmodel.Envelope) error {
-	r.mu.RLock()
-	connection := r.agents[keyFor(identity)][channel]
-	r.mu.RUnlock()
-	if connection == nil {
-		return errConnectionUnavailable
-	}
-	return connection.enqueue(envelope)
-}
-
+// List 返回本节点上的连接，按 Agent 合并成管理页的行。
 func (r *Registry) List(tenantID string) []agentmodel.ConnectionSnapshot {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	result := make([]agentmodel.ConnectionSnapshot, 0, len(r.agents))
-	for key, channels := range r.agents {
-		if tenantID != "" && key.tenantId != tenantID {
-			continue
-		}
-		var identity agentmodel.Identity
-		for _, current := range channels {
-			identity = current.identity
-			break
-		}
-		snapshot := agentmodel.ConnectionSnapshot{
-			TenantId: identity.TenantId, AgentType: identity.AgentType, MachineId: identity.MachineId, AgentId: identity.AgentId,
-			RuntimeEnvironmentId: identity.RuntimeEnvironmentId, EnvironmentCode: identity.EnvironmentCode,
-			CertificateSubject:     identity.CertificateSubject,
-			CertificateFingerprint: identity.CertificateFingerprint,
-			ProtocolVersion:        agentmodel.ProtocolVersion, ServerNode: r.serverNode,
-			Channels: make([]agentmodel.ChannelSnapshot, 0, len(channels)),
-		}
-		for _, current := range channels {
-			snapshot.Channels = append(snapshot.Channels, agentmodel.ChannelSnapshot{
-				Channel: current.channel, Connected: true, ConnectionId: current.id, ConnectedAt: current.connected,
-				LastSeenAt: current.lastSeenAt(), RemoteAddress: current.remoteAddr,
-			})
-		}
-		sort.Slice(snapshot.Channels, func(i, j int) bool { return snapshot.Channels[i].Channel < snapshot.Channels[j].Channel })
-		result = append(result, snapshot)
-	}
-	sort.Slice(result, func(i, j int) bool {
-		if result[i].TenantId != result[j].TenantId {
-			return result[i].TenantId < result[j].TenantId
-		}
-		if result[i].AgentType != result[j].AgentType {
-			return result[i].AgentType < result[j].AgentType
-		}
-		if result[i].RuntimeEnvironmentId != result[j].RuntimeEnvironmentId {
-			return result[i].RuntimeEnvironmentId < result[j].RuntimeEnvironmentId
-		}
-		return result[i].AgentId < result[j].AgentId
-	})
-	return result
+	return snapshotsFromEntries(r.directoryEntries(), tenantID)
 }
 
 func (r *Registry) Disconnect(tenantID string, environmentID int64, agentType, agentID string) {
@@ -200,7 +149,11 @@ func (r *Registry) Snapshots(tenantID string) []agentmodel.ConnectionSnapshot {
 	return r.List(tenantID)
 }
 
-func (r *Registry) CloseAll() {
+// connectionDrainSteps 是分批断开时分成的批数：连接很多时每批断开一部分，不为每条连接各开一个定时器。
+const connectionDrainSteps = 50
+
+// CloseGradually 把全部连接在 period 内分批断开（按 Agent 依次排列，同一 Agent 的通道挨着断开）；ctx 结束时把剩下的立即断开。
+func (r *Registry) CloseGradually(ctx context.Context, period time.Duration) {
 	r.mu.Lock()
 	connections := make([]*connection, 0)
 	for _, channels := range r.agents {
@@ -210,7 +163,26 @@ func (r *Registry) CloseAll() {
 	}
 	r.agents = make(map[registryKey]map[agentmodel.Channel]*connection)
 	r.mu.Unlock()
-	for _, current := range connections {
-		current.close()
+	if len(connections) == 0 {
+		return
+	}
+	steps := min(connectionDrainSteps, len(connections))
+	interval := period / time.Duration(steps)
+	for step := 0; step < steps; step++ {
+		from, to := step*len(connections)/steps, (step+1)*len(connections)/steps
+		for _, current := range connections[from:to] {
+			current.close()
+		}
+		if step == steps-1 || interval <= 0 {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			for _, current := range connections[to:] {
+				current.close()
+			}
+			return
+		case <-time.After(interval):
+		}
 	}
 }

@@ -65,11 +65,11 @@ func profileRequest(identity agentmodel.Identity, id string) diagnostics.Request
 }
 
 // profileRecord 读取发给这台 Agent 的采集说明：编号格式不对、不存在或发给别的 Agent 的一律按不存在处理。
-func profileRecord(identity agentmodel.Identity, id string) (diagnostics.Record, error) {
+func profileRecord(ctx context.Context, identity agentmodel.Identity, id string) (diagnostics.Record, error) {
 	if !diagnostics.ValidID(id) {
 		return diagnostics.Record{}, publicInputError("agent.profile_not_found")
 	}
-	record, err := diagnostics.DefaultStore.Load(identity.TenantId, id)
+	record, err := diagnostics.DefaultStore.Load(ctx, identity.TenantId, id)
 	if err != nil || record.TargetType != diagnostics.TargetAgent ||
 		record.TargetID != strconv.FormatInt(identity.AgentRecordId, 10) {
 		return diagnostics.Record{}, publicInputError("agent.profile_not_found")
@@ -82,7 +82,7 @@ func profileAck(ctx context.Context, identity agentmodel.Identity, id string, re
 	if strings.TrimSpace(request.AgentId) != identity.AgentId {
 		return publicAuthError("agent.credential_agent_id_mismatch")
 	}
-	record, err := profileRecord(identity, id)
+	record, err := profileRecord(ctx, identity, id)
 	if err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func profileAck(ctx context.Context, identity agentmodel.Identity, id string, re
 			}
 			return publicInputError("agent.profile_not_pending")
 		}
-		_, err = diagnostics.DefaultStore.Update(identity.TenantId, id, func(current *diagnostics.Record) error {
+		_, err = diagnostics.DefaultStore.Update(ctx, identity.TenantId, id, func(current *diagnostics.Record) error {
 			if current.DisplayStatus(now) != diagnostics.StatusPending {
 				return publicInputError("agent.profile_not_pending")
 			}
@@ -109,26 +109,26 @@ func profileAck(ctx context.Context, identity agentmodel.Identity, id string, re
 		})
 		return err
 	case "failed":
-		return diagnostics.DefaultStore.Fail(identity.TenantId, id, i18n.M("diagnostics.error_agent_rejected"), truncateProfileError(request.Message))
+		return diagnostics.DefaultStore.Fail(ctx, identity.TenantId, id, i18n.M("diagnostics.error_agent_rejected"), truncateProfileError(request.Message))
 	default:
 		return publicInputError("agent.profile_ack_status_invalid")
 	}
 }
 
-// profileChunk 接收回传的一片，写进数据目录下的临时文件。
-func profileChunk(identity agentmodel.Identity, chunk agentmodel.ProfileChunk) error {
+// profileChunk 接收回传的一片，存进数据库。
+func profileChunk(ctx context.Context, identity agentmodel.Identity, chunk agentmodel.ProfileChunk) error {
 	id, isProfile := parseProfileCommandID(chunk.Id)
 	if !isProfile {
 		return publicInputError("agent.profile_not_found")
 	}
-	if _, err := profileRecord(identity, id); err != nil {
+	if _, err := profileRecord(ctx, identity, id); err != nil {
 		return err
 	}
 	data, err := base64.StdEncoding.Strict().DecodeString(chunk.Data)
 	if err != nil || len(data) == 0 || len(data) > diagnostics.ChunkBytes || chunk.Seq < 0 {
 		return publicInputError("agent.profile_chunk_invalid")
 	}
-	err = diagnostics.DefaultStore.AppendChunk(identity.TenantId, id, chunk.Seq, data)
+	err = diagnostics.DefaultStore.AppendChunk(ctx, identity.TenantId, id, chunk.Seq, data)
 	switch {
 	case err == nil:
 		return nil
@@ -136,7 +136,7 @@ func profileChunk(identity agentmodel.Identity, chunk agentmodel.ProfileChunk) e
 		return publicInputError("agent.profile_chunk_unexpected")
 	case errors.Is(err, diagnostics.ErrFileTooLarge):
 		reason, _ := diagnostics.FailureReason(err)
-		if failErr := diagnostics.DefaultStore.Fail(identity.TenantId, id, reason, ""); failErr != nil {
+		if failErr := diagnostics.DefaultStore.Fail(ctx, identity.TenantId, id, reason, ""); failErr != nil {
 			return failErr
 		}
 		return publicInputError("agent.profile_too_large")
@@ -146,12 +146,12 @@ func profileChunk(identity agentmodel.Identity, chunk agentmodel.ProfileChunk) e
 }
 
 // profileResult 处理 Agent 报告的采集结果：completed 时核对大小和摘要后改成已完成，failed 时记下原因。
-func profileResult(identity agentmodel.Identity, result agentmodel.ProfileResult) error {
+func profileResult(ctx context.Context, identity agentmodel.Identity, result agentmodel.ProfileResult) error {
 	id, isProfile := parseProfileCommandID(result.Id)
 	if !isProfile {
 		return publicInputError("agent.profile_not_found")
 	}
-	if _, err := profileRecord(identity, id); err != nil {
+	if _, err := profileRecord(ctx, identity, id); err != nil {
 		return err
 	}
 	switch result.Status {
@@ -159,7 +159,7 @@ func profileResult(identity agentmodel.Identity, result agentmodel.ProfileResult
 		if result.Size <= 0 || result.Size > diagnostics.MaxFileBytes || !validSHA256(result.Sha256) {
 			return publicInputError("agent.profile_result_invalid")
 		}
-		err := diagnostics.DefaultStore.FinishUpload(identity.TenantId, id, result.Size, result.Sha256)
+		err := diagnostics.DefaultStore.FinishUpload(ctx, identity.TenantId, id, result.Size, result.Sha256)
 		switch {
 		case err == nil:
 			return nil
@@ -167,7 +167,7 @@ func profileResult(identity agentmodel.Identity, result agentmodel.ProfileResult
 			return publicInputError("agent.profile_chunk_unexpected")
 		case errors.Is(err, diagnostics.ErrChecksumMismatch), errors.Is(err, diagnostics.ErrInvalidBundle):
 			reason, _ := diagnostics.FailureReason(err)
-			if failErr := diagnostics.DefaultStore.Fail(identity.TenantId, id, reason, ""); failErr != nil {
+			if failErr := diagnostics.DefaultStore.Fail(ctx, identity.TenantId, id, reason, ""); failErr != nil {
 				return failErr
 			}
 			if errors.Is(err, diagnostics.ErrInvalidBundle) {
@@ -178,7 +178,7 @@ func profileResult(identity agentmodel.Identity, result agentmodel.ProfileResult
 			return err
 		}
 	case "failed":
-		return diagnostics.DefaultStore.Fail(identity.TenantId, id, i18n.M("diagnostics.error_agent_failed"), truncateProfileError(result.Error))
+		return diagnostics.DefaultStore.Fail(ctx, identity.TenantId, id, i18n.M("diagnostics.error_agent_failed"), truncateProfileError(result.Error))
 	default:
 		return publicInputError("agent.profile_result_invalid")
 	}

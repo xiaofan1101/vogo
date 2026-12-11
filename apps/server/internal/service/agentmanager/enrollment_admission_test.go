@@ -1,45 +1,27 @@
 package agentmanager
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"vogo/utility/snowflake"
 )
 
-func TestSourceRateLimiterIsSourceScopedAndResets(t *testing.T) {
-	limiter := newSourceRateLimiter(time.Minute)
-	now := time.Unix(1000, 0)
-	if !limiter.Allow("192.0.2.1", 2, now) || !limiter.Allow("192.0.2.1", 2, now.Add(time.Second)) {
-		t.Fatal("allowed requests were rejected")
+// 按来源限流时 IPv6 按 /64 计数：同一 /64 的不同地址共用额度，别的 /64 不受影响。
+func TestSourceRateSharesTheAllowanceWithinAnIPv6Slash64(t *testing.T) {
+	ctx := context.Background()
+	prefix := fmt.Sprintf("2001:db8:%x:%x", snowflake.GenID()%0xffff, time.Now().UnixNano()%0xffff)
+	if !allowSourceRate(ctx, handshakeRateScope, prefix+"::1", 2) || !allowSourceRate(ctx, handshakeRateScope, prefix+"::2", 2) {
+		t.Fatal("requests within the limit were rejected")
 	}
-	if limiter.Allow("192.0.2.1", 2, now.Add(2*time.Second)) {
-		t.Fatal("source exceeded the enrollment rate limit")
+	if allowSourceRate(ctx, handshakeRateScope, prefix+"::3", 2) {
+		t.Fatal("another address in the same /64 must share the allowance")
 	}
-	if !limiter.Allow("192.0.2.2", 2, now.Add(2*time.Second)) {
-		t.Fatal("one source must not consume another source's allowance")
-	}
-	if !limiter.Allow("192.0.2.1", 2, now.Add(time.Minute)) {
-		t.Fatal("source allowance did not reset after the window")
-	}
-}
-
-func TestSourceRateLimiterBoundsUniqueSourceState(t *testing.T) {
-	limiter := newSourceRateLimiter(time.Minute)
-	now := time.Unix(1000, 0)
-	for index := 0; index < maxRateLimitedSources; index++ {
-		if !limiter.Allow(fmt.Sprintf("2001:db8::%x", index), 1, now) {
-			t.Fatalf("source %d was rejected before reaching the state cap", index)
-		}
-	}
-	if limiter.Allow("2001:db8::overflow", 1, now) {
-		t.Fatal("a new source was admitted after the source-state cap")
-	}
-	if len(limiter.sources) > maxRateLimitedSources {
-		t.Fatalf("source-state size=%d, max=%d", len(limiter.sources), maxRateLimitedSources)
-	}
-	if !limiter.Allow("2001:db8::after-window", 1, now.Add(time.Minute)) {
-		t.Fatal("expired source state was not pruned for a new source")
+	if !allowSourceRate(ctx, enrollmentRateScope, prefix+"::3", 2) {
+		t.Fatal("handshakes and enrollments must be counted separately")
 	}
 }
 

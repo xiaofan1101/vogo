@@ -123,6 +123,8 @@ var tenantScopedTables = []string{
 	"agent_certificate_authority",
 	"agent_node_certificate",
 	"agent_diagnostic_sample",
+	"diagnostic_capture",
+	"diagnostic_capture_chunk",
 	"job_definition",
 	"job_dependency",
 	"job_execution",

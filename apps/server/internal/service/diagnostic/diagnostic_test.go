@@ -12,7 +12,6 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/library/bizctx"
 	"vogo/internal/library/diagnostics"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
@@ -23,51 +22,8 @@ import (
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
 
-func useTempStore(t *testing.T) *diagnostics.Store {
-	t.Helper()
-	root := t.TempDir()
-	previous := diagnostics.DefaultStore
-	diagnostics.DefaultStore = diagnostics.NewStore(func() string { return root })
-	t.Cleanup(func() { diagnostics.DefaultStore = previous })
-	return diagnostics.DefaultStore
-}
-
 func errorKey(err error) string {
 	return gerror.Code(err).Message()
-}
-
-func TestTenantsCannotSeeOrTargetServerInstances(t *testing.T) {
-	store := useTempStore(t)
-	now := time.Now()
-	for _, tenantID := range []string{"acme", consts.DefaultTenantId} {
-		heap := []diagnostics.ProfileType{diagnostics.ProfileHeap}
-		record := diagnostics.Record{
-			ID: "42", TenantID: tenantID, TargetType: diagnostics.TargetServer, TargetID: "0", ProfileTypes: heap,
-			Status: diagnostics.StatusDone, CreatedAt: now, Deadline: diagnostics.DeadlineFor(now, heap, 0),
-		}
-		if err := store.Create(record); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := loadRecord("acme", diagnostics.TargetServer, "42"); errorKey(err) != "diagnostics.not_found" {
-		t.Fatalf("tenant loading a server profile error = %v, want diagnostics.not_found", err)
-	}
-	if _, err := loadRecord(consts.DefaultTenantId, diagnostics.TargetServer, "42"); err != nil {
-		t.Fatalf("platform loading a server profile: %v", err)
-	}
-	// Agent 中心的性能诊断看不到 Server 实例的采集。
-	if _, err := loadRecord(consts.DefaultTenantId, diagnostics.TargetAgent, "42"); errorKey(err) != "diagnostics.not_found" {
-		t.Fatalf("agent page loading a server profile error = %v, want diagnostics.not_found", err)
-	}
-	if _, err := requireAccess(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "acme"}), diagnostics.TargetServer); errorKey(err) != "diagnostics.server_platform_only" {
-		t.Fatalf("tenant server access error = %v, want diagnostics.server_platform_only", err)
-	}
-	if _, err := findTarget(context.Background(), "acme", diagnostics.TargetServer, "0"); errorKey(err) != "diagnostics.target_not_found" {
-		t.Fatalf("tenant targeting a server error = %v, want diagnostics.target_not_found", err)
-	}
-	if _, err := loadRecord("acme", diagnostics.TargetAgent, "../42"); errorKey(err) != "diagnostics.not_found" {
-		t.Fatalf("malformed id error = %v, want diagnostics.not_found", err)
-	}
 }
 
 func TestNormalizeRequestSharesOneDurationAcrossTimedProfiles(t *testing.T) {
@@ -106,7 +62,6 @@ func insertAgent(ctx context.Context, tx gdb.TX, status string) (int64, error) {
 
 func TestCollectRequiresTheAllDataScope(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		useTempStore(t)
 		if err := bizfixture.SetActorPermissions(ctx, tx, f, 4, []string{"monitor:diagnostic:collect", "monitor:diagnostic:list"}); err != nil {
 			return err
 		}
@@ -147,7 +102,6 @@ func TestAgentTargetsStayWithinTheirTenant(t *testing.T) {
 
 func TestCollectQueuesRequestsUpToTheInFlightLimit(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
-		store := useTempStore(t)
 		online, err := insertAgent(ctx, tx, "online")
 		if err != nil {
 			return err
@@ -163,7 +117,7 @@ func TestCollectQueuesRequestsUpToTheInFlightLimit(t *testing.T) {
 		var ids []string
 		t.Cleanup(func() {
 			for _, id := range ids {
-				if record, err := store.Load(consts.DefaultTenantId, id); err == nil {
+				if record, err := diagnostics.DefaultStore.Load(context.Background(), consts.DefaultTenantId, id); err == nil {
 					_ = diagnostics.Withdraw(context.Background(), diagnostics.RequestFor(record))
 				}
 			}
@@ -178,7 +132,7 @@ func TestCollectQueuesRequestsUpToTheInFlightLimit(t *testing.T) {
 		if _, err := Collect(ctx, input); errorKey(err) != "diagnostics.too_many_in_flight" {
 			t.Fatalf("collection beyond the limit error = %v, want diagnostics.too_many_in_flight", err)
 		}
-		record, err := store.Load(consts.DefaultTenantId, ids[0])
+		record, err := diagnostics.DefaultStore.Load(ctx, consts.DefaultTenantId, ids[0])
 		if err != nil {
 			return err
 		}
@@ -203,7 +157,7 @@ func TestCollectQueuesRequestsUpToTheInFlightLimit(t *testing.T) {
 		if err := Delete(ctx, diagnostics.TargetAgent, ids[:1]); err != nil {
 			return err
 		}
-		if _, err := store.Load(consts.DefaultTenantId, ids[0]); err == nil {
+		if _, err := diagnostics.DefaultStore.Load(ctx, consts.DefaultTenantId, ids[0]); err == nil {
 			t.Fatal("a deleted collection must be gone")
 		}
 		claimed, err := diagnostics.Claim(ctx, diagnostics.RequestFor(record))

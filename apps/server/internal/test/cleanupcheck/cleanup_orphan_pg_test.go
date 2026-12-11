@@ -19,6 +19,7 @@ import (
 	"vogo/utility/snowflake"
 
 	// 登记清理的包：引入后它们在 init 里登记进 cleanupcatalog。新增登记的包要加在这里（TestEveryRegisteringPackageIsImported）。
+	_ "vogo/internal/library/diagnostics"
 	_ "vogo/internal/service/agentmanager"
 	_ "vogo/internal/service/flowcenter"
 	_ "vogo/internal/service/jobcenter"
@@ -45,6 +46,7 @@ type cleanupScenario struct {
 var cleanupScenarios = map[string]cleanupScenario{
 	"agent:diagnostics":            {seed: seedAgentDiagnostics, verify: verifyAgentDiagnostics},
 	"cron:attachment_delete_queue": {seed: seedAttachmentDeleteQueue, verify: verifyAttachmentDeleteQueue},
+	"diagnostics:captures":         {seed: seedDiagnosticCaptures, verify: verifyDiagnosticCaptures},
 	"cron:cleanExpiredLogs":        {seed: seedExpiredLogs, verify: verifyExpiredLogs},
 	"cron:ops_retention_cleanup":   {seed: seedOperationsRetention, verify: verifyOperationsRetention},
 	"cron:tenant_archive_purge":    {seed: seedTenantPurge, verify: verifyTenantPurge},
@@ -252,6 +254,26 @@ func seedAgentDiagnostics(f *orphanFixture) {
 
 func verifyAgentDiagnostics(f *orphanFixture) {
 	f.expectKept("agent:diagnostics", "agent_diagnostic_sample", map[string]bool{"diagnostics.expired": false, "diagnostics.fresh": true})
+}
+
+// 性能诊断采集：过期的采集连同它的分片一起删除，保留期内的采集和分片都留着。
+func seedDiagnosticCaptures(f *orphanFixture) {
+	for name, ago := range map[string]string{"captures.expired": expiredAgo, "captures.fresh": freshAgo} {
+		id := f.id(name)
+		f.exec(`INSERT INTO shared.diagnostic_capture (id,tenant_id,target_type,target_id,status,deadline,created_at)
+			VALUES($1,$2,'agent','77','done',NOW()-$3::interval,NOW()-$3::interval)`, id, f.tenant, ago)
+		f.exec(`INSERT INTO shared.diagnostic_capture_chunk (tenant_id,capture_id,seq,data) VALUES($1,$2,0,'\x00'::bytea)`, f.tenant, id)
+	}
+}
+
+func verifyDiagnosticCaptures(f *orphanFixture) {
+	f.expectKept("diagnostics:captures", "diagnostic_capture", map[string]bool{"captures.expired": false, "captures.fresh": true})
+	for name, kept := range map[string]bool{"captures.expired": false, "captures.fresh": true} {
+		found := f.count("SELECT COUNT(*) FROM shared.diagnostic_capture_chunk WHERE tenant_id=$1 AND capture_id=$2", f.tenant, f.ids[name]) == 1
+		if found != kept {
+			f.t.Errorf("diagnostics:captures: chunk of %s kept=%v, want %v", name, found, kept)
+		}
+	}
 }
 
 // 删除队列：永久删除一个回收站里的附件，迁移存储留下的旧副本重新排队；上传登记失败的残留（不关联附件，与上传时登记的一样）

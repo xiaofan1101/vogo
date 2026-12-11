@@ -2,10 +2,15 @@ package jobcenter
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/library/clusterevent"
+	"vogo/internal/library/safelog"
 
 	systemaccess "vogo/internal/service/system/access"
 )
@@ -116,8 +121,31 @@ func (s *Service) subscribeExecutionLogs(tenantId string, userId, executionId in
 	return s.logStreams.subscribe(tenantId, userId, executionId)
 }
 
-func (s *Service) notifyExecutionLogs(tenantId string, executionId int64) {
+// executionLogChannel 是「某次执行有新日志」的节点间通知：Agent 的日志通道和管理员看日志的推送连接可能在不同的
+// Server 节点上。通知丢了只影响页面自动刷新，日志内容在库里，手动刷新就能看到。
+const executionLogChannel = "vogo:job-center:execution-log"
+
+type executionLogEvent struct {
+	TenantId    string `json:"tenantId"`
+	ExecutionId int64  `json:"executionId"`
+}
+
+// notifyExecutionLogs 通知本节点和其他 Server 节点上看这次执行日志的推送连接重新拉取。
+func (s *Service) notifyExecutionLogs(ctx context.Context, tenantId string, executionId int64) {
 	s.logStreams.notify(tenantId, executionId)
+	if err := clusterevent.Publish(ctx, executionLogChannel, executionLogEvent{TenantId: tenantId, ExecutionId: executionId}); err != nil {
+		g.Log().Warningf(ctx, "通知其他节点刷新执行日志失败 tenant=%s execution=%d error=%s", tenantId, executionId, safelog.DiagnosticError(err))
+	}
+}
+
+// handleExecutionLogEvent 把其他节点收到的日志通知转给本节点的推送连接。
+func (s *Service) handleExecutionLogEvent(ctx context.Context, payload json.RawMessage) {
+	var event executionLogEvent
+	if err := json.Unmarshal(payload, &event); err != nil || event.TenantId == "" || event.ExecutionId <= 0 {
+		g.Log().Warningf(ctx, "执行日志通知格式不正确，已忽略")
+		return
+	}
+	s.logStreams.notify(event.TenantId, event.ExecutionId)
 }
 
 // SubscribeExecutionLogs authorizes the current administrator before opening a

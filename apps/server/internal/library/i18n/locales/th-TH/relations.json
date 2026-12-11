@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "เนมสเปซการกำหนดค่า",
   "relations.tables.config_namespace_link": "การเชื่อมโยงเนมสเปซ",
   "relations.tables.config_release": "ประวัติการเผยแพร่การกำหนดค่า",
+  "relations.tables.diagnostic_capture_chunk": "ไฟล์การเก็บข้อมูลวินิจฉัยประสิทธิภาพ",
   "relations.tables.flow_definition_role": "บทบาทที่เริ่มเวิร์กโฟลว์ได้",
   "relations.tables.flow_event": "เหตุการณ์เวิร์กโฟลว์",
   "relations.tables.flow_task": "งานในเวิร์กโฟลว์",

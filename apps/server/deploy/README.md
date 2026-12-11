@@ -28,7 +28,22 @@ make build ENV=prod.aws.main
 - 数据库：`database.default` 填运维给的运行账号。`database.ddl` 只给本地可视化建表用，线上删掉。
 - 密码和密钥：`database.default.pass`、Redis 密码、`jwt.accessSecret`、`jwt.memberAccessSecret` 换成该环境自己的值，
   生产模式启动时拒绝空值和仓库里的默认值（JWT 密钥至少 32 字节）。
-- Agent 网关：`agentManager.enabled`、`address`、`packaging.templateDir` 按部署填写。
+- Agent 网关：`agentManager.enabled`、`address`、`packaging.templateDir` 按部署填写。同一环境的全部 Server 节点用同一份配置，
+  网关都开着。
+
+## 多个 Server 节点
+
+同一环境部署多个 Server 节点时，它们连同一个 PostgreSQL 和 Redis，管理后台的 HTTP 端口和 Agent 网关端口都放在负载均衡后面。
+Agent 网关前的负载均衡必须满足两条：
+
+- **四层、不解开 TLS**：只转发 TCP（如云厂商的网络型负载均衡、HAProxy `mode tcp`、Kubernetes `LoadBalancer` Service），
+  Agent 的 mTLS 握手和客户端证书校验在 Server 节点上完成。
+- **保留 Agent 的真实来源地址**：网关按来源地址限制握手和接入次数。负载均衡把来源换成自己的地址时，全部 Agent 会被当成
+  同一个来源一起限住。按所用产品开启「保留客户端地址」；Kubernetes 的 Service 设 `externalTrafficPolicy: Local`。
+
+不需要会话保持：同一个 Agent 的 6 条通道连到不同节点也能正常工作。滚动发布时逐个停止节点即可，停止的节点先停止接受新连接，
+再在 5 秒内分批断开已有连接，Agent 陆续重连到其他节点。设计见
+[Agent 网关多节点部署](../../../docs/vogo/design/2026-12-12-agent-gateway-multi-node.md)。
 
 配置文件只放启动必需的项。其他运行参数在后台「系统管理 → 系统配置」里改，只有平台能改，不填用默认值：
 

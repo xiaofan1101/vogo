@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "設定命名空間",
   "relations.tables.config_namespace_link": "關聯命名空間",
   "relations.tables.config_release": "設定發布紀錄",
+  "relations.tables.diagnostic_capture_chunk": "效能診斷採集檔案",
   "relations.tables.flow_definition_role": "流程發起角色",
   "relations.tables.flow_event": "流程事件",
   "relations.tables.flow_task": "流程任務",

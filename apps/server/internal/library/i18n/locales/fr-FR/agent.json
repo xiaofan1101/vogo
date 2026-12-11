@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "L'environnement d'exécution et le type d'une configuration d'Agent existante ne peuvent pas être modifiés.",
   "agent.configuration_target_invalid": "L'environnement d'exécution ou le type de la configuration de l'Agent est invalide.",
   "agent.configuration_unavailable": "La configuration de l'Agent n'existe pas ou est désactivée.",
+  "agent.connection_directory_unavailable": "L’annuaire des connexions Agent est temporairement indisponible. Actualisez plus tard.",
   "agent.credential_agent_id_mismatch": "Les informations d'identification de l'Agent ne correspondent pas à l'ID de l'Agent.",
   "agent.credential_invalidated": "Les informations d'identification de l'Agent ne sont plus valides.",
   "agent.csr_invalid": "La CSR de l'Agent est invalide ou ne correspond pas à l'identité.",

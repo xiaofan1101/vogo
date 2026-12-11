@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "Lingkungan runtime dan tipe konfigurasi Agent yang sudah ada tidak dapat diubah.",
   "agent.configuration_target_invalid": "Lingkungan runtime atau tipe konfigurasi Agent tidak valid.",
   "agent.configuration_unavailable": "Konfigurasi Agent tidak ada atau dinonaktifkan.",
+  "agent.connection_directory_unavailable": "Direktori koneksi Agent sementara tidak tersedia. Muat ulang nanti.",
   "agent.credential_agent_id_mismatch": "Kredensial Agent tidak cocok dengan ID Agent.",
   "agent.credential_invalidated": "Kredensial Agent tidak berlaku lagi.",
   "agent.csr_invalid": "CSR Agent tidak valid atau tidak cocok dengan identitas.",

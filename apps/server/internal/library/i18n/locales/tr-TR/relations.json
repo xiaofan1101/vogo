@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "yapılandırma ad alanları",
   "relations.tables.config_namespace_link": "ad alanı bağlantıları",
   "relations.tables.config_release": "yapılandırma yayın kayıtları",
+  "relations.tables.diagnostic_capture_chunk": "Profil oluşturma yakalama dosyaları",
   "relations.tables.flow_definition_role": "iş akışı başlatma rolleri",
   "relations.tables.flow_event": "iş akışı olayları",
   "relations.tables.flow_task": "iş akışı görevleri",

@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"mime"
-	"os"
 	"strconv"
 	"time"
 
@@ -105,24 +104,15 @@ func profilingFlameNode(node *diagnostics.FlameNode) *commonApi.ProfilingFlameNo
 
 // WriteProfilingDownload 把一次采集的 zip 写进响应。
 func WriteProfilingDownload(ctx context.Context, download diagnosticservice.Download) error {
-	file, err := os.Open(download.Path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return err
-	}
 	r := ghttp.RequestFromCtx(ctx)
 	r.Response.Header().Set("Content-Type", "application/zip")
 	r.Response.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": download.FileName}))
-	r.Response.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	r.Response.Header().Set("Content-Length", strconv.Itoa(len(download.Content)))
 	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
-	written, err := io.CopyN(r.Response.RawWriter(), file, info.Size())
-	if err == io.EOF || (err == nil && written != info.Size()) {
-		err = io.ErrUnexpectedEOF
+	written, err := r.Response.RawWriter().Write(download.Content)
+	if err == nil && written != len(download.Content) {
+		err = io.ErrShortWrite
 	}
 	return err
 }

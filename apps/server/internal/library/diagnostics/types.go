@@ -1,10 +1,10 @@
 // Package diagnostics 按需采集 Go 性能剖析（pprof）：Server 各实例和 Agent 都能采，一次可以选多种剖析，
-// 结果打成一个 zip（每种一个 <类型>.pb.gz）。文件和说明都放在数据目录下（diagnostics/<租户>/），不进数据库，
-// 保留 7 天后清理；页面读目录里有的文件展示。
+// 结果打成一个 zip（每种一个 <类型>.pb.gz）。记录和结果文件存在 PostgreSQL（diagnostic_capture、
+// diagnostic_capture_chunk），所有 Server 节点共用，保留 7 天后清理。
 //
 // 采集请求经 Redis 交给目标：Server 实例每 2 秒查一次发给自己的请求；Agent 网关把发给已连接 Agent 的请求
-// 作为控制命令下发，Agent 采完后经诊断通道分片传回，网关写进数据目录。多实例部署时数据目录需要共享，
-// 否则页面只能看到当前实例上的文件（与本地存储的附件相同）。
+// 作为控制命令下发，Agent 采完后经诊断通道分片传回，收到分片的网关节点写进数据库。在哪个节点发起、Agent 连在
+// 哪个节点、在哪个节点下载都一样。
 package diagnostics
 
 import (
@@ -120,7 +120,7 @@ const (
 	BlockProfileRate     = 10000
 )
 
-// Record 是一次采集的说明，和打包的剖析文件放在同一个目录下（<编号>.json、<编号>.zip）。
+// Record 是一次采集的记录（表 diagnostic_capture）；结果文件另存在分片表。
 type Record struct {
 	ID           string        `json:"id"`
 	TenantID     string        `json:"tenantId"`

@@ -26,14 +26,14 @@ func (p *blockedReportProvider) Control(context.Context, agentmodel.Identity) ([
 		Payload: agentmodel.TaskCommand{Id: "cancel:1:2", Type: "cancel", AttemptId: "1"},
 	}}, nil
 }
-func (p *blockedReportProvider) Handle(context.Context, agentmodel.Identity, Message) (any, []agentmodel.Outbound, error) {
+func (p *blockedReportProvider) Handle(context.Context, agentmodel.Identity, Message) (any, error) {
 	select {
 	case <-p.reportStarted:
 	default:
 		close(p.reportStarted)
 	}
 	<-p.releaseReport
-	return nil, nil, nil
+	return nil, nil
 }
 
 func TestRegistryReplacementDoesNotLetOldConnectionRemoveNewOne(t *testing.T) {
@@ -84,7 +84,7 @@ func TestControlPumpDeliversWhileReportHandlingIsBlocked(t *testing.T) {
 	provider := &blockedReportProvider{reportStarted: make(chan struct{}), releaseReport: make(chan struct{})}
 	identity := agentmodel.Identity{TenantId: "tenant-a", AgentType: "task", AgentId: "agent-a"}
 	go func() {
-		_, _, _ = provider.Handle(context.Background(), identity, Message{Channel: agentmodel.ChannelReport, Type: agentmodel.MessageHeartbeat})
+		_, _ = provider.Handle(context.Background(), identity, Message{Channel: agentmodel.ChannelReport, Type: agentmodel.MessageHeartbeat})
 	}()
 	select {
 	case <-provider.reportStarted:

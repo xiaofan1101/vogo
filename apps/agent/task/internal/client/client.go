@@ -44,7 +44,7 @@ const (
 	messageConfigGet               = "config.get"
 	messageDiagnosticReport        = "diagnostic.report"
 	messageProfileChunk            = "diagnostic.profile.chunk"
-	messageProfileResult           = "diagnostic.profile.result"
+	messageProfileFinish           = "diagnostic.profile.finish"
 	credentialRenewalCheckInterval = time.Hour
 	maximumCredentialRenewalRetry  = 5 * time.Minute
 )
@@ -310,7 +310,7 @@ func (c *Client) UploadProfileChunk(ctx context.Context, chunk protocol.Diagnost
 
 // ReportProfileResult 报告一次采集的结果。
 func (c *Client) ReportProfileResult(ctx context.Context, result protocol.DiagnosticProfileResult) error {
-	return c.transport.Call(ctx, wsprotocol.ChannelDiagnostic, messageProfileResult, result, nil)
+	return c.transport.Call(ctx, wsprotocol.ChannelDiagnostic, messageProfileFinish, result, nil)
 }
 
 func (c *Client) TransportStats() protocol.TransportStats {

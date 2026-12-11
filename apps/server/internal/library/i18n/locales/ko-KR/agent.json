@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "기존 Agent 설정의 실행 환경과 유형은 수정할 수 없습니다.",
   "agent.configuration_target_invalid": "Agent 설정의 실행 환경 또는 유형이 유효하지 않습니다.",
   "agent.configuration_unavailable": "Agent 설정이 존재하지 않거나 사용 설정되지 않았습니다.",
+  "agent.connection_directory_unavailable": "Agent 연결 목록을 일시적으로 읽을 수 없습니다. 잠시 후 새로고침하세요.",
   "agent.credential_agent_id_mismatch": "Agent 자격 증명이 Agent ID와 일치하지 않습니다.",
   "agent.credential_invalidated": "Agent 자격 증명이 더 이상 유효하지 않습니다.",
   "agent.csr_invalid": "Agent CSR이 유효하지 않거나 ID가 일치하지 않습니다.",

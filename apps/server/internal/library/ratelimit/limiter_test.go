@@ -454,3 +454,58 @@ func TestLocalCountersReserveRoomWhenOpenAPIFloodsEveryScope(t *testing.T) {
 		t.Fatalf("an open API flood must leave room for other scopes, got %+v count=%d", decision, localCount(limiter.local, admin.key))
 	}
 }
+
+// AllowKey 按调用方给的上限和窗口计数：Redis 故障时本进程计数照样生效，主体之间互不影响，窗口过了重新计数。
+func TestAllowKeyCountsPerSubjectWithinTheWindow(t *testing.T) {
+	store := &countingStore{err: errors.New("redis down")}
+	now := time.Unix(1_700_000_000, 0)
+	limiter := limiterWith(store, now)
+	ctx := context.Background()
+	for i := 0; i < 3; i++ {
+		if !limiter.AllowKey(ctx, "agent-handshake", "198.51.100.9", 3, time.Minute).Allowed {
+			t.Fatalf("request %d within the limit must pass", i)
+		}
+	}
+	decision := limiter.AllowKey(ctx, "agent-handshake", "198.51.100.9", 3, time.Minute)
+	if decision.Allowed || decision.Dimension != DimensionKey {
+		t.Fatalf("the fourth request in the window must be rejected, got %+v", decision)
+	}
+	if !limiter.AllowKey(ctx, "agent-handshake", "198.51.100.10", 3, time.Minute).Allowed {
+		t.Fatal("another subject must keep its own count")
+	}
+	if !limiter.AllowKey(ctx, "agent-enrollment", "198.51.100.9", 3, time.Minute).Allowed {
+		t.Fatal("another scope must keep its own count")
+	}
+	limiter.now = func() time.Time { return now.Add(time.Minute) }
+	store.err = errors.New("still down")
+	if !limiter.AllowKey(ctx, "agent-handshake", "198.51.100.9", 3, time.Minute).Allowed {
+		t.Fatal("a new window must start counting again")
+	}
+	if !limiter.AllowKey(ctx, "agent-handshake", "198.51.100.9", 0, time.Minute).Allowed {
+		t.Fatal("a limit below one means no limit")
+	}
+}
+
+// 真实 Redis 上上限为 1 的计数就是最短间隔：窗口内第二次被拒绝，窗口过后放行，被拒绝的请求不延长窗口。
+func TestAllowKeyMinimumIntervalOnRedis(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires the Redis integration service")
+	}
+	ctx := context.Background()
+	limiter := NewLimiter(defaultRedis)
+	subject := fmt.Sprintf("r7c_interval_%d", snowflake.GenID())
+	t.Cleanup(func() { _, _ = g.Redis().Del(context.Background(), hashedKey("key", "agent-configuration", subject)) })
+	window := 400 * time.Millisecond
+	if !limiter.AllowKey(ctx, "agent-configuration", subject, 1, window).Allowed {
+		t.Fatal("the first request must pass")
+	}
+	time.Sleep(window / 2)
+	decision := limiter.AllowKey(ctx, "agent-configuration", subject, 1, window)
+	if decision.Allowed || decision.RetryAfter <= 0 || decision.RetryAfter > window {
+		t.Fatalf("a request inside the interval must be rejected with the remaining time, got %+v", decision)
+	}
+	time.Sleep(window/2 + 100*time.Millisecond)
+	if !limiter.AllowKey(ctx, "agent-configuration", subject, 1, window).Allowed {
+		t.Fatal("a request after the interval must pass")
+	}
+}

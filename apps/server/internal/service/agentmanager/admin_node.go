@@ -142,9 +142,7 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 		return nil
 	})
 	if err == nil {
-		for _, identity := range identities {
-			s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
-		}
+		s.disconnectAgents(ctx, identities)
 	}
 	return err
 }
@@ -314,9 +312,7 @@ func (s *Service) NodeDelete(ctx context.Context, ids []int64) error {
 		return nil
 	})
 	if err == nil {
-		for _, identity := range identities {
-			s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
-		}
+		s.disconnectAgents(ctx, identities)
 	}
 	return err
 }

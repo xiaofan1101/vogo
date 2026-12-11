@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "config namespaces",
   "relations.tables.config_namespace_link": "namespace links",
   "relations.tables.config_release": "config releases",
+  "relations.tables.diagnostic_capture_chunk": "Profiling capture files",
   "relations.tables.flow_definition_role": "flow initiator roles",
   "relations.tables.flow_event": "flow events",
   "relations.tables.flow_task": "flow tasks",

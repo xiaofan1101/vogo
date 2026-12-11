@@ -27,7 +27,15 @@ import (
 const (
 	defaultMaxMessageBytes = int64(4 * 1024 * 1024)
 	defaultWriteTimeout    = 10 * time.Second
+	// responseSuffix marks a response: its type is the request type plus this suffix.
+	responseSuffix = ".result"
 )
+
+// IsResponseType reports whether messageType names a response. Call refuses to
+// send a request whose type ends with the response suffix.
+func IsResponseType(messageType string) bool {
+	return strings.HasSuffix(messageType, responseSuffix)
+}
 
 type Config struct {
 	URL             string
@@ -152,7 +160,7 @@ func (c *Client) Call(ctx context.Context, channel protocol.Channel, messageType
 		return errors.New("websocket client is not started")
 	}
 	messageType = strings.TrimSpace(messageType)
-	if messageType == "" || strings.HasSuffix(messageType, ".result") {
+	if messageType == "" || IsResponseType(messageType) {
 		return errors.New("websocket request type is invalid")
 	}
 	payload, err := json.Marshal(input)
@@ -334,7 +342,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 				return err
 			}
 			pending[request.envelope.ID] = pendingCall{
-				expectedType: request.envelope.Type + ".result", result: request.result, ctx: request.ctx,
+				expectedType: request.envelope.Type + responseSuffix, result: request.result, ctx: request.ctx,
 			}
 			s.pending.Store(int64(len(pending)))
 		case result := <-incoming:
@@ -346,7 +354,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 				// A response can race a caller timeout. Response envelopes are never
 				// server pushes, so discard the stale result instead of filling the
 				// purpose channel's push queue.
-				if strings.HasSuffix(result.envelope.Type, ".result") {
+				if IsResponseType(result.envelope.Type) {
 					continue
 				}
 				select {

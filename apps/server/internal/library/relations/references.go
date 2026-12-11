@@ -221,6 +221,9 @@ var TenantRestoreReferenceColumns = map[string]map[string]string{
 		"agent_id":     "agent_node",
 		"retry_of":     "job_execution_attempt",
 	},
+	"diagnostic_capture_chunk": {
+		"capture_id": "diagnostic_capture",
+	},
 	"job_log_chunk": {
 		"execution_id": "job_execution",
 		"shard_id":     "job_execution_shard",

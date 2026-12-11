@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "namespace cấu hình",
   "relations.tables.config_namespace_link": "namespace liên kết",
   "relations.tables.config_release": "bản ghi phát hành cấu hình",
+  "relations.tables.diagnostic_capture_chunk": "Tệp thu thập chẩn đoán hiệu năng",
   "relations.tables.flow_definition_role": "vai trò khởi tạo quy trình",
   "relations.tables.flow_event": "sự kiện quy trình",
   "relations.tables.flow_task": "việc cần làm của quy trình",

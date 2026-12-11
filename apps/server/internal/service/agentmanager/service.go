@@ -23,10 +23,12 @@ import (
 	"github.com/gorilla/websocket"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/clusterevent"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/safelog"
 	agentmodel "vogo/internal/model/agentmanager"
 	systemaccess "vogo/internal/service/system/access"
+	"vogo/utility/snowflake"
 )
 
 const websocketPathPrefix = "/api/v1/agent/ws/"
@@ -52,10 +54,8 @@ type Service struct {
 	gatewayCertificateRecordVersion string
 	certificateVerifier             func(context.Context, agentmodel.Identity, *x509.Certificate) error
 	certificateStateVerifier        func(context.Context, agentmodel.Identity) error
-	enrollmentLimiter               *sourceRateLimiter
-	connectionLimiter               *sourceRateLimiter
-	diagnosticLimiter               *nodeIntervalLimiter
-	configurationLimiter            *nodeIntervalLimiter
+	// directoryDone 在网关停止时关闭，结束连接目录的定时重写。
+	directoryDone chan struct{}
 }
 
 var agentManager = New()
@@ -67,11 +67,7 @@ func AgentManager() *Service {
 func New() *Service {
 	service := &Service{
 		providers: make(map[string]Provider), registry: NewRegistry(serverNodeName()),
-		enrollmentLimiter:    newSourceRateLimiter(time.Minute),
-		connectionLimiter:    newSourceRateLimiter(time.Minute),
-		diagnosticLimiter:    newNodeIntervalLimiter(maxDiagnosticIntervalSeconds * time.Second / diagnosticIntervalToleranceDivisor),
-		configurationLimiter: newNodeIntervalLimiter(configurationResolveMinInterval),
-		gatewayListen:        net.Listen,
+		gatewayListen: net.Listen,
 	}
 	service.gatewayTLSLoader = service.loadManagedMutualTLSConfig
 	service.gatewayRecordLoader = loadGatewayCertificateRecord
@@ -124,6 +120,7 @@ func (s *Service) Start(ctx context.Context) error {
 
 	go s.diagnosticMaintenanceLoop(ctx)
 	go s.gatewayCertificateRefreshLoop(ctx, gatewayCertificateRefreshInterval)
+	go clusterevent.Subscribe(ctx, agentDisconnectChannel, s.handleDisconnectEvent)
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownPeriod())
@@ -195,6 +192,10 @@ func (s *Service) startGateway() error {
 	s.started = true
 	s.gatewayStartReason = ""
 	serveContext := s.gatewayContext
+	if s.directoryDone == nil {
+		s.directoryDone = make(chan struct{})
+		go s.connectionDirectoryLoop(serveContext, s.directoryDone)
+	}
 	s.mu.Unlock()
 
 	tlsListener := tls.NewListener(newConnectionLimitListener(listener, maxConnections), tlsConfig)
@@ -233,6 +234,7 @@ func (s *Service) Stop(ctx context.Context) error {
 		return nil
 	}
 	server := s.server
+	directoryDone := s.directoryDone
 	s.started = false
 	s.gatewayEnabled = false
 	s.gatewayInitialized = false
@@ -240,12 +242,33 @@ func (s *Service) Stop(ctx context.Context) error {
 	s.gatewayStartReason = "gateway_stopped"
 	s.server = nil
 	s.listener = nil
+	s.directoryDone = nil
 	s.mu.Unlock()
-	s.registry.CloseAll()
-	if server == nil {
-		return nil
+	var shutdownErr error
+	if server != nil {
+		// 先停止接受新连接：监听关闭后负载均衡的健康检查随之失败，不再把新连接转到这个节点。
+		// 已升级成 WebSocket 的长连接不归 http.Server 管，Shutdown 不等它们。
+		shutdownErr = server.Shutdown(ctx)
 	}
-	return server.Shutdown(ctx)
+	// 再把已有连接分批断开，这些 Agent 陆续重连到其他节点，不在同一瞬间一起涌过去。
+	s.registry.CloseGradually(ctx, connectionDrainPeriod())
+	if directoryDone != nil {
+		close(directoryDone)
+		if err := clearConnectionDirectory(ctx, snowflake.NodeID()); err != nil {
+			g.Log().Warningf(ctx, "Agent 连接目录清除失败，等它过期后从管理页消失 node=%d error=%s",
+				snowflake.NodeID(), agentManagerLogDetail(err))
+		}
+	}
+	return shutdownErr
+}
+
+// Shutdown 在 Server 进程退出前停止 Agent 网关：先停止接受新连接，再分批断开已有连接，最长用后台的「停止等待」时间。
+func (s *Service) Shutdown() {
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownPeriod())
+	defer cancel()
+	if err := s.Stop(ctx); err != nil {
+		g.Log().Warningf(context.Background(), "Agent Manager 停止失败 error=%s", agentManagerLogDetail(err))
+	}
 }
 
 func (s *Service) Address() string {
@@ -269,7 +292,17 @@ func (s *Service) ConnectionSnapshots(ctx context.Context, tenantID string) ([]a
 	if scope.Scope != systemaccess.DataScopeAll {
 		return nil, inputerror.New(consts.CodeNoPermission, "agent.all_data_scope_required")
 	}
-	return s.Snapshots(tenantID), nil
+	// 读全部 Server 节点的连接目录（Redis），不是只看处理这次请求的节点。
+	nodeIDs, err := liveServerNodeIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := readConnectionDirectory(ctx, nodeIDs)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取 Agent 连接目录失败 error=%s", agentManagerLogDetail(err))
+		return nil, errConnectionDirectoryUnavailable
+	}
+	return snapshotsFromEntries(entries, strings.TrimSpace(tenantID)), nil
 }
 
 func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Request) {
@@ -311,7 +344,7 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 		return
 	}
 	// 网关只请求、不在 TLS 层校验客户端证书（证书在认证时按租户 CA 校验），任何人都能完成握手；认证前先按来源限流。
-	if !s.connectionLimiter.Allow(rateLimitSource(enrollmentSourceIP(request.RemoteAddr)), connectionRatePerMinute(), time.Now()) {
+	if !allowSourceRate(request.Context(), handshakeRateScope, enrollmentSourceIP(request.RemoteAddr), connectionRatePerMinute()) {
 		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "connection_rate_limited", nil)
 		response.Header().Set("Retry-After", "60")
 		http.Error(response, "too many agent connections from this source", http.StatusTooManyRequests)
@@ -518,7 +551,7 @@ func (s *Service) readLoop(ctx context.Context, current *connection, provider Pr
 		if host, _, splitErr := net.SplitHostPort(current.remoteAddr); splitErr == nil {
 			remoteHost = host
 		}
-		payload, outbound, handleErr := provider.Handle(ctx, current.identity, Message{
+		payload, handleErr := provider.Handle(ctx, current.identity, Message{
 			Channel: current.channel, Type: envelope.Type, Payload: envelope.Payload, RemoteHost: remoteHost,
 		})
 		if handleErr != nil {
@@ -531,27 +564,6 @@ func (s *Service) readLoop(ctx context.Context, current *connection, provider Pr
 		if enqueueErr := current.enqueue(response); enqueueErr != nil {
 			logAgentConnectionFailure(ctx, current, "response_enqueue_failed", envelope.Type, enqueueErr, false)
 			return
-		}
-		if handleErr == nil {
-			s.sendOutbound(ctx, current.identity, outbound)
-		}
-	}
-}
-
-func (s *Service) sendOutbound(ctx context.Context, identity agentmodel.Identity, items []agentmodel.Outbound) {
-	for _, item := range items {
-		payload, err := marshalPayload(item.Payload)
-		if err != nil {
-			g.Log().Errorf(ctx, "Agent WSS 推送编码失败 tenant=%s environment=%s type=%s agent=%s channel=%s message=%s error=%s",
-				safeLogValue(identity.TenantId), safeLogValue(identity.EnvironmentCode), safeLogValue(identity.AgentType),
-				safeLogValue(identity.AgentId), item.Channel, safeLogValue(item.Type), agentManagerLogDetail(err))
-			continue
-		}
-		envelope := agentmodel.Envelope{ID: randomID(), Type: item.Type, Payload: payload}
-		if err = s.registry.Send(identity, item.Channel, envelope); err != nil {
-			g.Log().Warningf(ctx, "Agent WSS 推送队列不可用 tenant=%s environment=%s type=%s agent=%s channel=%s message=%s error=%s",
-				safeLogValue(identity.TenantId), safeLogValue(identity.EnvironmentCode), safeLogValue(identity.AgentType),
-				safeLogValue(identity.AgentId), item.Channel, safeLogValue(item.Type), agentManagerLogDetail(err))
 		}
 	}
 }

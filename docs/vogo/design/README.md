@@ -21,3 +21,4 @@
 | 2026-12-06 | [日志外发](2026-12-06-log-forwarding.md) | 已实现；现状见 [日志外发](../features/system/log-forwarding.md) |
 | 2026-12-08 | [Server 目录结构](2026-12-08-server-directory-layout.md) | 已按第九节的修订版实施 |
 | 2026-12-08 | [`service/system` 拆包](2026-12-08-service-system-split.md) | 已实施（2026-12-08 拆包收尾）；文首「方案待定，代码未改」是写方案时的状态 |
+| 2026-12-12 | [Agent 网关多节点部署](2026-12-12-agent-gateway-multi-node.md) | 已实施（2026-12-12），本地两节点验证通过 |

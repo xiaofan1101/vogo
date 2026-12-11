@@ -42,7 +42,9 @@ Concrete Agents adapt the shared transport logger to GoFrame. Connection, protoc
 
 ## Gateway topology
 
-The live connection registry currently belongs to one Server process. Enable the Agent gateway on one dedicated Server node and point every Agent at that stable endpoint. The Agent Management page shows connections held by that gateway only. Active-active gateway HA requires a shared connection directory and cross-node message forwarding, or an mTLS-aware gateway that preserves the verified Agent identity; neither is included in this release.
+Every Server node of an environment runs the Agent gateway, and every Agent keeps the single gateway URL embedded at release time. With several Server nodes, put a layer-4 (TCP, TLS passthrough) load balancer in front of them so the mTLS handshake still terminates on a Server node, and make it preserve the client source address: otherwise every Agent appears to come from the load balancer and the per-source handshake limit throttles all of them together.
+
+The six channels of one Agent may land on different Server nodes; no stickiness is needed because tasks, leases, commands, configuration, logs and profiling all go through PostgreSQL or Redis. Each Server node writes its live connections to Redis every 5 seconds (they expire after 15 seconds), and Agent Management lists the connections of every Server node that holds a valid lease. Disabling, deleting or re-certifying an Agent disconnects it on every node through Redis pub/sub, with the per-heartbeat re-authentication as the fallback. A stopping Server node first stops accepting connections and then closes its existing ones over 5 seconds, so the Agents move to the other nodes gradually. See `docs/vogo/design/2026-12-12-agent-gateway-multi-node.md`.
 
 ## Develop and build
 

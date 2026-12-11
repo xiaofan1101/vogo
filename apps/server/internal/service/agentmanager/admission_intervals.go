@@ -1,7 +1,6 @@
 package agentmanager
 
 import (
-	"sync"
 	"time"
 
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -21,43 +20,6 @@ const (
 	// 正常间隔不短于配置值；留出一半给网络延迟抖动，以及管理员调大间隔后 Agent 尚未拉到新配置的那一两次上报。
 	diagnosticIntervalToleranceDivisor = 2
 )
-
-// nodeIntervalLimiter 记录每个 Agent 节点上次被受理某类请求的时间，两次受理的间隔短于给定值时拒绝。
-// 只有通过证书认证的节点能走到这里，条目数以节点数为上限；超过 retention 的条目已不再起约束作用，定期清掉。
-type nodeIntervalLimiter struct {
-	mu        sync.Mutex
-	retention time.Duration
-	accepted  map[int64]time.Time
-	lastPrune time.Time
-}
-
-func newNodeIntervalLimiter(retention time.Duration) *nodeIntervalLimiter {
-	return &nodeIntervalLimiter{retention: retention, accepted: make(map[int64]time.Time)}
-}
-
-// Allow 在距上次受理已满 gap 时记下本次并返回 true，否则返回 false 且不改变记录。
-func (l *nodeIntervalLimiter) Allow(nodeID int64, now time.Time, gap time.Duration) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.prune(now)
-	if last, exists := l.accepted[nodeID]; exists && now.Sub(last) < gap {
-		return false
-	}
-	l.accepted[nodeID] = now
-	return true
-}
-
-func (l *nodeIntervalLimiter) prune(now time.Time) {
-	if !l.lastPrune.IsZero() && now.Sub(l.lastPrune) < l.retention {
-		return
-	}
-	l.lastPrune = now
-	for nodeID, last := range l.accepted {
-		if now.Sub(last) >= l.retention {
-			delete(l.accepted, nodeID)
-		}
-	}
-}
 
 // diagnosticMinimumGap 按配置的上报间隔算出两次受理之间的最短间隔；没有配置或超出范围时按默认间隔。
 func diagnosticMinimumGap(settings *gjson.Json) time.Duration {

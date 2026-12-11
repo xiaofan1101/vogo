@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "namespaces de configuração",
   "relations.tables.config_namespace_link": "namespaces vinculados",
   "relations.tables.config_release": "registros de publicação de configuração",
+  "relations.tables.diagnostic_capture_chunk": "Arquivos de captura de perfilamento",
   "relations.tables.flow_definition_role": "funções iniciadoras de fluxo",
   "relations.tables.flow_event": "eventos de fluxo",
   "relations.tables.flow_task": "tarefas de fluxo",

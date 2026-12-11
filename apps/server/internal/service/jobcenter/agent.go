@@ -422,7 +422,7 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 	executionIds := make(map[int64]struct{}, len(input.Chunks))
 	defer func() {
 		for executionId := range executionIds {
-			s.notifyExecutionLogs(identity.TenantId, executionId)
+			s.notifyExecutionLogs(ctx, identity.TenantId, executionId)
 		}
 	}()
 	terminalGrace := time.Duration(s.runtimeConfig().TerminalLogGraceSecond) * time.Second

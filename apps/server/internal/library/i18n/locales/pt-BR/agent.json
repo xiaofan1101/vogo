@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "O ambiente de execução e o tipo de uma configuração do Agent existente não podem ser alterados.",
   "agent.configuration_target_invalid": "O ambiente de execução ou o tipo da configuração do Agent é inválido.",
   "agent.configuration_unavailable": "A configuração do Agent não existe ou não está ativada.",
+  "agent.connection_directory_unavailable": "O diretório de conexões do Agent está temporariamente indisponível. Atualize mais tarde.",
   "agent.credential_agent_id_mismatch": "As credenciais do Agent não correspondem ao Agent ID.",
   "agent.credential_invalidated": "As credenciais do Agent não são mais válidas.",
   "agent.csr_invalid": "O CSR do Agent é inválido ou não corresponde à identidade.",

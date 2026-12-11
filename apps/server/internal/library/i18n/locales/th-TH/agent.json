@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "ไม่สามารถแก้ไขสภาพแวดล้อมรันไทม์และประเภทของการตั้งค่า Agent ที่มีอยู่แล้วได้",
   "agent.configuration_target_invalid": "สภาพแวดล้อมรันไทม์หรือประเภทของการตั้งค่า Agent ไม่ถูกต้อง",
   "agent.configuration_unavailable": "ไม่พบการตั้งค่า Agent หรือยังไม่ได้เปิดใช้งาน",
+  "agent.connection_directory_unavailable": "ไม่สามารถอ่านไดเรกทอรีการเชื่อมต่อ Agent ได้ชั่วคราว โปรดรีเฟรชภายหลัง",
   "agent.credential_agent_id_mismatch": "ข้อมูลรับรองของ Agent ไม่ตรงกับ Agent ID",
   "agent.credential_invalidated": "ข้อมูลรับรองของ Agent ไม่มีผลแล้ว",
   "agent.csr_invalid": "CSR ของ Agent ไม่ถูกต้องหรือข้อมูลประจำตัวไม่ตรงกัน",

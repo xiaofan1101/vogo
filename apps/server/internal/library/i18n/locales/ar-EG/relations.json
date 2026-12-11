@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "مساحات أسماء الإعدادات",
   "relations.tables.config_namespace_link": "روابط مساحات الأسماء",
   "relations.tables.config_release": "سجلات نشر الإعدادات",
+  "relations.tables.diagnostic_capture_chunk": "ملفات التقاط التشخيص",
   "relations.tables.flow_definition_role": "أدوار بدء سير العمل",
   "relations.tables.flow_event": "أحداث سير العمل",
   "relations.tables.flow_task": "مهام سير العمل",

@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "Konfigurations-Namespaces",
   "relations.tables.config_namespace_link": "Verknüpfte Namespaces",
   "relations.tables.config_release": "Konfigurationsveröffentlichungen",
+  "relations.tables.diagnostic_capture_chunk": "Profiling-Aufnahmedateien",
   "relations.tables.flow_definition_role": "Startberechtigte Rollen von Workflows",
   "relations.tables.flow_event": "Workflow-Ereignisse",
   "relations.tables.flow_task": "Workflow-Aufgaben",

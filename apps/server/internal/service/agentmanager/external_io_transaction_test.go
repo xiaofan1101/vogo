@@ -121,7 +121,7 @@ func TestAgentNodeDisconnectRunsAfterIndependentTenantTransaction(t *testing.T) 
 	for _, methodName := range []string{"NodeStatus", "NodeDelete"} {
 		body := agentManagerMethodBody(t, nodeSource, methodName)
 		transactionIndex := strings.Index(body, "s.withNewTenant")
-		disconnectIndex := strings.Index(body, "s.registry.Disconnect")
+		disconnectIndex := strings.Index(body, "s.disconnectAgents")
 		if transactionIndex < 0 || disconnectIndex < transactionIndex {
 			t.Fatalf("%s must disconnect WebSockets only after its independent transaction commits", methodName)
 		}

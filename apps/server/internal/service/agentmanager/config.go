@@ -90,6 +90,18 @@ func shutdownPeriod() time.Duration {
 	return platformSeconds(systemconfig.AgentShutdownTimeoutSecondsKey)
 }
 
+// connectionDrainDefault 是 Server 停止时把已有连接分批断开所用的时间（用户 2026-12-12 定）：
+// 停止等待默认 10 秒，5 秒断开，剩下的留给收尾。
+const connectionDrainDefault = 5 * time.Second
+
+// connectionDrainPeriod 返回分批断开所用的时间：停止等待不到 10 秒时用它的一半，保证断开在停止等待内做完。
+func connectionDrainPeriod() time.Duration {
+	if shutdown := shutdownPeriod(); shutdown < 2*connectionDrainDefault {
+		return shutdown / 2
+	}
+	return connectionDrainDefault
+}
+
 // connectionRatePerMinute 是每个来源每分钟允许的长连接握手次数。一个任务 Agent 有 6 个通道，各占一条长连接；
 // 默认 600 允许同一出口地址后约 100 个 Agent 在一分钟内全部重连，更多 Agent 共用出口时按部署规模调大。
 func connectionRatePerMinute() int {

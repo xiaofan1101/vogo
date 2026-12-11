@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/clusterevent"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -34,6 +35,7 @@ func (s *Service) Start(ctx context.Context) {
 		go s.schedulerLoop(ctx)
 		go s.alertDispatchLoop(ctx)
 		go s.maintenanceLoop(ctx)
+		go clusterevent.Subscribe(ctx, executionLogChannel, s.handleExecutionLogEvent)
 	})
 }
 

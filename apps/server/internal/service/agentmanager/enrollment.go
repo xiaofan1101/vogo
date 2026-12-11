@@ -163,7 +163,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	bearer := parseBearerToken(request.Header.Get("Authorization"))
 	sourceIP := enrollmentSourceIP(request.RemoteAddr)
 	// 所有接入请求（首次接入、带票据接入、证书续期）都先按来源限流：带任意伪造凭据的请求同样要解析票据或查询节点凭证。
-	if !s.enrollmentLimiter.Allow(rateLimitSource(sourceIP), enrollmentRatePerMinute(), time.Now()) {
+	if !allowSourceRate(request.Context(), enrollmentRateScope, sourceIP, enrollmentRatePerMinute()) {
 		response.Header().Set("Retry-After", "60")
 		g.Log().Warningf(request.Context(), "Agent 接入触发来源限流 remote=%s", safeLogValue(sourceIP))
 		writeEnrollmentError(response, publicAdmissionError("agent.enrollment_too_frequent"))
@@ -433,7 +433,8 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	if err != nil {
 		return nil, err
 	}
-	s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
+	// 换证后旧证书建立的连接全部断开，Agent 用新证书重连。
+	s.disconnectAgents(ctx, []agentmodel.Identity{identity})
 	return result, nil
 }
 

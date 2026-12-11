@@ -79,6 +79,8 @@ const (
 	// DimensionCredentialNetwork 是单个开放接口凭据在单个来源网络桶（IPv6 /48）内的次数（只用于 publicKey）。
 	DimensionCredentialNetwork Dimension = "credential_network"
 	DimensionIP                Dimension = "ip"
+	// DimensionKey 是 AllowKey 按调用方给定的主体计数。
+	DimensionKey Dimension = "key"
 )
 
 // Subject 是一次请求的调用主体，缺少的字段不参与对应维度的计数。
@@ -147,14 +149,25 @@ func (l *Limiter) Allow(ctx context.Context, class Class, subject Subject) Decis
 	if len(rules) == 0 {
 		return Decision{Allowed: true}
 	}
-	return l.evaluate(ctx, rules)
+	return l.evaluate(ctx, rules, Window)
+}
+
+// AllowKey 对 scope 下的一个主体计数：window 内最多放行 limit 次，limit 小于 1 时不限。上限由调用方每次传入，
+// 用于后台可调的上限（如 Agent 网关按来源的握手次数）；limit 为 1 时就是「两次放行至少相隔 window」。
+// 计数与 Allow 一样保存在 Redis、多实例共享，Redis 不可用时同样退回本进程计数。
+func (l *Limiter) AllowKey(ctx context.Context, scope, subject string, limit int, window time.Duration) Decision {
+	if limit < 1 || window <= 0 {
+		return Decision{Allowed: true}
+	}
+	key := hashedKey("key", scope, subject)
+	return l.evaluate(ctx, []rule{{dimension: DimensionKey, key: key, scope: "key|" + scope, limit: limit}}, window)
 }
 
 // evaluate 在 Redis 上检查并计数；Redis 不可用时退回本进程计数。
-func (l *Limiter) evaluate(ctx context.Context, rules []rule) Decision {
+func (l *Limiter) evaluate(ctx context.Context, rules []rule, window time.Duration) Decision {
 	now := l.now()
 	if now.UnixNano() >= l.redisRetryAt.Load() {
-		decision, err := l.allowRedis(ctx, rules)
+		decision, err := l.allowRedis(ctx, rules, window)
 		if err == nil {
 			return decision
 		}
@@ -165,16 +178,16 @@ func (l *Limiter) evaluate(ctx context.Context, rules []rule) Decision {
 		l.redisRetryAt.Store(now.Add(redisRetryDelay).UnixNano())
 		g.Log().Warningf(ctx, "限流计数 Redis 不可用，%s 内改用本进程计数 error=%s", redisRetryDelay, safelog.DiagnosticError(err))
 	}
-	return l.local.take(rules, now, Window)
+	return l.local.take(rules, now, window)
 }
 
-func (l *Limiter) allowRedis(ctx context.Context, rules []rule) (Decision, error) {
+func (l *Limiter) allowRedis(ctx context.Context, rules []rule, window time.Duration) (Decision, error) {
 	args := make([]any, 0, 3+2*len(rules))
 	args = append(args, windowScript, len(rules))
 	for _, r := range rules {
 		args = append(args, r.key)
 	}
-	args = append(args, Window.Milliseconds())
+	args = append(args, window.Milliseconds())
 	for _, r := range rules {
 		args = append(args, r.limit)
 	}

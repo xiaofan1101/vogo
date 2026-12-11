@@ -19,6 +19,7 @@ import (
 	"time"
 
 	wsprotocol "vogo-agent-client/protocol"
+	"vogo-agent-client/transport"
 	"vogo-task-agent/internal/config"
 	"vogo-task-agent/internal/protocol"
 )
@@ -83,22 +84,15 @@ func TestDecodeStrictRejectsTrailingJSON(t *testing.T) {
 	}
 }
 
-func TestTaskAgentV1MessageTypeContract(t *testing.T) {
-	want := map[string]string{
-		"register": messageReportRegister, "heartbeat": messageReportHeartbeat, "poll": messageTaskPoll,
-		"start": messageReportStart, "renew": messageReportRenew, "logs": messageLogAppend,
-		"complete": messageReportComplete, "ack": messageControlAck, "command": messageControlCommand,
-		"configuration": messageConfigGet, "diagnostic": messageDiagnosticReport,
+func TestRequestMessageTypesAreNotMistakenForResponses(t *testing.T) {
+	requests := []string{
+		messageReportRegister, messageReportHeartbeat, messageTaskPoll, messageReportStart, messageReportRenew,
+		messageLogAppend, messageReportComplete, messageControlAck, messageConfigGet, messageDiagnosticReport,
+		messageProfileChunk, messageProfileFinish,
 	}
-	expected := map[string]string{
-		"register": "report.register", "heartbeat": "report.heartbeat", "poll": "task.poll",
-		"start": "report.start", "renew": "report.renew", "logs": "log.append",
-		"complete": "report.complete", "ack": "control.command.ack", "command": "control.command",
-		"configuration": "config.get", "diagnostic": "diagnostic.report",
-	}
-	for operation, messageType := range want {
-		if messageType != expected[operation] {
-			t.Fatalf("%s message type: got=%q want=%q", operation, messageType, expected[operation])
+	for _, messageType := range requests {
+		if transport.IsResponseType(messageType) {
+			t.Fatalf("request type %q ends with the response suffix, so the transport refuses to send it", messageType)
 		}
 	}
 }

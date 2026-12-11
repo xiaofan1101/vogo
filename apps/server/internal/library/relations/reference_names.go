@@ -30,6 +30,7 @@ var referenceTableNames = map[string]string{
 	"agent_certificate_authority":    "relations.tables.agent_certificate_authority",
 	"agent_configuration":            "relations.tables.agent_configuration",
 	"agent_diagnostic_sample":        "relations.tables.agent_diagnostic_sample",
+	"diagnostic_capture_chunk":       "relations.tables.diagnostic_capture_chunk",
 	"agent_enrollment_ticket":        "relations.tables.agent_enrollment_ticket",
 	"agent_node":                     "relations.tables.agent_node",
 	"agent_node_certificate":         "relations.tables.agent_node_certificate",

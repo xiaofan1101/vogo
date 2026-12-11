@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "Среду выполнения и тип существующей конфигурации Agent нельзя изменить.",
   "agent.configuration_target_invalid": "Недопустимая среда выполнения или тип конфигурации Agent.",
   "agent.configuration_unavailable": "Конфигурация Agent не существует или отключена.",
+  "agent.connection_directory_unavailable": "Каталог подключений Agent временно недоступен. Обновите страницу позже.",
   "agent.credential_agent_id_mismatch": "Учётные данные Agent не соответствуют ID Agent.",
   "agent.credential_invalidated": "Учётные данные Agent больше недействительны.",
   "agent.csr_invalid": "CSR Agent недействителен или не соответствует удостоверению.",

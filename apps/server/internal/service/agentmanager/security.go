@@ -81,7 +81,7 @@ func messageAllowed(channel agentmodel.Channel, messageType string) bool {
 		return messageType == agentmodel.MessageConfigGet
 	case agentmodel.ChannelDiagnostic:
 		switch messageType {
-		case agentmodel.MessageDiagnosticReport, agentmodel.MessageProfileChunk, agentmodel.MessageProfileResult:
+		case agentmodel.MessageDiagnosticReport, agentmodel.MessageProfileChunk, agentmodel.MessageProfileFinish:
 			return true
 		}
 	}

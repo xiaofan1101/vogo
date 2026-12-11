@@ -1,69 +1,35 @@
 package agentmanager
 
 import (
+	"context"
 	"net"
+	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"vogo/internal/library/ratelimit"
 )
 
-type sourceRateWindow struct {
-	started time.Time
-	count   int
-}
+// 网关准入的限流计数保存在 Redis，多个 Server 节点共享同一份额度（Redis 不可用时各节点退回本进程计数）。
+const (
+	handshakeRateScope        = "agent-manager:handshake"
+	enrollmentRateScope       = "agent-manager:enrollment"
+	diagnosticReportScope     = "agent-manager:diagnostic-report"
+	configurationResolveScope = "agent-manager:configuration-resolve"
+)
 
-const maxRateLimitedSources = 4096
-
-// sourceRateLimiter 按来源计数，每个来源在一个窗口内最多放行 limit 次。
-type sourceRateLimiter struct {
-	mu        sync.Mutex
-	window    time.Duration
-	sources   map[string]sourceRateWindow
-	lastPrune time.Time
-}
-
-func newSourceRateLimiter(window time.Duration) *sourceRateLimiter {
-	return &sourceRateLimiter{window: window, sources: make(map[string]sourceRateWindow)}
-}
-
-// Allow 按调用时传入的 limit 判断：后台调整上限后不用重启，已在窗口里的来源按新上限继续计数。
-func (l *sourceRateLimiter) Allow(source string, limit int, now time.Time) bool {
-	if l == nil || limit <= 0 || l.window <= 0 {
-		return false
-	}
-	source = strings.TrimSpace(source)
+// allowSourceRate 按来源计数：每个来源每分钟最多放行 perMinute 次，上限每次调用时传入，后台调整后不用重启。
+func allowSourceRate(ctx context.Context, scope, sourceIP string, perMinute int) bool {
+	source := rateLimitSource(strings.TrimSpace(sourceIP))
 	if source == "" {
 		source = "unknown"
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.prune(now)
-	current, exists := l.sources[source]
-	if !exists || !now.Before(current.started.Add(l.window)) {
-		if !exists && len(l.sources) >= maxRateLimitedSources {
-			return false
-		}
-		l.sources[source] = sourceRateWindow{started: now, count: 1}
-		return true
-	}
-	if current.count >= limit {
-		return false
-	}
-	current.count++
-	l.sources[source] = current
-	return true
+	return ratelimit.Default().AllowKey(ctx, scope, source, perMinute, time.Minute).Allowed
 }
 
-func (l *sourceRateLimiter) prune(now time.Time) {
-	if !l.lastPrune.IsZero() && now.Before(l.lastPrune.Add(l.window)) {
-		return
-	}
-	l.lastPrune = now
-	for source, current := range l.sources {
-		if !now.Before(current.started.Add(l.window)) {
-			delete(l.sources, source)
-		}
-	}
+// allowNodeInterval 要求同一个 Agent 节点两次被受理至少相隔 gap，被拒绝的请求不重新计时。
+func allowNodeInterval(ctx context.Context, scope string, nodeID int64, gap time.Duration) bool {
+	return ratelimit.Default().AllowKey(ctx, scope, strconv.FormatInt(nodeID, 10), 1, gap).Allowed
 }
 
 // rateLimitSource 返回来源限流使用的键：IPv4 按单个地址；IPv6 按 /64 网段，一个用户通常分到整个 /64，

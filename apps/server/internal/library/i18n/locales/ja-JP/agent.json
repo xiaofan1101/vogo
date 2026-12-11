@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "既存の Agent 設定の実行環境と種類は変更できません",
   "agent.configuration_target_invalid": "Agent 設定の実行環境または種類が無効です",
   "agent.configuration_unavailable": "Agent 設定が存在しないか、有効になっていません",
+  "agent.connection_directory_unavailable": "Agent 接続ディレクトリを一時的に読み込めません。しばらくしてから再読み込みしてください。",
   "agent.credential_agent_id_mismatch": "Agent の資格情報が Agent ID と一致しません",
   "agent.credential_invalidated": "Agent の資格情報が無効になりました",
   "agent.csr_invalid": "Agent CSR が無効か、ID が一致しません",

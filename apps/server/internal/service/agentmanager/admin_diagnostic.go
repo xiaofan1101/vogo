@@ -98,9 +98,10 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	var row entity.AgentConfiguration
 	var acknowledged bool
 	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+		// 只读已提交的配置版本，不锁配置行：取任务时先锁节点、再锁配置，这里先锁配置再改节点会和同一 Agent 的任务通道互相等待而死锁。
 		if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
-				AgentType: identity.AgentType, Status: "enabled"}).LockUpdate().Scan(&row)); err != nil {
+				AgentType: identity.AgentType, Status: "enabled"}).Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id > 0 && request.KnownRevision == row.Revision {
@@ -122,7 +123,7 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	if acknowledged {
 		return &agentmodel.ConfigGetResponse{Revision: row.Revision, Changed: false}, nil
 	}
-	if !s.configurationLimiter.Allow(identity.AgentRecordId, time.Now(), configurationResolveMinInterval) {
+	if !allowNodeInterval(ctx, configurationResolveScope, identity.AgentRecordId, configurationResolveMinInterval) {
 		return nil, publicAdmissionError("agent.configuration_pull_too_frequent")
 	}
 	settings, err := jsonObject(row.Settings)
@@ -190,7 +191,7 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 			Scan(&configuration)); err != nil {
 			return err
 		}
-		if !s.diagnosticLimiter.Allow(node.Id, time.Now(), diagnosticMinimumGap(configuration.Settings)) {
+		if !allowNodeInterval(txCtx, diagnosticReportScope, node.Id, diagnosticMinimumGap(configuration.Settings)) {
 			return publicAdmissionError("agent.diagnostic_report_too_frequent")
 		}
 		_, err := tx.Model(dao.AgentDiagnosticSample.Table()).Ctx(txCtx).Data(do.AgentDiagnosticSample{

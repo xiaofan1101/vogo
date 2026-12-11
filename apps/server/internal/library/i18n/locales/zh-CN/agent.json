@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "已有 Agent 配置的运行环境和类型不能修改",
   "agent.configuration_target_invalid": "Agent 配置的运行环境或类型无效",
   "agent.configuration_unavailable": "Agent 配置不存在或未启用",
+  "agent.connection_directory_unavailable": "暂时无法读取 Agent 连接目录，请稍后刷新",
   "agent.credential_agent_id_mismatch": "Agent 凭证与 Agent ID 不匹配",
   "agent.credential_invalidated": "Agent 凭证已失效",
   "agent.csr_invalid": "Agent CSR 无效或身份不匹配",

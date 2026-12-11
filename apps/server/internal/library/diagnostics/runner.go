@@ -9,6 +9,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/safelog"
 	"vogo/utility/snowflake"
@@ -17,11 +18,19 @@ import (
 const (
 	// pollInterval 是 Server 实例查询发给自己的采集请求的间隔。
 	pollInterval = 2 * time.Second
-	// cleanupInterval 是清理过期诊断文件的间隔。
+	// cleanupInterval 是清理过期诊断采集的间隔。
 	cleanupInterval = time.Hour
 )
 
 var errNotPending = errors.New("diagnostics: record is not pending")
+
+func init() {
+	// 过期采集的清理只用租户事务，不依赖实例状态；各 Server 节点每小时也各跑一次（cleanupLoop），重复删除没有副作用。
+	cleanupcatalog.Register("diagnostics:captures", func(ctx context.Context) error {
+		_, err := DefaultStore.Cleanup(ctx, time.Now())
+		return err
+	})
+}
 
 // StartServer 启动本实例的采集循环和过期清理：每 2 秒领取发给本实例（按雪花节点编号）的请求，
 // 一次只采一份，采集期间别的请求留在 Redis 里等；每小时清理一次过期文件。
@@ -65,10 +74,10 @@ func pollServer(ctx context.Context) {
 	}
 }
 
-// collectServer 在本进程采集一份剖析，写进数据目录。
+// collectServer 在本进程采集一份剖析，存进数据库。
 func collectServer(ctx context.Context, store *Store, request Request) {
 	started := time.Now()
-	_, err := store.Update(request.TenantID, request.ID, func(record *Record) error {
+	_, err := store.Update(ctx, request.TenantID, request.ID, func(record *Record) error {
 		if record.Status != StatusPending {
 			return errNotPending
 		}
@@ -79,7 +88,7 @@ func collectServer(ctx context.Context, store *Store, request Request) {
 		g.Log().Warningf(ctx, "诊断采集开始失败 tenant=%s id=%s error=%s", request.TenantID, request.ID, safelog.DiagnosticError(err))
 		return
 	}
-	err = store.WriteBundle(request.TenantID, request.ID, func(w io.Writer) error {
+	err = store.WriteBundle(ctx, request.TenantID, request.ID, func(w io.Writer) error {
 		return CollectBundle(ctx, request.ProfileTypes, request.Seconds, w)
 	})
 	if err == nil {
@@ -88,7 +97,7 @@ func collectServer(ctx context.Context, store *Store, request Request) {
 	}
 	g.Log().Warningf(ctx, "诊断采集失败 tenant=%s id=%s types=%v error=%s", request.TenantID, request.ID, request.ProfileTypes, safelog.DiagnosticError(err))
 	reason, text := FailureReason(err)
-	if failErr := store.Fail(request.TenantID, request.ID, reason, text); failErr != nil {
+	if failErr := store.Fail(ctx, request.TenantID, request.ID, reason, text); failErr != nil {
 		g.Log().Warningf(ctx, "诊断采集失败状态写入失败 tenant=%s id=%s error=%s", request.TenantID, request.ID, safelog.DiagnosticError(failErr))
 	}
 }
@@ -124,11 +133,11 @@ func cleanupLoop(ctx context.Context) {
 }
 
 func cleanup(ctx context.Context) {
-	removed, err := DefaultStore.Cleanup(time.Now())
+	removed, err := DefaultStore.Cleanup(ctx, time.Now())
 	if err != nil {
-		g.Log().Warningf(ctx, "清理过期诊断文件失败 error=%s", safelog.DiagnosticError(err))
+		g.Log().Warningf(ctx, "清理过期诊断采集失败 error=%s", safelog.DiagnosticError(err))
 	}
 	if removed > 0 {
-		g.Log().Infof(ctx, "已清理过期诊断文件 count=%d", removed)
+		g.Log().Infof(ctx, "已清理过期诊断采集 count=%d", removed)
 	}
 }

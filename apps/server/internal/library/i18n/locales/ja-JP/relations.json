@@ -43,6 +43,7 @@
   "relations.tables.config_namespace": "設定名前空間",
   "relations.tables.config_namespace_link": "関連付けられた名前空間",
   "relations.tables.config_release": "設定のリリース履歴",
+  "relations.tables.diagnostic_capture_chunk": "パフォーマンス診断の採取ファイル",
   "relations.tables.flow_definition_role": "フロー開始ロール",
   "relations.tables.flow_event": "フローイベント",
   "relations.tables.flow_task": "フロータスク",

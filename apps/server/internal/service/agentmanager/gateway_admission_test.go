@@ -17,6 +17,7 @@ import (
 
 	agentmodel "vogo/internal/model/agentmanager"
 	systemconfig "vogo/internal/service/system/config"
+	"vogo/utility/snowflake"
 )
 
 // countingProvider 记录认证次数：被限流的握手不应走到认证（认证要查数据库、校验证书）。
@@ -51,10 +52,16 @@ func newAdmissionTestService(t *testing.T, perMinute int) (*Service, *atomic.Int
 	return service, calls
 }
 
-// forgedHandshake 用自签证书和伪造的令牌从同一来源发起一次 control 通道握手，返回响应状态码。
-func forgedHandshake(service *Service) int {
+// testSource 返回本次测试独用的来源地址（一个随机的 IPv6 /64）：限流计数在所有网关实例间共享，
+// 测试之间不能共用来源。
+func testSource() string {
+	return fmt.Sprintf("[2001:db8:%x:%x::9]:40000", snowflake.GenID()%0xffff, time.Now().UnixNano()%0xffff)
+}
+
+// forgedHandshake 用自签证书和伪造的令牌从 source 发起一次 control 通道握手，返回响应状态码。
+func forgedHandshake(service *Service, source string) int {
 	request := httptest.NewRequest(http.MethodGet, websocketPathPrefix+string(agentmodel.ChannelControl), nil)
-	request.RemoteAddr = "203.0.113.9:40000"
+	request.RemoteAddr = source
 	request.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{{Raw: []byte("self-signed")}}}
 	setAgentHeaders(request.Header, "forged")
 	recorder := httptest.NewRecorder()
@@ -75,10 +82,11 @@ func setAgentHeaders(header http.Header, bearer string) {
 // 修复前只有不带票据的接入请求受来源限流，带任意伪造票据的请求不受限制，每次都要解析票据或查询节点凭证。
 func TestEnrollmentWithAnyBearerIsRateLimitedBySource(t *testing.T) {
 	service, _ := newAdmissionTestService(t, 1)
+	source := testSource()
 	var codes []int
 	for range 2 {
 		request := httptest.NewRequest(http.MethodPost, enrollmentPath, strings.NewReader(`{"name":"a","csrPem":"x"}`))
-		request.RemoteAddr = "203.0.113.9:40000"
+		request.RemoteAddr = source
 		setAgentHeaders(request.Header, enrollmentTicketPrefix+"forged")
 		recorder := httptest.NewRecorder()
 		service.handleEnrollment(recorder, request)
@@ -92,26 +100,44 @@ func TestEnrollmentWithAnyBearerIsRateLimitedBySource(t *testing.T) {
 // 修复前长连接握手不限流：网关只请求而不校验客户端证书，任何人带一张自签证书就能让每次握手都走一遍认证。
 func TestWebSocketHandshakesAreRateLimitedBeforeAuthentication(t *testing.T) {
 	service, calls := newAdmissionTestService(t, 1)
-	codes := []int{forgedHandshake(service), forgedHandshake(service)}
+	source := testSource()
+	codes := []int{forgedHandshake(service, source), forgedHandshake(service, source)}
 	if codes[1] != http.StatusTooManyRequests || calls.Load() != 1 {
 		t.Fatalf("the second handshake must be rejected before authentication, codes=%v authentications=%d", codes, calls.Load())
+	}
+}
+
+// 多个 Server 节点都开网关时，同一来源在各节点的握手合起来计数：换一个节点不能多拿一份额度。
+func TestHandshakeAllowanceIsSharedAcrossGatewayInstances(t *testing.T) {
+	first, firstCalls := newAdmissionTestService(t, 1)
+	second, secondCalls := newAdmissionTestService(t, 1)
+	source := testSource()
+	if code := forgedHandshake(first, source); code == http.StatusTooManyRequests {
+		t.Fatalf("the first handshake must pass the limit, code=%d", code)
+	}
+	if code := forgedHandshake(second, source); code != http.StatusTooManyRequests || secondCalls.Load() != 0 {
+		t.Fatalf("another gateway must see the same allowance, code=%d authentications=%d", code, secondCalls.Load())
+	}
+	if firstCalls.Load() != 1 {
+		t.Fatalf("only the admitted handshake must be authenticated, got %d", firstCalls.Load())
 	}
 }
 
 // 握手上限在后台改了以后不用重启：同一个网关、同一来源、同一分钟内，调大后接着放行，调小后接着拒绝。
 func TestHandshakeRateLimitFollowsPlatformSettingWithoutRestart(t *testing.T) {
 	service, calls := newAdmissionTestService(t, 1)
-	if codes := []int{forgedHandshake(service), forgedHandshake(service)}; codes[1] != http.StatusTooManyRequests {
+	source := testSource()
+	if codes := []int{forgedHandshake(service, source), forgedHandshake(service, source)}; codes[1] != http.StatusTooManyRequests {
 		t.Fatalf("the second handshake must hit the limit of 1, codes=%v", codes)
 	}
 
 	useAgentRateLimits(t, 3)
-	if code := forgedHandshake(service); code == http.StatusTooManyRequests || calls.Load() != 2 {
+	if code := forgedHandshake(service, source); code == http.StatusTooManyRequests || calls.Load() != 2 {
 		t.Fatalf("a raised limit must admit the next handshake without a restart, code=%d authentications=%d", code, calls.Load())
 	}
 
 	useAgentRateLimits(t, 2)
-	if code := forgedHandshake(service); code != http.StatusTooManyRequests || calls.Load() != 2 {
+	if code := forgedHandshake(service, source); code != http.StatusTooManyRequests || calls.Load() != 2 {
 		t.Fatalf("a lowered limit must reject the next handshake without a restart, code=%d authentications=%d", code, calls.Load())
 	}
 }

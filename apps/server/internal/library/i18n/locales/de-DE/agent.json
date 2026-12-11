@@ -60,6 +60,7 @@
   "agent.configuration_target_immutable": "Laufzeitumgebung und Typ einer bestehenden Agent-Konfiguration können nicht geändert werden.",
   "agent.configuration_target_invalid": "Laufzeitumgebung oder Typ der Agent-Konfiguration ist ungültig.",
   "agent.configuration_unavailable": "Die Agent-Konfiguration existiert nicht oder ist deaktiviert.",
+  "agent.connection_directory_unavailable": "Das Agent-Verbindungsverzeichnis ist vorübergehend nicht verfügbar. Bitte später aktualisieren.",
   "agent.credential_agent_id_mismatch": "Die Agent-Anmeldedaten passen nicht zur Agent-ID.",
   "agent.credential_invalidated": "Die Agent-Anmeldedaten sind nicht mehr gültig.",
   "agent.csr_invalid": "Die Agent-CSR ist ungültig oder passt nicht zur Identität.",

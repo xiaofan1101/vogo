@@ -695,6 +695,7 @@
         "available_slots",
         "config_revision",
         "status",
+        "drain_requested",
         "registered_at",
         "last_seen_at",
         "credential_expires_at",
@@ -16383,9 +16384,24 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "drainRequested",
+          "column": "drain_requested",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "管理员要求排空",
+          "nameEn": "Drain requested",
+          "output": true,
+          "sensitive": false,
+          "sources": ["agent-manager:node.draining"],
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "draining",
-          "column": "status",
+          "column": "drain_requested",
           "columnPath": [],
           "defaultMode": "editable",
           "fixedReason": "",
@@ -16394,7 +16410,7 @@
           "nameEn": "Draining",
           "output": false,
           "sensitive": false,
-          "sources": ["agent-manager:node.enabled", "agent-manager:node.status"],
+          "sources": ["agent-manager:node.drainRequested", "agent-manager:node.status"],
           "writable": true
         },
         {
@@ -16409,7 +16425,7 @@
           "nameEn": "Enabled",
           "output": false,
           "sensitive": false,
-          "sources": ["agent-manager:node.draining", "agent-manager:node.status"],
+          "sources": ["agent-manager:node.status"],
           "writable": true
         },
         {
@@ -16602,7 +16618,7 @@
           "nameEn": "Status",
           "output": true,
           "sensitive": false,
-          "sources": ["agent-manager:node.draining", "agent-manager:node.enabled"],
+          "sources": ["agent-manager:node.enabled"],
           "writable": true
         },
         {
@@ -28513,6 +28529,7 @@
         "items[].createdBy": "agent-manager:node.createdBy",
         "items[].createdByName": "agent-manager:node.createdByName",
         "items[].credentialExpiresAt": "agent-manager:node.credentialExpiresAt",
+        "items[].drainRequested": "agent-manager:node.drainRequested",
         "items[].environmentCode": "agent-manager:node.environmentCode",
         "items[].environmentId": "agent-manager:node.environmentId",
         "items[].environmentName": "agent-manager:node.environmentName",

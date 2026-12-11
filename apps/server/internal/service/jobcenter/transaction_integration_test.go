@@ -116,57 +116,6 @@ func TestAgentPollUnavailableNodeOrConfigurationReturnsEmptySuccess(t *testing.T
 	poll()
 }
 
-func TestAgentCommandsReadDrainAndResumeStateIndependently(t *testing.T) {
-	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
-		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
-	}
-	ctx := context.Background()
-	base := time.Now().UnixNano() / 100
-	environmentID, configurationID, agentID := base+1, base+2, base+3
-	environmentCode := fmt.Sprintf("control-%d", environmentID)
-	agentCode := fmt.Sprintf("control-agent-%d", agentID)
-	cleanup := func() {
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_node WHERE tenant_id='default' AND id=$1", agentID)
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_configuration WHERE tenant_id='default' AND id=$1", configurationID)
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_runtime_environment WHERE tenant_id='default' AND id=$1", environmentID)
-	}
-	cleanup()
-	t.Cleanup(cleanup)
-
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_runtime_environment
-		(id,tenant_id,code,name,status) VALUES($1,'default',$2,'control integration','enabled')`, environmentID, environmentCode); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_configuration
-		(id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,status)
-		VALUES($1,'default',$2,'task','round_robin','serial',1,'enabled')`, configurationID, environmentID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
-		(id,tenant_id,runtime_environment_id,machine_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,$3,'task',$4,'control integration',$5,$6,'["http"]',1,0,'draining')`,
-		agentID, environmentID, fmt.Sprintf("control-machine-%d", agentID), agentCode,
-		fmt.Sprintf("control-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
-		t.Fatal(err)
-	}
-
-	identity := jobmodel.AgentIdentity{
-		TenantId: "default", AgentRecordId: agentID, AgentId: agentCode,
-		RuntimeEnvironmentId: environmentID, EnvironmentCode: environmentCode, Status: "draining",
-	}
-	commands, err := (&Service{}).AgentCommands(ctx, identity)
-	if err != nil || len(commands) != 1 || commands[0].Type != "drain" {
-		t.Fatalf("draining control commands=%#v err=%v", commands, err)
-	}
-	if _, err = g.DB().Exec(ctx, "UPDATE shared.agent_node SET status='offline' WHERE tenant_id='default' AND id=$1", agentID); err != nil {
-		t.Fatal(err)
-	}
-	commands, err = (&Service{}).AgentCommands(ctx, identity)
-	if err != nil || len(commands) != 1 || commands[0].Type != "resume" {
-		t.Fatalf("resume control commands=%#v err=%v", commands, err)
-	}
-}
-
 func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")

@@ -915,6 +915,9 @@
           "credentialExpiresAt": {
             "type": "string"
           },
+          "drainRequested": {
+            "type": "boolean"
+          },
           "environmentCode": {
             "type": "string"
           },

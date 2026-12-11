@@ -75,9 +75,9 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 			AgentType: row.AgentType, MachineId: row.MachineId, AgentId: row.AgentId, Name: row.Name, Hostname: row.Hostname,
 			Ip: row.Ip, Version: row.Version, Os: row.Os, Arch: row.Arch, Labels: labels,
 			Capabilities: capabilities, TotalSlots: row.TotalSlots, AvailableSlots: row.AvailableSlots,
-			ConfigRevision: row.ConfigRevision, Status: row.Status, RegisteredAt: formatDBTime(row.RegisteredAt),
-			LastSeenAt: formatDBTime(row.LastSeenAt), CredentialExpiresAt: formatDBTime(row.CredentialExpiresAt),
-			CertificateFingerprint: row.CertificateFingerprint,
+			ConfigRevision: row.ConfigRevision, Status: row.Status, DrainRequested: row.DrainRequested,
+			RegisteredAt: formatDBTime(row.RegisteredAt), LastSeenAt: formatDBTime(row.LastSeenAt),
+			CredentialExpiresAt: formatDBTime(row.CredentialExpiresAt), CertificateFingerprint: row.CertificateFingerprint,
 		})
 	}
 	if err := audituser.Fill(ctx, tenantID, items, func(item *agentmodel.NodeItem) *coreModel.AuditInfo {
@@ -128,8 +128,9 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 			if err := fieldpolicy.ValidateChanged(policy, "agent-manager:node.status", status, node.Status); err != nil {
 				return err
 			}
+			// 启停都清掉管理员要求的排空：重新启用的节点直接恢复接任务。
 			if _, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).
-				Data(do.AgentNode{Status: status, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
+				Data(do.AgentNode{Status: status, DrainRequested: false, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 				return err
 			}
 			if _, err := pgmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
@@ -233,7 +234,7 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 			status = "draining"
 		}
 		_, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).
-			Data(do.AgentNode{Status: status, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update()
+			Data(do.AgentNode{Status: status, DrainRequested: input.Draining, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update()
 		return err
 	})
 }

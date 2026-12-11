@@ -235,6 +235,7 @@ type NodeItem struct {
 	AvailableSlots         int
 	ConfigRevision         int64
 	Status                 string
+	DrainRequested         bool
 	RegisteredAt           string
 	LastSeenAt             string
 	CredentialExpiresAt    string

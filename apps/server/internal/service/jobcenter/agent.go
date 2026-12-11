@@ -132,8 +132,9 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 		if countErr != nil {
 			return countErr
 		}
+		// 刚启动的进程不在排空：只有管理员要求的排空跨 Agent 重启保留，Agent 上次停机时自己报的排空不再算数。
 		status := "online"
-		if agent.Status == "draining" {
+		if agent.DrainRequested {
 			status = "draining"
 		}
 		now := gtime.Now()
@@ -174,7 +175,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 		if countErr != nil {
 			return countErr
 		}
-		status := reconcileAgentDrainState(agent.Status, input.Draining)
+		status := reconcileAgentDrainState(agent.Status, agent.DrainRequested, input.Draining)
 		now := gtime.Now()
 		if _, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.AgentNode{
@@ -231,10 +232,10 @@ func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIden
 				Reason: "execution cancellation requested",
 			})
 		}
-		switch agent.Status {
-		case "draining":
+		switch {
+		case agent.DrainRequested:
 			commands = append(commands, jobmodel.AgentCommand{Id: drainCommandID(identity.AgentRecordId), Type: "drain", Reason: "agent drain requested"})
-		case "offline":
+		case agent.Status == "offline":
 			commands = append(commands, jobmodel.AgentCommand{Id: resumeCommandID(identity.AgentRecordId), Type: "resume", Reason: "agent resume requested"})
 		}
 		return nil
@@ -484,8 +485,9 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 			if input.Status == "accepted" || input.Status == "completed" {
 				// 节点发起的状态写入只能在 online/offline/draining 之间转换：消息处理前的重新认证和这次更新不在同一事务里，
 				// 不带状态条件时，回执会把管理员刚设置的“停用”覆盖成“排空中”，节点随后就能重新接入。
+				// 只在管理员仍要求排空时生效：回执迟于管理员“恢复”到达时不能把节点写回排空中。
 				_, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-					Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
+					Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId, DrainRequested: true}).
 					WhereIn("status", []string{"online", "offline", "draining"}).
 					Data(do.AgentNode{Status: "draining", LastSeenAt: gtime.Now()}).Update()
 				return err
@@ -1107,9 +1109,11 @@ func intersectCapabilities(requested, registered []string) []string {
 	return result
 }
 
-func reconcileAgentDrainState(storedStatus string, reportedDraining bool) string {
+// reconcileAgentDrainState 用心跳合并节点状态。管理员要求的排空一直保持；管理员刚恢复（状态置为离线）
+// 而 Agent 还在排空时保持离线，继续下发恢复命令；Agent 自己报的排空（停机时）只反映当前进程。
+func reconcileAgentDrainState(storedStatus string, drainRequested, reportedDraining bool) string {
 	switch {
-	case storedStatus == "draining" && !reportedDraining:
+	case drainRequested:
 		return "draining"
 	case storedStatus == "offline" && reportedDraining:
 		return "offline"

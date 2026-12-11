@@ -26,7 +26,7 @@ func (c *cAgentManager) NodeList(ctx context.Context, req *adminapi.NodeListReq)
 			Name: item.Name, Hostname: item.Hostname, Ip: item.Ip, Version: item.Version, Os: item.Os, Arch: item.Arch,
 			Labels: item.Labels, Capabilities: item.Capabilities, TotalSlots: item.TotalSlots,
 			AvailableSlots: item.AvailableSlots, ConfigRevision: item.ConfigRevision, Status: item.Status,
-			RegisteredAt: item.RegisteredAt, LastSeenAt: item.LastSeenAt, CredentialExpiresAt: item.CredentialExpiresAt,
+			DrainRequested: item.DrainRequested, RegisteredAt: item.RegisteredAt, LastSeenAt: item.LastSeenAt, CredentialExpiresAt: item.CredentialExpiresAt,
 			CertificateFingerprint: item.CertificateFingerprint,
 		})
 	}

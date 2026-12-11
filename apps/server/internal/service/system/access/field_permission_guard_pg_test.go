@@ -94,3 +94,24 @@ func TestFieldGuardDoesNotHoldRecordRowLocksPostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 排空接口的 draining 对应管理员要求排空（drain_requested），不再对应状态：Agent 自己停机排空时状态也是
+// “排空中”，按状态比对会把只读用户提交的 draining:true 当成没改而放行，让他替管理员发起排空。
+func TestFieldGuardComparesDrainingWithTheAdminDrainRequestPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		node := f.Actor + 1000
+		if _, err := tx.ExecContext(ctx, `INSERT INTO agent_node (id,tenant_id,runtime_environment_id,machine_id,agent_type,agent_id,token_id,secret_hash,status,drain_requested)
+			VALUES ($1,'default',$1,'guard-machine','task',$2,$3,$4,'draining',false)`, node, fmt.Sprintf("guard-agent-%d", node), fmt.Sprintf("tok%d", node), fmt.Sprintf("%064d", 0)); err != nil {
+			return err
+		}
+		restricted := fieldpolicy.With(ctx, fieldpolicy.New([]string{"agent-manager:node.draining:readonly"}), "agent-manager:node")
+		route := fieldpolicy.Catalog.Routes["POST /admin/agent-manager/nodes/drain"]
+		if _, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(node), "draining": true}); gerror.Code(err).Code() != consts.CodeNoPermission {
+			return fmt.Errorf("a read-only user must not request a drain for an Agent draining on its own, got %v", err)
+		}
+		if _, err := PrepareFieldParams(restricted, route, map[string]any{"id": fmt.Sprint(node), "draining": false}); err != nil {
+			return fmt.Errorf("resubmitting the stored drain request must pass: %w", err)
+		}
+		return nil
+	})
+}

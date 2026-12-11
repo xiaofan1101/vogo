@@ -209,21 +209,25 @@ func TestAgentHeartbeatReconcilesDrainState(t *testing.T) {
 	tests := []struct {
 		name             string
 		storedStatus     string
+		drainRequested   bool
 		reportedDraining bool
 		wantStatus       string
 	}{
 		{name: "normal", storedStatus: "online", wantStatus: "online"},
 		{name: "local graceful drain", storedStatus: "online", reportedDraining: true, wantStatus: "draining"},
-		{name: "admin drain", storedStatus: "draining", wantStatus: "draining"},
-		{name: "drain acknowledged", storedStatus: "draining", reportedDraining: true, wantStatus: "draining"},
+		{name: "restarted after its own graceful drain", storedStatus: "draining", wantStatus: "online"},
+		{name: "admin drain", storedStatus: "draining", drainRequested: true, wantStatus: "draining"},
+		{name: "drain acknowledged", storedStatus: "draining", drainRequested: true, reportedDraining: true, wantStatus: "draining"},
+		{name: "admin drain after re-enrollment", storedStatus: "offline", drainRequested: true, wantStatus: "draining"},
 		{name: "admin resume", storedStatus: "offline", reportedDraining: true, wantStatus: "offline"},
 		{name: "resume acknowledged", storedStatus: "offline", wantStatus: "online"},
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			status := reconcileAgentDrainState(testCase.storedStatus, testCase.reportedDraining)
+			status := reconcileAgentDrainState(testCase.storedStatus, testCase.drainRequested, testCase.reportedDraining)
 			if status != testCase.wantStatus {
-				t.Fatalf("reconcileAgentDrainState(%q,%v)=%q, want %q", testCase.storedStatus, testCase.reportedDraining, status, testCase.wantStatus)
+				t.Fatalf("reconcileAgentDrainState(%q,%v,%v)=%q, want %q",
+					testCase.storedStatus, testCase.drainRequested, testCase.reportedDraining, status, testCase.wantStatus)
 			}
 		})
 	}

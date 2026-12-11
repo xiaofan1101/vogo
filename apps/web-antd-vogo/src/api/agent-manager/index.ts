@@ -238,6 +238,8 @@ export namespace AgentManagerApi {
     certificateFingerprint: string;
     configRevision: string;
     credentialExpiresAt: string;
+    /** 管理员要求排空；Agent 停机时自己报的排空只体现在 status。 */
+    drainRequested: boolean;
     environmentCode: string;
     environmentId: string;
     environmentName: string;

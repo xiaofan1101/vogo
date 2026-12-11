@@ -31,6 +31,7 @@ type AgentNode struct {
 	AvailableSlots         int         `json:"available_slots"         orm:"available_slots"         description:""`
 	ConfigRevision         int64       `json:"config_revision"         orm:"config_revision"         description:""`
 	Status                 string      `json:"status"                  orm:"status"                  description:""`
+	DrainRequested         bool        `json:"drain_requested"         orm:"drain_requested"         description:"管理员要求排空；Agent 停机时自己报的排空只记在 status，重启后不保留"`
 	RegisteredAt           *gtime.Time `json:"registered_at"           orm:"registered_at"           description:""`
 	LastSeenAt             *gtime.Time `json:"last_seen_at"            orm:"last_seen_at"            description:""`
 	CredentialExpiresAt    *gtime.Time `json:"credential_expires_at"   orm:"credential_expires_at"   description:""`

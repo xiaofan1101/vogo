@@ -33,6 +33,7 @@ type AgentNode struct {
 	AvailableSlots         any         //
 	ConfigRevision         any         //
 	Status                 any         //
+	DrainRequested         any         // 管理员要求排空；Agent 停机时自己报的排空只记在 status，重启后不保留
 	RegisteredAt           *gtime.Time //
 	LastSeenAt             *gtime.Time //
 	CredentialExpiresAt    *gtime.Time //

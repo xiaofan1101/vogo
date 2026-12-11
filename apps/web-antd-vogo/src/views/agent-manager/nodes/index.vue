@@ -395,10 +395,10 @@ useFieldAccess('agent-manager:node');
                 v-access:code="'agent-manager:node:drain'"
                 size="small"
                 type="link"
-                @click="changeDrain(record, record.status !== 'draining')"
+                @click="changeDrain(record, !record.drainRequested)"
               >
                 {{
-                  record.status === 'draining'
+                  record.drainRequested
                     ? $t('agent-manager.nodes.resume')
                     : $t('agent-manager.nodes.drain')
                 }}

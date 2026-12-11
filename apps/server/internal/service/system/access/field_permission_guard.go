@@ -157,9 +157,6 @@ func prepareFieldParams(ctx context.Context, route fieldpolicy.Route, rawParams 
 				if input == "enabled" && stored != nil && !projectedOK {
 					stored = gconv.String(stored) == "enabled" || gconv.String(stored) == "1"
 				}
-				if input == "draining" && stored != nil {
-					stored = gconv.String(stored) == "draining"
-				}
 				if present {
 					if !fieldpolicy.Equivalent(submitted, stored) && !emptyNewField(submitted, stored, len(validIDs) == 0) {
 						return fieldpolicy.Denied()

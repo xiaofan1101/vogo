@@ -41,6 +41,7 @@ type AgentNodeColumns struct {
 	AvailableSlots         string //
 	ConfigRevision         string //
 	Status                 string //
+	DrainRequested         string // 管理员要求排空；Agent 停机时自己报的排空只记在 status，重启后不保留
 	RegisteredAt           string //
 	LastSeenAt             string //
 	CredentialExpiresAt    string //
@@ -75,6 +76,7 @@ var agentNodeColumns = AgentNodeColumns{
 	AvailableSlots:         "available_slots",
 	ConfigRevision:         "config_revision",
 	Status:                 "status",
+	DrainRequested:         "drain_requested",
 	RegisteredAt:           "registered_at",
 	LastSeenAt:             "last_seen_at",
 	CredentialExpiresAt:    "credential_expires_at",

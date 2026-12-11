@@ -1329,6 +1329,7 @@ CREATE TABLE shared.agent_node (
     available_slots integer DEFAULT 0 NOT NULL,
     config_revision bigint DEFAULT 0 NOT NULL,
     status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    drain_requested boolean DEFAULT false NOT NULL,
     registered_at timestamp with time zone,
     last_seen_at timestamp with time zone,
     credential_expires_at timestamp with time zone,
@@ -2193,6 +2194,7 @@ COMMENT ON TABLE shared.agent_node IS '通用 Agent 节点、运行状态与凭�
 COMMENT ON COLUMN shared.agent_node.machine_id IS '宿主机器稳定标识，同一机器上的不同 Agent 实例共享';
 COMMENT ON COLUMN shared.agent_node.agent_id IS '具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例';
 COMMENT ON COLUMN shared.agent_node.secret_hash IS '完整 Bearer token 的 SHA-256 哈希，不保存明文凭证';
+COMMENT ON COLUMN shared.agent_node.drain_requested IS '管理员要求排空；Agent 停机时自己报的排空只记在 status，重启后不保留';
 COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥只保存用平台加密主密钥信封加密的密文';
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
 COMMENT ON TABLE shared.agent_diagnostic_sample IS 'Agent 性能与运行诊断时序样本';

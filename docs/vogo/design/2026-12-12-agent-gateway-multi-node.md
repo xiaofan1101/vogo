@@ -229,8 +229,11 @@ Server 部署多个节点时，Agent 怎么连 Server。状态：**第八节 6 �
 - **请求遥测聚合写入死锁**：每个节点按 map 的随机顺序逐行写同一分钟的聚合桶，两个节点同时写时按相反顺序锁行，PostgreSQL 判定死锁、整批进重试队列。改为按唯一键排序后再写（`TestConcurrentNodesFlushOverlappingBucketsWithoutDeadlockPostgres`）。
 - **配置确认和取任务死锁**：取任务先锁 Agent 节点、再锁配置；配置通道确认配置版本时先锁配置、再改节点。同一 Agent 的两条通道同时到达就死锁，多节点时这两条通道通常在不同节点上，更容易碰到。配置确认改为只读已提交的配置、不锁配置行（`TestConfigurationAcknowledgementFollowsTheTaskPollLockOrderPostgres`）。
 
+### 验证中发现、随后修复的问题
+
+- **Agent 重启后一直是「排空中」**（原有问题）：Agent 正常停止时报 `draining`，Server 把它存成「排空中」；Agent 重启后报的是不排空，但 Server 分不出这是管理员要求的排空还是 Agent 自己停机时的排空，一律保留，节点从此领不到任务，要管理员手动点「恢复」。改为在 `agent_node.drain_requested` 单独记「管理员要求排空」：注册、心跳和下发排空命令都看这个字段，Agent 自己报的排空只在本次进程内有效；排空回执迟于管理员「恢复」到达时也不再把节点写回排空中。测试见 `apps/server/internal/service/agentmanager/node_drain_pg_test.go`。
+- **Agent 日志里的错误显示成 `{}`**（原有问题）：`apps/agent/task/internal/logging` 把普通 `error` 原样放进结构化字段，GoFrame 输出 JSON 时变成空对象，看不到原因。改为把错误写成它的文字（`TestErrorFieldsAreLoggedWithTheirMessage`）。
+
 ### 验证中发现、尚未处理的问题
 
-- **Agent 重启后一直是「排空中」**（原有问题）：Agent 正常停止时报 `draining`，Server 把它存成「排空中」；Agent 重启后报的是不排空，但 Server 分不出这是管理员要求的排空还是 Agent 自己停机时的排空，一律保留，节点从此领不到任务，要管理员手动点「恢复」。改法要先定：用单独的字段记「管理员要求排空」，Agent 自己报的排空只在本次进程内有效。
-- **Agent 日志里的错误显示成 `{}`**（原有问题）：`apps/agent/task/internal/logging` 把普通 `error` 原样放进结构化字段，GoFrame 输出 JSON 时变成空对象，看不到原因。
 - **本地主密钥要分发到每个节点**：用「本地主密钥」时，每个节点的主密钥目录都要有同一个主密钥文件，缺的节点解不开 CA 私钥等密文；管理页会提示缺少主密钥的节点。

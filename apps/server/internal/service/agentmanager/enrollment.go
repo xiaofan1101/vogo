@@ -549,17 +549,10 @@ func writeEnrollmentJSON(response http.ResponseWriter, status int, value enrollm
 }
 
 // reEnrolledNodeStatus 是已有节点重新接入（含证书续期）后的状态：带票据的待审核节点转为离线；
-// 管理员设置的排空保持不变，否则节点重新接入就能撤销排空；其余状态回到离线，由心跳恢复在线。
+// 其余状态回到离线，由注册和心跳恢复在线或排空中。管理员要求的排空记在 drain_requested，重新接入不改它。
 func reEnrolledNodeStatus(current string, ticketAccepted bool) string {
-	switch current {
-	case "pending":
-		if ticketAccepted {
-			return "offline"
-		}
+	if current == "pending" && !ticketAccepted {
 		return "pending"
-	case "draining":
-		return "draining"
-	default:
-		return "offline"
 	}
+	return "offline"
 }

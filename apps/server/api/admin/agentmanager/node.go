@@ -23,6 +23,7 @@ type NodeItem struct {
 	AvailableSlots         int               `json:"availableSlots"`
 	ConfigRevision         int64             `json:"configRevision,string"`
 	Status                 string            `json:"status"`
+	DrainRequested         bool              `json:"drainRequested"`
 	RegisteredAt           string            `json:"registeredAt"`
 	LastSeenAt             string            `json:"lastSeenAt"`
 	CredentialExpiresAt    string            `json:"credentialExpiresAt"`

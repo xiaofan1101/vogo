@@ -184,25 +184,6 @@ func TestConsumedTicketCannotRecreateADeletedNodePostgres(t *testing.T) {
 	}
 }
 
-// 修复前节点重新接入（含证书自动续期）会把管理员设置的“排空”改回“离线”，节点又能领到任务。
-func TestReEnrollmentKeepsADrainingNodeDrainingPostgres(t *testing.T) {
-	f := newAgentFixture(t)
-	key := newAgentKey(t)
-	if _, err := f.enroll(t, f.token, "draining-agent", key); err != nil {
-		t.Fatal(err)
-	}
-	id, _ := f.nodeStatus(t, "draining-agent")
-	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.agent_node SET status='draining' WHERE id=$1", id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.enroll(t, "", "draining-agent", key); err != nil {
-		t.Fatal(err)
-	}
-	if _, status := f.nodeStatus(t, "draining-agent"); status != "draining" {
-		t.Fatalf("re-enrollment must keep the node draining, got %s", status)
-	}
-}
-
 // 修复前只有“下载安装包”权限的账号能签发内置票据：节点免审批接入，并拿到这份配置的全部运行时密钥。
 func TestEnrollmentTicketRequiresTheNodeApprovalPermissionPostgres(t *testing.T) {
 	f := newAgentFixture(t)

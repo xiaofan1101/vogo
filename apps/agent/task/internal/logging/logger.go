@@ -6,9 +6,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 )
 
-// Logger adapts the shared Agent logging contract to GoFrame glog. Original
-// errors stay in structured fields for server-side troubleshooting; callers
-// remain responsible for never passing secrets as fields.
+// Logger adapts the shared Agent logging contract to GoFrame glog. Errors stay
+// in structured fields as their message for troubleshooting; callers remain
+// responsible for never passing secrets as fields.
 type Logger struct {
 	ctx context.Context
 }
@@ -44,10 +44,18 @@ func fields(args []any) g.Map {
 			key = "field"
 		}
 		if index+1 < len(args) {
-			result[key] = args[index+1]
+			result[key] = fieldValue(args[index+1])
 		} else {
 			result[key] = nil
 		}
 	}
 	return result
+}
+
+// fieldValue 把错误换成它的文字：glog 按 JSON 写字段，多数错误类型没有导出字段，会写成 {}。
+func fieldValue(value any) any {
+	if err, ok := value.(error); ok && err != nil {
+		return err.Error()
+	}
+	return value
 }

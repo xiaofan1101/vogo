@@ -7,11 +7,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import NodesPage from '../index.vue';
 
-const api = vi.hoisted(() => ({ connections: vi.fn(), environments: vi.fn(), nodes: vi.fn() }));
+const api = vi.hoisted(() => ({
+  connections: vi.fn(),
+  drain: vi.fn(),
+  environments: vi.fn(),
+  nodes: vi.fn(),
+}));
 vi.mock('#/api/agent-manager', () => ({
   approveAgentNodeApi: vi.fn(),
   deleteAgentNodeApi: vi.fn(),
-  drainAgentNodeApi: vi.fn(),
+  drainAgentNodeApi: api.drain,
   getAgentConnectionsApi: api.connections,
   getAgentNodesApi: api.nodes,
   getRuntimeEnvironmentOptionsApi: api.environments,
@@ -66,32 +71,73 @@ function rowCells() {
   return Object.fromEntries(headers.map((title, index) => [title, cells[index]?.textContent]));
 }
 
+function agentNode(overrides: Record<string, unknown>) {
+  return {
+    agentId: 'agent-1',
+    agentType: 'task',
+    capabilities: [],
+    configRevision: '7',
+    drainRequested: false,
+    environmentCode: 'production',
+    environmentId: 'env-1',
+    environmentName: 'Production',
+    id: 'node-1',
+    labels: {},
+    machineId: 'machine-1',
+    name: 'Agent 1',
+    status: 'online',
+    ...overrides,
+  };
+}
+
+function rowButton(label: string) {
+  return [...document.querySelectorAll<HTMLButtonElement>('.ant-table-tbody button')].find(
+    (button) => button.textContent?.trim() === label,
+  );
+}
+
 describe('agent nodes page', () => {
   it('shows the configuration revision each Agent last acknowledged', async () => {
     api.environments.mockResolvedValue({ items: [] });
     api.connections.mockResolvedValue({ items: [] });
-    api.nodes.mockResolvedValue({
-      items: [
-        {
-          agentId: 'agent-1',
-          agentType: 'task',
-          capabilities: [],
-          configRevision: '7',
-          environmentCode: 'production',
-          environmentId: 'env-1',
-          environmentName: 'Production',
-          id: 'node-1',
-          labels: {},
-          machineId: 'machine-1',
-          name: 'Agent 1',
-          status: 'online',
-        },
-      ],
-      total: 1,
-    });
+    api.nodes.mockResolvedValue({ items: [agentNode({})], total: 1 });
 
     await mountPage();
 
     expect(rowCells()['agent-manager.configuration.revision']?.trim()).toBe('7');
+  });
+
+  // 修复前按状态是否“排空中”切换按钮：Agent 自己停机排空时也显示“恢复”，点了会给正在停机的进程下发恢复。
+  it('offers drain, not resume, for an Agent that is draining on its own', async () => {
+    api.environments.mockResolvedValue({ items: [] });
+    api.connections.mockResolvedValue({ items: [] });
+    api.nodes.mockResolvedValue({
+      items: [agentNode({ drainRequested: false, status: 'draining' })],
+      total: 1,
+    });
+    api.drain.mockResolvedValue({});
+
+    await mountPage();
+
+    expect(rowButton('agent-manager.nodes.resume')).toBeUndefined();
+    rowButton('agent-manager.nodes.drain')!.click();
+    await flush();
+    expect(api.drain).toHaveBeenCalledWith('node-1', true);
+  });
+
+  it('offers resume for an Agent an admin drained', async () => {
+    api.environments.mockResolvedValue({ items: [] });
+    api.connections.mockResolvedValue({ items: [] });
+    api.nodes.mockResolvedValue({
+      items: [agentNode({ drainRequested: true, status: 'offline' })],
+      total: 1,
+    });
+    api.drain.mockResolvedValue({});
+
+    await mountPage();
+
+    rowButton('agent-manager.nodes.resume')!.click();
+    await flush();
+    expect(api.drain).toHaveBeenCalledWith('node-1', false);
   });
 });

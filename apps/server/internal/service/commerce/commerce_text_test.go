@@ -38,13 +38,13 @@ func TestRenewalRequestNoticeRendersPerViewerLanguage(t *testing.T) {
 	stored := text.StoredParams().MustToJsonString()
 	zh := i18n.Stored(commerceTextContext(i18n.ZhCN), text.ContentKey, stored)
 	en := i18n.Stored(commerceTextContext(i18n.EnUS), text.ContentKey, stored)
-	if zh != "租户「甲公司」（t1）申请续费 3 个月，订单号 ORD1，金额 123.45 元。请核实线下到账后在「商业化」订单中登记收款凭证。" {
+	if zh != "租户「甲公司」（t1）申请续费 3 个月，订单号 ORD1，金额 123.45 元。请核实线下到账后在「租户管理 → 订阅订单」中登记收款凭证。" {
 		t.Fatalf("中文正文 = %q", zh)
 	}
 	if title := i18n.Stored(commerceTextContext(i18n.EnUS), text.TitleKey, stored); title != "Tenant renewal request" {
 		t.Fatalf("英文标题 = %q", title)
 	}
-	if en != "Tenant \"甲公司\" (t1) requested a 3-month renewal. Order number: ORD1. Amount: CNY 123.45. After verifying that the offline payment has arrived, register the receipt voucher for the order under Commerce." {
+	if en != "Tenant \"甲公司\" (t1) requested a 3-month renewal. Order number: ORD1. Amount: CNY 123.45. After verifying that the offline payment has arrived, register the receipt voucher for the order under Tenant Management → Subscription Orders." {
 		t.Fatalf("英文正文 = %q", en)
 	}
 }

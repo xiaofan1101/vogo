@@ -45,7 +45,7 @@
   "commerce.contract_transition_invalid": "Diese Änderung des Vertragsstatus ist nicht zulässig.",
   "commerce.currency_too_long": "Die Währung darf höchstens 8 Zeichen lang sein.",
   "commerce.gateway_url_too_long": "Die Gateway-URL darf höchstens 2048 Zeichen lang sein.",
-  "commerce.inbox_renewal_requested_content": "Der Mandant „{tenantName}“ ({tenantId}) hat eine Verlängerung um {months} Monate beantragt. Bestellnummer: {orderNo}, Betrag: {amount} CNY. Bitte prüfen Sie den Eingang der Offline-Zahlung und erfassen Sie anschließend den Zahlungsbeleg bei der Bestellung unter „Abonnementbestellungen“.",
+  "commerce.inbox_renewal_requested_content": "Der Mandant „{tenantName}“ ({tenantId}) hat eine Verlängerung um {months} Monate beantragt. Bestellnummer: {orderNo}, Betrag: {amount} CNY. Bitte prüfen Sie den Eingang der Offline-Zahlung und erfassen Sie anschließend den Zahlungsbeleg bei der Bestellung unter „Mandantenverwaltung → Abonnementbestellungen“.",
   "commerce.inbox_renewal_requested_title": "Verlängerungsantrag eines Mandanten",
   "commerce.invoice_amount_exhausted": "Für die Bestellung ist kein Betrag mehr fakturierbar.",
   "commerce.invoice_attachment_id": "Rechnungsanhang-ID",

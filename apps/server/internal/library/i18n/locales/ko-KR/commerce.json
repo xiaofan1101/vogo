@@ -45,7 +45,7 @@
   "commerce.contract_transition_invalid": "허용되지 않는 계약 상태 변경입니다.",
   "commerce.currency_too_long": "통화는 8자를 초과할 수 없습니다.",
   "commerce.gateway_url_too_long": "게이트웨이 주소는 2048자를 초과할 수 없습니다.",
-  "commerce.inbox_renewal_requested_content": "테넌트 '{tenantName}'({tenantId})이(가) {months}개월 갱신을 신청했습니다. 주문 번호 {orderNo}, 금액 {amount}위안입니다. 오프라인 입금을 확인한 후 '커머스' 주문에서 수금 증빙을 등록하세요.",
+  "commerce.inbox_renewal_requested_content": "테넌트 '{tenantName}'({tenantId})이(가) {months}개월 갱신을 신청했습니다. 주문 번호 {orderNo}, 금액 {amount}위안입니다. 오프라인 입금을 확인한 후 '테넌트 관리 → 구독 주문'에서 수금 증빙을 등록하세요.",
   "commerce.inbox_renewal_requested_title": "테넌트 갱신 신청",
   "commerce.invoice_amount_exhausted": "주문에 인보이스를 발행할 수 있는 금액이 남아 있지 않습니다.",
   "commerce.invoice_attachment_id": "인보이스 첨부 파일 ID",

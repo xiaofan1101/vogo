@@ -45,7 +45,7 @@
   "commerce.contract_transition_invalid": "This contract status change is not allowed.",
   "commerce.currency_too_long": "The currency cannot exceed 8 characters.",
   "commerce.gateway_url_too_long": "The gateway URL cannot exceed 2048 characters.",
-  "commerce.inbox_renewal_requested_content": "Tenant \"{tenantName}\" ({tenantId}) requested a {months}-month renewal. Order number: {orderNo}. Amount: CNY {amount}. After verifying that the offline payment has arrived, register the receipt voucher for the order under Commerce.",
+  "commerce.inbox_renewal_requested_content": "Tenant \"{tenantName}\" ({tenantId}) requested a {months}-month renewal. Order number: {orderNo}. Amount: CNY {amount}. After verifying that the offline payment has arrived, register the receipt voucher for the order under Tenant Management → Subscription Orders.",
   "commerce.inbox_renewal_requested_title": "Tenant renewal request",
   "commerce.invoice_amount_exhausted": "The order has no remaining amount to invoice.",
   "commerce.invoice_attachment_id": "invoice attachment ID",

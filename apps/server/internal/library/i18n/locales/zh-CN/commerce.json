@@ -45,7 +45,7 @@
   "commerce.contract_transition_invalid": "合同状态流转不合法",
   "commerce.currency_too_long": "币种不能超过8个字符",
   "commerce.gateway_url_too_long": "网关地址不能超过2048个字符",
-  "commerce.inbox_renewal_requested_content": "租户「{tenantName}」（{tenantId}）申请续费 {months} 个月，订单号 {orderNo}，金额 {amount} 元。请核实线下到账后在「商业化」订单中登记收款凭证。",
+  "commerce.inbox_renewal_requested_content": "租户「{tenantName}」（{tenantId}）申请续费 {months} 个月，订单号 {orderNo}，金额 {amount} 元。请核实线下到账后在「租户管理 → 订阅订单」中登记收款凭证。",
   "commerce.inbox_renewal_requested_title": "租户续费申请",
   "commerce.invoice_amount_exhausted": "订单已无可开票金额",
   "commerce.invoice_attachment_id": "发票附件ID",

@@ -45,7 +45,7 @@
   "commerce.contract_transition_invalid": "合約狀態流轉不合法",
   "commerce.currency_too_long": "幣別不能超過8個字元",
   "commerce.gateway_url_too_long": "閘道網址不能超過2048個字元",
-  "commerce.inbox_renewal_requested_content": "租戶「{tenantName}」（{tenantId}）申請續費 {months} 個月，訂單編號 {orderNo}，金額 {amount} 元。請核實線下入帳後在「商業化」訂單中登記收款憑證。",
+  "commerce.inbox_renewal_requested_content": "租戶「{tenantName}」（{tenantId}）申請續費 {months} 個月，訂單編號 {orderNo}，金額 {amount} 元。請核實線下入帳後在「租戶管理 → 訂閱訂單」中登記收款憑證。",
   "commerce.inbox_renewal_requested_title": "租戶續費申請",
   "commerce.invoice_amount_exhausted": "訂單已無可開票金額",
   "commerce.invoice_attachment_id": "發票附件ID",

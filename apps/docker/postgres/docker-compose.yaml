@@ -3,7 +3,7 @@ name: vogo-postgres
 
 services:
   postgres:
-    image: postgres:16.8
+    image: postgres:18.7
     container_name: vogo-postgres
     environment:
       POSTGRES_USER: postgres
@@ -11,7 +11,9 @@ services:
       POSTGRES_DB: vogo
       TZ: Asia/Shanghai
     volumes:
-      - ./data:/var/lib/postgresql/data
+      # 18 起官方镜像的数据目录是 /var/lib/postgresql/18/docker，挂载点改为 /var/lib/postgresql；
+      # 这里的 data 是 PG 18 的数据，不能放旧版本（16）的数据目录。
+      - ./data:/var/lib/postgresql
       - ./init:/docker-entrypoint-initdb.d
     ports:
       - '127.0.0.1:5432:5432'

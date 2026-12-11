@@ -62,7 +62,7 @@ jobs:
         ports:
           - 6379:6379
       postgres:
-        image: postgres:16
+        image: postgres:18.7
         env:
           POSTGRES_DB: vogo_deleted_test_ci
           POSTGRES_PASSWORD: postgres

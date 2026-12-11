@@ -154,7 +154,9 @@
       "slate": "Arduvaz grisi",
       "gray": "Orta gri",
       "custom": "Özel"
-    }
+    },
+    "compactMode": "Kompakt mod",
+    "compactModeTip": "Daha fazla içerik sığdırmak için üst çubuk, sekme çubuğu, menü, tablo ve formların yüksekliğini ve boşluklarını azaltır"
   },
   "header": {
     "title": "Üst çubuk",
@@ -188,7 +190,14 @@
     "search": "Genel arama",
     "logout": "Çıkış yap",
     "escape": "Geçerli pencereyi kapat",
-    "preferences": "Tercihler"
+    "preferences": "Tercihler",
+    "recordTip": "Tıklayın, ardından yeni tuş birleşimine basın; Esc iptal eder",
+    "recording": "Tuşlara basın",
+    "reset": "Varsayılan birleşimi geri yükle",
+    "needsModifier": "Birleşim Ctrl, Alt veya ⌘ içermelidir",
+    "reserved": "Bu birleşimi tarayıcı veya kopyala-yapıştır gibi yaygın işlemler kullanıyor",
+    "conflict": "\"{name}\" tarafından zaten kullanılıyor",
+    "unsupported": "Bu tuş desteklenmiyor. Harf, rakam, F1–F12 veya noktalama tuşu kullanın"
   },
   "widget": {
     "title": "Pencere öğeleri",

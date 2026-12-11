@@ -279,7 +279,23 @@ interface SidebarPreferences {
   width: number;
 }
 
+/** 可以自定义按键组合的全局快捷键 */
+type ShortcutKeyAction =
+  | 'globalLockScreen'
+  | 'globalLogout'
+  | 'globalPreferences'
+  | 'globalSearch';
+
+/**
+ * 全局快捷键的按键组合，各键用 `+` 连接：先写修饰键，顺序为 `Mod`、`Ctrl`、`Alt`、`Shift`，
+ * 最后是按键的 `KeyboardEvent.code`（如 `KeyK`、`Digit1`、`Comma`、`F2`）。
+ * `Mod` 在 macOS 上是 ⌘、其他系统上是 Ctrl；`Ctrl` 只在 macOS 上与 ⌘ 区分。
+ */
+type ShortcutKeyBindings = Record<ShortcutKeyAction, string>;
+
 interface ShortcutKeyPreferences {
+  /** 各全局快捷键的按键组合 */
+  bindings: ShortcutKeyBindings;
   /** 是否启用快捷键-全局 */
   enable: boolean;
   /** 是否启用全局关闭窗口快捷键 */
@@ -461,6 +477,8 @@ export type {
   Preferences,
   PreferencesExtension,
   PreferencesKeys,
+  ShortcutKeyAction,
+  ShortcutKeyBindings,
   ShortcutKeyPreferences,
   SidebarPreferences,
   SupportedLanguagesType,

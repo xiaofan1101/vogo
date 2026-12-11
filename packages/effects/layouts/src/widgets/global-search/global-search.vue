@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MenuRecordRaw } from '@vben/types';
 
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { nextTick, ref } from 'vue';
 
 import {
   ArrowDown,
@@ -11,12 +11,12 @@ import {
   Search,
 } from '@vben/icons';
 import { $t } from '@vben/locales';
-import { isWindowsOs } from '@vben/utils';
 
 import { useVbenModal } from '@vben-core/popup-ui';
 
-import { useMagicKeys, whenever } from '@vueuse/core';
+import { whenever } from '@vueuse/core';
 
+import { useShortcutKey, useShortcutKeyLabel } from '../../shortcut-keys';
 import SearchPanel from './search-panel.vue';
 
 defineOptions({
@@ -57,15 +57,12 @@ function handleClose() {
   keyword.value = '';
 }
 
-const keys = useMagicKeys();
-const cmd = isWindowsOs() ? keys['ctrl+k'] : keys['cmd+k'];
-if (cmd) {
-  whenever(cmd, () => {
-    if (props.enableShortcutKey) {
-      modalApi.open();
-    }
-  });
-}
+const isShortcutKeyActive = () => props.enableShortcutKey;
+useShortcutKey('globalSearch', () => modalApi.open(), isShortcutKeyActive);
+const shortcutKeyLabel = useShortcutKeyLabel(
+  'globalSearch',
+  isShortcutKeyActive,
+);
 
 whenever(open, () => {
   nextTick(() => {
@@ -73,33 +70,9 @@ whenever(open, () => {
   });
 });
 
-const preventDefaultBrowserSearchHotKey = (event: KeyboardEvent) => {
-  if (event.key?.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
-    event.preventDefault();
-  }
-};
-
-const toggleKeydownListener = () => {
-  if (props.enableShortcutKey) {
-    window.addEventListener('keydown', preventDefaultBrowserSearchHotKey);
-  } else {
-    window.removeEventListener('keydown', preventDefaultBrowserSearchHotKey);
-  }
-};
-
 const toggleOpen = () => {
   open.value ? modalApi.close() : modalApi.open();
 };
-
-watch(() => props.enableShortcutKey, toggleKeydownListener);
-
-onMounted(() => {
-  toggleKeydownListener();
-
-  onUnmounted(() => {
-    window.removeEventListener('keydown', preventDefaultBrowserSearchHotKey);
-  });
-});
 
 // 暴露给父组件，允许从外部触发搜索弹框（如 user-dropdown 里点击菜单项触发）
 defineExpose({
@@ -161,11 +134,12 @@ defineExpose({
         {{ $t('ui.widgets.search.title') }}
       </span>
       <span
-        v-if="enableShortcutKey"
+        v-if="shortcutKeyLabel"
         class="relative hidden rounded-sm rounded-r-xl border-foreground/60 bg-background px-1.5 py-1 text-xs leading-none text-muted-foreground group-hover:text-foreground group-hover:opacity-100 md:block"
+        dir="ltr"
       >
-        {{ isWindowsOs() ? 'Ctrl' : '⌘' }}
-        <kbd>K</kbd>
+        {{ shortcutKeyLabel.slice(0, -1).join(' ') }}
+        <kbd>{{ shortcutKeyLabel.at(-1) }}</kbd>
       </span>
       <span v-else></span>
     </div>

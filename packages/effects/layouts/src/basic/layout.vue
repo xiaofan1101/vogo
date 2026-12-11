@@ -82,6 +82,7 @@ const {
   isHeaderMixedNav,
   isHeaderSidebarNav,
   layout,
+  layoutHeights,
   preferencesButtonPosition,
   sidebarCollapsed,
   theme,
@@ -265,8 +266,8 @@ const headerSlots = computed(() => {
     :content-padding-top="preferences.app.contentPaddingTop"
     :footer-enable="preferences.footer.enable"
     :footer-fixed="preferences.footer.fixed"
-    :footer-height="preferences.footer.height"
-    :header-height="preferences.header.height"
+    :footer-height="layoutHeights.footer"
+    :header-height="layoutHeights.header"
     :header-hidden="preferences.header.hidden"
     :header-mode="preferences.header.mode"
     :header-theme="headerTheme"
@@ -292,7 +293,7 @@ const headerSlots = computed(() => {
     :side-collapse-width="preferences.sidebar.collapseWidth"
     :sidebar-logo-visible="preferences.logo.enable"
     :tabbar-enable="preferences.tabbar.enable"
-    :tabbar-height="preferences.tabbar.height"
+    :tabbar-height="layoutHeights.tabbar"
     :z-index="preferences.app.zIndex"
     @side-mouse-leave="handleSideMouseLeave"
     @toggle-sidebar="toggleSidebar"

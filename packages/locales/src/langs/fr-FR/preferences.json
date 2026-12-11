@@ -154,7 +154,9 @@
       "slate": "Gris ardoise",
       "gray": "Gris moyen",
       "custom": "Personnalisé"
-    }
+    },
+    "compactMode": "Mode compact",
+    "compactModeTip": "Réduit la hauteur et les espacements de l’en-tête, de la barre d’onglets, du menu, des tableaux et des formulaires pour afficher davantage de contenu"
   },
   "header": {
     "title": "En-tête",
@@ -188,7 +190,14 @@
     "search": "Recherche globale",
     "logout": "Se déconnecter",
     "escape": "Fermer la fenêtre courante",
-    "preferences": "Préférences"
+    "preferences": "Préférences",
+    "recordTip": "Cliquez puis appuyez sur la nouvelle combinaison ; Échap annule",
+    "recording": "Appuyez sur les touches",
+    "reset": "Rétablir la combinaison par défaut",
+    "needsModifier": "La combinaison doit inclure Ctrl, Alt ou ⌘",
+    "reserved": "Cette combinaison est réservée au navigateur ou à une action courante comme copier-coller",
+    "conflict": "Déjà utilisée par « {name} »",
+    "unsupported": "Cette touche n’est pas prise en charge. Utilisez une lettre, un chiffre, F1–F12 ou une touche de ponctuation"
   },
   "widget": {
     "title": "Widgets",

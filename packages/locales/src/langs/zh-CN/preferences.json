@@ -154,7 +154,9 @@
       "slate": "石板灰",
       "gray": "中灰色",
       "custom": "自定义"
-    }
+    },
+    "compactMode": "紧凑模式",
+    "compactModeTip": "缩小顶栏、标签栏、菜单以及表格、表单等组件的高度和间距，一屏显示更多内容"
   },
   "header": {
     "title": "顶栏",
@@ -188,7 +190,14 @@
     "search": "全局搜索",
     "logout": "退出登录",
     "escape": "关闭当前窗口",
-    "preferences": "偏好设置"
+    "preferences": "偏好设置",
+    "recordTip": "点击后按下新的组合键，Esc 取消",
+    "recording": "请按组合键",
+    "reset": "恢复默认组合键",
+    "needsModifier": "组合键要包含 Ctrl、Alt 或 ⌘ 中的一个",
+    "reserved": "这个组合键被浏览器或复制、粘贴等常用操作占用",
+    "conflict": "与「{name}」的组合键重复",
+    "unsupported": "不支持这个按键，请用字母、数字、F1–F12 或标点键"
   },
   "widget": {
     "title": "小部件",

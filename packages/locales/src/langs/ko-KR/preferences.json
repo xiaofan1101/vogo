@@ -154,7 +154,9 @@
       "slate": "슬레이트 회색",
       "gray": "중간 회색",
       "custom": "사용자 지정"
-    }
+    },
+    "compactMode": "컴팩트 모드",
+    "compactModeTip": "상단 바, 탭 바, 메뉴, 표, 폼의 높이와 간격을 줄여 한 화면에 더 많은 내용을 표시합니다"
   },
   "header": {
     "title": "상단 바",
@@ -188,7 +190,14 @@
     "search": "전역 검색",
     "logout": "로그아웃",
     "escape": "현재 창 닫기",
-    "preferences": "환경 설정"
+    "preferences": "환경 설정",
+    "recordTip": "클릭한 뒤 새 키 조합을 누르세요. Esc로 취소",
+    "recording": "키를 누르세요",
+    "reset": "기본 조합으로 되돌리기",
+    "needsModifier": "조합에 Ctrl, Alt 또는 ⌘ 중 하나가 있어야 합니다",
+    "reserved": "브라우저나 복사, 붙여넣기 같은 기본 동작이 쓰는 조합입니다",
+    "conflict": "「{name}」의 단축키와 겹칩니다",
+    "unsupported": "지원하지 않는 키입니다. 영문자, 숫자, F1–F12 또는 문장 부호 키를 사용하세요"
   },
   "widget": {
     "title": "위젯",

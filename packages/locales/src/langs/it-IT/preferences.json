@@ -154,7 +154,9 @@
       "slate": "Grigio ardesia",
       "gray": "Grigio medio",
       "custom": "Personalizzato"
-    }
+    },
+    "compactMode": "Modalità compatta",
+    "compactModeTip": "Riduce altezza e spaziature di barra superiore, barra delle schede, menu, tabelle e moduli per mostrare più contenuti"
   },
   "header": {
     "title": "Barra superiore",
@@ -188,7 +190,14 @@
     "search": "Ricerca globale",
     "logout": "Esci",
     "escape": "Chiudi la finestra corrente",
-    "preferences": "Preferenze"
+    "preferences": "Preferenze",
+    "recordTip": "Fai clic e premi la nuova combinazione di tasti; Esc annulla",
+    "recording": "Premi i tasti",
+    "reset": "Ripristina la combinazione predefinita",
+    "needsModifier": "La combinazione deve includere Ctrl, Alt o ⌘",
+    "reserved": "Questa combinazione è usata dal browser o da azioni comuni come copia e incolla",
+    "conflict": "Già usata da «{name}»",
+    "unsupported": "Questo tasto non è supportato. Usa una lettera, una cifra, F1–F12 o un segno di punteggiatura"
   },
   "widget": {
     "title": "Widget",

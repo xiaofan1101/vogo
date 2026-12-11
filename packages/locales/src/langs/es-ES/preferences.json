@@ -154,7 +154,9 @@
       "slate": "Pizarra",
       "gray": "Gris",
       "custom": "Personalizado"
-    }
+    },
+    "compactMode": "Modo compacto",
+    "compactModeTip": "Reduce la altura y el espaciado de la cabecera, la barra de pestañas, el menú, las tablas y los formularios para mostrar más contenido"
   },
   "header": {
     "title": "Cabecera",
@@ -188,7 +190,14 @@
     "search": "Búsqueda global",
     "logout": "Cerrar sesión",
     "escape": "Cerrar la ventana actual",
-    "preferences": "Preferencias"
+    "preferences": "Preferencias",
+    "recordTip": "Haga clic y pulse la nueva combinación de teclas; Esc cancela",
+    "recording": "Pulse las teclas",
+    "reset": "Restaurar la combinación predeterminada",
+    "needsModifier": "La combinación debe incluir Ctrl, Alt o ⌘",
+    "reserved": "Esta combinación la usa el navegador o una acción habitual como copiar y pegar",
+    "conflict": "Ya la usa «{name}»",
+    "unsupported": "Esta tecla no es compatible. Use una letra, un número, F1–F12 o un signo de puntuación"
   },
   "widget": {
     "title": "Widgets",

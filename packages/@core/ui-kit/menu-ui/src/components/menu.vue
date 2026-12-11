@@ -547,6 +547,21 @@ $namespace: vben;
       --menu-submenu-active-background-color: hsl(var(--primary) / 15%);
     }
   }
+
+  // 全局紧凑模式（html.compact-mode）：菜单项更矮，折叠和弹出菜单的留白更小。
+  // 垂直菜单项的实际高度由上下内边距撑开（21px × 2 = 42px，大于 height），两者要一起调。
+  .compact-mode & {
+    --menu-item-height: 34px;
+    --menu-item-padding-y: 17px;
+    --menu-item-collapse-padding-y: 18px;
+    --menu-item-collapse-margin-y: 2px;
+    --menu-item-popup-padding-y: 16px;
+  }
+
+  .compact-mode &.is-horizontal {
+    --menu-item-height: 32px;
+    --menu-item-padding-y: 0px;
+  }
 }
 
 .#{$namespace}-menu {

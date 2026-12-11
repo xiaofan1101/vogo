@@ -154,7 +154,9 @@
       "slate": "Slate",
       "gray": "Gray",
       "custom": "Custom"
-    }
+    },
+    "compactMode": "Compact Mode",
+    "compactModeTip": "Reduces the height and spacing of the header, tab bar, menu, tables and forms to fit more on the screen"
   },
   "header": {
     "title": "Header",
@@ -188,7 +190,14 @@
     "search": "Global Search",
     "logout": "Logout",
     "escape": "Close Current Window",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "recordTip": "Click, then press the new key combination. Esc cancels",
+    "recording": "Press keys",
+    "reset": "Restore the default keys",
+    "needsModifier": "The combination must include Ctrl, Alt or ⌘",
+    "reserved": "This combination is taken by the browser or by common actions such as copy and paste",
+    "conflict": "Already used by \"{name}\"",
+    "unsupported": "This key is not supported. Use a letter, digit, F1–F12 or punctuation key"
   },
   "widget": {
     "title": "Widget",

@@ -154,7 +154,9 @@
       "slate": "Xám đá",
       "gray": "Xám trung bình",
       "custom": "Tùy chỉnh"
-    }
+    },
+    "compactMode": "Chế độ thu gọn",
+    "compactModeTip": "Giảm chiều cao và khoảng cách của thanh trên, thanh thẻ, menu, bảng và biểu mẫu để hiển thị nhiều nội dung hơn"
   },
   "header": {
     "title": "Thanh trên",
@@ -188,7 +190,14 @@
     "search": "Tìm kiếm toàn cục",
     "logout": "Đăng xuất",
     "escape": "Đóng cửa sổ hiện tại",
-    "preferences": "Tùy chọn"
+    "preferences": "Tùy chọn",
+    "recordTip": "Nhấp rồi nhấn tổ hợp phím mới, Esc để hủy",
+    "recording": "Nhấn phím",
+    "reset": "Khôi phục tổ hợp mặc định",
+    "needsModifier": "Tổ hợp phải có Ctrl, Alt hoặc ⌘",
+    "reserved": "Tổ hợp này đã được trình duyệt hoặc thao tác thông dụng như sao chép, dán sử dụng",
+    "conflict": "Đã được dùng cho \"{name}\"",
+    "unsupported": "Không hỗ trợ phím này. Hãy dùng chữ cái, chữ số, F1–F12 hoặc phím dấu câu"
   },
   "widget": {
     "title": "Tiện ích",

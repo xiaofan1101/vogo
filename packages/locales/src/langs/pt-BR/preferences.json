@@ -154,7 +154,9 @@
       "slate": "Ardósia",
       "gray": "Cinza",
       "custom": "Personalizado"
-    }
+    },
+    "compactMode": "Modo compacto",
+    "compactModeTip": "Reduz a altura e o espaçamento do cabeçalho, da barra de abas, do menu, das tabelas e dos formulários para mostrar mais conteúdo"
   },
   "header": {
     "title": "Cabeçalho",
@@ -188,7 +190,14 @@
     "search": "Pesquisa global",
     "logout": "Sair",
     "escape": "Fechar janela atual",
-    "preferences": "Preferências"
+    "preferences": "Preferências",
+    "recordTip": "Clique e pressione a nova combinação de teclas; Esc cancela",
+    "recording": "Pressione as teclas",
+    "reset": "Restaurar a combinação padrão",
+    "needsModifier": "A combinação deve incluir Ctrl, Alt ou ⌘",
+    "reserved": "Esta combinação é usada pelo navegador ou por ações comuns como copiar e colar",
+    "conflict": "Já usada por \"{name}\"",
+    "unsupported": "Esta tecla não é suportada. Use uma letra, um número, F1–F12 ou uma tecla de pontuação"
   },
   "widget": {
     "title": "Widgets",

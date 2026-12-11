@@ -9,6 +9,7 @@ import { capitalizeFirstLetter } from '@vben/utils';
 import { useVbenDrawer } from '@vben-core/popup-ui';
 import { VbenButton } from '@vben-core/shadcn-ui';
 
+import { useShortcutKey } from '../../shortcut-keys';
 import { changeAppLocale } from '../change-app-locale';
 import PreferencesDrawer from './preferences-drawer.vue';
 
@@ -26,6 +27,8 @@ const emit = defineEmits<{ clearPreferencesAndLogout: [] }>();
 const [Drawer, drawerApi] = useVbenDrawer({
   connectedComponent: PreferencesDrawer,
 });
+
+useShortcutKey('globalPreferences', () => drawerApi.open());
 
 // 暴露打开抽屉的方法
 defineExpose({

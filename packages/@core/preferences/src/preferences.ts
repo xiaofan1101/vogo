@@ -368,6 +368,10 @@ class PreferenceManager {
     ) {
       this.updateColorMode(this.state);
     }
+
+    if (app && Reflect.has(app, 'compact')) {
+      this.updateCompactMode(this.state);
+    }
   }
 
   /**
@@ -609,6 +613,17 @@ class PreferenceManager {
 
     dom.classList.toggle('invert-mode', colorWeakMode);
     dom.classList.toggle('grayscale-mode', colorGrayMode);
+  }
+
+  /**
+   * 紧凑模式：html 加上 compact-mode 类，菜单等样式据此缩小尺寸和间距
+   * @param preference - 偏好设置
+   */
+  private updateCompactMode(preference: Preferences) {
+    document.documentElement.classList.toggle(
+      'compact-mode',
+      preference.app.compact,
+    );
   }
 }
 

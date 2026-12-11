@@ -154,7 +154,9 @@
       "slate": "Schiefergrau",
       "gray": "Mittelgrau",
       "custom": "Benutzerdefiniert"
-    }
+    },
+    "compactMode": "Kompaktmodus",
+    "compactModeTip": "Verringert Höhe und Abstände von Kopfzeile, Tab-Leiste, Menü, Tabellen und Formularen, damit mehr auf den Bildschirm passt"
   },
   "header": {
     "title": "Kopfzeile",
@@ -188,7 +190,14 @@
     "search": "Globale Suche",
     "logout": "Abmelden",
     "escape": "Aktuelles Fenster schließen",
-    "preferences": "Präferenzen"
+    "preferences": "Präferenzen",
+    "recordTip": "Klicken und dann die neue Tastenkombination drücken, Esc bricht ab",
+    "recording": "Tasten drücken",
+    "reset": "Standardkombination wiederherstellen",
+    "needsModifier": "Die Kombination muss Strg, Alt oder ⌘ enthalten",
+    "reserved": "Diese Kombination belegt der Browser oder eine gängige Aktion wie Kopieren und Einfügen",
+    "conflict": "Bereits von „{name}“ verwendet",
+    "unsupported": "Diese Taste wird nicht unterstützt. Verwenden Sie einen Buchstaben, eine Ziffer, F1–F12 oder ein Satzzeichen"
   },
   "widget": {
     "title": "Widgets",

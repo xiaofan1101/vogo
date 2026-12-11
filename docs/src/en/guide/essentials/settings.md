@@ -420,7 +420,14 @@ const defaultPreferences: Preferences = {
     styleType: 'rounded',
   },
   shortcutKeys: {
+    bindings: {
+      globalLockScreen: 'Alt+KeyL',
+      globalLogout: 'Alt+KeyQ',
+      globalPreferences: 'Alt+Comma',
+      globalSearch: 'Mod+KeyK',
+    },
     enable: true,
+    globalEscape: false,
     globalLockScreen: true,
     globalLogout: true,
     globalPreferences: true,
@@ -501,7 +508,7 @@ interface AppPreferences {
   colorGrayMode: boolean;
   /** Whether to enable color weakness mode */
   colorWeakMode: boolean;
-  /** Whether to enable compact mode */
+  /** Whether to enable compact mode: lowers the header, tab bar, footer and menu items, and adds the compact-mode class to html */
   compact: boolean;
   /** Whether to enable content compact mode */
   contentCompact: ContentCompactType;
@@ -652,9 +659,24 @@ interface SidebarPreferences {
   width: number;
 }
 
+/** Global shortcuts whose key combination can be customized */
+type ShortcutKeyAction =
+  | 'globalLockScreen'
+  | 'globalLogout'
+  | 'globalPreferences'
+  | 'globalSearch';
+
 interface ShortcutKeyPreferences {
+  /**
+   * Key combination of each global shortcut; users can record new ones on the Shortcut Keys tab of the preferences drawer.
+   * Keys are joined with `+`: modifiers first in the order `Mod`, `Ctrl`, `Alt`, `Shift`, then the `KeyboardEvent.code` (such as `KeyK`, `Comma`, `F2`).
+   * `Mod` is ⌘ on macOS and Ctrl elsewhere. A combination must include Ctrl, Alt or ⌘; combinations taken by the browser or by common actions such as copy and paste are rejected.
+   */
+  bindings: Record<ShortcutKeyAction, string>;
   /** Whether shortcut keys are enabled globally */
   enable: boolean;
+  /** Whether Esc closes dialogs */
+  globalEscape: boolean;
   /** Whether the global lock screen shortcut is enabled */
   globalLockScreen: boolean;
   /** Whether the global logout shortcut is enabled */

@@ -77,6 +77,12 @@ const defaultPreferences: Preferences = {
     styleType: 'rounded',
   },
   shortcutKeys: {
+    bindings: {
+      globalLockScreen: 'Alt+KeyL',
+      globalLogout: 'Alt+KeyQ',
+      globalPreferences: 'Alt+Comma',
+      globalSearch: 'Mod+KeyK',
+    },
     enable: true,
     globalEscape: false,
     globalLockScreen: true,

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import type { CustomPreferencesRecord } from '@vben/preferences';
+import type {
+  CustomPreferencesRecord,
+  ShortcutKeyBindings,
+} from '@vben/preferences';
 import type {
   BreadcrumbStyleType,
   BuiltinThemeType,
@@ -57,6 +60,7 @@ import {
   Navigation,
   Radius,
   Sidebar,
+  SwitchItem,
   Tabbar,
   Theme,
   Widget,
@@ -78,6 +82,7 @@ const appLayout = defineModel<LayoutType | undefined>('appLayout', {
 });
 const appColorGrayMode = defineModel<boolean>('appColorGrayMode');
 const appColorWeakMode = defineModel<boolean>('appColorWeakMode');
+const appCompact = defineModel<boolean>('appCompact');
 const appContentCompact = defineModel<ContentCompactType | undefined>(
   'appContentCompact',
   {
@@ -237,6 +242,12 @@ const shortcutKeysGlobalEscape = defineModel<boolean>(
 
 const shortcutKeysGlobalLockScreen = defineModel<boolean>(
   'shortcutKeysGlobalLockScreen',
+);
+const shortcutKeysGlobalPreferences = defineModel<boolean>(
+  'shortcutKeysGlobalPreferences',
+);
+const shortcutKeysBindings = defineModel<ShortcutKeyBindings>(
+  'shortcutKeysBindings',
 );
 
 const widgetGlobalSearchButtonPosition = defineModel<string | undefined>(
@@ -507,6 +518,12 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
                 v-model:app-color-gray-mode="appColorGrayMode"
                 v-model:app-color-weak-mode="appColorWeakMode"
               />
+              <SwitchItem
+                v-model="appCompact"
+                :tip="$t('preferences.theme.compactModeTip')"
+              >
+                {{ $t('preferences.theme.compactMode') }}
+              </SwitchItem>
             </Block>
           </template>
           <template #layout>
@@ -640,11 +657,15 @@ function handleCustomPreferencesUpdate(updates: CustomPreferencesRecord) {
           <template #shortcutKey>
             <Block :title="$t('preferences.shortcutKeys.global')">
               <GlobalShortcutKeys
+                v-model:shortcut-keys-bindings="shortcutKeysBindings"
                 v-model:shortcut-keys-enable="shortcutKeysEnable"
+                v-model:shortcut-keys-escape="shortcutKeysGlobalEscape"
+                v-model:shortcut-keys-global-preferences="
+                  shortcutKeysGlobalPreferences
+                "
                 v-model:shortcut-keys-global-search="shortcutKeysGlobalSearch"
                 v-model:shortcut-keys-lock-screen="shortcutKeysGlobalLockScreen"
                 v-model:shortcut-keys-logout="shortcutKeysGlobalLogout"
-                v-model:shortcut-keys-escape="shortcutKeysGlobalEscape"
               />
             </Block>
           </template>

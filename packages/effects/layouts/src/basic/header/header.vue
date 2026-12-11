@@ -14,8 +14,7 @@ import {
   VbenTooltip,
 } from '@vben-core/shadcn-ui';
 
-import { useMagicKeys, whenever } from '@vueuse/core';
-
+import { useShortcutKey } from '../../shortcut-keys';
 import {
   GlobalSearch,
   LanguageToggle,
@@ -59,12 +58,7 @@ const emit = defineEmits<{
 const REFERENCE_VALUE = 100;
 
 const accessStore = useAccessStore();
-const {
-  globalLockScreenShortcutKey,
-  globalLogoutShortcutKey,
-  globalSearchShortcutKey,
-  preferencesButtonPosition,
-} = usePreferences();
+const { globalSearchShortcutKey, preferencesButtonPosition } = usePreferences();
 const slots = useSlots();
 const { refresh } = useRefresh();
 
@@ -77,14 +71,6 @@ const showLockInHeader = computed(
 const showLogoutInHeader = computed(
   () => preferences.widget.logoutButtonPosition === 'header',
 );
-
-const enableLockScreenShortcutKey = computed(() => {
-  return showLockInHeader.value && globalLockScreenShortcutKey.value;
-});
-
-const enableLogoutShortcutKey = computed(() => {
-  return showLogoutInHeader.value && globalLogoutShortcutKey.value;
-});
 
 const [LogoutModal, logoutModalApi] = useVbenModal({
   onConfirm() {
@@ -106,28 +92,9 @@ function handleSubmitLogout() {
   logoutModalApi.close();
 }
 
-// 快捷键
-if (preferences.shortcutKeys.enable) {
-  const keys = useMagicKeys();
-  const lockKey = keys['Alt+KeyL'];
-  const logoutKey = keys['Alt+KeyQ'];
-
-  if (lockKey) {
-    whenever(lockKey, () => {
-      if (enableLockScreenShortcutKey.value) {
-        handleOpenLock();
-      }
-    });
-  }
-
-  if (logoutKey) {
-    whenever(logoutKey, () => {
-      if (enableLogoutShortcutKey.value) {
-        handleLogout();
-      }
-    });
-  }
-}
+// 按钮在顶栏时由顶栏处理锁屏、退出登录快捷键，按钮在用户菜单时由用户菜单处理。
+useShortcutKey('globalLockScreen', handleOpenLock, showLockInHeader);
+useShortcutKey('globalLogout', handleLogout, showLogoutInHeader);
 
 /**
  * 插槽列表类型

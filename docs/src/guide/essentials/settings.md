@@ -419,7 +419,14 @@ const defaultPreferences: Preferences = {
     styleType: 'rounded',
   },
   shortcutKeys: {
+    bindings: {
+      globalLockScreen: 'Alt+KeyL',
+      globalLogout: 'Alt+KeyQ',
+      globalPreferences: 'Alt+Comma',
+      globalSearch: 'Mod+KeyK',
+    },
     enable: true,
+    globalEscape: false,
     globalLockScreen: true,
     globalLogout: true,
     globalPreferences: true,
@@ -500,7 +507,7 @@ interface AppPreferences {
   colorGrayMode: boolean;
   /** 是否开启色弱模式 */
   colorWeakMode: boolean;
-  /** 是否开启紧凑模式 */
+  /** 是否开启紧凑模式：降低顶栏、标签栏、页脚和菜单项的高度，html 加上 compact-mode 类 */
   compact: boolean;
   /** 是否开启内容紧凑模式 */
   contentCompact: ContentCompactType;
@@ -653,9 +660,24 @@ interface SidebarPreferences {
   width: number;
 }
 
+/** 可以自定义按键组合的全局快捷键 */
+type ShortcutKeyAction =
+  | 'globalLockScreen'
+  | 'globalLogout'
+  | 'globalPreferences'
+  | 'globalSearch';
+
 interface ShortcutKeyPreferences {
+  /**
+   * 各全局快捷键的按键组合，用户可在偏好设置的「快捷键」页重新录制。
+   * 各键用 `+` 连接：修饰键按 `Mod`、`Ctrl`、`Alt`、`Shift` 的顺序在前，最后是 `KeyboardEvent.code`（如 `KeyK`、`Comma`、`F2`）。
+   * `Mod` 在 macOS 上是 ⌘、其他系统上是 Ctrl。组合必须包含 Ctrl、Alt 或 ⌘，浏览器和复制、粘贴等常用操作占用的组合不能使用。
+   */
+  bindings: Record<ShortcutKeyAction, string>;
   /** 是否启用快捷键-全局 */
   enable: boolean;
+  /** 是否允许按 Esc 关闭弹窗 */
+  globalEscape: boolean;
   /** 是否启用全局锁屏快捷键 */
   globalLockScreen: boolean;
   /** 是否启用全局注销快捷键 */

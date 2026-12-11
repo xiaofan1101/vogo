@@ -21,5 +21,6 @@ export const preferences: Preferences = getPreferences();
 export { preferencesManager };
 
 export * from './constants';
+export * from './layout-heights';
 export type * from './types';
 export * from './use-preferences';

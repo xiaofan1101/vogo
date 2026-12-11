@@ -350,6 +350,16 @@ describe('preferences', () => {
     expect(preferenceManager.getPreferences().app.colorWeakMode).toBe(true);
   });
 
+  it('marks the page while compact mode is on', () => {
+    const root = document.documentElement;
+
+    preferenceManager.updatePreferences({ app: { compact: true } });
+    expect(root.classList.contains('compact-mode')).toBe(true);
+
+    preferenceManager.updatePreferences({ app: { compact: false } });
+    expect(root.classList.contains('compact-mode')).toBe(false);
+  });
+
   it('resets preferences to default', async () => {
     // 先更新一些偏好设置
     preferenceManager.updatePreferences({

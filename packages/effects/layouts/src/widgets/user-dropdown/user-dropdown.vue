@@ -26,7 +26,6 @@ import {
   usePreferences,
 } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
-import { isWindowsOs } from '@vben/utils';
 
 import { useVbenModal } from '@vben-core/popup-ui';
 import {
@@ -44,8 +43,9 @@ import {
   VbenIconButton,
 } from '@vben-core/shadcn-ui';
 
-import { useFullscreen, useMagicKeys, whenever } from '@vueuse/core';
+import { useFullscreen } from '@vueuse/core';
 
+import { useShortcutKey, useShortcutKeyLabel } from '../../shortcut-keys';
 import { changeAppLocale } from '../change-app-locale';
 import { GlobalSearch } from '../global-search';
 import { Notification } from '../notification';
@@ -112,13 +112,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{ clearPreferencesAndLogout: []; logout: [] }>();
 
-const {
-  globalLogoutShortcutKey,
-  globalLockScreenShortcutKey,
-  globalSearchShortcutKey,
-  isDark,
-  preferencesButtonPosition,
-} = usePreferences();
+const { globalSearchShortcutKey, isDark, preferencesButtonPosition } =
+  usePreferences();
 const { refresh } = useRefresh();
 const { toggle: toggleFullscreen } = useFullscreen();
 const accessStore = useAccessStore();
@@ -219,15 +214,14 @@ const hasAnyInDropdown = computed(
     showRefreshInDropdown.value,
 );
 
-const altView = computed(() => (isWindowsOs() ? 'Alt' : '⌥'));
-
-const enableLogoutShortcutKey = computed(() => {
-  return showLogoutInDropdown.value && globalLogoutShortcutKey.value;
-});
-
-const enableLockScreenShortcutKey = computed(() => {
-  return showLockInDropdown.value && globalLockScreenShortcutKey.value;
-});
+const lockScreenShortcutLabel = useShortcutKeyLabel(
+  'globalLockScreen',
+  showLockInDropdown,
+);
+const logoutShortcutLabel = useShortcutKeyLabel(
+  'globalLogout',
+  showLogoutInDropdown,
+);
 
 // 锁屏不设单独的锁屏密码：解锁时由服务端核对当前账号的登录密码。
 function handleOpenLock() {
@@ -303,27 +297,9 @@ async function handleLocaleChange(event: Event, value: string) {
   });
 }
 
-if (preferences.shortcutKeys.enable) {
-  const keys = useMagicKeys();
-  const logoutKey = keys['Alt+KeyQ'];
-  const lockKey = keys['Alt+KeyL'];
-
-  if (logoutKey) {
-    whenever(logoutKey, () => {
-      if (enableLogoutShortcutKey.value) {
-        handleLogout();
-      }
-    });
-  }
-
-  if (lockKey) {
-    whenever(lockKey, () => {
-      if (enableLockScreenShortcutKey.value) {
-        handleOpenLock();
-      }
-    });
-  }
-}
+// 按钮在用户菜单时由用户菜单处理锁屏、退出登录快捷键，按钮在顶栏时由顶栏处理。
+useShortcutKey('globalLockScreen', handleOpenLock, showLockInDropdown);
+useShortcutKey('globalLogout', handleLogout, showLogoutInDropdown);
 </script>
 
 <template>
@@ -430,8 +406,8 @@ if (preferences.shortcutKeys.enable) {
               <LockKeyhole class="size-4" />
             </VbenIconButton>
             {{ $t('ui.widgets.lockScreen.title') }}
-            <DropdownMenuShortcut v-if="enableLockScreenShortcutKey">
-              {{ altView }} L
+            <DropdownMenuShortcut v-if="lockScreenShortcutLabel" dir="ltr">
+              {{ lockScreenShortcutLabel.join(' ') }}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuSeparator v-if="showLogoutInDropdown" />
@@ -444,8 +420,8 @@ if (preferences.shortcutKeys.enable) {
               <LogOut class="size-4" />
             </VbenIconButton>
             {{ $t('common.logout') }}
-            <DropdownMenuShortcut v-if="enableLogoutShortcutKey">
-              {{ altView }} Q
+            <DropdownMenuShortcut v-if="logoutShortcutLabel" dir="ltr">
+              {{ logoutShortcutLabel.join(' ') }}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </template>

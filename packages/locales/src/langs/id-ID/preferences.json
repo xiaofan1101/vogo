@@ -154,7 +154,9 @@
       "slate": "Abu-abu batu tulis",
       "gray": "Abu-abu sedang",
       "custom": "Kustom"
-    }
+    },
+    "compactMode": "Mode ringkas",
+    "compactModeTip": "Mengurangi tinggi dan jarak bilah atas, bilah tab, menu, tabel, dan formulir agar lebih banyak konten muat di layar"
   },
   "header": {
     "title": "Bilah atas",
@@ -188,7 +190,14 @@
     "search": "Pencarian global",
     "logout": "Keluar",
     "escape": "Tutup jendela saat ini",
-    "preferences": "Preferensi"
+    "preferences": "Preferensi",
+    "recordTip": "Klik, lalu tekan kombinasi tombol baru. Esc untuk batal",
+    "recording": "Tekan tombol",
+    "reset": "Pulihkan kombinasi bawaan",
+    "needsModifier": "Kombinasi harus menyertakan Ctrl, Alt, atau ⌘",
+    "reserved": "Kombinasi ini dipakai oleh peramban atau tindakan umum seperti salin dan tempel",
+    "conflict": "Sudah dipakai oleh \"{name}\"",
+    "unsupported": "Tombol ini tidak didukung. Gunakan huruf, angka, F1–F12, atau tanda baca"
   },
   "widget": {
     "title": "Widget",

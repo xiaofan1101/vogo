@@ -154,7 +154,9 @@
       "slate": "石板灰",
       "gray": "中灰色",
       "custom": "自訂"
-    }
+    },
+    "compactMode": "緊湊模式",
+    "compactModeTip": "縮小頂欄、標籤欄、選單以及表格、表單等元件的高度和間距，一屏顯示更多內容"
   },
   "header": {
     "title": "頂欄",
@@ -188,7 +190,14 @@
     "search": "全域搜尋",
     "logout": "登出",
     "escape": "關閉目前視窗",
-    "preferences": "偏好設定"
+    "preferences": "偏好設定",
+    "recordTip": "點擊後按下新的組合鍵，Esc 取消",
+    "recording": "請按組合鍵",
+    "reset": "恢復預設組合鍵",
+    "needsModifier": "組合鍵要包含 Ctrl、Alt 或 ⌘ 其中之一",
+    "reserved": "這個組合鍵被瀏覽器或複製、貼上等常用操作占用",
+    "conflict": "與「{name}」的組合鍵重複",
+    "unsupported": "不支援這個按鍵，請使用字母、數字、F1–F12 或標點鍵"
   },
   "widget": {
     "title": "小工具",

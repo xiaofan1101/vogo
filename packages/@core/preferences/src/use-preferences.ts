@@ -2,6 +2,7 @@ import { computed } from 'vue';
 
 import { diff, diffStrict } from '@vben-core/shared/utils';
 
+import { resolveLayoutHeights } from './layout-heights';
 import { preferencesManager } from './preferences';
 
 function usePreferences() {
@@ -26,6 +27,11 @@ function usePreferences() {
   });
 
   const appPreferences = computed(() => preferences.app);
+
+  /**
+   * @zh_CN 顶栏、标签栏、页脚的实际高度（紧凑模式下更低）
+   */
+  const layoutHeights = computed(() => resolveLayoutHeights(preferences));
 
   const shortcutKeysPreferences = computed(() => preferences.shortcutKeys);
 
@@ -178,24 +184,11 @@ function usePreferences() {
   });
 
   /**
-   * @zh_CN 是否启用全局注销快捷键
-   */
-  const globalLogoutShortcutKey = computed(() => {
-    const { enable, globalLogout } = shortcutKeysPreferences.value;
-    return enable && globalLogout;
-  });
-
-  /**
-   * @zh_CN 是否启用全局注销快捷键
+   * @zh_CN 是否启用 Esc 关闭弹窗
    */
   const globalEscapeShortcutKey = computed(() => {
     const { enable, globalEscape } = shortcutKeysPreferences.value;
     return enable && globalEscape;
-  });
-
-  const globalLockScreenShortcutKey = computed(() => {
-    const { enable, globalLockScreen } = shortcutKeysPreferences.value;
-    return enable && globalLockScreen;
   });
 
   /**
@@ -253,8 +246,6 @@ function usePreferences() {
     customPreferences,
     diffPreference,
     diffCustomPreference,
-    globalLockScreenShortcutKey,
-    globalLogoutShortcutKey,
     globalEscapeShortcutKey,
     globalSearchShortcutKey,
     isDark,
@@ -269,6 +260,7 @@ function usePreferences() {
     isSideNav,
     keepAlive,
     layout,
+    layoutHeights,
     locale,
     preferencesExtension,
     preferencesButtonPosition,

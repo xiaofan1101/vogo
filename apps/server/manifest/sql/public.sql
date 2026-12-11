@@ -8,6 +8,9 @@
 
 BEGIN;
 
+-- 新建的数据库自带 public；被删过时按 PostgreSQL 默认的属主 pg_database_owner 建回。需要建表账号在库上有 CREATE 权限，数据库属主默认就有。
+CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION pg_database_owner;
+
 SELECT set_config('app.tenant_id', 'default', false);
 
 -- public.server_node_lease

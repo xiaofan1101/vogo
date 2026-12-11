@@ -563,8 +563,6 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 	execSQL(t, db, `
 		DROP SCHEMA IF EXISTS shared CASCADE;
 		DROP SCHEMA IF EXISTS public CASCADE;
-		CREATE SCHEMA public;
-		GRANT ALL ON SCHEMA public TO public;
 	`)
 
 	for _, filename := range []string{"public.sql", "shared.sql", "roles.sql", "devtool.sql"} {

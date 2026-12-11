@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/agent-manager/environments',
     meta: {
       icon: 'lucide:network',
-      order: 3,
+      order: 11,
       title: 'navigation.AgentManager',
     },
     children: [

@@ -3,7 +3,7 @@ const routes: RouteRecordRaw[] = [
   {
     name: 'FlowCenter',
     path: '/flow-center',
-    meta: { title: 'navigation.FlowCenter', icon: 'lucide:workflow', order: 12 },
+    meta: { title: 'navigation.FlowCenter', icon: 'lucide:workflow', order: 14 },
     children: [
       {
         name: 'FlowTodo',

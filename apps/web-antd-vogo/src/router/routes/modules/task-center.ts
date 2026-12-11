@@ -4,7 +4,7 @@ const routes: RouteRecordRaw[] = [
   {
     meta: {
       icon: 'lucide:workflow',
-      order: 2,
+      order: 12,
       title: 'navigation.JobCenter',
     },
     name: 'JobCenter',

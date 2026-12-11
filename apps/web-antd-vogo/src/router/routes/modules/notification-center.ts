@@ -5,7 +5,7 @@ const routes: RouteRecordRaw[] = [
     name: 'NotificationCenter',
     path: '/notification-center',
     redirect: '/notification-center/inbox',
-    meta: { title: 'navigation.NotificationCenter', icon: 'lucide:bell', order: 11 },
+    meta: { title: 'navigation.NotificationCenter', icon: 'lucide:bell', order: 13 },
     children: [
       {
         name: 'NotificationInbox',

@@ -2442,13 +2442,13 @@ VALUES
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', 'menu.seed.ConfigCenterConfig', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1302, 'default', 1300, 2, '0/1300/', 'ConfigCenterRelease', 'menu.seed.ConfigCenterRelease', '/config-center/releases', '#/views/config-center/releases/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1303, 'default', 1300, 2, '0/1300/', 'ConfigCenterInstances', 'menu.seed.ConfigCenterInstances', '/config-center/instances', '#/views/config-center/instances/index.vue', 'lucide:key-round', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1400, 'default', 0, 1, '0/', 'JobCenter', 'menu.seed.JobCenter', '/task-center', '', 'lucide:workflow', 1, '', '/task-center/overview', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1400, 'default', 0, 1, '0/', 'JobCenter', 'menu.seed.JobCenter', '/task-center', '', 'lucide:workflow', 1, '', '/task-center/overview', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1401, 'default', 1400, 2, '0/1400/', 'JobCenterOverview', 'menu.seed.JobCenterOverview', '/task-center/overview', '#/views/task-center/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1402, 'default', 1400, 2, '0/1400/', 'JobCenterJobs', 'menu.seed.JobCenterJobs', '/task-center/jobs', '#/views/task-center/jobs/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1403, 'default', 1400, 2, '0/1400/', 'JobCenterConfiguration', 'menu.seed.JobCenterConfiguration', '/task-center/configuration', '#/views/task-center/configuration/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1404, 'default', 1400, 2, '0/1400/', 'JobCenterExecutions', 'menu.seed.JobCenterExecutions', '/task-center/executions', '#/views/task-center/executions/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1405, 'default', 1400, 2, '0/1400/', 'JobCenterAlerts', 'menu.seed.JobCenterAlerts', '/task-center/alerts', '#/views/task-center/alerts/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1500, 'default', 0, 1, '0/', 'AgentManager', 'menu.seed.AgentManager', '/agent-manager', '', 'lucide:network', 1, '', '/agent-manager/environments', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1500, 'default', 0, 1, '0/', 'AgentManager', 'menu.seed.AgentManager', '/agent-manager', '', 'lucide:network', 1, '', '/agent-manager/environments', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1501, 'default', 1500, 2, '0/1500/', 'AgentRuntimeEnvironments', 'menu.seed.AgentRuntimeEnvironments', '/agent-manager/environments', '#/views/agent-manager/environments/index.vue', 'lucide:boxes', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1502, 'default', 1500, 2, '0/1500/', 'AgentNodes', 'menu.seed.AgentNodes', '/agent-manager/nodes', '#/views/agent-manager/nodes/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1503, 'default', 1500, 2, '0/1500/', 'AgentConfiguration', 'menu.seed.AgentConfiguration', '/agent-manager/configuration', '#/views/agent-manager/configuration/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -3679,7 +3679,7 @@ CREATE POLICY tenant_isolation_notification_delivery ON shared.notification_deli
 COMMENT ON COLUMN shared.notification_delivery.created_by IS '操作人弱引用，允许系统0或人员清理后失联';
 COMMENT ON COLUMN shared.notification_channel.updated_by IS '最后操作人弱引用，允许人员清理后失联';
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
-(1900,'default',0,1,'0/','NotificationCenter','menu.seed.NotificationCenter','/notification-center','','lucide:bell',1,'',1,11),
+(1900,'default',0,1,'0/','NotificationCenter','menu.seed.NotificationCenter','/notification-center','','lucide:bell',1,'',1,13),
 (1901,'default',1907,3,'0/1900/1907/','NotificationDeliveries','menu.seed.NotificationDeliveries','/notification-center/deliveries/notifications','#/views/notification-center/index.vue','lucide:send',2,'notification:delivery:list',1,1),
 (1902,'default',1900,2,'0/1900/','NotificationChannels','menu.seed.NotificationChannels','/notification-center/channels','#/views/notification-center/channels.vue','lucide:radio',2,'notification:channel:list',1,3),
 (19010,'default',1901,4,'0/1900/1907/1901/','NotificationDeliveryList','menu.seed.NotificationDeliveryList','','','',3,'notification:delivery:list',1,0),
@@ -3863,7 +3863,7 @@ COMMENT ON COLUMN shared.flow_instance.ended_at IS '终态默认保留180天，�
 COMMENT ON COLUMN shared.flow_definition.draft IS '结构可变的表单字段及审批节点配置，发布时严格校验';
 
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
-(2000,'default',0,1,'0/','FlowCenter','menu.seed.FlowCenter','/flow-center','','lucide:workflow',1,'',1,12),
+(2000,'default',0,1,'0/','FlowCenter','menu.seed.FlowCenter','/flow-center','','lucide:workflow',1,'',1,14),
 (2001,'default',2000,2,'0/2000/','FlowTodo','menu.seed.FlowTodo','/flow-center/todo','#/views/flow-center/todo.vue','lucide:clipboard-check',2,'flow:task:list',1,1),
 (2002,'default',2000,2,'0/2000/','FlowLaunch','menu.seed.FlowLaunch','/flow-center/start','#/views/flow-center/start.vue','lucide:send',2,'flow:start',1,2),
 (2003,'default',2000,2,'0/2000/','FlowInstances','menu.seed.FlowInstances','/flow-center/instances','#/views/flow-center/instances.vue','lucide:git-pull-request',2,'flow:instance:list',1,3),

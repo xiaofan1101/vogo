@@ -1,6 +1,8 @@
 package config
 
 import (
+	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/ipallowlist"
 	"vogo/internal/library/observability"
+	"vogo/internal/library/outboundhttp"
 )
 
 // Kind 是配置值的类型，决定页面控件和保存时的校验。
@@ -59,7 +62,7 @@ const (
 )
 
 // ConfigGroups 是系统配置页的分组顺序。
-var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
+var ConfigGroups = []string{"basic", "brand", "footer", LegalGroup, "auth", "security", "monitor", MailGroup, JobGroup, AgentGroup, ConfigCenterGroup, "member", FlowGroup, CommerceGroup, "export", "upload", LockScreenGroup, "audit"}
 
 // Definition 描述系统配置页维护的一项配置。名称、说明、分组标题和选项名称登记在翻译表 config.json（见 NameKey 等），
 // 按请求语言返回，测试检查每项配置都有。
@@ -132,6 +135,12 @@ const (
 	LoginCaptchaAlways = "always"
 	// AdminIPAllowlistKey 是后台登录 IP 白名单：每行一个 IP 或网段，只有这些地址能登录和使用后台；每个租户（含平台）各自设置。
 	AdminIPAllowlistKey = "security.login.adminIpAllowlist"
+	// MemberLoginOriginKey 是会员第三方登录、扫码登录统一使用的登录站点地址（https://域名，不带路径），第三方回调都回到这里；平台专属。
+	MemberLoginOriginKey = "member.loginOrigin"
+	// IdentityLDAPAllowedAddrsKey 是企业身份源允许连接的 LDAP 服务器，每行一个 host:port；没列在这里的 LDAP 地址一律不连。平台专属。
+	IdentityLDAPAllowedAddrsKey = "security.identity.ldapAllowedAddrs"
+	// IdentityHTTPAllowedOriginsKey 是企业身份源允许访问的内网 HTTP 地址，每行一个 scheme://host[:port]；公网地址不用列。平台专属。
+	IdentityHTTPAllowedOriginsKey = "security.identity.httpAllowedOrigins"
 	// IPBlocklistKey 是全局 IP 黑名单：每行一个 IP 或网段，名单里的地址不能访问网站和所有接口；平台专属。
 	IPBlocklistKey = "security.access.ipBlocklist"
 	// PasswordHistoryCountKey 是历史密码检查个数：自己设置新密码时不能与最近这么多个用过的密码（含当前密码）相同。
@@ -159,7 +168,7 @@ const (
 	OperationLogModuleKey = "sys.log.module"
 )
 
-var definitions = []Definition{
+var definitions = slices.Concat([]Definition{
 	{Key: "site.adminEntryEnabled", Group: "basic", Kind: KindBool, Default: "true"},
 	{Key: "tenant.defaultHomePath", Group: "basic", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
 	{Key: TenantMaintenanceEnabledKey, Group: "basic", Kind: KindBool, Default: "false"},
@@ -204,6 +213,8 @@ var definitions = []Definition{
 	{Key: PasswordMaxAgeDaysKey, Group: "security", Kind: KindNumber, Default: "0", Min: 0, Max: 3650, Inherit: true, TenantLimit: LimitAtMostPlatform, ZeroUnlimited: true},
 	{Key: AdminIPAllowlistKey, Group: "security", Kind: KindIPAllowlist, Default: "", check: checkIPAllowlist},
 	{Key: IPBlocklistKey, Group: "security", Kind: KindIPBlocklist, Default: "", Platform: true, check: checkIPAllowlist},
+	{Key: IdentityLDAPAllowedAddrsKey, Group: "security", Kind: KindText, Platform: true, check: checkIdentityLDAPAllowedAddrs},
+	{Key: IdentityHTTPAllowedOriginsKey, Group: "security", Kind: KindText, Platform: true, check: checkIdentityHTTPAllowedOrigins},
 
 	{Key: "monitor.slowRequestThresholdMs", Group: "monitor", Kind: KindNumber, Default: "1000", Min: 100, Max: 60000, Inherit: true},
 	{Key: "monitor.telemetryRetentionDays", Group: "monitor", Kind: KindNumber, Default: "30", Min: 1, Max: 365, Inherit: true, TenantLimit: LimitAtMostPlatform},
@@ -224,6 +235,7 @@ var definitions = []Definition{
 	{Key: FlowHistoryDaysKey, Group: FlowGroup, Kind: KindNumber, Default: "180", Min: 180, Max: 3650},
 	{Key: FlowTimeoutEnabledKey, Group: FlowGroup, Kind: KindBool, Default: "true"},
 	{Key: MemberDeletedRetentionYearsKey, Group: "member", Kind: KindNumber, Default: "10", Min: 1, Max: 30, Platform: true},
+	{Key: MemberLoginOriginKey, Group: "member", Kind: KindString, Platform: true, check: checkMemberLoginOrigin},
 
 	{Key: OfflinePaymentInstructionKey, Group: CommerceGroup, Kind: KindText, Platform: true},
 
@@ -258,7 +270,7 @@ var definitions = []Definition{
 	logRetention(JobLogRetentionDaysKey, 30),
 	logRetention(JobExecutionRetentionDaysKey, 90),
 	logRetention(JobAlertRetentionDaysKey, 90),
-}
+}, platformRuntimeDefinitions)
 
 var definitionByKey = func() map[string]Definition {
 	byKey := make(map[string]Definition, len(definitions))
@@ -376,6 +388,52 @@ func (d Definition) validateKind(value string) error {
 }
 
 // checkIPAllowlist 校验 IP 白名单、黑名单的格式，报错是 ipallowlist 按编码创建的提示；与保存人当前 IP 的关系由保存配置时检查。
+// checkMemberLoginOrigin 要求会员登录站点是 https://域名[:端口]，不带路径、查询和账号；留空表示还没配置（会员第三方登录不可用）。
+func checkMemberLoginOrigin(value string) error {
+	if _, err := MemberLoginOriginFromValue(value); err != nil && strings.TrimSpace(value) != "" {
+		return err
+	}
+	return nil
+}
+
+// MemberLoginOriginFromValue 校验并规范会员登录站点地址（去掉结尾的 /）；空值或格式不对时返回错误。
+func MemberLoginOriginFromValue(value string) (string, error) {
+	raw := strings.TrimRight(strings.TrimSpace(value), "/")
+	u, err := url.Parse(raw)
+	if raw == "" || err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", inputerror.Invalid("config.member_login_origin_invalid")
+	}
+	return raw, nil
+}
+
+// ConfigLines 把多行配置拆成去掉首尾空白的非空行。
+func ConfigLines(value string) []string {
+	var lines []string
+	for _, line := range strings.Split(value, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+func checkIdentityLDAPAllowedAddrs(value string) error {
+	for _, address := range ConfigLines(value) {
+		host, port, err := net.SplitHostPort(address)
+		if number, convErr := strconv.Atoi(port); err != nil || host == "" || convErr != nil || number < 1 || number > 65535 {
+			return inputerror.Invalid("config.identity_ldap_addrs_invalid")
+		}
+	}
+	return nil
+}
+
+func checkIdentityHTTPAllowedOrigins(value string) error {
+	if _, err := outboundhttp.NewPolicy(ConfigLines(value), nil); err != nil {
+		return inputerror.Invalid("config.identity_http_origins_invalid")
+	}
+	return nil
+}
+
 func checkIPAllowlist(value string) error {
 	_, err := ipallowlist.Parse(value)
 	return err

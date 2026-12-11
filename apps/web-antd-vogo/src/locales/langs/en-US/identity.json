@@ -48,7 +48,7 @@
   "disabledAttr": "Disabled attribute (required for OpenLDAP)",
   "disabledValue": "Disabled value (required for OpenLDAP)",
   "caPem": "Custom CA certificate (PEM, optional)",
-  "ldapHint": "Certificate validation is required. Add the directory host:port to VOGO_IDENTITY_LDAP_ALLOWED_ADDRS at deployment. TLS validation cannot be disabled.",
+  "ldapHint": "Certificate validation is required. A platform administrator must add the directory host:port under System settings → Security → LDAP servers identity sources may connect to. TLS validation cannot be disabled.",
   "appId": "Application App ID / App Key",
   "corpId": "Corporate ID",
   "agentId": "Agent ID",

@@ -97,7 +97,7 @@ func TestGatewayCertificateRejectsIncompleteOrUnrelatedFullChain(t *testing.T) {
 
 func TestGatewayStartWaitsForCertificateAndIsConcurrentSafe(t *testing.T) {
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:0"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()
@@ -156,7 +156,7 @@ func TestGatewayPortConflictKeepsManagementLifecycleAvailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:8443", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:8443"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()
@@ -174,10 +174,11 @@ func TestGatewayPortConflictKeepsManagementLifecycleAvailable(t *testing.T) {
 }
 
 func TestAgentManagerStartKeepsManagementAvailableWhileCertificateIsMissing(t *testing.T) {
-	t.Setenv("VOGO_AGENT_MANAGER_ENABLED", "true")
-	t.Setenv("VOGO_AGENT_MANAGER_ADDRESS", "127.0.0.1:0")
-	t.Setenv("VOGO_AGENT_MANAGER_CERT_FILE", "")
-	t.Setenv("VOGO_AGENT_MANAGER_KEY_FILE", "")
+	useAgentManagerConfig(t, map[string]any{
+		"enabled": true,
+		"address": "127.0.0.1:0",
+		"tls":     map[string]any{"certFile": "", "keyFile": ""},
+	})
 	service := New()
 	if err := service.RegisterProvider(fakeProvider{}); err != nil {
 		t.Fatal(err)
@@ -217,7 +218,7 @@ func TestGatewayCertificateSealRequiresMasterKey(t *testing.T) {
 func TestGatewayCertificateRefreshInstallsHAUpdateAndRetainsLastGoodCertificate(t *testing.T) {
 	record, expected := testGatewayCertificateRecord(t, time.Now().UTC().Add(time.Minute))
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:0"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()
@@ -257,7 +258,7 @@ func TestGatewayCertificateRefreshInstallsHAUpdateAndRetainsLastGoodCertificate(
 func TestGatewayCertificateRefreshRetriesUnchangedDatabaseCertificate(t *testing.T) {
 	record, certificate := testGatewayCertificateRecord(t, time.Now().UTC())
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:0"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()
@@ -292,7 +293,7 @@ func TestGatewayCertificateRefreshRetriesFileCertificateWithoutDatabaseRecord(t 
 		t.Fatal(err)
 	}
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:0"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()
@@ -323,7 +324,7 @@ func TestGatewayCertificateRefreshRetriesFileCertificateWhenDatabaseReadFails(t 
 		t.Fatal(err)
 	}
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:0", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:0"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()
@@ -378,7 +379,7 @@ func TestGatewayCertificateRefreshRollsBackWhenWaitingGatewayCannotStart(t *test
 	oldRecord, oldCertificate := testGatewayCertificateRecord(t, time.Now().UTC())
 	newRecord, _ := testGatewayCertificateRecord(t, time.Now().UTC().Add(time.Minute))
 	service := New()
-	service.config = Config{Enabled: true, Address: "127.0.0.1:8443", ReadTimeout: time.Minute, WriteTimeout: time.Second, PingInterval: time.Second, ShutdownPeriod: time.Second}
+	service.config = Config{Enabled: true, Address: "127.0.0.1:8443"}
 	service.gatewayEnabled = true
 	service.gatewayInitialized = true
 	service.gatewayContext = context.Background()

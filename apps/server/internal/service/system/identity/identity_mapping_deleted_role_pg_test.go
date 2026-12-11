@@ -17,8 +17,8 @@ import (
 
 // 角色映射指向的角色被删除后，修改身份源的其他设置仍能保存；只有这次新增的映射需要校验角色。
 func TestIdentitySourceSavesAfterAMappedRoleIsDeletedPostgres(t *testing.T) {
-	// 回调地址只认部署配置的前端地址或租户登记的域名，不看请求 Host。
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "http://localhost:8888")
+	// 回调地址只认后台配置的跨域白名单或租户登记的域名，不看请求 Host；http://localhost:8888 是本机来源，
+	// 开发模式（测试默认）自动允许，算作平台租户的前端地址。
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:8888"})
 		role, err := bizfixture.InsertScopedRole(ctx, tx, systemaccess.DataScopeSelf)

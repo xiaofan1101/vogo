@@ -14,20 +14,21 @@ type sourceRateWindow struct {
 
 const maxRateLimitedSources = 4096
 
+// sourceRateLimiter 按来源计数，每个来源在一个窗口内最多放行 limit 次。
 type sourceRateLimiter struct {
 	mu        sync.Mutex
-	limit     int
 	window    time.Duration
 	sources   map[string]sourceRateWindow
 	lastPrune time.Time
 }
 
-func newSourceRateLimiter(limit int, window time.Duration) *sourceRateLimiter {
-	return &sourceRateLimiter{limit: limit, window: window, sources: make(map[string]sourceRateWindow)}
+func newSourceRateLimiter(window time.Duration) *sourceRateLimiter {
+	return &sourceRateLimiter{window: window, sources: make(map[string]sourceRateWindow)}
 }
 
-func (l *sourceRateLimiter) Allow(source string, now time.Time) bool {
-	if l == nil || l.limit <= 0 || l.window <= 0 {
+// Allow 按调用时传入的 limit 判断：后台调整上限后不用重启，已在窗口里的来源按新上限继续计数。
+func (l *sourceRateLimiter) Allow(source string, limit int, now time.Time) bool {
+	if l == nil || limit <= 0 || l.window <= 0 {
 		return false
 	}
 	source = strings.TrimSpace(source)
@@ -45,7 +46,7 @@ func (l *sourceRateLimiter) Allow(source string, now time.Time) bool {
 		l.sources[source] = sourceRateWindow{started: now, count: 1}
 		return true
 	}
-	if current.count >= l.limit {
+	if current.count >= limit {
 		return false
 	}
 	current.count++

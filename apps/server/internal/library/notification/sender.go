@@ -15,9 +15,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
-
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/outboundhttp"
@@ -111,22 +110,31 @@ type SMTPConfig struct {
 	ServerName string
 }
 
-func loadSMTPConfig(ctx context.Context) SMTPConfig {
-	readString := func(key string) string {
-		value, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp."+key)
-		return strings.TrimSpace(value.String())
-	}
-	port, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp.port", 587)
-	return SMTPConfig{Host: readString("host"), Port: port.Int(), Username: readString("username"),
-		Password: readString("password"), From: readString("from"), TLSMode: strings.ToLower(readString("tlsMode")),
-		ServerName: readString("serverName")}
+// platformSMTPSource 返回平台发件账户（后台「系统配置」的邮件发送，只有平台能改，密码已解密），由启动代码用
+// SetPlatformSMTPSource 登记。每次发信时调用，读的是后台配置的当前值；没有登记时按没有设置处理，SendEmail 报告配置不完整。
+var platformSMTPSource atomic.Pointer[func(context.Context) SMTPConfig]
+
+// SetPlatformSMTPSource 登记平台发件账户的来源，SendEmail 和 PlatformEmailReady 每次调用时从它读取。
+func SetPlatformSMTPSource(source func(context.Context) SMTPConfig) {
+	platformSMTPSource.Store(&source)
 }
 
+func loadSMTPConfig(ctx context.Context) SMTPConfig {
+	source := platformSMTPSource.Load()
+	if source == nil {
+		return SMTPConfig{}
+	}
+	config := (*source)(ctx)
+	config.TLSMode = strings.ToLower(strings.TrimSpace(config.TLSMode))
+	return config
+}
+
+// SendEmail 用平台发件账户发信。
 func SendEmail(ctx context.Context, receiver, subject, content string) error {
 	return sendEmail(ctx, loadSMTPConfig(ctx), receiver, subject, content, nil)
 }
 
-// PlatformEmailReady 报告平台 SMTP 配置（jobCenter.alert.smtp.*）是否完整，可以用 SendEmail 发信。
+// PlatformEmailReady 报告平台发件账户是否完整，可以用 SendEmail 发信。
 func PlatformEmailReady(ctx context.Context) bool {
 	return loadSMTPConfig(ctx).validate() == nil
 }
@@ -145,16 +153,10 @@ func (c SMTPConfig) validate() error {
 
 // SendEmailWithConfig uses a tenant-owned, decrypted configuration without
 // changing process-global configuration or keeping a database transaction open.
+// A private-network SMTP server is reachable only inside the deployment
+// allowlist's CIDRs (platform backend configuration).
 func SendEmailWithConfig(ctx context.Context, config SMTPConfig, receiver, subject, content string) error {
-	cidrs, err := g.Cfg().Get(ctx, "security.outboundHttp.allowedPrivateCidrs")
-	if err != nil {
-		return fmt.Errorf("SMTP 出站策略读取失败")
-	}
-	policy, err := outboundhttp.NewPolicy(nil, cidrs.Strings())
-	if err != nil {
-		return fmt.Errorf("SMTP 出站策略无效")
-	}
-	return sendEmail(ctx, config, receiver, subject, content, policy.DialContext)
+	return sendEmail(ctx, config, receiver, subject, content, outboundhttp.DeploymentDialPolicy().DialContext)
 }
 
 func sendEmail(ctx context.Context, config SMTPConfig, receiver, subject, content string, dial func(context.Context, string, string) (net.Conn, error)) error {

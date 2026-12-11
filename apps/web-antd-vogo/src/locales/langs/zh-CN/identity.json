@@ -48,7 +48,7 @@
   "disabledAttr": "停用标记属性（OpenLDAP 必填）",
   "disabledValue": "停用标记值（OpenLDAP 必填）",
   "caPem": "自定义 CA 证书（PEM，可选）",
-  "ldapHint": "连接需启用证书校验。部署时把目录服务器 host:port 加入 VOGO_IDENTITY_LDAP_ALLOWED_ADDRS；不允许在页面关闭 TLS 验证。",
+  "ldapHint": "连接需启用证书校验。目录服务器的“主机:端口”要由平台管理员加入「系统配置 → 安全 → 身份源允许连接的 LDAP 服务器」；不允许在页面关闭 TLS 验证。",
   "appId": "应用 App ID / App Key",
   "corpId": "企业 Corp ID",
   "agentId": "应用 Agent ID",

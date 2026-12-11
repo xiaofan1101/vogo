@@ -21,7 +21,6 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gorilla/websocket"
-	"golang.org/x/net/netutil"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
@@ -68,8 +67,8 @@ func AgentManager() *Service {
 func New() *Service {
 	service := &Service{
 		providers: make(map[string]Provider), registry: NewRegistry(serverNodeName()),
-		enrollmentLimiter:    newSourceRateLimiter(defaultEnrollmentRate, time.Minute),
-		connectionLimiter:    newSourceRateLimiter(defaultConnectionRate, time.Minute),
+		enrollmentLimiter:    newSourceRateLimiter(time.Minute),
+		connectionLimiter:    newSourceRateLimiter(time.Minute),
 		diagnosticLimiter:    newNodeIntervalLimiter(maxDiagnosticIntervalSeconds * time.Second / diagnosticIntervalToleranceDivisor),
 		configurationLimiter: newNodeIntervalLimiter(configurationResolveMinInterval),
 		gatewayListen:        net.Listen,
@@ -117,8 +116,6 @@ func (s *Service) Start(ctx context.Context) error {
 		return gerror.New("Agent Manager 没有已注册的 Provider")
 	}
 	s.config = config
-	s.enrollmentLimiter = newSourceRateLimiter(config.EnrollmentRate, time.Minute)
-	s.connectionLimiter = newSourceRateLimiter(config.ConnectionRate, time.Minute)
 	s.gatewayEnabled = true
 	s.gatewayInitialized = true
 	s.gatewayContext = ctx
@@ -129,7 +126,7 @@ func (s *Service) Start(ctx context.Context) error {
 	go s.gatewayCertificateRefreshLoop(ctx, gatewayCertificateRefreshInterval)
 	go func() {
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), config.ShutdownPeriod)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownPeriod())
 		defer cancel()
 		if stopErr := s.Stop(shutdownCtx); stopErr != nil {
 			g.Log().Warningf(context.Background(), "Agent Manager 停止失败 error=%s", agentManagerLogDetail(stopErr))
@@ -185,10 +182,12 @@ func (s *Service) startGateway() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc(enrollmentPath, s.handleEnrollment)
 	mux.HandleFunc(websocketPathPrefix, s.handleWebSocket)
+	// IdleTimeout 只管接入请求这类普通 HTTP 请求之间的空闲保持，http.Server 开始服务后不能再改，取网关启动时的读超时；
+	// 升级成长连接后按连接建立时的读超时（handleWebSocket）。
 	server := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       config.ReadTimeout,
+		IdleTimeout:       currentConnectionTimeouts().read,
 		TLSConfig:         tlsConfig,
 	}
 	s.listener = listener
@@ -198,7 +197,7 @@ func (s *Service) startGateway() error {
 	serveContext := s.gatewayContext
 	s.mu.Unlock()
 
-	tlsListener := tls.NewListener(netutil.LimitListener(listener, config.MaxConnections), tlsConfig)
+	tlsListener := tls.NewListener(newConnectionLimitListener(listener, maxConnections), tlsConfig)
 	go func() {
 		serveErr := server.Serve(tlsListener)
 		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
@@ -312,7 +311,7 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 		return
 	}
 	// 网关只请求、不在 TLS 层校验客户端证书（证书在认证时按租户 CA 校验），任何人都能完成握手；认证前先按来源限流。
-	if !s.connectionLimiter.Allow(rateLimitSource(enrollmentSourceIP(request.RemoteAddr)), time.Now()) {
+	if !s.connectionLimiter.Allow(rateLimitSource(enrollmentSourceIP(request.RemoteAddr)), connectionRatePerMinute(), time.Now()) {
 		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "connection_rate_limited", nil)
 		response.Header().Set("Retry-After", "60")
 		http.Error(response, "too many agent connections from this source", http.StatusTooManyRequests)
@@ -370,30 +369,29 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 		current.close()
 	}()
 
-	s.mu.RLock()
-	config := s.config
-	s.mu.RUnlock()
+	// 读写超时和心跳间隔在连接建立时取当前值，整条连接沿用；后台改了之后对新建立的连接生效。
+	timeouts := currentConnectionTimeouts()
 	socket.SetReadLimit(channelReadLimit(channel))
-	if err := socket.SetReadDeadline(time.Now().Add(config.ReadTimeout)); err != nil {
+	if err := socket.SetReadDeadline(time.Now().Add(timeouts.read)); err != nil {
 		logAgentConnectionFailure(request.Context(), current, "set_read_deadline_failed", "", err, false)
 		return
 	}
 	socket.SetPongHandler(func(string) error {
 		now := time.Now().UTC()
 		current.touch(now)
-		return socket.SetReadDeadline(now.Add(config.ReadTimeout))
+		return socket.SetReadDeadline(now.Add(timeouts.read))
 	})
-	go s.writeLoop(current, provider, config)
+	go s.writeLoop(current, provider, timeouts)
 	if channel == agentmodel.ChannelControl {
-		go s.controlLoop(current, provider, config)
+		go s.controlLoop(current, provider, timeouts)
 	}
 	s.readLoop(request.Context(), current, provider)
 }
 
-func (s *Service) controlLoop(current *connection, provider Provider, config Config) {
+func (s *Service) controlLoop(current *connection, provider Provider, timeouts connectionTimeouts) {
 	interval := time.Second
-	if config.PingInterval < interval {
-		interval = config.PingInterval
+	if timeouts.ping < interval {
+		interval = timeouts.ping
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -403,7 +401,7 @@ func (s *Service) controlLoop(current *connection, provider Provider, config Con
 		case <-current.done:
 			return
 		case <-ticker.C:
-			ctx, cancel := context.WithTimeout(context.Background(), config.WriteTimeout)
+			ctx, cancel := context.WithTimeout(context.Background(), timeouts.write)
 			err := s.reauthenticate(ctx, provider, current.identity)
 			var items []agentmodel.Outbound
 			if err == nil {
@@ -430,7 +428,7 @@ func (s *Service) controlLoop(current *connection, provider Provider, config Con
 					continue
 				}
 				active[item.Key] = struct{}{}
-				if sentAt, exists := lastSent[item.Key]; exists && now.Sub(sentAt) < config.PingInterval {
+				if sentAt, exists := lastSent[item.Key]; exists && now.Sub(sentAt) < timeouts.ping {
 					continue
 				}
 				payload, marshalErr := marshalPayload(item.Payload)
@@ -558,8 +556,8 @@ func (s *Service) sendOutbound(ctx context.Context, identity agentmodel.Identity
 	}
 }
 
-func (s *Service) writeLoop(c *connection, provider Provider, config Config) {
-	ticker := time.NewTicker(config.PingInterval)
+func (s *Service) writeLoop(c *connection, provider Provider, timeouts connectionTimeouts) {
+	ticker := time.NewTicker(timeouts.ping)
 	defer ticker.Stop()
 	defer c.close()
 	for {
@@ -567,7 +565,7 @@ func (s *Service) writeLoop(c *connection, provider Provider, config Config) {
 		case <-c.done:
 			return
 		case envelope := <-c.send:
-			if err := c.ws.SetWriteDeadline(time.Now().Add(config.WriteTimeout)); err != nil {
+			if err := c.ws.SetWriteDeadline(time.Now().Add(timeouts.write)); err != nil {
 				logAgentConnectionFailure(context.Background(), c, "set_write_deadline_failed", envelope.Type, err, false)
 				return
 			}
@@ -576,14 +574,14 @@ func (s *Service) writeLoop(c *connection, provider Provider, config Config) {
 				return
 			}
 		case <-ticker.C:
-			validationCtx, cancel := context.WithTimeout(context.Background(), config.WriteTimeout)
+			validationCtx, cancel := context.WithTimeout(context.Background(), timeouts.write)
 			err := s.reauthenticate(validationCtx, provider, c.identity)
 			cancel()
 			if err != nil {
 				logAgentConnectionFailure(context.Background(), c, "ping_reauthentication_failed", "", err, !safeClientCode(gerror.Code(err).Code()))
 				return
 			}
-			deadline := time.Now().Add(config.WriteTimeout)
+			deadline := time.Now().Add(timeouts.write)
 			if err := c.ws.WriteControl(websocket.PingMessage, nil, deadline); err != nil {
 				logAgentConnectionFailure(context.Background(), c, "ping_write_failed", "", err, false)
 				return

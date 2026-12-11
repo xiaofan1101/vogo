@@ -6,10 +6,11 @@
 up: cli.install
 	@GOPATH="$(shell go env GOPATH)" gf up -a -m=install
 
-# Build binary using configuration from hack/config.yaml.
+# 发布构建：make build ENV=<环境名>。构建后台和门户前端，只把 deploy/config.<环境名>.yaml 作为配置打进 Server，
+# 用 gf build 编译出 dist/vogo/server/<环境名>/vogo-server（默认 linux/amd64，见 scripts/vogo/README.md）。
 .PHONY: build
 build: cli.install
-	@gf build -ew
+	@../../scripts/vogo/vogo.sh server "$(ENV)"
 
 # Generate Go files for DAO/DO/Entity.
 .PHONY: dao

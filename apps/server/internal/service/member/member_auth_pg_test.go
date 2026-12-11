@@ -14,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/memberoauth"
@@ -30,10 +31,18 @@ import (
 	"vogo/utility/snowflake"
 )
 
+// memberAuthTestEnvironment 在平台系统配置里设好会员登录站点地址，测试结束后恢复。本机开发站点（localhost）在开发模式下
+// 自动算平台租户，不用配置。
 func memberAuthTestEnvironment(t *testing.T) {
 	t.Helper()
-	t.Setenv("VOGO_MEMBER_LOGIN_ORIGIN", "https://login.member-test.invalid")
-	t.Setenv("VOGO_MEMBER_DEV_HOSTS", `{"localhost:5178":"default"}`)
+	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	save := func(in model.ConfigSaveInput) {
+		if err := systemconfig.Config().SaveSettings(platformCtx, in); err != nil {
+			t.Fatalf("save member login origin: %v", err)
+		}
+	}
+	save(model.ConfigSaveInput{Values: map[string]string{systemconfig.MemberLoginOriginKey: "https://login.member-test.invalid"}})
+	t.Cleanup(func() { save(model.ConfigSaveInput{Reset: []string{systemconfig.MemberLoginOriginKey}}) })
 }
 func memberAuthTestProvider(ctx context.Context, tx gdb.TX, provider string) (memberResolvedProvider, error) {
 	id := snowflake.GenID()

@@ -836,7 +836,7 @@
     "signingUnreadableTitle": "The signing key cannot be decrypted",
     "signingUnreadableDescription": "The signing key cannot be decrypted with the available master keys: the previous master key may be lost, or the server handling the request lacks the master key file. If it can be recovered, restore it first (put the local master key files back on every server, or restore KMS access) and refresh; if it can never be recovered, switch to a new master key and choose Reset signing key when saving.",
     "resetSigningKey": "Reset signing key (the previous master key is confirmed lost)",
-    "resetSigningKeyHint": "A new signing key is generated: existing member phone digests, two-factor recovery codes, alert receiver fingerprints and pending verification codes stop matching, and data encrypted with the previous master key can no longer be decrypted. The server refuses the reset while the signing key can still be decrypted.",
+    "resetSigningKeyHint": "A new signing key is generated: existing member phone digests, two-factor recovery codes, alert receiver fingerprints, pending verification codes, and Open API tokens and public keys stop matching, and data encrypted with the previous master key can no longer be decrypted. The server refuses the reset while the signing key can still be decrypted.",
     "keyRoles": {
       "current": "Current",
       "history": "Previous",

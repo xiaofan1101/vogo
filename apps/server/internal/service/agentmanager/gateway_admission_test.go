@@ -9,12 +9,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	agentmodel "vogo/internal/model/agentmanager"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 // countingProvider 记录认证次数：被限流的握手不应走到认证（认证要查数据库、校验证书）。
@@ -28,16 +30,36 @@ func (p countingProvider) Authenticate(ctx context.Context, bearer, claimedAgent
 	return p.fakeProvider.Authenticate(ctx, bearer, claimedAgentID)
 }
 
+// useAgentRateLimits 把后台的每分钟接入请求上限和每分钟连接握手上限都设为 perMinute，测试结束后恢复。
+func useAgentRateLimits(t *testing.T, perMinute int) {
+	t.Helper()
+	value := strconv.Itoa(perMinute)
+	t.Cleanup(systemconfig.SetPlatformRuntimeValuesForTest(context.Background(), map[string]string{
+		systemconfig.AgentEnrollmentRatePerMinuteKey: value,
+		systemconfig.AgentConnectionRatePerMinuteKey: value,
+	}))
+}
+
 func newAdmissionTestService(t *testing.T, perMinute int) (*Service, *atomic.Int32) {
 	t.Helper()
+	useAgentRateLimits(t, perMinute)
 	service := New()
 	calls := &atomic.Int32{}
 	if err := service.RegisterProvider(countingProvider{calls: calls}); err != nil {
 		t.Fatal(err)
 	}
-	service.enrollmentLimiter = newSourceRateLimiter(perMinute, time.Minute)
-	service.connectionLimiter = newSourceRateLimiter(perMinute, time.Minute)
 	return service, calls
+}
+
+// forgedHandshake 用自签证书和伪造的令牌从同一来源发起一次 control 通道握手，返回响应状态码。
+func forgedHandshake(service *Service) int {
+	request := httptest.NewRequest(http.MethodGet, websocketPathPrefix+string(agentmodel.ChannelControl), nil)
+	request.RemoteAddr = "203.0.113.9:40000"
+	request.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{{Raw: []byte("self-signed")}}}
+	setAgentHeaders(request.Header, "forged")
+	recorder := httptest.NewRecorder()
+	service.handleWebSocket(recorder, request)
+	return recorder.Code
 }
 
 func setAgentHeaders(header http.Header, bearer string) {
@@ -70,19 +92,27 @@ func TestEnrollmentWithAnyBearerIsRateLimitedBySource(t *testing.T) {
 // 修复前长连接握手不限流：网关只请求而不校验客户端证书，任何人带一张自签证书就能让每次握手都走一遍认证。
 func TestWebSocketHandshakesAreRateLimitedBeforeAuthentication(t *testing.T) {
 	service, calls := newAdmissionTestService(t, 1)
-	certificate := &x509.Certificate{Raw: []byte("self-signed")}
-	var codes []int
-	for range 2 {
-		request := httptest.NewRequest(http.MethodGet, websocketPathPrefix+string(agentmodel.ChannelControl), nil)
-		request.RemoteAddr = "203.0.113.9:40000"
-		request.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{certificate}}
-		setAgentHeaders(request.Header, "forged")
-		recorder := httptest.NewRecorder()
-		service.handleWebSocket(recorder, request)
-		codes = append(codes, recorder.Code)
-	}
+	codes := []int{forgedHandshake(service), forgedHandshake(service)}
 	if codes[1] != http.StatusTooManyRequests || calls.Load() != 1 {
 		t.Fatalf("the second handshake must be rejected before authentication, codes=%v authentications=%d", codes, calls.Load())
+	}
+}
+
+// 握手上限在后台改了以后不用重启：同一个网关、同一来源、同一分钟内，调大后接着放行，调小后接着拒绝。
+func TestHandshakeRateLimitFollowsPlatformSettingWithoutRestart(t *testing.T) {
+	service, calls := newAdmissionTestService(t, 1)
+	if codes := []int{forgedHandshake(service), forgedHandshake(service)}; codes[1] != http.StatusTooManyRequests {
+		t.Fatalf("the second handshake must hit the limit of 1, codes=%v", codes)
+	}
+
+	useAgentRateLimits(t, 3)
+	if code := forgedHandshake(service); code == http.StatusTooManyRequests || calls.Load() != 2 {
+		t.Fatalf("a raised limit must admit the next handshake without a restart, code=%d authentications=%d", code, calls.Load())
+	}
+
+	useAgentRateLimits(t, 2)
+	if code := forgedHandshake(service); code != http.StatusTooManyRequests || calls.Load() != 2 {
+		t.Fatalf("a lowered limit must reject the next handshake without a restart, code=%d authentications=%d", code, calls.Load())
 	}
 }
 

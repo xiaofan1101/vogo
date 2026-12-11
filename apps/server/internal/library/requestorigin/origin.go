@@ -7,34 +7,40 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/genv"
+	"github.com/gogf/gf/v2/util/gmode"
+
+	"vogo/utility/runmode"
 )
 
-const allowedOriginsEnvName = "VOGO_CORS_ALLOWED_ORIGINS"
+// configuredOrigins 是后台「系统配置」里平台填写的跨域白名单（规范化、去重，生产模式下已去掉本机地址），
+// 由启动代码在值变化时用 SetConfiguredOrigins 整体换上。
+var configuredOrigins atomic.Pointer[[]string]
 
-// ConfiguredOrigins returns the exact browser origins that may call the API
-// cross-origin. A wildcard is deliberately unsupported because authenticated
-// requests carry credentials.
-func ConfiguredOrigins(ctx context.Context) []string {
-	if raw := strings.TrimSpace(genv.Get(allowedOriginsEnvName).String()); raw != "" {
-		return splitOrigins(raw)
+// SetConfiguredOrigins 换上后台配置的跨域白名单：每项是一个精确的浏览器来源，不支持通配符（登录态请求带凭据）。
+// 无效的项跳过（保存时已校验）。生产模式下名单里的本机地址（例如从开发库恢复的数据）不生效，记一条警告。
+func SetConfiguredOrigins(ctx context.Context, origins []string) {
+	allowed := normalizeOrigins(origins)
+	if runmode.IsProduct(gmode.Mode()) {
+		allowed = withoutLoopbackOrigins(ctx, allowed)
 	}
-	return normalizeOrigins(g.Cfg().MustGet(ctx, "server.cors.allowedOrigins").Strings())
+	configuredOrigins.Store(&allowed)
 }
 
-func splitOrigins(raw string) []string {
-	return normalizeOrigins(strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ';' || r == '\n'
-	}))
+// ConfiguredOrigins 返回当前生效的跨域白名单（不含开发模式自动允许的本机来源）。
+func ConfiguredOrigins() []string {
+	if origins := configuredOrigins.Load(); origins != nil {
+		return slices.Clone(*origins)
+	}
+	return nil
 }
 
 func normalizeOrigins(origins []string) []string {
 	result := make([]string, 0, len(origins))
 	seen := make(map[string]struct{}, len(origins))
 	for _, item := range origins {
-		normalized, ok := normalizeOrigin(item)
+		normalized, ok := NormalizeOrigin(item)
 		if !ok {
 			continue
 		}
@@ -47,46 +53,47 @@ func normalizeOrigins(origins []string) []string {
 	return result
 }
 
-// IsConfiguredOrigin reports whether origin exactly matches one of the
-// deployment-configured origins. It never consults a request Host, so it is
-// safe where the Host header is client-controlled.
-func IsConfiguredOrigin(ctx context.Context, origin string) bool {
-	normalized, ok := normalizeOrigin(origin)
-	return ok && slices.Contains(ConfiguredOrigins(ctx), normalized)
+// isAllowedOrigin 判断已规范化的来源是否被允许跨域：本机来源（localhost、*.localhost、127.0.0.0/8、::1，任意端口）
+// 只在开发模式（非生产模式）自动允许，本地前端开发服务器不用配置；其余来源必须在跨域白名单里。
+func isAllowedOrigin(normalized string) bool {
+	if isLoopbackOrigin(normalized) {
+		return !runmode.IsProduct(gmode.Mode())
+	}
+	origins := configuredOrigins.Load()
+	return origins != nil && slices.Contains(*origins, normalized)
 }
 
-// IsTrustedRequest checks a browser Origin against the configured exact
-// allowlist and the request's own origin.
-func IsTrustedRequest(ctx context.Context, request *http.Request) bool {
+// IsConfiguredOrigin reports whether origin exactly matches one of the
+// origins allowed by the platform's backend configuration (plus loopback
+// origins in development mode). It never consults a request Host, so it is
+// safe where the Host header is client-controlled.
+func IsConfiguredOrigin(_ context.Context, origin string) bool {
+	normalized, ok := NormalizeOrigin(origin)
+	return ok && isAllowedOrigin(normalized)
+}
+
+// IsTrustedRequest checks a browser Origin against the request's own origin
+// and the allowed origins (see IsConfiguredOrigin).
+func IsTrustedRequest(_ context.Context, request *http.Request) bool {
 	if request == nil {
 		return false
 	}
-	return IsTrustedOrigin(
-		request.Header.Get("Origin"),
-		request.Host,
-		requestScheme(request),
-		ConfiguredOrigins(ctx),
-	)
+	return isTrustedOrigin(request.Header.Get("Origin"), request.Host, requestScheme(request))
 }
 
-// IsTrustedOrigin performs an exact origin comparison. It intentionally does
+// isTrustedOrigin performs an exact origin comparison. It intentionally does
 // not accept domain suffixes, paths, opaque origins, or wildcard entries.
-func IsTrustedOrigin(origin, requestHost, requestScheme string, allowedOrigins []string) bool {
-	normalizedOrigin, ok := normalizeOrigin(origin)
+func isTrustedOrigin(origin, requestHost, requestScheme string) bool {
+	normalizedOrigin, ok := NormalizeOrigin(origin)
 	if !ok {
 		return false
 	}
 
-	requestOrigin, ok := normalizeOrigin(requestScheme + "://" + requestHost)
+	requestOrigin, ok := NormalizeOrigin(requestScheme + "://" + requestHost)
 	if ok && normalizedOrigin == requestOrigin {
 		return true
 	}
-	for _, allowed := range normalizeOrigins(allowedOrigins) {
-		if normalizedOrigin == allowed {
-			return true
-		}
-	}
-	return false
+	return isAllowedOrigin(normalizedOrigin)
 }
 
 func requestScheme(request *http.Request) string {
@@ -99,7 +106,8 @@ func requestScheme(request *http.Request) string {
 	return "http"
 }
 
-func normalizeOrigin(value string) (string, bool) {
+// NormalizeOrigin 把浏览器来源规范成 scheme://host[:port]（小写、去掉默认端口）；不是 http/https 来源、带路径、查询或账号时返回 false。
+func NormalizeOrigin(value string) (string, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" || value == "*" || strings.ContainsAny(value, "\r\n\x00") {
 		return "", false

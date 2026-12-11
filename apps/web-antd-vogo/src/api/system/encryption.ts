@@ -69,7 +69,7 @@ export namespace EncryptionApi {
   /** 处理本次请求的节点持有的一把本地主密钥 */
   export interface LocalKey {
     fingerprint: string;
-    /** 生成时间，UTC RFC3339：取文件名里的生成时间和文件修改时间中较早的一个；环境变量提供的主密钥为空 */
+    /** 生成时间，UTC RFC3339：取文件名里的生成时间和文件修改时间中较早的一个 */
     generatedAt: string;
   }
 

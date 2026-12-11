@@ -18,7 +18,7 @@ import (
 // 模板没有变化（大小和修改时间相同）时应复用上次的摘要；替换模板后重新计算。
 func TestTemplateDigestIsReusedUntilTheTemplateChanges(t *testing.T) {
 	directory := t.TempDir()
-	t.Setenv("VOGO_AGENT_TEMPLATE_DIR", directory)
+	useAgentTemplateDir(t, directory)
 	name, err := agentTemplateFileName(agentmodel.AgentTypeTask, "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)

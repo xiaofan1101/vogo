@@ -3,31 +3,7 @@ package jobcenter
 import (
 	"strings"
 	"testing"
-	"time"
 )
-
-func TestMaintenanceConfigRejectsUnsafeValues(t *testing.T) {
-	valid := defaultMaintenanceRuntimeConfig()
-	if err := validateMaintenanceRuntimeConfig(valid); err != nil {
-		t.Fatalf("default maintenance config must be valid: %v", err)
-	}
-	tests := []struct {
-		name   string
-		mutate func(*maintenanceRuntimeConfig)
-	}{
-		{name: "interval too short", mutate: func(c *maintenanceRuntimeConfig) { c.Interval = 30 * time.Second }},
-		{name: "batch disabled", mutate: func(c *maintenanceRuntimeConfig) { c.BatchSize = 0 }},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			config := valid
-			test.mutate(&config)
-			if err := validateMaintenanceRuntimeConfig(config); err == nil {
-				t.Fatal("invalid maintenance config was accepted")
-			}
-		})
-	}
-}
 
 func TestMaintenanceSQLIsBoundedAndPreservesLiveRecords(t *testing.T) {
 	for name, sql := range map[string]string{

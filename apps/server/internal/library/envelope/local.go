@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,8 +27,6 @@ import (
 )
 
 const (
-	// LocalKeysEnv 是没有主密钥目录时的兜底：逗号分隔的 base64 主密钥。
-	LocalKeysEnv = "VOGO_LOCAL_MASTER_KEYS"
 	// localKeysRefresh 是重新扫描主密钥目录的间隔，运维放进新文件后不用重启。
 	localKeysRefresh = 30 * time.Second
 	// localKeyTimeLayout 是主密钥文件名里生成时间的写法（UTC），见 LocalKeyFileName。
@@ -40,7 +37,7 @@ const (
 var localKeyFileNamePattern = regexp.MustCompile(`^([0-9a-f]{16})-([0-9]{8}T[0-9]{6}Z)\.key$`)
 
 // LocalKey 是一把已加载的本地主密钥。GeneratedAt 是生成时间：取文件名里的生成时间和文件修改时间中较早的一个
-// （文件复制到别的服务器时修改时间会变晚）；环境变量提供的主密钥没有，为零值。
+// （文件复制到别的服务器时修改时间会变晚）。
 type LocalKey struct {
 	Fingerprint string
 	Source      string
@@ -93,7 +90,7 @@ func localKeyByFingerprint(ctx context.Context, fingerprint string) (LocalKey, b
 	return key, ok
 }
 
-// loadLocalKeys 从主密钥目录和环境变量读出本地主密钥，缓存一会儿。
+// loadLocalKeys 从主密钥目录读出本地主密钥，缓存一会儿。
 // 文件权限必须只有服务账号可读写，否则不加载（打日志）。develop 模式下一把都没有时自动生成一把。
 func loadLocalKeys(ctx context.Context) map[string]LocalKey {
 	localMu.Lock()
@@ -104,11 +101,6 @@ func loadLocalKeys(ctx context.Context) map[string]LocalKey {
 	keys := map[string]LocalKey{}
 	dir := LocalKeyDir()
 	readLocalKeyDir(ctx, dir, keys)
-	for i, value := range strings.Split(os.Getenv(LocalKeysEnv), ",") {
-		if key, ok := decodeLocalKey(value); ok {
-			keys[Fingerprint(key)] = LocalKey{Fingerprint: Fingerprint(key), Source: fmt.Sprintf("%s[%d]", LocalKeysEnv, i), key: key}
-		}
-	}
 	if len(keys) == 0 && !runmode.IsProduct(gmode.Mode()) && !testing.Testing() {
 		if key, err := createDevelopKey(); err == nil {
 			keys[key.Fingerprint] = key

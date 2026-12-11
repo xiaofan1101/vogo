@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
@@ -17,7 +16,7 @@ import (
 )
 
 // cleanupCategoryTimeBudget 是一次维护运行中，单个租户每类数据（日志块、告警事件、执行）分批清理可用的时间。
-// 每批是独立的短事务；一批删满 BatchSize 行就继续下一批，直到删不满（已没有过期数据）、上下文取消或用完预算。
+// 每批是独立的短事务；一批删满清理批量（后台配置）就继续下一批，直到删不满（已没有过期数据）、上下文取消或用完预算。
 //
 // 最大产生速度 ≤ 清理速度的推算（单个租户，默认间隔 10 分钟、每批 1000 行）：
 //   - 新建执行受速率配额约束，每分钟最多 maxTenantExecutionsPerWindow=600 个，含 discard_later 跳过、
@@ -28,27 +27,13 @@ import (
 //   - 日志块每个尝试累计不超过 maxAttemptLogBytes（每块另计 attemptLogChunkOverheadBytes 开销），
 //     执行被清理时连同日志一起删除；日志保留期更短时由日志类别单独分批清理。
 //
-// 预算用尽仍有积压时记录告警日志，剩余数据留到下一轮；持续出现说明实际删除速度低于上面的假设，需要调大批量或缩短间隔。
+// 预算用尽仍有积压时记录告警日志，剩余数据留到下一轮；持续出现说明实际删除速度低于上面的假设，需要在后台调大批量或缩短间隔。
 const cleanupCategoryTimeBudget = 20 * time.Second
 
 func init() {
 	cleanupcatalog.Register("job-center:history", func(ctx context.Context) error {
-		config, err := loadMaintenanceRuntimeConfig(ctx)
-		if err != nil {
-			return err
-		}
-		alertConfig, err := loadAlertRuntimeConfig(ctx)
-		if err != nil {
-			return err
-		}
-		return jobCenter.cleanupJobData(ctx, config, alertConfig.MaxAttempts, time.Now().UTC())
+		return jobCenter.cleanupJobData(ctx, time.Now().UTC())
 	})
-}
-
-// maintenanceRuntimeConfig 是清理任务的运行参数；保留天数在系统参数里按租户维护。
-type maintenanceRuntimeConfig struct {
-	Interval  time.Duration
-	BatchSize int
 }
 
 // jobRetention 是租户任务中心历史数据的保留天数。
@@ -92,57 +77,23 @@ func jobRetentionForTenantTx(ctx context.Context, tx gdb.TX, tenantID string) (j
 	return retention, nil
 }
 
-func defaultMaintenanceRuntimeConfig() maintenanceRuntimeConfig {
-	return maintenanceRuntimeConfig{
-		Interval: 10 * time.Minute, BatchSize: 1000,
-	}
-}
-
-func loadMaintenanceRuntimeConfig(ctx context.Context) (maintenanceRuntimeConfig, error) {
-	defaults := defaultMaintenanceRuntimeConfig()
-	read := func(key string, fallback int) int {
-		value, _ := g.Cfg().Get(ctx, "jobCenter.cleanup."+key, fallback)
-		return value.Int()
-	}
-	config := maintenanceRuntimeConfig{
-		Interval:  time.Duration(read("intervalMinutes", int(defaults.Interval/time.Minute))) * time.Minute,
-		BatchSize: read("batchSize", defaults.BatchSize),
-	}
-	return config, validateMaintenanceRuntimeConfig(config)
-}
-
-func validateMaintenanceRuntimeConfig(config maintenanceRuntimeConfig) error {
-	if config.Interval < time.Minute || config.Interval > 24*time.Hour {
-		return gerror.New("jobCenter.cleanup.intervalMinutes 必须在 1 到 1440 之间")
-	}
-	if config.BatchSize < 1 || config.BatchSize > 5000 {
-		return gerror.New("jobCenter.cleanup.batchSize 必须在 1 到 5000 之间")
-	}
-	return nil
-}
-
-func (s *Service) maintenanceLoop(ctx context.Context, config maintenanceRuntimeConfig, alertMaxAttempts int) {
-	ticker := time.NewTicker(config.Interval)
-	defer ticker.Stop()
-	for {
-		if err := s.cleanupJobData(ctx, config, alertMaxAttempts, time.Now().UTC()); err != nil && ctx.Err() == nil {
+func (s *Service) maintenanceLoop(ctx context.Context) {
+	runPeriodically(ctx, systemconfig.JobCleanupIntervalMinutesKey, time.Minute, func() {
+		if err := s.cleanupJobData(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
 			g.Log().Errorf(ctx, "任务中心历史数据清理失败 error=%s", safelog.DiagnosticError(err))
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+	})
 }
 
-func (s *Service) cleanupJobData(ctx context.Context, config maintenanceRuntimeConfig, alertMaxAttempts int, now time.Time) error {
+// cleanupJobData 按后台配置的当前批量清理所有租户的过期数据。
+func (s *Service) cleanupJobData(ctx context.Context, now time.Time) error {
 	tenantIDs, err := maintenanceTenantIds(ctx)
 	if err != nil {
 		return err
 	}
+	batchSize, alertMaxAttempts := cleanupBatchSize(), currentAlertRuntimeConfig().MaxAttempts
 	return runTenantBatch(ctx, "cleanup", tenantIDs, func(tenantID string) error {
-		return s.cleanupTenantJobData(ctx, tenantID, config, alertMaxAttempts, now)
+		return s.cleanupTenantJobData(ctx, tenantID, batchSize, alertMaxAttempts, now)
 	})
 }
 
@@ -167,7 +118,7 @@ func maintenanceTenantIds(ctx context.Context) ([]string, error) {
 func (s *Service) cleanupTenantJobData(
 	ctx context.Context,
 	tenantID string,
-	config maintenanceRuntimeConfig,
+	batchSize int,
 	alertMaxAttempts int,
 	now time.Time,
 ) error {
@@ -184,13 +135,13 @@ func (s *Service) cleanupTenantJobData(
 		sql  string
 		args []any
 	}{
-		{"logs", buildDeleteExpiredLogsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.LogDays), config.BatchSize}},
-		{"stale-alerts", buildCancelStaleAlertEventsSQL(), []any{tenantID, now.Add(-staleAlertEventAge), config.BatchSize, alertMaxAttempts, alertReasonStaleCancelled}},
-		{"alerts", buildDeleteExpiredAlertEventsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.AlertDays), config.BatchSize, alertMaxAttempts}},
-		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.executionCleanupDays()), config.BatchSize}},
+		{"logs", buildDeleteExpiredLogsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.LogDays), batchSize}},
+		{"stale-alerts", buildCancelStaleAlertEventsSQL(), []any{tenantID, now.Add(-staleAlertEventAge), batchSize, alertMaxAttempts, alertReasonStaleCancelled}},
+		{"alerts", buildDeleteExpiredAlertEventsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.AlertDays), batchSize, alertMaxAttempts}},
+		{"executions", buildDeleteExpiredExecutionsSQL(), []any{tenantID, now.AddDate(0, 0, -retention.executionCleanupDays()), batchSize}},
 	}
 	for _, category := range categories {
-		deleted, drained, err := pgmodel.DeleteInBatchesWithinBudget(ctx, config.BatchSize, cleanupCategoryTimeBudget, func() (int64, error) {
+		deleted, drained, err := pgmodel.DeleteInBatchesWithinBudget(ctx, batchSize, cleanupCategoryTimeBudget, func() (int64, error) {
 			return s.deleteExpiredBatch(ctx, tenantID, category.sql, category.args...)
 		})
 		if err != nil {

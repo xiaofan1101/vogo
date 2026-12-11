@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gcfg"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 // 入口页的内联脚本按正文原样计算 sha256（与浏览器的 CSP 哈希一致）；外部脚本、空脚本跳过，重复的只出现一次。
@@ -50,38 +49,25 @@ func TestPagePolicyAppendsInlineScriptHashesToScriptSrc(t *testing.T) {
 	}
 }
 
+// 入口页 CSP 按后台配置设置，改了不用重启就生效：留空用默认值，自定义值去掉首尾空白；库里的值含换行
+// （例如从旧备份恢复）时沿用当前策略，不让它拆出额外的响应头。
 func TestConfiguredContentSecurityPolicy(t *testing.T) {
-	previous := pageContentSecurityPolicy.Load()
-	t.Cleanup(func() { pageContentSecurityPolicy.Store(previous) })
-	for _, tc := range []struct {
-		name, config, want string
-		wantErr            bool
-	}{
-		{"empty uses the default", `""`, DefaultContentSecurityPolicy, false},
-		{"custom value is trimmed", `"  default-src 'self'; script-src 'self' https://cdn.example.com  "`, "default-src 'self'; script-src 'self' https://cdn.example.com", false},
-		{"newline is rejected", `"default-src 'self'\nX-Injected: 1"`, "", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			adapter, err := gcfg.NewAdapterContent("server:\n  securityHeaders:\n    contentSecurityPolicy: " + tc.config + "\n")
-			if err != nil {
-				t.Fatal(err)
-			}
-			original := g.Cfg().GetAdapter()
-			g.Cfg().SetAdapter(adapter)
-			t.Cleanup(func() { g.Cfg().SetAdapter(original) })
-			err = ConfigureSecurityHeaders(context.Background())
-			if tc.wantErr {
-				if err == nil {
-					t.Fatal("a policy with control characters must fail startup")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := currentContentSecurityPolicy(); got != tc.want {
-				t.Fatalf("policy = %q, want %q", got, tc.want)
-			}
-		})
+	ctx := context.Background()
+	ConfigureSecurityHeaders(ctx)
+	use := func(policy string) {
+		t.Cleanup(systemconfig.SetPlatformRuntimeValuesForTest(ctx, map[string]string{systemconfig.ContentSecurityPolicyKey: policy}))
+	}
+	use("")
+	if got := currentContentSecurityPolicy(); got != DefaultContentSecurityPolicy {
+		t.Fatalf("an empty policy must use the default, got %q", got)
+	}
+	use("  default-src 'self'; script-src 'self' https://cdn.example.com  ")
+	custom := "default-src 'self'; script-src 'self' https://cdn.example.com"
+	if got := currentContentSecurityPolicy(); got != custom {
+		t.Fatalf("policy = %q, want %q", got, custom)
+	}
+	use("default-src 'self'\nX-Injected: 1")
+	if got := currentContentSecurityPolicy(); got != custom {
+		t.Fatalf("a policy with control characters must keep the current policy, got %q", got)
 	}
 }

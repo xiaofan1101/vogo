@@ -210,7 +210,7 @@ func TestAlertDispatchReleasesClaimedEventsAfterTenantBudgetPostgres(t *testing.
 				return err
 			}
 		}
-		config := defaultAlertRuntimeConfig()
+		config := currentAlertRuntimeConfig()
 		delivered := 0
 		slowDeliverer := func(context.Context, entity.JobAlertEvent, alertRuntimeConfig) error {
 			delivered++

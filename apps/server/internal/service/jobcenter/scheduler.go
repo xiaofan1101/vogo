@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
+	systemconfig "vogo/internal/service/system/config"
 	"vogo/utility/snowflake"
 )
 
@@ -25,57 +26,31 @@ const (
 	agentLeaseExpiredReason = "job.reason_agent_lease_expired"
 )
 
-// Start validates runtime configuration before starting the horizontally safe
-// scheduler. Due jobs and expired leases are claimed with row locks per tenant.
-func (s *Service) Start(ctx context.Context) error {
-	if err := s.loadRuntimeConfig(ctx); err != nil {
-		return err
-	}
-	alertConfig, err := loadAlertRuntimeConfig(ctx)
-	if err != nil {
-		return err
-	}
-	maintenanceConfig, err := loadMaintenanceRuntimeConfig(ctx)
-	if err != nil {
-		return err
-	}
+// Start 启动调度、告警投递和历史数据清理三个循环；多台服务器同时运行也安全：到期任务和过期租约按租户加行锁领取。
+// 运行参数每次用到时读后台配置的当前值（见 runtime_config.go），改了不用重启。
+func (s *Service) Start(ctx context.Context) {
 	s.startOnce.Do(func() {
 		close(s.started)
 		go s.schedulerLoop(ctx)
 		go s.alertDispatchLoop(ctx)
-		go s.maintenanceLoop(ctx, maintenanceConfig, alertConfig.MaxAttempts)
+		go s.maintenanceLoop(ctx)
 	})
-	return nil
 }
 
 func (s *Service) schedulerLoop(ctx context.Context) {
-	ticker := time.NewTicker(s.runtimeConfig().SchedulerInterval)
-	defer ticker.Stop()
-	for {
+	runPeriodically(ctx, systemconfig.JobSchedulerIntervalMsKey, time.Millisecond, func() {
 		if err := s.schedulerTick(ctx); err != nil && ctx.Err() == nil {
 			g.Log().Errorf(ctx, "任务中心调度扫描失败 error=%s", safelog.DiagnosticError(err))
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+	})
 }
 
 func (s *Service) alertDispatchLoop(ctx context.Context) {
-	ticker := time.NewTicker(s.runtimeConfig().SchedulerInterval)
-	defer ticker.Stop()
-	for {
+	runPeriodically(ctx, systemconfig.JobSchedulerIntervalMsKey, time.Millisecond, func() {
 		if err := s.dispatchAlertEvents(ctx); err != nil && ctx.Err() == nil {
 			g.Log().Errorf(ctx, "任务中心告警投递扫描失败 error=%s", safelog.DiagnosticError(err))
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+	})
 }
 
 func (s *Service) schedulerTick(ctx context.Context) error {

@@ -50,6 +50,7 @@ mkdir -p "$project/scripts/vogo/config" "$project/apps/server/internal/packed" \
 cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$launcher"
 touch "$project/apps/agent/task/go.mod" "$project/apps/agent/task/main.go"
 printf 'fixture\n' > "$project/scripts/vogo/config/agent-task.dev.yaml"
+cp "$REPO_ROOT/apps/server/manifest/config/config.yaml" "$VOGO_SERVER_CONFIG/config.yaml"
 for name in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
   printf 'fixture\n' > "$VOGO_DEV_PKI_DIR/$name"
 done
@@ -97,6 +98,18 @@ EOF
 cat > "$fixture/bin/gf" <<'EOF'
 #!/usr/bin/env bash
 set -eu
+if [[ "$1" == build ]]; then
+  while (($#)); do
+    if [[ "$1" == -o ]]; then output="$2"; break; fi
+    shift
+  done
+  printf 'build %s\n' "$output" >> "$VOGO_TEST_EVENTS"
+  mkdir -p "$(dirname "$output")"
+  cp "$VOGO_TEST_PROCESS" "$output"
+  printf '\n# fixture build %s\n' "${VOGO_TEST_BUILD_VERSION:-1}" >> "$output"
+  chmod 0755 "$output"
+  exit 0
+fi
 [[ "$1" == pack ]] || exit 2
 [[ ! -e "$3" ]] || { printf 'unexpected overwrite confirmation\n' >&2; exit 3; }
 if [[ "$2" == */resource && "$2" != *,* ]]; then
@@ -149,6 +162,18 @@ seed_packed_files() {
 seed_packed_files
 run_fixture > "$fixture/first.log"
 server_pid="$(<"$VOGO_RUNTIME_DIR/pids/server.pid")"
+# The local Server gets its Agent gateway settings from a generated copy of the local config, not from
+# environment variables; the rest of the config (run mode, database, ...) is copied unchanged.
+runtime_config="$VOGO_RUNTIME_DIR/server-config/config.yaml"
+grep -q "^  enabled: true$" "$runtime_config" || fail 'local Server config must enable the Agent gateway'
+grep -q "^  address: '127.0.0.1:8443'$" "$runtime_config" || fail 'local Agent gateway must listen on 127.0.0.1:8443'
+grep -q "^    certFile: '$VOGO_DEV_PKI_DIR/server-fullchain.crt'$" "$runtime_config" || fail 'local Agent gateway must use the development certificate'
+grep -q "^    keyFile: '$VOGO_DEV_PKI_DIR/server.key'$" "$runtime_config" || fail 'local Agent gateway must use the development key'
+grep -q "^    templateDir: '$VOGO_AGENT_TEMPLATE_DIR'$" "$runtime_config" || fail 'local Server must download Agent templates from the development directory'
+grep -q '^  mode: develop$' "$runtime_config" || fail 'local Server config must keep system.mode from the local config'
+diff <(grep -v -e '^  enabled:' -e '^  address:' -e '^    certFile:' -e '^    keyFile:' -e '^    templateDir:' "$VOGO_SERVER_CONFIG/config.yaml") \
+  <(grep -v -e '^  enabled:' -e '^  address:' -e '^    certFile:' -e '^    keyFile:' -e '^    templateDir:' "$runtime_config") >/dev/null \
+  || fail 'local Server config must only change the Agent gateway settings'
 agent_pid="$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")"
 mkdir -p "$VOGO_DEV_DIR/server/logs" "$VOGO_AGENT_RUN_DIR/data/task"
 printf 'keep Server logs\n' > "$VOGO_DEV_DIR/server/logs/keep"

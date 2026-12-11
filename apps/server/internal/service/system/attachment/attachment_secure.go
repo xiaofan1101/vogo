@@ -19,7 +19,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -32,6 +31,7 @@ import (
 	"vogo/internal/library/token"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 const (
@@ -401,18 +401,10 @@ func resolveLocalAttachmentDownloadPathForDelete(path, uploadRoot, tenantID stri
 	return targetPath, nil
 }
 
-func AttachmentOutboundHTTPClient(ctx context.Context) (*http.Client, error) {
-	policy, err := outboundhttp.NewPolicy(
-		g.Cfg().MustGet(ctx, "security.outboundHttp.allowedPrivateOrigins").Strings(),
-		g.Cfg().MustGet(ctx, "security.outboundHttp.allowedPrivateCidrs").Strings(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	timeoutSeconds := g.Cfg().MustGet(ctx, "security.outboundHttp.timeoutSeconds", 30).Int64()
-	if timeoutSeconds <= 0 || timeoutSeconds > 120 {
-		timeoutSeconds = 30
-	}
+// AttachmentOutboundHTTPClient 返回访问对象存储的 HTTP 客户端：内网地址只放行后台配置的部署允许访问的内网地址和网段，
+// 响应头超时按后台配置的外连超时。两者都在平台「系统配置」里改，下一次创建客户端时生效。
+func AttachmentOutboundHTTPClient(_ context.Context) (*http.Client, error) {
+	timeout := time.Duration(systemconfig.Config().PlatformRuntimeInt(systemconfig.OutboundTimeoutSecondsKey)) * time.Second
 	// 对象存储要传完整个文件：响应头按配置的超时返回，整个传输允许持续到上传记录的有效期。
-	return outboundhttp.NewTransferClient(policy, time.Duration(timeoutSeconds)*time.Second, attachmentProvisioningStaleAfter), nil
+	return outboundhttp.NewTransferClient(outboundhttp.DeploymentPolicy(), timeout, attachmentProvisioningStaleAfter), nil
 }

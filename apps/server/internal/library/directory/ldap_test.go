@@ -161,8 +161,7 @@ func newUniformLDAPProvider(t *testing.T, recorder *ldapCallRecorder, allowedGro
 			go serveUniformDirectory(conn, recorder)
 		}
 	}()
-	t.Setenv("VOGO_IDENTITY_LDAP_ALLOWED_ADDRS", listener.Addr().String())
-	cfg := Config{Kind: "ldap", LDAPURL: "ldaps://" + listener.Addr().String(), Flavor: "openldap", CAPEM: ca, BindDN: uniformReaderDN, Secret: uniformReaderPassword,
+	cfg := Config{Network: Network{LDAPAddrs: []string{listener.Addr().String()}}, Kind: "ldap", LDAPURL: "ldaps://" + listener.Addr().String(), Flavor: "openldap", CAPEM: ca, BindDN: uniformReaderDN, Secret: uniformReaderPassword,
 		UserBase: "dc=example", UserFilter: "(uid={username})", DeptBase: "dc=example", GroupBase: uniformGroupBase, IDAttr: "entryUUID", LoginAttr: "uid", NameAttr: "cn",
 		DisabledAttr: "employeeStatus", DisabledValue: "disabled", AllowedGroups: allowedGroups}
 	cfg.Organization = &OrganizationConfig{Mode: "independent", Mappings: []OrganizationMapping{}}
@@ -287,8 +286,7 @@ func TestLDAPSLoginTrustPasswordAndStableIdentity(t *testing.T) {
 			go serveLDAPFixture(conn, &replaced)
 		}
 	}()
-	t.Setenv("VOGO_IDENTITY_LDAP_ALLOWED_ADDRS", listener.Addr().String())
-	cfg := Config{Kind: "ldap", LDAPURL: "ldaps://" + listener.Addr().String(), Flavor: "openldap", CAPEM: ca, BindDN: "cn=reader,dc=example", Secret: "reader-password", UserBase: "dc=example", UserFilter: "(uid={username})", IDAttr: "entryUUID", LoginAttr: "uid", NameAttr: "cn", DisabledAttr: "employeeStatus", DisabledValue: "disabled"}
+	cfg := Config{Network: Network{LDAPAddrs: []string{listener.Addr().String()}}, Kind: "ldap", LDAPURL: "ldaps://" + listener.Addr().String(), Flavor: "openldap", CAPEM: ca, BindDN: "cn=reader,dc=example", Secret: "reader-password", UserBase: "dc=example", UserFilter: "(uid={username})", IDAttr: "entryUUID", LoginAttr: "uid", NameAttr: "cn", DisabledAttr: "employeeStatus", DisabledValue: "disabled"}
 	cfg.Organization = &OrganizationConfig{Mode: "independent", Mappings: []OrganizationMapping{}}
 	p := newLDAP(cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -321,7 +319,7 @@ func TestLDAPSLoginTrustPasswordAndStableIdentity(t *testing.T) {
 		t.Fatal("untrusted TLS certificate accepted")
 	}
 	p.cfg.CAPEM = ca
-	t.Setenv("VOGO_IDENTITY_LDAP_ALLOWED_ADDRS", "")
+	p.cfg.Network = Network{}
 	if _, err = p.Authenticate(ctx, "alice", "correct-password"); err == nil {
 		t.Fatal("deployment address allowlist bypassed")
 	}

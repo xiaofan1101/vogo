@@ -126,8 +126,8 @@ func TestIdentitySAMLStagedResultRequiresSameBrowserAndIsOneUsePostgres(t *testi
 }
 
 func TestIdentityFederationSettingsAndProvisioningPostgres(t *testing.T) {
-	// 回调地址只认部署配置的前端地址或租户登记的域名，不看请求 Host。
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "http://localhost:8888")
+	// 回调地址只认后台配置的跨域白名单或租户登记的域名，不看请求 Host；http://localhost:8888 是本机来源，
+	// 开发模式（测试默认）自动允许，算作平台租户的前端地址。
 	for _, kind := range []string{"oauth2", "oidc", "saml"} {
 		t.Run(kind, func(t *testing.T) {
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {

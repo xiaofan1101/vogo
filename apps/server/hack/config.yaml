@@ -1,11 +1,8 @@
 gfcli:
+  # 发布构建走 make build ENV=<环境名>（scripts/vogo/vogo.sh server）：先把前端和该环境的配置打进 internal/packed，
+  # 再用 gf build 编译，目标平台、版本由脚本传入。这里不写 packSrc：写了 gf build 会把整个 manifest（含本地开发配置）也打进去。
   build:
-    name: vogo
-    arch: amd64
-    system: linux
     cgo: 0
-    packSrc: 'manifest,resource'
-    packDst: internal/packed/build_pack_data.go
   gen:
     dao:
       - link: 'pgsql:postgres:123456@tcp(127.0.0.1:5432)/vogo?sslmode=disable'

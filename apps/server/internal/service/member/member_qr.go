@@ -61,7 +61,7 @@ func (s *sMemberAuth) QRStart(ctx context.Context, in model.MemberQRStartInput) 
 	if err != nil {
 		return nil, err
 	}
-	origin, err := memberLoginOrigin()
+	origin, err := memberLoginOrigin(ctx)
 	if err != nil {
 		return nil, err
 	}

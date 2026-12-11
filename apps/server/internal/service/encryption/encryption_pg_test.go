@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 
@@ -41,6 +42,30 @@ func errorKey(err error) string {
 	return message.Key
 }
 
+// placeLocalKey 把一把本地主密钥写进本节点的主密钥目录（测试二进制里是临时目录，见 datadir.Root），返回文件路径；
+// 测试结束时删掉文件并重新扫描。
+func placeLocalKey(t *testing.T, encoded string) string {
+	t.Helper()
+	path, err := envelope.SaveLocalKey(encoded, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Remove(path)
+		envelope.ReloadLocalKeys(context.Background())
+	})
+	return path
+}
+
+// dropLocalKey 删掉一把主密钥文件并立即重新扫描，模拟这台服务器上的主密钥丢失。
+func dropLocalKey(t *testing.T, path string) {
+	t.Helper()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	envelope.ReloadLocalKeys(context.Background())
+}
+
 // 配置本地主密钥 → 加密 → 换成另一把（旧的进历史）→ 旧密文仍能解开 → 历史主密钥在重新加密前不能删 →
 // 跑完重新加密后旧主密钥文件拿掉也能解开、历史主密钥可以删。
 func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
@@ -48,8 +73,8 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 	ctx := platformRequest()
 	keyA, fingerprintA, _ := envelope.GenerateLocalKey()
 	keyB, fingerprintB, _ := envelope.GenerateLocalKey()
-	t.Setenv(envelope.LocalKeysEnv, keyA+","+keyB)
-	envelope.ReloadLocalKeys(ctx)
+	fileA := placeLocalKey(t, keyA)
+	placeLocalKey(t, keyB)
 	previousVerify := VerifyOperator
 	VerifyOperator = func(context.Context, string, string) error { return nil }
 	envelope.SetLoader(loadSettings)
@@ -139,8 +164,7 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(envelope.LocalKeysEnv, keyB)
-	envelope.ReloadLocalKeys(ctx)
+	dropLocalKey(t, fileA)
 	envelope.Invalidate()
 	if plain, err := envelope.DecryptText(ctx, consts.DefaultTenantId, 7, "test", stored.String()); err != nil || plain != "secret" {
 		t.Fatalf("rewrapped ciphertext without key A = %q, %v", plain, err)
@@ -167,8 +191,8 @@ func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {
 	ctx := platformRequest()
 	keyA, fingerprintA, _ := envelope.GenerateLocalKey()
 	keyB, fingerprintB, _ := envelope.GenerateLocalKey()
-	t.Setenv(envelope.LocalKeysEnv, keyA+","+keyB)
-	envelope.ReloadLocalKeys(ctx)
+	fileA := placeLocalKey(t, keyA)
+	placeLocalKey(t, keyB)
 	previousVerify := VerifyOperator
 	VerifyOperator = func(context.Context, string, string) error { return nil }
 	envelope.SetLoader(loadSettings)
@@ -190,7 +214,7 @@ func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv(envelope.LocalKeysEnv, keyB)
+	dropLocalKey(t, fileA)
 	envelope.ResetCaches()
 	status, err := GetStatus(ctx)
 	if err != nil || status.SigningKeyState != SigningKeyUnreadable {

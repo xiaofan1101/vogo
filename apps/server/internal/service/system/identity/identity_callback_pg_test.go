@@ -10,6 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -17,6 +18,7 @@ import (
 	"vogo/internal/library/directory"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/requestorigin"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -59,10 +61,19 @@ func callbackSAMLSource(name, redirect, acs string) (model.IdentitySourceInput, 
 	return model.IdentitySourceInput{Name: name, Kind: "saml", Status: 2, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: cfg}, nil
 }
 
+// useAllowedOrigins 把后台配置的跨域白名单（平台的前端地址）换成 origins，测试结束恢复。
+func useAllowedOrigins(t *testing.T, origins ...string) {
+	t.Helper()
+	ctx := context.Background()
+	previous := requestorigin.ConfiguredOrigins()
+	requestorigin.SetConfiguredOrigins(ctx, origins)
+	t.Cleanup(func() { requestorigin.SetConfiguredOrigins(ctx, previous) })
+}
+
 // 授权回调（OIDC redirect_uri、SAML ACS）的归属只按服务端登记的数据判断：请求 Host 由客户端控制，
 // 伪造成外部域名也不能让指向该域名的回调通过保存校验；平台配置的前端地址、租户登记的域名不受请求 Host 影响。
 func TestIdentityCallbackIgnoresForgedHostPostgres(t *testing.T) {
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin+",https://"+callbackOtherDomain)
+	useAllowedOrigins(t, callbackPlatformOrigin, "https://"+callbackOtherDomain)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "evil.example"})
 		if _, err := IdentitySource().Save(ctx, callbackOIDCSource("forged oidc", "https://evil.example/auth/identity-callback")); !callbackRejected(err) {
@@ -105,9 +116,9 @@ func TestIdentityCallbackIgnoresForgedHostPostgres(t *testing.T) {
 }
 
 // 普通租户的回调只能落在自己登记的域名上：平台配置的前端地址属于平台租户，外部域名和其他租户的域名都不行；
-// 平台租户的回调地址既不在登记的域名上、也不在部署配置的前端地址里时拒绝。
+// 平台租户的回调地址既不在登记的域名上、也不在后台跨域白名单里时拒绝。
 func TestIdentityCallbackOwnershipPostgres(t *testing.T) {
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
+	useAllowedOrigins(t, callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: callbackOtherDomain})
 		if _, err := tx.Exec("INSERT INTO public.tenant (id, name, domain) VALUES ($1, '回调归属测试', $2)", callbackOtherTenantID, callbackOtherDomain); err != nil {
@@ -137,7 +148,7 @@ func TestIdentityCallbackOwnershipPostgres(t *testing.T) {
 				return fmt.Errorf("%s: callback %s accepted or failed for another reason: %v", c.tenant, c.target, err)
 			}
 		}
-		t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "")
+		useAllowedOrigins(t)
 		if err := identityCallbackTrustedTx(ctx, tx, consts.DefaultTenantId, callbackPlatformOrigin+"/auth/identity-callback"); !callbackRejected(err) {
 			return fmt.Errorf("a platform tenant without a registered domain or configured origin accepted a callback: %v", err)
 		}
@@ -145,7 +156,30 @@ func TestIdentityCallbackOwnershipPostgres(t *testing.T) {
 	})
 }
 
-// callbackPlatformDomain 测试里登记给平台租户的域名，不在部署配置的前端地址里，只因租户登记而可信。
+// 本机来源的回调地址只在开发模式下算平台租户的前端地址（本地前端开发不用配置跨域白名单）：普通租户不行；
+// 生产模式下即使跨域白名单里有本机地址（例如从开发库恢复的数据）也拒绝，授权码不会送到用户本机上的任意程序。
+func TestIdentityCallbackLoopbackOnlyInDevelopmentPostgres(t *testing.T) {
+	const callback = "http://localhost:5666/auth/identity-callback"
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		defer gmode.Set(gmode.Mode())
+		gmode.Set(gmode.DEVELOP)
+		useAllowedOrigins(t)
+		if err := identityCallbackTrustedTx(ctx, tx, consts.DefaultTenantId, callback); err != nil {
+			return fmt.Errorf("development mode must accept a loopback callback for the platform tenant: %w", err)
+		}
+		if err := identityCallbackTrustedTx(ctx, tx, callbackOtherTenantID, callback); !callbackRejected(err) {
+			return fmt.Errorf("a loopback callback must not belong to an ordinary tenant: %v", err)
+		}
+		gmode.Set(gmode.PRODUCT)
+		useAllowedOrigins(t, "http://localhost:5666")
+		if err := identityCallbackTrustedTx(ctx, tx, consts.DefaultTenantId, callback); !callbackRejected(err) {
+			return fmt.Errorf("production mode must reject a loopback callback even if it is in the allowlist: %v", err)
+		}
+		return nil
+	})
+}
+
+// callbackPlatformDomain 测试里登记给平台租户的域名，不在后台跨域白名单里，只因租户登记而可信。
 const callbackPlatformDomain = "sso.platform.example"
 
 // callbackLoginContext 匿名发起企业登录的上下文：每次用不同的来源 IP，Redis 由各测试共用，不能互相占满限流额度。
@@ -193,7 +227,7 @@ func authorizeRejectedByCallback(ctx context.Context, tx gdb.TX, id int64) error
 	return nil
 }
 
-// 回调地址只在保存时校验过：之后租户域名被修改、删除或转给其他租户，部署配置去掉了前端地址，
+// 回调地址只在保存时校验过：之后租户域名被修改、删除或转给其他租户，后台跨域白名单去掉了前端地址，
 // 已保存的回调就不再属于该租户。发起企业登录时必须按当前数据复查全部回调地址，授权码和 SAML 结果不能送到别人的地址。
 func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
 	onDomain := "https://" + callbackPlatformDomain + "/auth/identity-callback"
@@ -218,7 +252,7 @@ func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
 			return registerCallbackDomain(tx, consts.DefaultTenantId, "")
 		}},
 		{"configured origin removed", onOrigin, "", func(t *testing.T, tx gdb.TX) error {
-			t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", "https://other-admin.platform.example")
+			useAllowedOrigins(t, "https://other-admin.platform.example")
 			return nil
 		}},
 		{"domain moved to another tenant", onDomain, "", moveDomainToOtherTenant},
@@ -226,14 +260,14 @@ func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
 			_, err := tx.Exec("INSERT INTO public.tenant (id, name, domain) VALUES ($1, '回调归属测试', 'admin.platform.example')", callbackOtherTenantID)
 			return err
 		}},
-		// 返回页面仍在部署配置的前端地址上，只有 ACS 落在失效的域名上：每个回调地址都要复查。
+		// 返回页面仍是后台跨域白名单里的前端地址，只有 ACS 落在失效的域名上：每个回调地址都要复查。
 		{"saml acs domain removed", onOrigin, "https://" + callbackPlatformDomain + directory.SAMLACSPath, func(t *testing.T, tx gdb.TX) error {
 			return registerCallbackDomain(tx, consts.DefaultTenantId, "")
 		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
+			useAllowedOrigins(t, callbackPlatformOrigin)
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 				ctx = callbackLoginContext(ctx)
 				if err := registerCallbackDomain(tx, consts.DefaultTenantId, callbackPlatformDomain); err != nil {
@@ -261,7 +295,7 @@ func TestIdentityAuthorizeRechecksSavedCallbacksPostgres(t *testing.T) {
 
 // 回调地址仍属于租户时照常发起企业登录：OAuth 2.0 带上已保存的 redirect_uri，SAML 在本地签名请求，都写入一张登录票据。
 func TestIdentityAuthorizeKeepsTrustedCallbacksPostgres(t *testing.T) {
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
+	useAllowedOrigins(t, callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = callbackLoginContext(ctx)
 		if err := registerCallbackDomain(tx, consts.DefaultTenantId, callbackPlatformDomain); err != nil {
@@ -309,7 +343,7 @@ func TestIdentityAuthorizeKeepsTrustedCallbacksPostgres(t *testing.T) {
 
 // SAML 断言回来后跳转到返回页面之前也要复查回调地址：回调已不属于租户时不暂存登录结果、不跳转；回调恢复可信后照常暂存并跳转。
 func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
+	useAllowedOrigins(t, callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = callbackLoginContext(ctx)
 		if err := registerCallbackDomain(tx, consts.DefaultTenantId, callbackPlatformDomain); err != nil {
@@ -372,7 +406,7 @@ func TestIdentitySAMLACSRechecksCallbacksBeforeRedirectPostgres(t *testing.T) {
 // 域名可能已经被删除或转给别的租户，拿到授权码和票据的新域名持有人照样能兑换登录。兑换时必须再复查一次，
 // 失效时拒绝并作废票据；回调仍可信时照常进入登录。
 func TestIdentityCallbackRechecksCallbacksBeforeExchangePostgres(t *testing.T) {
-	t.Setenv("VOGO_CORS_ALLOWED_ORIGINS", callbackPlatformOrigin)
+	useAllowedOrigins(t, callbackPlatformOrigin)
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		ctx = callbackLoginContext(ctx)
 		if err := registerCallbackDomain(tx, consts.DefaultTenantId, callbackPlatformDomain); err != nil {

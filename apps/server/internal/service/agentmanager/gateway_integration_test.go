@@ -52,11 +52,11 @@ func (fakeProvider) Handle(_ context.Context, _ agentmodel.Identity, message Mes
 
 func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV1(t *testing.T) {
 	files := writeTestCertificates(t)
-	t.Setenv("VOGO_AGENT_MANAGER_ENABLED", "true")
-	t.Setenv("VOGO_AGENT_MANAGER_ADDRESS", "127.0.0.1:0")
-	t.Setenv("VOGO_AGENT_MANAGER_CERT_FILE", files.serverCert)
-	t.Setenv("VOGO_AGENT_MANAGER_KEY_FILE", files.serverKey)
-	t.Setenv("VOGO_AGENT_MANAGER_CLIENT_CA_FILE", files.caCert)
+	useAgentManagerConfig(t, map[string]any{
+		"enabled": true,
+		"address": "127.0.0.1:0",
+		"tls":     map[string]any{"certFile": files.serverCert, "keyFile": files.serverKey},
+	})
 
 	service := New()
 	service.certificateVerifier = func(context.Context, agentmodel.Identity, *x509.Certificate) error { return nil }

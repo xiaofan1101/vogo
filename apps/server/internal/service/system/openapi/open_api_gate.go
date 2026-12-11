@@ -7,11 +7,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"regexp"
 	"strings"
 	"time"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/token"
 	"vogo/internal/model"
@@ -44,10 +46,12 @@ func managedAPIInvalid(key string) error {
 }
 
 // 开放接口凭据带服务端签名：Token 为 vogo_api_<Key ID>_<密钥>_<签名>，publicKey 为 pub_<随机标识>_<签名>，
-// 签名是 openApi.credentialSecret 对凭据其余部分的 HMAC-SHA256（取前 managedCredentialTagBytes 字节）。
-// 限流和门禁先在进程内验签：伪造或改动过的凭据（包括知道别人的 Key ID 后改动密钥部分）不查库直接拒绝，
+// 签名是开放接口凭据签名密钥（系统签名密钥按用途派生的子密钥，见 token.OpenAPICredentialSecret）对凭据其余部分的
+// HMAC-SHA256（取前 managedCredentialTagBytes 字节）。
+// 限流和门禁先在进程内验签：伪造或改动过的凭据（包括知道别人的 Key ID 后改动密钥部分）不查凭据表直接拒绝，
 // 限流也不把它计到任何凭据名下，所以不需要按来源 IP 统计鉴权失败、连带拦截同一出口的调用方。
 // 签名只防伪造，不代替密钥：Token 的密钥仍按摘要查库比对，只拿到签名密钥也调用不了任何接口。
+// 没有配置加密主密钥时签发失败并提示去配置（envelope.ErrMasterKeyMissing），验签一律按未获授权拒绝。
 var managedTokenPattern = regexp.MustCompile(`^vogo_api_([a-f0-9]{32})_([a-f0-9]{64})_([a-f0-9]{24})$`)
 var managedPublicPattern = regexp.MustCompile(`^pub_([a-f0-9]{32})_([a-f0-9]{24})$`)
 
@@ -77,6 +81,7 @@ func managedCredentialTag(secret []byte, domain string, parts ...string) string 
 }
 
 // NewManagedAPIToken 生成带签名的 Token，返回明文、Key ID 和完整 Token 的 SHA-256 摘要（入库只存摘要）。
+// 没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
 func NewManagedAPIToken(ctx context.Context) (apiToken, key, digest string, err error) {
 	signing, err := token.OpenAPICredentialSecret(ctx)
 	if err != nil {
@@ -94,7 +99,7 @@ func NewManagedAPIToken(ctx context.Context) (apiToken, key, digest string, err 
 	return apiToken, key, hex.EncodeToString(hash[:]), nil
 }
 
-// NewManagedAPIPublicKey 生成带签名的 publicKey。
+// NewManagedAPIPublicKey 生成带签名的 publicKey。没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
 func NewManagedAPIPublicKey(ctx context.Context) (string, error) {
 	signing, err := token.OpenAPICredentialSecret(ctx)
 	if err != nil {
@@ -108,9 +113,13 @@ func NewManagedAPIPublicKey(ctx context.Context) (string, error) {
 }
 
 // managedAPICredential 校验凭据的格式和签名，返回凭据类型和定位标识（publicKey 本身，或 Token 的 Key ID）。
-// 只在进程内计算、不查库；格式或签名不对时返回“未获授权”，读不到签名密钥时返回该错误。
+// 只在进程内计算、不查凭据表；格式或签名不对时返回“未获授权”。没有配置加密主密钥时签不出凭据，也就没有能验过的凭据，
+// 同样返回“未获授权”，不把“去配置主密钥”的提示交给外部调用方；签名密钥读取失败（如 KMS 不可达）时返回该错误。
 func managedAPICredential(ctx context.Context, apiToken, publicKey string) (public bool, locator string, err error) {
 	signing, err := token.OpenAPICredentialSecret(ctx)
+	if errors.Is(err, envelope.ErrMasterKeyMissing) {
+		return false, "", managedAPIDenied()
+	}
 	if err != nil {
 		return false, "", err
 	}
@@ -129,7 +138,8 @@ func managedAPICredential(ctx context.Context, apiToken, publicKey string) (publ
 }
 
 // ManagedAPICredentialLocator 校验凭据签名后取出定位标识：publicKey 本身，或 Token 中的 Key ID（不含密钥）。
-// 不查库，供限流在门禁查库之前按凭据计数；格式或签名不对（伪造、改动过的凭据）时 ok 为 false，只按 IP 计数。
+// 不查凭据表，供限流在门禁查库之前按凭据计数；格式或签名不对（伪造、改动过的凭据）、没有配置加密主密钥或读不到签名密钥时
+// ok 为 false，只按 IP 计数。
 func ManagedAPICredentialLocator(ctx context.Context, token, publicKey string) (public bool, locator string, ok bool) {
 	public, locator, err := managedAPICredential(ctx, token, publicKey)
 	return public, locator, err == nil

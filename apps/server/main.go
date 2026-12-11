@@ -14,9 +14,9 @@ import (
 	"github.com/gogf/gf/v2/os/glog"
 
 	"vogo/internal/cmd"
-	"vogo/internal/library/configenv"
 	"vogo/internal/library/datadir"
 	logforwardservice "vogo/internal/service/logforward"
+	"vogo/utility/runmode"
 )
 
 func main() {
@@ -24,9 +24,9 @@ func main() {
 	glog.SetDefaultHandler(logforwardservice.LogHandler)
 
 	ctx := gctx.GetInitCtx()
-	// 环境变量提供的密钥要在任何配置读取（数据库、Redis 连接）之前叠加上去。
-	if keys := configenv.Install(g.Cfg()); len(keys) > 0 {
-		g.Log().Infof(ctx, "以下配置项使用环境变量的值: %v", keys)
+	// 运行模式由配置文件的 system.mode 决定，要在任何地方读取运行模式（数据目录、日志、生产检查）之前设好。
+	if _, err := runmode.Apply(ctx, g.Cfg()); err != nil {
+		g.Log().Fatalf(ctx, "运行模式配置无效 error=%s", safelog.DiagnosticError(err))
 	}
 	// 日志默认写到数据目录的 logs/；GoFrame 配置里 logger.path 另外指定时按配置。
 	if strings.TrimSpace(g.Cfg().MustGet(ctx, "logger.path").String()) == "" {

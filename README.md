@@ -55,12 +55,13 @@ The production topology is one Server serving both frontends and the API, connec
 
 | Command | Result |
 | --- | --- |
-| `pnpm build:vogo` | Builds both frontends, embeds them in Server, and builds Agent templates in `dist/vogo` |
-| `pnpm package:vogo` | Builds and creates a release archive |
+| `make build ENV=<env>` (in `apps/server`) | Release Server only: both frontends and `apps/server/deploy/config.<env>.yaml` embedded, compiled with `gf build` to `dist/vogo/server/<env>/vogo-server` (linux/amd64 by default) |
+| `pnpm build:vogo <env>` | Builds both frontends, embeds them and `apps/server/deploy/config.<env>.yaml` in Server, and builds Agent templates in `dist/vogo` |
+| `pnpm package:vogo <env>` | Builds for that environment and creates a release archive |
 | `pnpm run:vogo` | Builds and starts Server plus local Agent processes under `.dev` |
 | `pnpm status:vogo` / `pnpm stop:vogo` | Inspects or stops only processes managed by the local launcher |
 
-Production builds require the Agent base configuration and public Server CA. Agent templates receive tenant/environment enrollment information when downloaded from Agent Center. The local launcher handles development PKI and process ownership; production uses an external process supervisor and runtime configuration. Follow [unified build and deployment](scripts/vogo/README.md) and [Agent identity and deployment](apps/agent/README.md) for the complete resource, certificate and startup contract.
+Production builds require the Agent base configuration and public Server CA. Agent templates receive tenant/environment enrollment information when downloaded from Agent Center. The local launcher handles development PKI and process ownership; production uses an external process supervisor; the Server reads only the configuration embedded at build time, and other runtime settings live in System settings. Follow [unified build and deployment](scripts/vogo/README.md) and [Agent identity and deployment](apps/agent/README.md) for the complete resource, certificate and startup contract.
 
 Generic `pnpm dev` and `pnpm build` operate on the wider Vben workspace. Use the product commands above for Vogo development and releases.
 

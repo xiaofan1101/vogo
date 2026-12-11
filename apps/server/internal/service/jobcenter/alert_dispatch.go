@@ -33,7 +33,7 @@ const (
 	// 一个不响应的接收地址只占住这一个名额，其他租户在下一次扫描时照常开始，不等它结束（见 tenantdispatch）。
 	alertDispatchConcurrency = 8
 	// alertTenantDispatchBudget 是单个租户在一轮投递中开始新投递的时间窗口。用尽后把已领取未发送的事件
-	// 放回队列留给下一轮；单次投递仍受 jobCenter.alert.timeoutSeconds 约束。
+	// 放回队列留给下一轮；单次投递仍受后台配置的告警发送超时约束。
 	alertTenantDispatchBudget = 15 * time.Second
 	// maxAlertErrorRunes 是投递失败原因里第三方原文（不翻译的报错文字）的字符上限，写入和读出都按它截断或替换。
 	maxAlertErrorRunes = 256
@@ -49,57 +49,6 @@ const (
 	alertReasonReceiverRemoved    = "job.alert_receiver_removed"
 	alertReasonDeliveryFailed     = "job.alert_delivery_failed"
 )
-
-type alertRuntimeConfig struct {
-	BatchSize        int
-	MaxAttempts      int
-	BaseRetrySeconds int
-	MaxRetrySeconds  int
-	SendTimeout      time.Duration
-	ResponseMaxBytes int64
-	MaxRedirects     int
-}
-
-func defaultAlertRuntimeConfig() alertRuntimeConfig {
-	return alertRuntimeConfig{
-		BatchSize: 20, MaxAttempts: 5, BaseRetrySeconds: 10, MaxRetrySeconds: 900,
-		SendTimeout: 10 * time.Second, ResponseMaxBytes: 65536, MaxRedirects: 3,
-	}
-}
-
-func loadAlertRuntimeConfig(ctx context.Context) (alertRuntimeConfig, error) {
-	defaults := defaultAlertRuntimeConfig()
-	read := func(key string, fallback int) int {
-		value, _ := g.Cfg().Get(ctx, "jobCenter.alert."+key, fallback)
-		return value.Int()
-	}
-	config := alertRuntimeConfig{
-		BatchSize: read("batchSize", defaults.BatchSize), MaxAttempts: read("maxAttempts", defaults.MaxAttempts),
-		BaseRetrySeconds: read("baseRetrySeconds", defaults.BaseRetrySeconds), MaxRetrySeconds: read("maxRetrySeconds", defaults.MaxRetrySeconds),
-		SendTimeout:      time.Duration(read("timeoutSeconds", int(defaults.SendTimeout/time.Second))) * time.Second,
-		ResponseMaxBytes: int64(read("responseMaxBytes", int(defaults.ResponseMaxBytes))),
-		MaxRedirects:     read("maxRedirects", defaults.MaxRedirects),
-	}
-	if config.BatchSize < 1 || config.BatchSize > 500 {
-		return config, gerror.New("jobCenter.alert.batchSize 必须在 1 到 500 之间")
-	}
-	if config.MaxAttempts < 1 || config.MaxAttempts > 20 {
-		return config, gerror.New("jobCenter.alert.maxAttempts 必须在 1 到 20 之间")
-	}
-	if config.BaseRetrySeconds < 1 || config.BaseRetrySeconds > 3600 || config.MaxRetrySeconds < config.BaseRetrySeconds || config.MaxRetrySeconds > 86400 {
-		return config, gerror.New("jobCenter.alert 重试间隔配置无效")
-	}
-	if config.SendTimeout < time.Second || config.SendTimeout > time.Minute {
-		return config, gerror.New("jobCenter.alert.timeoutSeconds 必须在 1 到 60 之间")
-	}
-	if config.ResponseMaxBytes < 1024 || config.ResponseMaxBytes > 1048576 {
-		return config, gerror.New("jobCenter.alert.responseMaxBytes 必须在 1024 到 1048576 之间")
-	}
-	if config.MaxRedirects < 1 || config.MaxRedirects > 10 {
-		return config, gerror.New("jobCenter.alert.maxRedirects 必须在 1 到 10 之间")
-	}
-	return config, nil
-}
 
 func buildClaimAlertEventsSQL() string {
 	return `
@@ -173,10 +122,7 @@ func sanitizeAlertDeliveryError(err error) i18n.Message {
 }
 
 func (s *Service) dispatchAlertEvents(ctx context.Context) error {
-	config, err := loadAlertRuntimeConfig(ctx)
-	if err != nil {
-		return err
-	}
+	config := currentAlertRuntimeConfig()
 	tenantIDs, err := activeTenantIds(ctx)
 	if err != nil {
 		return err

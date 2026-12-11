@@ -20,5 +20,5 @@
   "inbox.encryption_master_key_changed_title": "Encryption master key changed",
   "inbox.encryption_master_key_changed_content": "{operator} changed the encryption master key. It is now: {key}. Newly saved ciphertext is protected by this key. If your team did not make this change, check the account and the master key settings immediately.",
   "inbox.encryption_signing_key_reset_title": "Signing key reset",
-  "inbox.encryption_signing_key_reset_content": "{operator} reset the signing key because the previous encryption master key could not be recovered. The master key now in use: {key}. Existing member phone digests, two-factor recovery codes, alert receiver fingerprints and pending verification codes no longer match, and data encrypted with the previous master key can no longer be decrypted. If your team did not make this change, check immediately."
+  "inbox.encryption_signing_key_reset_content": "{operator} reset the signing key because the previous encryption master key could not be recovered. The master key now in use: {key}. Existing member phone digests, two-factor recovery codes, alert receiver fingerprints, pending verification codes, and Open API tokens and public keys no longer match, and data encrypted with the previous master key can no longer be decrypted. If your team did not make this change, check immediately."
 }

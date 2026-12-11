@@ -9,7 +9,7 @@ import (
 // ValidateHTTPBoundary is shared by public controllers; tenant headers never select an identity domain.
 func (s *sMemberAuth) ValidateHTTPBoundary(ctx context.Context, origin string, central, write bool) error {
 	if central {
-		expected, err := memberLoginOrigin()
+		expected, err := memberLoginOrigin(ctx)
 		if err != nil {
 			return err
 		}

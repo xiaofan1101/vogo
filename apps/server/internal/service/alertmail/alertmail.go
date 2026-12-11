@@ -1,4 +1,4 @@
-// Package alertmail 管理经平台 SMTP 发件账户（jobCenter.alert.smtp.*）发出的告警邮件。
+// Package alertmail 管理经平台 SMTP 发件账户（后台「系统配置 → 邮件发送」）发出的告警邮件。
 // 任务中心告警和系统监控告警共用这个发件账户，收件人限制和租户每小时发信额度在这里统一实现：
 // 邮件只能发给本租户启用用户的邮箱，一个租户每小时最多发出 MaxTenantEmailsPerHour 封（两个模块合计）。
 package alertmail

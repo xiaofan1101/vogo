@@ -164,7 +164,7 @@ GET /api/v1/notifications/v2?appId={appId}&cluster={cluster}&dataCenter={dataCen
 [{ "namespaceName": "application", "notificationId": 123456789 }]
 ```
 
-超时无变更返回 `304 Not Modified` 且无响应体。客户端收到变更后重新调用 `/configs` 或 `/configfiles` 拉取配置。
+超时无变更返回 `304 Not Modified` 且无响应体；一次最多等待多久在后台「系统配置 → 配置中心 → 长轮询等待时长」修改（默认 30 秒，1 到 60 秒）。客户端收到变更后重新调用 `/configs` 或 `/configfiles` 拉取配置。
 
 服务端处理方式：
 

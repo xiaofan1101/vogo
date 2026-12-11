@@ -138,6 +138,17 @@ func TestConfigDefinitionValidation(t *testing.T) {
 		{"tenant.defaultHomePath", "analytics", false},
 		{"member.checkinPoints", "5", true},
 		{"export.retentionDays", "0", false},
+		{MemberLoginOriginKey, "", true},
+		{MemberLoginOriginKey, "https://login.example.com", true},
+		{MemberLoginOriginKey, "https://login.example.com/", true},
+		{MemberLoginOriginKey, "http://login.example.com", false},
+		{MemberLoginOriginKey, "https://login.example.com/path", false},
+		{IdentityLDAPAllowedAddrsKey, "", true},
+		{IdentityLDAPAllowedAddrsKey, "ldap.corp.example:636\n10.0.0.5:389", true},
+		{IdentityLDAPAllowedAddrsKey, "ldap.corp.example", false},
+		{IdentityHTTPAllowedOriginsKey, "", true},
+		{IdentityHTTPAllowedOriginsKey, "https://sso.corp.example\nhttps://10.0.0.8:8443", true},
+		{IdentityHTTPAllowedOriginsKey, "sso.corp.example", false},
 		{"audit.operLog.retentionDays", "179", false},
 		{"audit.operLog.retentionDays", "180", true},
 		{"audit.loginLog.retentionDays", "179", false},
@@ -283,6 +294,16 @@ func TestRetentionDaysNeverGoBelowTheConfiguredMinimum(t *testing.T) {
 	} {
 		if got := RetentionDays(tc.key, tc.stored, 180); got != tc.want {
 			t.Errorf("RetentionDays(%s, %d) = %d, want %d", tc.key, tc.stored, got, tc.want)
+		}
+	}
+}
+
+// 会员登录地址和身份源允许访问的内网地址是部署级设置，只有平台能改，租户看不到也不能覆盖。
+func TestDeploymentSettingsArePlatformOnly(t *testing.T) {
+	for _, key := range []string{MemberLoginOriginKey, IdentityLDAPAllowedAddrsKey, IdentityHTTPAllowedOriginsKey} {
+		def, ok := DefinitionFor(key)
+		if !ok || !def.Platform || def.Inherit {
+			t.Errorf("%s must be a platform-only setting, got %+v", key, def)
 		}
 	}
 }

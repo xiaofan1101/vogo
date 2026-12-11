@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/i18n"
@@ -18,6 +17,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	systemconfig "vogo/internal/service/system/config"
 	systemopenapi "vogo/internal/service/system/openapi"
 )
 
@@ -60,7 +60,7 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 		return nil, false, err
 	}
 	defer lease.release()
-	timer := time.NewTimer(clientLongPollTimeout(ctx))
+	timer := time.NewTimer(clientLongPollTimeout())
 	defer timer.Stop()
 
 	var (
@@ -85,15 +85,9 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 	return awaitClientNotifications(ctx, lease, identity, notifications, namespaceIDs, timer.C)
 }
 
-func clientLongPollTimeout(ctx context.Context) time.Duration {
-	timeoutSeconds := g.Cfg().MustGet(ctx, "configCenter.longPollTimeoutSeconds", 30).Int()
-	if timeoutSeconds < 1 {
-		timeoutSeconds = 1
-	}
-	if timeoutSeconds > 60 {
-		timeoutSeconds = 60
-	}
-	return time.Duration(timeoutSeconds) * time.Second
+// clientLongPollTimeout 是一次配置长轮询最多挂起多久，由平台在后台「系统配置」里设置，每次请求读当前值。
+func clientLongPollTimeout() time.Duration {
+	return time.Duration(systemconfig.Config().PlatformRuntimeInt(systemconfig.ConfigLongPollTimeoutSecondsKey)) * time.Second
 }
 
 // awaitClientNotifications 等待期间不再逐连接查库：租户的变更观察者统一查询最新发布通知并广播，

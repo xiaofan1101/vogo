@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -126,8 +125,8 @@ type enterpriseProvider struct {
 }
 
 func newEnterprise(c Config) (*enterpriseProvider, error) {
-	// Tenant settings cannot authorize private network access.
-	policy, err := outboundhttp.NewPolicy(strings.Split(os.Getenv("VOGO_IDENTITY_HTTP_ALLOWED_ORIGINS"), ","), nil)
+	// 租户的身份源设置不能放行内网地址，只有平台系统配置里列出的内网地址可以访问。
+	policy, err := outboundhttp.NewPolicy(c.Network.HTTPOrigins, nil)
 	if err != nil {
 		return nil, ErrUnavailable
 	}

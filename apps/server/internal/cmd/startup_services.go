@@ -14,7 +14,7 @@ import (
 
 const redisPasswordConfigKey = "redis.default.pass"
 
-// validateRedisPasswordForMode 在生产模式下拒绝空的或仓库默认的 Redis 密码（可用 VOGO_REDIS_PASSWORD 注入）。
+// validateRedisPasswordForMode 在生产模式下拒绝空的或仓库默认的 Redis 密码（在该环境的配置文件里填写）。
 func validateRedisPasswordForMode(ctx context.Context, mode string) error {
 	if !runmode.IsProduct(mode) {
 		return nil

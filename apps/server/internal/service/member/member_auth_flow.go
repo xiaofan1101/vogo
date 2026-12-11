@@ -164,7 +164,7 @@ func (s *sMemberAuth) startFlow(ctx context.Context, tenant string, in model.Mem
 	if err != nil {
 		return nil, err
 	}
-	origin, err := memberLoginOrigin()
+	origin, err := memberLoginOrigin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ func (s *sMemberAuth) AppleReceive(ctx context.Context, state, code string, appI
 	if err = memberPutRoute(ctx, "resume", resume, loc.Tenant, loc.ID, 300); err != nil {
 		return "", err
 	}
-	origin, err := memberLoginOrigin()
+	origin, err := memberLoginOrigin(ctx)
 	return origin + "/api/v1/member/oauth/resume?ticket=" + url.QueryEscape(resume), err
 }
 func memberAppRef(p memberResolvedProvider) int64 {
@@ -413,7 +413,7 @@ func (s *sMemberAuth) exchangeFlow(ctx context.Context, loc memberFlowLocator, p
 		return "", err
 	}
 	if f.QrSessionId > 0 {
-		origin, err := memberLoginOrigin()
+		origin, err := memberLoginOrigin(ctx)
 		return origin + "/api/v1/member/qr/confirm?ticket=" + url.QueryEscape(result), err
 	}
 	return f.Origin + f.ReturnPath + "?ticket=" + url.QueryEscape(result) + "&flow=" + strconv.FormatInt(f.Id, 10), nil

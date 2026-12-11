@@ -280,6 +280,9 @@ type ConfigGroup struct {
 type ConfigSaveInput struct {
 	Values map[string]string
 	Reset  []string
+	// ResolveClientIPWithProxies 按给定的可信代理重新识别这次保存请求的客户端 IP，改可信代理时用来防止保存人把自己锁在
+	// 后台外面；controller 按 HTTP 请求提供，没有 HTTP 请求的调用方留空，留空时不做这项检查。
+	ResolveClientIPWithProxies func(cidrs []string) (string, error)
 }
 
 // ConfigChangeListInput 查询系统配置变更记录；Key 为空时查看全部配置。

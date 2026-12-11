@@ -41,3 +41,25 @@ func TestEmbeddedProductFrontends(t *testing.T) {
 		})
 	}
 }
+
+// 发布包只带所选环境的那一份 Server 配置：打进去的 manifest/config/config.yaml 必须和这份文件逐字节相同，
+// manifest 下也不能有别的文件（例如其他环境的配置）。
+func TestEmbeddedServerConfig(t *testing.T) {
+	source := os.Getenv("VOGO_VERIFY_PACKED_CONFIG")
+	if source == "" {
+		t.Skip("set VOGO_VERIFY_PACKED_CONFIG to the environment config while the release resource is packed")
+	}
+	want, err := os.ReadFile(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const packedConfig = "manifest/config/config.yaml"
+	if got := gres.GetContent(packedConfig); len(got) == 0 || string(got) != string(want) {
+		t.Fatalf("packed %s must equal %s", packedConfig, source)
+	}
+	for _, file := range gres.ScanDir("manifest", "*", true) {
+		if name := strings.TrimPrefix(file.Name(), "/"); !file.FileInfo().IsDir() && name != packedConfig {
+			t.Errorf("unexpected packed manifest file %q", name)
+		}
+	}
+}

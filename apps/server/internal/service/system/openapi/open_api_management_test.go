@@ -35,7 +35,7 @@ func TestManagedAPITokenSecretAndRotation(t *testing.T) {
 	}
 }
 
-// 签名用 openApi.credentialSecret 计算：换一个签名密钥签出的凭据（格式完全合法）同样被拒绝。
+// 签名用开放接口凭据签名密钥（系统签名密钥派生的子密钥）计算：换一个签名密钥签出的凭据（格式完全合法）同样被拒绝。
 func TestManagedAPICredentialSignedWithAnotherSecretIsRejected(t *testing.T) {
 	ctx := context.Background()
 	key, secret := strings.Repeat("a", 32), strings.Repeat("b", 64)

@@ -175,7 +175,7 @@ func TestAlertEmailsAreCappedPerTenantPerHourPostgres(t *testing.T) {
 			delivered[event.Id] = true
 			return nil
 		}
-		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, defaultAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
+		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
 			return err
 		}
 		if delivered[overBudget] {
@@ -215,7 +215,7 @@ func TestAlertEmailDispatchSkipsReceiversNoLongerTenantUsersPostgres(t *testing.
 			delivered[event.Id] = true
 			return nil
 		}
-		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, defaultAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
+		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
 			return err
 		}
 		if delivered[stale] || !delivered[kept] {
@@ -260,7 +260,7 @@ func TestAlertEmailBudgetIsSharedWithMonitorAlertsPostgres(t *testing.T) {
 			}
 			return nil
 		}
-		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, defaultAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
+		if err = JobCenter().dispatchTenantAlertEvents(ctx, consts.DefaultTenantId, currentAlertRuntimeConfig(), time.Now().Add(time.Minute), deliverer); err != nil {
 			return err
 		}
 		event, err := alertEventStatusTx(ctx, tx, overBudget)

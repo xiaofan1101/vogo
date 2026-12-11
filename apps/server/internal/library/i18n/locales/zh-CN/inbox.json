@@ -20,5 +20,5 @@
   "inbox.encryption_master_key_changed_title": "加密主密钥已修改",
   "inbox.encryption_master_key_changed_content": "{operator} 修改了加密主密钥，现在使用：{key}。新保存的密文都由这把主密钥保护；如果不是你们团队的操作，请立即检查账号和主密钥配置。",
   "inbox.encryption_signing_key_reset_title": "签名密钥已重置",
-  "inbox.encryption_signing_key_reset_content": "{operator} 在原加密主密钥找不回来的情况下重置了签名密钥，现在使用的主密钥：{key}。原来的会员手机号摘要、二次验证恢复码、告警接收人指纹和进行中的验证码都已失效，原主密钥加密的数据也无法再解开。如果不是你们团队的操作，请立即检查。"
+  "inbox.encryption_signing_key_reset_content": "{operator} 在原加密主密钥找不回来的情况下重置了签名密钥，现在使用的主密钥：{key}。原来的会员手机号摘要、二次验证恢复码、告警接收人指纹、进行中的验证码和开放接口 Token、publicKey 都已失效，原主密钥加密的数据也无法再解开。如果不是你们团队的操作，请立即检查。"
 }

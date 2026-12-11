@@ -5,11 +5,11 @@ import (
 
 	"github.com/gogf/gf/v2/util/gmode"
 
-	"vogo/internal/library/requestorigin"
 	"vogo/internal/library/token"
 )
 
-// validateStartupSecurity 校验签名密钥（JWT、开放接口凭据）、Redis 密码与数据库角色的启动配置。
+// validateStartupSecurity 校验 JWT 签名密钥、Redis 密码与数据库角色的启动配置。
+// 跨域白名单等部署级安全设置在后台「系统配置」里改，保存时校验，不在启动时检查。
 func validateStartupSecurity(ctx context.Context) error {
 	mode := gmode.Mode()
 	if err := token.ValidateSigningSecrets(ctx, mode); err != nil {
@@ -19,10 +19,4 @@ func validateStartupSecurity(ctx context.Context) error {
 		return err
 	}
 	return validateCurrentDatabaseRole(ctx, mode)
-}
-
-// validateServiceStartupConfig 检查业务模块的启动配置：跨域白名单。
-// 签名密钥、Redis 密码和数据库角色由 validateStartupSecurity 检查；存储加密的主密钥在后台「加密主密钥」配置，不阻止启动。
-func validateServiceStartupConfig(ctx context.Context, mode string) error {
-	return requestorigin.ValidateConfiguredOrigins(ctx, mode)
 }

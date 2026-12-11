@@ -20,11 +20,12 @@ import (
 
 // identityCallbackTrustedTx 校验身份源授权回调地址（OIDC redirect_uri、SAML ACS）属于 tenant 在服务端登记的入口，只认服务端数据：
 //   - 主机名是租户表里登记给 tenant 的域名（public.tenant.domain，与按域名解析租户一样只比主机名）；
-//   - tenant 是平台租户时，还可以是部署配置里明确允许的前端 Origin（server.cors.allowedOrigins / VOGO_CORS_ALLOWED_ORIGINS，
-//     整个 Origin 精确比对），但主机名不能是其他租户登记的域名。
+//   - tenant 是平台租户时，还可以是平台在后台「系统配置」跨域白名单里明确允许的前端 Origin（整个 Origin 精确比对；
+//     开发模式下本机来源 localhost、*.localhost、127.0.0.0/8、::1 自动允许，生产模式下一律不认），
+//     但主机名不能是其他租户登记的域名。
 //
 // 请求自身的 Host 由客户端控制，不参与判断；按 Host 解析租户时“找不到域名回退平台租户”的结果也不用来判断归属。
-// 平台租户既没有登记域名、也没有配置前端 Origin 时，所有回调地址都被拒绝。
+// 平台租户既没有登记域名、也没有配置前端 Origin 时，所有回调地址都被拒绝（开发模式下的本机来源除外）。
 // errIdentityCallbackRejected 是回调地址不属于租户时的配置错误；保存身份源时原样返回给管理员，
 // 登录入口改为 identityCallbackUntrustedKey，见 identitySourceCallbacksTrusted。
 var errIdentityCallbackRejected = inputerror.Invalid("identity.callback_untrusted")
@@ -70,7 +71,7 @@ func identitySourceCallbacks(cfg directory.Config) []string {
 }
 
 // identitySourceCallbacksTrusted 在租户事务里按当前数据复查身份源已保存的全部回调地址，逐个调用保存时的同一个校验
-// identityCallbackTrustedTx。保存之后租户域名可能被修改、删除或转给其他租户，部署配置也可能去掉前端地址：
+// identityCallbackTrustedTx。保存之后租户域名可能被修改、删除或转给其他租户，后台跨域白名单也可能去掉前端地址：
 //   - 发起企业登录前复查，授权码和 SAML 结果不送到已经不属于该租户的地址；
 //   - SAML 断言回来跳转前复查，登录结果不暂存、不跳转；
 //   - 兑换登录结果前复查：发起之后（OIDC 发现、IdP 交互期间，票据有效期内）域名才转走时，新域名的持有人拿到授权码

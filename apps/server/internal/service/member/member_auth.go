@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"net"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -25,6 +25,8 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	systemconfig "vogo/internal/service/system/config"
+	"vogo/utility/runmode"
 	"vogo/utility/viewtime"
 )
 
@@ -69,17 +71,18 @@ func memberHost(host string) (string, error) {
 	}
 	return host, nil
 }
+
+// memberDevTenant 返回本机开发站点映射到的租户：开发模式下 localhost、127.0.0.1（任意端口）都算平台租户，
+// 本地跑会员门户不用登记域名，也允许 http 来源。生产模式不认本机地址，会员站点只按租户登记的域名识别。
 func memberDevTenant(host string) string {
-	// Explicit startup-only mappings, e.g. {"localhost:5667":"default","localhost:8000":"default"}.
-	var mappings map[string]string
-	if json.Unmarshal([]byte(os.Getenv("VOGO_MEMBER_DEV_HOSTS")), &mappings) != nil {
+	if runmode.IsProduct(gmode.Mode()) {
 		return ""
 	}
 	name, err := memberHost(host)
 	if err != nil || (name != "localhost" && name != "127.0.0.1") {
 		return ""
 	}
-	return mappings[strings.ToLower(host)]
+	return consts.DefaultTenantId
 }
 func memberTenantForHost(ctx context.Context, rawHost string) (string, error) {
 	host, err := memberHost(rawHost)
@@ -118,16 +121,21 @@ func memberValidateOrigin(ctx context.Context, origin, tenant string) error {
 	}
 	return nil
 }
-func memberLoginOrigin() (string, error) {
-	raw := strings.TrimRight(strings.TrimSpace(os.Getenv("VOGO_MEMBER_LOGIN_ORIGIN")), "/")
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+
+// memberLoginOrigin 读平台系统配置里的会员登录站点地址（系统配置 → 会员 → 会员登录站点地址）。
+func memberLoginOrigin(ctx context.Context) (string, error) {
+	values, err := systemconfig.Config().PlatformValues(ctx, []string{systemconfig.MemberLoginOriginKey})
+	if err != nil {
+		return "", memberAuthError("member_auth.member_auth_unavailable")
+	}
+	origin, err := systemconfig.MemberLoginOriginFromValue(values[systemconfig.MemberLoginOriginKey])
+	if err != nil {
 		return "", memberAuthError("member_auth.login_origin_not_configured")
 	}
-	return raw, nil
+	return origin, nil
 }
-func memberCallbackURL(provider string, id int64) (string, error) {
-	origin, err := memberLoginOrigin()
+func memberCallbackURL(ctx context.Context, provider string, id int64) (string, error) {
+	origin, err := memberLoginOrigin(ctx)
 	if err != nil {
 		return "", err
 	}

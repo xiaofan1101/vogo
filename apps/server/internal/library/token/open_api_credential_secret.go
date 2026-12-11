@@ -1,16 +1,17 @@
 package token
 
-import "context"
+import (
+	"context"
 
-const (
-	// openAPICredentialSecretKey 是开放接口凭据（Token、publicKey）签名密钥的配置项，门禁和限流用它在进程内验签。
-	openAPICredentialSecretKey = "openApi.credentialSecret"
-	// repositoryDefaultOpenAPICredentialSecret 是仓库内的开发默认值，生产模式启动时拒绝。
-	repositoryDefaultOpenAPICredentialSecret = "vogo-open-api-credential-secret-change-in-production"
+	"vogo/internal/library/envelope"
 )
 
-// OpenAPICredentialSecret 返回开放接口凭据的签名密钥。它独立于 JWT 密钥：更换 JWT 密钥不影响已发出的开放接口凭据；
-// 更换这个密钥会让全部 Token 和 publicKey 失效，需要重新生成。
+// openAPICredentialSigningPurpose 是开放接口凭据（Token、publicKey）签名子密钥的用途，门禁和限流用这把子密钥在进程内验签。
+const openAPICredentialSigningPurpose = "open_api.credential"
+
+// OpenAPICredentialSecret 返回开放接口凭据的签名密钥：配置加密主密钥时系统生成的签名密钥按用途派生的子密钥，不需要人填写。
+// 它独立于 JWT 密钥；更换 JWT 密钥或加密主密钥都不影响已发出的凭据，只有重置签名密钥会让全部 Token 和 publicKey 失效。
+// 没有配置加密主密钥时返回 envelope.ErrMasterKeyMissing。
 func OpenAPICredentialSecret(ctx context.Context) ([]byte, error) {
-	return jwtSigningSecret(ctx, openAPICredentialSecretKey)
+	return envelope.SigningKey(ctx, openAPICredentialSigningPurpose)
 }

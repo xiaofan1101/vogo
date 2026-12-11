@@ -18,12 +18,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gogf/gf/v2/frame/g"
-
 	"vogo/internal/library/i18n"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	notificationinbox "vogo/internal/service/notification/inbox"
+	systemconfig "vogo/internal/service/system/config"
 )
 
 const (
@@ -344,39 +343,32 @@ type smtpAlertConfig struct {
 	ServerName string
 }
 
-func loadSMTPAlertConfig(ctx context.Context) smtpAlertConfig {
-	readString := func(key string) string {
-		value, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp."+key)
-		return strings.TrimSpace(value.String())
+// loadSMTPAlertConfig 读取后台「邮件发送」配置的当前值并解密密码。没有填 SMTP 服务器时发不了邮件，按投递失败处理；
+// 其余各项的取值和组合（填了服务器必须填发件人、账号和密码成对、只能 STARTTLS 或 TLS）在保存时已校验。
+func loadSMTPAlertConfig(ctx context.Context) (smtpAlertConfig, error) {
+	settings := systemconfig.Config()
+	host := settings.PlatformRuntimeString(systemconfig.MailSMTPHostKey)
+	if host == "" {
+		return smtpAlertConfig{}, internalError("job.alert_smtp_not_configured")
 	}
-	portValue, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp.port", 587)
+	password, err := settings.PlatformRuntimeSecret(ctx, systemconfig.MailSMTPPasswordKey)
+	if err != nil {
+		return smtpAlertConfig{}, err
+	}
 	return smtpAlertConfig{
-		Host: readString("host"), Port: portValue.Int(), Username: readString("username"),
-		Password: readString("password"), From: readString("from"),
-		TLSMode: strings.ToLower(readString("tlsMode")), ServerName: readString("serverName"),
-	}
-}
-
-func (c smtpAlertConfig) Validate() error {
-	if c.Host == "" || c.Port < 1 || c.Port > 65535 || c.From == "" {
-		return internalError("job.alert_smtp_config_incomplete")
-	}
-	if c.TLSMode != "starttls" && c.TLSMode != "tls" {
-		return internalError("job.alert_smtp_tls_required")
-	}
-	if (c.Username == "") != (c.Password == "") {
-		return internalError("job.alert_smtp_credentials_incomplete")
-	}
-	address, err := mail.ParseAddress(c.From)
-	if err != nil || address.Name != "" || address.Address != c.From || strings.ContainsAny(c.From, "\r\n") {
-		return internalError("notification.smtp_sender_invalid")
-	}
-	return nil
+		Host:       host,
+		Port:       settings.PlatformRuntimeInt(systemconfig.MailSMTPPortKey),
+		Username:   settings.PlatformRuntimeString(systemconfig.MailSMTPUsernameKey),
+		Password:   password,
+		From:       settings.PlatformRuntimeString(systemconfig.MailSMTPFromKey),
+		TLSMode:    settings.PlatformRuntimeString(systemconfig.MailSMTPTLSModeKey),
+		ServerName: settings.PlatformRuntimeString(systemconfig.MailSMTPServerNameKey),
+	}, nil
 }
 
 func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfig alertRuntimeConfig) error {
-	config := loadSMTPAlertConfig(ctx)
-	if err := config.Validate(); err != nil {
+	config, err := loadSMTPAlertConfig(ctx)
+	if err != nil {
 		return err
 	}
 	if !alertReceiverMatchesChannel(alertChannelEmail, event.Receiver) {
@@ -393,7 +385,7 @@ func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfi
 		deadline = deadlineFromContext
 	}
 	var client *smtp.Client
-	if config.TLSMode == "tls" {
+	if config.TLSMode == systemconfig.MailSMTPTLSImplicit {
 		dialer := &tls.Dialer{Config: tlsConfig, NetDialer: &net.Dialer{Timeout: runtimeConfig.SendTimeout}}
 		connection, err := dialer.DialContext(ctx, "tcp", address)
 		if err != nil {

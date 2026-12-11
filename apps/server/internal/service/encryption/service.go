@@ -41,7 +41,7 @@ var fingerprintPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
 func Start(ctx context.Context) {
 	envelope.SetLoader(loadSettings)
 	if !envelope.Configured(ctx) {
-		g.Log().Warning(ctx, "未配置加密主密钥：需要加密的功能（短信、存储、支付、身份源等的密钥保存、二次验证、手机号登录、找回密码等）不可用，请在后台「系统管理 → 系统配置 → 加密主密钥」配置")
+		g.Log().Warning(ctx, "未配置加密主密钥：需要加密的功能（短信、存储、支付、身份源等的密钥保存、二次验证、手机号登录、找回密码、开放接口凭据签发等）不可用，请在后台「系统管理 → 系统配置 → 加密主密钥」配置")
 	}
 	startHeartbeat(ctx)
 }

@@ -4,8 +4,10 @@
 `.dev/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。无参数或 `run`
 会重新编译后台和门户，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent。
 全部编译成功后，自动停止正在运行的托管 Agent 和 Server，替换程序并从仓库根目录 `.dev` 重新启动；
-不需要先执行 `stop`。`build` 和 `package` 仍是生产构建，产物输出到
-`dist/vogo`。
+不需要先执行 `stop`。`server <环境名>`、`build <环境名>` 和 `package <环境名>` 是生产构建，产物输出到
+`dist/vogo`；只把该环境的 Server 配置 `apps/server/deploy/config.<环境名>.yaml` 打进程序
+（见 [apps/server/deploy/README.md](../../apps/server/deploy/README.md)）。线上发布用 `apps/server` 下的
+`make build ENV=<环境名>`，它执行的就是 `server <环境名>`。
 
 Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一构建必须同时生成并嵌入
 `resource/public/admin` 与 `resource/public/portal`；缺少任一入口时构建失败。
@@ -17,13 +19,18 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
 
 ```bash
 # 只打印解析后的构建、启动或停止动作，不修改文件和进程
-./scripts/vogo/vogo.sh --dry-run build
+./scripts/vogo/vogo.sh --dry-run build prod.aws.main
 
-# 构建 Server、前端，以及内嵌固定配置/Server CA 的 Agent 基础模板
-./scripts/vogo/vogo.sh build
+# 只构建 Server（内嵌两个前端和该环境的配置）：dist/vogo/server/prod.aws.main/vogo-server，
+# 与 apps/server 下的 make build ENV=prod.aws.main 相同
+./scripts/vogo/vogo.sh server prod.aws.main
 
-# 构建后生成 dist/vogo/packages/vogo-<build-id>-<os>-<arch>.tar.gz
-./scripts/vogo/vogo.sh package
+# 构建 Server、前端，以及内嵌固定配置/Server CA 的 Agent 基础模板；
+# Server 只内嵌 apps/server/deploy/config.prod.aws.main.yaml 这一份配置
+./scripts/vogo/vogo.sh build prod.aws.main
+
+# 构建后生成 dist/vogo/packages/vogo-<环境名>-<版本>-<时间>-<进程号>-<os>-<arch>.tar.gz
+./scripts/vogo/vogo.sh package prod.aws.main
 
 # 本地调试：重新编译打包，自动停止旧服务，再启动 .dev 中的新程序
 ./scripts/vogo/vogo.sh
@@ -36,16 +43,22 @@ Server 的管理后台入口为 `/admin/`，会员门户入口为 `/`。统一�
 ./scripts/vogo/vogo.sh stop
 ```
 
-也可以使用根 `package.json` 中的快捷命令：`pnpm build:vogo`、
-`pnpm package:vogo`、`pnpm run:vogo`、`pnpm status:vogo` 和
+也可以使用根 `package.json` 中的快捷命令：`pnpm build:vogo <环境名>`、
+`pnpm package:vogo <环境名>`、`pnpm run:vogo`、`pnpm status:vogo` 和
 `pnpm stop:vogo`。
 
-`build` 和 `package` 面向生产发布。`build` 会执行以下工作：
+`server`、`build`、`package` 面向生产发布，环境名必填，只能用字母、数字、`.`、`_`、`-`；
+`apps/server/deploy/config.<环境名>.yaml` 不存在时直接失败。发布的 Server 默认编译成 linux/amd64，
+可用 `VOGO_SERVER_TARGET`（例如 `linux/arm64`）改。`server` 只做下面第 1、2 步，产物在
+`dist/vogo/server/<环境名>/vogo-server`（旁边写 `VERSION`）；`build` 会执行以下全部工作：
 
 1. 分别构建 `@vben/web-antd-vogo`（base 为 `/admin/`）和 `@vben/portal`（base 为 `/`）。
-2. 将产物放入本次临时目录的 `resource/public/admin` 和 `resource/public/portal`，验证两个首页及其引用资源均已内嵌，通过 GoFrame `gf pack` 生成临时
-   `internal/packed` 资源代码，再编译为包含 Server 和前端的单一
-   `dist/vogo/builds/<build-id>/server/vogo-server`。生成代码在编译完成或失败后都会清理，前端不再作为独立目录交付。
+2. 将产物放入本次临时目录的 `resource/public/admin` 和 `resource/public/portal`，把所选环境的配置放到
+   `manifest/config/config.yaml`，通过 GoFrame `gf pack` 生成临时 `internal/packed` 资源代码，验证两个首页及其引用资源、
+   以及内嵌配置与所选环境的文件逐字节一致且没有其他环境的配置，再用 `gf build` 编译为包含 Server、前端和该环境配置的单一
+   `dist/vogo/builds/<环境名>-<build-id>/server/vogo-server`。gf build 写入版本（`-v`，即 `VOGO_VERSION` 或 git describe）、
+   提交和 UTC 构建时间，`vogo-server version`、启动日志和后台服务监控显示这三项。`hack/config.yaml` 不设 `packSrc`，
+   gf build 不会再把整个 `manifest`（含本地开发配置）打进去。生成代码在编译完成或失败后都会清理，前端不再作为独立目录交付。
 3. 发现 `apps/agent/*/go.mod`。目录根存在 `main.go` 时，使用 GoFrame `gf pack` 将
    `VOGO_AGENT_BASE_CONFIG` 指定的发布级固定配置和
    `VOGO_AGENT_SERVER_CA` 指定的公开 Server 根 CA 编入模板，再按
@@ -106,7 +119,7 @@ GoFrame 资源代码先生成到本次临时目录，再替换指定的 `zz_buil
 export VOGO_AGENT_BASE_CONFIG=/absolute/path/to/immutable-agent-config.yaml
 export VOGO_AGENT_SERVER_CA=/absolute/path/to/server-ca.crt
 export VOGO_AGENT_TARGETS='linux/amd64 linux/arm64 windows/amd64 windows/arm64'
-./scripts/vogo/vogo.sh build
+./scripts/vogo/vogo.sh build prod.aws.main
 
 export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 
@@ -114,16 +127,18 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 ./scripts/vogo/vogo.sh
 ```
 
-本地调试未设置 `VOGO_SERVER_CONFIG` 时，默认读取 `apps/server/manifest/config`。生产环境必须显式指向外部运行配置目录。
+本地调试未设置 `VOGO_SERVER_CONFIG` 时，默认读取 `apps/server/manifest/config`。线上不需要配置目录，
+配置已在 `build/package <环境名>` 时打进程序。
 
 - 固定基础配置只包含所有租户共享的 SaaS WSS 地址、Server Name、运行限制和本地相对路径；
   禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token 或 `caFile`。
-- `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的 GoFrame 配置目录（`GF_GCFG_PATH` 只接受目录）。运行 Server
-  时，需要在该运行时配置中启用 `agentManager.enabled`，并在后台「系统管理 → 系统配置 → 加密主密钥」配置好主密钥。
+- `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的本地配置目录。本地启动时脚本把它复制到 `.dev/runtime/server-config/config.yaml`，
+  只改 `agentManager.enabled/address/tls.certFile/tls.keyFile/packaging.templateDir` 指向本地网关和 `.dev` 的证书、模板，
+  再用命令行参数 `--gf.gcfg.path` 让 Server 读这份配置；运行模式照原配置的 `system.mode`（本地是 develop）。
+  线上 Server 在该环境的配置文件里启用 `agentManager.enabled`，并在后台「系统管理 → 系统配置 → 加密主密钥」配置好主密钥。
   管理 Server 可以在没有 Gateway 证书时先启动；平台管理员随后在 Agent中心 UI 上传服务端
   Fullchain 和私钥并核对根指纹，客户端 CA 则按运行环境保存。文件证书仅作为启动回退。
-- 生产 Server 通过 `VOGO_AGENT_TEMPLATE_DIR` 读取 Agent 基础模板；未设置时默认指向
-  `dist/vogo/current/agents`。管理员在 UI 选择 Agent 配置、OS、架构和接入方式后，Server 在模板末尾追加
+- 线上 Server 从该环境配置文件的 `agentManager.packaging.templateDir` 读取 Agent 基础模板（默认 `./agents`）。管理员在 UI 选择 Agent 配置、OS、架构和接入方式后，Server 在模板末尾追加
   `tenantId + environment + 可选一次性票据` 并下载。基础模板自身不能启动。
 - 无参数或 `run` 会先构建后台和门户，使用 GoFrame `gf pack` 将前端嵌入 `.dev/server/vogo-server`；
   再编译当前 `GOOS/GOARCH` 的全部可执行 Agent 模板，并在末尾追加
@@ -140,19 +155,21 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 - 下载后的 Agent 不读取外部配置。机器 ID、Agent ID、Bearer Token、客户端证书和私钥由
   Agent 首次运行时生成并写入其本地数据目录。
 - `VOGO_DEV_DIR`、`VOGO_RUNTIME_DIR` 和 `VOGO_AGENT_RUN_DIR` 可覆盖本地构建、运行状态和 Agent 目录；
-  `VOGO_RELEASE_DIR` 只覆盖生产 `build/package` 输出根目录。
+  `VOGO_AGENT_TEMPLATE_DIR` 覆盖写进本地 Server 配置的模板目录（默认 `.dev/templates`）；
+  `VOGO_RELEASE_DIR` 只覆盖生产 `build/package` 输出根目录，`VOGO_SERVER_DEPLOY_DIR` 覆盖各环境配置所在目录。
+  这些都是构建机和本机上脚本自己的选项，Server 程序不读任何环境变量。
 
 无参数或 `run` 为了完成本地一键调试，会在 `.dev/pki` 尚无完整证书时调用
 `generate-agent-pki.sh`；它不会生成 Agent Token 或一次性票据。生产 `build/package`
-不隐式生成 PKI，发布包会包含公开 Server 根 CA
-和无租户身份的 Agent 模板，但不会包含 Server 配置、CA 私钥、租户 ID、一次性票据、
+不隐式生成 PKI，发布包会包含公开 Server 根 CA、内嵌在 Server 程序里的所选环境配置
+和无租户身份的 Agent 模板，但不会包含其他环境的配置、CA 私钥、租户 ID、一次性票据、
 Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二进制属于敏感的短期交付物；
 选择“人工审批”的成品二进制不含票据。默认 Server 配置目录或显式指定的
 `VOGO_SERVER_CONFIG` 不存在时，开发启动会直接失败。
 
 在本地 `.dev` 和 `build/package` 产生的二进制中，前端静态文件和 `/api/v1` 都由同一个 Server 进程提供；
-启动后不会再运行独立 Vite 进程。本地编译产物由脚本显式设置 `GF_GMODE=develop`，生产发布不会继承该设置；
-构建阶段仍需要 Node、pnpm 和 GoFrame CLI。
+启动后不会再运行独立 Vite 进程。运行模式由配置的 `system.mode` 决定：本地配置是 develop，
+各线上环境的配置写 product；构建阶段仍需要 Node、pnpm 和 GoFrame CLI。
 该脚本不是生产进程守护器，仓库里不维护生产部署方案。
 
 ## 进程和日志

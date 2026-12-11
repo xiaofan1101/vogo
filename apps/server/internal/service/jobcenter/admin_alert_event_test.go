@@ -60,8 +60,8 @@ func TestAlertEventErrorDisplayNeverReturnsTransportSecrets(t *testing.T) {
 	if got := alertEventErrorText(en, alertReasonSendingInterrupted, "{}"); got != "Sending was interrupted. The alert will be retried." {
 		t.Fatalf("operational error was not rendered in English: %q", got)
 	}
-	// 系统原因的英文里出现 password 等字样不算泄露，只检查不翻译的原文。
-	if got := alertEventErrorText(en, "job.alert_smtp_credentials_incomplete", ""); got != "The SMTP username and password must be set together." {
+	// 系统原因的英文里出现 token 等字样不算泄露，只检查不翻译的原文。
+	if got := alertEventErrorText(en, "job.command_lease_token_invalid", ""); got != "The lease token in the command is invalid." {
 		t.Fatalf("registered reason was replaced: %q", got)
 	}
 	plain := storedAlertError(t, safelog.PublicMessage(errors.New("dial tcp: connection refused"), maxAlertErrorRunes))

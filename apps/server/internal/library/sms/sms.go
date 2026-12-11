@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/frame/g"
-
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/outboundhttp"
@@ -189,16 +187,10 @@ func DeliveryOutcomeUnknown(err error) bool {
 	return errors.As(err, &unknown)
 }
 
-// smsOutboundClient 返回受项目出站地址策略保护的 HTTP 客户端，先校验目标地址。
+// smsOutboundClient 返回受项目出站地址策略保护的 HTTP 客户端（内网地址只放行后台配置的部署允许访问的内网地址和网段），先校验目标地址。
 func smsOutboundClient(ctx context.Context, rawURL string, timeout time.Duration) (*http.Client, error) {
-	policy, err := outboundhttp.NewPolicy(
-		g.Cfg().MustGet(ctx, "security.outboundHttp.allowedPrivateOrigins").Strings(),
-		g.Cfg().MustGet(ctx, "security.outboundHttp.allowedPrivateCidrs").Strings(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	if err = policy.ValidateURL(ctx, rawURL); err != nil {
+	policy := outboundhttp.DeploymentPolicy()
+	if err := policy.ValidateURL(ctx, rawURL); err != nil {
 		return nil, inputerror.Internal("sms.endpoint_unsafe")
 	}
 	return outboundhttp.NewClient(policy, timeout), nil

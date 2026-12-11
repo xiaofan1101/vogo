@@ -86,9 +86,7 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 		}
 	}
 
-	config := defaultMaintenanceRuntimeConfig()
-	config.BatchSize = 100
-	if err := (&Service{}).cleanupTenantJobData(ctx, "default", config, 5, now); err != nil {
+	if err := (&Service{}).cleanupTenantJobData(ctx, "default", 100, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	assertCount := func(query string, id int64, want int) {
@@ -137,9 +135,7 @@ func TestStaleUndeliveredAlertEventsAreCancelledByMaintenance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	config := defaultMaintenanceRuntimeConfig()
-	config.BatchSize = 100
-	if err := (&Service{}).cleanupTenantJobData(ctx, "default", config, 5, now); err != nil {
+	if err := (&Service{}).cleanupTenantJobData(ctx, "default", 100, 5, now); err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[int64]string{staleQueued: "cancelled", staleRetrying: "cancelled", freshQueued: "queued"} {

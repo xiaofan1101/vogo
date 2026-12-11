@@ -58,6 +58,16 @@ type Config struct {
 	DisabledValue       string              `json:"disabledValue"`
 	RootIDs             []string            `json:"rootIds"`
 	AllowedGroups       []string            `json:"allowedGroups"`
+	// Network 由服务端按平台系统配置填入，不随身份源配置保存，租户提交的配置也改不了它。
+	Network Network `json:"-"`
+}
+
+// Network 是部署方允许身份源访问的内网地址，来自平台系统配置（系统配置 → 安全）。
+type Network struct {
+	// LDAPAddrs 是允许连接的 LDAP 服务器 host:port；没列出的 LDAP 地址一律不连。
+	LDAPAddrs []string
+	// HTTPOrigins 是允许访问的内网 HTTP 地址（scheme://host[:port]）；公网地址不用列。
+	HTTPOrigins []string
 }
 
 type Department struct {

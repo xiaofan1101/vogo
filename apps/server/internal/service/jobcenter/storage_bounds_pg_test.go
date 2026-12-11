@@ -317,8 +317,7 @@ func TestMaintenanceDrainsExpiredExecutionsBeyondOneBatchPostgres(t *testing.T) 
 		FROM generate_series(1,$3::int) g`, jobID, old, expired); err != nil {
 		t.Fatal(err)
 	}
-	config := defaultMaintenanceRuntimeConfig()
-	if err := (&Service{}).cleanupJobData(ctx, config, 5, time.Now().UTC()); err != nil {
+	if err := (&Service{}).cleanupJobData(ctx, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	remaining, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM shared.job_execution WHERE tenant_id='default' AND job_id=$1", jobID)
@@ -326,7 +325,7 @@ func TestMaintenanceDrainsExpiredExecutionsBeyondOneBatchPostgres(t *testing.T) 
 		t.Fatal(err)
 	}
 	if remaining != 0 {
-		t.Fatalf("one maintenance run left %d of %d expired executions (batch size %d)", remaining, expired, config.BatchSize)
+		t.Fatalf("one maintenance run left %d of %d expired executions (batch size %d)", remaining, expired, cleanupBatchSize())
 	}
 }
 

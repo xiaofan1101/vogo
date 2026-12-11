@@ -1001,11 +1001,7 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, executio
 	if len(rules) == 0 {
 		return nil
 	}
-	alertConfig, err := loadAlertRuntimeConfig(ctx)
-	if err != nil {
-		return err
-	}
-	remaining, err := remainingAlertEventCapacityTx(ctx, tx, tenantID, alertConfig.MaxAttempts)
+	remaining, err := remainingAlertEventCapacityTx(ctx, tx, tenantID, currentAlertRuntimeConfig().MaxAttempts)
 	if err != nil {
 		return err
 	}

@@ -20,6 +20,7 @@ import (
 
 	agentbundle "vogo-agent-bundle"
 	"vogo/internal/dao"
+	"vogo/internal/library/buildinfo"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
 	agentmodel "vogo/internal/model/agentmanager"
@@ -175,7 +176,8 @@ func (s *Service) ConfigurationPackageReadiness(ctx context.Context, configurati
 		g.Log().Errorf(ctx, "检查 Agent 安装包就绪状态失败 configuration=%d error=%s", configurationID, agentManagerLogDetail(err))
 		return nil, err
 	}
-	return buildAgentPackageReadiness(ctx, state, agentPackageVersion(ctx)), nil
+	// Agent 模板和 Server 是同一次构建出来的，模板版本就是 Server 的版本号（发布构建由 gf build 写入，开发时是 dev）。
+	return buildAgentPackageReadiness(ctx, state, buildinfo.Version), nil
 }
 
 func (s *Service) loadAgentPackageReadinessState(ctx context.Context, tenantID string, configurationID int64) (agentPackageReadinessState, error) {
@@ -331,13 +333,6 @@ func packageReadinessError(reasons []string) error {
 // packageTargetParams 是提示里的目标平台（操作系统/架构）参数。
 func packageTargetParams(targetOS, targetArch string) i18n.Params {
 	return i18n.Params{"target": targetOS + "/" + targetArch}
-}
-
-func agentPackageVersion(ctx context.Context) string {
-	if value, exists := os.LookupEnv("VOGO_AGENT_TEMPLATE_VERSION"); exists {
-		return strings.TrimSpace(value)
-	}
-	return configString(ctx, "agentManager.packaging.version", "")
 }
 
 func buildAgentDownloadPackage(template []byte, input agentPackageInput) ([]byte, string, error) {
@@ -538,9 +533,6 @@ func inspectAgentTemplateSHA256(ctx context.Context, name string) (string, strin
 
 func validatedAgentTemplatePath(ctx context.Context, name string) (string, os.FileInfo, string, error) {
 	directory := configString(ctx, "agentManager.packaging.templateDir", "./agents")
-	if value, exists := os.LookupEnv("VOGO_AGENT_TEMPLATE_DIR"); exists {
-		directory = strings.TrimSpace(value)
-	}
 	if directory == "" {
 		err := gerror.New("Agent 模板目录未配置")
 		return "", nil, packageReasonTemplateMissing, err

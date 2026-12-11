@@ -157,7 +157,7 @@ function localKey(fingerprint: string, overrides: Record<string, unknown> = {}) 
   });
 }
 
-/** 本服务器持有的三把本地主密钥：A 最早，B 是刚生成的，C 来自环境变量、没有生成时间。 */
+/** 本服务器持有的三把本地主密钥：A 最早，B 是刚生成的，C 没有生成时间（接口给空值时页面按「生成时间未知」显示）。 */
 function heldKeys() {
   return [
     { fingerprint: LOCAL_C, generatedAt: '' },

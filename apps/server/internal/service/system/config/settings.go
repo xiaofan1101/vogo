@@ -116,6 +116,9 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 	if err := s.checkObservabilitySettings(ctx, tenant, in); err != nil {
 		return err
 	}
+	if err := s.checkPlatformRuntimeSettings(ctx, tenant, in); err != nil {
+		return err
+	}
 	if err := s.checkAntivirusSettings(ctx, tenant, in); err != nil {
 		return err
 	}
@@ -163,11 +166,17 @@ func (s *sConfig) SaveSettings(ctx context.Context, in model.ConfigSaveInput) er
 		return err
 	}
 	for _, key := range changed {
-		if isObservabilityKey(key) {
+		if isObservabilityKey(key) || isPlatformRuntimeKey(key) {
 			continue
 		}
 		if err := s.ApplyRuntimeChange(ctx, key); err != nil {
 			return err
+		}
+	}
+	if slices.ContainsFunc(changed, isPlatformRuntimeKey) {
+		// 配置已经保存：本机读不到时其他服务器照样在一分钟内的定时刷新里读到，这里只记日志。
+		if err := s.refreshPlatformRuntime(ctx); err != nil {
+			g.Log().Warningf(ctx, "刷新平台运行参数失败 error=%s", safelog.DiagnosticError(err))
 		}
 	}
 	if slices.ContainsFunc(changed, isObservabilityKey) {
@@ -244,6 +253,11 @@ func (s *sConfig) tenantValues(ctx context.Context, tenant string, keys []string
 		return err
 	})
 	return values, err
+}
+
+// PlatformValues 在独立的平台事务中批量读取平台配置（不套默认值，库里没有的键不在结果里），调用方在租户事务里也能用。
+func (s *sConfig) PlatformValues(ctx context.Context, keys []string) (map[string]string, error) {
+	return s.platformValues(ctx, keys)
 }
 
 // platformValues 在独立的平台事务中批量读取平台配置，不改变调用方事务的租户上下文。

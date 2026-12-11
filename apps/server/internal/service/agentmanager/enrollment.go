@@ -163,7 +163,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 	bearer := parseBearerToken(request.Header.Get("Authorization"))
 	sourceIP := enrollmentSourceIP(request.RemoteAddr)
 	// 所有接入请求（首次接入、带票据接入、证书续期）都先按来源限流：带任意伪造凭据的请求同样要解析票据或查询节点凭证。
-	if !s.enrollmentLimiter.Allow(rateLimitSource(sourceIP), time.Now()) {
+	if !s.enrollmentLimiter.Allow(rateLimitSource(sourceIP), enrollmentRatePerMinute(), time.Now()) {
 		response.Header().Set("Retry-After", "60")
 		g.Log().Warningf(request.Context(), "Agent 接入触发来源限流 remote=%s", safeLogValue(sourceIP))
 		writeEnrollmentError(response, publicAdmissionError("agent.enrollment_too_frequent"))
@@ -290,7 +290,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if _, lockErr := tx.ExecContext(txCtx, "SELECT pg_advisory_xact_lock(hashtext($1))", buildEnrollmentAdmissionLockKey(auth.TenantID)); lockErr != nil {
 				return lockErr
 			}
-			limit := s.pendingEnrollmentLimit()
+			limit := pendingEnrollmentLimit()
 			var pending []struct {
 				Id int64 `json:"id"`
 			}
@@ -435,15 +435,6 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	}
 	s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
 	return result, nil
-}
-
-func (s *Service) pendingEnrollmentLimit() int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.config.PendingLimit > 0 {
-		return s.config.PendingLimit
-	}
-	return defaultPendingLimit
 }
 
 type enrollmentAuth struct {

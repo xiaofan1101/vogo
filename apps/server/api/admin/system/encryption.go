@@ -42,7 +42,7 @@ type EncryptionNodeItem struct {
 // EncryptionLocalKeyItem 是处理本次请求的节点持有的一把本地主密钥。
 type EncryptionLocalKeyItem struct {
 	Fingerprint string `json:"fingerprint"`
-	// GeneratedAt 是生成时间（UTC RFC3339）：取文件名里的生成时间和文件修改时间中较早的一个；环境变量提供的主密钥为空。
+	// GeneratedAt 是生成时间（UTC RFC3339）：取文件名里的生成时间和文件修改时间中较早的一个。
 	GeneratedAt string `json:"generatedAt"`
 }
 

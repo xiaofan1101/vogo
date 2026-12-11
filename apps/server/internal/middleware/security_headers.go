@@ -4,19 +4,21 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+
+	systemconfig "vogo/internal/service/system/config"
 )
 
-// DefaultContentSecurityPolicy 是后台 /admin/ 与门户 / 入口页的默认 CSP，配置
-// server.securityHeaders.contentSecurityPolicy 留空时使用。逐项理由：
+// DefaultContentSecurityPolicy 是后台 /admin/ 与门户 / 入口页的默认 CSP，后台「系统配置」的入口页 CSP
+// 留空时使用。逐项理由：
 //   - script-src 'self'：两个前端只加载同源脚本；后台加载页的主题脚本是内联的，服务端按入口页内容追加它的 sha256。
 //   - style-src 'unsafe-inline'：Ant Design Vue 的 CSS-in-JS、主题变量、加载页都在运行时插入 <style>。
 //   - img-src data: blob: http: https:：租户 Logo、门户内容图片是任意外链；对象存储（S3/MinIO/OSS）的附件、头像
@@ -34,41 +36,48 @@ const (
 	// hstsHeaderValue 只在确认是 HTTPS 访问时发送；不加 includeSubDomains，免得影响同一主域下还没有 HTTPS 的其他站点。
 	hstsHeaderValue = "max-age=31536000"
 	// permissionsPolicyHeaderValue 关闭两个前端都不用的设备和支付能力；全屏、剪贴板仍可用（后台有全屏和复制按钮）。
-	permissionsPolicyHeaderValue   = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
-	contentSecurityPolicyConfigKey = "server.securityHeaders.contentSecurityPolicy"
+	permissionsPolicyHeaderValue = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
 )
 
 var (
-	pageContentSecurityPolicy atomic.Pointer[string]
-	inlineScriptPattern       = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
-	scriptSrcAttributePattern = regexp.MustCompile(`(?i)(?:^|\s)src\s*=`)
+	pageContentSecurityPolicy    atomic.Pointer[string]
+	configureSecurityHeadersOnce sync.Once
+	inlineScriptPattern          = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
+	scriptSrcAttributePattern    = regexp.MustCompile(`(?i)(?:^|\s)src\s*=`)
 )
 
-// ConfigureSecurityHeaders 在启动时读取入口页 CSP 配置；留空用默认值，含控制字符（换行等）时拒绝启动。
-func ConfigureSecurityHeaders(ctx context.Context) error {
-	value, err := g.Cfg().Get(ctx, contentSecurityPolicyConfigKey, "")
-	if err != nil {
-		return err
-	}
-	policy, err := normalizeContentSecurityPolicy(value.String())
-	if err != nil {
-		return err
-	}
-	pageContentSecurityPolicy.Store(&policy)
-	return nil
+// ConfigureSecurityHeaders 按后台「系统配置」的入口页 CSP（只有平台能改）设置入口页的 Content-Security-Policy，之后值变化时
+// 重新设置，不用重启。在开始处理请求前调用：这时还没读到库里的值，先用默认值，ApplyRuntime 读到库里的值后再按它设置。
+// 多次调用只登记一次。
+func ConfigureSecurityHeaders(ctx context.Context) {
+	configureSecurityHeadersOnce.Do(func() {
+		systemconfig.Config().OnPlatformRuntimeChange(ctx, []string{systemconfig.ContentSecurityPolicyKey}, applyContentSecurityPolicy)
+	})
 }
 
-func normalizeContentSecurityPolicy(raw string) (string, error) {
+// applyContentSecurityPolicy 按入口页 CSP 的当前值设置策略。值保存时已校验；库里的值仍无效时（例如从旧备份恢复）
+// 沿用当前策略并记警告，不让服务因此停下。
+func applyContentSecurityPolicy(ctx context.Context) {
+	policy, ok := normalizeContentSecurityPolicy(systemconfig.Config().PlatformRuntimeString(systemconfig.ContentSecurityPolicyKey))
+	if !ok {
+		g.Log().Warningf(ctx, "后台配置的入口页 CSP 含换行或其他控制字符，沿用当前策略")
+		return
+	}
+	pageContentSecurityPolicy.Store(&policy)
+}
+
+// normalizeContentSecurityPolicy 去掉首尾空白，留空用默认值；含控制字符（换行等，可拆出额外的响应头）时返回 false。
+func normalizeContentSecurityPolicy(raw string) (string, bool) {
 	policy := strings.TrimSpace(raw)
 	if policy == "" {
-		return DefaultContentSecurityPolicy, nil
+		return DefaultContentSecurityPolicy, true
 	}
 	for _, char := range policy {
 		if (char < 0x20 && char != '\t') || char == 0x7f {
-			return "", fmt.Errorf("%s 不能包含换行或其他控制字符", contentSecurityPolicyConfigKey)
+			return "", false
 		}
 	}
-	return policy, nil
+	return policy, true
 }
 
 // SecurityHeaders 给所有响应加通用安全头，作为 HookBeforeServe 钩子注册：静态文件不经过中间件，钩子对它们同样生效。

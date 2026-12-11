@@ -61,7 +61,7 @@
 `GET`、`HEAD` 的 `/robots.txt` 和 `/sitemap.xml` 由 Server 按请求的 Host 动态生成（`internal/controller/api/content/v1/site_files.go`，服务在 `internal/service/content/site_files.go`），不需要登录：
 
 - 租户解析与官网公开接口相同（`PublicConfig`，域名忽略大小写和端口，匹配不到时回退平台租户）；租户不存在或已停用时返回 404（`text/plain`，`Cache-Control: no-store`）。
-- 地址前缀是 `<scheme>://<Host>`。TLS 直连是 `https`；直连地址属于可信代理（`server.trustedProxyCidrs`）时按 `X-Forwarded-Proto` 的最后一跳取值；其余一律 `http`，客户端伪造的转发头不生效。
+- 地址前缀是 `<scheme>://<Host>`。TLS 直连是 `https`；直连地址属于可信代理（后台「系统配置 → 安全策略 → 可信反向代理」）时按 `X-Forwarded-Proto` 的最后一跳取值；其余一律 `http`，客户端伪造的转发头不生效。
 - robots.txt（`text/plain; charset=utf-8`）：`Allow: /`，`Disallow` `/admin/`、`/api/`、`/member`（会员中心，登录和注册也在这一页）、`/auth/`（第三方登录回跳），最后一行是 `Sitemap: <前缀>/sitemap.xml`。
 - sitemap.xml（`application/xml; charset=utf-8`）依次收录：首页；有公开文章时的 `/news`、有公开文档时的 `/docs`（`lastmod` 是该类内容最近的更新时间）；`/legal/terms`、`/legal/privacy`（`lastmod` 是协议版本）；然后是已发布的文章 `/news/<别名>` 和启用分类下已发布的文档 `/docs/<别名>`，按更新时间倒序，`lastmod` 是更新时间（UTC）。已删除、未发布、别名为空的内容不收录。内容在租户事务里查询，RLS 和显式的 `tenant_id` 条件只放行当前租户。总数最多 50000 条（单个 sitemap 文件的上限），超出时只保留更新最新的内容。
 - 两个文件都带 `Cache-Control: public, max-age=300`；全局限流按 `ratelimit` 类别表里的站点文件条目计 portal 类，与官网接口相同。路由不在 `/api` 下，不进入接口文档。

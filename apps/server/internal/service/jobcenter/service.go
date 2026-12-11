@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
@@ -25,110 +24,20 @@ import (
 )
 
 const (
-	defaultHeartbeatTimeout       = 45
-	defaultLeaseTTL               = 60
-	defaultPollSeconds            = 25
 	maxPollAssignments            = 100
 	maxPollAssignmentsPerResponse = 10
-	defaultCatchUpLimit           = 20
-	defaultLogChunkMaxBytes       = 65536
-	defaultTerminalLogGrace       = 300
 )
-
-type runtimeConfig struct {
-	SchedulerInterval      time.Duration
-	MisfireGrace           time.Duration
-	SchedulerBatchSize     int
-	LeaseSeconds           int
-	HeartbeatTimeoutSecond int
-	LongPollTimeoutSecond  int
-	MisfireCatchUpLimit    int
-	LogChunkMaxBytes       int
-	TerminalLogGraceSecond int
-}
-
-func defaultRuntimeConfig() runtimeConfig {
-	return runtimeConfig{
-		SchedulerInterval: time.Second, MisfireGrace: 2 * time.Second, SchedulerBatchSize: 50, LeaseSeconds: defaultLeaseTTL,
-		HeartbeatTimeoutSecond: defaultHeartbeatTimeout, LongPollTimeoutSecond: defaultPollSeconds,
-		MisfireCatchUpLimit: defaultCatchUpLimit, LogChunkMaxBytes: defaultLogChunkMaxBytes,
-		TerminalLogGraceSecond: defaultTerminalLogGrace,
-	}
-}
 
 type Service struct {
 	startOnce  sync.Once
 	started    chan struct{}
-	configMu   sync.RWMutex
-	config     runtimeConfig
 	logStreams executionLogHub
 }
 
-var jobCenter = &Service{started: make(chan struct{}), config: defaultRuntimeConfig()}
+var jobCenter = &Service{started: make(chan struct{})}
 
 func JobCenter() *Service {
 	return jobCenter
-}
-
-func (s *Service) runtimeConfig() runtimeConfig {
-	s.configMu.RLock()
-	defer s.configMu.RUnlock()
-	config := s.config
-	if config.SchedulerInterval <= 0 {
-		config = defaultRuntimeConfig()
-	}
-	return config
-}
-
-func (s *Service) loadRuntimeConfig(ctx context.Context) error {
-	defaults := defaultRuntimeConfig()
-	read := func(key string, fallback int) int {
-		value, _ := g.Cfg().Get(ctx, "jobCenter."+key, fallback)
-		return value.Int()
-	}
-	schedulerInterval := time.Duration(read("schedulerIntervalMs", int(defaults.SchedulerInterval/time.Millisecond))) * time.Millisecond
-	config := runtimeConfig{
-		SchedulerInterval:      schedulerInterval,
-		MisfireGrace:           time.Duration(read("misfireGraceMs", int(2*schedulerInterval/time.Millisecond))) * time.Millisecond,
-		SchedulerBatchSize:     read("schedulerBatchSize", defaults.SchedulerBatchSize),
-		LeaseSeconds:           read("leaseSeconds", defaults.LeaseSeconds),
-		HeartbeatTimeoutSecond: read("heartbeatTimeoutSeconds", defaults.HeartbeatTimeoutSecond),
-		LongPollTimeoutSecond:  read("longPollTimeoutSeconds", defaults.LongPollTimeoutSecond),
-		MisfireCatchUpLimit:    read("misfireCatchUpLimit", defaults.MisfireCatchUpLimit),
-		LogChunkMaxBytes:       read("logChunkMaxBytes", defaults.LogChunkMaxBytes),
-		TerminalLogGraceSecond: read("terminalLogGraceSeconds", defaults.TerminalLogGraceSecond),
-	}
-	if config.SchedulerInterval < 100*time.Millisecond || config.SchedulerInterval > time.Minute {
-		return gerror.New("jobCenter.schedulerIntervalMs 必须在 100 到 60000 之间")
-	}
-	if config.MisfireGrace < config.SchedulerInterval || config.MisfireGrace > 5*time.Minute {
-		return gerror.New("jobCenter.misfireGraceMs 必须不小于调度扫描间隔且不超过 300000")
-	}
-	if config.SchedulerBatchSize < 1 || config.SchedulerBatchSize > 1000 {
-		return gerror.New("jobCenter.schedulerBatchSize 必须在 1 到 1000 之间")
-	}
-	if config.LeaseSeconds < 5 || config.LeaseSeconds > 3600 {
-		return gerror.New("jobCenter.leaseSeconds 必须在 5 到 3600 之间")
-	}
-	if config.HeartbeatTimeoutSecond < 5 || config.HeartbeatTimeoutSecond > 3600 {
-		return gerror.New("jobCenter.heartbeatTimeoutSeconds 必须在 5 到 3600 之间")
-	}
-	if config.LongPollTimeoutSecond < 0 || config.LongPollTimeoutSecond > 60 {
-		return gerror.New("jobCenter.longPollTimeoutSeconds 必须在 0 到 60 之间")
-	}
-	if config.MisfireCatchUpLimit < 1 || config.MisfireCatchUpLimit > 1000 {
-		return gerror.New("jobCenter.misfireCatchUpLimit 必须在 1 到 1000 之间")
-	}
-	if config.LogChunkMaxBytes < 1024 || config.LogChunkMaxBytes > 1048576 {
-		return gerror.New("jobCenter.logChunkMaxBytes 必须在 1024 到 1048576 之间")
-	}
-	if config.TerminalLogGraceSecond < 0 || config.TerminalLogGraceSecond > 3600 {
-		return gerror.New("jobCenter.terminalLogGraceSeconds 必须在 0 到 3600 之间")
-	}
-	s.configMu.Lock()
-	s.config = config
-	s.configMu.Unlock()
-	return nil
 }
 
 func tenantIdFromContext(ctx context.Context) string {

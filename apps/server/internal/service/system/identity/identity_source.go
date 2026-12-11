@@ -26,6 +26,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	systemaccess "vogo/internal/service/system/access"
+	systemconfig "vogo/internal/service/system/config"
 	systemguard "vogo/internal/service/system/guard"
 	systemorg "vogo/internal/service/system/org"
 	systemsession "vogo/internal/service/system/session"
@@ -96,7 +97,23 @@ func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.
 	if err == nil {
 		err = cfg.ValidateOrganization()
 	}
+	if err == nil {
+		cfg.Network, err = identityNetwork(ctx)
+	}
 	return cfg, err
+}
+
+// identityNetwork 读平台系统配置里身份源允许访问的内网地址：LDAP 服务器和内网 HTTP 地址。
+func identityNetwork(ctx context.Context) (directory.Network, error) {
+	keys := []string{systemconfig.IdentityLDAPAllowedAddrsKey, systemconfig.IdentityHTTPAllowedOriginsKey}
+	values, err := systemconfig.Config().PlatformValues(ctx, keys)
+	if err != nil {
+		return directory.Network{}, err
+	}
+	return directory.Network{
+		LDAPAddrs:   systemconfig.ConfigLines(values[systemconfig.IdentityLDAPAllowedAddrsKey]),
+		HTTPOrigins: systemconfig.ConfigLines(values[systemconfig.IdentityHTTPAllowedOriginsKey]),
+	}, nil
 }
 func identityJSON(ctx context.Context, tenant string, id int64, purpose string, value any) (*gjson.Json, error) {
 	raw, err := json.Marshal(value)

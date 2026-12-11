@@ -448,8 +448,11 @@ return err
 ## 11. 配置
 
 - 新增的运行配置做成后台可改的配置，并在代码里给默认值：数据库连不上时按默认值启动，不因此把配置留在配置文件里。
-- 需要密钥的配置在后台加密存储（`internal/library/envelope`），不新增环境变量；只有 Docker 部署确实无法在后台配置的项才用环境变量。
-- `manifest/config` 只保留启动强依赖项（数据库、Redis、监听地址等）。现有 `internal/library/configenv` 读的密钥环境变量保持现状，调整前单独确认。
+- 需要密钥的配置在后台加密存储（`internal/library/envelope`）。
+- Server 代码不读环境变量（线上机器登录不了，没法设）：启动强依赖项写在配置文件里，其余放后台。只放行 Kubernetes 自动注入的实例标识 `POD_NAME`、`POD_UID`、`SERVER_INSTANCE_ID`，由 `internal/test/repocheck/env_usage_test.go` 检查。
+- 配置文件只保留启动强依赖项（运行模式、监听地址、数据库、Redis、Agent 网关监听和证书文件、租户模式、JWT 密钥、日志）。本地开发用 `manifest/config/config.yaml`；每个线上环境一份 `deploy/config.<环境名>.yaml`，线上发布用 `make build ENV=<环境名>`（即 `scripts/vogo/vogo.sh server <环境名>`，打包整套用 `build|package <环境名>`），只把这一份打进程序（见 [deploy/README.md](../../../apps/server/deploy/README.md)）。
+- 平台级的运行参数（任务中心、Agent 中心、邮件发送、跨域、可信代理、CSP、外连内网地址等）定义在 `internal/service/system/config/platform_runtime.go`：使用方用 `PlatformRuntimeInt`、`PlatformRuntimeString`、`PlatformRuntimeLines`、`PlatformRuntimeSecret` 读进程内快照，每次用时读，改了不用重启；库包不能引用 service 包，由 `internal/cmd/platform_runtime.go` 的 `registerPlatformRuntimeSettings` 用 `OnPlatformRuntimeChange` 把值推给它们（平台发件账户每次发信时现读现解密）；中间件的可信代理和 CSP 由 `middleware.ConfigureClientIP`、`ConfigureSecurityHeaders` 自己登记。快照在启动时、每分钟和本机保存后刷新，读不到数据库时沿用上次的值或默认值。新增这类参数照这个做法，测试用 `SetPlatformRuntimeValuesForTest` 换值。
+- 运行模式由配置文件的 `system.mode` 决定（develop、testing、product），不写按 product，`main` 最开始用 `utility/runmode` 设置。
 
 ## 12. 公共组件与工具
 
@@ -476,7 +479,7 @@ return err
 | `library/notification`、`logforward`、`observability`、`diagnostics` | 机器人通知、日志外发、指标与链路追踪、pprof 采集 |
 | `library/captcha`、`ratelimit`、`ipallowlist`、`clientip`、`requestorigin` | 验证码、限流、IP 黑白名单、可信客户端 IP、可信 Origin |
 | `library/accountmfa`、`memberoauth`、`directory` | 二次验证算法、会员身份协议、企业目录适配 |
-| `library/antivirus`、`iplocation`、`datadir`、`buildinfo`、`configenv` | 病毒扫描、IP 归属地、数据目录、版本信息、环境变量密钥 |
+| `library/antivirus`、`iplocation`、`datadir`、`buildinfo` | 病毒扫描、IP 归属地、数据目录、版本信息 |
 | `utility/snowflake` | 雪花 ID |
 | `utility/batchids` | 批量 ID 去重、规范化（上限 100） |
 | `utility/viewtime` | 时间转 UTC RFC 3339 字符串 |

@@ -3,11 +3,13 @@ package system
 import (
 	"context"
 
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "vogo/api/admin/system"
 	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/clientip"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/observability"
 	"vogo/internal/model"
@@ -70,7 +72,17 @@ func mapObservabilityStatus(ctx context.Context, status *observability.Status) *
 
 // Save 保存系统配置
 func (c *cConfig) Save(ctx context.Context, req *v1.ConfigSaveReq) (res *v1.ConfigSaveRes, err error) {
-	err = systemconfig.Config().SaveSettings(ctx, model.ConfigSaveInput{Values: req.Values, Reset: req.Reset})
+	in := model.ConfigSaveInput{Values: req.Values, Reset: req.Reset}
+	if request := g.RequestFromCtx(ctx); request != nil {
+		in.ResolveClientIPWithProxies = func(cidrs []string) (string, error) {
+			resolver, err := clientip.New(cidrs)
+			if err != nil {
+				return "", err
+			}
+			return resolver.Resolve(request.Request), nil
+		}
+	}
+	err = systemconfig.Config().SaveSettings(ctx, in)
 	return &v1.ConfigSaveRes{}, err
 }
 

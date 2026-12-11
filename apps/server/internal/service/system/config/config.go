@@ -238,9 +238,10 @@ func (s *sConfig) StartRuntimeRefresh(ctx context.Context) {
 	}()
 }
 
-// ApplyRuntime 应用进程级配置：系统时区，以及指标端点和链路追踪。启动时和每次定时刷新时调用。
+// ApplyRuntime 应用进程级配置：系统时区、指标端点和链路追踪，以及平台运行参数快照（见 platform_runtime.go）。
+// 启动时和每次定时刷新时调用。
 func (s *sConfig) ApplyRuntime(ctx context.Context) error {
-	return errors.Join(s.applySystemTimezone(ctx), s.applyObservability(ctx))
+	return errors.Join(s.applySystemTimezone(ctx), s.applyObservability(ctx), s.refreshPlatformRuntime(ctx))
 }
 
 func (s *sConfig) applySystemTimezone(ctx context.Context) error {
@@ -269,6 +270,9 @@ func (s *sConfig) ApplyRuntimeChange(ctx context.Context, key string) error {
 	case MetricsEnabledKey, MetricsAddressKey, MetricsTokenKey, TracingEnabledKey, TracingEndpointKey, TracingSamplePercentKey, TracingServiceNameKey:
 		return s.applyObservability(ctx)
 	default:
+		if isPlatformRuntimeKey(key) {
+			return s.refreshPlatformRuntime(ctx)
+		}
 		return nil
 	}
 }

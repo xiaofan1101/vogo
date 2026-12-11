@@ -23,7 +23,7 @@
   "directory.keycloak_issuer_invalid": "Keycloak Issuer 必须包含 /realms/实际 Realm 名称",
   "directory.kind_unsupported": "不支持的身份源类型",
   "directory.lark_root_dept_name": "组织根目录",
-  "directory.ldap_address_not_allowed": "LDAP 地址未列入部署的 VOGO_IDENTITY_LDAP_ALLOWED_ADDRS 白名单",
+  "directory.ldap_address_not_allowed": "LDAP 地址不在平台系统配置的「身份源允许连接的 LDAP 服务器」里，请联系平台管理员添加",
   "directory.ldap_attribute_invalid": "目录属性名无效",
   "directory.ldap_bind_required": "请填写目录服务账号、查询范围和身份属性",
   "directory.ldap_ca_invalid": "目录 CA 证书无效",

@@ -30,16 +30,13 @@ import (
 	"vogo/utility/runmode"
 )
 
-// run 按顺序启动 Server：启动检查、指标与链路追踪、Snowflake 节点号租约、客户端 IP 与安全响应头配置、创建 HTTP 服务、
-// 数据目录与加密主密钥等运行初始化、注册路由、启动后台任务，最后开始监听。顺序有依赖，改动时逐项核对。
+// run 按顺序启动 Server：启动检查、指标与链路追踪、Snowflake 节点号租约、登记跟随后台配置的组件（客户端 IP、安全响应头、
+// 跨域白名单、外连内网地址、平台发件账户）、创建 HTTP 服务、数据目录与加密主密钥等运行初始化、注册路由、启动后台任务，
+// 最后开始监听。顺序有依赖，改动时逐项核对。
 func run(ctx context.Context) error {
 	g.Log().Infof(ctx, "Vogo Server 启动 %s", buildinfo.Summary())
 	if err := validateStartupSecurity(ctx); err != nil {
 		g.Log().Errorf(ctx, "启动安全配置校验失败 error=%s", safelog.DiagnosticError(err))
-		return err
-	}
-	if err := validateServiceStartupConfig(ctx, gmode.Mode()); err != nil {
-		g.Log().Errorf(ctx, "启动配置校验失败 error=%s", safelog.DiagnosticError(err))
 		return err
 	}
 	// 指标端点和链路追踪按后台「系统配置 → 监控」开启：数据库可用后由 ApplyRuntime 应用，之后随定时刷新和保存生效。
@@ -52,13 +49,12 @@ func run(ctx context.Context) error {
 		g.Log().Infof(ctx, "Snowflake nodeId 租约已获取: %d", nodeID)
 	}
 
-	if err := middleware.ConfigureClientIP(ctx); err != nil {
-		return err
-	}
-	if err := middleware.ConfigureSecurityHeaders(ctx); err != nil {
-		g.Log().Errorf(ctx, "安全响应头配置无效 error=%s", safelog.DiagnosticError(err))
-		return err
-	}
+	// 可信代理、入口页 CSP、跨域白名单、外连内网地址和平台发件账户在后台「系统配置」里改（只有平台能改）。这里在处理请求前
+	// 登记，先按默认值应用；下面 ApplyRuntime 读到库里的值后再按它应用（平台发件账户的密码这时才能解密），之后值变化时
+	// （本机保存立即、其他服务器最迟一分钟）随之更新，不用重启。
+	middleware.ConfigureClientIP(ctx)
+	middleware.ConfigureSecurityHeaders(ctx)
+	registerPlatformRuntimeSettings(ctx)
 
 	s := router.NewServer()
 
@@ -94,10 +90,7 @@ func run(ctx context.Context) error {
 	if err := cronservice.CronEngine().Start(ctx); err != nil {
 		g.Log().Warningf(ctx, "启动定时任务引擎失败 error=%s", safelog.DiagnosticError(err))
 	}
-	if err := jobcenterService.JobCenter().Start(ctx); err != nil {
-		g.Log().Errorf(ctx, "启动任务中心失败 error=%s", safelog.DiagnosticError(err))
-		return err
-	}
+	jobcenterService.JobCenter().Start(ctx)
 	if err := agentmanagerService.AgentManager().RegisterProvider(agentmanagerService.NewTaskProvider(jobcenterService.JobCenter())); err != nil {
 		g.Log().Errorf(ctx, "注册 Task Agent Provider 失败 error=%s", safelog.DiagnosticError(err))
 		return err

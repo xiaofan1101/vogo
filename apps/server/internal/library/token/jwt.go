@@ -1,4 +1,4 @@
-// Package token 签发和解析后台、会员的访问令牌（JWT），启动时校验签名密钥，并提供附件下载签名密钥
+// Package token 签发和解析后台、会员的访问令牌（JWT），启动时校验 JWT 签名密钥，并提供附件下载签名密钥
 // 和开放接口凭据签名密钥。
 package token
 
@@ -28,11 +28,10 @@ const (
 	attachmentDownloadSigningKeyDomain     = "vogo/jwt-access-derived-key/attachment-download/v1"
 )
 
-// startupSecrets 是启动时校验的签名密钥：两个 JWT 密钥（后台、会员）和开放接口凭据签名密钥。
+// startupSecrets 是启动时校验的签名密钥：两个 JWT 密钥（后台、会员）。
 type startupSecrets struct {
-	access            string
-	memberAccess      string
-	openAPICredential string
+	access       string
+	memberAccess string
 }
 
 // JwtClaims JWT 载荷
@@ -59,8 +58,8 @@ type MemberJwtClaims struct {
 	jwt.RegisteredClaims
 }
 
-// ValidateSigningSecrets 在启动时校验签名密钥（后台 JWT、会员 JWT、开放接口凭据）：不能为空；
-// 生产模式下不能是仓库默认值、不能短于 32 字节、彼此不能相同。
+// ValidateSigningSecrets 在启动时校验 JWT 签名密钥（后台、会员）：不能为空；
+// 生产模式下不能是仓库默认值、不能短于 32 字节、两者不能相同。
 func ValidateSigningSecrets(ctx context.Context, mode string) error {
 	secrets, err := loadStartupSecrets(ctx)
 	if err != nil {
@@ -78,11 +77,7 @@ func loadStartupSecrets(ctx context.Context) (startupSecrets, error) {
 	if err != nil {
 		return startupSecrets{}, err
 	}
-	openAPICredential, err := jwtConfigString(ctx, openAPICredentialSecretKey)
-	if err != nil {
-		return startupSecrets{}, err
-	}
-	return startupSecrets{access: access, memberAccess: memberAccess, openAPICredential: openAPICredential}, nil
+	return startupSecrets{access: access, memberAccess: memberAccess}, nil
 }
 
 func jwtConfigString(ctx context.Context, key string) (string, error) {
@@ -101,7 +96,6 @@ func validateStartupSecretsForMode(mode string, secrets startupSecrets) error {
 	}{
 		{key: "jwt.accessSecret", value: secrets.access, defaultValue: repositoryDefaultJWTAccessSecret},
 		{key: "jwt.memberAccessSecret", value: secrets.memberAccess, defaultValue: repositoryDefaultJWTMemberAccessSecret},
-		{key: openAPICredentialSecretKey, value: secrets.openAPICredential, defaultValue: repositoryDefaultOpenAPICredentialSecret},
 	}
 	for _, item := range configured {
 		if strings.TrimSpace(item.value) == "" {

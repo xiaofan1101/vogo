@@ -23,7 +23,7 @@
   "directory.keycloak_issuer_invalid": "The Keycloak issuer must include /realms/ followed by the actual realm name.",
   "directory.kind_unsupported": "This identity source type is not supported.",
   "directory.lark_root_dept_name": "Organization root",
-  "directory.ldap_address_not_allowed": "The LDAP address is not in the VOGO_IDENTITY_LDAP_ALLOWED_ADDRS allowlist of this deployment.",
+  "directory.ldap_address_not_allowed": "The LDAP address is not listed under \"LDAP servers identity sources may connect to\" in the platform system settings. Ask a platform administrator to add it.",
   "directory.ldap_attribute_invalid": "A directory attribute name is invalid.",
   "directory.ldap_bind_required": "Enter the directory service account, search base, and identity attributes.",
   "directory.ldap_ca_invalid": "The directory CA certificate is invalid.",

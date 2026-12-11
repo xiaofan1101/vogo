@@ -291,22 +291,6 @@ func TestNormalizeAlertEventTypes(t *testing.T) {
 	}
 }
 
-func TestSMTPConfigRequiresEncryptedTransport(t *testing.T) {
-	for _, config := range []smtpAlertConfig{
-		{},
-		{Host: "smtp.example.com", Port: 587, From: "alerts@example.com", TLSMode: "plain"},
-		{Host: "smtp.example.com", Port: 587, From: "alerts@example.com", Username: "user", Password: "secret"},
-	} {
-		if err := config.Validate(); err == nil {
-			t.Fatalf("expected invalid SMTP config: %#v", config)
-		}
-	}
-	valid := smtpAlertConfig{Host: "smtp.example.com", Port: 587, From: "alerts@example.com", TLSMode: "starttls"}
-	if err := valid.Validate(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 type recordedRoundTrip struct {
 	requests []*http.Request
 }

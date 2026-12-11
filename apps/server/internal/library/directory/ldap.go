@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,7 +34,7 @@ func (p *ldapProvider) connect(ctx context.Context) (*ldap.Conn, error) {
 	}
 	address := net.JoinHostPort(u.Hostname(), port)
 	allowed := false
-	for _, entry := range strings.Split(os.Getenv("VOGO_IDENTITY_LDAP_ALLOWED_ADDRS"), ",") {
+	for _, entry := range p.cfg.Network.LDAPAddrs {
 		if strings.EqualFold(strings.TrimSpace(entry), address) {
 			allowed = true
 		}

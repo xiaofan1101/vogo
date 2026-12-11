@@ -18,9 +18,15 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 )
 
+// useAgentTemplateDir 把配置里的 Agent 模板目录指向 directory，测试结束后恢复原配置。
+func useAgentTemplateDir(t *testing.T, directory string) {
+	t.Helper()
+	useAgentManagerConfig(t, map[string]any{"packaging": map[string]any{"templateDir": directory}})
+}
+
 func TestAgentPackageReadinessReportsConfigurationCAAndTemplateState(t *testing.T) {
 	templateDir := t.TempDir()
-	t.Setenv("VOGO_AGENT_TEMPLATE_DIR", templateDir)
+	useAgentTemplateDir(t, templateDir)
 	templateName := "vogo-agent-task-linux-amd64"
 	template := []byte("agent-template")
 	if err := os.WriteFile(filepath.Join(templateDir, templateName), template, 0o600); err != nil {
@@ -77,7 +83,7 @@ const (
 // 检查一个 64 MiB 的模板，分配的内存远小于模板大小，摘要和整个文件的 SHA-256 一致。
 func TestAgentPackageReadinessHashesTemplatesWithoutLoadingThemIntoMemory(t *testing.T) {
 	directory := t.TempDir()
-	t.Setenv("VOGO_AGENT_TEMPLATE_DIR", directory)
+	useAgentTemplateDir(t, directory)
 	name, err := agentTemplateFileName(agentmodel.AgentTypeTask, "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +124,7 @@ func zeroFileSHA256(size int) string {
 }
 
 func TestAgentPackageDownloadRejectsUnavailableTargetWithActionableError(t *testing.T) {
-	t.Setenv("VOGO_AGENT_TEMPLATE_DIR", t.TempDir())
+	useAgentTemplateDir(t, t.TempDir())
 	_, err := requireAgentPackageTemplate(context.Background(), "linux", "amd64")
 	if err == nil || !strings.Contains(err.Error(), "linux/amd64") || !strings.Contains(err.Error(), "Agent 模板") {
 		t.Fatalf("missing target error must be actionable without exposing a filesystem path: %v", err)

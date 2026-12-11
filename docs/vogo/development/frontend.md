@@ -285,7 +285,7 @@ async function handleOk() {
 - 开发：`pnpm dev:antd-vogo`。
 - 主应用代码：`pnpm -F @vben/web-antd-vogo run typecheck`；跨工作区类型变化用 `pnpm check:type`。
 - 行为回归：`pnpm exec vitest run --dom <相关测试文件>`；影响共享包或需要全量回归时用 `pnpm test:unit`。
-- 构建验证按需用 `pnpm build:antd-vogo`。`pnpm build:vogo`、`pnpm package:vogo` 只用于明确要求的整套发布构建与打包。
+- 构建验证按需用 `pnpm build:antd-vogo`。`pnpm build:vogo <环境名>`、`pnpm package:vogo <环境名>` 只用于明确要求的整套发布构建与打包。
 - UI 调整后用浏览器或截图验证关键页面。
 
 ## 19. 新增页面检查清单

@@ -123,7 +123,7 @@ func (s *sMemberAuth) ConfigSave(ctx context.Context, in model.MemberAuthConfigI
 		var cipher, namespace string
 		if in.Mode == "custom" {
 			var err error
-			cfg.CallbackURL, err = memberCallbackURL(in.Provider, id)
+			cfg.CallbackURL, err = memberCallbackURL(ctx, in.Provider, id)
 			if err != nil {
 				return err
 			}
@@ -222,7 +222,7 @@ func (s *sMemberAuth) savePlatformAppTx(ctx context.Context, tx gdb.TX, id int64
 	}
 	cfg := memberConfigInput(in, previous)
 	var err error
-	cfg.CallbackURL, err = memberCallbackURL(in.Provider, id)
+	cfg.CallbackURL, err = memberCallbackURL(ctx, in.Provider, id)
 	if err != nil {
 		return err
 	}

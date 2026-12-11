@@ -187,10 +187,8 @@ func TestJobCenterStartsFromCurrentSchemaWithoutRuntimeMigration(t *testing.T) {
 	if strings.Contains(source, "EnsureJobCenterSchema") || loop < 0 {
 		t.Fatal("scheduler must use the current initialization schema without legacy runtime migration")
 	}
-	for _, expected := range []string{"loadMaintenanceRuntimeConfig(ctx)", "go s.maintenanceLoop(ctx, maintenanceConfig, alertConfig.MaxAttempts)"} {
-		if !strings.Contains(source, expected) {
-			t.Fatalf("bounded historical-data maintenance is not started: missing %q", expected)
-		}
+	if !strings.Contains(source, "go s.maintenanceLoop(ctx)") {
+		t.Fatal("bounded historical-data maintenance is not started")
 	}
 }
 
@@ -204,17 +202,11 @@ func TestUnavailableDueJobCannotStarveLaterTenantJobs(t *testing.T) {
 	}
 }
 
-func TestRuntimeConfigAndAlertCooldownAreEnforced(t *testing.T) {
-	service := readJobCenterServiceSource(t, "service.go")
-	for _, key := range []string{"schedulerIntervalMs", "schedulerBatchSize", "leaseSeconds", "heartbeatTimeoutSeconds", "longPollTimeoutSeconds", "misfireGraceMs", "misfireCatchUpLimit", "logChunkMaxBytes", "terminalLogGraceSeconds"} {
-		if !strings.Contains(service, key) {
-			t.Fatalf("runtime config key is ignored: %s", key)
-		}
-	}
+func TestRetentionAndAlertCooldownAreEnforced(t *testing.T) {
 	maintenance := readJobCenterServiceSource(t, "maintenance.go")
-	for _, key := range []string{"intervalMinutes", "batchSize", "JobLogRetentionDaysKey", "JobExecutionRetentionDaysKey", "JobAlertRetentionDaysKey"} {
+	for _, key := range []string{"JobLogRetentionDaysKey", "JobExecutionRetentionDaysKey", "JobAlertRetentionDaysKey"} {
 		if !strings.Contains(maintenance, key) {
-			t.Fatalf("maintenance runtime config key is ignored: %s", key)
+			t.Fatalf("maintenance retention key is ignored: %s", key)
 		}
 	}
 	agent := readJobCenterServiceSource(t, "agent.go")

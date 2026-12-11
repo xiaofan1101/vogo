@@ -28,13 +28,15 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemsession "vogo/internal/service/system/session"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
 // memberAuthTestEnvironment 在平台系统配置里设好会员登录站点地址，测试结束后恢复。本机开发站点（localhost）在开发模式下
-// 自动算平台租户，不用配置。
+// 自动算平台租户，不用配置。它要写库，没开启 PostgreSQL 回归测试时先跳过。
 func memberAuthTestEnvironment(t *testing.T) {
 	t.Helper()
+	pgtest.RequireDB(t)
 	platformCtx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
 	save := func(in model.ConfigSaveInput) {
 		if err := systemconfig.Config().SaveSettings(platformCtx, in); err != nil {

@@ -14,6 +14,17 @@ export const standaloneMessages: Record<string, Record<string, string>> = {
     'common.submit': 'Submit',
     'common.toggle-sidebar': 'Toggle sidebar',
   },
+  'ar-EG': {
+    'common.cancel': 'إلغاء',
+    'common.collapse': 'طيّ',
+    'common.confirm': 'تأكيد',
+    'common.confirm-title': 'يرجى التأكيد',
+    'common.expand': 'توسيع',
+    'common.prompt': 'تنبيه',
+    'common.reset': 'إعادة التعيين',
+    'common.submit': 'إرسال',
+    'common.toggle-sidebar': 'تبديل الشريط الجانبي',
+  },
   'zh-CN': {
     'common.actions': '操作',
     'common.add-row': '添加一行',

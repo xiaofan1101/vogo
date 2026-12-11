@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "Открытый API нельзя предоставить в этом арендаторе.",
+  "role_permission.conflict": "Настройки роли или каталог разрешений изменились. Перезагрузите данные и объедините изменения; ваш черновик сохранён.",
+  "role_permission.data_scope_invalid": "Недопустимая область данных.",
+  "role_permission.data_scope_required": "Выберите область данных.",
+  "role_permission.field_not_grantable": "Это поле нельзя предоставить в этом арендаторе.",
+  "role_permission.id_invalid": "Недопустимый ID роли.",
+  "role_permission.menu_invalid": "Меню не существует или его иерархия недопустима.",
+  "role_permission.menu_not_grantable": "Меню отключено или не может быть предоставлено.",
+  "role_permission.preview_user_invalid": "Недопустимый ID пользователя для предпросмотра.",
+  "role_permission.role_unavailable": "Роль не существует или у вас нет к ней доступа.",
+  "role_permission.too_many_departments": "Можно выбрать не более 1000 пользовательских отделов. Вместо этого выберите родительские отделы."
+}

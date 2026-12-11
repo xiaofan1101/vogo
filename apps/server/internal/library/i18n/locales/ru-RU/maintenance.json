@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Эта цель глобальной очистки по политике хранения недопустима.",
+  "maintenance.orphan_child_invalid": "Недопустимая дочерняя таблица для поиска потерянных записей.",
+  "maintenance.orphan_identifier_invalid": "Недопустимый идентификатор для поиска потерянных записей.",
+  "maintenance.orphan_parent_invalid": "Недопустимая родительская таблица для поиска потерянных записей.",
+  "maintenance.orphans_found": "Обнаружено видов потерянных связей: {count}. Исправьте их вручную: {items}",
+  "maintenance.purge_claim_failed": "Не удалось перевести арендатора {tenant} в состояние очистки: {error}",
+  "maintenance.purge_failed": "Не удалось очистить данные арендатора {tenant}: {error}",
+  "maintenance.purge_target_invalid": "Эта цель очистки арендатора public недопустима.",
+  "maintenance.retention_target_invalid": "Эта цель очистки по политике хранения недопустима."
+}

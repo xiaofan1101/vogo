@@ -155,7 +155,7 @@ defineExpose({ open });
               </template>
               <template v-else-if="column.key === 'flat' || column.key === 'cum'">
                 {{ formatSampleValue(record[column.key], unit) }}
-                <span class="ml-1 text-muted-foreground">
+                <span class="ms-1 text-muted-foreground">
                   {{ formatPercent(record[column.key], total) }}
                 </span>
               </template>
@@ -166,12 +166,12 @@ defineExpose({ open });
           <a-collapse data-test="profiling-stacks">
             <a-collapse-panel v-for="(stack, index) in analysis.stacks" :key="index">
               <template #header>
-                <span class="mr-2 font-medium">
+                <span class="me-2 font-medium">
                   {{ t('goroutineCount', { count: stack.count }) }}
                 </span>
                 <span class="font-mono text-xs">{{ stackTitle(stack.frames) }}</span>
               </template>
-              <pre class="m-0 overflow-x-auto whitespace-pre text-xs leading-5">{{
+              <pre class="m-0 overflow-x-auto whitespace-pre text-xs leading-5" dir="ltr">{{
                 stack.frames.join('\n')
               }}</pre>
             </a-collapse-panel>

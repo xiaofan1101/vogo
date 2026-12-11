@@ -101,7 +101,7 @@
   gap: 6px;
   align-items: center;
   padding: 4px 8px;
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.875rem;
   color: var(--monitor-muted);
   background: var(--monitor-soft);
@@ -182,12 +182,12 @@
 }
 
 .monitor-metric:first-child .monitor-metric-foot {
-  padding-right: 50px;
+  padding-inline-end: 50px;
 }
 
 .monitor-spark {
   position: absolute;
-  right: 14px;
+  inset-inline-end: 14px;
   bottom: 16px;
   width: 55px;
   height: 28px;
@@ -333,7 +333,7 @@
 }
 
 .monitor-resource > span:last-child {
-  text-align: right;
+  text-align: end;
 }
 
 .monitor-track {
@@ -427,23 +427,23 @@
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--monitor-muted);
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
   border-bottom: 1px solid var(--monitor-line);
 }
 
 .monitor-table td {
   height: 52px;
-  padding-left: 12px;
-  text-align: right;
+  padding-inline-start: 12px;
+  text-align: end;
   white-space: nowrap;
   border-bottom: 1px solid var(--monitor-line);
 }
 
 .monitor-table td:first-child,
 .monitor-table th:first-child {
-  padding-left: 0;
-  text-align: left;
+  padding-inline-start: 0;
+  text-align: start;
 }
 
 .monitor-table th:nth-child(2) {
@@ -473,7 +473,7 @@
   padding: 3px 0;
   font-size: 0.875rem;
   color: inherit;
-  text-align: left;
+  text-align: start;
   background: transparent;
   border: 0;
 }
@@ -483,7 +483,7 @@
 }
 
 .monitor-module-button small {
-  margin-left: 5px;
+  margin-inline-start: 5px;
   font-size: 0.8125rem;
   color: var(--monitor-muted);
 }
@@ -563,7 +563,7 @@
   font-weight: 500;
   line-height: 1.5;
   color: inherit;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   background: transparent;
   border: 0;
@@ -636,7 +636,7 @@
 }
 
 .monitor-activity-item strong {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 1.25rem;
   font-weight: 600;
   color: hsl(var(--foreground));
@@ -729,7 +729,7 @@
   }
 
   .monitor-metric:first-child .monitor-metric-foot {
-    padding-right: 0;
+    padding-inline-end: 0;
   }
 }
 
@@ -769,7 +769,7 @@
   }
 
   .monitor-alert-badge {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .monitor-metric {
@@ -824,7 +824,7 @@
 
   .monitor-activity-item strong {
     grid-column: 2;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 

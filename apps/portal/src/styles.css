@@ -163,8 +163,8 @@ textarea {
 
 .feedback {
   position: fixed;
+  inset-inline-end: 24px;
   top: 82px;
-  right: 24px;
   z-index: 20;
   max-width: 420px;
   padding: 12px 18px;
@@ -217,7 +217,7 @@ textarea {
 .docs-sidebar,
 .docs-list {
   padding: 16px;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 
 .docs-sidebar button,
@@ -229,7 +229,7 @@ textarea {
   padding: 11px 12px;
   margin-bottom: 6px;
   color: var(--text-muted);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -292,10 +292,10 @@ textarea {
 }
 
 .markdown-body blockquote {
-  padding-left: 16px;
-  margin-left: 0;
+  padding-inline-start: 16px;
+  margin-inline-start: 0;
   color: var(--text-muted);
-  border-left: 3px solid var(--brand);
+  border-inline-start: 3px solid var(--brand);
 }
 
 .markdown-body a {
@@ -325,7 +325,7 @@ textarea {
 
 .member-sidebar {
   padding: 22px;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 
 .member-metrics {
@@ -375,7 +375,7 @@ textarea {
 }
 
 .form-grid .email-state {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   color: var(--text-muted);
 }
 
@@ -446,7 +446,7 @@ textarea {
 
 .notice-list {
   padding: 12px;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 
 @media (max-width: 900px) {
@@ -462,7 +462,7 @@ textarea {
   .docs-list,
   .member-sidebar,
   .notice-list {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--border);
   }
 

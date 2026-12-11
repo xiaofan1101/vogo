@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "Il tempo di blocco automatico non può superare {duration} impostato dall'amministratore e il blocco automatico non può essere disattivato.",
+  "lock_screen.auto_lock_invalid": "Il tempo di blocco automatico non è valido.",
+  "lock_screen.background_override_disabled": "L'amministratore non ha consentito sfondi personali per il blocco schermo. Lo sfondo è definito dalla configurazione di sistema.",
+  "lock_screen.color_invalid": "Il colore di sfondo del blocco schermo non è valido.",
+  "lock_screen.image_unavailable": "L'immagine selezionata non esiste o è stata disabilitata. Selezionarne un'altra.",
+  "lock_screen.mode_invalid": "La modalità di sfondo del blocco schermo non è valida.",
+  "lock_screen.play_mode_invalid": "La modalità di riproduzione delle immagini non è valida."
+}

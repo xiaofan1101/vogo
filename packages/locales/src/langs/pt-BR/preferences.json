@@ -1,0 +1,245 @@
+{
+  "title": "Preferências",
+  "subtitle": "Personalize as preferências e visualize em tempo real",
+  "enableStickyPreferencesNavigationBar": "Fixar a barra de navegação das preferências",
+  "disableStickyPreferencesNavigationBar": "Desafixar a barra de navegação das preferências",
+  "resetTitle": "Redefinir preferências",
+  "resetTip": "Os dados foram alterados; clique para redefinir",
+  "resetSuccess": "Preferências redefinidas com sucesso",
+  "appearance": "Aparência",
+  "layout": "Layout",
+  "content": "Conteúdo",
+  "other": "Outros",
+  "wide": "Amplo",
+  "compact": "Fixo",
+  "followSystem": "Seguir o sistema",
+  "vertical": "Vertical",
+  "verticalTip": "Modo de menu lateral vertical",
+  "horizontal": "Horizontal",
+  "horizontalTip": "Modo de menu horizontal, com todos os menus exibidos no topo",
+  "twoColumn": "Duas colunas",
+  "twoColumnTip": "Modo de menu vertical em duas colunas",
+  "headerSidebarNav": "Cabeçalho vertical",
+  "headerSidebarNavTip": "Cabeçalho em largura total com navegação na barra lateral",
+  "headerTwoColumn": "Cabeçalho em duas colunas",
+  "headerTwoColumnTip": "Navegação no cabeçalho e barra lateral em duas colunas ao mesmo tempo",
+  "mixedMenu": "Menu misto",
+  "mixedMenuTip": "Menus vertical e horizontal ao mesmo tempo",
+  "fullContent": "Conteúdo completo",
+  "fullContentTip": "Exibe apenas o corpo do conteúdo e oculta todos os menus",
+  "normal": "Normal",
+  "plain": "Simples",
+  "rounded": "Arredondado",
+  "copyPreferences": "Copiar preferências",
+  "enableCopyPreferences": "Mostrar botão de copiar preferências",
+  "copyPreferencesSuccessTitle": "Copiado com sucesso",
+  "copyPreferencesSuccess": "Copiado com sucesso. Substitua em `src/preferences.ts`, na seção app",
+  "clearAndLogout": "Limpar cache e sair",
+  "mode": "Modo",
+  "general": "Geral",
+  "language": "Idioma",
+  "timezone": "Fuso horário",
+  "dynamicTitle": "Título dinâmico",
+  "watermark": "Marca d’água",
+  "watermarkContent": "Informe o conteúdo da marca d’água",
+  "checkUpdates": "Verificar atualizações periodicamente",
+  "position": {
+    "title": "Posição das preferências",
+    "header": "Cabeçalho",
+    "auto": "Automático",
+    "fixed": "Fixo",
+    "userDropdown": "Menu do usuário"
+  },
+  "sidebar": {
+    "buttons": "Mostrar botões",
+    "buttonFixed": "Fixar",
+    "buttonCollapsed": "Recolher",
+    "title": "Barra lateral",
+    "width": "Largura",
+    "visible": "Mostrar barra lateral",
+    "draggable": "Arrastar menu lateral",
+    "collapsed": "Recolher menu",
+    "collapsedShowTitle": "Mostrar título do menu",
+    "autoActivateChild": "Ativar submenu automaticamente",
+    "autoActivateChildTip": "Quando `ativado`, o submenu é ativado automaticamente ao clicar no menu.",
+    "expandOnHover": "Expandir ao passar o mouse",
+    "expandOnHoverTip": "Quando o mouse passa sobre o menu, \n `ativado` expande os submenus \n `desativado` expande toda a barra lateral."
+  },
+  "tabbar": {
+    "title": "Barra de abas",
+    "enable": "Ativar barra de abas",
+    "icon": "Mostrar ícones das abas",
+    "showMore": "Mostrar botão Mais",
+    "showMaximize": "Mostrar botão Maximizar",
+    "persist": "Manter abas",
+    "visitHistory": "Histórico de visitas",
+    "visitHistoryTip": "Quando ativado, a barra de abas registra o histórico de visitas das abas. \nAo fechar a aba atual, a última aba aberta é selecionada automaticamente.",
+    "maxCount": "Número máximo de abas",
+    "maxCountTip": "Quando o número de abas excede o máximo,\na aba mais antiga é fechada.\n Defina 0 para desativar a verificação.",
+    "draggable": "Ativar ordenação por arrastar",
+    "wheelable": "Suportar roda do mouse",
+    "middleClickClose": "Fechar aba com o botão do meio do mouse",
+    "wheelableTip": "Quando ativado, a área da barra de abas responde à rolagem vertical da roda do mouse.",
+    "styleType": {
+      "title": "Estilo das abas",
+      "chrome": "Chrome",
+      "card": "Cartão",
+      "plain": "Simples",
+      "brisk": "Dinâmico"
+    },
+    "contextMenu": {
+      "reload": "Recarregar",
+      "close": "Fechar",
+      "pin": "Fixar",
+      "unpin": "Desafixar",
+      "closeLeft": "Fechar abas à esquerda",
+      "closeRight": "Fechar abas à direita",
+      "closeOther": "Fechar outras abas",
+      "closeAll": "Fechar todas as abas",
+      "openInNewWindow": "Abrir em nova janela",
+      "maximize": "Maximizar",
+      "restoreMaximize": "Restaurar"
+    }
+  },
+  "navigationMenu": {
+    "title": "Menu de navegação",
+    "style": "Estilo do menu de navegação",
+    "accordion": "Menu sanfona na barra lateral",
+    "split": "Separar menu de navegação",
+    "splitTip": "Quando ativado, a barra lateral exibe o submenu da barra superior"
+  },
+  "breadcrumb": {
+    "title": "Trilha de navegação",
+    "enable": "Ativar trilha de navegação",
+    "icon": "Mostrar ícones da trilha de navegação",
+    "home": "Mostrar botão Início",
+    "style": "Estilo da trilha de navegação",
+    "hideOnlyOne": "Ocultar quando houver apenas um item",
+    "background": "Fundo"
+  },
+  "animation": {
+    "title": "Animação",
+    "loading": "Carregamento da página",
+    "transition": "Transição de página",
+    "progress": "Progresso da página"
+  },
+  "theme": {
+    "title": "Tema",
+    "radius": "Raio da borda",
+    "fontSize": "Tamanho da fonte",
+    "fontSizeTip": "Ajuste o tamanho global da fonte com visualização em tempo real",
+    "light": "Claro",
+    "dark": "Escuro",
+    "darkSidebar": "Barra lateral semiescura",
+    "darkSidebarTip": "Pode ser ativada quando o tema é claro e o layout não é “Horizontal” nem “Conteúdo completo”.",
+    "darkSidebarSub": "Submenu da barra lateral semiescuro",
+    "darkSidebarSubTip": "Pode ser ativado quando o tema é claro, a barra lateral semiescura está ativada e o layout usa o modo de menu “Duas colunas”.",
+    "darkHeader": "Cabeçalho semiescuro",
+    "weakMode": "Modo de baixa visão",
+    "grayMode": "Modo cinza",
+    "builtin": {
+      "title": "Integrados",
+      "default": "Padrão",
+      "violet": "Violeta",
+      "pink": "Rosa",
+      "rose": "Rosé",
+      "skyBlue": "Azul-celeste",
+      "deepBlue": "Azul-escuro",
+      "green": "Verde",
+      "deepGreen": "Verde-escuro",
+      "orange": "Laranja",
+      "yellow": "Amarelo",
+      "zinc": "Zinco",
+      "neutral": "Neutro",
+      "slate": "Ardósia",
+      "gray": "Cinza",
+      "custom": "Personalizado"
+    }
+  },
+  "header": {
+    "title": "Cabeçalho",
+    "modeStatic": "Estático",
+    "modeFixed": "Fixo",
+    "modeAuto": "Ocultar e mostrar automaticamente",
+    "modeAutoScroll": "Ocultar e mostrar ao rolar",
+    "visible": "Mostrar cabeçalho",
+    "menuAlign": "Alinhamento do menu",
+    "menuAlignStart": "Início",
+    "menuAlignEnd": "Fim",
+    "menuAlignCenter": "Centro"
+  },
+  "footer": {
+    "title": "Rodapé",
+    "visible": "Mostrar rodapé",
+    "fixed": "Fixar na parte inferior"
+  },
+  "copyright": {
+    "title": "Direitos autorais",
+    "enable": "Ativar direitos autorais",
+    "companyName": "Nome da empresa",
+    "companySiteLink": "Link do site da empresa",
+    "date": "Data",
+    "icp": "Número de licença ICP",
+    "icpLink": "Link do site ICP"
+  },
+  "shortcutKeys": {
+    "title": "Teclas de atalho",
+    "global": "Global",
+    "search": "Pesquisa global",
+    "logout": "Sair",
+    "escape": "Fechar janela atual",
+    "preferences": "Preferências"
+  },
+  "widget": {
+    "title": "Widgets",
+    "globalSearch": "Pesquisa global",
+    "globalSearchPosition": "Posição da pesquisa global",
+    "fullscreen": "Ativar tela cheia",
+    "fullscreenPosition": "Posição da tela cheia",
+    "themeToggle": "Ativar alternância de tema",
+    "themeTogglePosition": "Posição da alternância de tema",
+    "languageToggle": "Alternância de idioma",
+    "languageTogglePosition": "Posição da alternância de idioma",
+    "notification": "Ativar notificações",
+    "notificationPosition": "Posição das notificações",
+    "sidebarToggle": "Ativar alternância da barra lateral",
+    "lockScreen": "Ativar bloqueio de tela",
+    "lockScreenPosition": "Posição do botão de bloqueio de tela",
+    "logoutButtonPosition": "Posição do botão Sair",
+    "header": "Cabeçalho",
+    "userDropdown": "Menu do usuário",
+    "hidden": "Oculto",
+    "refresh": "Ativar atualização",
+    "refreshPosition": "Posição do botão Atualizar",
+    "timezone": "Ativar fuso horário",
+    "timezonePosition": "Posição do fuso horário"
+  },
+  "antd": {
+    "tabLabel": "Extensão Antd",
+    "title": "Preferências de negócio",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "Ativar modo de tela cheia em formulários",
+        "tip": "Os subprojetos podem ler esta configuração de extensão em seus próprios cenários de negócio."
+      },
+      "tenantMode": {
+        "label": "Modo de locatário",
+        "options": {
+          "single": {
+            "label": "Locatário único"
+          },
+          "multi": {
+            "label": "Multilocatário"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "Tamanho de página padrão"
+      },
+      "reportTitle": {
+        "label": "Título padrão de relatório",
+        "placeholder": "Informe o título padrão de relatório"
+      }
+    }
+  }
+}

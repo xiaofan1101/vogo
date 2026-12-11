@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "เนื้อหารูปภาพไม่ตรงกับนามสกุลไฟล์ กรุณาอัปโหลดรูปภาพ JPG, PNG, WebP หรือ GIF จริง",
+  "gallery.delete_required": "กรุณาเลือกรูปภาพที่จะลบ",
+  "gallery.image_required": "กรุณาเลือกรูปภาพ",
+  "gallery.name_required": "กรุณากรอกชื่อรูปภาพ",
+  "gallery.name_too_long": "ชื่อรูปภาพต้องไม่เกิน 64 อักขระ",
+  "gallery.not_editable": "ไม่พบรูปภาพ หรือเป็นรูปภาพในตัวของแพลตฟอร์ม จึงแก้ไขไม่ได้",
+  "gallery.some_not_editable": "รูปภาพบางรายการไม่มีอยู่หรือเป็นรูปภาพในตัวของแพลตฟอร์ม กรุณารีเฟรชแล้วลองอีกครั้ง",
+  "gallery.sort_out_of_range": "ลำดับต้องอยู่ระหว่าง 0 ถึง 9999",
+  "gallery.source_invalid": "แหล่งที่มาของรูปภาพไม่ถูกต้อง",
+  "gallery.too_large": "รูปภาพในแกลเลอรีต้องมีขนาดไม่เกิน 50 MB",
+  "gallery.type_unsupported": "แกลเลอรีรองรับเฉพาะรูปภาพ JPG, PNG, WebP และ GIF",
+  "gallery.upload_required": "กรุณาเลือกรูปภาพที่จะอัปโหลด"
+}

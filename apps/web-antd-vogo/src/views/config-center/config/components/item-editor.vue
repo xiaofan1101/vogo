@@ -100,7 +100,7 @@ defineExpose({ open: openItem });
           data-field="isSecret"
           data-field-resource="config-center:item"
         >
-          <a-switch v-model:checked="itemForm.isSecret" /><span class="ml-2 text-gray-500">{{
+          <a-switch v-model:checked="itemForm.isSecret" /><span class="ms-2 text-gray-500">{{
             $t('config-center.config.encryptedStorage')
           }}</span>
         </a-form-item>

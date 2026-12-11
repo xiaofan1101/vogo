@@ -93,7 +93,8 @@ const emit = defineEmits<{ move: [delta: number]; remove: []; toggle: [] }>();
   gap: 10px;
   align-items: center;
   min-height: 44px;
-  padding: 6px 8px 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px 8px;
   cursor: pointer;
   border-radius: 10px;
 }

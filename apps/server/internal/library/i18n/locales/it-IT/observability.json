@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "I callback asincroni delle metriche gmetric di GoFrame non sono supportati.",
+  "observability.gmetric_callbacks_registered": "I callback asincroni delle metriche gmetric di GoFrame non sono supportati ({count} registrati).",
+  "observability.gmetric_observable_unsupported": "La metrica asincrona gmetric di GoFrame {name} non è supportata.",
+  "observability.metric_create_failed": "Impossibile creare la metrica {name}: {error}",
+  "observability.metric_init_failed": "Impossibile inizializzare la metrica {name}: {error}",
+  "observability.metrics_address_invalid": "L'indirizzo di ascolto dell'endpoint delle metriche deve essere nel formato host:port, ad esempio {example}.",
+  "observability.metrics_listen_failed": "L'endpoint delle metriche non è riuscito a mettersi in ascolto su {address}: {error}",
+  "observability.metrics_port_out_of_range": "La porta dell'indirizzo di ascolto dell'endpoint delle metriche deve essere compresa tra 1 e 65535.",
+  "observability.metrics_start_failed": "Impossibile avviare l'endpoint delle metriche: {error}",
+  "observability.metrics_token_required": "Se l'endpoint delle metriche è in ascolto su un indirizzo diverso da quello locale (127.0.0.1 o ::1), occorre impostare un token di accesso alle metriche di almeno {min} caratteri. Durante la raccolta occorre inviare Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "Il token di accesso alle metriche deve contenere almeno {min} caratteri.",
+  "observability.prometheus_exporter_failed": "Impossibile creare l'esportatore Prometheus: {error}",
+  "observability.runtime_metrics_register_failed": "Impossibile registrare le metriche del runtime Go e del processo: {error}",
+  "observability.tracing_endpoint_invalid": "L'endpoint di esportazione delle tracce deve essere un indirizzo completo che inizia con http:// o https://, ad esempio {example}.",
+  "observability.tracing_sample_percent_out_of_range": "La percentuale di campionamento delle tracce deve essere compresa tra 0 e 100.",
+  "observability.tracing_service_name_required": "Inserire il nome del servizio per il tracing.",
+  "observability.tracing_start_failed": "Impossibile avviare il tracing: {error}"
+}

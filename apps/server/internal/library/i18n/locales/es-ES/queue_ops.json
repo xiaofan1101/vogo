@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "El archivo adjunto está fuera de su ámbito de datos, por lo que no puede retirar ni reintentar su eliminación definitiva.",
+  "queue_ops.attachment_purge_withdrawn": "Un administrador ha retirado la eliminación definitiva. El archivo se conserva en la papelera.",
+  "queue_ops.attachment_subject": "Archivo adjunto {id}",
+  "queue_ops.attachment_subject_orphan": "Archivo huérfano",
+  "queue_ops.attachment_subject_uploading": "Archivo en proceso de subida",
+  "queue_ops.delivery_cancelled_by_admin": "Cancelado por un administrador.",
+  "queue_ops.incident_subject": "Incidente {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "El elemento de la cola no existe o su estado ha cambiado.",
+  "queue_ops.orphan_cleanup_not_cancellable": "La limpieza de archivos huérfanos no se puede cancelar. Solo se pueden retirar las solicitudes de eliminación definitiva.",
+  "queue_ops.queue_unsupported": "No se admite este tipo de cola.",
+  "queue_ops.system_file_cleanup_not_cancellable": "La limpieza por caducidad de los archivos generados por el sistema no se puede retirar."
+}

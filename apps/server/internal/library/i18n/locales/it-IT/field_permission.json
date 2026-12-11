@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Il ruolo corrente non può accedere ai campi selezionati né modificarli.",
+  "field_permission.field_not_writable": "Il ruolo corrente non può modificare il campo {field}.",
+  "field_permission.param_key_duplicate": "La chiave del parametro {key} è ripetuta.",
+  "field_permission.param_name_invalid": "Il nome del parametro {name} non è valido."
+}

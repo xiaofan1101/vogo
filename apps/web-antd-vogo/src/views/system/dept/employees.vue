@@ -217,7 +217,7 @@ async function saveAssociation() {
           }}</span>
           <a-tag
             v-if="!record.local"
-            class="ml-2"
+            class="ms-2"
             :color="record.primaryMode === 'pending' ? 'orange' : 'default'"
           >
             {{ t(`modes.${record.primaryMode}`) }}

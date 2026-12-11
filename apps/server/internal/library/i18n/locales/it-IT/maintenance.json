@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Questa destinazione di pulizia della conservazione globale non è consentita.",
+  "maintenance.orphan_child_invalid": "La tabella figlia della scansione degli orfani non è valida.",
+  "maintenance.orphan_identifier_invalid": "L'identificativo della scansione degli orfani non è valido.",
+  "maintenance.orphan_parent_invalid": "La tabella padre della scansione degli orfani non è valida.",
+  "maintenance.orphans_found": "Trovati {count} tipi di relazioni orfane. Correggerli manualmente: {items}",
+  "maintenance.purge_claim_failed": "Impossibile portare il tenant {tenant} nello stato di pulizia: {error}",
+  "maintenance.purge_failed": "Impossibile ripulire i dati del tenant {tenant}: {error}",
+  "maintenance.purge_target_invalid": "Questa destinazione di pulizia del tenant public non è consentita.",
+  "maintenance.retention_target_invalid": "Questa destinazione di pulizia della conservazione non è consentita."
+}

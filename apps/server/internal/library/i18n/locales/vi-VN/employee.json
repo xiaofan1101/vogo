@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "Tài khoản đã bị xóa nên không thể điều chỉnh phòng ban của nhân sự.",
+  "employee.account_linked_other": "Tài khoản đã liên kết với nhân sự thư mục khác. Vui lòng xác nhận liên kết nhân sự trước.",
+  "employee.account_missing_person": "Tài khoản thiếu bản ghi nhân sự nên không thể tạo liên kết.",
+  "employee.account_not_found": "Tài khoản được liên kết với nhân sự này không tồn tại.",
+  "employee.accounts_conflict": "Hai nhân viên này đã liên kết với các tài khoản quản trị khác nhau. Vui lòng xử lý thủ công việc liên kết tài khoản trước.",
+  "employee.context_missing": "Thiếu ngữ cảnh quản lý nhân sự.",
+  "employee.dept_unavailable": "Phòng ban của nhân sự đã bị xóa hoặc bị tắt. Vui lòng khôi phục phòng ban trước.",
+  "employee.directory_link_invalid": "Liên kết nhân sự thư mục không hợp lệ.",
+  "employee.link_same_record": "Vui lòng chọn hai hồ sơ nhân viên khác nhau.",
+  "employee.link_unavailable": "Nhân viên không tồn tại, đã được liên kết hoặc không thuộc tenant hiện tại.",
+  "employee.linked_other_account": "Nhân sự này đã liên kết với tài khoản quản trị khác.",
+  "employee.local_dept_required": "Với nhân sự cục bộ, vui lòng chọn phòng ban cục bộ hợp lệ.",
+  "employee.local_use_binding": "Với nhân sự cục bộ, vui lòng tạo liên kết thông qua chức năng liên kết tài khoản của nguồn danh tính.",
+  "employee.manage_denied": "Bạn không có quyền quản lý nhân sự phòng ban.",
+  "employee.params_invalid": "Tham số nhân sự hoặc phòng ban không hợp lệ.",
+  "employee.primary_dept_invalid": "Phòng ban chính phải là một trong các phân công công tác đang hiệu lực của nhân viên.",
+  "employee.reassign_requires_all": "Điều chỉnh phòng ban của nhân sự cần phạm vi dữ liệu bao gồm toàn bộ phòng ban.",
+  "employee.record_changed": "Hồ sơ nhân viên đã thay đổi. Vui lòng làm mới rồi thử lại.",
+  "employee.same_source_link": "Hai danh tính từ cùng một nguồn không thể được liên kết thành cùng một nhân viên.",
+  "employee.unassigned_with_dept": "Không thể chọn “Chưa phân bổ” đồng thời với một phòng ban."
+}

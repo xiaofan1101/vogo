@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "O conteúdo informado é longo demais",
+  "encryption.fields.cacheExtendSeconds": "Extensão a cada uso (segundos)",
+  "encryption.fields.cacheInitialSeconds": "Expiração inicial do cache de descriptografia (segundos)",
+  "encryption.fields.cacheMaxAgeSeconds": "Retenção máxima do cache de descriptografia (segundos)",
+  "encryption.fields.cacheMaxEntries": "Máximo de entradas do cache de descriptografia",
+  "encryption.fields.maxUses": "Máximo de criptografias por chave de dados",
+  "encryption.fields.reuseSeconds": "Tempo de reutilização da chave de dados (segundos)",
+  "encryption.fingerprint_invalid": "A impressão digital da chave mestra local deve ter 16 caracteres hexadecimais",
+  "encryption.history_in_use": "Ainda pode haver valores criptografados que usam esta chave mestra histórica: execute uma recriptografia completa depois que ela foi substituída e confirme nas estatísticas que não resta nenhum valor criptografado com ela",
+  "encryption.history_not_found": "Esta chave mestra histórica não foi encontrada",
+  "encryption.kms_config_invalid": "A configuração do KMS está incorreta: {reason}",
+  "encryption.local_key_missing_on_node": "O servidor que processou esta requisição não tem o arquivo de chave mestra local com a impressão digital {fingerprint}. Coloque primeiro o arquivo da chave mestra no diretório de chaves mestras locais de cada servidor",
+  "encryption.master_key_missing": "Nenhuma chave mestra de criptografia está configurada. Um administrador da plataforma deve configurá-la em “Gerenciamento do sistema → Configurações do sistema → Chave mestra de criptografia” antes de usar este recurso.",
+  "encryption.mode_invalid": "A origem da chave mestra deve ser um KMS externo ou uma chave mestra local",
+  "encryption.number_out_of_range": "{name} deve estar entre {min} e {max}",
+  "encryption.provider_invalid": "O provedor de KMS deve ser AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure ou Google Cloud",
+  "encryption.rewrap_running": "Já há uma tarefa de recriptografia em execução. Aguarde a conclusão",
+  "encryption.self_test_failed": "O autoteste da chave mestra falhou (os dados criptografados não puderam ser descriptografados): {reason}",
+  "encryption.signing_key_still_readable": "A chave de assinatura ainda pode ser descriptografada e não precisa ser redefinida. Desmarque “Redefinir chave de assinatura” e salve novamente",
+  "encryption.signing_key_unavailable": "Não é possível descriptografar a chave de assinatura com a chave mestra anterior: ela pode ter sido perdida, ou o servidor que processou a requisição não tem o arquivo da chave mestra. Se for possível recuperar a chave mestra anterior, restaure-a primeiro (coloque o arquivo da chave mestra local de volta em cada servidor ou restabeleça o acesso ao KMS) e salve novamente; se ela não puder mais ser recuperada, selecione “Redefinir chave de assinatura” e salve"
+}

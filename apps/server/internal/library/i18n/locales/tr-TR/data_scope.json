@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "Bu verilere erişim yetkiniz yok.",
+  "data_scope.dept_denied": "Bu departmanın verilerine erişim yetkiniz yok.",
+  "data_scope.grant_all_denied": "Tüm veri kapsamını verme yetkiniz yok.",
+  "data_scope.grant_beyond_own": "Kendi kapsamınızdan daha geniş bir veri kapsamı veremezsiniz."
+}

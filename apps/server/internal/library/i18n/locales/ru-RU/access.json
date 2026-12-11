@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "Ваша учётная запись или источник удостоверений больше недействительны. Войдите снова.",
+  "access.audit_unavailable": "Служба аудита временно недоступна. Повторите попытку позже.",
+  "access.auth_origin_untrusted": "Источник запроса на вход не является доверенным.",
+  "access.config_unavailable": "Системная конфигурация временно недоступна. Повторите попытку позже.",
+  "access.forbidden": "У вас нет разрешения на это действие.",
+  "access.initial_password_change_required": "Сначала смените начальный пароль.",
+  "access.ip_blocked": "Доступ с вашего IP-адреса заблокирован.",
+  "access.mfa_setup_required": "Сначала включите двухфакторную аутентификацию.",
+  "access.open_api_forbidden": "API недоступен или этот вызов не авторизован.",
+  "access.password_expired": "Срок действия вашего пароля истёк. Сначала смените его.",
+  "access.permission_check_failed": "Проверка разрешений не пройдена.",
+  "access.platform_admin_required": "У вас нет разрешения на управление платформой.",
+  "access.route_permission_missing": "Для этого API не настроено правило разрешений.",
+  "access.too_many_requests": "Слишком много запросов. Повторите попытку позже."
+}

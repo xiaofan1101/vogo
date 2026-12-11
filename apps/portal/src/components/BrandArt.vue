@@ -23,7 +23,8 @@ defineOptions({ name: 'BrandArt' });
 }
 
 .brand-art-card {
-  inset: 4% 22% 22% 0;
+  inset-block: 4% 22%;
+  inset-inline: 0 22%;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -53,7 +54,7 @@ defineOptions({ name: 'BrandArt' });
 }
 
 .brand-art-accent {
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   width: 46%;
   height: 48%;
@@ -62,8 +63,8 @@ defineOptions({ name: 'BrandArt' });
 }
 
 .brand-art-chip {
+  inset-inline-start: 6%;
   bottom: 8%;
-  left: 6%;
   width: 30%;
   height: 22%;
   background: var(--surface);

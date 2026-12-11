@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "L'account o la fonte di identità non è più valido. Accedere di nuovo.",
+  "access.audit_unavailable": "Il servizio di audit non è temporaneamente disponibile. Riprovare più tardi.",
+  "access.auth_origin_untrusted": "L'origine della richiesta di accesso non è attendibile.",
+  "access.config_unavailable": "La configurazione di sistema non è temporaneamente disponibile. Riprovare più tardi.",
+  "access.forbidden": "Non si dispone dell'autorizzazione per eseguire questa operazione.",
+  "access.initial_password_change_required": "Cambiare prima la password iniziale.",
+  "access.ip_blocked": "L'accesso da questo indirizzo IP è bloccato.",
+  "access.mfa_setup_required": "Attivare prima l'autenticazione a due fattori.",
+  "access.open_api_forbidden": "L'API non è disponibile oppure questa chiamata non è autorizzata.",
+  "access.password_expired": "La password è scaduta. Cambiarla prima di continuare.",
+  "access.permission_check_failed": "La verifica delle autorizzazioni non è riuscita.",
+  "access.platform_admin_required": "Non si dispone dell'autorizzazione di gestione della piattaforma.",
+  "access.route_permission_missing": "Per questa API non è configurata alcuna regola di autorizzazione.",
+  "access.too_many_requests": "Troppe richieste. Riprovare più tardi."
+}

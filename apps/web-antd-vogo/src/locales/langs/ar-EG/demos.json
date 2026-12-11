@@ -1,0 +1,14 @@
+{
+  "title": "العروض التوضيحية",
+  "antd": "Ant Design Vue",
+  "vben": {
+    "title": "المشروع",
+    "about": "حول",
+    "document": "المستندات",
+    "antdv": "إصدار Ant Design Vue",
+    "antdv-next": "إصدار Antdv Next",
+    "naive-ui": "إصدار Naive UI",
+    "element-plus": "إصدار Element Plus",
+    "tdesign": "إصدار TDesign Vue"
+  }
+}

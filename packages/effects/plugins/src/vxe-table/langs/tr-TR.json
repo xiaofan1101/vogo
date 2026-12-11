@@ -1,0 +1,914 @@
+{
+  "vxe": {
+    "base": {
+      "pleaseInput": "Lütfen girin",
+      "pleaseSelect": "Lütfen seçin",
+      "comma": ",",
+      "fullStop": "."
+    },
+    "loading": {
+      "text": "Yükleniyor..."
+    },
+    "error": {
+      "downErr": "İndirme başarısız",
+      "errLargeData": "Bağlanan veri hacmi çok büyükse lütfen {0} kullanın; aksi takdirde performans düşebilir",
+      "groupFixed": "Gruplanmış başlıklar kullanılıyorsa sabit sütunlar grup bazında ayarlanmalıdır",
+      "groupMouseRange": "Gruplanmış başlıklar \"{0}\" ile birlikte kullanılamaz, hatalara neden olabilir",
+      "groupTag": "Grup sütunları \"{1}\" yerine \"{0}\" kullanmalıdır, aksi takdirde hatalar oluşabilir",
+      "scrollErrProp": "Sanal kaydırma etkinleştirildikten sonra \"{0}\" parametresi desteklenmez",
+      "errConflicts": "\"{0}\" parametresi \"{1}\" ile çakışıyor",
+      "modelConflicts": "Bağlanan alan değeri \"{0}\", \"{1}\" ile çakışıyor; bu hatalara neden olur",
+      "notSupportProp": "\"{0}\" parametresi etkinken \"{1}\" desteklenmez; \"{2}\" olmalıdır, aksi takdirde hatalar oluşabilir",
+      "reqSupportProp": "\"{0}\" kullanılırken \"{1}\" ayarlanmalıdır, aksi takdirde hatalar oluşabilir",
+      "notConflictProp": "\"{0}\" kullanılırken \"{1}\" ayarlanmalıdır, aksi takdirde işlev çakışmaları oluşabilir",
+      "unableInsert": "Belirtilen konuma eklenemiyor. Lütfen parametrelerin doğru olup olmadığını kontrol edin",
+      "useErr": "\"{0}\" modülü kurulurken bir hata oluştu. Sıra yanlış olabilir; bağımlı modüller Table'dan önce kurulmalıdır",
+      "barUnableLink": "Araç çubuğu tabloya bağlanamıyor",
+      "expandContent": "Genişletilen satırın yuvası \"content\" olmalıdır. Lütfen doğru olup olmadığını kontrol edin",
+      "reqComp": "\"{0}\" bileşeni eksik. Lütfen doğru kurulup kurulmadığını kontrol edin. https://vxeui.com/#/start/useUI/useGlobal",
+      "reqModule": "\"{0}\" modülü eksik",
+      "reqProp": "Zorunlu \"{0}\" parametresi eksik, hatalara neden olabilir",
+      "emptyProp": "\"{0}\" parametresi boş olamaz",
+      "errProp": "Desteklenmeyen \"{0}\" parametresi, muhtemelen \"{1}\"",
+      "colRepet": "column.{0}=\"{1}\" yineleniyor, bazı özellikler kullanılamayabilir",
+      "notFunc": "\"{0}\" yöntemi mevcut değil",
+      "errFunc": "\"{0}\" parametresi bir yöntem değil",
+      "notValidators": "\"{0}\" genel doğrulayıcısı mevcut değil",
+      "notFormats": "\"{0}\" genel biçimlendiricisi mevcut değil",
+      "notCommands": "\"{0}\" genel komutu mevcut değil",
+      "notSlot": "\"{0}\" yuvası mevcut değil",
+      "noTree": "Ağaç yapısı \"{0}\" desteklemiyor",
+      "noGroup": "Veriler gruplandıktan sonra \"{0}\" desteklenmez",
+      "notProp": "Desteklenmeyen \"{0}\" parametresi",
+      "returnErr": "\"{0}\" parametresinin dönüş değerinin \"{1}\" olması bekleniyor, ancak gerçekte \"{2}\"",
+      "notSupportReturn": "Dönüş değeri \"{0}\" olduğunda parametre \"{2}\" yerine \"{1}\" kullanmalıdır",
+      "checkProp": "Büyük veri hacimleri onay kutularında yavaşlamaya neden olabilir. Oluşturma hızını artırmak için \"{0}\" parametresini ayarlamanız önerilir",
+      "coverProp": "\"{0}\" öğesinin \"{1}\" parametresi birden fazla kez tanımlanmış, hatalara neden olabilir",
+      "uniField": "\"{0}\" alan adı birden fazla kez tanımlanmış, hatalara neden olabilir",
+      "repeatKey": "Yinelenen birincil anahtar {0}=\"{1}\", hatalara neden olabilir",
+      "repeatProp": "Yinelenen parametre {0}=\"{1}\", hatalara neden olabilir",
+      "delFunc": "\"{0}\" yöntemi kullanımdan kaldırıldı. Lütfen \"{1}\" kullanın",
+      "delProp": "\"{0}\" parametresi kullanımdan kaldırıldı. Lütfen \"{1}\" kullanın",
+      "delEvent": "\"{0}\" olayı kullanımdan kaldırıldı. Lütfen \"{1}\" kullanın",
+      "removeProp": "\"{0}\" parametresi kullanımdan kaldırıldı ve önerilmez, hatalara neden olabilir",
+      "errFormat": "Genel biçimlendirme içeriği \"VXETable.formats\" ile tanımlanmalıdır. \"formatter={0}\" bağlama yöntemi artık önerilmez",
+      "notType": "Desteklenmeyen dosya türü \"{0}\"",
+      "notExp": "Bu tarayıcı içe/dışa aktarmayı desteklemiyor",
+      "impFields": "İçe aktarma başarısız. Lütfen alan adlarının ve veri biçimlerinin doğru olup olmadığını kontrol edin",
+      "treeNotImp": "Ağaç tablo içe aktarmayı desteklemiyor",
+      "treeCrossDrag": "Yalnızca ilk düzey sürüklenebilir",
+      "treeDragChild": "Bir üst öğe kendi alt öğelerinin içine sürüklenemez",
+      "reqPlugin": "\"{1}\" uzantı eklentisi kurulu değil. https://vxeui.com/other{0}/#/{1}/start/npmInstall",
+      "errMaxRow": "Desteklenen en fazla {0} satırlık veri hacmi aşıldı, hatalara neden olabilir",
+      "useNew": "{0} önerilmez. Lütfen {1} kullanın",
+      "errorVersion": "Sürüm uyuşmazlığı. Geçerli sürüm {0}, desteklenen en düşük sürüm {1}",
+      "errMaxVersion": "Sürüm uyuşmazlığı. Geçerli sürüm {0}, desteklenen en yüksek sürüm {1}"
+    },
+    "table": {
+      "emptyText": "Veri yok",
+      "allTitle": "Tümünü seç/Temizle",
+      "seqTitle": "No.",
+      "actionTitle": "İşlemler",
+      "confirmFilter": "Filtrele",
+      "resetFilter": "Sıfırla",
+      "allFilter": "Tümü",
+      "sortAsc": "Artan: küçükten büyüğe",
+      "sortDesc": "Azalan: büyükten küçüğe",
+      "filter": "Seçili sütun için filtrelemeyi etkinleştir",
+      "impSuccess": "{0} kayıt başarıyla içe aktarıldı",
+      "expLoading": "Dışa aktarılıyor",
+      "expSuccess": "Dışa aktarma başarılı",
+      "expError": "Dışa aktarma başarısız",
+      "expFilename": "Disa_aktarma_{0}",
+      "expOriginFilename": "Disa_aktarma_kaynak_{0}",
+      "customTitle": "Özel ayarlar",
+      "customAll": "Tümü",
+      "customConfirm": "Onayla",
+      "customClose": "Kapat",
+      "customCancel": "İptal",
+      "customRestore": "Varsayılanlara dön",
+      "maxFixedCol": "Sabit sütun sayısı en fazla {0} olabilir",
+      "maxGroupCol": "Gruplama alanı sayısı en fazla {0} olabilir",
+      "dragTip": "Taşı: {0}",
+      "resizeColTip": "Genişlik: {0} px",
+      "resizeRowTip": "Yükseklik: {0} px",
+      "rowGroupContentTotal": "{0} ({1})",
+      "menuLoading": "Yükleniyor..."
+    },
+    "grid": {
+      "selectOneRecord": "Lütfen en az bir kayıt seçin!",
+      "deleteSelectRecord": "Seçili kayıtları silmek istediğinizden emin misiniz?",
+      "removeSelectRecord": "Seçili kayıtları kaldırmak istediğinizden emin misiniz?",
+      "dataUnchanged": "Veriler değişmedi!",
+      "delSuccess": "Seçili kayıtlar başarıyla silindi!",
+      "saveSuccess": "Başarıyla kaydedildi!",
+      "operError": "Bir hata oluştu, işlem başarısız!"
+    },
+    "select": {
+      "clear": "Temizle",
+      "allChecked": "Tümü",
+      "total": "{0} seçildi",
+      "close": "Kapat",
+      "search": "Ara",
+      "loadingText": "Yükleniyor...",
+      "emptyText": "Veri yok",
+      "maxSize": "Seçilebilecek öğe sayısı en fazla {0} olabilir",
+      "overSizeErr": "Seçilebilecek en fazla {0} öğe sınırı aşıldı, fazlası yok sayılacak!",
+      "searchEmpty": "Eşleşen veri yok!"
+    },
+    "list": {
+      "allChecked": "Tümü",
+      "dragTip": "Taşı: {0}"
+    },
+    "tree": {
+      "searchEmpty": "Eşleşen veri yok!",
+      "dragTip": "Taşı: {0}"
+    },
+    "treeSelect": {
+      "clearChecked": "Temizle",
+      "allChecked": "Tümü",
+      "allExpand": "Tümünü genişlet",
+      "clearExpand": "Tümünü daralt",
+      "total": "{0} seçildi",
+      "filterCount": "{0} kayıt bulundu",
+      "close": "Kapat",
+      "search": "Ara",
+      "emptyText": "Veri yok"
+    },
+    "tableSelect": {
+      "filterCount": "{0} kayıt bulundu"
+    },
+    "pager": {
+      "goto": "Git",
+      "gotoTitle": "Sayfa",
+      "pagesize": "{0}/sayfa",
+      "total": "Toplam {0} kayıt",
+      "pageClassifier": "Sayfa",
+      "homePage": "İlk sayfa",
+      "homePageTitle": "İlk sayfa",
+      "prevPage": "Önceki",
+      "prevPageTitle": "Önceki",
+      "nextPage": "Sonraki",
+      "nextPageTitle": "Sonraki",
+      "prevJump": "Geri atla",
+      "prevJumpTitle": "Geri atla",
+      "nextJump": "İleri atla",
+      "nextJumpTitle": "İleri atla",
+      "endPage": "Son sayfa",
+      "endPageTitle": "Son sayfa"
+    },
+    "alert": {
+      "title": "Sistem bildirimi"
+    },
+    "button": {
+      "confirm": "Onayla",
+      "cancel": "İptal",
+      "clear": "Temizle"
+    },
+    "filter": {
+      "search": "Ara"
+    },
+    "custom": {
+      "cstmTitle": "Özel ayarlar",
+      "cstmRestore": "Varsayılanlara dön",
+      "cstmCancel": "İptal",
+      "cstmConfirm": "Tamam",
+      "cstmConfirmRestore": "Varsayılan sütun yapılandırmasına dönmek istediğinizden emin misiniz?",
+      "cstmDragTarget": "Taşı: {0}",
+      "setting": {
+        "colSort": "Sıralama",
+        "sortHelpTip": "Sürüklemeye başlamak için simgeye tıklayın",
+        "colTitle": "Sütun başlığı",
+        "colResizable": "Sütun genişliği (px)",
+        "colVisible": "Görünür",
+        "colFixed": "Sabit sütun",
+        "colFixedMax": "Sabit sütunlar ({0})",
+        "colAlign": "Hizalama",
+        "colHeadAlign": "Başlık hizalaması",
+        "colFootAlign": "Alt bilgi hizalaması",
+        "fixedLeft": "Sol",
+        "fixedUnset": "Yok",
+        "fixedRight": "Sağ",
+        "alignLeft": "Sol",
+        "alignCenter": "Orta",
+        "alignRight": "Sağ",
+        "moveUp": "Yukarı",
+        "moveDn": "Aşağı",
+        "putTop": "En üste",
+        "putBottom": "En alta",
+        "moveUpTitle": "Yukarı taşımak için tıklayın",
+        "moveDnTitle": "Aşağı taşımak için tıklayın",
+        "putTopTitle": "En üste taşımak için tıklayın",
+        "putBottomTitle": "En alta taşımak için tıklayın",
+        "anLeftTitle": "Sola hizala",
+        "anCenterTitle": "Ortala",
+        "anRightTitle": "Sağa hizala"
+      }
+    },
+    "import": {
+      "modes": {
+        "covering": "Üzerine yaz (tablo verilerinin doğrudan üzerine yazar)",
+        "insert": "Sona ekle (yeni verileri tablonun sonuna ekler)",
+        "insertTop": "Başa ekle (yeni verileri tablonun başına ekler)",
+        "insertBottom": "Sona ekle (yeni verileri tablonun sonuna ekler)"
+      },
+      "impTitle": "Verileri içe aktar",
+      "impFile": "Dosya adı",
+      "impSelect": "Dosya seç",
+      "impType": "Dosya türü",
+      "impOpts": "Seçenekler",
+      "impMode": "İçe aktarma modu",
+      "impConfirm": "İçe aktar",
+      "impCancel": "İptal"
+    },
+    "export": {
+      "types": {
+        "csv": "CSV (virgülle ayrılmış)(*.csv)",
+        "html": "Web sayfası (*.html)",
+        "xml": "XML verisi (*.xml)",
+        "txt": "Metin dosyası (sekmeyle ayrılmış)(*.txt)",
+        "xls": "Excel 97-2003 çalışma kitabı (*.xls)",
+        "xlsx": "Excel çalışma kitabı (*.xlsx)",
+        "pdf": "PDF (*.pdf)"
+      },
+      "modes": {
+        "empty": "Boş veri",
+        "current": "Geçerli veriler (geçerli sayfadaki veriler)",
+        "selected": "Seçili veriler (geçerli sayfada seçilen veriler)",
+        "all": "Tüm veriler (tüm sayfalardaki veriler dâhil)"
+      },
+      "printTitle": "Verileri yazdır",
+      "expTitle": "Verileri dışa aktar",
+      "expName": "Dosya adı",
+      "expNamePlaceholder": "Lütfen dosya adını girin",
+      "expSheetName": "Başlık",
+      "expSheetNamePlaceholder": "Lütfen başlık girin",
+      "expType": "Kaydetme türü",
+      "expMode": "Veri seç",
+      "expCurrentColumn": "Tüm alanlar",
+      "expColumn": "Alan seç",
+      "widthMode": "Sütun genişliği ayarları",
+      "wModeTitle": "Yazdırırken sütun genişliklerinin nasıl oluşturulacağını ayarlayın",
+      "wdModes": {
+        "default": "Varsayılan",
+        "auto": "Otomatik (sütun genişliklerini içeriğe göre ayarlar)",
+        "scale": "Ölçekli (sütun genişliklerini sayfa ölçeğine göre oluşturur)"
+      },
+      "expOpts": "Seçenekler",
+      "expOptHeader": "Başlık",
+      "expHeaderTitle": "Başlık gerekli mi",
+      "expOptFooter": "Alt bilgi",
+      "expFooterTitle": "Alt bilgi gerekli mi",
+      "expOptColgroup": "Gruplanmış başlık",
+      "expOptTitle": "Sütun başlıkları",
+      "expTitleTitle": "Sütun başlıkları kullanılsın mı; aksi takdirde alan adları gösterilir",
+      "expColgroupTitle": "Varsa gruplanmış yapıdaki başlıkları destekler",
+      "expOptMerge": "Birleştir",
+      "expMergeTitle": "Varsa birleştirilmiş yapıdaki hücreleri destekler",
+      "expOptAllExpand": "Ağacı genişlet",
+      "expAllExpandTitle": "Varsa hiyerarşik verilerin tamamen genişletilmesini destekler",
+      "expOptTreeAllExpand": "Ağacı genişlet",
+      "expTreeAllExpandTitle": "Varsa tüm ağaç düzeylerini otomatik olarak genişletir",
+      "expOptRowGroupAllExpand": "Grupları genişlet",
+      "expRowGroupAllExpandTitle": "Varsa tüm grup düzeylerini otomatik olarak genişletir",
+      "expOptUseStyle": "Stiller",
+      "expUseStyleTitle": "Varsa stilli hücreleri destekler",
+      "expOptOriginal": "Kaynak veri",
+      "expOriginalTitle": "Kaynak veriyse tabloya içe aktarmayı destekler",
+      "expPrint": "Yazdır",
+      "expConfirm": "Dışa aktar",
+      "expCancel": "İptal"
+    },
+    "modal": {
+      "errTitle": "Hata",
+      "zoomMin": "Simge durumuna küçült",
+      "zoomIn": "Ekranı kapla",
+      "zoomOut": "Önceki boyuta getir",
+      "close": "Kapat",
+      "miniMaxSize": "Simge durumundaki pencere sayısı {0} değerini aşamaz",
+      "footPropErr": "show-footer yalnızca alt bilgiyi etkinleştirmek için kullanılır ve show-confirm-button | show-cancel-button | slots ile birlikte kullanılmalıdır"
+    },
+    "drawer": {
+      "close": "Kapat"
+    },
+    "form": {
+      "folding": "Daralt",
+      "unfolding": "Genişlet"
+    },
+    "toolbar": {
+      "import": "İçe aktar",
+      "export": "Dışa aktar",
+      "print": "Yazdır",
+      "refresh": "Yenile",
+      "zoomIn": "Tam ekran",
+      "zoomOut": "Önceki boyuta getir",
+      "custom": "Özel ayarlar",
+      "customAll": "Tümü",
+      "customConfirm": "Onayla",
+      "customRestore": "Sıfırla",
+      "fixedLeft": "Sola dondur",
+      "fixedRight": "Sağa dondur",
+      "cancelFixed": "Dondurmayı kaldır"
+    },
+    "iconPicker": {
+      "search": "Ara",
+      "emptyText": "Veri yok"
+    },
+    "datePicker": {
+      "yearTitle": "{0}"
+    },
+    "dateRangePicker": {
+      "pleaseRange": "Lütfen başlangıç ve bitiş tarihini seçin"
+    },
+    "input": {
+      "date": {
+        "m1": "Oca",
+        "m2": "Şub",
+        "m3": "Mar",
+        "m4": "Nis",
+        "m5": "May",
+        "m6": "Haz",
+        "m7": "Tem",
+        "m8": "Ağu",
+        "m9": "Eyl",
+        "m10": "Eki",
+        "m11": "Kas",
+        "m12": "Ara",
+        "quarterLabel": "{0}",
+        "monthLabel": "{0}",
+        "dayLabel": "{0} {1}",
+        "labelFormat": {
+          "date": "yyyy-MM-dd",
+          "time": "HH:mm:ss",
+          "datetime": "yyyy-MM-dd HH:mm:ss",
+          "week": "yyyy [yılı] WW. [hafta]",
+          "month": "yyyy-MM",
+          "quarter": "yyyy q. [çeyrek]",
+          "year": "yyyy"
+        },
+        "weeks": {
+          "w": "",
+          "w0": "Paz",
+          "w1": "Pzt",
+          "w2": "Sal",
+          "w3": "Çar",
+          "w4": "Per",
+          "w5": "Cum",
+          "w6": "Cmt"
+        },
+        "months": {
+          "m0": "Ocak",
+          "m1": "Şubat",
+          "m2": "Mart",
+          "m3": "Nisan",
+          "m4": "Mayıs",
+          "m5": "Haziran",
+          "m6": "Temmuz",
+          "m7": "Ağustos",
+          "m8": "Eylül",
+          "m9": "Ekim",
+          "m10": "Kasım",
+          "m11": "Aralık"
+        },
+        "quarters": {
+          "q1": "1. çeyrek",
+          "q2": "2. çeyrek",
+          "q3": "3. çeyrek",
+          "q4": "4. çeyrek"
+        }
+      }
+    },
+    "calendar": {
+      "yearLabel": "{0}",
+      "monthLabel": "{0}"
+    },
+    "cascader": {
+      "clearChecked": "Temizle",
+      "allChecked": "Tümü",
+      "total": "{0} seçildi",
+      "close": "Kapat",
+      "search": "Ara"
+    },
+    "numberInput": {
+      "currencySymbol": "₺"
+    },
+    "imagePreview": {
+      "popupTitle": "Önizleme",
+      "operBtn": {
+        "zoomOut": "Uzaklaştır",
+        "zoomIn": "Yakınlaştır",
+        "pctFull": "Sayfaya sığdır",
+        "pct11": "Özgün boyut",
+        "rotateLeft": "Sola döndür",
+        "rotateRight": "Sağa döndür",
+        "print": "Resmi yazdırmak için tıklayın",
+        "download": "Resmi indirmek için tıklayın"
+      }
+    },
+    "upload": {
+      "fileBtnText": "Yüklemek için tıklayın veya sürükleyin",
+      "imgBtnText": "Yüklemek için tıklayın veya sürükleyin",
+      "dragPlaceholder": "Yüklemek için dosyaları buraya sürükleyin",
+      "imgSizeHint": "Tek resim {0}",
+      "imgCountHint": "En fazla {0} resim",
+      "fileTypeHint": "Desteklenen dosya türleri: {0}",
+      "fileSizeHint": "Tek dosya boyutu {0} değerini aşamaz",
+      "fileCountHint": "En fazla {0} dosya yüklenebilir",
+      "uploadTypeErr": "Dosya türü uyuşmuyor!",
+      "overCountErr": "En fazla {0} dosya seçebilirsiniz!",
+      "overCountExtraErr": "En fazla {0} sınırı aşıldı, fazladan {1} dosya yok sayılacak!",
+      "overSizeErr": "Dosya boyutu {0} değerini aşamaz!",
+      "manualUpload": "Yüklemek için tıklayın",
+      "reUpload": "Yeniden yükle",
+      "uploadProgress": "Yükleniyor %{0}",
+      "uploadErr": "Yükleme başarısız",
+      "uploadSuccess": "Yükleme başarılı",
+      "moreBtnText": "Daha fazla ({0})",
+      "moreImgBtnText": "Resimler ({0})",
+      "moreFileBtnText": "Dosyalar ({0})",
+      "viewItemTitle": "Görüntülemek için tıklayın",
+      "morePopup": {
+        "readTitle": "Listeyi görüntüle",
+        "imageTitle": "Resim yükle",
+        "fileTitle": "Dosya yükle"
+      }
+    },
+    "empty": {
+      "defText": "Veri yok"
+    },
+    "colorPicker": {
+      "clear": "Temizle",
+      "confirm": "Onayla",
+      "copySuccess": "Panoya kopyalandı: {0}",
+      "hex": "HEX"
+    },
+    "formDesign": {
+      "formName": "Form adı",
+      "defFormTitle": "Adsız form",
+      "widgetPropTab": "Bileşen özellikleri",
+      "widgetFormTab": "Form özellikleri",
+      "error": {
+        "wdFormUni": "Bu türden bileşen forma yalnızca bir kez eklenebilir",
+        "wdSubUni": "Bu türden bileşen alt tabloya yalnızca bir kez eklenebilir"
+      },
+      "styleSetting": {
+        "btn": "Stil ayarları",
+        "title": "Form stil ayarları",
+        "layoutTitle": "Bileşen düzeni",
+        "verticalLayout": "Dikey düzen",
+        "horizontalLayout": "Yatay düzen",
+        "styleTitle": "Başlık stili",
+        "boldTitle": "Kalın başlık",
+        "fontBold": "Kalın",
+        "fontNormal": "Normal",
+        "colonTitle": "İki nokta göster",
+        "colonVisible": "Göster",
+        "colonHidden": "Gizle",
+        "alignTitle": "Hizalama",
+        "widthTitle": "Başlık genişliği",
+        "alignLeft": "Sol",
+        "alignRight": "Sağ",
+        "unitPx": "px",
+        "unitPct": "%"
+      },
+      "widget": {
+        "group": {
+          "base": "Temel bileşenler",
+          "layout": "Düzen bileşenleri",
+          "system": "Sistem bileşenleri",
+          "module": "Modül bileşenleri",
+          "chart": "Grafik bileşenleri",
+          "advanced": "Gelişmiş bileşenler"
+        },
+        "copyTitle": "Kopya_{0}",
+        "component": {
+          "input": "Giriş kutusu",
+          "textarea": "Metin alanı",
+          "select": "Açılır liste",
+          "row": "Bir satır çok sütun",
+          "title": "Başlık",
+          "text": "Metin",
+          "subtable": "Alt tablo",
+          "VxeSwitch": "Evet/Hayır",
+          "VxeInput": "Giriş kutusu",
+          "VxeNumberInput": "Sayı",
+          "VxeDatePicker": "Tarih",
+          "VxeTextarea": "Metin alanı",
+          "VxeSelect": "Açılır liste",
+          "VxeTreeSelect": "Ağaç seçimi",
+          "VxeRadioGroup": "Radyo düğmesi grubu",
+          "VxeCheckboxGroup": "Onay kutusu grubu",
+          "VxeUploadFile": "Dosya",
+          "VxeUploadImage": "Resim",
+          "VxeRate": "Puanlama",
+          "VxeSlider": "Kaydırıcı"
+        },
+        "row": {
+          "placeholder": "bileşen konumu"
+        }
+      },
+      "widgetProp": {
+        "name": "Bileşen adı",
+        "placeholder": "Yer tutucu",
+        "required": "Zorunlu doğrulama",
+        "multiple": "Çoklu seçime izin ver",
+        "displaySetting": {
+          "name": "Görüntüleme ayarları",
+          "pc": "Masaüstü",
+          "mobile": "Mobil",
+          "visible": "Görünür",
+          "hidden": "Gizli"
+        },
+        "dataSource": {
+          "name": "Veri kaynağı",
+          "defValue": "Seçenek {0}",
+          "addOption": "Seçenek ekle",
+          "batchEditOption": "Toplu düzenle",
+          "batchEditTip": "Her satır bir seçeneğe karşılık gelir; tablolardan, Excel'den veya WPS'ten doğrudan kopyalayıp yapıştırabilirsiniz.",
+          "batchEditSubTip": "Her satır bir seçeneğe karşılık gelir; gruplarda alt öğeler boşluk veya sekmeyle başlayabilir. Tablolardan, Excel'den veya WPS'ten doğrudan kopyalayıp yapıştırabilirsiniz.",
+          "buildOption": "Seçenekleri oluştur"
+        },
+        "rowProp": {
+          "colSize": "Sütun sayısı",
+          "col2": "İki sütun",
+          "col3": "Üç sütun",
+          "col4": "Dört sütun",
+          "col6": "Altı sütun",
+          "layout": "Düzen"
+        },
+        "textProp": {
+          "name": "İçerik",
+          "alignTitle": "Hizalama",
+          "alignLeft": "Sol",
+          "alignCenter": "Orta",
+          "alignRight": "Sağ",
+          "colorTitle": "Yazı rengi",
+          "sizeTitle": "Yazı boyutu",
+          "boldTitle": "Kalın yazı",
+          "fontNormal": "Normal",
+          "fontBold": "Kalın"
+        },
+        "subtableProp": {
+          "seqTitle": "No.",
+          "showSeq": "Satır numarasını göster",
+          "showCheckbox": "Çoklu seçime izin ver",
+          "errSubDrag": "Bu bileşen alt tablolarda desteklenmez, lütfen başka bir bileşen kullanın",
+          "colPlace": "Bileşeni buraya sürükleyin"
+        },
+        "uploadProp": {
+          "limitFileCount": "Dosya sayısı sınırı",
+          "limitFileSize": "Dosya boyutu sınırı",
+          "multiFile": "Birden fazla dosya yüklemeye izin ver",
+          "limitImgCount": "Resim sayısı sınırı",
+          "limitImgSize": "Resim boyutu sınırı",
+          "multiImg": "Birden fazla resim yüklemeye izin ver"
+        },
+        "rules": {
+          "required": "Zorunlu alan"
+        }
+      }
+    },
+    "listDesign": {
+      "fieldSettingTab": "Alan ayarları",
+      "listSettingTab": "Seçenekler",
+      "searchTitle": "Arama koşulları",
+      "listTitle": "Liste alanları",
+      "searchField": "Arama alanı",
+      "listField": "Liste alanı",
+      "activeBtn": {
+        "ActionButtonUpdate": "Düzenle",
+        "ActionButtonDelete": "Sil"
+      },
+      "search": {
+        "addBtn": "Düzenle",
+        "emptyText": "Arama koşulu yapılandırılmadı",
+        "editPopupTitle": "Arama alanını düzenle"
+      },
+      "searchPopup": {
+        "colTitle": "Başlık",
+        "saveBtn": "Kaydet"
+      }
+    },
+    "text": {
+      "copySuccess": "Panoya kopyalandı",
+      "copyError": "Bu işlem mevcut ortamda desteklenmiyor"
+    },
+    "countdown": {
+      "formats": {
+        "yyyy": "Yıl",
+        "MM": "Ay",
+        "dd": "Gün",
+        "HH": "Saat",
+        "mm": "Dakika",
+        "ss": "Saniye"
+      }
+    },
+    "contextMenu": {
+      "loadingText": "Yükleniyor..."
+    },
+    "switch": {
+      "onText": "Açık",
+      "offText": "Kapalı"
+    },
+    "gantt": {
+      "tFullFormat": {
+        "year": "{yyyy}",
+        "quarter": "{yyyy} {q}. çeyrek",
+        "month": "{MM}.{yyyy}",
+        "week": "{yyyy} {W}. hafta",
+        "day": "{dd}.{MM}.{yyyy} {eLabel}",
+        "date": "{dd}.{MM}.{yyyy}",
+        "hour": "{dd}.{MM}.{yyyy} {HH}:00",
+        "minute": "{dd}.{MM}.{yyyy} {HH}:{mm}",
+        "second": "{dd}.{MM}.{yyyy} {HH}:{mm}:{ss}"
+      },
+      "tSimpleFormat": {
+        "year": "{yyyy}",
+        "quarter": "Ç{q}",
+        "month": "{M}",
+        "week": "H{W}",
+        "day": "{eLabel}",
+        "date": "{d}",
+        "hour": "{HH}",
+        "minute": "{mm}",
+        "second": "{ss}"
+      },
+      "stepFormat": {
+        "year": "{start.yyyy}~{end.yyyy}",
+        "quarter": "Ç{start.q}~Ç{end.q}",
+        "month": "{start.M}~{end.M}",
+        "week": "H{start.W}~H{end.W}",
+        "day": "{sE}~{eE}",
+        "date": "{start.d}~{end.d}",
+        "hour": "{start.HH}~{end.HH}",
+        "minute": "{start.mm}~{end.mm}",
+        "second": "{start.ss}~{end.ss}"
+      },
+      "dayss": {
+        "w0": "Paz",
+        "w1": "Pzt",
+        "w2": "Sal",
+        "w3": "Çar",
+        "w4": "Per",
+        "w5": "Cum",
+        "w6": "Cmt"
+      },
+      "days": {
+        "w0": "Paz",
+        "w1": "Pzt",
+        "w2": "Sal",
+        "w3": "Çar",
+        "w4": "Per",
+        "w5": "Cum",
+        "w6": "Cmt"
+      }
+    },
+    "plugins": {
+      "extendCellArea": {
+        "area": {
+          "mergeErr": "Bu işlem birleştirilmiş hücrelerde yapılamaz",
+          "multiErr": "Bu işlem birden fazla seçili alanda yapılamaz",
+          "selectErr": "Belirtilen alandaki hücrelerde işlem yapılamıyor",
+          "extendErr": "Bu işlemi yapmak için tüm birleştirilmiş hücreler aynı boyutta olmalıdır",
+          "pasteMultiErr": "Yapıştırılamıyor. Bu işlem için kopyalanan alan ile yapıştırma alanı aynı boyutta olmalıdır",
+          "cpInvalidErr": "Seçili alan yasaklı sütunlar ({0}) içerdiği için bu işlem yapılamaz"
+        },
+        "fnr": {
+          "title": "Bul ve değiştir",
+          "titleFd": "Bul",
+          "titleRe": "Değiştir",
+          "findLabel": "Bul",
+          "replaceLabel": "Değiştir",
+          "findTitle": "Aranan:",
+          "replaceTitle": "Yeni değer:",
+          "tabs": {
+            "find": "Bul",
+            "replace": "Değiştir"
+          },
+          "filter": {
+            "re": "Normal ifade",
+            "whole": "Tam sözcük eşleştir",
+            "sensitive": "Büyük/küçük harfe duyarlı"
+          },
+          "btns": {
+            "findNext": "Sonrakini bul",
+            "findAll": "Tümünü bul",
+            "replace": "Değiştir",
+            "replaceAll": "Tümünü değiştir",
+            "cancel": "İptal"
+          },
+          "header": {
+            "seq": "#",
+            "cell": "Hücre",
+            "value": "Değer"
+          },
+          "body": {
+            "row": "Satır: {0}",
+            "col": "Sütun: {0}"
+          },
+          "empty": "(boş)",
+          "reError": "Geçersiz normal ifade",
+          "recordCount": "{0} hücre bulundu",
+          "notCell": "Eşleşen hücre bulunamadı",
+          "replaceSuccess": "{0} hücre başarıyla değiştirildi"
+        }
+      },
+      "extendPivotTable": {
+        "aggregation": {
+          "grouping": "Gruplama",
+          "values": "Değerler",
+          "groupPlaceholder": "Gruplamak için buraya sürükleyin",
+          "valuesPlaceholder": "Toplamak için buraya sürükleyin",
+          "dragExistCol": "Bu sütun zaten var",
+          "sortHelpTip": "Sürüklemeye başlamak için simgeye tıklayın"
+        },
+        "aggFuncs": {
+          "sum": "Toplam",
+          "count": "Sayı",
+          "avg": "Ortalama",
+          "min": "En küçük",
+          "max": "En büyük",
+          "first": "İlk",
+          "last": "Son"
+        }
+      },
+      "filterComplexInput": {
+        "menus": {
+          "fixedColumn": "Sütunu sabitle",
+          "fixedGroup": "Grubu sabitle",
+          "cancelFixed": "Sabitlemeyi kaldır",
+          "fixedLeft": "Sola sabitle",
+          "fixedRight": "Sağa sabitle"
+        },
+        "cases": {
+          "equal": "Eşittir",
+          "gt": "Büyüktür",
+          "lt": "Küçüktür",
+          "begin": "İle başlar",
+          "endin": "İle biter",
+          "include": "İçerir",
+          "isSensitive": "Büyük/küçük harfe duyarlı"
+        }
+      },
+      "filterCombination": {
+        "menus": {
+          "sort": "Sırala",
+          "clearSort": "Sıralamayı temizle",
+          "sortAsc": "Artan",
+          "sortDesc": "Azalan",
+          "fixedColumn": "Sütunu dondur",
+          "fixedGroup": "Grubu dondur",
+          "cancelFixed": "Dondurmayı kaldır",
+          "fixedLeft": "Sola sabitle",
+          "fixedRight": "Sağa sabitle",
+          "clearFilter": "Filtreyi temizle",
+          "textOption": "Metin filtresi",
+          "numberOption": "Sayı filtresi",
+          "dateOption": "Tarih filtresi"
+        },
+        "popup": {
+          "title": "Özel filtreleme yöntemi",
+          "currColumnTitle": "Gösterilecek satırlar:",
+          "and": "Ve",
+          "or": "Veya",
+          "describeHtml": "Tek bir karakter için ? kullanın<br/>Herhangi sayıda karakter için * kullanın"
+        },
+        "cases": {
+          "equal": "Eşittir",
+          "unequal": "Eşit değildir",
+          "gt": "Büyüktür",
+          "ge": "Büyük veya eşittir",
+          "lt": "Küçüktür",
+          "le": "Küçük veya eşittir",
+          "begin": "İle başlar",
+          "notbegin": "İle başlamaz",
+          "endin": "İle biter",
+          "notendin": "İle bitmez",
+          "include": "İçerir",
+          "exclude": "İçermez",
+          "between": "Arasında",
+          "isAfter": "Sonra",
+          "eqAfter": "Aynı gün veya sonra",
+          "isBefore": "Önce",
+          "eqBefore": "Aynı gün veya önce",
+          "top10": "İlk 10",
+          "aboveAverage": "Ortalamanın üstünde",
+          "belowAverage": "Ortalamanın altında",
+          "before": "Önce",
+          "after": "Sonra",
+          "tomorrow": "Yarın",
+          "today": "Bugün",
+          "yesterday": "Dün",
+          "nextWeek": "Gelecek hafta",
+          "thisWeek": "Bu hafta",
+          "lastWeek": "Geçen hafta",
+          "nextMonth": "Gelecek ay",
+          "thisMonth": "Bu ay",
+          "lastMonth": "Geçen ay",
+          "nextYear": "Gelecek yıl",
+          "thisYear": "Bu yıl",
+          "lastYear": "Geçen yıl",
+          "yearToDate": "Yılbaşından bugüne",
+          "custom": "Özel filtre",
+          "insensitive": "Büyük/küçük harfe duyarsız",
+          "isSensitive": "Büyük/küçük harfe duyarlı"
+        },
+        "empty": "(boş)",
+        "notData": "Eşleşme yok"
+      }
+    },
+    "pro": {
+      "area": {
+        "mergeErr": "Bu işlem birleştirilmiş hücrelerde yapılamaz",
+        "multiErr": "Bu işlem birden fazla seçili alanda yapılamaz",
+        "extendErr": "Bu işlemi yapmak için tüm birleştirilmiş hücreler aynı boyutta olmalıdır",
+        "pasteMultiErr": "Yapıştırılamıyor. Bu işlem için kopyalanan alan ile yapıştırma alanı aynı boyutta olmalıdır"
+      },
+      "fnr": {
+        "title": "Bul ve değiştir",
+        "titleFd": "Bul",
+        "titleRe": "Değiştir",
+        "findLabel": "Bul",
+        "replaceLabel": "Değiştir",
+        "findTitle": "Aranan:",
+        "replaceTitle": "Yeni değer:",
+        "tabs": {
+          "find": "Bul",
+          "replace": "Değiştir"
+        },
+        "filter": {
+          "re": "Normal ifade",
+          "whole": "Tam sözcük eşleştir",
+          "sensitive": "Büyük/küçük harfe duyarlı"
+        },
+        "btns": {
+          "findNext": "Sonrakini bul",
+          "findAll": "Tümünü bul",
+          "replace": "Değiştir",
+          "replaceAll": "Tümünü değiştir",
+          "cancel": "İptal"
+        },
+        "header": {
+          "seq": "#",
+          "cell": "Hücre",
+          "value": "Değer"
+        },
+        "empty": "(boş)",
+        "reError": "Geçersiz normal ifade",
+        "recordCount": "{0} hücre bulundu",
+        "notCell": "Eşleşen hücre bulunamadı",
+        "replaceSuccess": "{0} hücre başarıyla değiştirildi"
+      }
+    },
+    "renderer": {
+      "search": "Ara",
+      "cases": {
+        "equal": "Eşittir",
+        "unequal": "Eşit değildir",
+        "gt": "Büyüktür",
+        "ge": "Büyük veya eşittir",
+        "lt": "Küçüktür",
+        "le": "Küçük veya eşittir",
+        "begin": "İle başlar",
+        "notbegin": "İle başlamaz",
+        "endin": "İle biter",
+        "notendin": "İle bitmez",
+        "include": "İçerir",
+        "exclude": "İçermez",
+        "between": "Arasında",
+        "top10": "İlk 10",
+        "aboveAverage": "Ortalamanın üstünde",
+        "belowAverage": "Ortalamanın altında",
+        "custom": "Özel filtre",
+        "insensitive": "Büyük/küçük harfe duyarsız",
+        "isSensitive": "Büyük/küçük harfe duyarlı"
+      },
+      "combination": {
+        "menus": {
+          "sort": "Sırala",
+          "clearSort": "Sıralamayı temizle",
+          "sortAsc": "Artan",
+          "sortDesc": "Azalan",
+          "fixedColumn": "Sütunu dondur",
+          "fixedGroup": "Grubu dondur",
+          "cancelFixed": "Dondurmayı kaldır",
+          "fixedLeft": "Sola sabitle",
+          "fixedRight": "Sağa sabitle",
+          "clearFilter": "Filtreyi temizle",
+          "textOption": "Metin filtresi",
+          "numberOption": "Sayı filtresi",
+          "dateOption": "Tarih filtresi"
+        },
+        "popup": {
+          "title": "Özel filtreleme yöntemi",
+          "currColumnTitle": "Gösterilecek satırlar:",
+          "and": "Ve",
+          "or": "Veya",
+          "describeHtml": "Tek bir karakter için ? kullanın<br/>Herhangi sayıda karakter için * kullanın"
+        },
+        "empty": "(boş)",
+        "notData": "Eşleşme yok"
+      }
+    }
+  }
+}

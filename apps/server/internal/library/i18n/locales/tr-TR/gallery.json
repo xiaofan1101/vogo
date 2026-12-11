@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "Görsel içeriği uzantısıyla uyuşmuyor. Gerçek bir JPG, PNG, WebP veya GIF görseli yükleyin.",
+  "gallery.delete_required": "Silinecek görselleri seçin.",
+  "gallery.image_required": "Bir görsel seçin.",
+  "gallery.name_required": "Görsel adını girin.",
+  "gallery.name_too_long": "Görsel adı en fazla 64 karakter olabilir.",
+  "gallery.not_editable": "Görsel mevcut değil veya platformun yerleşik bir görseli olduğundan değiştirilemez.",
+  "gallery.some_not_editable": "Bazı görseller mevcut değil veya platformun yerleşik görselleri. Sayfayı yenileyip tekrar deneyin.",
+  "gallery.sort_out_of_range": "Sıralama değeri 0 ile 9999 arasında olmalıdır.",
+  "gallery.source_invalid": "Görsel kaynağı geçersiz.",
+  "gallery.too_large": "Galeri görselleri 50 MB'ı aşamaz.",
+  "gallery.type_unsupported": "Galeri yalnızca JPG, PNG, WebP ve GIF görsellerini destekler.",
+  "gallery.upload_required": "Yüklenecek görseli seçin."
+}

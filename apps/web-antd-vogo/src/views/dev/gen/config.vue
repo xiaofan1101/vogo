@@ -569,6 +569,7 @@ useFieldAccess('dev:gen');
           <div class="mb-2 text-xs text-gray-500">{{ file.path }}</div>
           <pre
             class="max-h-[500px] overflow-auto rounded bg-gray-50 p-4"
+            dir="ltr"
           ><code>{{ file.content }}</code></pre>
         </a-tab-pane>
       </a-tabs>

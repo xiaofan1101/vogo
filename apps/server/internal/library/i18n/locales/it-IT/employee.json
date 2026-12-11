@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "L'account è stato eliminato, quindi non è possibile modificarne il reparto.",
+  "employee.account_linked_other": "L'account è già associato a un'altra persona della directory. Verificare prima l'associazione della persona.",
+  "employee.account_missing_person": "L'account non ha un record del personale, quindi non può essere associato.",
+  "employee.account_not_found": "L'account associato a questa persona non esiste.",
+  "employee.accounts_conflict": "Questi due dipendenti sono associati ad account della console di amministrazione diversi. Risolvere prima manualmente il collegamento degli account.",
+  "employee.context_missing": "Manca il contesto di gestione del personale.",
+  "employee.dept_unavailable": "Il reparto di questa persona è stato eliminato o disabilitato. Ripristinare prima il reparto.",
+  "employee.directory_link_invalid": "L'associazione della persona della directory non è valida.",
+  "employee.link_same_record": "Selezionare due record di dipendenti diversi.",
+  "employee.link_unavailable": "Il dipendente non esiste, è già associato o non appartiene al tenant corrente.",
+  "employee.linked_other_account": "Questa persona è già associata a un altro account della console di amministrazione.",
+  "employee.local_dept_required": "Selezionare un reparto locale valido per il personale locale.",
+  "employee.local_use_binding": "Associare il personale locale tramite il collegamento degli account della fonte di identità.",
+  "employee.manage_denied": "Non si dispone dell'autorizzazione per gestire il personale dei reparti.",
+  "employee.params_invalid": "Il parametro della persona o del reparto non è valido.",
+  "employee.primary_dept_invalid": "Il reparto principale deve essere uno degli incarichi attuali del dipendente.",
+  "employee.reassign_requires_all": "Per spostare persone tra reparti è necessario un ambito dei dati che copra tutti i reparti.",
+  "employee.record_changed": "Il record del dipendente è cambiato. Aggiornare la pagina e riprovare.",
+  "employee.same_source_link": "Due identità della stessa fonte non possono essere associate allo stesso dipendente.",
+  "employee.unassigned_with_dept": "Impossibile selezionare contemporaneamente «Non assegnato» e un reparto."
+}

@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "واجهة API المفتوحة خارج نطاق التفويض المتاح للمستأجر الحالي",
+  "role_permission.conflict": "تم تحديث إعدادات الدور أو دليل الصلاحيات، يرجى إعادة التحميل ثم دمج التعديلات؛ وقد تم الاحتفاظ بالمسودة الحالية",
+  "role_permission.data_scope_invalid": "نطاق البيانات غير صالح",
+  "role_permission.data_scope_required": "يرجى اختيار نطاق البيانات",
+  "role_permission.field_not_grantable": "الحقل خارج نطاق التفويض المتاح للمستأجر الحالي",
+  "role_permission.id_invalid": "معرّف الدور غير صالح",
+  "role_permission.menu_invalid": "القائمة غير موجودة أو أن تسلسلها الهرمي غير صالح",
+  "role_permission.menu_not_grantable": "القائمة معطّلة أو لا يُسمح بمنحها",
+  "role_permission.preview_user_invalid": "معرّف حساب المعاينة غير صالح",
+  "role_permission.role_unavailable": "الدور غير موجود أو لا تملك صلاحية الوصول إليه",
+  "role_permission.too_many_departments": "يمكن اختيار 1000 قسم مخصص كحد أقصى، يرجى اختيار الأقسام الأعلى بدلًا من ذلك"
+}

@@ -278,7 +278,7 @@ function useVersion(config: FlowConfig) {
                 <div class="mb-2 text-center text-muted-foreground">↓</div>
                 <button
                   type="button"
-                  class="w-full rounded-md border bg-card p-4 text-left transition-colors"
+                  class="w-full rounded-md border bg-card p-4 text-start transition-colors"
                   :class="selected === index ? 'border-primary ring-1 ring-primary' : ''"
                   @click="selected = index"
                 >
@@ -352,7 +352,7 @@ function useVersion(config: FlowConfig) {
                   /> </a-form-item
                 ><a-form-item v-if="step.kind === 'approval'" :label="t('dueHours')">
                   <a-input-number v-model:value="step.dueHours" :min="0" :max="8760" /><span
-                    class="ml-3 text-muted-foreground"
+                    class="ms-3 text-muted-foreground"
                     >{{ t('dueHint') }}</span
                   >
                 </a-form-item>

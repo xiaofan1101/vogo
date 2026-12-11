@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "Вход",
+    "register": "Регистрация",
+    "codeLogin": "Вход по коду",
+    "qrcodeLogin": "Вход по QR-коду",
+    "forgetPassword": "Забыли пароль",
+    "profile": "Личный кабинет"
+  },
+  "dashboard": {
+    "title": "Обзор",
+    "analytics": "Аналитика",
+    "workspace": "Рабочее место",
+    "tenant": "Арендаторы",
+    "totalTenant": "Всего арендаторов",
+    "user": "Пользователи",
+    "totalUser": "Всего пользователей",
+    "online": "В сети",
+    "currentOnline": "Сейчас в сети",
+    "todayActive": "Активны сегодня",
+    "todayActiveTotal": "Активных за сегодня",
+    "registerTrend": "Динамика регистраций",
+    "activeTrend": "Динамика активности"
+  }
+}

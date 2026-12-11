@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "Giriş yap",
+    "register": "Kaydol",
+    "codeLogin": "Doğrulama koduyla giriş",
+    "qrcodeLogin": "QR kodla giriş",
+    "forgetPassword": "Parolamı unuttum",
+    "profile": "Kişisel merkez"
+  },
+  "dashboard": {
+    "title": "Genel bakış",
+    "analytics": "Analiz",
+    "workspace": "Çalışma alanı",
+    "tenant": "Kiracılar",
+    "totalTenant": "Toplam kiracı",
+    "user": "Kullanıcılar",
+    "totalUser": "Toplam kullanıcı",
+    "online": "Çevrimiçi kişi sayısı",
+    "currentOnline": "Şu an çevrimiçi",
+    "todayActive": "Bugün aktif",
+    "todayActiveTotal": "Bugünkü aktif kullanıcı sayısı",
+    "registerTrend": "Kayıt eğilimi",
+    "activeTrend": "Aktiflik eğilimi"
+  }
+}

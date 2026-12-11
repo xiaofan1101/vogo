@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "Isi permintaan melebihi batas {max} MB.",
+  "validation.form_param_invalid": "Parameter formulir {name} tidak ditulis dengan benar. Letakkan parameter array di isi permintaan JSON.",
+  "validation.param_duplicate": "Parameter {first} dan {second} duplikat.",
+  "validation.param_in_query_and_body": "Parameter {name} tidak boleh muncul sekaligus di string kueri dan isi permintaan.",
+  "validation.phone_length": "Nomor ponsel harus terdiri dari 6 hingga 32 karakter.",
+  "validation.query_invalid": "Format string kueri tidak valid.",
+  "validation.query_param_duplicate": "Parameter kueri {name} duplikat. Letakkan parameter array di isi permintaan JSON.",
+  "validation.query_param_invalid": "Parameter kueri {name} tidak ditulis dengan benar. Letakkan parameter array di isi permintaan JSON.",
+  "validation.role_permissions_incomplete": "Kirimkan keempat jenis pengaturan izin.",
+  "validation.role_versions_required": "Muat versi peran dan katalog terlebih dahulu."
+}

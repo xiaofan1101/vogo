@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "L'ID dell'elemento della coda è obbligatorio.",
+  "queue.name_invalid": "La coda non è valida.",
+  "queue.name_required": "Selezionare una coda.",
+  "queue.retry_required": "Selezionare gli elementi della coda da riprovare.",
+  "queue.status_too_long": "Lo stato della coda non può superare 16 caratteri."
+}

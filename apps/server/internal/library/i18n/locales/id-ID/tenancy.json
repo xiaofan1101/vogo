@@ -1,0 +1,9 @@
+{
+  "tenancy.platform_only": "Hanya tenant platform yang dapat mengakses ini.",
+  "tenancy.resolve_failed": "Tenant tidak dapat ditentukan.",
+  "tenancy.tenant_disabled": "Tenant Anda dinonaktifkan.",
+  "tenancy.tenant_expired": "Tenant Anda telah kedaluwarsa. Perpanjang sebelum melanjutkan.",
+  "tenancy.tenant_grace": "Tenant Anda sedang dalam masa tenggang. Segera perpanjang.",
+  "tenancy.tenant_id_invalid": "ID tenant hanya boleh berisi huruf kecil, angka, dan garis bawah, dengan panjang 1 hingga 32 karakter.",
+  "tenancy.tenant_mismatch": "ID tenant tidak cocok dengan kredensial masuk Anda."
+}

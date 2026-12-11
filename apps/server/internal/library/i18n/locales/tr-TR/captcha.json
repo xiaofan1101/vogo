@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "Doğrulama kodu en fazla 16 karakter olabilir.",
+  "captcha.id_invalid": "Doğrulama kodu kimliği geçersiz.",
+  "captcha.invalid": "Görsel doğrulama kodu yanlış veya süresi dolmuş. Yeniden girin.",
+  "captcha.required": "Görsel doğrulama kodunu girin.",
+  "captcha.too_frequent": "Doğrulama kodu çok sık istendi. Lütfen daha sonra tekrar deneyin.",
+  "captcha.unavailable": "Doğrulama kodu hizmeti geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin."
+}

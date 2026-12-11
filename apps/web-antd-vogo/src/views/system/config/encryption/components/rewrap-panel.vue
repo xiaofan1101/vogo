@@ -125,7 +125,7 @@ function start() {
         >
           <span class="break-all font-mono text-xs">{{ row.ref }}</span>
           <a-tag v-if="row.isCurrent" color="blue">{{ t('currentKey') }}</a-tag>
-          <span class="ml-auto">{{ t('remainingCount', { count: row.count }) }}</span>
+          <span class="ms-auto">{{ t('remainingCount', { count: row.count }) }}</span>
         </li>
       </ul>
     </template>

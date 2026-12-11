@@ -293,7 +293,7 @@ async function reloadAfterGroup() {
           <a-button type="primary" @click="handleListSearch">
             {{ $t('member.common.search') }}
           </a-button>
-          <a-button class="ml-2" @click="handleListReset">{{ $t('member.common.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleListReset">{{ $t('member.common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -370,7 +370,7 @@ async function reloadAfterGroup() {
             <a-tag
               v-if="record.email"
               :color="record.emailVerified ? 'green' : 'default'"
-              class="ml-1"
+              class="ms-1"
             >
               {{
                 record.emailVerified

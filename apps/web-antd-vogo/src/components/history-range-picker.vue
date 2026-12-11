@@ -174,6 +174,6 @@ function confirm() {
 }
 
 .history-range-picker-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 </style>

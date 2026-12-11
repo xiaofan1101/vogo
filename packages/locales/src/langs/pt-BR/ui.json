@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Informe {0}",
+    "selectRequired": "Selecione {0}",
+    "minLength": "{0} deve ter pelo menos {1} caracteres",
+    "maxLength": "{0} pode ter no máximo {1} caracteres",
+    "length": "{0} deve ter {1} caracteres",
+    "alreadyExists": "{0} `{1}` já existe",
+    "startWith": "{0} deve começar com `{1}`",
+    "invalidURL": "Informe uma URL válida",
+    "sizeLimit": "O tamanho do arquivo não pode exceder {0} MB",
+    "previewWarning": "Não é possível abrir o arquivo: não há URL nem endereço de visualização disponível"
+  },
+  "actionTitle": {
+    "edit": "Editar {0}",
+    "create": "Criar {0}",
+    "delete": "Excluir {0}",
+    "view": "Visualizar {0}"
+  },
+  "actionMessage": {
+    "deleteConfirm": "Tem certeza de que deseja excluir {0}?",
+    "deleting": "Excluindo {0}...",
+    "deleteSuccess": "{0} excluído com sucesso",
+    "operationSuccess": "Operação concluída com sucesso",
+    "operationFailed": "Falha na operação"
+  },
+  "placeholder": {
+    "input": "Informe",
+    "select": "Selecione",
+    "upload": "Clique para enviar"
+  },
+  "captcha": {
+    "title": "Conclua a verificação de segurança",
+    "sliderSuccessText": "Verificado",
+    "sliderDefaultText": "Arraste o controle deslizante",
+    "sliderRotateDefaultTip": "Clique na imagem para atualizar",
+    "sliderTranslateDefaultTip": "Clique na imagem para atualizar",
+    "sliderRotateFailTip": "Falha na verificação",
+    "sliderRotateSuccessTip": "Verificação concluída em {0} segundos",
+    "sliderTranslateFailTip": "Falha na verificação",
+    "sliderTranslateSuccessTip": "Verificação concluída em {0} segundos",
+    "alt": "Aceita o valor do atributo src da tag img",
+    "refreshAriaLabel": "Atualizar captcha",
+    "confirmAriaLabel": "Confirmar seleção",
+    "confirm": "Confirmar",
+    "pointAriaLabel": "Ponto de clique",
+    "clickInOrder": "Clique na ordem indicada"
+  },
+  "iconPicker": {
+    "placeholder": "Selecione um ícone",
+    "search": "Pesquisar ícone..."
+  },
+  "jsonViewer": {
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "about": {
+    "title": "Sobre",
+    "description": "Uma solução administrativa moderna e pronta para uso, construída com tecnologias de ponta como Vue 3, Vite, Tailwind CSS e TypeScript. Segue padrões de código rigorosos e oferece amplas opções de configuração, soluções práticas e muitos exemplos para projetos de médio e grande porte. Também é um excelente recurso para aprender e explorar o desenvolvimento front-end.",
+    "basicInformation": "Informações básicas",
+    "version": "Versão",
+    "license": "Licença de código aberto",
+    "buildTime": "Último build",
+    "homepage": "Página inicial",
+    "documentation": "Documentação",
+    "preview": "Demonstração",
+    "author": "Autor",
+    "viewLink": "Ver",
+    "productionDependencies": "Dependências de produção",
+    "developmentDependencies": "Dependências de desenvolvimento"
+  },
+  "workbenchHeader": {
+    "todo": "Pendências",
+    "projects": "Projetos",
+    "teams": "Equipes"
+  },
+  "crop": {
+    "title": "Recortar imagem",
+    "titleTip": "Proporção de recorte {0}",
+    "confirm": "Recortar",
+    "cancel": "Cancelar recorte",
+    "errorTip": "Erro ao recortar",
+    "loadTimeout": "O carregamento da imagem excedeu o tempo limite de 10 segundos",
+    "loadFailed": "Falha ao carregar a imagem: {0}",
+    "originalImage": "Imagem original a recortar"
+  },
+  "formArray": {
+    "actions": "Ações",
+    "addRow": "Adicionar linha",
+    "empty": "Sem dados"
+  },
+  "tiptap": {
+    "placeholder": "Informe o conteúdo...",
+    "prompts": {
+      "image": "Informe a URL da imagem",
+      "link": "Informe a URL do link"
+    },
+    "toolbar": {
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "underline": "Sublinhado",
+      "strike": "Tachado",
+      "code": "Código",
+      "codeBlock": "Bloco de código",
+      "heading": "Título",
+      "paragraph": "Parágrafo",
+      "heading1": "T1",
+      "heading2": "T2",
+      "heading3": "T3",
+      "heading4": "T4",
+      "bulletList": "Marcadores",
+      "orderedList": "Numeração",
+      "blockquote": "Citação",
+      "link": "Link",
+      "unlink": "Remover link",
+      "image": "Imagem",
+      "imageUrl": "URL da imagem",
+      "imageUpload": "Enviar imagem",
+      "textColor": "Cor do texto",
+      "highlightColor": "Cor de realce",
+      "alignLeft": "Esquerda",
+      "alignCenter": "Centro",
+      "alignRight": "Direita",
+      "preview": "Visualizar",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "clear": "Limpar"
+    },
+    "upload": {
+      "fileTooLarge": "O tamanho do arquivo excede o limite",
+      "fileTypeNotAllowed": "Tipo de arquivo não permitido",
+      "onlySingleImage": "Só é possível enviar uma imagem por vez; a primeira foi selecionada",
+      "uploadFailed": "Falha no envio"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Ops! Página não encontrada",
+    "pageNotFoundDesc": "Desculpe, não encontramos a página que você procura.",
+    "forbidden": "Ops! Acesso negado",
+    "forbiddenDesc": "Desculpe, você não tem permissão para acessar esta página.",
+    "internalError": "Ops! Algo deu errado",
+    "internalErrorDesc": "Desculpe, o servidor encontrou um erro.",
+    "offline": "Página offline",
+    "offlineError": "Ops! Erro de rede",
+    "offlineErrorDesc": "Desculpe, não foi possível conectar à internet. Verifique sua conexão.",
+    "comingSoon": "Em breve",
+    "http": {
+      "requestTimeout": "A requisição excedeu o tempo limite. Tente novamente mais tarde.",
+      "networkError": "Ocorreu um erro de rede. Verifique sua conexão com a internet e tente novamente.",
+      "badRequest": "Requisição inválida. Verifique os dados informados e tente novamente.",
+      "unauthorized": "Não autorizado. Entre para continuar.",
+      "forbidden": "Proibido. Você não tem permissão para acessar este recurso.",
+      "notFound": "Não encontrado. O recurso solicitado não foi encontrado.",
+      "internalServerError": "Erro interno do servidor. Algo deu errado do nosso lado. Tente novamente mais tarde."
+    }
+  },
+  "widgets": {
+    "document": "Documentação",
+    "qa": "Perguntas e respostas",
+    "setting": "Configurações",
+    "logoutTip": "Deseja sair?",
+    "viewAll": "Ver todas as mensagens",
+    "notifications": "Notificações",
+    "markAllAsRead": "Marcar todas como lidas",
+    "clearNotifications": "Limpar",
+    "checkUpdatesTitle": "Nova versão disponível",
+    "checkUpdatesDescription": "Clique para atualizar e obter a versão mais recente",
+    "search": {
+      "title": "Pesquisar",
+      "searchNavigate": "Pesquisar na navegação",
+      "select": "Selecionar",
+      "navigate": "Navegar",
+      "close": "Fechar",
+      "noResults": "Nenhum resultado encontrado",
+      "noRecent": "Nenhum histórico de pesquisa",
+      "recent": "Histórico de pesquisa"
+    },
+    "lockScreen": {
+      "title": "Bloquear tela",
+      "placeholder": "Informe sua senha de login",
+      "locked": "Tela bloqueada",
+      "lockedJustNow": "Bloqueada agora mesmo",
+      "lockedMinutes": "Bloqueada há {minutes} min",
+      "lockedHours": "Bloqueada há {hours} h {minutes} min",
+      "greeting": {
+        "morning": "Bom dia, {name}",
+        "noon": "Boa tarde, {name}",
+        "afternoon": "Boa tarde, {name}",
+        "evening": "Boa noite, {name}"
+      },
+      "unlock": "Desbloquear",
+      "backToLogin": "Voltar ao login",
+      "unlockUnsupported": "Este aplicativo não pode ser desbloqueado aqui. Volte à página de login e entre novamente."
+    },
+    "timezone": {
+      "setTimezone": "Definir fuso horário",
+      "setSuccess": "Fuso horário definido com sucesso",
+      "search": "Pesquise por fuso horário ou deslocamento, por exemplo, Shanghai ou +08",
+      "noMatch": "Nenhum fuso horário correspondente"
+    }
+  }
+}

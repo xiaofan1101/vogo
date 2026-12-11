@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "Можно выбрать не более 8 каналов уведомлений, а код каждого канала не может быть длиннее 16 символов.",
+  "notice.content_required": "Введите содержимое.",
+  "notice.content_too_long": "Содержимое не может быть длиннее 20000 символов.",
+  "notice.delete_required": "Выберите объявления для удаления.",
+  "notice.id_required": "Укажите ID объявления.",
+  "notice.items_required": "Выберите уведомления.",
+  "notice.keyword_too_long": "Ключевое слово поиска не может быть длиннее 128 символов.",
+  "notice.message_id_required": "Укажите ID сообщения.",
+  "notice.sms_template_invalid": "Недопустимый шаблон SMS.",
+  "notice.sms_variables_too_many": "Можно добавить не более 20 переменных SMS.",
+  "notice.source_kind_invalid": "Недопустимый источник сообщения.",
+  "notice.target_type_invalid": "Недопустимая область получателей.",
+  "notice.target_users_too_many": "Можно указать не более 500 получателей. Чтобы указать больше, выберите всех пользователей.",
+  "notice.title_required": "Введите заголовок.",
+  "notice.title_too_long": "Заголовок не может быть длиннее 128 символов.",
+  "notice.type_invalid": "Недопустимый тип."
+}

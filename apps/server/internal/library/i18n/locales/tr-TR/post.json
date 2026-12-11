@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "Pozisyon kodu zaten mevcut.",
+  "post.code_filter_too_long": "Pozisyon kodu filtresi en fazla 200 karakter olabilir.",
+  "post.code_required": "Pozisyon kodunu girin.",
+  "post.code_too_long": "Pozisyon kodu en fazla 64 karakter olabilir.",
+  "post.delete_ids_required": "Silinecek pozisyonları seçin.",
+  "post.ids_required": "Pozisyon seçin.",
+  "post.name_required": "Pozisyon adını girin.",
+  "post.name_too_long": "Pozisyon adı en fazla 64 karakter olabilir.",
+  "post.not_found": "Pozisyon mevcut değil.",
+  "post.not_found_or_deleted": "Pozisyon mevcut değil veya silinmiş.",
+  "post.seed.ceo": "Genel müdür",
+  "post.seed.cto": "Teknik direktör",
+  "post.seed.dev": "Yazılım geliştirici",
+  "post.some_not_found": "Bazı pozisyonlar mevcut değil veya silinmiş. Sayfayı yenileyip tekrar deneyin."
+}

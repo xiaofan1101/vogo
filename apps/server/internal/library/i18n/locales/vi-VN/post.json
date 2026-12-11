@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "Mã chức vụ đã tồn tại.",
+  "post.code_filter_too_long": "Điều kiện lọc mã chức vụ không được vượt quá 200 ký tự.",
+  "post.code_required": "Vui lòng nhập mã chức vụ.",
+  "post.code_too_long": "Mã chức vụ không được vượt quá 64 ký tự.",
+  "post.delete_ids_required": "Vui lòng chọn chức vụ cần xóa.",
+  "post.ids_required": "Vui lòng chọn chức vụ.",
+  "post.name_required": "Vui lòng nhập tên chức vụ.",
+  "post.name_too_long": "Tên chức vụ không được vượt quá 64 ký tự.",
+  "post.not_found": "Chức vụ không tồn tại.",
+  "post.not_found_or_deleted": "Chức vụ không tồn tại hoặc đã bị xóa.",
+  "post.seed.ceo": "Tổng giám đốc",
+  "post.seed.cto": "Giám đốc kỹ thuật",
+  "post.seed.dev": "Kỹ sư phát triển",
+  "post.some_not_found": "Một số chức vụ không tồn tại hoặc đã bị xóa. Vui lòng làm mới rồi thử lại."
+}

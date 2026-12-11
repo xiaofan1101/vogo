@@ -1,0 +1,4 @@
+{
+  "docs.slug_required": "Mã định danh tài liệu không được để trống.",
+  "docs.slug_too_long": "Mã định danh tài liệu không được vượt quá 200 ký tự."
+}

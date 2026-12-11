@@ -90,10 +90,10 @@
 }
 
 .workspace-title h1 span {
-  padding-left: 16px;
+  padding-inline-start: 16px;
   font-size: 16px;
   font-weight: 500;
-  border-left: 1px solid var(--permission-border);
+  border-inline-start: 1px solid var(--permission-border);
 }
 
 .workspace-title p {
@@ -184,7 +184,7 @@
   min-height: 0;
   padding: 18px 12px;
   background: var(--permission-muted-bg);
-  border-right: 1px solid var(--permission-border);
+  border-inline-end: 1px solid var(--permission-border);
 }
 
 .nav-label {
@@ -217,7 +217,7 @@
   justify-content: space-between;
   min-height: 40px;
   padding: 9px 10px;
-  text-align: left;
+  text-align: start;
   border-radius: 5px;
 }
 
@@ -273,7 +273,8 @@
 .field-resource-nav .resource-entry {
   width: 100%;
   min-height: 36px;
-  padding: 7px 10px 7px 28px;
+  padding-block: 7px;
+  padding-inline: 28px 10px;
   margin: 2px 0;
   font-size: 13px;
 }
@@ -350,7 +351,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
 }
 
@@ -375,7 +376,7 @@
 .permission-search > .ant-input-affix-wrapper {
   width: 320px;
   max-width: 100%;
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .permission-batch {
@@ -394,7 +395,7 @@
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .batch-actions .ant-btn {
@@ -406,7 +407,7 @@
 .permission-scroll {
   flex: 1;
   min-height: 0;
-  padding-right: 4px;
+  padding-inline-end: 4px;
   overflow: auto;
 }
 
@@ -431,7 +432,7 @@
   flex-shrink: 0;
   align-items: center;
   min-height: 38px;
-  padding-left: calc(var(--menu-depth) * 14px);
+  padding-inline-start: calc(var(--menu-depth) * 14px);
   border-radius: 5px;
 }
 
@@ -446,7 +447,8 @@
 
 .function-menu-row > .ant-checkbox-wrapper {
   flex-shrink: 0;
-  margin: 0 6px 0 0;
+  margin-block: 0;
+  margin-inline: 0 6px;
 }
 
 .function-menu-tree .function-menu-toggle,
@@ -465,7 +467,8 @@
   gap: 8px;
   min-width: 0;
   min-height: 38px;
-  padding: 8px 6px 8px 0;
+  padding-block: 8px;
+  padding-inline: 0 6px;
   font-size: 13px;
 }
 
@@ -594,7 +597,7 @@
 }
 
 .api-grant {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .api-path {
@@ -640,7 +643,7 @@
 }
 
 .field-table {
-  padding-right: 0;
+  padding-inline-end: 0;
   border: 1px solid var(--permission-border);
   border-radius: 5px;
 }
@@ -664,7 +667,7 @@
 }
 
 .field-group span {
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .field-row {
@@ -728,7 +731,7 @@
 }
 
 .field-nature .ant-tag {
-  margin-right: 0;
+  margin-inline-end: 0;
   font-size: 11px;
 }
 
@@ -763,7 +766,7 @@
   align-items: flex-start;
   min-height: 92px;
   padding: 16px;
-  text-align: left;
+  text-align: start;
   border: 1px solid var(--permission-border);
   border-radius: 5px;
 }
@@ -890,7 +893,7 @@
 
 .scope-preview dd {
   max-width: 65%;
-  text-align: right;
+  text-align: end;
   overflow-wrap: anywhere;
 }
 
@@ -1065,7 +1068,7 @@
   .permission-nav {
     width: auto;
     padding: 14px 18px;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--permission-border);
   }
 
@@ -1139,7 +1142,7 @@
   }
 
   .workspace-title h1 span {
-    padding-left: 8px;
+    padding-inline-start: 8px;
     font-size: 13px;
     overflow-wrap: anywhere;
   }
@@ -1202,7 +1205,7 @@
 
   .batch-actions {
     width: 100%;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .function-actions {
@@ -1316,7 +1319,7 @@
   }
 
   .department-row small {
-    text-align: right;
+    text-align: end;
     white-space: normal;
   }
 

@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Baris {line} tidak memiliki alamat IP atau jaringan.",
+  "ip_allowlist.entry_duplicated": "Baris {line} duplikat dengan baris {first}: {entry}",
+  "ip_allowlist.entry_invalid": "Baris {line} bukan alamat IP atau jaringan yang valid: {entry}",
+  "ip_allowlist.note_too_long": "Catatan pada baris {line} tidak boleh lebih dari {max} karakter.",
+  "ip_allowlist.too_many_entries": "Anda dapat memasukkan paling banyak {max} alamat IP atau jaringan."
+}

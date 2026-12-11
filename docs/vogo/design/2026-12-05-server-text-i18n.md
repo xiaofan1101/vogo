@@ -20,7 +20,7 @@
 
 ## 语言
 
-- 支持 `zh-CN`（默认）、`en-US`、`zh-TW`、`ja-JP`、`ko-KR`、`fr-FR`、`de-DE`（2026-12-11 用户定下增加后五种），清单在 `i18n.Languages`。
+- 支持 16 种：`zh-CN`（默认）、`en-US`、`zh-TW`、`ja-JP`、`ko-KR`、`fr-FR`、`de-DE`、`es-ES`、`pt-BR`、`ru-RU`、`it-IT`、`vi-VN`、`th-TH`、`id-ID`、`tr-TR`、`ar-EG`（2026-12-11 用户定下在中英之外全部加上），清单在 `i18n.Languages`。同一主语言的其他地区（如 `es-MX`、`pt-PT`、`ar-SA`）用对应的译文。阿拉伯语从右往左：后台 antd 和页面 `dir` 跟随语言切换，页面样式用逻辑方向（`ms-*`、`margin-inline-start` 等）。
 - 按请求头 `Accept-Language` 判定：按权重从高到低取第一个支持的语言；中文按书写体系分简繁（`zh-TW`、`zh-HK`、`zh-MO`、`zh-Hant` 用 `zh-TW`，其余 `zh` 用 `zh-CN`）；没有请求头用 `zh-CN`；都不支持时用 `en-US`。后台前端带界面语言，官网由浏览器自动带上，官网自己的文字也按同样规则选语言（`apps/portal/src/locales/language.ts`）。（我拟的，用户没有单独表态。）
 - 判定结果放在业务上下文 `bizctx.Values.Language`，`BusinessContext` 中间件设置。后台任务等没有请求的地方用默认语言。
 
@@ -30,7 +30,7 @@
 - 每个文件是扁平的「编码 → 文案」对象。编码形如 `<领域>.<名称>`，领域与文件名相同，名称用小写下划线；内嵌已有标识（配置键、渠道编码等）时保持原样，例如 `config.items.site.adminEntryEnabled.name`。
 - 文案里的参数写成 `{name}`。参数值是 `i18n.Message`（编码 + 参数）时按同一语言翻译后代入，其余按原样代入。
 - 测试（`internal/library/i18n`）：
-  - 每种语言的文件、编码集合与 `zh-CN` 相同，同一编码的参数名相同；拼音文字（英、法、德）和韩文里没有汉字。
+  - 每种语言的文件、编码集合与 `zh-CN` 相同，同一编码的参数名相同；除繁中、日文外的语言里没有汉字。
   - 编码前缀与文件名一致。
   - 代码里用到的编码都在表里；表里的编码都被代码用到（按编码族登记的除外，见各节）。
   - 代码里不再把中文直接写成报错文字（扫描 `inputerror`、`gerror.NewCode`/`WrapCode` 的参数和校验标签）。

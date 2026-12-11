@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "เนื้อหาในเซลล์เกิน {limit} อักขระ",
+  "table_export.rows_required": "ไม่มีเนื้อหาที่ส่งออกได้",
+  "table_export.too_many_columns": "ส่งออกได้สูงสุด {limit} คอลัมน์ต่อครั้ง",
+  "table_export.too_many_rows": "ส่งออกได้สูงสุด 5000 แถวต่อครั้ง"
+}

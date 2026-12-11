@@ -309,7 +309,7 @@ useFieldAccess('tenant');
           <a-button type="primary" @click="handleSearch">
             {{ $t('tenant.common.search') }}
           </a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>

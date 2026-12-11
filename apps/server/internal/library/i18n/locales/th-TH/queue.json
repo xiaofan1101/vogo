@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "ต้องระบุ ID ของรายการในคิว",
+  "queue.name_invalid": "คิวไม่ถูกต้อง",
+  "queue.name_required": "กรุณาเลือกคิว",
+  "queue.retry_required": "กรุณาเลือกรายการในคิวที่จะลองอีกครั้ง",
+  "queue.status_too_long": "สถานะคิวต้องไม่เกิน 16 อักขระ"
+}

@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "Akun telah dihapus, sehingga departemennya tidak dapat diubah.",
+  "employee.account_linked_other": "Akun sudah ditautkan ke personel direktori lain. Konfirmasi tautan personel terlebih dahulu.",
+  "employee.account_missing_person": "Akun tidak memiliki data personel, sehingga tidak dapat ditautkan.",
+  "employee.account_not_found": "Akun yang ditautkan ke personel ini tidak ada.",
+  "employee.accounts_conflict": "Kedua karyawan ini ditautkan ke akun admin yang berbeda. Selesaikan pengikatan akun secara manual terlebih dahulu.",
+  "employee.context_missing": "Konteks manajemen personel tidak ada.",
+  "employee.dept_unavailable": "Departemen personel ini telah dihapus atau dinonaktifkan. Pulihkan departemen terlebih dahulu.",
+  "employee.directory_link_invalid": "Tautan personel direktori tidak valid.",
+  "employee.link_same_record": "Pilih dua data karyawan yang berbeda.",
+  "employee.link_unavailable": "Karyawan tidak ada, sudah ditautkan, atau bukan milik tenant saat ini.",
+  "employee.linked_other_account": "Personel ini sudah ditautkan ke akun admin lain.",
+  "employee.local_dept_required": "Pilih departemen lokal yang valid untuk personel lokal.",
+  "employee.local_use_binding": "Tautkan personel lokal melalui pengikatan akun sumber identitas.",
+  "employee.manage_denied": "Anda tidak memiliki izin untuk mengelola personel departemen.",
+  "employee.params_invalid": "Parameter personel atau departemen tidak valid.",
+  "employee.primary_dept_invalid": "Departemen utama harus salah satu penugasan karyawan saat ini.",
+  "employee.reassign_requires_all": "Memindahkan personel antardepartemen memerlukan cakupan data yang mencakup semua departemen.",
+  "employee.record_changed": "Data karyawan telah berubah. Muat ulang lalu coba lagi.",
+  "employee.same_source_link": "Dua identitas dari sumber yang sama tidak dapat ditautkan sebagai karyawan yang sama.",
+  "employee.unassigned_with_dept": "Anda tidak dapat memilih Belum Ditetapkan dan departemen secara bersamaan."
+}

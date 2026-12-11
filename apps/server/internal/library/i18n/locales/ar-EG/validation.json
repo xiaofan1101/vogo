@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "يتجاوز محتوى الطلب الحد الأقصى {max} MB",
+  "validation.form_param_invalid": "صيغة معامل النموذج {name} غير صالحة، يرجى وضع معاملات المصفوفات في نص طلب JSON",
+  "validation.param_duplicate": "المعامل {first} مكرر مع {second}",
+  "validation.param_in_query_and_body": "لا يمكن أن يظهر المعامل {name} في معاملات الاستعلام ونص الطلب معًا",
+  "validation.phone_length": "يجب أن يتراوح طول رقم الهاتف بين 6 و32 حرفًا",
+  "validation.query_invalid": "تنسيق معاملات الاستعلام غير صالح",
+  "validation.query_param_duplicate": "معامل الاستعلام {name} مكرر، يرجى وضع معاملات المصفوفات في نص طلب JSON",
+  "validation.query_param_invalid": "صيغة معامل الاستعلام {name} غير صالحة، يرجى وضع معاملات المصفوفات في نص طلب JSON",
+  "validation.role_permissions_incomplete": "يرجى إرسال إعدادات الصلاحيات الأربعة كاملة",
+  "validation.role_versions_required": "يرجى قراءة إصدارَي الدور والدليل أولًا"
+}

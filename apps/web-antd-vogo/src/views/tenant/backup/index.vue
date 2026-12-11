@@ -222,7 +222,7 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>

@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "A API aberta não está no escopo que pode ser concedido neste locatário.",
+  "role_permission.conflict": "A configuração da função ou o catálogo de permissões foi atualizado. Recarregue e mescle suas alterações; o rascunho atual foi mantido.",
+  "role_permission.data_scope_invalid": "O escopo de dados é inválido.",
+  "role_permission.data_scope_required": "Selecione um escopo de dados.",
+  "role_permission.field_not_grantable": "O campo não está no escopo que pode ser concedido neste locatário.",
+  "role_permission.id_invalid": "O ID da função é inválido.",
+  "role_permission.menu_invalid": "O menu não existe ou sua hierarquia é inválida.",
+  "role_permission.menu_not_grantable": "O menu está desativado ou não pode ser concedido.",
+  "role_permission.preview_user_invalid": "O ID da conta de visualização é inválido.",
+  "role_permission.role_unavailable": "A função não existe ou você não tem acesso a ela.",
+  "role_permission.too_many_departments": "É possível selecionar no máximo 1000 departamentos personalizados. Selecione departamentos superiores."
+}

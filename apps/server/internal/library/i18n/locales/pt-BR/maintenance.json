@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Este destino de limpeza da política de retenção global não é permitido.",
+  "maintenance.orphan_child_invalid": "A tabela filha da verificação de órfãos é inválida.",
+  "maintenance.orphan_identifier_invalid": "O identificador da verificação de órfãos é inválido.",
+  "maintenance.orphan_parent_invalid": "A tabela pai da verificação de órfãos é inválida.",
+  "maintenance.orphans_found": "Foram encontrados {count} tipos de relações órfãs. Corrija-os manualmente: {items}",
+  "maintenance.purge_claim_failed": "Falha ao colocar o locatário {tenant} em estado de limpeza: {error}",
+  "maintenance.purge_failed": "Falha ao limpar os dados do locatário {tenant}: {error}",
+  "maintenance.purge_target_invalid": "Este destino de limpeza de locatário public não é permitido.",
+  "maintenance.retention_target_invalid": "Este destino de limpeza da política de retenção não é permitido."
+}

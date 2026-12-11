@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "Асинхронные обратные вызовы метрик GoFrame gmetric не поддерживаются.",
+  "observability.gmetric_callbacks_registered": "Асинхронные обратные вызовы метрик GoFrame gmetric не поддерживаются (зарегистрировано: {count}).",
+  "observability.gmetric_observable_unsupported": "Асинхронная метрика GoFrame gmetric {name} не поддерживается.",
+  "observability.metric_create_failed": "Не удалось создать метрику {name}: {error}",
+  "observability.metric_init_failed": "Не удалось инициализировать метрику {name}: {error}",
+  "observability.metrics_address_invalid": "Адрес прослушивания конечной точки метрик должен иметь вид host:port, например {example}.",
+  "observability.metrics_listen_failed": "Конечная точка метрик не может прослушивать {address}: {error}",
+  "observability.metrics_port_out_of_range": "Порт конечной точки метрик должен быть от 1 до 65535.",
+  "observability.metrics_start_failed": "Не удалось запустить конечную точку метрик: {error}",
+  "observability.metrics_token_required": "Если конечная точка метрик прослушивает адрес, отличный от локального узла (127.0.0.1 или ::1), задайте токен доступа к метрикам длиной не менее {min} симв. Сборщики метрик должны передавать заголовок Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "Токен доступа к метрикам должен содержать не менее {min} симв.",
+  "observability.prometheus_exporter_failed": "Не удалось создать экспортер Prometheus: {error}",
+  "observability.runtime_metrics_register_failed": "Не удалось зарегистрировать метрики среды выполнения Go и процесса: {error}",
+  "observability.tracing_endpoint_invalid": "Адрес экспорта трассировки должен быть полным адресом, начинающимся с http:// или https://, например {example}.",
+  "observability.tracing_sample_percent_out_of_range": "Процент выборки трассировки должен быть от 0 до 100.",
+  "observability.tracing_service_name_required": "Введите имя сервиса трассировки.",
+  "observability.tracing_start_failed": "Не удалось запустить трассировку: {error}"
+}

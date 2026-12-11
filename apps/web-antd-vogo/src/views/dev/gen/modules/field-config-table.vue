@@ -311,7 +311,7 @@ function statusColor(field: VisualField) {
   align-items: center;
   min-height: 36px;
   padding: 0 10px;
-  text-align: left;
+  text-align: start;
   cursor: grab;
   background: hsl(var(--background));
   border: 1px solid hsl(var(--border));

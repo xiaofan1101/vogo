@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "Tệp đính kèm nằm ngoài phạm vi quyền dữ liệu của bạn nên không thể rút lại hoặc thử lại việc xóa vĩnh viễn tệp này.",
+  "queue_ops.attachment_purge_withdrawn": "Quản trị viên đã rút lại yêu cầu xóa vĩnh viễn, tệp vẫn được giữ trong thùng rác.",
+  "queue_ops.attachment_subject": "Tệp đính kèm {id}",
+  "queue_ops.attachment_subject_orphan": "Tệp không có chủ sở hữu",
+  "queue_ops.attachment_subject_uploading": "Tệp đang tải lên",
+  "queue_ops.delivery_cancelled_by_admin": "Đã bị quản trị viên hủy.",
+  "queue_ops.incident_subject": "Sự cố {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "Mục hàng đợi không tồn tại hoặc trạng thái đã thay đổi.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Không thể hủy việc dọn dẹp tệp không có chủ sở hữu; chỉ có thể rút lại yêu cầu xóa vĩnh viễn.",
+  "queue_ops.queue_unsupported": "Loại hàng đợi không được hỗ trợ.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Không thể rút lại việc dọn dẹp khi hết hạn đối với tệp do hệ thống tạo."
+}

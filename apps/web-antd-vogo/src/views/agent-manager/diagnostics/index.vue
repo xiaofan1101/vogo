@@ -356,7 +356,7 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -467,7 +467,7 @@ onMounted(async () => {
                         })
                       "
                     >
-                      <a-tag class="ml-1" color="blue" data-test="agent-diagnostics-truncated">
+                      <a-tag class="ms-1" color="blue" data-test="agent-diagnostics-truncated">
                         {{ $t('agent-manager.diagnostics.recentWindow') }}
                       </a-tag>
                     </a-tooltip>
@@ -617,7 +617,7 @@ onMounted(async () => {
                     })
                   }}
                 </span>
-                <a-tag v-if="record.truncated" class="ml-1" color="blue">
+                <a-tag v-if="record.truncated" class="ms-1" color="blue">
                   {{ $t('agent-manager.diagnostics.recentWindow') }}
                 </a-tag>
               </template>
@@ -700,7 +700,7 @@ onMounted(async () => {
               <template v-else-if="column.dataIndex === 'handlerMetrics'">
                 <a-popover placement="left" trigger="click">
                   <template #content>
-                    <pre class="m-0 max-h-80 max-w-xl overflow-auto text-xs">{{
+                    <pre class="m-0 max-h-80 max-w-xl overflow-auto text-xs" dir="ltr">{{
                       formatHandlerMetrics(record.handlerMetrics)
                     }}</pre>
                   </template>

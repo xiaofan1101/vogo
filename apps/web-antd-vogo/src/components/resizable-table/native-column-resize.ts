@@ -39,8 +39,13 @@ function startDrag(event: MouseEvent, table: HTMLTableElement, cell: HTMLTableCe
   freezeColumns(table, cells);
   const startX = event.clientX;
   const startWidth = Number.parseFloat(cell.style.width) || cell.getBoundingClientRect().width;
+  // 从右往左的页面里列的末端在左边，往左拖才是变宽。
+  const towardEnd = getComputedStyle(table).direction === 'rtl' ? -1 : 1;
   const move = (moveEvent: MouseEvent) => {
-    const width = Math.max(COLUMN_MIN_WIDTH, Math.round(startWidth + moveEvent.clientX - startX));
+    const width = Math.max(
+      COLUMN_MIN_WIDTH,
+      Math.round(startWidth + (moveEvent.clientX - startX) * towardEnd),
+    );
     cell.style.width = `${width}px`;
     fitTable(table, cells);
   };
@@ -53,7 +58,7 @@ function startDrag(event: MouseEvent, table: HTMLTableElement, cell: HTMLTableCe
 }
 
 function attachHandles(table: HTMLTableElement) {
-  // 最后一列不加：它的把手会伸出表格右边，多出一截横向滚动。
+  // 最后一列不加：它的把手会伸出表格末端，多出一截横向滚动。
   const handles = headerCells(table)
     .slice(0, -1)
     .map((cell) => {
@@ -63,8 +68,8 @@ function attachHandles(table: HTMLTableElement) {
       Object.assign(handle.style, {
         cursor: 'col-resize',
         height: '100%',
+        insetInlineEnd: `${-HANDLE_WIDTH / 2}px`,
         position: 'absolute',
-        right: `${-HANDLE_WIDTH / 2}px`,
         top: '0',
         width: `${HANDLE_WIDTH}px`,
         zIndex: '1',
@@ -78,7 +83,7 @@ function attachHandles(table: HTMLTableElement) {
 }
 
 /**
- * 原生 <table> 的列宽拖动（Ant Design 表格见 resizable-table.vue）：表头第一行除最后一列外，每列右边加一个拖动把手。
+ * 原生 <table> 的列宽拖动（Ant Design 表格见 resizable-table.vue）：表头第一行除最后一列外，每列末端（从左往右的页面是右边）加一个拖动把手。
  * 用法：<table v-resizable-columns>，外层容器要能横向滚动（overflow-x: auto）。
  */
 export const resizableColumnsDirective: ObjectDirective<HTMLTableElement> = {

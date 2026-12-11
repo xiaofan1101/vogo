@@ -11,8 +11,8 @@ import (
 
 var hanPattern = regexp.MustCompile(`\p{Han}`)
 
-// 不该出现汉字的语言：拼音文字和韩文。繁中、日文本身用汉字，不在此列。
-var languagesWithoutHan = []Lang{EnUS, KoKR, FrFR, DeDE}
+// 不该出现汉字的语言：除繁中、日文（本身用汉字）以外的语言。
+var languagesWithoutHan = []Lang{EnUS, KoKR, FrFR, DeDE, EsES, PtBR, RuRU, ItIT, ViVN, ThTH, IdID, TrTR, ArEG}
 
 // 翻译表：每个领域一个文件，编码以文件名开头；每种语言的文件、编码、参数都和 zh-CN 相同；拼音文字和韩文里没有汉字。
 func TestCatalogFilesAreConsistent(t *testing.T) {

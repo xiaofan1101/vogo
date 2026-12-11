@@ -146,7 +146,7 @@ onMounted(loadProfile);
   padding: 0 12px;
   font-size: 14px;
   color: hsl(var(--foreground));
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   background: none;
   border: 0;

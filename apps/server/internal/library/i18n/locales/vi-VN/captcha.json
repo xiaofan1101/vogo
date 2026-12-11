@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "Mã captcha không được vượt quá 16 ký tự.",
+  "captcha.id_invalid": "Mã định danh captcha không hợp lệ.",
+  "captcha.invalid": "Captcha hình ảnh không đúng hoặc đã hết hiệu lực. Vui lòng nhập lại.",
+  "captcha.required": "Vui lòng nhập captcha hình ảnh.",
+  "captcha.too_frequent": "Lấy captcha quá thường xuyên. Vui lòng thử lại sau.",
+  "captcha.unavailable": "Dịch vụ captcha tạm thời không khả dụng. Vui lòng thử lại sau."
+}

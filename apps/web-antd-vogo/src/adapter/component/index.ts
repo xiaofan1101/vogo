@@ -315,7 +315,7 @@ function cropImage(file: File, aspectRatio: string | undefined) {
                 h(
                   'span',
                   {
-                    class: `${aspectRatio ? '' : 'hidden'} ml-2 text-sm text-gray-400 font-normal`,
+                    class: `${aspectRatio ? '' : 'hidden'} ms-2 text-sm text-gray-400 font-normal`,
                   },
                   $t('ui.crop.titleTip', [aspectRatio]),
                 ),

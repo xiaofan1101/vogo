@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "เข้าสู่ระบบ",
+    "register": "ลงทะเบียน",
+    "codeLogin": "เข้าสู่ระบบด้วยรหัสยืนยัน",
+    "qrcodeLogin": "เข้าสู่ระบบด้วยคิวอาร์โค้ด",
+    "forgetPassword": "ลืมรหัสผ่าน",
+    "profile": "โปรไฟล์"
+  },
+  "dashboard": {
+    "title": "ภาพรวม",
+    "analytics": "การวิเคราะห์",
+    "workspace": "พื้นที่ทำงาน",
+    "tenant": "ผู้เช่า",
+    "totalTenant": "ผู้เช่าทั้งหมด",
+    "user": "ผู้ใช้",
+    "totalUser": "ผู้ใช้ทั้งหมด",
+    "online": "ผู้ใช้ออนไลน์",
+    "currentOnline": "ออนไลน์ขณะนี้",
+    "todayActive": "ใช้งานวันนี้",
+    "todayActiveTotal": "จำนวนผู้ใช้งานวันนี้",
+    "registerTrend": "แนวโน้มการลงทะเบียน",
+    "activeTrend": "แนวโน้มการใช้งาน"
+  }
+}

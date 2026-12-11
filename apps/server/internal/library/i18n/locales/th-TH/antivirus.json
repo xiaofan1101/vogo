@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "ที่อยู่ clamd ต้องอยู่ในรูปแบบ host:port หรือ unix:/path/clamd.ctl",
+  "antivirus.client_limits_invalid": "ระยะหมดเวลาและขีดจำกัดขนาดการสแกนของไคลเอนต์ clamd ต้องมากกว่า 0",
+  "antivirus.connect_deadline_failed": "ตั้งค่ากำหนดเวลาการเชื่อมต่อ clamd ไม่สำเร็จ: {error}",
+  "antivirus.connect_failed": "เชื่อมต่อ clamd ไม่สำเร็จ: {error}",
+  "antivirus.max_size_out_of_range": "ขีดจำกัดขนาดไฟล์สำหรับการสแกนไวรัสต้องอยู่ระหว่าง 1 ถึง {max} MB",
+  "antivirus.ping_read_failed": "อ่านคำตอบ PING จาก clamd ไม่สำเร็จ: {error}",
+  "antivirus.ping_reply_unexpected": "clamd ไม่ได้ตอบ PING ด้วย PONG: {reply}",
+  "antivirus.ping_send_failed": "ส่ง PING ไปยัง clamd ไม่สำเร็จ: {error}",
+  "antivirus.timeout_out_of_range": "ระยะหมดเวลาการสแกนไวรัสต้องอยู่ระหว่าง 1 ถึง {max} วินาที",
+  "antivirus.unix_socket_path_required": "กรุณากรอกพาธ unix socket ในที่อยู่ clamd"
+}

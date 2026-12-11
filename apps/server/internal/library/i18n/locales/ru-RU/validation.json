@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "Тело запроса превышает лимит {max} MB.",
+  "validation.form_param_invalid": "Параметр формы {name} указан неправильно. Передавайте параметры-массивы в теле JSON-запроса.",
+  "validation.param_duplicate": "Параметры {first} и {second} дублируют друг друга.",
+  "validation.param_in_query_and_body": "Параметр {name} не может одновременно присутствовать в строке запроса и в теле запроса.",
+  "validation.phone_length": "Номер телефона должен содержать от 6 до 32 символов.",
+  "validation.query_invalid": "Недопустимый формат строки запроса.",
+  "validation.query_param_duplicate": "Параметр строки запроса {name} повторяется. Передавайте параметры-массивы в теле JSON-запроса.",
+  "validation.query_param_invalid": "Параметр строки запроса {name} указан неправильно. Передавайте параметры-массивы в теле JSON-запроса.",
+  "validation.role_permissions_incomplete": "Передайте настройки разрешений всех четырёх типов.",
+  "validation.role_versions_required": "Сначала загрузите версии роли и каталога."
+}

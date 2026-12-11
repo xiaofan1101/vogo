@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { pickPortalLanguage, PORTAL_LANGUAGES } from './language';
+import { pickPortalLanguage, PORTAL_LANGUAGES, portalDirection } from './language';
 
 const localeDir = join(process.cwd(), 'apps/portal/src/locales');
 
@@ -41,14 +41,27 @@ describe('portal language', () => {
       [['fr-CA'], 'fr-FR'],
       [['de-AT'], 'de-DE'],
       [['en-GB', 'zh-CN'], 'en-US'],
-      [['es-ES', 'de'], 'de-DE'],
-      [['es-ES'], 'en-US'],
+      [['nl-NL', 'de'], 'de-DE'],
+      [['es-MX'], 'es-ES'],
+      [['pt-PT'], 'pt-BR'],
+      [['ru'], 'ru-RU'],
+      [['it-CH'], 'it-IT'],
+      [['vi'], 'vi-VN'],
+      [['th-TH'], 'th-TH'],
+      [['id'], 'id-ID'],
+      [['tr'], 'tr-TR'],
+      [['ar-SA'], 'ar-EG'],
+      [['nl-NL', 'pl'], 'en-US'],
       [['not a tag'], 'en-US'],
       [[], 'en-US'],
     ];
     for (const [preferred, want] of cases) {
       expect(pickPortalLanguage(preferred), preferred.join(',')).toBe(want);
     }
+  });
+
+  it('lays Arabic out right to left and everything else left to right', () => {
+    expect(PORTAL_LANGUAGES.filter((lang) => portalDirection(lang) === 'rtl')).toEqual(['ar-EG']);
   });
 
   it('keeps every language file identical to Chinese in keys and placeholders', () => {

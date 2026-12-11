@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "เนื้อหาคำขอเกินขีดจำกัด {max} MB",
+  "validation.form_param_invalid": "พารามิเตอร์ฟอร์ม {name} เขียนไม่ถูกต้อง กรุณาใส่พารามิเตอร์แบบอาร์เรย์ในเนื้อหาคำขอแบบ JSON",
+  "validation.param_duplicate": "พารามิเตอร์ {first} และ {second} ซ้ำกัน",
+  "validation.param_in_query_and_body": "พารามิเตอร์ {name} ต้องไม่ปรากฏทั้งในพารามิเตอร์การค้นหาและในเนื้อหาคำขอ",
+  "validation.phone_length": "หมายเลขโทรศัพท์มือถือต้องมีความยาว 6 ถึง 32 หลัก",
+  "validation.query_invalid": "รูปแบบพารามิเตอร์การค้นหาไม่ถูกต้อง",
+  "validation.query_param_duplicate": "พารามิเตอร์การค้นหา {name} ซ้ำกัน กรุณาใส่พารามิเตอร์แบบอาร์เรย์ในเนื้อหาคำขอแบบ JSON",
+  "validation.query_param_invalid": "พารามิเตอร์การค้นหา {name} เขียนไม่ถูกต้อง กรุณาใส่พารามิเตอร์แบบอาร์เรย์ในเนื้อหาคำขอแบบ JSON",
+  "validation.role_permissions_incomplete": "กรุณาส่งการตั้งค่าสิทธิ์ให้ครบทั้งสี่ประเภท",
+  "validation.role_versions_required": "กรุณาโหลดเวอร์ชันของบทบาทและแค็ตตาล็อกก่อน"
+}

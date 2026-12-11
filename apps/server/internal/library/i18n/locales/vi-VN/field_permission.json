@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Vai trò hiện tại không có quyền truy cập hoặc sửa các trường đã chọn.",
+  "field_permission.field_not_writable": "Vai trò hiện tại không có quyền sửa trường: {field}",
+  "field_permission.param_key_duplicate": "Khóa {key} trong tham số bị trùng lặp.",
+  "field_permission.param_name_invalid": "Cách viết tên tham số {name} không hợp lệ."
+}

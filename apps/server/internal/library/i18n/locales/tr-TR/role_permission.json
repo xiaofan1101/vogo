@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "Bu açık API bu kiracıda yetkilendirilemez.",
+  "role_permission.conflict": "Rol ayarları veya yetki kataloğu güncellenmiş. Yeniden yükleyip değişikliklerinizi birleştirin; mevcut taslağınız korundu.",
+  "role_permission.data_scope_invalid": "Veri kapsamı geçersiz.",
+  "role_permission.data_scope_required": "Bir veri kapsamı seçin.",
+  "role_permission.field_not_grantable": "Bu alan bu kiracıda yetkilendirilemez.",
+  "role_permission.id_invalid": "Rol kimliği geçersiz.",
+  "role_permission.menu_invalid": "Menü mevcut değil veya hiyerarşisi geçersiz.",
+  "role_permission.menu_not_grantable": "Menü devre dışı bırakılmış veya yetkilendirilemez.",
+  "role_permission.preview_user_invalid": "Önizleme hesabı kimliği geçersiz.",
+  "role_permission.role_unavailable": "Rol mevcut değil veya bu role erişim yetkiniz yok.",
+  "role_permission.too_many_departments": "En fazla 1000 özel departman seçebilirsiniz. Bunun yerine üst departmanları seçin."
+}

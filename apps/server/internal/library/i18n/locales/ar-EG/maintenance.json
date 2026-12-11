@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "هدف التنظيف وفق سياسة الاحتفاظ العامة غير مسموح به",
+  "maintenance.orphan_child_invalid": "الجدول الفرعي لفحص العلاقات اليتيمة غير صالح",
+  "maintenance.orphan_identifier_invalid": "معرّف فحص العلاقات اليتيمة غير صالح",
+  "maintenance.orphan_parent_invalid": "الجدول الأصل لفحص العلاقات اليتيمة غير صالح",
+  "maintenance.orphans_found": "عُثر على {count} نوع من العلاقات اليتيمة، يرجى إصلاحها يدويًا: {items}",
+  "maintenance.purge_claim_failed": "فشل إدخال المستأجر {tenant} في حالة التنظيف: {error}",
+  "maintenance.purge_failed": "فشل تنظيف بيانات المستأجر {tenant}: {error}",
+  "maintenance.purge_target_invalid": "هدف تنظيف المستأجر في public غير مسموح به",
+  "maintenance.retention_target_invalid": "هدف التنظيف وفق سياسة الاحتفاظ غير مسموح به"
+}

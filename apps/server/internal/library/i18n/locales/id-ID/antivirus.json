@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "Alamat clamd harus berupa host:port atau unix:/path/clamd.ctl.",
+  "antivirus.client_limits_invalid": "Batas waktu klien clamd dan batas ukuran pemindaian harus lebih besar dari 0.",
+  "antivirus.connect_deadline_failed": "Gagal mengatur tenggat koneksi clamd: {error}",
+  "antivirus.connect_failed": "Gagal terhubung ke clamd: {error}",
+  "antivirus.max_size_out_of_range": "Batas ukuran file pemindaian virus harus antara 1 dan {max} MB.",
+  "antivirus.ping_read_failed": "Gagal membaca balasan PING dari clamd: {error}",
+  "antivirus.ping_reply_unexpected": "clamd tidak membalas PING dengan PONG: {reply}",
+  "antivirus.ping_send_failed": "Gagal mengirim PING ke clamd: {error}",
+  "antivirus.timeout_out_of_range": "Batas waktu pemindaian virus harus antara 1 dan {max} detik.",
+  "antivirus.unix_socket_path_required": "Masukkan jalur unix socket pada alamat clamd."
+}

@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "Akun atau sumber identitas Anda tidak berlaku lagi. Masuk kembali.",
+  "access.audit_unavailable": "Layanan audit untuk sementara tidak tersedia. Coba lagi nanti.",
+  "access.auth_origin_untrusted": "Asal permintaan masuk tidak tepercaya.",
+  "access.config_unavailable": "Konfigurasi sistem untuk sementara tidak tersedia. Coba lagi nanti.",
+  "access.forbidden": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+  "access.initial_password_change_required": "Ubah kata sandi awal Anda terlebih dahulu.",
+  "access.ip_blocked": "Akses dari alamat IP Anda diblokir.",
+  "access.mfa_setup_required": "Aktifkan autentikasi dua faktor terlebih dahulu.",
+  "access.open_api_forbidden": "API tidak tersedia atau panggilan ini tidak diizinkan.",
+  "access.password_expired": "Kata sandi Anda telah kedaluwarsa. Ubah terlebih dahulu.",
+  "access.permission_check_failed": "Pemeriksaan izin gagal.",
+  "access.platform_admin_required": "Anda tidak memiliki izin manajemen platform.",
+  "access.route_permission_missing": "Tidak ada aturan izin yang dikonfigurasi untuk API ini.",
+  "access.too_many_requests": "Terlalu banyak permintaan. Coba lagi nanti."
+}

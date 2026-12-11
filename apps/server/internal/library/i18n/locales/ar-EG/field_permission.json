@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "لا يملك دورك الحالي صلاحية الوصول إلى الحقول المحددة أو تعديلها",
+  "field_permission.field_not_writable": "لا يملك دورك الحالي صلاحية تعديل الحقل: {field}",
+  "field_permission.param_key_duplicate": "المفتاح {key} في المعاملات مكرر",
+  "field_permission.param_name_invalid": "صيغة اسم المعامل {name} غير صالحة"
+}

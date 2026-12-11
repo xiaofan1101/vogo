@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "È possibile selezionare al massimo 8 canali di notifica e ogni codice di canale non può superare 16 caratteri.",
+  "notice.content_required": "Inserire il contenuto.",
+  "notice.content_too_long": "Il contenuto non può superare 20000 caratteri.",
+  "notice.delete_required": "Selezionare gli annunci da eliminare.",
+  "notice.id_required": "L'ID dell'annuncio è obbligatorio.",
+  "notice.items_required": "Selezionare le notifiche.",
+  "notice.keyword_too_long": "La parola chiave di ricerca non può superare 128 caratteri.",
+  "notice.message_id_required": "L'ID del messaggio è obbligatorio.",
+  "notice.sms_template_invalid": "Il modello SMS non è valido.",
+  "notice.sms_variables_too_many": "È possibile aggiungere al massimo 20 variabili SMS.",
+  "notice.source_kind_invalid": "L'origine del messaggio non è valida.",
+  "notice.target_type_invalid": "L'ambito dei destinatari non è valido.",
+  "notice.target_users_too_many": "È possibile specificare al massimo 500 destinatari. Per un numero maggiore, selezionare tutti gli utenti.",
+  "notice.title_required": "Inserire il titolo.",
+  "notice.title_too_long": "Il titolo non può superare 128 caratteri.",
+  "notice.type_invalid": "Il tipo non è valido."
+}

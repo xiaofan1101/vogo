@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "Callbacks de métricas assíncronas do gmetric não são compatíveis.",
+  "observability.gmetric_callbacks_registered": "Callbacks de métricas assíncronas do gmetric não são compatíveis ({count} registrados).",
+  "observability.gmetric_observable_unsupported": "A métrica assíncrona {name} do gmetric não é compatível.",
+  "observability.metric_create_failed": "Falha ao criar a métrica {name}: {error}",
+  "observability.metric_init_failed": "Falha ao inicializar a métrica {name}: {error}",
+  "observability.metrics_address_invalid": "O endereço de escuta do endpoint de métricas deve estar no formato host:port, por exemplo {example}.",
+  "observability.metrics_listen_failed": "O endpoint de métricas não conseguiu escutar em {address}: {error}",
+  "observability.metrics_port_out_of_range": "A porta do endereço de escuta do endpoint de métricas deve estar entre 1 e 65535.",
+  "observability.metrics_start_failed": "Falha ao iniciar o endpoint de métricas: {error}",
+  "observability.metrics_token_required": "Quando o endereço de escuta do endpoint de métricas não for um endereço local (127.0.0.1 ou ::1), defina um token de acesso às métricas com pelo menos {min} caracteres; a coleta deve enviar Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "O token de acesso às métricas deve ter pelo menos {min} caracteres.",
+  "observability.prometheus_exporter_failed": "Falha ao criar o exportador do Prometheus: {error}",
+  "observability.runtime_metrics_register_failed": "Falha ao registrar as métricas do runtime Go e do processo: {error}",
+  "observability.tracing_endpoint_invalid": "O endpoint de exportação de rastreamento deve ser um endereço completo que comece com http:// ou https://, por exemplo {example}.",
+  "observability.tracing_sample_percent_out_of_range": "A porcentagem de amostragem de rastreamento deve estar entre 0 e 100.",
+  "observability.tracing_service_name_required": "Informe o nome do serviço no rastreamento.",
+  "observability.tracing_start_failed": "Falha ao iniciar o rastreamento: {error}"
+}

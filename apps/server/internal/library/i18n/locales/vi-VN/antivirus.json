@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "Địa chỉ clamd phải có dạng host:port hoặc unix:/path/clamd.ctl.",
+  "antivirus.client_limits_invalid": "Thời gian chờ và giới hạn kích thước quét của client clamd phải lớn hơn 0.",
+  "antivirus.connect_deadline_failed": "Đặt thời hạn kết nối clamd thất bại: {error}",
+  "antivirus.connect_failed": "Kết nối clamd thất bại: {error}",
+  "antivirus.max_size_out_of_range": "Giới hạn kích thước tệp quét virus phải nằm trong khoảng 1 đến {max} MB.",
+  "antivirus.ping_read_failed": "Đọc phản hồi PING từ clamd thất bại: {error}",
+  "antivirus.ping_reply_unexpected": "Phản hồi của clamd cho PING không phải là PONG: {reply}",
+  "antivirus.ping_send_failed": "Gửi PING tới clamd thất bại: {error}",
+  "antivirus.timeout_out_of_range": "Thời gian chờ quét virus phải nằm trong khoảng 1 đến {max} giây.",
+  "antivirus.unix_socket_path_required": "Đường dẫn unix socket trong địa chỉ clamd không được để trống."
+}

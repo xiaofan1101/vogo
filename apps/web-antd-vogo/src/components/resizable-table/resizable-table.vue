@@ -174,12 +174,12 @@ async function exportPage() {
 /* 导出按钮在分页条那一行的左边；Ant Design 的分页条上下各留 16px。 */
 .app-table__export {
   position: absolute;
+  inset-inline-start: 0;
   bottom: 16px;
-  left: 0;
 }
 
 /* 给按钮留出位置，分页条变长或换行时不会压到按钮上。 */
 .app-table--exportable :deep(.ant-table-pagination) {
-  padding-left: 10rem;
+  padding-inline-start: 10rem;
 }
 </style>

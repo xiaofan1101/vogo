@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "El cuerpo de la solicitud supera el límite de {max} MB.",
+  "validation.form_param_invalid": "El parámetro de formulario {name} no está escrito correctamente. Coloque los parámetros de tipo array en el cuerpo JSON de la solicitud.",
+  "validation.param_duplicate": "Los parámetros {first} y {second} están duplicados.",
+  "validation.param_in_query_and_body": "El parámetro {name} no puede aparecer a la vez en la cadena de consulta y en el cuerpo de la solicitud.",
+  "validation.phone_length": "El número de teléfono móvil debe tener entre 6 y 32 caracteres.",
+  "validation.query_invalid": "El formato de la cadena de consulta no es válido.",
+  "validation.query_param_duplicate": "El parámetro de consulta {name} está duplicado. Coloque los parámetros de tipo array en el cuerpo JSON de la solicitud.",
+  "validation.query_param_invalid": "El parámetro de consulta {name} no está escrito correctamente. Coloque los parámetros de tipo array en el cuerpo JSON de la solicitud.",
+  "validation.role_permissions_incomplete": "Envíe la configuración completa de los cuatro tipos de permisos.",
+  "validation.role_versions_required": "Cargue primero las versiones del rol y del catálogo."
+}

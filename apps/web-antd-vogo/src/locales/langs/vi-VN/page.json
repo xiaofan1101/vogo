@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "Đăng nhập",
+    "register": "Đăng ký",
+    "codeLogin": "Đăng nhập bằng mã xác minh",
+    "qrcodeLogin": "Đăng nhập bằng mã QR",
+    "forgetPassword": "Quên mật khẩu",
+    "profile": "Trang cá nhân"
+  },
+  "dashboard": {
+    "title": "Tổng quan",
+    "analytics": "Phân tích",
+    "workspace": "Không gian làm việc",
+    "tenant": "Tenant",
+    "totalTenant": "Tổng số tenant",
+    "user": "Người dùng",
+    "totalUser": "Tổng số người dùng",
+    "online": "Người dùng trực tuyến",
+    "currentOnline": "Đang trực tuyến",
+    "todayActive": "Hoạt động hôm nay",
+    "todayActiveTotal": "Người dùng hoạt động hôm nay",
+    "registerTrend": "Xu hướng đăng ký",
+    "activeTrend": "Xu hướng hoạt động"
+  }
+}

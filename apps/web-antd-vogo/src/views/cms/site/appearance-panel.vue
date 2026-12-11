@@ -79,7 +79,7 @@ async function save() {
         </div>
         <a-button class="self-start !px-0" size="small" type="link" @click.stop="preview(option)">
           {{ $t('cms.site.preview') }}
-          <IconifyIcon class="ml-1" icon="lucide:external-link" />
+          <IconifyIcon class="ms-1" icon="lucide:external-link" />
         </a-button>
       </div>
     </div>

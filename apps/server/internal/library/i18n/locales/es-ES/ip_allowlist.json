@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Falta la dirección IP o el rango de red en la línea {line}.",
+  "ip_allowlist.entry_duplicated": "La línea {line} duplica la línea {first}: {entry}",
+  "ip_allowlist.entry_invalid": "La línea {line} no es una dirección IP ni un rango de red válidos: {entry}",
+  "ip_allowlist.note_too_long": "Las observaciones de la línea {line} no pueden superar los {max} caracteres.",
+  "ip_allowlist.too_many_entries": "Puede introducir como máximo {max} direcciones IP o rangos de red."
+}

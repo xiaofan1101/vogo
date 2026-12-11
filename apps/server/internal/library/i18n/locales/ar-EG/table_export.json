@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "يتجاوز محتوى الخلية {limit} حرفًا",
+  "table_export.rows_required": "لا يوجد محتوى قابل للتصدير",
+  "table_export.too_many_columns": "يمكن تصدير {limit} عمود كحد أقصى في المرة الواحدة",
+  "table_export.too_many_rows": "يمكن تصدير 5000 صف كحد أقصى في المرة الواحدة"
+}

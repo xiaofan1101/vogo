@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "La API abierta no se puede conceder en este inquilino.",
+  "role_permission.conflict": "La configuración del rol o el catálogo de permisos han cambiado. Vuelva a cargarlos y combine sus cambios; se ha conservado su borrador.",
+  "role_permission.data_scope_invalid": "El ámbito de datos no es válido.",
+  "role_permission.data_scope_required": "Seleccione un ámbito de datos.",
+  "role_permission.field_not_grantable": "El campo no se puede conceder en este inquilino.",
+  "role_permission.id_invalid": "El ID de rol no es válido.",
+  "role_permission.menu_invalid": "El menú no existe o su jerarquía no es válida.",
+  "role_permission.menu_not_grantable": "El menú está desactivado o no se puede conceder.",
+  "role_permission.preview_user_invalid": "El ID de la cuenta de vista previa no es válido.",
+  "role_permission.role_unavailable": "El rol no existe o no tiene acceso a él.",
+  "role_permission.too_many_departments": "Puede seleccionar como máximo 1000 departamentos personalizados. Seleccione departamentos superiores en su lugar."
+}

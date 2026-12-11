@@ -200,7 +200,8 @@ async function handleOk() {
 
 ## 9. 文字与语言
 
-- 界面文字用 `$t`，每种语言的语言文件都要写（zh-CN、en-US、zh-TW、ja-JP、ko-KR、fr-FR、de-DE），结构一致；不在模板和脚本里写死中文或中文标点（`locales/__tests__/locale-completeness.test.ts` 检查，注释和样式除外）。
+- 界面文字用 `$t`，每种语言的语言文件都要写（16 种，清单见 `src/locales/index.ts`），结构一致；不在模板和脚本里写死中文或中文标点（`locales/__tests__/locale-completeness.test.ts` 检查，注释和样式除外）。
+- 阿拉伯语从右往左显示，左右方向的样式用逻辑写法：Tailwind 用 `ms-*`/`me-*`、`ps-*`/`pe-*`、`start-*`/`end-*`、`text-start`/`text-end`、`border-s`/`border-e`，CSS 用 `margin-inline-start`、`inset-inline-start` 等；左右对称的居中、JS 计算坐标的图表和浮层除外。代码、日志、IP 等机器文本的容器加 `dir="ltr"`。
 - 列表连接用 `joinList`；「标签：」「标签：值」「文字（说明）」分别用 `utils/list-text.ts` 的 `labelText`、`labelValue`、`withNote`。
 - 新模块的键按层级命名：`<模块>.<页面>.<键>`（如 `operations.logForward.title`），不再往 `system.texts.*` 这种平铺的键里加。通用按钮和提示复用已有的 `common.*`、`ui.*`。
 - 后端返回的报错和后端定义的名称、说明已按界面语言翻译，直接显示 `message` 等字段；需要按错误分支处理时判断 `reason`，不按提示文字判断，也不在前端再翻译后端的文字或编码（内置菜单标题、内置字典标签也由后端按界面语言返回）。

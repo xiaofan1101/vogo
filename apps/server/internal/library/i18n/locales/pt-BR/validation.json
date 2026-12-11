@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "O corpo da requisição excede o limite de {max} MB.",
+  "validation.form_param_invalid": "O parâmetro de formulário {name} não está escrito corretamente. Coloque parâmetros de array no corpo JSON da requisição.",
+  "validation.param_duplicate": "Os parâmetros {first} e {second} estão duplicados.",
+  "validation.param_in_query_and_body": "O parâmetro {name} não pode aparecer ao mesmo tempo nos parâmetros de consulta e no corpo da requisição.",
+  "validation.phone_length": "O número de celular deve ter de 6 a 32 caracteres.",
+  "validation.query_invalid": "O formato dos parâmetros de consulta é inválido.",
+  "validation.query_param_duplicate": "O parâmetro de consulta {name} está duplicado. Coloque parâmetros de array no corpo JSON da requisição.",
+  "validation.query_param_invalid": "O parâmetro de consulta {name} não está escrito corretamente. Coloque parâmetros de array no corpo JSON da requisição.",
+  "validation.role_permissions_incomplete": "Envie a configuração completa dos quatro tipos de permissão.",
+  "validation.role_versions_required": "Carregue primeiro as versões da função e do catálogo."
+}

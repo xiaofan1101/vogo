@@ -1,0 +1,6 @@
+{
+  "list_filter.field_forbidden": "لا يملك دورك الحالي صلاحية التصفية حسب هذا الحقل",
+  "list_filter.invalid": "تنسيق حقل التصفية أو شرطها غير صالح",
+  "list_filter.time_invalid": "تنسيق وقت التصفية غير صالح",
+  "list_filter.time_range_invalid": "يجب أن يكون وقت انتهاء التصفية بعد وقت البدء"
+}

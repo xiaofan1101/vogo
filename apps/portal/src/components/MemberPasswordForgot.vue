@@ -268,7 +268,8 @@ onUnmounted(stopTicker);
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  margin: 6px 16px 6px 0;
+  margin-block: 6px;
+  margin-inline: 0 16px;
 }
 
 .forgot-form input:not([type='radio']) {
@@ -298,7 +299,8 @@ onUnmounted(stopTicker);
 
 .forgot-form button {
   padding: 10px 16px;
-  margin: 6px 6px 6px 0;
+  margin-block: 6px;
+  margin-inline: 0 6px;
   font: inherit;
   cursor: pointer;
   background: white;

@@ -29,14 +29,14 @@ describe('application locales', () => {
     const ui = createUiLocale<string>();
     const dates = createUiLocale<string>();
     const table = createUiLocale<string>();
-    // it-IT 在公共包里没有自带语言包，缺的词条才会回退到 zh-TW。
-    await app.setSupportLanguages([menu('it-IT'), menu('en-US')]);
+    // nl-NL 在公共包里没有自带语言包，缺的词条才会回退到 zh-TW。
+    await app.setSupportLanguages([menu('nl-NL'), menu('en-US')]);
     await app.setupI18n(createHost(), {
-      initialLocale: 'it-IT',
+      initialLocale: 'nl-NL',
       fallbackLocale: 'zh-TW',
       adapters: { ui: ui.adapter, dates: dates.adapter, table: table.adapter },
       languages: {
-        'it-IT': { label: 'Italian', resources: { ui: resource('it') } },
+        'nl-NL': { label: 'Dutch', resources: { ui: resource('nl') } },
         'zh-TW': {
           label: 'Chinese',
           resources: {
@@ -51,28 +51,30 @@ describe('application locales', () => {
         },
       },
       loadMessages: async (lang) => {
-        if (lang === 'it-IT')
+        if (lang === 'nl-NL')
           return {
-            common: { cancel: 'Annulla' },
-            authentication: { welcomeBack: 'Bentornato' },
+            common: { cancel: 'Annuleren' },
+            authentication: { welcomeBack: 'Welkom terug' },
           };
         if (lang === 'zh-TW') return { common: { submit: '送出' } };
         return undefined;
       },
     });
-    expect(app.getSupportLanguages()).toEqual([menu('it-IT'), menu('en-US')]);
-    expect(button.value('common.cancel')).toBe('Annulla');
+    expect(app.getSupportLanguages()).toEqual([menu('nl-NL'), menu('en-US')]);
+    expect(button.value('common.cancel')).toBe('Annuleren');
     expect(button.value('common.submit')).toBe('送出');
-    expect(app.i18n.global.t('authentication.welcomeBack')).toBe('Bentornato');
+    expect(app.i18n.global.t('authentication.welcomeBack')).toBe(
+      'Welkom terug',
+    );
     expect([ui.locale.value, dates.locale.value, table.locale.value]).toEqual([
-      'it',
+      'nl',
       'tw',
       'tw',
     ]);
     await app.changeLocale('en-US');
-    await app.changeLocale('it-IT');
+    await app.changeLocale('nl-NL');
     expect([ui.locale.value, dates.locale.value, table.locale.value]).toEqual([
-      'it',
+      'nl',
       'tw',
       'tw',
     ]);

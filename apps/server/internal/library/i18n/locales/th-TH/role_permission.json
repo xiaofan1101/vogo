@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "API แบบเปิดนี้อยู่นอกขอบเขตที่ให้สิทธิ์ได้ของผู้เช่าปัจจุบัน",
+  "role_permission.conflict": "การตั้งค่าบทบาทหรือแค็ตตาล็อกสิทธิ์มีการอัปเดตแล้ว กรุณาโหลดใหม่แล้วรวมการแก้ไขของคุณ ฉบับร่างปัจจุบันยังถูกเก็บไว้",
+  "role_permission.data_scope_invalid": "ขอบเขตข้อมูลไม่ถูกต้อง",
+  "role_permission.data_scope_required": "กรุณาเลือกขอบเขตข้อมูล",
+  "role_permission.field_not_grantable": "ฟิลด์นี้อยู่นอกขอบเขตที่ให้สิทธิ์ได้ของผู้เช่าปัจจุบัน",
+  "role_permission.id_invalid": "ID บทบาทไม่ถูกต้อง",
+  "role_permission.menu_invalid": "ไม่พบเมนู หรือลำดับชั้นของเมนูไม่ถูกต้อง",
+  "role_permission.menu_not_grantable": "เมนูถูกปิดใช้งานหรือไม่อนุญาตให้ให้สิทธิ์",
+  "role_permission.preview_user_invalid": "ID บัญชีสำหรับแสดงตัวอย่างไม่ถูกต้อง",
+  "role_permission.role_unavailable": "ไม่พบบทบาท หรือคุณไม่มีสิทธิ์เข้าถึง",
+  "role_permission.too_many_departments": "เลือกแผนกแบบกำหนดเองได้สูงสุด 1000 แผนก กรุณาเลือกแผนกระดับบนแทน"
+}

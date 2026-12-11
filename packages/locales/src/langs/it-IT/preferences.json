@@ -1,0 +1,245 @@
+{
+  "title": "Preferenze",
+  "subtitle": "Personalizza le preferenze & anteprima in tempo reale",
+  "enableStickyPreferencesNavigationBar": "Attiva la barra di navigazione delle preferenze fissa in alto",
+  "disableStickyPreferencesNavigationBar": "Disattiva la barra di navigazione delle preferenze fissa in alto",
+  "resetTitle": "Reimposta preferenze",
+  "resetTip": "I dati sono cambiati, fare clic per reimpostare",
+  "resetSuccess": "Preferenze reimpostate",
+  "appearance": "Aspetto",
+  "layout": "Layout",
+  "content": "Contenuto",
+  "other": "Altro",
+  "wide": "Fluido",
+  "compact": "Larghezza fissa",
+  "followSystem": "Segui il sistema",
+  "vertical": "Verticale",
+  "verticalTip": "Menu verticale laterale",
+  "horizontal": "Orizzontale",
+  "horizontalTip": "Menu orizzontale, tutti i menu sono mostrati in alto",
+  "twoColumn": "Menu a due colonne",
+  "twoColumnTip": "Menu verticale a due colonne",
+  "headerSidebarNav": "Navigazione laterale",
+  "headerSidebarNavTip": "Barra superiore a tutta larghezza con navigazione laterale",
+  "headerTwoColumn": "Due colonne misto",
+  "headerTwoColumnTip": "Menu a due colonne e menu orizzontale insieme",
+  "mixedMenu": "Verticale misto",
+  "mixedMenuTip": "Menu verticale e orizzontale insieme",
+  "fullContent": "Contenuto a schermo intero",
+  "fullContentTip": "Nasconde tutti i menu e mostra solo il contenuto",
+  "normal": "Normale",
+  "plain": "Semplice",
+  "rounded": "Arrotondato",
+  "copyPreferences": "Copia preferenze",
+  "enableCopyPreferences": "Mostra il pulsante Copia preferenze",
+  "copyPreferencesSuccessTitle": "Copiato",
+  "copyPreferencesSuccess": "Copiato. Sovrascrivere in `src/preferences.ts` sotto app",
+  "clearAndLogout": "Svuota cache & esci",
+  "mode": "Modalità",
+  "general": "Generale",
+  "language": "Lingua",
+  "timezone": "Fuso orario",
+  "dynamicTitle": "Titolo dinamico",
+  "watermark": "Filigrana",
+  "watermarkContent": "Inserire il testo della filigrana",
+  "checkUpdates": "Controllo periodico degli aggiornamenti",
+  "position": {
+    "title": "Posizione delle preferenze",
+    "header": "Barra superiore",
+    "auto": "Automatica",
+    "fixed": "Fissa",
+    "userDropdown": "Menu a discesa utente"
+  },
+  "sidebar": {
+    "buttons": "Mostra pulsanti",
+    "buttonFixed": "Pulsante Fissa",
+    "buttonCollapsed": "Pulsante Comprimi",
+    "title": "Barra laterale",
+    "width": "Larghezza",
+    "visible": "Mostra barra laterale",
+    "draggable": "Trascinamento del menu laterale",
+    "collapsed": "Comprimi menu",
+    "collapsedShowTitle": "Mostra nomi dei menu quando compresso",
+    "autoActivateChild": "Attiva automaticamente il sottomenu",
+    "autoActivateChildTip": "Facendo clic su un menu di primo livello, attiva automaticamente il primo sottomenu o l'ultimo sottomenu attivato",
+    "expandOnHover": "Espandi al passaggio del mouse",
+    "expandOnHoverTip": "Quando il mouse passa sull'area compressa, `Abilitato` espande il sottomenu corrente, `Disabilitato` espande l'intera barra laterale"
+  },
+  "tabbar": {
+    "title": "Barra delle schede",
+    "enable": "Abilita barra delle schede",
+    "icon": "Mostra icone della barra delle schede",
+    "showMore": "Mostra pulsante Altro",
+    "showMaximize": "Mostra pulsante Massimizza",
+    "persist": "Schede persistenti",
+    "visitHistory": "Cronologia delle visite",
+    "visitHistoryTip": "Se attivo, la barra delle schede registra la cronologia delle visite alle schede\nChiudendo la scheda corrente, viene selezionata automaticamente la scheda aperta in precedenza",
+    "maxCount": "Numero massimo di schede",
+    "maxCountTip": "Se aprendo una nuova scheda si supera il numero massimo,\nviene chiusa automaticamente la scheda aperta per prima\nImpostare 0 per non porre limiti",
+    "draggable": "Abilita ordinamento per trascinamento",
+    "wheelable": "Abilita la risposta alla rotellina verticale",
+    "middleClickClose": "Chiudi la scheda con il clic del tasto centrale",
+    "wheelableTip": "Se attivo, l'area della barra delle schede risponde allo scorrimento verticale della rotellina.\nSe disattivo, risponde solo allo scorrimento orizzontale del sistema (tenere premuto Shift mentre si usa la rotellina)",
+    "styleType": {
+      "title": "Stile delle schede",
+      "chrome": "Chrome",
+      "card": "Scheda",
+      "plain": "Semplice",
+      "brisk": "Dinamico"
+    },
+    "contextMenu": {
+      "reload": "Ricarica",
+      "close": "Chiudi",
+      "pin": "Fissa",
+      "unpin": "Sblocca",
+      "closeLeft": "Chiudi schede a sinistra",
+      "closeRight": "Chiudi schede a destra",
+      "closeOther": "Chiudi altre schede",
+      "closeAll": "Chiudi tutte le schede",
+      "openInNewWindow": "Apri in una nuova finestra",
+      "maximize": "Massimizza",
+      "restoreMaximize": "Ripristina"
+    }
+  },
+  "navigationMenu": {
+    "title": "Menu di navigazione",
+    "style": "Stile del menu di navigazione",
+    "accordion": "Menu laterale a fisarmonica",
+    "split": "Separazione del menu di navigazione",
+    "splitTip": "Se attivo, la barra laterale mostra i sottomenu del menu corrispondente nella barra superiore"
+  },
+  "breadcrumb": {
+    "title": "Percorso di navigazione",
+    "enable": "Abilita percorso di navigazione",
+    "icon": "Mostra icone del percorso di navigazione",
+    "home": "Mostra pulsante Home",
+    "style": "Stile del percorso di navigazione",
+    "hideOnlyOne": "Nascondi se c'è un solo elemento",
+    "background": "Sfondo"
+  },
+  "animation": {
+    "title": "Animazione",
+    "loading": "Indicatore di caricamento al cambio pagina",
+    "transition": "Animazione al cambio pagina",
+    "progress": "Barra di avanzamento al cambio pagina"
+  },
+  "theme": {
+    "title": "Tema",
+    "radius": "Arrotondamento",
+    "fontSize": "Dimensione del carattere",
+    "fontSizeTip": "Regola la dimensione globale del carattere con anteprima in tempo reale",
+    "light": "Chiaro",
+    "dark": "Scuro",
+    "darkSidebar": "Barra laterale scura",
+    "darkSidebarTip": "Attivabile quando il tema è chiaro e il layout non è menu orizzontale né contenuto a schermo intero",
+    "darkSidebarSub": "Sottobarra laterale scura",
+    "darkSidebarSubTip": "Attivabile quando il tema è chiaro, la barra laterale scura è attiva e il layout usa il menu a due colonne",
+    "darkHeader": "Barra superiore scura",
+    "weakMode": "Modalità daltonismo",
+    "grayMode": "Modalità scala di grigi",
+    "builtin": {
+      "title": "Temi integrati",
+      "default": "Predefinito",
+      "violet": "Viola",
+      "pink": "Rosa ciliegio",
+      "rose": "Rosso rosa",
+      "skyBlue": "Azzurro cielo",
+      "deepBlue": "Blu scuro",
+      "green": "Verde chiaro",
+      "deepGreen": "Verde scuro",
+      "orange": "Arancione",
+      "yellow": "Giallo limone",
+      "zinc": "Grigio zinco",
+      "neutral": "Neutro",
+      "slate": "Grigio ardesia",
+      "gray": "Grigio medio",
+      "custom": "Personalizzato"
+    }
+  },
+  "header": {
+    "title": "Barra superiore",
+    "modeStatic": "Statica",
+    "modeFixed": "Fissa",
+    "modeAuto": "Nascondi e mostra automaticamente",
+    "modeAutoScroll": "Nascondi e mostra durante lo scorrimento",
+    "visible": "Mostra barra superiore",
+    "menuAlign": "Posizione del menu",
+    "menuAlignStart": "Sinistra",
+    "menuAlignEnd": "Destra",
+    "menuAlignCenter": "Centro"
+  },
+  "footer": {
+    "title": "Piè di pagina",
+    "visible": "Mostra piè di pagina",
+    "fixed": "Fisso in basso"
+  },
+  "copyright": {
+    "title": "Copyright",
+    "enable": "Abilita copyright",
+    "companyName": "Nome dell'azienda",
+    "companySiteLink": "Sito dell'azienda",
+    "date": "Data",
+    "icp": "Numero di registrazione ICP",
+    "icpLink": "Link del sito ICP"
+  },
+  "shortcutKeys": {
+    "title": "Scorciatoie da tastiera",
+    "global": "Globali",
+    "search": "Ricerca globale",
+    "logout": "Esci",
+    "escape": "Chiudi la finestra corrente",
+    "preferences": "Preferenze"
+  },
+  "widget": {
+    "title": "Widget",
+    "globalSearch": "Ricerca globale",
+    "globalSearchPosition": "Posizione della ricerca globale",
+    "fullscreen": "Schermo intero",
+    "fullscreenPosition": "Posizione del pulsante Schermo intero",
+    "themeToggle": "Cambio tema",
+    "themeTogglePosition": "Posizione del cambio tema",
+    "languageToggle": "Cambio lingua",
+    "languageTogglePosition": "Posizione del cambio lingua",
+    "notification": "Notifiche",
+    "notificationPosition": "Posizione delle notifiche",
+    "sidebarToggle": "Abilita mostra/nascondi barra laterale",
+    "lockScreen": "Blocco schermo",
+    "lockScreenPosition": "Posizione del pulsante Blocco schermo",
+    "logoutButtonPosition": "Posizione del pulsante Esci",
+    "header": "Barra superiore",
+    "userDropdown": "Menu a discesa utente",
+    "hidden": "Nascosto",
+    "refresh": "Aggiorna",
+    "refreshPosition": "Posizione del pulsante Aggiorna",
+    "timezone": "Fuso orario",
+    "timezonePosition": "Posizione del pulsante Fuso orario"
+  },
+  "antd": {
+    "tabLabel": "Estensione Antd",
+    "title": "Preferenze di business",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "Abilita la modalità a schermo intero dei moduli",
+        "tip": "I sottoprogetti possono leggere questa configurazione di estensione nei propri scenari di business."
+      },
+      "tenantMode": {
+        "label": "Modalità tenant",
+        "options": {
+          "single": {
+            "label": "Tenant singolo"
+          },
+          "multi": {
+            "label": "Multi-tenant"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "Elementi per pagina predefiniti"
+      },
+      "reportTitle": {
+        "label": "Titolo predefinito del report",
+        "placeholder": "Inserire il titolo predefinito del report"
+      }
+    }
+  }
+}

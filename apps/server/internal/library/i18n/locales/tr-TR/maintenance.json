@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Bu genel saklama ilkesi temizleme hedefine izin verilmiyor.",
+  "maintenance.orphan_child_invalid": "Sahipsiz kayıt taramasının alt tablosu geçersiz.",
+  "maintenance.orphan_identifier_invalid": "Sahipsiz kayıt taramasının tanımlayıcısı geçersiz.",
+  "maintenance.orphan_parent_invalid": "Sahipsiz kayıt taramasının üst tablosu geçersiz.",
+  "maintenance.orphans_found": "{count} türde sahipsiz ilişki bulundu. Bunları elle düzeltin: {items}",
+  "maintenance.purge_claim_failed": "Kiracı {tenant} temizleme durumuna alınamadı: {error}",
+  "maintenance.purge_failed": "Kiracı {tenant} verileri temizlenemedi: {error}",
+  "maintenance.purge_target_invalid": "Bu public kiracı temizleme hedefine izin verilmiyor.",
+  "maintenance.retention_target_invalid": "Bu saklama ilkesi temizleme hedefine izin verilmiyor."
+}

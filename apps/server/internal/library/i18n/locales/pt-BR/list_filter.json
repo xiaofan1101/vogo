@@ -1,0 +1,6 @@
+{
+  "list_filter.field_forbidden": "Sua função não pode filtrar por este campo.",
+  "list_filter.invalid": "O formato do campo ou da condição de filtro é inválido.",
+  "list_filter.time_invalid": "O formato da data e hora do filtro é inválido.",
+  "list_filter.time_range_invalid": "A data e hora final do filtro deve ser posterior à inicial."
+}

@@ -110,7 +110,7 @@ defineExpose({ reload });
                   arg2: item.totalCount,
                 })
               }}
-              <span v-if="item.lastError" class="ml-2 text-red-500">{{ item.lastError }}</span>
+              <span v-if="item.lastError" class="ms-2 text-red-500">{{ item.lastError }}</span>
             </div>
           </div>
         </a-list-item>

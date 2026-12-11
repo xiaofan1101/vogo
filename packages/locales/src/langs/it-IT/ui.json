@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Inserire {0}",
+    "selectRequired": "Selezionare {0}",
+    "minLength": "{0} deve contenere almeno {1} caratteri",
+    "maxLength": "{0} può contenere al massimo {1} caratteri",
+    "length": "{0} deve essere lungo {1} caratteri",
+    "alreadyExists": "{0} `{1}` esiste già",
+    "startWith": "{0} deve iniziare con {1}",
+    "invalidURL": "Inserire un link valido",
+    "sizeLimit": "La dimensione del file non può superare {0}MB",
+    "previewWarning": "Impossibile aprire il file: nessun URL o indirizzo di anteprima disponibile"
+  },
+  "actionTitle": {
+    "edit": "Modifica {0}",
+    "create": "Aggiungi {0}",
+    "delete": "Elimina {0}",
+    "view": "Visualizza {0}"
+  },
+  "actionMessage": {
+    "deleteConfirm": "Eliminare {0}?",
+    "deleting": "Eliminazione di {0} in corso...",
+    "deleteSuccess": "{0} eliminato",
+    "operationSuccess": "Operazione riuscita",
+    "operationFailed": "Operazione non riuscita"
+  },
+  "placeholder": {
+    "input": "Inserire",
+    "select": "Selezionare",
+    "upload": "Fare clic per caricare"
+  },
+  "captcha": {
+    "title": "Completare la verifica di sicurezza",
+    "sliderSuccessText": "Verifica superata",
+    "sliderDefaultText": "Tenere premuto il cursore e trascinarlo",
+    "sliderRotateDefaultTip": "Fare clic sull'immagine per aggiornarla",
+    "sliderTranslateDefaultTip": "Fare clic sull'immagine per aggiornarla",
+    "sliderRotateFailTip": "Verifica non riuscita",
+    "sliderRotateSuccessTip": "Verifica riuscita in {0} secondi",
+    "sliderTranslateFailTip": "Verifica non riuscita",
+    "sliderTranslateSuccessTip": "Verifica riuscita in {0} secondi",
+    "alt": "Supporta il valore dell'attributo src del tag img",
+    "refreshAriaLabel": "Aggiorna il codice di verifica",
+    "confirmAriaLabel": "Conferma selezione",
+    "confirm": "Conferma",
+    "pointAriaLabel": "Punto di clic",
+    "clickInOrder": "Fare clic nell'ordine indicato"
+  },
+  "iconPicker": {
+    "placeholder": "Selezionare un'icona",
+    "search": "Cerca icona..."
+  },
+  "jsonViewer": {
+    "copy": "Copia",
+    "copied": "Copiato"
+  },
+  "about": {
+    "title": "Informazioni sul progetto",
+    "description": "È una soluzione di amministrazione moderna e pronta all'uso, basata su tecnologie all'avanguardia come Vue 3.0, Vite, TailwindCSS e TypeScript. Il codice segue standard rigorosi e offre ampie opzioni di configurazione; mette a disposizione dei progetti di medie e grandi dimensioni una soluzione pronta all'uso con numerosi esempi ed è anche un ottimo riferimento per studiare e approfondire le tecnologie frontend.",
+    "basicInformation": "Informazioni di base",
+    "version": "Versione",
+    "license": "Licenza open source",
+    "buildTime": "Ultima build",
+    "homepage": "Home page",
+    "documentation": "Documentazione",
+    "preview": "Anteprima",
+    "author": "Autore",
+    "viewLink": "Visualizza",
+    "productionDependencies": "Dipendenze di produzione",
+    "developmentDependencies": "Dipendenze di sviluppo"
+  },
+  "workbenchHeader": {
+    "todo": "Da fare",
+    "projects": "Progetti",
+    "teams": "Team"
+  },
+  "crop": {
+    "title": "Ritaglio immagine",
+    "titleTip": "Proporzioni di ritaglio {0}",
+    "confirm": "Ritaglia",
+    "cancel": "Annulla ritaglio",
+    "errorTip": "Errore di ritaglio",
+    "loadTimeout": "Timeout nel caricamento dell'immagine (limite di 10 secondi)",
+    "loadFailed": "Caricamento dell'immagine non riuscito: {0}",
+    "originalImage": "Immagine originale da ritagliare"
+  },
+  "formArray": {
+    "actions": "Azioni",
+    "addRow": "Aggiungi riga",
+    "empty": "Nessun dato"
+  },
+  "tiptap": {
+    "placeholder": "Inserire il contenuto...",
+    "prompts": {
+      "image": "Inserire l'indirizzo dell'immagine",
+      "link": "Inserire l'indirizzo del link"
+    },
+    "toolbar": {
+      "bold": "Grassetto",
+      "italic": "Corsivo",
+      "underline": "Sottolineato",
+      "strike": "Barrato",
+      "code": "Codice in linea",
+      "codeBlock": "Blocco di codice",
+      "heading": "Titolo",
+      "paragraph": "Testo",
+      "heading1": "Titolo 1",
+      "heading2": "Titolo 2",
+      "heading3": "Titolo 3",
+      "heading4": "Titolo 4",
+      "bulletList": "Elenco puntato",
+      "orderedList": "Elenco numerato",
+      "blockquote": "Citazione",
+      "link": "Link",
+      "unlink": "Rimuovi link",
+      "image": "Immagine",
+      "imageUrl": "URL immagine",
+      "imageUpload": "Carica dal computer",
+      "textColor": "Colore del testo",
+      "highlightColor": "Colore di evidenziazione",
+      "alignLeft": "Allinea a sinistra",
+      "alignCenter": "Centra",
+      "alignRight": "Allinea a destra",
+      "preview": "Anteprima",
+      "undo": "Annulla",
+      "redo": "Ripeti",
+      "clear": "Cancella"
+    },
+    "upload": {
+      "fileTooLarge": "La dimensione del file supera il limite",
+      "fileTypeNotAllowed": "Tipo di file non supportato",
+      "onlySingleImage": "È supportato il caricamento di una sola immagine; è stata selezionata la prima",
+      "uploadFailed": "Caricamento non riuscito"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Ops! Pagina non trovata",
+    "pageNotFoundDesc": "Spiacenti, non è stato possibile trovare la pagina cercata.",
+    "forbidden": "Ops! Accesso negato",
+    "forbiddenDesc": "Spiacenti, non si dispone dell'autorizzazione per accedere a questa pagina.",
+    "internalError": "Ops! Si è verificato un errore",
+    "internalErrorDesc": "Spiacenti, il server ha riscontrato un errore.",
+    "offline": "Pagina offline",
+    "offlineError": "Ops! Errore di rete",
+    "offlineErrorDesc": "Spiacenti, impossibile connettersi a Internet. Controllare la connessione di rete e riprovare.",
+    "comingSoon": "Prossimamente",
+    "http": {
+      "requestTimeout": "Timeout della richiesta. Riprovare più tardi.",
+      "networkError": "Errore di rete. Controllare la connessione e riprovare.",
+      "badRequest": "Richiesta non valida. Controllare i dati inseriti e riprovare.",
+      "unauthorized": "Sessione di accesso scaduta. Accedere di nuovo per continuare.",
+      "forbidden": "Accesso negato. Non si dispone dell'autorizzazione per accedere a questa risorsa.",
+      "notFound": "Non trovato. La risorsa richiesta non esiste.",
+      "internalServerError": "Errore interno del server. Riprovare più tardi."
+    }
+  },
+  "widgets": {
+    "document": "Documentazione",
+    "qa": "Domande & aiuto",
+    "setting": "Impostazioni",
+    "logoutTip": "Uscire?",
+    "viewAll": "Visualizza tutti i messaggi",
+    "notifications": "Notifiche",
+    "markAllAsRead": "Segna tutto come letto",
+    "clearNotifications": "Svuota",
+    "checkUpdatesTitle": "Nuova versione disponibile",
+    "checkUpdatesDescription": "Fare clic per aggiornare e ottenere l'ultima versione",
+    "search": {
+      "title": "Cerca",
+      "searchNavigate": "Cerca nel menu di navigazione",
+      "select": "Seleziona",
+      "navigate": "Naviga",
+      "close": "Chiudi",
+      "noResults": "Nessun risultato trovato",
+      "noRecent": "Nessuna ricerca recente",
+      "recent": "Ricerche recenti"
+    },
+    "lockScreen": {
+      "title": "Blocca schermo",
+      "placeholder": "Inserire la password di accesso",
+      "locked": "Schermo bloccato",
+      "lockedJustNow": "Bloccato poco fa",
+      "lockedMinutes": "Bloccato da {minutes} min",
+      "lockedHours": "Bloccato da {hours} h {minutes} min",
+      "greeting": {
+        "morning": "Buongiorno, {name}",
+        "noon": "Buon pomeriggio, {name}",
+        "afternoon": "Buon pomeriggio, {name}",
+        "evening": "Buonasera, {name}"
+      },
+      "unlock": "Sblocca",
+      "backToLogin": "Torna all'accesso",
+      "unlockUnsupported": "Questa applicazione non può essere sbloccata dalla schermata di blocco. Tornare alla pagina di accesso e accedere di nuovo"
+    },
+    "timezone": {
+      "setTimezone": "Imposta fuso orario",
+      "setSuccess": "Fuso orario impostato",
+      "search": "Cercare per nome del fuso orario o scostamento, ad es. Shanghai, +08",
+      "noMatch": "Nessun fuso orario corrispondente"
+    }
+  }
+}

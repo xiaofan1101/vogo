@@ -50,6 +50,20 @@ describe('resizable columns on plain tables', () => {
     expect(table.style.minWidth).toBe('100%');
   });
 
+  // 从右往左的语言（阿拉伯语）下把手在列的末端，也就是左边，往左拖是变宽。浏览器里表格的 direction 从页面的 dir 继承，
+  // jsdom 不推算继承，这里直接给表格设置。
+  it('puts the handle at the end of the column and widens it when dragged toward the end in right-to-left pages', () => {
+    const { cells, table } = renderTable();
+    table.style.direction = 'rtl';
+    const handle = cells[0]!.querySelector<HTMLElement>('[data-column-resize-handle]')!;
+
+    drag(handle, 300, 240);
+
+    expect(handle.style.insetInlineEnd).toBe('-4px');
+    expect(handle.style.right).toBe('');
+    expect(cells[0]!.style.width).toBe('260px');
+  });
+
   it('stops following the mouse after the button is released and keeps a minimum width', () => {
     const { cells } = renderTable();
     const handle = cells[1]!.querySelector('[data-column-resize-handle]')!;

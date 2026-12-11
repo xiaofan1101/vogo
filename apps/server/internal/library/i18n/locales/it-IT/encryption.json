@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "Il valore inserito è troppo lungo",
+  "encryption.fields.cacheExtendSeconds": "Estensione a ogni utilizzo (secondi)",
+  "encryption.fields.cacheInitialSeconds": "Scadenza iniziale della cache di decrittografia (secondi)",
+  "encryption.fields.cacheMaxAgeSeconds": "Durata massima nella cache di decrittografia (secondi)",
+  "encryption.fields.cacheMaxEntries": "Numero massimo di voci nella cache di decrittografia",
+  "encryption.fields.maxUses": "Numero massimo di crittografie per chiave dati",
+  "encryption.fields.reuseSeconds": "Durata di riutilizzo della chiave dati (secondi)",
+  "encryption.fingerprint_invalid": "L'impronta della chiave master locale deve essere composta da 16 caratteri esadecimali",
+  "encryption.history_in_use": "Questa chiave master storica potrebbe essere ancora in uso per alcuni valori crittografati. Dopo la sua sostituzione, completare prima una nuova crittografia e verificare nelle statistiche che non le restino più valori crittografati",
+  "encryption.history_not_found": "Chiave master storica non trovata",
+  "encryption.kms_config_invalid": "La configurazione KMS non è valida: {reason}",
+  "encryption.local_key_missing_on_node": "Il server che gestisce questa richiesta non dispone del file della chiave master locale con impronta {fingerprint}. Copiare prima il file della chiave nella directory delle chiavi master locali di ogni server",
+  "encryption.master_key_missing": "Nessuna chiave master di crittografia configurata. Prima di usare questa funzionalità, un amministratore della piattaforma deve configurarla in «Gestione di sistema → Impostazioni di sistema → Chiave master di crittografia».",
+  "encryption.mode_invalid": "L'origine della chiave master deve essere un KMS esterno o una chiave master locale",
+  "encryption.number_out_of_range": "Il valore di «{name}» deve essere compreso tra {min} e {max}",
+  "encryption.provider_invalid": "Il fornitore KMS deve essere AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure o Google Cloud",
+  "encryption.rewrap_running": "Un'attività di nuova crittografia è già in esecuzione. Attendere che termini",
+  "encryption.self_test_failed": "Autotest della chiave master non riuscito (i dati crittografati non possono essere decrittografati): {reason}",
+  "encryption.signing_key_still_readable": "La chiave di firma può ancora essere decrittografata e non deve essere reimpostata. Deselezionare «Reimposta chiave di firma» e salvare di nuovo",
+  "encryption.signing_key_unavailable": "La chiave di firma non può essere decrittografata con la chiave master precedente: questa potrebbe essere andata persa oppure al server che gestisce la richiesta manca il file della chiave master. Se la chiave master precedente è recuperabile, ripristinarla prima (rimettere il file della chiave master locale su ogni server oppure ripristinare l'accesso al KMS) e salvare di nuovo; se si è certi che non sia più recuperabile, selezionare «Reimposta chiave di firma» e salvare"
+}

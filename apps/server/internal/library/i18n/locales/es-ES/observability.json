@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "No se admiten las devoluciones de llamada de métricas asíncronas de GoFrame gmetric.",
+  "observability.gmetric_callbacks_registered": "No se admiten las devoluciones de llamada de métricas asíncronas de GoFrame gmetric ({count} registradas).",
+  "observability.gmetric_observable_unsupported": "No se admite la métrica asíncrona {name} de GoFrame gmetric.",
+  "observability.metric_create_failed": "No se pudo crear la métrica {name}: {error}",
+  "observability.metric_init_failed": "No se pudo inicializar la métrica {name}: {error}",
+  "observability.metrics_address_invalid": "La dirección de escucha del punto de conexión de métricas debe tener el formato host:port, por ejemplo {example}.",
+  "observability.metrics_listen_failed": "El punto de conexión de métricas no pudo escuchar en {address}: {error}",
+  "observability.metrics_port_out_of_range": "El puerto de la dirección de escucha del punto de conexión de métricas debe estar entre 1 y 65535.",
+  "observability.metrics_start_failed": "No se pudo iniciar el punto de conexión de métricas: {error}",
+  "observability.metrics_token_required": "Si el punto de conexión de métricas escucha en una dirección que no es la del host local (127.0.0.1 o ::1), debe configurar un token de acceso a métricas de al menos {min} caracteres. Los recopiladores deben enviar Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "El token de acceso a métricas debe tener al menos {min} caracteres.",
+  "observability.prometheus_exporter_failed": "No se pudo crear el exportador de Prometheus: {error}",
+  "observability.runtime_metrics_register_failed": "No se pudieron registrar las métricas del runtime de Go y del proceso: {error}",
+  "observability.tracing_endpoint_invalid": "El punto de exportación de trazas debe ser una dirección completa que empiece por http:// o https://, por ejemplo {example}.",
+  "observability.tracing_sample_percent_out_of_range": "El porcentaje de muestreo de trazas debe estar entre 0 y 100.",
+  "observability.tracing_service_name_required": "Introduzca el nombre del servicio de trazabilidad.",
+  "observability.tracing_start_failed": "No se pudo iniciar la trazabilidad: {error}"
+}

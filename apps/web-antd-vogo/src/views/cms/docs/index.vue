@@ -364,7 +364,7 @@ useFieldAccess('cms:doc');
                 </a-form-item>
                 <a-form-item>
                   <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-                  <a-button class="ml-2" @click="handleDocumentReset">
+                  <a-button class="ms-2" @click="handleDocumentReset">
                     {{ $t('common.reset') }}
                   </a-button>
                 </a-form-item>
@@ -584,8 +584,8 @@ useFieldAccess('cms:doc');
 
 .docs-categories {
   min-width: 0;
-  padding-right: 24px;
-  border-right: 1px solid var(--ant-color-border-secondary);
+  padding-inline-end: 24px;
+  border-inline-end: 1px solid var(--ant-color-border-secondary);
 }
 
 .docs-documents {
@@ -598,9 +598,9 @@ useFieldAccess('cms:doc');
   }
 
   .docs-categories {
-    padding-right: 0;
+    padding-inline-end: 0;
     padding-bottom: 24px;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--ant-color-border-secondary);
   }
 }

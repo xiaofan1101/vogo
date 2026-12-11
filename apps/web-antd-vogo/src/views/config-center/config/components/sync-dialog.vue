@@ -178,7 +178,7 @@ defineExpose({ open: openSync });
 }
 
 .sync-target-detail {
-  padding-left: 24px;
+  padding-inline-start: 24px;
   font-size: 12px;
   color: hsl(var(--muted-foreground));
   overflow-wrap: anywhere;

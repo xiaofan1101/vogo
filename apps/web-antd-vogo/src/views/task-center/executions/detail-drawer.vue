@@ -357,7 +357,7 @@ onUnmounted(() => {
 
       <a-collapse v-if="detail" class="mt-4" ghost>
         <a-collapse-panel key="result" :header="$t('task-center.executions.result')">
-          <pre v-if="formattedResult" class="m-0 whitespace-pre-wrap break-all">{{
+          <pre v-if="formattedResult" class="m-0 whitespace-pre-wrap break-all" dir="ltr">{{
             formattedResult
           }}</pre>
           <span v-else>-</span>
@@ -469,7 +469,7 @@ onUnmounted(() => {
         show-icon
         type="info"
       />
-      <div ref="logContainer" class="log-viewer mt-2">
+      <div ref="logContainer" class="log-viewer mt-2" dir="ltr">
         <template v-if="logs.length">
           <div v-for="item in logs" :key="executionLogKey(item)" class="log-line">
             <span class="log-time">{{ formatDateTime(item.loggedAt) }}</span>
@@ -488,9 +488,11 @@ onUnmounted(() => {
       width="min(800px, 94vw)"
     >
       <a-spin :spinning="shardResultLoading">
-        <pre v-if="formattedShardResult" class="shard-result m-0 whitespace-pre-wrap break-all">{{
-          formattedShardResult
-        }}</pre>
+        <pre
+          v-if="formattedShardResult"
+          class="shard-result m-0 whitespace-pre-wrap break-all"
+          dir="ltr"
+          >{{ formattedShardResult }}</pre>
         <a-empty v-else-if="!shardResultLoading" :description="$t('task-center.common.empty')" />
       </a-spin>
     </a-modal>

@@ -117,7 +117,7 @@ function test(item: AgentManagerApi.SecretSettingSaveParams) {
       <a-card v-for="(item, index) in items" :key="`${index}:${item.key}`" size="small">
         <template #title>
           <span>{{ item.key || $t('agent-manager.secret.unnamed') }}</span>
-          <a-tag v-if="item.configured" class="ml-2" color="green">
+          <a-tag v-if="item.configured" class="ms-2" color="green">
             {{ $t('agent-manager.secret.configured') }}
           </a-tag>
         </template>

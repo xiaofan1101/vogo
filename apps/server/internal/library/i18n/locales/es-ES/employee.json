@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "La cuenta se ha eliminado, por lo que no se puede cambiar su departamento.",
+  "employee.account_linked_other": "La cuenta ya está asociada a otra persona del directorio. Confirme primero la asociación de la persona.",
+  "employee.account_missing_person": "La cuenta no tiene ningún registro de persona, por lo que no se puede asociar.",
+  "employee.account_not_found": "La cuenta asociada a esta persona no existe.",
+  "employee.accounts_conflict": "Estos dos empleados están asociados a cuentas de administración distintas. Resuelva primero manualmente la vinculación de cuentas.",
+  "employee.context_missing": "Falta el contexto de gestión de personal.",
+  "employee.dept_unavailable": "El departamento de esta persona se ha eliminado o desactivado. Restaure primero el departamento.",
+  "employee.directory_link_invalid": "La asociación con la persona del directorio no es válida.",
+  "employee.link_same_record": "Seleccione dos registros de empleado distintos.",
+  "employee.link_unavailable": "El empleado no existe, ya está asociado o no pertenece al inquilino actual.",
+  "employee.linked_other_account": "Esta persona ya está asociada a otra cuenta de administración.",
+  "employee.local_dept_required": "Seleccione un departamento local válido para el personal local.",
+  "employee.local_use_binding": "Asocie el personal local mediante la vinculación de cuentas de la fuente de identidad.",
+  "employee.manage_denied": "No tiene permiso para gestionar el personal de los departamentos.",
+  "employee.params_invalid": "El parámetro de persona o de departamento no es válido.",
+  "employee.primary_dept_invalid": "El departamento principal debe ser una de las asignaciones de puesto vigentes del empleado.",
+  "employee.reassign_requires_all": "Para mover personal entre departamentos se necesita un ámbito de datos que abarque todos los departamentos.",
+  "employee.record_changed": "El registro del empleado ha cambiado. Actualice la página e inténtelo de nuevo.",
+  "employee.same_source_link": "Dos identidades de la misma fuente no se pueden asociar como el mismo empleado.",
+  "employee.unassigned_with_dept": "No puede elegir «Sin asignar» y un departamento a la vez."
+}

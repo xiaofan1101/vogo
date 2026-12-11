@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "No se permite este destino de limpieza de la política de conservación global.",
+  "maintenance.orphan_child_invalid": "La tabla hija del análisis de huérfanos no es válida.",
+  "maintenance.orphan_identifier_invalid": "El identificador del análisis de huérfanos no es válido.",
+  "maintenance.orphan_parent_invalid": "La tabla padre del análisis de huérfanos no es válida.",
+  "maintenance.orphans_found": "Se han encontrado {count} tipos de relaciones huérfanas. Corríjalas manualmente: {items}",
+  "maintenance.purge_claim_failed": "No se pudo poner el inquilino {tenant} en estado de limpieza: {error}",
+  "maintenance.purge_failed": "No se pudieron limpiar los datos del inquilino {tenant}: {error}",
+  "maintenance.purge_target_invalid": "No se permite este destino de limpieza de inquilinos del esquema public.",
+  "maintenance.retention_target_invalid": "No se permite este destino de limpieza de la política de conservación."
+}

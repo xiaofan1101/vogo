@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "تسجيل الدخول",
+    "register": "التسجيل",
+    "codeLogin": "تسجيل الدخول برمز التحقق",
+    "qrcodeLogin": "تسجيل الدخول برمز QR",
+    "forgetPassword": "نسيت كلمة المرور",
+    "profile": "الملف الشخصي"
+  },
+  "dashboard": {
+    "title": "نظرة عامة",
+    "analytics": "التحليلات",
+    "workspace": "مساحة العمل",
+    "tenant": "المستأجرون",
+    "totalTenant": "إجمالي المستأجرين",
+    "user": "المستخدمون",
+    "totalUser": "إجمالي المستخدمين",
+    "online": "عدد المتصلين",
+    "currentOnline": "المتصلون حالياً",
+    "todayActive": "النشطون اليوم",
+    "todayActiveTotal": "عدد النشطين اليوم",
+    "registerTrend": "اتجاه التسجيل",
+    "activeTrend": "اتجاه النشاط"
+  }
+}

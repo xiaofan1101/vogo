@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Nhập {0}",
+    "selectRequired": "Chọn {0}",
+    "minLength": "{0} phải có ít nhất {1} ký tự",
+    "maxLength": "{0} có tối đa {1} ký tự",
+    "length": "{0} phải dài đúng {1} ký tự",
+    "alreadyExists": "{0} `{1}` đã tồn tại",
+    "startWith": "{0} phải bắt đầu bằng {1}",
+    "invalidURL": "Nhập liên kết hợp lệ",
+    "sizeLimit": "Kích thước tệp không được vượt quá {0} MB",
+    "previewWarning": "Không thể mở tệp, không có URL hoặc địa chỉ xem trước khả dụng"
+  },
+  "actionTitle": {
+    "edit": "Sửa {0}",
+    "create": "Thêm {0}",
+    "delete": "Xóa {0}",
+    "view": "Xem {0}"
+  },
+  "actionMessage": {
+    "deleteConfirm": "Xóa {0}?",
+    "deleting": "Đang xóa {0} ...",
+    "deleteSuccess": "Đã xóa {0} thành công",
+    "operationSuccess": "Thao tác thành công",
+    "operationFailed": "Thao tác thất bại"
+  },
+  "placeholder": {
+    "input": "Vui lòng nhập",
+    "select": "Vui lòng chọn",
+    "upload": "Nhấp để tải lên"
+  },
+  "captcha": {
+    "title": "Hãy hoàn tất xác minh bảo mật",
+    "sliderSuccessText": "Xác minh thành công",
+    "sliderDefaultText": "Giữ và kéo thanh trượt",
+    "sliderRotateDefaultTip": "Nhấp vào ảnh để làm mới",
+    "sliderTranslateDefaultTip": "Nhấp vào ảnh để làm mới",
+    "sliderRotateFailTip": "Xác minh thất bại",
+    "sliderRotateSuccessTip": "Xác minh thành công, mất {0} giây",
+    "sliderTranslateFailTip": "Xác minh thất bại",
+    "sliderTranslateSuccessTip": "Xác minh thành công, mất {0} giây",
+    "alt": "Hỗ trợ giá trị thuộc tính src của thẻ img",
+    "refreshAriaLabel": "Làm mới mã xác minh",
+    "confirmAriaLabel": "Xác nhận lựa chọn",
+    "confirm": "Xác nhận",
+    "pointAriaLabel": "Điểm nhấp",
+    "clickInOrder": "Hãy nhấp lần lượt theo thứ tự"
+  },
+  "iconPicker": {
+    "placeholder": "Chọn một biểu tượng",
+    "search": "Tìm biểu tượng..."
+  },
+  "jsonViewer": {
+    "copy": "Sao chép",
+    "copied": "Đã sao chép"
+  },
+  "about": {
+    "title": "Giới thiệu dự án",
+    "description": "là giải pháp quản trị hiện đại dùng được ngay, xây dựng trên ngăn xếp công nghệ mới nhất gồm Vue 3.0, Vite, TailwindCSS và TypeScript, tuân thủ quy chuẩn mã nghiêm ngặt và cung cấp nhiều tùy chọn cấu hình, nhằm mang lại giải pháp sẵn dùng cùng nhiều ví dụ phong phú cho việc phát triển các dự án vừa và lớn; đồng thời cũng là một ví dụ tuyệt vời để học hỏi và tìm hiểu sâu về công nghệ front-end.",
+    "basicInformation": "Thông tin cơ bản",
+    "version": "Phiên bản",
+    "license": "Giấy phép mã nguồn mở",
+    "buildTime": "Thời gian build gần nhất",
+    "homepage": "Trang chủ",
+    "documentation": "Địa chỉ tài liệu",
+    "preview": "Địa chỉ xem trước",
+    "author": "Tác giả",
+    "viewLink": "Nhấp để xem",
+    "productionDependencies": "Phụ thuộc môi trường production",
+    "developmentDependencies": "Phụ thuộc môi trường phát triển"
+  },
+  "workbenchHeader": {
+    "todo": "Việc cần làm",
+    "projects": "Dự án",
+    "teams": "Nhóm"
+  },
+  "crop": {
+    "title": "Cắt ảnh",
+    "titleTip": "Tỷ lệ cắt {0}",
+    "confirm": "Cắt",
+    "cancel": "Hủy cắt",
+    "errorTip": "Lỗi khi cắt ảnh",
+    "loadTimeout": "Tải ảnh quá thời gian, thời gian chờ là 10 giây",
+    "loadFailed": "Tải ảnh thất bại: {0}",
+    "originalImage": "Ảnh gốc cần cắt"
+  },
+  "formArray": {
+    "actions": "Thao tác",
+    "addRow": "Thêm một hàng",
+    "empty": "Chưa có dữ liệu"
+  },
+  "tiptap": {
+    "placeholder": "Nhập nội dung...",
+    "prompts": {
+      "image": "Nhập địa chỉ ảnh",
+      "link": "Nhập địa chỉ liên kết"
+    },
+    "toolbar": {
+      "bold": "In đậm",
+      "italic": "In nghiêng",
+      "underline": "Gạch chân",
+      "strike": "Gạch ngang",
+      "code": "Mã trong dòng",
+      "codeBlock": "Khối mã",
+      "heading": "Tiêu đề",
+      "paragraph": "Đoạn văn",
+      "heading1": "Tiêu đề 1",
+      "heading2": "Tiêu đề 2",
+      "heading3": "Tiêu đề 3",
+      "heading4": "Tiêu đề 4",
+      "bulletList": "Danh sách không thứ tự",
+      "orderedList": "Danh sách có thứ tự",
+      "blockquote": "Trích dẫn",
+      "link": "Liên kết",
+      "unlink": "Gỡ liên kết",
+      "image": "Ảnh",
+      "imageUrl": "URL ảnh",
+      "imageUpload": "Tải lên từ máy",
+      "textColor": "Màu chữ",
+      "highlightColor": "Màu tô sáng",
+      "alignLeft": "Căn trái",
+      "alignCenter": "Căn giữa",
+      "alignRight": "Căn phải",
+      "preview": "Xem trước",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "clear": "Xóa định dạng"
+    },
+    "upload": {
+      "fileTooLarge": "Kích thước tệp vượt quá giới hạn",
+      "fileTypeNotAllowed": "Loại tệp không được hỗ trợ",
+      "onlySingleImage": "Chỉ hỗ trợ tải lên một ảnh, đã chọn ảnh đầu tiên",
+      "uploadFailed": "Tải lên thất bại"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Ôi! Không tìm thấy trang",
+    "pageNotFoundDesc": "Xin lỗi, chúng tôi không tìm thấy trang bạn đang tìm.",
+    "forbidden": "Ôi! Truy cập bị từ chối",
+    "forbiddenDesc": "Xin lỗi, bạn không có quyền truy cập trang này.",
+    "internalError": "Ôi! Đã xảy ra lỗi",
+    "internalErrorDesc": "Xin lỗi, máy chủ gặp lỗi.",
+    "offline": "Trang ngoại tuyến",
+    "offlineError": "Ôi! Lỗi mạng",
+    "offlineErrorDesc": "Xin lỗi, không thể kết nối Internet, hãy kiểm tra kết nối mạng rồi thử lại.",
+    "comingSoon": "Sắp ra mắt",
+    "http": {
+      "requestTimeout": "Yêu cầu quá thời gian, vui lòng thử lại sau.",
+      "networkError": "Mạng gặp sự cố, hãy kiểm tra kết nối mạng rồi thử lại.",
+      "badRequest": "Yêu cầu không hợp lệ. Hãy kiểm tra dữ liệu nhập rồi thử lại.",
+      "unauthorized": "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại để tiếp tục.",
+      "forbidden": "Truy cập bị cấm, bạn không có quyền truy cập tài nguyên này.",
+      "notFound": "Không tìm thấy, tài nguyên được yêu cầu không tồn tại.",
+      "internalServerError": "Lỗi máy chủ nội bộ, vui lòng thử lại sau."
+    }
+  },
+  "widgets": {
+    "document": "Tài liệu",
+    "qa": "Hỏi đáp & trợ giúp",
+    "setting": "Cài đặt",
+    "logoutTip": "Đăng xuất?",
+    "viewAll": "Xem tất cả tin nhắn",
+    "notifications": "Thông báo",
+    "markAllAsRead": "Đánh dấu tất cả là đã đọc",
+    "clearNotifications": "Dọn sạch",
+    "checkUpdatesTitle": "Đã có phiên bản mới",
+    "checkUpdatesDescription": "Nhấp để làm mới và lấy phiên bản mới nhất",
+    "search": {
+      "title": "Tìm kiếm",
+      "searchNavigate": "Tìm menu điều hướng",
+      "select": "Chọn",
+      "navigate": "Điều hướng",
+      "close": "Đóng",
+      "noResults": "Không tìm thấy kết quả",
+      "noRecent": "Chưa có lịch sử tìm kiếm",
+      "recent": "Lịch sử tìm kiếm"
+    },
+    "lockScreen": {
+      "title": "Khóa màn hình",
+      "placeholder": "Nhập mật khẩu đăng nhập",
+      "locked": "Màn hình đã khóa",
+      "lockedJustNow": "Vừa khóa",
+      "lockedMinutes": "Đã khóa {minutes} phút",
+      "lockedHours": "Đã khóa {hours} giờ {minutes} phút",
+      "greeting": {
+        "morning": "Chào buổi sáng, {name}",
+        "noon": "Chào buổi trưa, {name}",
+        "afternoon": "Chào buổi chiều, {name}",
+        "evening": "Chào buổi tối, {name}"
+      },
+      "unlock": "Mở khóa",
+      "backToLogin": "Quay lại đăng nhập",
+      "unlockUnsupported": "Ứng dụng hiện tại không hỗ trợ mở khóa tại trang khóa màn hình, hãy quay lại trang đăng nhập để đăng nhập lại"
+    },
+    "timezone": {
+      "setTimezone": "Đặt múi giờ",
+      "setSuccess": "Đặt múi giờ thành công",
+      "search": "Tìm theo tên múi giờ hoặc độ lệch, ví dụ Shanghai, +08",
+      "noMatch": "Không có múi giờ phù hợp"
+    }
+  }
+}

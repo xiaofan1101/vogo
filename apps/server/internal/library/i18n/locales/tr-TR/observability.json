@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "GoFrame gmetric eşzamansız metrik geri çağırmaları desteklenmiyor.",
+  "observability.gmetric_callbacks_registered": "GoFrame gmetric eşzamansız metrik geri çağırmaları desteklenmiyor (kayıtlı: {count}).",
+  "observability.gmetric_observable_unsupported": "{name} adlı GoFrame gmetric eşzamansız metriği desteklenmiyor.",
+  "observability.metric_create_failed": "{name} metriği oluşturulamadı: {error}",
+  "observability.metric_init_failed": "{name} metriği başlatılamadı: {error}",
+  "observability.metrics_address_invalid": "Metrik uç noktasının dinleme adresi host:port biçiminde olmalıdır, örneğin {example}.",
+  "observability.metrics_listen_failed": "Metrik uç noktası {address} adresini dinleyemedi: {error}",
+  "observability.metrics_port_out_of_range": "Metrik uç noktası dinleme adresinin bağlantı noktası 1 ile 65535 arasında olmalıdır.",
+  "observability.metrics_start_failed": "Metrik uç noktası başlatılamadı: {error}",
+  "observability.metrics_token_required": "Metrik uç noktası yerel makine dışında bir adresi (127.0.0.1 veya ::1 dışında) dinlediğinde en az {min} karakterlik bir metrik erişim belirteci ayarlanmalıdır. Toplayıcılar Authorization: Bearer <belirteç> başlığını göndermelidir.",
+  "observability.metrics_token_too_short": "Metrik erişim belirteci en az {min} karakter olmalıdır.",
+  "observability.prometheus_exporter_failed": "Prometheus dışa aktarıcısı oluşturulamadı: {error}",
+  "observability.runtime_metrics_register_failed": "Go çalışma zamanı ve süreç metrikleri kaydedilemedi: {error}",
+  "observability.tracing_endpoint_invalid": "İz aktarım adresi http:// veya https:// ile başlayan tam bir adres olmalıdır, örneğin {example}.",
+  "observability.tracing_sample_percent_out_of_range": "İz örnekleme yüzdesi 0 ile 100 arasında olmalıdır.",
+  "observability.tracing_service_name_required": "İz takibi hizmet adını girin.",
+  "observability.tracing_start_failed": "İz takibi başlatılamadı: {error}"
+}

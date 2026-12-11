@@ -6,12 +6,12 @@
   "loginSuccessDesc": "مرحباً بعودتك",
   "loginSubtitle": "أدخل بيانات حسابك لإدارة مشاريعك",
   "selectAccount": "اختيار سريع للحساب",
-  "username": "اسم المستخدم",
+  "username": "الحساب",
   "password": "كلمة المرور",
   "usernameTip": "الرجاء إدخال اسم المستخدم",
-  "passwordErrorTip": "كلمة المرور غير صحيحة",
   "passwordTip": "الرجاء إدخال كلمة المرور",
   "verifyRequiredTip": "الرجاء إكمال التحقق أولاً",
+  "passwordErrorTip": "كلمة المرور غير صحيحة",
   "rememberMe": "تذكّرني",
   "createAnAccount": "إنشاء حساب",
   "createAccount": "إنشاء حساب",
@@ -45,9 +45,9 @@
   "code": "رمز التحقق",
   "codeTip": "يجب أن يتكون رمز التحقق من {0} أحرف",
   "mobile": "رقم الجوال",
-  "mobileLogin": "تسجيل الدخول برقم الجوال",
   "mobileTip": "الرجاء إدخال رقم الجوال",
   "mobileErrortip": "صيغة رقم الجوال غير صحيحة",
+  "mobileLogin": "تسجيل الدخول برقم الجوال",
   "sendCode": "الحصول على رمز التحقق",
   "sendText": "إعادة الإرسال بعد {0} ثانية",
   "thirdPartyLogin": "أو تابع باستخدام",
@@ -61,5 +61,9 @@
     "center": "المحاذاة إلى الوسط",
     "alignLeft": "المحاذاة إلى اليسار",
     "alignRight": "المحاذاة إلى اليمين"
+  },
+  "toolbar": {
+    "themeColor": "لون السمة",
+    "layout": "تخطيط الصفحة"
   }
 }

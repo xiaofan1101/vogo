@@ -520,7 +520,7 @@
 }
 
 .tm-table td:first-child {
-  text-align: left;
+  text-align: start;
 }
 
 .tm-table .is-highlight {

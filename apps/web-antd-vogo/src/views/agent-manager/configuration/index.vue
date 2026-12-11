@@ -291,7 +291,7 @@ async function reloadConfiguration() {
                 </a-form-item>
                 <a-form-item>
                   <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-                  <a-button class="ml-2" @click="resetConfigurationFilter">
+                  <a-button class="ms-2" @click="resetConfigurationFilter">
                     {{ $t('common.reset') }}
                   </a-button>
                 </a-form-item>
@@ -404,7 +404,7 @@ async function reloadConfiguration() {
                 </a-form-item>
                 <a-form-item>
                   <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-                  <a-button class="ml-2" @click="resetAuthorityFilter">
+                  <a-button class="ms-2" @click="resetAuthorityFilter">
                     {{ $t('common.reset') }}
                   </a-button>
                 </a-form-item>

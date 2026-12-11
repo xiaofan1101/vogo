@@ -13,7 +13,7 @@
   },
   "actionTitle": {
     "edit": "تعديل {0}",
-    "create": "إنشاء {0}",
+    "create": "إضافة {0}",
     "delete": "حذف {0}",
     "view": "عرض {0}"
   },
@@ -33,13 +33,13 @@
     "title": "يرجى إكمال التحقق الأمني",
     "sliderSuccessText": "تم التحقق",
     "sliderDefaultText": "اسحب المنزلق",
-    "alt": "يدعم قيمة الخاصية src لوسم img",
     "sliderRotateDefaultTip": "اضغط على الصورة للتحديث",
     "sliderTranslateDefaultTip": "اضغط على الصورة للتحديث",
     "sliderRotateFailTip": "فشل التحقق",
     "sliderRotateSuccessTip": "نجح التحقق، واستغرق {0} ثانية",
     "sliderTranslateFailTip": "فشل التحقق",
     "sliderTranslateSuccessTip": "نجح التحقق، واستغرق {0} ثانية",
+    "alt": "يدعم قيمة الخاصية src لوسم img",
     "refreshAriaLabel": "تحديث رمز التحقق",
     "confirmAriaLabel": "تأكيد الاختيار",
     "confirm": "تأكيد",
@@ -54,12 +54,40 @@
     "copy": "نسخ",
     "copied": "تم النسخ"
   },
+  "about": {
+    "title": "حول المشروع",
+    "description": "حل إداري حديث جاهز للاستخدام، مبني على أحدث التقنيات مثل Vue 3.0 وVite وTailwindCSS وTypeScript. يلتزم بمعايير برمجة صارمة ويوفر خيارات إعداد غنية، ويهدف إلى تقديم حلول جاهزة وأمثلة وفيرة لتطوير المشاريع المتوسطة والكبيرة، كما يُعد مثالاً ممتازاً لتعلّم تقنيات الواجهة الأمامية والتعمق فيها.",
+    "basicInformation": "المعلومات الأساسية",
+    "version": "الإصدار",
+    "license": "ترخيص المصدر المفتوح",
+    "buildTime": "وقت آخر بناء",
+    "homepage": "الصفحة الرئيسية",
+    "documentation": "التوثيق",
+    "preview": "المعاينة",
+    "author": "المؤلف",
+    "viewLink": "عرض",
+    "productionDependencies": "اعتماديات بيئة الإنتاج",
+    "developmentDependencies": "اعتماديات بيئة التطوير"
+  },
+  "workbenchHeader": {
+    "todo": "المهام المعلّقة",
+    "projects": "المشاريع",
+    "teams": "الفرق"
+  },
   "crop": {
     "title": "قص الصورة",
     "titleTip": "نسبة القص {0}",
     "confirm": "قص",
     "cancel": "إلغاء القص",
-    "errorTip": "حدث خطأ أثناء القص"
+    "errorTip": "حدث خطأ أثناء القص",
+    "loadTimeout": "انتهت مهلة تحميل الصورة، والمهلة 10 ثوانٍ",
+    "loadFailed": "فشل تحميل الصورة: {0}",
+    "originalImage": "الصورة الأصلية للقص"
+  },
+  "formArray": {
+    "actions": "الإجراءات",
+    "addRow": "إضافة صف",
+    "empty": "لا توجد بيانات"
   },
   "tiptap": {
     "placeholder": "الرجاء إدخال المحتوى...",
@@ -149,17 +177,26 @@
     },
     "lockScreen": {
       "title": "قفل الشاشة",
-      "screenButton": "قفل",
-      "password": "كلمة المرور",
-      "placeholder": "الرجاء إدخال كلمة المرور",
-      "unlock": "اضغط لفتح القفل",
-      "errorPasswordTip": "كلمة المرور غير صحيحة، يرجى إعادة الإدخال",
+      "placeholder": "الرجاء إدخال كلمة مرور تسجيل الدخول",
+      "locked": "تم قفل الشاشة",
+      "lockedJustNow": "تم القفل للتو",
+      "lockedMinutes": "مقفلة منذ {minutes} دقيقة",
+      "lockedHours": "مقفلة منذ {hours} ساعة و{minutes} دقيقة",
+      "greeting": {
+        "morning": "صباح الخير، {name}",
+        "noon": "طاب يومك، {name}",
+        "afternoon": "طاب مساؤك، {name}",
+        "evening": "مساء الخير، {name}"
+      },
+      "unlock": "فتح القفل",
       "backToLogin": "العودة إلى تسجيل الدخول",
-      "entry": "الدخول إلى النظام"
+      "unlockUnsupported": "لا يدعم التطبيق الحالي فتح القفل من شاشة القفل، يرجى العودة إلى صفحة تسجيل الدخول وتسجيل الدخول مرة أخرى"
     },
     "timezone": {
       "setTimezone": "تعيين المنطقة الزمنية",
-      "setSuccess": "تم تعيين المنطقة الزمنية بنجاح"
+      "setSuccess": "تم تعيين المنطقة الزمنية بنجاح",
+      "search": "ابحث باسم المنطقة الزمنية أو فارق التوقيت، مثل Shanghai أو +08",
+      "noMatch": "لا توجد منطقة زمنية مطابقة"
     }
   }
 }

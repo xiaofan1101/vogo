@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "Waktu kunci otomatis tidak boleh melebihi {duration} yang ditetapkan administrator Anda, dan kunci otomatis tidak dapat dimatikan.",
+  "lock_screen.auto_lock_invalid": "Waktu kunci otomatis tidak valid.",
+  "lock_screen.background_override_disabled": "Administrator Anda tidak mengizinkan latar belakang kunci layar pribadi. Latar belakang ditentukan oleh konfigurasi sistem.",
+  "lock_screen.color_invalid": "Warna latar belakang kunci layar tidak valid.",
+  "lock_screen.image_unavailable": "Gambar yang dipilih tidak ada atau telah dinonaktifkan. Pilih gambar lain.",
+  "lock_screen.mode_invalid": "Mode latar belakang kunci layar tidak valid.",
+  "lock_screen.play_mode_invalid": "Mode pemutaran gambar tidak valid."
+}

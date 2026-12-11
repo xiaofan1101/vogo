@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "ไฟล์แนบอยู่นอกขอบเขตสิทธิ์ข้อมูลของคุณ จึงไม่สามารถถอนหรือลองลบถาวรอีกครั้งได้",
+  "queue_ops.attachment_purge_withdrawn": "ผู้ดูแลระบบถอนการลบถาวรแล้ว ไฟล์ยังคงอยู่ในถังขยะ",
+  "queue_ops.attachment_subject": "ไฟล์แนบ {id}",
+  "queue_ops.attachment_subject_orphan": "ไฟล์ที่ไม่มีเจ้าของ",
+  "queue_ops.attachment_subject_uploading": "ไฟล์ที่กำลังอัปโหลด",
+  "queue_ops.delivery_cancelled_by_admin": "ยกเลิกโดยผู้ดูแลระบบแล้ว",
+  "queue_ops.incident_subject": "เหตุการณ์ {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "ไม่พบรายการในคิว หรือสถานะเปลี่ยนไปแล้ว",
+  "queue_ops.orphan_cleanup_not_cancellable": "ไม่สามารถยกเลิกการล้างไฟล์ที่ไม่มีเจ้าของได้ ถอนได้เฉพาะคำขอลบถาวรเท่านั้น",
+  "queue_ops.queue_unsupported": "ไม่รองรับประเภทคิวนี้",
+  "queue_ops.system_file_cleanup_not_cancellable": "ไม่สามารถถอนการล้างไฟล์ที่ระบบสร้างเมื่อหมดอายุได้"
+}

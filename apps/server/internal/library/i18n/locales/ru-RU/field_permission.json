@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Ваша роль не позволяет просматривать или изменять выбранные поля.",
+  "field_permission.field_not_writable": "Ваша роль не позволяет изменять поле {field}.",
+  "field_permission.param_key_duplicate": "Ключ параметра {key} повторяется.",
+  "field_permission.param_name_invalid": "Недопустимое имя параметра {name}."
+}

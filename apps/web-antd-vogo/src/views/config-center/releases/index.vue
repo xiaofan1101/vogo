@@ -290,7 +290,7 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="resetFilters">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="resetFilters">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -435,7 +435,7 @@ onMounted(async () => {
               <span class="font-mono">{{ record.key }}</span
               ><IconifyIcon
                 v-if="record.isSecret"
-                class="ml-2 text-orange-500"
+                class="ms-2 text-orange-500"
                 icon="lucide:lock-keyhole"
               />
             </template>
@@ -503,7 +503,7 @@ onMounted(async () => {
 
 .pending-label {
   display: inline-block;
-  padding-right: 8px;
+  padding-inline-end: 8px;
 }
 
 .cell-main {

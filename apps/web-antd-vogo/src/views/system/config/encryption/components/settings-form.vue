@@ -332,7 +332,7 @@ defineExpose({ save });
                   <a-tag class="m-0" :color="LOCAL_KEY_ROLE_COLORS[role as LocalKeyRole]">
                     {{ t(`keyRoles.${role}`) }}
                   </a-tag>
-                  <span class="ml-auto text-xs text-muted-foreground">
+                  <span class="ms-auto text-xs text-muted-foreground">
                     {{ localKeyGeneratedText(generatedAt) }}
                   </span>
                 </div>

@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "เลือกช่องทางการแจ้งเตือนได้สูงสุด 8 ช่องทาง และรหัสช่องทางต้องไม่เกิน 16 อักขระ",
+  "notice.content_required": "กรุณากรอกเนื้อหา",
+  "notice.content_too_long": "เนื้อหาต้องไม่เกิน 20000 อักขระ",
+  "notice.delete_required": "กรุณาเลือกประกาศที่จะลบ",
+  "notice.id_required": "กรุณาระบุ ID ประกาศ",
+  "notice.items_required": "กรุณาเลือกการแจ้งเตือน",
+  "notice.keyword_too_long": "คำค้นหาต้องไม่เกิน 128 อักขระ",
+  "notice.message_id_required": "กรุณาระบุ ID ข้อความ",
+  "notice.sms_template_invalid": "เทมเพลต SMS ไม่ถูกต้อง",
+  "notice.sms_variables_too_many": "ตัวแปร SMS มีได้สูงสุด 20 ตัว",
+  "notice.source_kind_invalid": "แหล่งที่มาของข้อความไม่ถูกต้อง",
+  "notice.target_type_invalid": "ขอบเขตผู้รับไม่ถูกต้อง",
+  "notice.target_users_too_many": "ระบุผู้รับได้สูงสุด 500 คน หากมีมากกว่านั้นกรุณาเลือกผู้ใช้ทั้งหมด",
+  "notice.title_required": "กรุณากรอกหัวข้อ",
+  "notice.title_too_long": "หัวข้อต้องไม่เกิน 128 อักขระ",
+  "notice.type_invalid": "ค่าประเภทไม่ถูกต้อง"
+}

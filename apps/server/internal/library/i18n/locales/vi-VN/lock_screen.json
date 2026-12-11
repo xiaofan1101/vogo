@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "Thời gian tự khóa màn hình không được vượt quá {duration} do quản trị viên đặt và không được tắt.",
+  "lock_screen.auto_lock_invalid": "Giá trị thời gian tự khóa màn hình không hợp lệ.",
+  "lock_screen.background_override_disabled": "Quản trị viên chưa bật cài đặt hình nền khóa màn hình cá nhân; hình nền khóa màn hình được quyết định thống nhất bởi cấu hình hệ thống.",
+  "lock_screen.color_invalid": "Màu nền khóa màn hình không hợp lệ.",
+  "lock_screen.image_unavailable": "Hình ảnh đã chọn không tồn tại hoặc đã bị tắt. Vui lòng chọn lại.",
+  "lock_screen.mode_invalid": "Kiểu nền khóa màn hình không hợp lệ.",
+  "lock_screen.play_mode_invalid": "Chế độ trình chiếu ảnh không hợp lệ."
+}

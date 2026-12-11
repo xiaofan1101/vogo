@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "İstek gövdesi {max} MB üst sınırını aşıyor.",
+  "validation.form_param_invalid": "Form parametresi doğru yazılmamış: {name}. Dizi parametrelerini JSON istek gövdesine koyun.",
+  "validation.param_duplicate": "Parametreler yinelenmiş: {first} ve {second}",
+  "validation.param_in_query_and_body": "Parametre hem sorgu dizesinde hem istek gövdesinde bulunamaz: {name}",
+  "validation.phone_length": "Cep telefonu numarası 6 ile 32 karakter arasında olmalıdır.",
+  "validation.query_invalid": "Sorgu dizesinin biçimi geçersiz.",
+  "validation.query_param_duplicate": "Sorgu parametresi yinelenmiş: {name}. Dizi parametrelerini JSON istek gövdesine koyun.",
+  "validation.query_param_invalid": "Sorgu parametresi doğru yazılmamış: {name}. Dizi parametrelerini JSON istek gövdesine koyun.",
+  "validation.role_permissions_incomplete": "Dört yetki türünün tamamının ayarlarını gönderin.",
+  "validation.role_versions_required": "Önce rol ve katalog sürümlerini yükleyin."
+}

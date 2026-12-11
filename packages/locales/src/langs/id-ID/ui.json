@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Masukkan {0}",
+    "selectRequired": "Pilih {0}",
+    "minLength": "{0} minimal {1} karakter",
+    "maxLength": "{0} maksimal {1} karakter",
+    "length": "Panjang {0} harus {1} karakter",
+    "alreadyExists": "{0} `{1}` sudah ada",
+    "startWith": "{0} harus diawali dengan {1}",
+    "invalidURL": "Masukkan tautan yang valid",
+    "sizeLimit": "Ukuran file tidak boleh melebihi {0}MB",
+    "previewWarning": "Tidak dapat membuka file, tidak ada URL atau alamat pratinjau yang tersedia"
+  },
+  "actionTitle": {
+    "edit": "Edit {0}",
+    "create": "Tambah {0}",
+    "delete": "Hapus {0}",
+    "view": "Lihat {0}"
+  },
+  "actionMessage": {
+    "deleteConfirm": "Yakin ingin menghapus {0}?",
+    "deleting": "Menghapus {0} ...",
+    "deleteSuccess": "{0} berhasil dihapus",
+    "operationSuccess": "Operasi berhasil",
+    "operationFailed": "Operasi gagal"
+  },
+  "placeholder": {
+    "input": "Masukkan",
+    "select": "Pilih",
+    "upload": "Klik untuk mengunggah"
+  },
+  "captcha": {
+    "title": "Selesaikan verifikasi keamanan",
+    "sliderSuccessText": "Verifikasi berhasil",
+    "sliderDefaultText": "Tahan dan geser penggeser",
+    "sliderRotateDefaultTip": "Klik gambar untuk memuat ulang",
+    "sliderTranslateDefaultTip": "Klik gambar untuk memuat ulang",
+    "sliderRotateFailTip": "Verifikasi gagal",
+    "sliderRotateSuccessTip": "Verifikasi berhasil, waktu {0} detik",
+    "sliderTranslateFailTip": "Verifikasi gagal",
+    "sliderTranslateSuccessTip": "Verifikasi berhasil, waktu {0} detik",
+    "alt": "Mendukung nilai atribut src tag img",
+    "refreshAriaLabel": "Muat ulang captcha",
+    "confirmAriaLabel": "Konfirmasi pilihan",
+    "confirm": "Konfirmasi",
+    "pointAriaLabel": "Titik klik",
+    "clickInOrder": "Klik secara berurutan"
+  },
+  "iconPicker": {
+    "placeholder": "Pilih ikon",
+    "search": "Cari ikon..."
+  },
+  "jsonViewer": {
+    "copy": "Salin",
+    "copied": "Tersalin"
+  },
+  "about": {
+    "title": "Tentang proyek",
+    "description": "adalah solusi admin modern yang siap pakai, dibangun dengan tumpukan teknologi terbaru seperti Vue 3.0, Vite, TailwindCSS, dan TypeScript. Kodenya mengikuti standar yang ketat dan menyediakan beragam opsi konfigurasi, dengan tujuan memberikan solusi siap pakai beserta banyak contoh untuk pengembangan proyek skala menengah hingga besar. Sekaligus, ini juga merupakan contoh yang sangat baik untuk mempelajari dan mendalami teknologi frontend.",
+    "basicInformation": "Informasi dasar",
+    "version": "Versi",
+    "license": "Lisensi sumber terbuka",
+    "buildTime": "Waktu build terakhir",
+    "homepage": "Beranda",
+    "documentation": "Dokumentasi",
+    "preview": "Pratinjau",
+    "author": "Penulis",
+    "viewLink": "Klik untuk melihat",
+    "productionDependencies": "Dependensi produksi",
+    "developmentDependencies": "Dependensi pengembangan"
+  },
+  "workbenchHeader": {
+    "todo": "Tugas tertunda",
+    "projects": "Proyek",
+    "teams": "Tim"
+  },
+  "crop": {
+    "title": "Pangkas gambar",
+    "titleTip": "Rasio pangkas {0}",
+    "confirm": "Pangkas",
+    "cancel": "Batalkan pangkas",
+    "errorTip": "Kesalahan pemangkasan",
+    "loadTimeout": "Waktu memuat gambar habis, batas waktunya 10 detik",
+    "loadFailed": "Gagal memuat gambar: {0}",
+    "originalImage": "Gambar asli untuk dipangkas"
+  },
+  "formArray": {
+    "actions": "Aksi",
+    "addRow": "Tambah baris",
+    "empty": "Tidak ada data"
+  },
+  "tiptap": {
+    "placeholder": "Masukkan konten...",
+    "prompts": {
+      "image": "Masukkan alamat gambar",
+      "link": "Masukkan alamat tautan"
+    },
+    "toolbar": {
+      "bold": "Tebal",
+      "italic": "Miring",
+      "underline": "Garis bawah",
+      "strike": "Coret",
+      "code": "Kode sebaris",
+      "codeBlock": "Blok kode",
+      "heading": "Judul",
+      "paragraph": "Paragraf",
+      "heading1": "Judul 1",
+      "heading2": "Judul 2",
+      "heading3": "Judul 3",
+      "heading4": "Judul 4",
+      "bulletList": "Daftar berpoin",
+      "orderedList": "Daftar bernomor",
+      "blockquote": "Kutipan",
+      "link": "Tautan",
+      "unlink": "Hapus tautan",
+      "image": "Gambar",
+      "imageUrl": "URL gambar",
+      "imageUpload": "Unggah dari lokal",
+      "textColor": "Warna teks",
+      "highlightColor": "Warna sorotan",
+      "alignLeft": "Rata kiri",
+      "alignCenter": "Rata tengah",
+      "alignRight": "Rata kanan",
+      "preview": "Pratinjau",
+      "undo": "Urungkan",
+      "redo": "Ulangi",
+      "clear": "Bersihkan"
+    },
+    "upload": {
+      "fileTooLarge": "Ukuran file melebihi batas",
+      "fileTypeNotAllowed": "Jenis file tidak didukung",
+      "onlySingleImage": "Hanya mendukung unggahan satu gambar, gambar pertama telah dipilih",
+      "uploadFailed": "Gagal mengunggah"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Ups! Halaman tidak ditemukan",
+    "pageNotFoundDesc": "Maaf, kami tidak dapat menemukan halaman yang Anda cari.",
+    "forbidden": "Ups! Akses ditolak",
+    "forbiddenDesc": "Maaf, Anda tidak memiliki izin untuk mengakses halaman ini.",
+    "internalError": "Ups! Terjadi kesalahan",
+    "internalErrorDesc": "Maaf, server mengalami kesalahan.",
+    "offline": "Halaman offline",
+    "offlineError": "Ups! Kesalahan jaringan",
+    "offlineErrorDesc": "Maaf, tidak dapat terhubung ke internet. Periksa koneksi jaringan Anda dan coba lagi.",
+    "comingSoon": "Segera hadir",
+    "http": {
+      "requestTimeout": "Waktu permintaan habis, coba lagi nanti.",
+      "networkError": "Terjadi gangguan jaringan, periksa koneksi jaringan Anda lalu coba lagi.",
+      "badRequest": "Permintaan tidak valid. Periksa masukan Anda dan coba lagi.",
+      "unauthorized": "Autentikasi masuk telah kedaluwarsa, silakan masuk kembali untuk melanjutkan.",
+      "forbidden": "Akses dilarang, Anda tidak memiliki izin untuk mengakses sumber daya ini.",
+      "notFound": "Tidak ditemukan, sumber daya yang diminta tidak ada.",
+      "internalServerError": "Kesalahan server internal, coba lagi nanti."
+    }
+  },
+  "widgets": {
+    "document": "Dokumentasi",
+    "qa": "Tanya jawab & bantuan",
+    "setting": "Pengaturan",
+    "logoutTip": "Keluar sekarang?",
+    "viewAll": "Lihat semua pesan",
+    "notifications": "Notifikasi",
+    "markAllAsRead": "Tandai semua sudah dibaca",
+    "clearNotifications": "Kosongkan",
+    "checkUpdatesTitle": "Versi baru tersedia",
+    "checkUpdatesDescription": "Klik muat ulang untuk mendapatkan versi terbaru",
+    "search": {
+      "title": "Cari",
+      "searchNavigate": "Cari menu navigasi",
+      "select": "Pilih",
+      "navigate": "Navigasi",
+      "close": "Tutup",
+      "noResults": "Tidak ada hasil pencarian",
+      "noRecent": "Tidak ada riwayat pencarian",
+      "recent": "Riwayat pencarian"
+    },
+    "lockScreen": {
+      "title": "Kunci layar",
+      "placeholder": "Masukkan kata sandi masuk",
+      "locked": "Layar terkunci",
+      "lockedJustNow": "Baru saja dikunci",
+      "lockedMinutes": "Terkunci selama {minutes} menit",
+      "lockedHours": "Terkunci selama {hours} jam {minutes} menit",
+      "greeting": {
+        "morning": "Selamat pagi, {name}",
+        "noon": "Selamat siang, {name}",
+        "afternoon": "Selamat sore, {name}",
+        "evening": "Selamat malam, {name}"
+      },
+      "unlock": "Buka kunci",
+      "backToLogin": "Kembali ke halaman masuk",
+      "unlockUnsupported": "Aplikasi ini tidak mendukung buka kunci di halaman kunci layar. Kembali ke halaman masuk dan masuk kembali"
+    },
+    "timezone": {
+      "setTimezone": "Atur zona waktu",
+      "setSuccess": "Zona waktu berhasil diatur",
+      "search": "Cari nama atau selisih zona waktu, misalnya Shanghai, +08",
+      "noMatch": "Tidak ada zona waktu yang cocok"
+    }
+  }
+}

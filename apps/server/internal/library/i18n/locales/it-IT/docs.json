@@ -1,0 +1,4 @@
+{
+  "docs.slug_required": "L'identificativo del documento è obbligatorio.",
+  "docs.slug_too_long": "L'identificativo del documento non può superare 200 caratteri."
+}

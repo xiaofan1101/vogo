@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "บัญชีหรือแหล่งข้อมูลประจำตัวของคุณไม่มีผลแล้ว กรุณาเข้าสู่ระบบอีกครั้ง",
+  "access.audit_unavailable": "บริการตรวจสอบย้อนหลังไม่พร้อมใช้งานชั่วคราว กรุณาลองอีกครั้งในภายหลัง",
+  "access.auth_origin_untrusted": "แหล่งที่มาของคำขอยืนยันตัวตนไม่น่าเชื่อถือ",
+  "access.config_unavailable": "การตั้งค่าระบบไม่พร้อมใช้งานชั่วคราว กรุณาลองอีกครั้งในภายหลัง",
+  "access.forbidden": "คุณไม่มีสิทธิ์ดำเนินการนี้",
+  "access.initial_password_change_required": "กรุณาเปลี่ยนรหัสผ่านเริ่มต้นก่อน",
+  "access.ip_blocked": "IP ของคุณถูกห้ามไม่ให้เข้าถึง",
+  "access.mfa_setup_required": "กรุณาเปิดการยืนยันตัวตนสองขั้นตอนก่อน",
+  "access.open_api_forbidden": "API นี้ไม่ได้เปิดให้ใช้งานหรือการเรียกครั้งนี้ไม่ได้รับอนุญาต",
+  "access.password_expired": "รหัสผ่านของคุณหมดอายุแล้ว กรุณาเปลี่ยนรหัสผ่านก่อน",
+  "access.permission_check_failed": "การตรวจสอบสิทธิ์ไม่สำเร็จ",
+  "access.platform_admin_required": "คุณไม่มีสิทธิ์จัดการแพลตฟอร์ม",
+  "access.route_permission_missing": "API นี้ยังไม่ได้กำหนดกฎสิทธิ์",
+  "access.too_many_requests": "คำขอบ่อยเกินไป กรุณาลองอีกครั้งในภายหลัง"
+}

@@ -63,7 +63,7 @@ onMounted(load);
   <BusinessDataView :description="$t('cms.site.description')" fill :title="$t('cms.site.title')">
     <template #extra>
       <a-button @click="previewSite">
-        <template #icon><IconifyIcon class="mr-1" icon="lucide:external-link" /></template>
+        <template #icon><IconifyIcon class="me-1" icon="lucide:external-link" /></template>
         {{ $t('cms.site.previewSite') }}
       </a-button>
     </template>

@@ -251,7 +251,7 @@ defineExpose({ open: openPackageDialog });
         type="warning"
       >
         <template #description>
-          <ul class="m-0 pl-5">
+          <ul class="m-0 ps-5">
             <li v-for="reason in packageReadinessReasons" :key="reason.key">
               {{ reason.text }}
             </li>

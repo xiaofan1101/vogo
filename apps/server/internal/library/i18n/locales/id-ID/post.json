@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "Kode jabatan sudah ada.",
+  "post.code_filter_too_long": "Filter kode jabatan tidak boleh lebih dari 200 karakter.",
+  "post.code_required": "Masukkan kode jabatan.",
+  "post.code_too_long": "Kode jabatan tidak boleh lebih dari 64 karakter.",
+  "post.delete_ids_required": "Pilih jabatan yang akan dihapus.",
+  "post.ids_required": "Pilih jabatan.",
+  "post.name_required": "Masukkan nama jabatan.",
+  "post.name_too_long": "Nama jabatan tidak boleh lebih dari 64 karakter.",
+  "post.not_found": "Jabatan tidak ada.",
+  "post.not_found_or_deleted": "Jabatan tidak ada atau telah dihapus.",
+  "post.seed.ceo": "Direktur utama",
+  "post.seed.cto": "Direktur teknis",
+  "post.seed.dev": "Pengembang",
+  "post.some_not_found": "Beberapa jabatan tidak ada atau telah dihapus. Muat ulang lalu coba lagi."
+}

@@ -1,0 +1,245 @@
+{
+  "title": "Tercihler",
+  "subtitle": "Tercihleri özelleştirin ve canlı önizleyin",
+  "enableStickyPreferencesNavigationBar": "Tercihler gezinme çubuğunu üstte sabitle",
+  "disableStickyPreferencesNavigationBar": "Tercihler gezinme çubuğunun üstte sabitlenmesini kapat",
+  "resetTitle": "Tercihleri sıfırla",
+  "resetTip": "Veriler değişti, sıfırlamak için tıklayın",
+  "resetSuccess": "Tercihler sıfırlandı",
+  "appearance": "Görünüm",
+  "layout": "Düzen",
+  "content": "İçerik",
+  "other": "Diğer",
+  "wide": "Akışkan",
+  "compact": "Sabit genişlik",
+  "followSystem": "Sistemi izle",
+  "vertical": "Dikey",
+  "verticalTip": "Yan dikey menü modu",
+  "horizontal": "Yatay",
+  "horizontalTip": "Yatay menü modu, tüm menüler üstte gösterilir",
+  "twoColumn": "İki sütunlu menü",
+  "twoColumnTip": "Dikey iki sütunlu menü modu",
+  "headerSidebarNav": "Yan gezinme",
+  "headerSidebarNavTip": "Tam genişlikte üst çubuk, yan gezinme modu",
+  "headerTwoColumn": "Karma iki sütun",
+  "headerTwoColumnTip": "İki sütunlu ve yatay menünün birlikte kullanıldığı mod",
+  "mixedMenu": "Karma dikey",
+  "mixedMenuTip": "Dikey ve yatay menü birlikte",
+  "fullContent": "Tam ekran içerik",
+  "fullContentTip": "Hiçbir menü gösterilmez, yalnızca içerik gövdesi gösterilir",
+  "normal": "Normal",
+  "plain": "Sade",
+  "rounded": "Yuvarlak",
+  "copyPreferences": "Tercihleri kopyala",
+  "enableCopyPreferences": "Tercihleri kopyala düğmesini göster",
+  "copyPreferencesSuccessTitle": "Kopyalandı",
+  "copyPreferencesSuccess": "Kopyalandı, lütfen uygulamanın altındaki `src/preferences.ts` dosyasında üzerine yazın",
+  "clearAndLogout": "Önbelleği temizle ve çıkış yap",
+  "mode": "Mod",
+  "general": "Genel",
+  "language": "Dil",
+  "timezone": "Saat dilimi",
+  "dynamicTitle": "Dinamik başlık",
+  "watermark": "Filigran",
+  "watermarkContent": "Lütfen filigran metnini girin",
+  "checkUpdates": "Güncellemeleri düzenli denetle",
+  "position": {
+    "title": "Tercihler konumu",
+    "header": "Üst çubuk",
+    "auto": "Otomatik",
+    "fixed": "Sabit",
+    "userDropdown": "Kullanıcı açılır menüsü"
+  },
+  "sidebar": {
+    "buttons": "Düğmeleri göster",
+    "buttonFixed": "Sabitle düğmesi",
+    "buttonCollapsed": "Daralt düğmesi",
+    "title": "Kenar çubuğu",
+    "width": "Genişlik",
+    "visible": "Kenar çubuğunu göster",
+    "draggable": "Kenar çubuğu menüsünü sürükle",
+    "collapsed": "Menüyü daralt",
+    "collapsedShowTitle": "Daraltıldığında menü adını göster",
+    "autoActivateChild": "Alt menüyü otomatik etkinleştir",
+    "autoActivateChildTip": "Üst düzey menüye tıklandığında ilk alt menüyü veya en son etkinleştirilen alt menüyü otomatik olarak etkinleştirir",
+    "expandOnHover": "Fareyle üzerine gelince genişlet",
+    "expandOnHoverTip": "Fare daraltılmış alanın üzerindeyken `Etkin` ise geçerli alt menü, `Devre dışı` ise tüm kenar çubuğu genişletilir"
+  },
+  "tabbar": {
+    "title": "Sekme çubuğu",
+    "enable": "Sekme çubuğunu etkinleştir",
+    "icon": "Sekme çubuğu simgelerini göster",
+    "showMore": "Daha fazla düğmesini göster",
+    "showMaximize": "Ekranı kapla düğmesini göster",
+    "persist": "Sekmeleri kalıcı yap",
+    "visitHistory": "Ziyaret geçmişi",
+    "visitHistoryTip": "Etkinleştirildiğinde sekme çubuğu sekme ziyaret geçmişini kaydeder\nGeçerli sekme kapatılınca önceki açılan sekme otomatik seçilir",
+    "maxCount": "En fazla sekme sayısı",
+    "maxCountTip": "Yeni bir sekme açıldığında en fazla sekme sayısı aşılırsa,\nilk açılan sekme otomatik olarak kapatılır\n0 olarak ayarlanırsa sınır yoktur",
+    "draggable": "Sürükleyerek sıralamayı etkinleştir",
+    "wheelable": "Dikey fare tekerleğine yanıt ver",
+    "middleClickClose": "Farenin orta düğmesiyle sekmeyi kapat",
+    "wheelableTip": "Etkinleştirildiğinde sekme çubuğu alanı fare tekerleğinin dikey kaydırma olaylarına yanıt verir.\nKapalıyken yalnızca sistemin yatay kaydırma olaylarına yanıt verir (Shift tuşuna basılı tutarak tekerleği kaydırın)",
+    "styleType": {
+      "title": "Sekme stili",
+      "chrome": "Chrome",
+      "card": "Kart",
+      "plain": "Sade",
+      "brisk": "Canlı"
+    },
+    "contextMenu": {
+      "reload": "Yeniden yükle",
+      "close": "Kapat",
+      "pin": "Sabitle",
+      "unpin": "Sabitlemeyi kaldır",
+      "closeLeft": "Soldaki sekmeleri kapat",
+      "closeRight": "Sağdaki sekmeleri kapat",
+      "closeOther": "Diğer sekmeleri kapat",
+      "closeAll": "Tüm sekmeleri kapat",
+      "openInNewWindow": "Yeni pencerede aç",
+      "maximize": "Ekranı kapla",
+      "restoreMaximize": "Önceki boyuta getir"
+    }
+  },
+  "navigationMenu": {
+    "title": "Gezinme menüsü",
+    "style": "Gezinme menüsü stili",
+    "accordion": "Yan gezinme menüsü akordeon modu",
+    "split": "Gezinme menüsünü ayır",
+    "splitTip": "Etkinleştirildiğinde kenar çubuğu, üst çubuktaki menünün alt menülerini gösterir"
+  },
+  "breadcrumb": {
+    "title": "İçerik haritası",
+    "enable": "İçerik haritasını etkinleştir",
+    "icon": "İçerik haritası simgelerini göster",
+    "home": "Ana sayfa düğmesini göster",
+    "style": "İçerik haritası stili",
+    "hideOnlyOne": "Yalnızca bir öğe varsa gizle",
+    "background": "Arka plan"
+  },
+  "animation": {
+    "title": "Animasyon",
+    "loading": "Sayfa geçişinde yükleniyor göstergesi",
+    "transition": "Sayfa geçiş animasyonu",
+    "progress": "Sayfa geçişi ilerleme çubuğu"
+  },
+  "theme": {
+    "title": "Tema",
+    "radius": "Köşe yuvarlaklığı",
+    "fontSize": "Yazı tipi boyutu",
+    "fontSizeTip": "Genel yazı tipi boyutunu ayarlayın, etkisini canlı önizleyin",
+    "light": "Açık",
+    "dark": "Koyu",
+    "darkSidebar": "Koyu kenar çubuğu",
+    "darkSidebarTip": "Tema açıkken ve düzen yatay menü veya tam ekran içerik değilken etkinleştirilebilir",
+    "darkSidebarSub": "Koyu kenar çubuğu alt sütunu",
+    "darkSidebarSubTip": "Tema açıkken, koyu kenar çubuğu etkinken ve düzen iki sütunlu menü modunu kullanırken etkinleştirilebilir",
+    "darkHeader": "Koyu üst çubuk",
+    "weakMode": "Renk körlüğü modu",
+    "grayMode": "Gri mod",
+    "builtin": {
+      "title": "Yerleşik temalar",
+      "default": "Varsayılan",
+      "violet": "Menekşe",
+      "pink": "Kiraz çiçeği pembesi",
+      "rose": "Gül kırmızısı",
+      "skyBlue": "Gök mavisi",
+      "deepBlue": "Koyu mavi",
+      "green": "Açık yeşil",
+      "deepGreen": "Koyu yeşil",
+      "orange": "Turuncu",
+      "yellow": "Limon sarısı",
+      "zinc": "Çinko grisi",
+      "neutral": "Nötr",
+      "slate": "Arduvaz grisi",
+      "gray": "Orta gri",
+      "custom": "Özel"
+    }
+  },
+  "header": {
+    "title": "Üst çubuk",
+    "modeStatic": "Statik",
+    "modeFixed": "Sabit",
+    "modeAuto": "Otomatik gizle ve göster",
+    "modeAutoScroll": "Kaydırınca gizle ve göster",
+    "visible": "Üst çubuğu göster",
+    "menuAlign": "Menü konumu",
+    "menuAlignStart": "Sol",
+    "menuAlignEnd": "Sağ",
+    "menuAlignCenter": "Orta"
+  },
+  "footer": {
+    "title": "Alt çubuk",
+    "visible": "Alt çubuğu göster",
+    "fixed": "Alta sabitle"
+  },
+  "copyright": {
+    "title": "Telif hakkı",
+    "enable": "Telif hakkını etkinleştir",
+    "companyName": "Şirket adı",
+    "companySiteLink": "Şirket web sitesi",
+    "date": "Tarih",
+    "icp": "ICP kayıt numarası",
+    "icpLink": "ICP web sitesi bağlantısı"
+  },
+  "shortcutKeys": {
+    "title": "Kısayol tuşları",
+    "global": "Genel",
+    "search": "Genel arama",
+    "logout": "Çıkış yap",
+    "escape": "Geçerli pencereyi kapat",
+    "preferences": "Tercihler"
+  },
+  "widget": {
+    "title": "Pencere öğeleri",
+    "globalSearch": "Genel arama",
+    "globalSearchPosition": "Genel arama konumu",
+    "fullscreen": "Tam ekran",
+    "fullscreenPosition": "Tam ekran düğmesi konumu",
+    "themeToggle": "Tema değiştirme",
+    "themeTogglePosition": "Tema değiştirme konumu",
+    "languageToggle": "Dil değiştirme",
+    "languageTogglePosition": "Dil değiştirme konumu",
+    "notification": "Bildirim",
+    "notificationPosition": "Bildirim konumu",
+    "sidebarToggle": "Kenar çubuğu açma/kapatmayı etkinleştir",
+    "lockScreen": "Ekranı kilitle",
+    "lockScreenPosition": "Ekran kilidi düğmesi konumu",
+    "logoutButtonPosition": "Çıkış düğmesi konumu",
+    "header": "Üst çubuk",
+    "userDropdown": "Kullanıcı açılır menüsü",
+    "hidden": "Gizli",
+    "refresh": "Yenile",
+    "refreshPosition": "Yenile düğmesi konumu",
+    "timezone": "Saat dilimi",
+    "timezonePosition": "Saat dilimi düğmesi konumu"
+  },
+  "antd": {
+    "tabLabel": "Antd uzantısı",
+    "title": "İş tercihleri",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "Form tam ekran modunu etkinleştir",
+        "tip": "Alt projeler bu uzantı yapılandırmasını kendi iş senaryolarında okuyabilir."
+      },
+      "tenantMode": {
+        "label": "Kiracı modu",
+        "options": {
+          "single": {
+            "label": "Tek kiracılı"
+          },
+          "multi": {
+            "label": "Çok kiracılı"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "Varsayılan sayfa boyutu"
+      },
+      "reportTitle": {
+        "label": "Varsayılan rapor başlığı",
+        "placeholder": "Lütfen varsayılan rapor başlığını girin"
+      }
+    }
+  }
+}

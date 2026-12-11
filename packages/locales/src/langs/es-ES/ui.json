@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Introduzca {0}",
+    "selectRequired": "Seleccione {0}",
+    "minLength": "{0} debe tener al menos {1} caracteres",
+    "maxLength": "{0} puede tener como máximo {1} caracteres",
+    "length": "{0} debe tener {1} caracteres",
+    "alreadyExists": "{0} «{1}» ya existe",
+    "startWith": "{0} debe empezar por «{1}»",
+    "invalidURL": "Introduzca una URL válida",
+    "sizeLimit": "El tamaño del archivo no puede superar {0} MB",
+    "previewWarning": "No se puede abrir el archivo: no hay ninguna URL ni dirección de vista previa disponible"
+  },
+  "actionTitle": {
+    "edit": "Modificar {0}",
+    "create": "Crear {0}",
+    "delete": "Eliminar {0}",
+    "view": "Ver {0}"
+  },
+  "actionMessage": {
+    "deleteConfirm": "¿Seguro que desea eliminar {0}?",
+    "deleting": "Eliminando {0}...",
+    "deleteSuccess": "{0} eliminado correctamente",
+    "operationSuccess": "Operación realizada correctamente",
+    "operationFailed": "La operación ha fallado"
+  },
+  "placeholder": {
+    "input": "Introduzca un valor",
+    "select": "Seleccione",
+    "upload": "Haga clic para subir"
+  },
+  "captcha": {
+    "title": "Complete la verificación de seguridad",
+    "sliderSuccessText": "Verificado",
+    "sliderDefaultText": "Arrastre el control deslizante",
+    "sliderRotateDefaultTip": "Haga clic en la imagen para actualizarla",
+    "sliderTranslateDefaultTip": "Haga clic en la imagen para actualizarla",
+    "sliderRotateFailTip": "La verificación ha fallado",
+    "sliderRotateSuccessTip": "Verificación correcta, tiempo: {0} segundos",
+    "sliderTranslateFailTip": "La verificación ha fallado",
+    "sliderTranslateSuccessTip": "Verificación correcta, tiempo: {0} segundos",
+    "alt": "Admite el valor del atributo src de la etiqueta img",
+    "refreshAriaLabel": "Actualizar captcha",
+    "confirmAriaLabel": "Confirmar selección",
+    "confirm": "Confirmar",
+    "pointAriaLabel": "Punto de clic",
+    "clickInOrder": "Haga clic en orden"
+  },
+  "iconPicker": {
+    "placeholder": "Seleccione un icono",
+    "search": "Buscar icono..."
+  },
+  "jsonViewer": {
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "about": {
+    "title": "Acerca de",
+    "description": "Una solución de administración moderna y lista para usar, creada con tecnologías punteras como Vue 3, Vite, Tailwind CSS y TypeScript. Sigue estándares de código rigurosos y ofrece amplias opciones de configuración, soluciones prácticas y numerosos ejemplos para proyectos medianos y grandes. También es un excelente recurso para aprender y explorar el desarrollo frontend.",
+    "basicInformation": "Información básica",
+    "version": "Versión",
+    "license": "Licencia de código abierto",
+    "buildTime": "Última compilación",
+    "homepage": "Página principal",
+    "documentation": "Documentación",
+    "preview": "Vista previa",
+    "author": "Autor",
+    "viewLink": "Ver",
+    "productionDependencies": "Dependencias de producción",
+    "developmentDependencies": "Dependencias de desarrollo"
+  },
+  "workbenchHeader": {
+    "todo": "Pendientes",
+    "projects": "Proyectos",
+    "teams": "Equipos"
+  },
+  "crop": {
+    "title": "Recortar imagen",
+    "titleTip": "Proporción de recorte {0}",
+    "confirm": "Recortar",
+    "cancel": "Cancelar recorte",
+    "errorTip": "Error al recortar",
+    "loadTimeout": "La carga de la imagen ha superado el tiempo de espera de 10 segundos",
+    "loadFailed": "No se ha podido cargar la imagen: {0}",
+    "originalImage": "Imagen original que se va a recortar"
+  },
+  "formArray": {
+    "actions": "Acciones",
+    "addRow": "Añadir fila",
+    "empty": "No hay datos"
+  },
+  "tiptap": {
+    "placeholder": "Introduzca el contenido...",
+    "prompts": {
+      "image": "Introduzca la URL de la imagen",
+      "link": "Introduzca la URL del enlace"
+    },
+    "toolbar": {
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "underline": "Subrayado",
+      "strike": "Tachado",
+      "code": "Código",
+      "codeBlock": "Bloque de código",
+      "heading": "Encabezado",
+      "paragraph": "Párrafo",
+      "heading1": "H1",
+      "heading2": "H2",
+      "heading3": "H3",
+      "heading4": "H4",
+      "bulletList": "Viñetas",
+      "orderedList": "Numeración",
+      "blockquote": "Cita",
+      "link": "Enlace",
+      "unlink": "Quitar enlace",
+      "image": "Imagen",
+      "imageUrl": "URL de la imagen",
+      "imageUpload": "Subir imagen",
+      "textColor": "Color del texto",
+      "highlightColor": "Color de resaltado",
+      "alignLeft": "Izquierda",
+      "alignCenter": "Centro",
+      "alignRight": "Derecha",
+      "preview": "Vista previa",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "clear": "Borrar"
+    },
+    "upload": {
+      "fileTooLarge": "El tamaño del archivo supera el límite",
+      "fileTypeNotAllowed": "El tipo de archivo no está permitido",
+      "onlySingleImage": "Solo se admite subir una imagen; se ha seleccionado la primera",
+      "uploadFailed": "Error al subir"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "¡Vaya! Página no encontrada",
+    "pageNotFoundDesc": "Lo sentimos, no hemos encontrado la página que busca.",
+    "forbidden": "¡Vaya! Acceso denegado",
+    "forbiddenDesc": "Lo sentimos, no tiene permiso para acceder a esta página.",
+    "internalError": "¡Vaya! Algo ha salido mal",
+    "internalErrorDesc": "Lo sentimos, el servidor ha encontrado un error.",
+    "offline": "Página sin conexión",
+    "offlineError": "¡Vaya! Error de red",
+    "offlineErrorDesc": "Lo sentimos, no se puede conectar a internet. Compruebe su conexión.",
+    "comingSoon": "Próximamente",
+    "http": {
+      "requestTimeout": "Se ha agotado el tiempo de espera de la solicitud. Inténtelo de nuevo más tarde.",
+      "networkError": "Se ha producido un error de red. Compruebe su conexión a internet e inténtelo de nuevo.",
+      "badRequest": "Solicitud incorrecta. Revise los datos introducidos e inténtelo de nuevo.",
+      "unauthorized": "No autorizado. Inicie sesión para continuar.",
+      "forbidden": "Prohibido. No tiene permiso para acceder a este recurso.",
+      "notFound": "No encontrado. No se ha encontrado el recurso solicitado.",
+      "internalServerError": "Error interno del servidor. Algo ha salido mal por nuestra parte. Inténtelo de nuevo más tarde."
+    }
+  },
+  "widgets": {
+    "document": "Documentación",
+    "qa": "Preguntas y respuestas",
+    "setting": "Configuración",
+    "logoutTip": "¿Desea cerrar la sesión?",
+    "viewAll": "Ver todos los mensajes",
+    "notifications": "Notificaciones",
+    "markAllAsRead": "Marcar todo como leído",
+    "clearNotifications": "Vaciar",
+    "checkUpdatesTitle": "Hay una nueva versión disponible",
+    "checkUpdatesDescription": "Haga clic para actualizar y obtener la última versión",
+    "search": {
+      "title": "Buscar",
+      "searchNavigate": "Buscar en la navegación",
+      "select": "Seleccionar",
+      "navigate": "Navegar",
+      "close": "Cerrar",
+      "noResults": "No se han encontrado resultados",
+      "noRecent": "No hay historial de búsqueda",
+      "recent": "Historial de búsqueda"
+    },
+    "lockScreen": {
+      "title": "Bloquear pantalla",
+      "placeholder": "Introduzca su contraseña de inicio de sesión",
+      "locked": "Pantalla bloqueada",
+      "lockedJustNow": "Bloqueada hace un momento",
+      "lockedMinutes": "Bloqueada desde hace {minutes} min",
+      "lockedHours": "Bloqueada desde hace {hours} h {minutes} min",
+      "greeting": {
+        "morning": "Buenos días, {name}",
+        "noon": "Buenas tardes, {name}",
+        "afternoon": "Buenas tardes, {name}",
+        "evening": "Buenas noches, {name}"
+      },
+      "unlock": "Desbloquear",
+      "backToLogin": "Volver al inicio de sesión",
+      "unlockUnsupported": "Esta aplicación no se puede desbloquear aquí. Vuelva a la página de inicio de sesión e inicie sesión de nuevo."
+    },
+    "timezone": {
+      "setTimezone": "Establecer zona horaria",
+      "setSuccess": "Zona horaria establecida correctamente",
+      "search": "Buscar por zona horaria o desfase, p. ej., Shanghai o +08",
+      "noMatch": "No hay ninguna zona horaria coincidente"
+    }
+  }
+}

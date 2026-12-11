@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "A conta foi excluída, por isso não é possível alterar a alocação da pessoa.",
+  "employee.account_linked_other": "A conta já está vinculada a outra pessoa do diretório. Confirme primeiro o vínculo da pessoa.",
+  "employee.account_missing_person": "A conta não tem registro de pessoa, por isso não é possível criar o vínculo.",
+  "employee.account_not_found": "A conta vinculada a esta pessoa não existe.",
+  "employee.accounts_conflict": "Estes dois funcionários estão vinculados a contas diferentes do painel administrativo. Resolva primeiro o vínculo das contas manualmente.",
+  "employee.context_missing": "O contexto de gerenciamento de pessoas está ausente.",
+  "employee.dept_unavailable": "O departamento desta pessoa foi excluído ou desativado. Restaure o departamento primeiro.",
+  "employee.directory_link_invalid": "O vínculo com a pessoa do diretório é inválido.",
+  "employee.link_same_record": "Selecione dois registros de funcionário diferentes.",
+  "employee.link_unavailable": "O funcionário não existe, já está vinculado ou não pertence ao locatário atual.",
+  "employee.linked_other_account": "Esta pessoa já está vinculada a outra conta do painel administrativo.",
+  "employee.local_dept_required": "Selecione um departamento local válido para pessoas locais.",
+  "employee.local_use_binding": "Vincule pessoas locais pelo vínculo de contas da fonte de identidade.",
+  "employee.manage_denied": "Você não tem permissão para gerenciar as pessoas do departamento.",
+  "employee.params_invalid": "O parâmetro de pessoa ou de departamento é inválido.",
+  "employee.primary_dept_invalid": "O departamento principal deve ser uma das atribuições atualmente válidas do funcionário.",
+  "employee.reassign_requires_all": "Alterar a alocação de pessoas exige um escopo de dados que abranja todos os departamentos.",
+  "employee.record_changed": "O registro do funcionário mudou. Atualize a página e tente novamente.",
+  "employee.same_source_link": "Duas identidades da mesma fonte não podem ser vinculadas ao mesmo funcionário.",
+  "employee.unassigned_with_dept": "Não é possível escolher “Sem departamento” e um departamento ao mesmo tempo."
+}

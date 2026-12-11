@@ -79,7 +79,7 @@ defineExpose({ open: openDialog });
         </template>
       </template>
     </a-table>
-    <div class="mt-3 text-right">
+    <div class="mt-3 text-end">
       <a-button :loading="loading" @click="load">{{ $t('common.refresh') }}</a-button>
     </div>
   </a-modal>

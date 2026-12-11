@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "Адрес clamd должен иметь вид host:port или unix:/path/clamd.ctl.",
+  "antivirus.client_limits_invalid": "Тайм-аут клиента clamd и лимит размера сканирования должны быть больше 0.",
+  "antivirus.connect_deadline_failed": "Не удалось установить крайний срок подключения к clamd: {error}",
+  "antivirus.connect_failed": "Не удалось подключиться к clamd: {error}",
+  "antivirus.max_size_out_of_range": "Лимит размера файла для антивирусной проверки должен быть от 1 до {max} MB.",
+  "antivirus.ping_read_failed": "Не удалось прочитать ответ clamd на PING: {error}",
+  "antivirus.ping_reply_unexpected": "clamd не ответил PONG на PING: {reply}",
+  "antivirus.ping_send_failed": "Не удалось отправить PING в clamd: {error}",
+  "antivirus.timeout_out_of_range": "Тайм-аут антивирусной проверки должен быть от 1 до {max} с.",
+  "antivirus.unix_socket_path_required": "Укажите путь к unix-сокету в адресе clamd."
+}

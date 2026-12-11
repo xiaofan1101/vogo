@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "Nilai terlalu panjang",
+  "encryption.fields.cacheExtendSeconds": "Perpanjangan per penggunaan (detik)",
+  "encryption.fields.cacheInitialSeconds": "Kedaluwarsa awal cache dekripsi (detik)",
+  "encryption.fields.cacheMaxAgeSeconds": "Usia maksimum cache dekripsi (detik)",
+  "encryption.fields.cacheMaxEntries": "Jumlah entri maksimum cache dekripsi",
+  "encryption.fields.maxUses": "Jumlah enkripsi maksimum per kunci data",
+  "encryption.fields.reuseSeconds": "Waktu penggunaan ulang kunci data (detik)",
+  "encryption.fingerprint_invalid": "Sidik jari kunci master lokal harus terdiri dari 16 karakter heksadesimal",
+  "encryption.history_in_use": "Ciphertext mungkin masih menggunakan kunci master riwayat ini. Jalankan enkripsi ulang setelah kunci ini diganti dan pastikan statistik menunjukkan tidak ada lagi ciphertext yang menggunakannya",
+  "encryption.history_not_found": "Kunci master riwayat ini tidak ditemukan",
+  "encryption.kms_config_invalid": "Pengaturan KMS tidak valid: {reason}",
+  "encryption.local_key_missing_on_node": "Server yang menangani permintaan ini tidak memiliki file kunci master lokal dengan sidik jari {fingerprint}. Letakkan file kunci tersebut di direktori kunci master lokal pada setiap server terlebih dahulu",
+  "encryption.master_key_missing": "Kunci master enkripsi belum dikonfigurasi. Administrator platform harus mengonfigurasinya di “Manajemen sistem → Konfigurasi sistem → Kunci Master Enkripsi” sebelum fitur ini dapat digunakan.",
+  "encryption.mode_invalid": "Sumber kunci master harus berupa KMS eksternal atau kunci master lokal",
+  "encryption.number_out_of_range": "{name} harus antara {min} dan {max}",
+  "encryption.provider_invalid": "Penyedia KMS harus AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure, atau Google Cloud",
+  "encryption.rewrap_running": "Tugas enkripsi ulang sedang berjalan. Tunggu hingga selesai",
+  "encryption.self_test_failed": "Uji mandiri kunci master gagal (data terenkripsi tidak dapat didekripsi): {reason}",
+  "encryption.signing_key_still_readable": "Kunci penandatanganan masih dapat didekripsi dan tidak perlu diatur ulang. Hapus centang “Atur ulang kunci penandatanganan” lalu simpan lagi",
+  "encryption.signing_key_unavailable": "Kunci penandatanganan tidak dapat didekripsi dengan kunci master sebelumnya: kunci tersebut mungkin hilang, atau server yang menangani permintaan ini tidak memiliki file kunci master. Jika kunci master sebelumnya dapat dipulihkan, pulihkan terlebih dahulu (letakkan kembali file kunci master lokal di setiap server, atau pulihkan akses KMS) lalu simpan lagi; jika tidak akan pernah dapat dipulihkan, pilih “Atur ulang kunci penandatanganan” lalu simpan"
+}

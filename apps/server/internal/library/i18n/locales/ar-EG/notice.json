@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "يمكن اختيار 8 قنوات إشعارات كحد أقصى، ولا يمكن أن يتجاوز رمز القناة 16 حرفًا",
+  "notice.content_required": "يرجى إدخال المحتوى",
+  "notice.content_too_long": "لا يمكن أن يتجاوز المحتوى 20000 حرف",
+  "notice.delete_required": "يرجى اختيار الإعلانات المراد حذفها",
+  "notice.id_required": "معرّف الإعلان مطلوب",
+  "notice.items_required": "يرجى اختيار الإشعارات",
+  "notice.keyword_too_long": "لا يمكن أن تتجاوز كلمة البحث 128 حرفًا",
+  "notice.message_id_required": "معرّف الرسالة مطلوب",
+  "notice.sms_template_invalid": "قالب الرسائل النصية غير صالح",
+  "notice.sms_variables_too_many": "يمكن استخدام 20 متغيرًا كحد أقصى في الرسالة النصية",
+  "notice.source_kind_invalid": "مصدر الرسالة غير صالح",
+  "notice.target_type_invalid": "نطاق الاستقبال غير صالح",
+  "notice.target_users_too_many": "يمكن تحديد 500 مستلم كحد أقصى، وللوصول إلى عدد أكبر اختر جميع المستخدمين",
+  "notice.title_required": "يرجى إدخال العنوان",
+  "notice.title_too_long": "لا يمكن أن يتجاوز العنوان 128 حرفًا",
+  "notice.type_invalid": "قيمة النوع غير صالحة"
+}

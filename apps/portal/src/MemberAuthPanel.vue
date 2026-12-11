@@ -804,7 +804,8 @@ onUnmounted(() => {
 
 .member-auth-panel button {
   padding: 10px 16px;
-  margin: 6px 6px 6px 0;
+  margin-block: 6px;
+  margin-inline: 0 6px;
   font: inherit;
   cursor: pointer;
   background: white;
@@ -858,7 +859,7 @@ small {
 
 .auth-tag {
   padding: 2px 8px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-size: 13px;
   color: #8a5a00;
   background: #fff4dc;

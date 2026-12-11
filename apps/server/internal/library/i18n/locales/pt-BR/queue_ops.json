@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "O anexo está fora do seu escopo de dados, por isso você não pode retirar nem tentar novamente a exclusão permanente dele.",
+  "queue_ops.attachment_purge_withdrawn": "Um administrador retirou a exclusão permanente. O arquivo continua na Lixeira.",
+  "queue_ops.attachment_subject": "Anexo {id}",
+  "queue_ops.attachment_subject_orphan": "Arquivo órfão",
+  "queue_ops.attachment_subject_uploading": "Arquivo em upload",
+  "queue_ops.delivery_cancelled_by_admin": "Cancelado por um administrador.",
+  "queue_ops.incident_subject": "Incidente {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "O item da fila não existe ou seu status mudou.",
+  "queue_ops.orphan_cleanup_not_cancellable": "A limpeza de arquivos órfãos não pode ser cancelada; somente solicitações de exclusão permanente podem ser retiradas.",
+  "queue_ops.queue_unsupported": "Este tipo de fila não é compatível.",
+  "queue_ops.system_file_cleanup_not_cancellable": "A limpeza por expiração de arquivos gerados pelo sistema não pode ser retirada."
+}

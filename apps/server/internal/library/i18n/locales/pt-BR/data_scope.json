@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "Você não tem permissão de dados para acessar estes dados.",
+  "data_scope.dept_denied": "Você não tem permissão de dados para este departamento.",
+  "data_scope.grant_all_denied": "Você não pode conceder o escopo de todos os dados.",
+  "data_scope.grant_beyond_own": "Você não pode conceder um escopo de dados maior que o seu."
+}

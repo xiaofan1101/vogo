@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "Otomatik kilitleme süresi yöneticinizin belirlediği süreyi ({duration}) aşamaz ve otomatik kilitleme kapatılamaz.",
+  "lock_screen.auto_lock_invalid": "Otomatik kilitleme süresi geçersiz.",
+  "lock_screen.background_override_disabled": "Yöneticiniz kişisel ekran kilidi arka planına izin vermemiş. Arka plan sistem ayarlarına göre belirlenir.",
+  "lock_screen.color_invalid": "Ekran kilidi arka plan rengi geçersiz.",
+  "lock_screen.image_unavailable": "Seçilen görsel mevcut değil veya devre dışı bırakılmış. Başka bir görsel seçin.",
+  "lock_screen.mode_invalid": "Ekran kilidi arka plan modu geçersiz.",
+  "lock_screen.play_mode_invalid": "Görsel oynatma modu geçersiz."
+}

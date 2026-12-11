@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Sua função não pode acessar nem alterar os campos selecionados.",
+  "field_permission.field_not_writable": "Sua função não pode alterar o campo: {field}",
+  "field_permission.param_key_duplicate": "A chave {key} está repetida nos parâmetros.",
+  "field_permission.param_name_invalid": "O nome do parâmetro {name} é inválido."
+}

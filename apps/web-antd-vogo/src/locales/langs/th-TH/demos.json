@@ -1,0 +1,14 @@
+{
+  "title": "การสาธิต",
+  "antd": "Ant Design Vue",
+  "vben": {
+    "title": "โปรเจกต์",
+    "about": "เกี่ยวกับ",
+    "document": "เอกสาร",
+    "antdv": "เวอร์ชัน Ant Design Vue",
+    "antdv-next": "เวอร์ชัน Antdv Next",
+    "naive-ui": "เวอร์ชัน Naive UI",
+    "element-plus": "เวอร์ชัน Element Plus",
+    "tdesign": "เวอร์ชัน TDesign Vue"
+  }
+}

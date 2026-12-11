@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "Lampiran berada di luar cakupan data Anda, sehingga Anda tidak dapat menarik kembali atau mencoba ulang penghapusan permanennya.",
+  "queue_ops.attachment_purge_withdrawn": "Administrator menarik kembali penghapusan permanen. File tetap berada di tempat sampah.",
+  "queue_ops.attachment_subject": "Lampiran {id}",
+  "queue_ops.attachment_subject_orphan": "File tanpa pemilik",
+  "queue_ops.attachment_subject_uploading": "File sedang diunggah",
+  "queue_ops.delivery_cancelled_by_admin": "Dibatalkan oleh administrator.",
+  "queue_ops.incident_subject": "Insiden {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "Item antrean tidak ada atau statusnya telah berubah.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Pembersihan file tanpa pemilik tidak dapat dibatalkan. Hanya permintaan penghapusan permanen yang dapat ditarik kembali.",
+  "queue_ops.queue_unsupported": "Tipe antrean tidak didukung.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Pembersihan kedaluwarsa file yang dibuat sistem tidak dapat ditarik kembali."
+}

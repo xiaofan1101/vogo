@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "Captcha tidak boleh lebih dari 16 karakter.",
+  "captcha.id_invalid": "ID captcha tidak valid.",
+  "captcha.invalid": "Captcha salah atau telah kedaluwarsa. Masukkan lagi.",
+  "captcha.required": "Masukkan captcha gambar.",
+  "captcha.too_frequent": "Captcha diminta terlalu sering. Coba lagi nanti.",
+  "captcha.unavailable": "Layanan captcha tidak tersedia. Coba lagi nanti."
+}

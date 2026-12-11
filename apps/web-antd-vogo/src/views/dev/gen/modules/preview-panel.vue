@@ -77,7 +77,7 @@ async function handleCopy() {
         <span>{{ activeFile?.path }}</span>
         <a-button size="small" @click="handleCopy">{{ $t('dev.texts.copy') }}</a-button>
       </div>
-      <pre class="preview-panel__code">{{ activeFile?.content }}</pre>
+      <pre class="preview-panel__code" dir="ltr">{{ activeFile?.content }}</pre>
     </template>
   </div>
 </template>

@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "Il codice della posizione esiste già.",
+  "post.code_filter_too_long": "Il filtro sul codice della posizione non può superare 200 caratteri.",
+  "post.code_required": "Inserire il codice della posizione.",
+  "post.code_too_long": "Il codice della posizione non può superare 64 caratteri.",
+  "post.delete_ids_required": "Selezionare le posizioni da eliminare.",
+  "post.ids_required": "Selezionare le posizioni.",
+  "post.name_required": "Inserire il nome della posizione.",
+  "post.name_too_long": "Il nome della posizione non può superare 64 caratteri.",
+  "post.not_found": "La posizione non esiste.",
+  "post.not_found_or_deleted": "La posizione non esiste o è stata eliminata.",
+  "post.seed.ceo": "Direttore generale",
+  "post.seed.cto": "Direttore tecnico",
+  "post.seed.dev": "Sviluppatore",
+  "post.some_not_found": "Alcune posizioni non esistono o sono state eliminate. Aggiornare la pagina e riprovare."
+}

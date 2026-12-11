@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "Anda tidak memiliki akses ke data ini.",
+  "data_scope.dept_denied": "Anda tidak memiliki akses ke data departemen ini.",
+  "data_scope.grant_all_denied": "Anda tidak dapat memberikan cakupan semua data.",
+  "data_scope.grant_beyond_own": "Anda tidak dapat memberikan cakupan data yang lebih luas daripada milik Anda."
+}

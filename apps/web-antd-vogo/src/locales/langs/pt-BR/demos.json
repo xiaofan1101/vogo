@@ -1,0 +1,14 @@
+{
+  "title": "Demonstrações",
+  "antd": "Ant Design Vue",
+  "vben": {
+    "title": "Projeto",
+    "about": "Sobre",
+    "document": "Documentação",
+    "antdv": "Versão do Ant Design Vue",
+    "antdv-next": "Versão do Antdv Next",
+    "naive-ui": "Versão do Naive UI",
+    "element-plus": "Versão do Element Plus",
+    "tdesign": "Versão do TDesign Vue"
+  }
+}

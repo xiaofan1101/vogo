@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ t('search') }}</a-button>
           <a-button
-            class="ml-2"
+            class="ms-2"
             @click="
               keyword = '';
               paging.current = 1;
@@ -884,7 +884,7 @@ onBeforeUnmount(() => {
       </a-tabs>
     </template>
     <template #footer>
-      <a-space style="float: right">
+      <a-space style="float: inline-end">
         <a-button v-if="form?.kind === 'saml' && form.id !== '0'" @click="downloadMetadata">
           {{ t('samlMetadata') }}
         </a-button>

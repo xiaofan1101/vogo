@@ -181,7 +181,8 @@ function clear() {
 
 .list-more-filters__scroll {
   max-height: min(60vh, 600px);
-  padding: 2px 8px 4px 2px;
+  padding-block: 2px 4px;
+  padding-inline: 2px 8px;
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;

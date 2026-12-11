@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "Bạn không có quyền truy cập dữ liệu này.",
+  "data_scope.dept_denied": "Bạn không có quyền truy cập dữ liệu của phòng ban này.",
+  "data_scope.grant_all_denied": "Bạn không có quyền cấp phạm vi dữ liệu toàn bộ.",
+  "data_scope.grant_beyond_own": "Bạn không có quyền cấp phạm vi dữ liệu rộng hơn phạm vi của chính mình."
+}

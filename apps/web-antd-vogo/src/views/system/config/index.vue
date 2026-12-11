@@ -606,7 +606,7 @@ onBeforeRouteLeave((_to, _from, next) => {
   gap: 2px;
   width: 200px;
   padding: 8px;
-  border-right: 1px solid hsl(var(--border));
+  border-inline-end: 1px solid hsl(var(--border));
 }
 
 .system-config-tab {
@@ -614,7 +614,7 @@ onBeforeRouteLeave((_to, _from, next) => {
   padding: 8px 12px;
   line-height: 1.5;
   color: hsl(var(--muted-foreground));
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -683,7 +683,7 @@ onBeforeRouteLeave((_to, _from, next) => {
     width: auto;
     padding: 0 8px;
     overflow-x: auto;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid hsl(var(--border));
   }
 

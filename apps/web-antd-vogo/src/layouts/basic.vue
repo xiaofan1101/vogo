@@ -184,7 +184,7 @@ watch(
         />
         <span
           v-if="unreadCount > 0"
-          class="pointer-events-none absolute -right-1 -top-1 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 text-white"
+          class="pointer-events-none absolute -end-1 -top-1 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 text-white"
           >{{ unreadCount > 99 ? '99+' : unreadCount }}</span
         >
       </div>

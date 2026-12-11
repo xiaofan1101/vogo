@@ -167,7 +167,7 @@ onMounted(loadData);
                 {{ t('failureLine', { time: formatForwardTime(record.lastErrorAt) }) }}
                 <a-tag
                   v-if="isRecovered(record)"
-                  class="ml-1"
+                  class="ms-1"
                   color="success"
                   data-test="log-forward-recovered"
                 >

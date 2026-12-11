@@ -108,7 +108,7 @@ function handleRemove() {
     <div v-for="item in details" :key="item.label" class="flex items-start gap-3 py-2 text-sm">
       <IconifyIcon :icon="item.icon" class="mt-0.5 size-4 flex-none text-muted-foreground" />
       <dt class="flex-none whitespace-nowrap text-muted-foreground">{{ item.label }}</dt>
-      <dd class="m-0 min-w-0 flex-1 break-words text-right">{{ item.value || '—' }}</dd>
+      <dd class="m-0 min-w-0 flex-1 break-words text-end">{{ item.value || '—' }}</dd>
     </div>
   </dl>
 </template>

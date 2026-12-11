@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Đích dọn dẹp theo chính sách lưu giữ toàn cục không được phép.",
+  "maintenance.orphan_child_invalid": "Bảng con kiểm tra dữ liệu mồ côi không hợp lệ.",
+  "maintenance.orphan_identifier_invalid": "Mã định danh kiểm tra dữ liệu mồ côi không hợp lệ.",
+  "maintenance.orphan_parent_invalid": "Bảng cha kiểm tra dữ liệu mồ côi không hợp lệ.",
+  "maintenance.orphans_found": "Phát hiện {count} loại quan hệ mồ côi, vui lòng sửa thủ công: {items}",
+  "maintenance.purge_claim_failed": "Chuyển tenant {tenant} sang trạng thái dọn dẹp thất bại: {error}",
+  "maintenance.purge_failed": "Dọn dẹp dữ liệu của tenant {tenant} thất bại: {error}",
+  "maintenance.purge_target_invalid": "Đích dọn dẹp tenant public không được phép.",
+  "maintenance.retention_target_invalid": "Đích dọn dẹp theo chính sách lưu giữ không được phép."
+}

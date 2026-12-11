@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Peran Anda tidak dapat mengakses atau mengubah bidang yang dipilih.",
+  "field_permission.field_not_writable": "Peran Anda tidak dapat mengubah bidang {field}.",
+  "field_permission.param_key_duplicate": "Kunci parameter {key} berulang.",
+  "field_permission.param_name_invalid": "Nama parameter {name} tidak valid."
+}

@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "Ячейка содержит больше символов, чем допустимо: {limit}.",
+  "table_export.rows_required": "Нет данных для экспорта.",
+  "table_export.too_many_columns": "Максимальное число столбцов в одном экспорте: {limit}.",
+  "table_export.too_many_rows": "За один раз можно экспортировать не более 5000 строк."
+}

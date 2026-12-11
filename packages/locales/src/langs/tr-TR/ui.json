@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Lütfen {0} girin",
+    "selectRequired": "Lütfen {0} seçin",
+    "minLength": "{0} en az {1} karakter olmalıdır",
+    "maxLength": "{0} en fazla {1} karakter olabilir",
+    "length": "{0} uzunluğu {1} karakter olmalıdır",
+    "alreadyExists": "{0} `{1}` zaten var",
+    "startWith": "{0}, {1} ile başlamalıdır",
+    "invalidURL": "Lütfen geçerli bir bağlantı girin",
+    "sizeLimit": "Dosya boyutu {0}MB değerini aşamaz",
+    "previewWarning": "Dosya açılamıyor, kullanılabilir URL veya önizleme adresi yok"
+  },
+  "actionTitle": {
+    "edit": "{0} düzenle",
+    "create": "{0} ekle",
+    "delete": "{0} sil",
+    "view": "{0} görüntüle"
+  },
+  "actionMessage": {
+    "deleteConfirm": "{0} silinsin mi?",
+    "deleting": "{0} siliniyor...",
+    "deleteSuccess": "{0} silindi",
+    "operationSuccess": "İşlem başarılı",
+    "operationFailed": "İşlem başarısız"
+  },
+  "placeholder": {
+    "input": "Lütfen girin",
+    "select": "Lütfen seçin",
+    "upload": "Yüklemek için tıklayın"
+  },
+  "captcha": {
+    "title": "Lütfen güvenlik doğrulamasını tamamlayın",
+    "sliderSuccessText": "Doğrulama başarılı",
+    "sliderDefaultText": "Kaydırıcıyı basılı tutup sürükleyin",
+    "sliderRotateDefaultTip": "Yenilemek için resme tıklayın",
+    "sliderTranslateDefaultTip": "Yenilemek için resme tıklayın",
+    "sliderRotateFailTip": "Doğrulama başarısız",
+    "sliderRotateSuccessTip": "Doğrulama başarılı, süre: {0} saniye",
+    "sliderTranslateFailTip": "Doğrulama başarısız",
+    "sliderTranslateSuccessTip": "Doğrulama başarılı, süre: {0} saniye",
+    "alt": "img etiketinin src özniteliği değerini destekler",
+    "refreshAriaLabel": "Doğrulama kodunu yenile",
+    "confirmAriaLabel": "Seçimi onayla",
+    "confirm": "Onayla",
+    "pointAriaLabel": "Tıklama noktası",
+    "clickInOrder": "Lütfen sırayla tıklayın"
+  },
+  "iconPicker": {
+    "placeholder": "Bir simge seçin",
+    "search": "Simge ara..."
+  },
+  "jsonViewer": {
+    "copy": "Kopyala",
+    "copied": "Kopyalandı"
+  },
+  "about": {
+    "title": "Proje hakkında",
+    "description": "Vue 3.0, Vite, TailwindCSS ve TypeScript gibi güncel teknolojilerle oluşturulmuş, modern ve kutudan çıktığı gibi kullanıma hazır bir yönetim paneli çözümüdür. Titiz kodlama standartlarına uyar, zengin yapılandırma seçenekleri sunar ve orta ile büyük ölçekli projelerin geliştirilmesi için hazır çözümler ve bol örnek sağlamayı amaçlar. Aynı zamanda ön yüz teknolojilerini öğrenmek ve derinlemesine incelemek için mükemmel bir örnektir.",
+    "basicInformation": "Temel bilgiler",
+    "version": "Sürüm",
+    "license": "Açık kaynak lisansı",
+    "buildTime": "Son derleme zamanı",
+    "homepage": "Ana sayfa",
+    "documentation": "Belgeler",
+    "preview": "Önizleme",
+    "author": "Yazar",
+    "viewLink": "Görüntüle",
+    "productionDependencies": "Üretim ortamı bağımlılıkları",
+    "developmentDependencies": "Geliştirme ortamı bağımlılıkları"
+  },
+  "workbenchHeader": {
+    "todo": "Yapılacaklar",
+    "projects": "Projeler",
+    "teams": "Ekipler"
+  },
+  "crop": {
+    "title": "Resim kırpma",
+    "titleTip": "Kırpma oranı {0}",
+    "confirm": "Kırp",
+    "cancel": "Kırpmayı iptal et",
+    "errorTip": "Kırpma hatası",
+    "loadTimeout": "Resim yükleme zaman aşımına uğradı, zaman aşımı süresi 10 saniye",
+    "loadFailed": "Resim yüklenemedi: {0}",
+    "originalImage": "Kırpılacak özgün resim"
+  },
+  "formArray": {
+    "actions": "İşlemler",
+    "addRow": "Satır ekle",
+    "empty": "Veri yok"
+  },
+  "tiptap": {
+    "placeholder": "Lütfen içerik girin...",
+    "prompts": {
+      "image": "Lütfen resim adresini girin",
+      "link": "Lütfen bağlantı adresini girin"
+    },
+    "toolbar": {
+      "bold": "Kalın",
+      "italic": "İtalik",
+      "underline": "Altı çizili",
+      "strike": "Üstü çizili",
+      "code": "Satır içi kod",
+      "codeBlock": "Kod bloğu",
+      "heading": "Başlık",
+      "paragraph": "Paragraf",
+      "heading1": "Başlık 1",
+      "heading2": "Başlık 2",
+      "heading3": "Başlık 3",
+      "heading4": "Başlık 4",
+      "bulletList": "Madde işaretli liste",
+      "orderedList": "Numaralı liste",
+      "blockquote": "Alıntı",
+      "link": "Bağlantı",
+      "unlink": "Bağlantıyı kaldır",
+      "image": "Resim",
+      "imageUrl": "Resim URL'si",
+      "imageUpload": "Yerelden yükle",
+      "textColor": "Metin rengi",
+      "highlightColor": "Vurgu rengi",
+      "alignLeft": "Sola hizala",
+      "alignCenter": "Ortala",
+      "alignRight": "Sağa hizala",
+      "preview": "Önizleme",
+      "undo": "Geri al",
+      "redo": "Yinele",
+      "clear": "Temizle"
+    },
+    "upload": {
+      "fileTooLarge": "Dosya boyutu sınırı aşıyor",
+      "fileTypeNotAllowed": "Desteklenmeyen dosya türü",
+      "onlySingleImage": "Yalnızca tek resim yüklenebilir, ilk resim seçildi",
+      "uploadFailed": "Yükleme başarısız"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Hay aksi! Sayfa bulunamadı",
+    "pageNotFoundDesc": "Üzgünüz, aradığınız sayfayı bulamadık.",
+    "forbidden": "Hay aksi! Erişim reddedildi",
+    "forbiddenDesc": "Üzgünüz, bu sayfaya erişim yetkiniz yok.",
+    "internalError": "Hay aksi! Bir hata oluştu",
+    "internalErrorDesc": "Üzgünüz, sunucu bir hatayla karşılaştı.",
+    "offline": "Çevrimdışı sayfa",
+    "offlineError": "Hay aksi! Ağ hatası",
+    "offlineErrorDesc": "Üzgünüz, internete bağlanılamıyor. Lütfen ağ bağlantınızı kontrol edip yeniden deneyin.",
+    "comingSoon": "Çok yakında",
+    "http": {
+      "requestTimeout": "İstek zaman aşımına uğradı, lütfen daha sonra yeniden deneyin.",
+      "networkError": "Ağ hatası, lütfen ağ bağlantınızı kontrol edip yeniden deneyin.",
+      "badRequest": "Hatalı istek. Lütfen girdilerinizi kontrol edip yeniden deneyin.",
+      "unauthorized": "Oturumunuzun süresi doldu, devam etmek için lütfen yeniden giriş yapın.",
+      "forbidden": "Erişim yasak, bu kaynağa erişim yetkiniz yok.",
+      "notFound": "Bulunamadı, istenen kaynak mevcut değil.",
+      "internalServerError": "Sunucu iç hatası, lütfen daha sonra yeniden deneyin."
+    }
+  },
+  "widgets": {
+    "document": "Belgeler",
+    "qa": "Soru ve yardım",
+    "setting": "Ayarlar",
+    "logoutTip": "Çıkış yapılsın mı?",
+    "viewAll": "Tüm mesajları görüntüle",
+    "notifications": "Bildirimler",
+    "markAllAsRead": "Tümünü okundu olarak işaretle",
+    "clearNotifications": "Temizle",
+    "checkUpdatesTitle": "Yeni sürüm mevcut",
+    "checkUpdatesDescription": "En son sürümü almak için yenilemek üzere tıklayın",
+    "search": {
+      "title": "Ara",
+      "searchNavigate": "Gezinme menüsünde ara",
+      "select": "Seç",
+      "navigate": "Git",
+      "close": "Kapat",
+      "noResults": "Arama sonucu bulunamadı",
+      "noRecent": "Arama geçmişi yok",
+      "recent": "Arama geçmişi"
+    },
+    "lockScreen": {
+      "title": "Ekranı kilitle",
+      "placeholder": "Lütfen giriş parolanızı girin",
+      "locked": "Ekran kilitli",
+      "lockedJustNow": "Az önce kilitlendi",
+      "lockedMinutes": "{minutes} dakikadır kilitli",
+      "lockedHours": "{hours} saat {minutes} dakikadır kilitli",
+      "greeting": {
+        "morning": "Günaydın, {name}",
+        "noon": "İyi günler, {name}",
+        "afternoon": "Tünaydın, {name}",
+        "evening": "İyi akşamlar, {name}"
+      },
+      "unlock": "Kilidi aç",
+      "backToLogin": "Girişe dön",
+      "unlockUnsupported": "Bu uygulama kilit ekranında kilit açmayı desteklemiyor, lütfen giriş sayfasına dönüp yeniden giriş yapın"
+    },
+    "timezone": {
+      "setTimezone": "Saat dilimini ayarla",
+      "setSuccess": "Saat dilimi ayarlandı",
+      "search": "Saat dilimi adı veya farkıyla arayın, ör. Shanghai, +08",
+      "noMatch": "Eşleşen saat dilimi yok"
+    }
+  }
+}

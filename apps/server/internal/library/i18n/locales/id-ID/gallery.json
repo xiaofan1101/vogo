@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "Konten gambar tidak sesuai dengan ekstensinya. Unggah gambar JPG, PNG, WebP, atau GIF yang asli.",
+  "gallery.delete_required": "Pilih gambar yang akan dihapus.",
+  "gallery.image_required": "Pilih gambar.",
+  "gallery.name_required": "Masukkan nama gambar.",
+  "gallery.name_too_long": "Nama gambar tidak boleh lebih dari 64 karakter.",
+  "gallery.not_editable": "Gambar tidak ada atau merupakan gambar bawaan platform, sehingga tidak dapat diubah.",
+  "gallery.some_not_editable": "Beberapa gambar tidak ada atau merupakan gambar bawaan platform. Muat ulang lalu coba lagi.",
+  "gallery.sort_out_of_range": "Urutan harus antara 0 dan 9999.",
+  "gallery.source_invalid": "Sumber gambar tidak valid.",
+  "gallery.too_large": "Gambar galeri tidak boleh lebih dari 50 MB.",
+  "gallery.type_unsupported": "Galeri hanya mendukung gambar JPG, PNG, WebP, dan GIF.",
+  "gallery.upload_required": "Pilih gambar yang akan diunggah."
+}

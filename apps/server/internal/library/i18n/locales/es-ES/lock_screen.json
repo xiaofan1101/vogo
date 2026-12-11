@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "El tiempo de bloqueo automático no puede superar el límite de {duration} establecido por el administrador, y el bloqueo automático no se puede desactivar.",
+  "lock_screen.auto_lock_invalid": "El tiempo de bloqueo automático no es válido.",
+  "lock_screen.background_override_disabled": "El administrador no ha permitido fondos personales para la pantalla de bloqueo. El fondo de la pantalla de bloqueo lo determina la configuración del sistema.",
+  "lock_screen.color_invalid": "El color de fondo de la pantalla de bloqueo no es válido.",
+  "lock_screen.image_unavailable": "La imagen seleccionada no existe o se ha desactivado. Seleccione otra.",
+  "lock_screen.mode_invalid": "El modo de fondo de la pantalla de bloqueo no es válido.",
+  "lock_screen.play_mode_invalid": "El modo de reproducción de imágenes no es válido."
+}

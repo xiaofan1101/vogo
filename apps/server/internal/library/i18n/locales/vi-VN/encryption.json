@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "Nội dung nhập quá dài",
+  "encryption.fields.cacheExtendSeconds": "Gia hạn mỗi lần sử dụng (giây)",
+  "encryption.fields.cacheInitialSeconds": "Thời gian hết hạn ban đầu của bộ nhớ đệm giải mã (giây)",
+  "encryption.fields.cacheMaxAgeSeconds": "Thời gian lưu giữ tối đa của bộ nhớ đệm giải mã (giây)",
+  "encryption.fields.cacheMaxEntries": "Số mục tối đa của bộ nhớ đệm giải mã",
+  "encryption.fields.maxUses": "Số lần mã hóa tối đa cho mỗi khóa dữ liệu",
+  "encryption.fields.reuseSeconds": "Thời gian dùng lại khóa dữ liệu (giây)",
+  "encryption.fingerprint_invalid": "Dấu vân tay khóa chính cục bộ phải gồm 16 ký tự thập lục phân",
+  "encryption.history_in_use": "Khóa chính cũ này có thể vẫn còn bản mã đang dùng: vui lòng chạy xong một lần mã hóa lại sau khi nó bị thay thế, và xác nhận trong thống kê rằng nó không còn bản mã nào",
+  "encryption.history_not_found": "Không tìm thấy khóa chính cũ này",
+  "encryption.kms_config_invalid": "Cấu hình KMS không đúng: {reason}",
+  "encryption.local_key_missing_on_node": "Máy chủ xử lý yêu cầu này không có tệp khóa chính cục bộ có dấu vân tay {fingerprint}. Vui lòng đặt tệp khóa chính vào thư mục khóa chính cục bộ trên từng máy chủ trước",
+  "encryption.master_key_missing": "Chưa cấu hình khóa chính mã hóa. Vui lòng nhờ quản trị viên nền tảng cấu hình tại “Quản lý hệ thống → Cài đặt hệ thống → Khóa chính mã hóa” rồi mới dùng chức năng này.",
+  "encryption.mode_invalid": "Nguồn khóa chính chỉ có thể là KMS bên ngoài hoặc khóa chính cục bộ",
+  "encryption.number_out_of_range": "{name} phải nằm trong khoảng {min} đến {max}",
+  "encryption.provider_invalid": "Nhà cung cấp KMS chỉ có thể là AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure hoặc Google Cloud",
+  "encryption.rewrap_running": "Đang có một tác vụ mã hóa lại chạy. Vui lòng chờ hoàn tất",
+  "encryption.self_test_failed": "Tự kiểm tra khóa chính thất bại (sau khi mã hóa không giải mã được): {reason}",
+  "encryption.signing_key_still_readable": "Khóa ký vẫn giải mã được nên không cần đặt lại; vui lòng bỏ chọn “Đặt lại khóa ký” rồi lưu lại",
+  "encryption.signing_key_unavailable": "Không thể giải mã khóa ký bằng khóa chính ban đầu: khóa chính ban đầu có thể đã bị mất, hoặc máy chủ xử lý yêu cầu thiếu tệp khóa chính. Nếu lấy lại được khóa chính ban đầu, hãy đặt nó trở lại trước (đặt lại tệp khóa chính cục bộ lên từng máy chủ; khôi phục quyền truy cập KMS) rồi lưu; nếu chắc chắn không thể lấy lại, hãy chọn “Đặt lại khóa ký” rồi lưu"
+}

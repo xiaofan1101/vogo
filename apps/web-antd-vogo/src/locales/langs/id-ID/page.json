@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "Masuk",
+    "register": "Daftar",
+    "codeLogin": "Masuk dengan kode verifikasi",
+    "qrcodeLogin": "Masuk dengan kode QR",
+    "forgetPassword": "Lupa kata sandi",
+    "profile": "Profil"
+  },
+  "dashboard": {
+    "title": "Ringkasan",
+    "analytics": "Analitik",
+    "workspace": "Ruang kerja",
+    "tenant": "Tenant",
+    "totalTenant": "Total tenant",
+    "user": "Pengguna",
+    "totalUser": "Total pengguna",
+    "online": "Pengguna online",
+    "currentOnline": "Online saat ini",
+    "todayActive": "Aktif hari ini",
+    "todayActiveTotal": "Jumlah aktif hari ini",
+    "registerTrend": "Tren pendaftaran",
+    "activeTrend": "Tren aktivitas"
+  }
+}

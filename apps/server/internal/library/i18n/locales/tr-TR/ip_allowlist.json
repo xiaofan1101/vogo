@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Satır {line}: IP adresi veya ağ aralığı eksik.",
+  "ip_allowlist.entry_duplicated": "Satır {line}, satır {first} ile aynı: {entry}",
+  "ip_allowlist.entry_invalid": "Satır {line} geçerli bir IP adresi veya ağ aralığı değil: {entry}",
+  "ip_allowlist.note_too_long": "Satır {line}: not en fazla {max} karakter olabilir.",
+  "ip_allowlist.too_many_entries": "En fazla {max} IP adresi veya ağ aralığı girebilirsiniz."
+}

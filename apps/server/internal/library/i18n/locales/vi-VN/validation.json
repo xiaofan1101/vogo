@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "Nội dung yêu cầu vượt quá giới hạn {max} MB.",
+  "validation.form_param_invalid": "Cách viết tham số biểu mẫu {name} không hợp lệ; tham số dạng mảng vui lòng đặt trong phần thân yêu cầu JSON.",
+  "validation.param_duplicate": "Tham số {first} và {second} bị trùng lặp.",
+  "validation.param_in_query_and_body": "Tham số {name} không được xuất hiện đồng thời trong tham số truy vấn và phần thân yêu cầu.",
+  "validation.phone_length": "Số điện thoại phải dài từ 6 đến 32 ký tự.",
+  "validation.query_invalid": "Định dạng tham số truy vấn không hợp lệ.",
+  "validation.query_param_duplicate": "Tham số truy vấn {name} bị trùng lặp; tham số dạng mảng vui lòng đặt trong phần thân yêu cầu JSON.",
+  "validation.query_param_invalid": "Cách viết tham số truy vấn {name} không hợp lệ; tham số dạng mảng vui lòng đặt trong phần thân yêu cầu JSON.",
+  "validation.role_permissions_incomplete": "Vui lòng gửi đầy đủ cấu hình của cả bốn loại quyền.",
+  "validation.role_versions_required": "Vui lòng tải phiên bản vai trò và danh mục trước."
+}

@@ -100,7 +100,7 @@
 
 .search {
   width: 260px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .hierarchy-empty {
@@ -115,7 +115,7 @@
 
 .namespace-pane {
   min-width: 0;
-  border-right: 1px solid hsl(var(--border));
+  border-inline-end: 1px solid hsl(var(--border));
 }
 
 .pane-heading,
@@ -154,7 +154,7 @@
   min-height: 40px;
   padding: 7px 9px;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -189,7 +189,7 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  margin-left: 8px;
+  margin-inline-start: 8px;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -238,11 +238,11 @@
   .search {
     flex: 1 1 240px;
     width: auto;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .config-actions {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   .config-main {
@@ -250,7 +250,7 @@
   }
 
   .namespace-pane {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid hsl(var(--border));
   }
 
@@ -331,7 +331,7 @@
 
   .config-actions {
     justify-content: flex-end;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .pane-heading,

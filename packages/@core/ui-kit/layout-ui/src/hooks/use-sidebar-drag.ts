@@ -35,6 +35,8 @@ export function useSidebarDrag() {
 
     const startX = e.clientX;
     const startWidth = target.getBoundingClientRect().width;
+    // 从右往左的页面里侧边栏在右边，往左拖才是变宽。
+    const towardEnd = document.documentElement.dir === 'rtl' ? -1 : 1;
     const startLeft = dragBar.offsetLeft;
 
     dragBar.classList.add('bg-primary');
@@ -63,7 +65,7 @@ export function useSidebarDrag() {
         return;
       }
 
-      const deltaX = moveEvent.clientX - startX;
+      const deltaX = (moveEvent.clientX - startX) * towardEnd;
       let currentWidth = startWidth + deltaX;
 
       const isOutOfMin = currentWidth < min;
@@ -73,7 +75,7 @@ export function useSidebarDrag() {
       if (isOutOfMin) currentWidth = min;
       if (isOutOfMax) currentWidth = max;
 
-      const newLeft = startLeft + (currentWidth - startWidth);
+      const newLeft = startLeft + (currentWidth - startWidth) * towardEnd;
 
       if (dragOverlay)
         dragOverlay.style.cursor = isOutOfBounds ? 'not-allowed' : 'col-resize';
@@ -95,7 +97,7 @@ export function useSidebarDrag() {
         return;
       }
 
-      const deltaX = upEvent.clientX - startX;
+      const deltaX = (upEvent.clientX - startX) * towardEnd;
       let newWidth = startWidth + deltaX;
 
       newWidth = Math.min(max, Math.max(min, newWidth));

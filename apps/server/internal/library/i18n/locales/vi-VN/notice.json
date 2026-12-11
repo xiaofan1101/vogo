@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "Tối đa 8 kênh thông báo, mã kênh không được vượt quá 16 ký tự.",
+  "notice.content_required": "Vui lòng nhập nội dung.",
+  "notice.content_too_long": "Nội dung không được vượt quá 20000 ký tự.",
+  "notice.delete_required": "Vui lòng chọn thông cáo cần xóa.",
+  "notice.id_required": "ID thông cáo không được để trống.",
+  "notice.items_required": "Vui lòng chọn thông báo.",
+  "notice.keyword_too_long": "Từ khóa tìm kiếm không được vượt quá 128 ký tự.",
+  "notice.message_id_required": "ID tin nhắn không được để trống.",
+  "notice.sms_template_invalid": "Mẫu SMS không hợp lệ.",
+  "notice.sms_variables_too_many": "Tối đa 20 biến SMS.",
+  "notice.source_kind_invalid": "Nguồn tin nhắn không hợp lệ.",
+  "notice.target_type_invalid": "Phạm vi nhận không hợp lệ.",
+  "notice.target_users_too_many": "Chỉ định tối đa 500 người dùng nhận; nếu nhiều hơn, vui lòng chọn tất cả người dùng.",
+  "notice.title_required": "Vui lòng nhập tiêu đề.",
+  "notice.title_too_long": "Tiêu đề không được vượt quá 128 ký tự.",
+  "notice.type_invalid": "Giá trị loại không hợp lệ."
+}

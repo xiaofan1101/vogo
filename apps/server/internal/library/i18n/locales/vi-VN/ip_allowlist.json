@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Dòng {line} thiếu IP hoặc dải IP.",
+  "ip_allowlist.entry_duplicated": "Dòng {line} trùng với dòng {first}: {entry}",
+  "ip_allowlist.entry_invalid": "Dòng {line} không phải IP hoặc dải IP hợp lệ: {entry}",
+  "ip_allowlist.note_too_long": "Ghi chú ở dòng {line} không được vượt quá {max} ký tự.",
+  "ip_allowlist.too_many_entries": "Chỉ được nhập tối đa {max} IP hoặc dải IP."
+}

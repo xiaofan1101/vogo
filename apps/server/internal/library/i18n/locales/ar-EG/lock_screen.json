@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "لا يمكن أن تتجاوز مدة القفل التلقائي للشاشة {duration} التي حددها المسؤول، ولا يمكن إيقافه",
+  "lock_screen.auto_lock_invalid": "قيمة مدة القفل التلقائي للشاشة غير صالحة",
+  "lock_screen.background_override_disabled": "لم يسمح المسؤول بتعيين خلفية قفل الشاشة الشخصية، وتحدد إعدادات النظام خلفية قفل الشاشة للجميع",
+  "lock_screen.color_invalid": "لون خلفية قفل الشاشة غير صالح",
+  "lock_screen.image_unavailable": "الصورة المحددة غير موجودة أو معطّلة، يرجى الاختيار مجددًا",
+  "lock_screen.mode_invalid": "طريقة خلفية قفل الشاشة غير صالحة",
+  "lock_screen.play_mode_invalid": "طريقة عرض الصور غير صالحة"
+}

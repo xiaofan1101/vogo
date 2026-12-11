@@ -1,0 +1,9 @@
+{
+  "tenancy.platform_only": "Solo il tenant della piattaforma può accedere a questa risorsa.",
+  "tenancy.resolve_failed": "Impossibile determinare il tenant.",
+  "tenancy.tenant_disabled": "Il tenant è disabilitato.",
+  "tenancy.tenant_expired": "Il tenant è scaduto. Rinnovarlo prima di continuare.",
+  "tenancy.tenant_grace": "Il tenant è nel periodo di tolleranza. Rinnovarlo al più presto.",
+  "tenancy.tenant_id_invalid": "L'ID del tenant può contenere solo lettere minuscole, cifre e trattini bassi e deve avere da 1 a 32 caratteri.",
+  "tenancy.tenant_mismatch": "L'ID del tenant non corrisponde alle credenziali di accesso."
+}

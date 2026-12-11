@@ -110,6 +110,87 @@ const localeConfig = defineLocaleConfig({
         vxe: vxeLocales['de-DE'],
       },
     },
+    'es-ES': {
+      label: 'Español',
+      resources: {
+        dayjs: () => import('dayjs/locale/es'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/es_ES'),
+        vxe: vxeLocales['es-ES'],
+      },
+    },
+    'pt-BR': {
+      label: 'Português (Brasil)',
+      resources: {
+        dayjs: () => import('dayjs/locale/pt-br'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/pt_BR'),
+        vxe: vxeLocales['pt-BR'],
+      },
+    },
+    'ru-RU': {
+      label: 'Русский',
+      resources: {
+        dayjs: () => import('dayjs/locale/ru'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/ru_RU'),
+        vxe: vxeLocales['ru-RU'],
+      },
+    },
+    'it-IT': {
+      label: 'Italiano',
+      resources: {
+        dayjs: () => import('dayjs/locale/it'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/it_IT'),
+        vxe: vxeLocales['it-IT'],
+      },
+    },
+    'vi-VN': {
+      label: 'Tiếng Việt',
+      resources: {
+        dayjs: () => import('dayjs/locale/vi'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/vi_VN'),
+        vxe: vxeLocales['vi-VN'],
+      },
+    },
+    'th-TH': {
+      label: 'ไทย',
+      resources: {
+        dayjs: () => import('dayjs/locale/th'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/th_TH'),
+        vxe: vxeLocales['th-TH'],
+      },
+    },
+    'id-ID': {
+      label: 'Bahasa Indonesia',
+      resources: {
+        dayjs: () => import('dayjs/locale/id'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/id_ID'),
+        vxe: vxeLocales['id-ID'],
+      },
+    },
+    'tr-TR': {
+      label: 'Türkçe',
+      resources: {
+        dayjs: () => import('dayjs/locale/tr'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/tr_TR'),
+        vxe: vxeLocales['tr-TR'],
+      },
+    },
+    'ar-EG': {
+      label: 'العربية',
+      resources: {
+        dayjs: () => import('dayjs/locale/ar-sa'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/ar_EG'),
+        vxe: vxeLocales['ar-EG'],
+      },
+    },
   },
   loadMessages: createMessageLoader(import.meta.glob('./langs/**/*.json')),
 });

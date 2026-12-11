@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "Укажите ID элемента очереди.",
+  "queue.name_invalid": "Недопустимая очередь.",
+  "queue.name_required": "Выберите очередь.",
+  "queue.retry_required": "Выберите элементы очереди для повтора.",
+  "queue.status_too_long": "Статус очереди не может быть длиннее 16 символов."
+}

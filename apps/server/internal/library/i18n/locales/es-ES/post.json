@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "El código de puesto ya existe.",
+  "post.code_filter_too_long": "El filtro de código de puesto no puede superar los 200 caracteres.",
+  "post.code_required": "Introduzca un código de puesto.",
+  "post.code_too_long": "El código de puesto no puede superar los 64 caracteres.",
+  "post.delete_ids_required": "Seleccione los puestos que desea eliminar.",
+  "post.ids_required": "Seleccione los puestos.",
+  "post.name_required": "Introduzca un nombre de puesto.",
+  "post.name_too_long": "El nombre del puesto no puede superar los 64 caracteres.",
+  "post.not_found": "El puesto no existe.",
+  "post.not_found_or_deleted": "El puesto no existe o se ha eliminado.",
+  "post.seed.ceo": "Director general",
+  "post.seed.cto": "Director técnico",
+  "post.seed.dev": "Ingeniero de desarrollo",
+  "post.some_not_found": "Algunos puestos no existen o se han eliminado. Actualice la página e inténtelo de nuevo."
+}

@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Target pembersihan retensi global ini tidak diizinkan.",
+  "maintenance.orphan_child_invalid": "Tabel anak untuk pemindaian data tanpa induk tidak valid.",
+  "maintenance.orphan_identifier_invalid": "Pengenal pemindaian data tanpa induk tidak valid.",
+  "maintenance.orphan_parent_invalid": "Tabel induk untuk pemindaian data tanpa induk tidak valid.",
+  "maintenance.orphans_found": "Ditemukan {count} jenis relasi tanpa induk. Perbaiki secara manual: {items}",
+  "maintenance.purge_claim_failed": "Tidak dapat memindahkan tenant {tenant} ke status pembersihan: {error}",
+  "maintenance.purge_failed": "Tidak dapat membersihkan data tenant {tenant}: {error}",
+  "maintenance.purge_target_invalid": "Target pembersihan tenant publik ini tidak diizinkan.",
+  "maintenance.retention_target_invalid": "Target pembersihan retensi ini tidak diizinkan."
+}

@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "В строке {line} отсутствует IP-адрес или сеть.",
+  "ip_allowlist.entry_duplicated": "Строка {line} дублирует строку {first}: {entry}",
+  "ip_allowlist.entry_invalid": "Строка {line} не является допустимым IP-адресом или сетью: {entry}",
+  "ip_allowlist.note_too_long": "Примечание в строке {line} не может быть длиннее {max} симв.",
+  "ip_allowlist.too_many_entries": "Максимальное число IP-адресов или сетей: {max}."
+}

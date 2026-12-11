@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "Callback metrik asinkron GoFrame gmetric tidak didukung.",
+  "observability.gmetric_callbacks_registered": "Callback metrik asinkron GoFrame gmetric tidak didukung ({count} terdaftar).",
+  "observability.gmetric_observable_unsupported": "Metrik asinkron GoFrame gmetric {name} tidak didukung.",
+  "observability.metric_create_failed": "Gagal membuat metrik {name}: {error}",
+  "observability.metric_init_failed": "Gagal menginisialisasi metrik {name}: {error}",
+  "observability.metrics_address_invalid": "Alamat listen endpoint metrik harus berupa host:port, misalnya {example}.",
+  "observability.metrics_listen_failed": "Endpoint metrik tidak dapat listen di {address}: {error}",
+  "observability.metrics_port_out_of_range": "Port endpoint metrik harus antara 1 dan 65535.",
+  "observability.metrics_start_failed": "Endpoint metrik tidak dapat dimulai: {error}",
+  "observability.metrics_token_required": "Jika endpoint metrik listen di alamat selain host lokal (127.0.0.1 atau ::1), tetapkan token akses metrik minimal {min} karakter. Scraper harus mengirim Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "Token akses metrik minimal {min} karakter.",
+  "observability.prometheus_exporter_failed": "Gagal membuat eksportir Prometheus: {error}",
+  "observability.runtime_metrics_register_failed": "Gagal mendaftarkan metrik runtime Go dan proses: {error}",
+  "observability.tracing_endpoint_invalid": "Endpoint ekspor trace harus berupa alamat lengkap yang diawali http:// atau https://, misalnya {example}.",
+  "observability.tracing_sample_percent_out_of_range": "Persentase sampling trace harus antara 0 dan 100.",
+  "observability.tracing_service_name_required": "Masukkan nama layanan tracing.",
+  "observability.tracing_start_failed": "Tracing tidak dapat dimulai: {error}"
+}

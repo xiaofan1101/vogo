@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "ไม่อนุญาตเป้าหมายการล้างข้อมูลตามนโยบายการเก็บรักษาระดับส่วนกลางนี้",
+  "maintenance.orphan_child_invalid": "ตารางลูกสำหรับการตรวจหาความสัมพันธ์กำพร้าไม่ถูกต้อง",
+  "maintenance.orphan_identifier_invalid": "ตัวระบุสำหรับการตรวจหาความสัมพันธ์กำพร้าไม่ถูกต้อง",
+  "maintenance.orphan_parent_invalid": "ตารางแม่สำหรับการตรวจหาความสัมพันธ์กำพร้าไม่ถูกต้อง",
+  "maintenance.orphans_found": "พบความสัมพันธ์กำพร้า {count} ประเภท กรุณาแก้ไขด้วยตนเอง: {items}",
+  "maintenance.purge_claim_failed": "ไม่สามารถเปลี่ยนผู้เช่า {tenant} เข้าสู่สถานะการล้างข้อมูลได้: {error}",
+  "maintenance.purge_failed": "ล้างข้อมูลของผู้เช่า {tenant} ไม่สำเร็จ: {error}",
+  "maintenance.purge_target_invalid": "ไม่อนุญาตเป้าหมายการล้างข้อมูลผู้เช่า public นี้",
+  "maintenance.retention_target_invalid": "ไม่อนุญาตเป้าหมายการล้างข้อมูลตามนโยบายการเก็บรักษานี้"
+}

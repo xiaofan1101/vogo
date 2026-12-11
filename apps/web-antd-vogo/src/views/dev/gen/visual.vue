@@ -867,13 +867,13 @@ useFieldAccess('dev:gen');
 .visual-warning {
   max-width: 1120px;
   margin: 0 auto 18px;
-  text-align: left;
+  text-align: start;
 }
 
 .visual-step-panel {
   max-width: 1120px;
   margin: 0 auto;
-  text-align: left;
+  text-align: start;
 }
 
 .visual-main-select {

@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "Hesabınız veya kimlik kaynağınız artık geçerli değil. Yeniden giriş yapın.",
+  "access.audit_unavailable": "Denetim hizmeti geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
+  "access.auth_origin_untrusted": "Giriş isteğinin kaynağı güvenilir değil.",
+  "access.config_unavailable": "Sistem yapılandırması geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
+  "access.forbidden": "Bu işlemi yapma yetkiniz yok.",
+  "access.initial_password_change_required": "Önce ilk parolanızı değiştirin.",
+  "access.ip_blocked": "IP adresinizden erişim engellendi.",
+  "access.mfa_setup_required": "Önce iki faktörlü kimlik doğrulamayı açın.",
+  "access.open_api_forbidden": "API kullanıma açık değil veya bu çağrı yetkilendirilmemiş.",
+  "access.password_expired": "Parolanızın süresi doldu. Önce parolanızı değiştirin.",
+  "access.permission_check_failed": "Yetki denetimi başarısız oldu.",
+  "access.platform_admin_required": "Platform yönetimi yetkiniz yok.",
+  "access.route_permission_missing": "Bu API için yapılandırılmış bir yetki kuralı yok.",
+  "access.too_many_requests": "Çok fazla istek gönderildi. Lütfen daha sonra tekrar deneyin."
+}

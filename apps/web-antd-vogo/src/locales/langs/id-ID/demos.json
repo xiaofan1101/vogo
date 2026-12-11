@@ -1,0 +1,14 @@
+{
+  "title": "Demo",
+  "antd": "Ant Design Vue",
+  "vben": {
+    "title": "Proyek",
+    "about": "Tentang",
+    "document": "Dokumentasi",
+    "antdv": "Versi Ant Design Vue",
+    "antdv-next": "Versi Antdv Next",
+    "naive-ui": "Versi Naive UI",
+    "element-plus": "Versi Element Plus",
+    "tdesign": "Versi TDesign Vue"
+  }
+}

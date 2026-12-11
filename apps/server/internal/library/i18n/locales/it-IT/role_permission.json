@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "Questa API pubblica non può essere concessa in questo tenant.",
+  "role_permission.conflict": "Le impostazioni del ruolo o il catalogo delle autorizzazioni sono cambiati. Ricaricare e unire le modifiche; la bozza corrente è stata conservata.",
+  "role_permission.data_scope_invalid": "L'ambito dei dati non è valido.",
+  "role_permission.data_scope_required": "Selezionare un ambito dei dati.",
+  "role_permission.field_not_grantable": "Questo campo non può essere concesso in questo tenant.",
+  "role_permission.id_invalid": "L'ID del ruolo non è valido.",
+  "role_permission.menu_invalid": "Il menu non esiste o la sua gerarchia non è valida.",
+  "role_permission.menu_not_grantable": "Il menu è disabilitato o non può essere concesso.",
+  "role_permission.preview_user_invalid": "L'ID dell'account di anteprima non è valido.",
+  "role_permission.role_unavailable": "Il ruolo non esiste o non si dispone dell'accesso.",
+  "role_permission.too_many_departments": "È possibile selezionare al massimo 1000 reparti personalizzati. Selezionare invece i reparti padre."
+}

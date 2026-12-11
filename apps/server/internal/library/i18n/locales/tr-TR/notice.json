@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "En fazla 8 bildirim kanalı seçebilirsiniz ve her kanal kodu en fazla 16 karakter olabilir.",
+  "notice.content_required": "İçeriği girin.",
+  "notice.content_too_long": "İçerik en fazla 20000 karakter olabilir.",
+  "notice.delete_required": "Silinecek duyuruları seçin.",
+  "notice.id_required": "Duyuru kimliği gereklidir.",
+  "notice.items_required": "Bildirim seçin.",
+  "notice.keyword_too_long": "Arama anahtar sözcüğü en fazla 128 karakter olabilir.",
+  "notice.message_id_required": "Mesaj kimliği gereklidir.",
+  "notice.sms_template_invalid": "SMS şablonu geçersiz.",
+  "notice.sms_variables_too_many": "En fazla 20 SMS değişkeni ekleyebilirsiniz.",
+  "notice.source_kind_invalid": "Mesaj kaynağı geçersiz.",
+  "notice.target_type_invalid": "Alıcı kapsamı geçersiz.",
+  "notice.target_users_too_many": "En fazla 500 alıcı kullanıcı belirtebilirsiniz. Daha fazlası için tüm kullanıcıları seçin.",
+  "notice.title_required": "Başlığı girin.",
+  "notice.title_too_long": "Başlık en fazla 128 karakter olabilir.",
+  "notice.type_invalid": "Tür değeri geçersiz."
+}

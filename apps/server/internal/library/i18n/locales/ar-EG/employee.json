@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "حُذف الحساب، لذا لا يمكن تعديل انتماء الفرد",
+  "employee.account_linked_other": "الحساب مرتبط بالفعل بفرد آخر في الدليل، يرجى تأكيد ارتباط الفرد أولًا",
+  "employee.account_missing_person": "يفتقد الحساب إلى سجل فرد، لذا لا يمكن إنشاء الارتباط",
+  "employee.account_not_found": "الحساب المرتبط بهذا الفرد غير موجود",
+  "employee.accounts_conflict": "هذان الموظفان مرتبطان بحسابين مختلفين في لوحة الإدارة، يرجى معالجة ربط الحسابات يدويًا أولًا",
+  "employee.context_missing": "سياق إدارة الأفراد مفقود",
+  "employee.dept_unavailable": "حُذف القسم الذي يتبع له الفرد أو عُطّل، يرجى استعادة القسم أولًا",
+  "employee.directory_link_invalid": "ارتباط الفرد في الدليل غير صالح",
+  "employee.link_same_record": "يرجى اختيار سجلَّي موظفين مختلفين",
+  "employee.link_unavailable": "الموظف غير موجود أو مرتبط بالفعل أو لا يتبع المستأجر الحالي",
+  "employee.linked_other_account": "هذا الفرد مرتبط بالفعل بحساب آخر في لوحة الإدارة",
+  "employee.local_dept_required": "يرجى اختيار قسم محلي صالح للأفراد المحليين",
+  "employee.local_use_binding": "يرجى ربط الأفراد المحليين عبر ربط الحسابات في مصدر الهوية",
+  "employee.manage_denied": "لا تملك صلاحية إدارة أفراد الأقسام",
+  "employee.params_invalid": "معامل الفرد أو القسم غير صالح",
+  "employee.primary_dept_invalid": "يجب أن يكون القسم الرئيسي من التعيينات السارية حاليًا للموظف",
+  "employee.reassign_requires_all": "يتطلب تعديل انتماء الأفراد نطاق بيانات يشمل جميع الأقسام",
+  "employee.record_changed": "تغيّر سجل الموظف، يرجى التحديث ثم إعادة المحاولة",
+  "employee.same_source_link": "لا يمكن ربط هويتين من المصدر نفسه بالموظف نفسه",
+  "employee.unassigned_with_dept": "لا يمكن اختيار «غير مسند إلى قسم» وتحديد قسم في الوقت نفسه"
+}

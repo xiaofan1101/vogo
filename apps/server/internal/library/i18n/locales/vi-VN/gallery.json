@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "Nội dung hình ảnh không khớp với phần mở rộng. Vui lòng tải lên ảnh jpg, png, webp hoặc gif thật.",
+  "gallery.delete_required": "Vui lòng chọn hình ảnh cần xóa.",
+  "gallery.image_required": "Vui lòng chọn hình ảnh.",
+  "gallery.name_required": "Vui lòng nhập tên hình ảnh.",
+  "gallery.name_too_long": "Tên hình ảnh không được vượt quá 64 ký tự.",
+  "gallery.not_editable": "Hình ảnh không tồn tại hoặc là ảnh tích hợp sẵn của nền tảng nên không thể sửa.",
+  "gallery.some_not_editable": "Một số hình ảnh không tồn tại hoặc là ảnh tích hợp sẵn của nền tảng. Vui lòng làm mới rồi thử lại.",
+  "gallery.sort_out_of_range": "Thứ tự sắp xếp phải nằm trong khoảng 0 đến 9999.",
+  "gallery.source_invalid": "Nguồn hình ảnh không hợp lệ.",
+  "gallery.too_large": "Ảnh trong thư viện ảnh không được vượt quá 50 MB.",
+  "gallery.type_unsupported": "Thư viện ảnh chỉ hỗ trợ ảnh jpg, png, webp, gif.",
+  "gallery.upload_required": "Vui lòng chọn hình ảnh cần tải lên."
+}

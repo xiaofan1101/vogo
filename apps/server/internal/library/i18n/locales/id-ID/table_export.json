@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "Ada sel yang melebihi {limit} karakter.",
+  "table_export.rows_required": "Tidak ada yang dapat diekspor.",
+  "table_export.too_many_columns": "Paling banyak {limit} kolom dapat diekspor sekaligus.",
+  "table_export.too_many_rows": "Paling banyak 5000 baris dapat diekspor sekaligus."
+}

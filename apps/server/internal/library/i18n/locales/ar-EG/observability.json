@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "استدعاءات المقاييس غير المتزامنة في gmetric غير مدعومة",
+  "observability.gmetric_callbacks_registered": "استدعاءات المقاييس غير المتزامنة في gmetric غير مدعومة ({count} مسجّلة)",
+  "observability.gmetric_observable_unsupported": "المقياس غير المتزامن {name} في gmetric غير مدعوم",
+  "observability.metric_create_failed": "فشل إنشاء المقياس {name}: {error}",
+  "observability.metric_init_failed": "فشلت تهيئة المقياس {name}: {error}",
+  "observability.metrics_address_invalid": "يجب أن يكون عنوان استماع نقطة نهاية المقاييس بالشكل host:port، مثل {example}",
+  "observability.metrics_listen_failed": "فشل استماع نقطة نهاية المقاييس على {address}: {error}",
+  "observability.metrics_port_out_of_range": "يجب أن يكون منفذ عنوان استماع نقطة نهاية المقاييس بين 1 و65535",
+  "observability.metrics_start_failed": "فشل تشغيل نقطة نهاية المقاييس: {error}",
+  "observability.metrics_token_required": "عندما لا يكون عنوان استماع نقطة نهاية المقاييس عنوانًا محليًا (127.0.0.1 أو ::1)، يجب تعيين رمز وصول مميز للمقاييس (لا يقل عن {min} حرفًا)، ويُرسل عند الجمع Authorization: Bearer <الرمز المميز>",
+  "observability.metrics_token_too_short": "يجب ألا يقل رمز الوصول المميز للمقاييس عن {min} حرفًا",
+  "observability.prometheus_exporter_failed": "فشل إنشاء مُصدِّر Prometheus: {error}",
+  "observability.runtime_metrics_register_failed": "فشل تسجيل مقاييس وقت تشغيل Go والعملية: {error}",
+  "observability.tracing_endpoint_invalid": "يجب أن يكون عنوان إرسال بيانات التتبّع عنوانًا كاملًا يبدأ بـ http:// أو https://، مثل {example}",
+  "observability.tracing_sample_percent_out_of_range": "يجب أن تكون نسبة أخذ عيّنات التتبّع بين 0 و100",
+  "observability.tracing_service_name_required": "يرجى إدخال اسم الخدمة في تتبّع المسارات",
+  "observability.tracing_start_failed": "فشل تشغيل تتبّع المسارات: {error}"
+}

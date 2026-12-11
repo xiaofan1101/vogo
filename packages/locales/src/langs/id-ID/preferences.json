@@ -1,0 +1,245 @@
+{
+  "title": "Preferensi",
+  "subtitle": "Sesuaikan preferensi & pratinjau secara langsung",
+  "enableStickyPreferencesNavigationBar": "Aktifkan bilah navigasi preferensi yang menempel",
+  "disableStickyPreferencesNavigationBar": "Nonaktifkan bilah navigasi preferensi yang menempel",
+  "resetTitle": "Atur ulang preferensi",
+  "resetTip": "Data telah berubah, klik untuk mengatur ulang",
+  "resetSuccess": "Preferensi berhasil diatur ulang",
+  "appearance": "Tampilan",
+  "layout": "Tata letak",
+  "content": "Konten",
+  "other": "Lainnya",
+  "wide": "Lebar penuh",
+  "compact": "Lebar tetap",
+  "followSystem": "Ikuti sistem",
+  "vertical": "Vertikal",
+  "verticalTip": "Mode menu vertikal di samping",
+  "horizontal": "Horizontal",
+  "horizontalTip": "Mode menu horizontal, semua menu ditampilkan di bagian atas",
+  "twoColumn": "Menu dua kolom",
+  "twoColumnTip": "Mode menu vertikal dua kolom",
+  "headerSidebarNav": "Navigasi samping",
+  "headerSidebarNavTip": "Bilah atas selebar penuh dengan mode navigasi samping",
+  "headerTwoColumn": "Dua kolom campuran",
+  "headerTwoColumnTip": "Mode menu dua kolom dan menu horizontal berdampingan",
+  "mixedMenu": "Vertikal campuran",
+  "mixedMenuTip": "Menu vertikal dan horizontal berdampingan",
+  "fullContent": "Konten layar penuh",
+  "fullContentTip": "Tidak menampilkan menu apa pun, hanya isi konten",
+  "normal": "Biasa",
+  "plain": "Polos",
+  "rounded": "Membulat",
+  "copyPreferences": "Salin preferensi",
+  "enableCopyPreferences": "Tampilkan tombol salin preferensi",
+  "copyPreferencesSuccessTitle": "Berhasil disalin",
+  "copyPreferencesSuccess": "Berhasil disalin, timpa di `src/preferences.ts` dalam app",
+  "clearAndLogout": "Hapus cache & keluar",
+  "mode": "Mode",
+  "general": "Umum",
+  "language": "Bahasa",
+  "timezone": "Zona waktu",
+  "dynamicTitle": "Judul dinamis",
+  "watermark": "Tanda air",
+  "watermarkContent": "Masukkan teks tanda air",
+  "checkUpdates": "Periksa pembaruan secara berkala",
+  "position": {
+    "title": "Posisi preferensi",
+    "header": "Bilah atas",
+    "auto": "Otomatis",
+    "fixed": "Tetap",
+    "userDropdown": "Menu tarik-turun pengguna"
+  },
+  "sidebar": {
+    "buttons": "Tampilkan tombol",
+    "buttonFixed": "Tombol sematkan",
+    "buttonCollapsed": "Tombol ciutkan",
+    "title": "Bilah samping",
+    "width": "Lebar",
+    "visible": "Tampilkan bilah samping",
+    "draggable": "Seret menu bilah samping",
+    "collapsed": "Ciutkan menu",
+    "collapsedShowTitle": "Tampilkan nama menu saat diciutkan",
+    "autoActivateChild": "Aktifkan submenu secara otomatis",
+    "autoActivateChildTip": "Saat mengklik menu tingkat atas, submenu pertama atau submenu yang terakhir aktif akan diaktifkan secara otomatis",
+    "expandOnHover": "Bentangkan saat kursor di atasnya",
+    "expandOnHoverTip": "Saat kursor berada di atas area yang diciutkan, `Aktif` membentangkan submenu saat ini, `Nonaktif` membentangkan seluruh bilah samping"
+  },
+  "tabbar": {
+    "title": "Bilah tab",
+    "enable": "Aktifkan bilah tab",
+    "icon": "Tampilkan ikon bilah tab",
+    "showMore": "Tampilkan tombol lainnya",
+    "showMaximize": "Tampilkan tombol maksimalkan",
+    "persist": "Simpan tab secara persisten",
+    "visitHistory": "Riwayat kunjungan",
+    "visitHistoryTip": "Jika diaktifkan, bilah tab mencatat riwayat kunjungan tab\nMenutup tab saat ini akan otomatis memilih tab yang terakhir dibuka",
+    "maxCount": "Jumlah tab maksimum",
+    "maxCountTip": "Setiap kali membuka tab baru dan jumlahnya melebihi batas maksimum,\ntab yang paling awal dibuka akan ditutup secara otomatis\nAtur ke 0 untuk tanpa batas",
+    "draggable": "Aktifkan pengurutan dengan seret",
+    "wheelable": "Aktifkan respons roda gulir vertikal",
+    "middleClickClose": "Tutup tab dengan klik tombol tengah mouse",
+    "wheelableTip": "Jika diaktifkan, area bilah tab merespons peristiwa gulir vertikal dari roda gulir.\nJika dinonaktifkan, hanya merespons peristiwa gulir horizontal sistem (tahan Shift lalu putar roda gulir)",
+    "styleType": {
+      "title": "Gaya tab",
+      "chrome": "Chrome",
+      "card": "Kartu",
+      "plain": "Polos",
+      "brisk": "Ringkas"
+    },
+    "contextMenu": {
+      "reload": "Muat ulang",
+      "close": "Tutup",
+      "pin": "Sematkan",
+      "unpin": "Lepas sematan",
+      "closeLeft": "Tutup tab di sebelah kiri",
+      "closeRight": "Tutup tab di sebelah kanan",
+      "closeOther": "Tutup tab lainnya",
+      "closeAll": "Tutup semua tab",
+      "openInNewWindow": "Buka di jendela baru",
+      "maximize": "Maksimalkan",
+      "restoreMaximize": "Pulihkan ukuran"
+    }
+  },
+  "navigationMenu": {
+    "title": "Menu navigasi",
+    "style": "Gaya menu navigasi",
+    "accordion": "Mode akordeon menu navigasi samping",
+    "split": "Pisahkan menu navigasi",
+    "splitTip": "Jika diaktifkan, bilah samping menampilkan submenu dari menu bilah atas yang sesuai"
+  },
+  "breadcrumb": {
+    "title": "Breadcrumb",
+    "enable": "Aktifkan breadcrumb",
+    "icon": "Tampilkan ikon breadcrumb",
+    "home": "Tampilkan tombol beranda",
+    "style": "Gaya breadcrumb",
+    "hideOnlyOne": "Sembunyikan jika hanya satu",
+    "background": "Latar belakang"
+  },
+  "animation": {
+    "title": "Animasi",
+    "loading": "Animasi memuat saat berpindah halaman",
+    "transition": "Animasi perpindahan halaman",
+    "progress": "Bilah progres perpindahan halaman"
+  },
+  "theme": {
+    "title": "Tema",
+    "radius": "Sudut membulat",
+    "fontSize": "Ukuran font",
+    "fontSizeTip": "Sesuaikan ukuran font global dengan pratinjau langsung",
+    "light": "Terang",
+    "dark": "Gelap",
+    "darkSidebar": "Bilah samping gelap",
+    "darkSidebarTip": "Dapat diaktifkan jika tema terang dan tata letak bukan menu horizontal maupun konten layar penuh",
+    "darkSidebarSub": "Subbilah samping gelap",
+    "darkSidebarSubTip": "Dapat diaktifkan jika tema terang, bilah samping gelap aktif, dan tata letak menggunakan mode menu dua kolom",
+    "darkHeader": "Bilah atas gelap",
+    "weakMode": "Mode buta warna",
+    "grayMode": "Mode abu-abu",
+    "builtin": {
+      "title": "Tema bawaan",
+      "default": "Default",
+      "violet": "Ungu violet",
+      "pink": "Merah muda sakura",
+      "rose": "Merah mawar",
+      "skyBlue": "Biru langit",
+      "deepBlue": "Biru tua",
+      "green": "Hijau muda",
+      "deepGreen": "Hijau tua",
+      "orange": "Oranye",
+      "yellow": "Kuning lemon",
+      "zinc": "Abu-abu seng",
+      "neutral": "Netral",
+      "slate": "Abu-abu batu tulis",
+      "gray": "Abu-abu sedang",
+      "custom": "Kustom"
+    }
+  },
+  "header": {
+    "title": "Bilah atas",
+    "modeStatic": "Statis",
+    "modeFixed": "Tetap",
+    "modeAuto": "Sembunyikan & tampilkan otomatis",
+    "modeAutoScroll": "Sembunyikan & tampilkan saat menggulir",
+    "visible": "Tampilkan bilah atas",
+    "menuAlign": "Posisi menu",
+    "menuAlignStart": "Kiri",
+    "menuAlignEnd": "Kanan",
+    "menuAlignCenter": "Tengah"
+  },
+  "footer": {
+    "title": "Bilah bawah",
+    "visible": "Tampilkan bilah bawah",
+    "fixed": "Tetap di bawah"
+  },
+  "copyright": {
+    "title": "Hak cipta",
+    "enable": "Aktifkan hak cipta",
+    "companyName": "Nama perusahaan",
+    "companySiteLink": "Situs perusahaan",
+    "date": "Tanggal",
+    "icp": "Nomor registrasi ICP",
+    "icpLink": "Tautan situs ICP"
+  },
+  "shortcutKeys": {
+    "title": "Pintasan keyboard",
+    "global": "Global",
+    "search": "Pencarian global",
+    "logout": "Keluar",
+    "escape": "Tutup jendela saat ini",
+    "preferences": "Preferensi"
+  },
+  "widget": {
+    "title": "Widget",
+    "globalSearch": "Pencarian global",
+    "globalSearchPosition": "Posisi pencarian global",
+    "fullscreen": "Layar penuh",
+    "fullscreenPosition": "Posisi tombol layar penuh",
+    "themeToggle": "Pengalih tema",
+    "themeTogglePosition": "Posisi pengalih tema",
+    "languageToggle": "Pengalih bahasa",
+    "languageTogglePosition": "Posisi pengalih bahasa",
+    "notification": "Notifikasi",
+    "notificationPosition": "Posisi notifikasi",
+    "sidebarToggle": "Aktifkan pengalih bilah samping",
+    "lockScreen": "Kunci layar",
+    "lockScreenPosition": "Posisi tombol kunci layar",
+    "logoutButtonPosition": "Posisi tombol keluar",
+    "header": "Bilah atas",
+    "userDropdown": "Menu tarik-turun pengguna",
+    "hidden": "Tersembunyi",
+    "refresh": "Muat ulang",
+    "refreshPosition": "Posisi tombol muat ulang",
+    "timezone": "Zona waktu",
+    "timezonePosition": "Posisi tombol zona waktu"
+  },
+  "antd": {
+    "tabLabel": "Ekstensi Antd",
+    "title": "Preferensi bisnis",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "Aktifkan mode layar penuh formulir",
+        "tip": "Subproyek dapat membaca konfigurasi ekstensi ini dalam skenario bisnisnya sendiri."
+      },
+      "tenantMode": {
+        "label": "Mode tenant",
+        "options": {
+          "single": {
+            "label": "Tenant tunggal"
+          },
+          "multi": {
+            "label": "Multi-tenant"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "Jumlah baris per halaman default"
+      },
+      "reportTitle": {
+        "label": "Judul laporan default",
+        "placeholder": "Masukkan judul laporan default"
+      }
+    }
+  }
+}

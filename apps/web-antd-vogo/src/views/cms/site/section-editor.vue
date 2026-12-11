@@ -152,7 +152,7 @@ async function save() {
       <template v-if="code === 'features'">
         <div class="mb-2 text-sm font-medium">
           {{ $t('cms.site.fields.items') }}
-          <span class="ml-1 text-muted-foreground">{{ draft.features.length }}</span>
+          <span class="ms-1 text-muted-foreground">{{ draft.features.length }}</span>
         </div>
         <ItemCard
           v-for="(item, index) in draft.features"
@@ -191,7 +191,7 @@ async function save() {
             addItem(draft.features, { description: '', icon: 'layers', points: '', title: '' })
           "
         >
-          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+          <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
         </a-button>
       </template>
@@ -199,7 +199,7 @@ async function save() {
       <template v-if="code === 'showcase'">
         <div class="mb-2 text-sm font-medium">
           {{ $t('cms.site.fields.items') }}
-          <span class="ml-1 text-muted-foreground">{{ draft.showcase.length }}</span>
+          <span class="ms-1 text-muted-foreground">{{ draft.showcase.length }}</span>
         </div>
         <ItemCard
           v-for="(item, index) in draft.showcase"
@@ -258,7 +258,7 @@ async function save() {
               </a-button>
             </div>
             <a-button size="small" type="dashed" @click="item.points.push({ text: '', title: '' })">
-              <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+              <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
               {{ $t('cms.site.add') }}
             </a-button>
           </a-form-item>
@@ -278,7 +278,7 @@ async function save() {
             })
           "
         >
-          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+          <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
         </a-button>
       </template>
@@ -315,7 +315,7 @@ async function save() {
             </a-button>
           </div>
           <a-button v-if="draft.plans.length < 4" size="small" type="dashed" @click="handleAddPlan">
-            <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+            <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
             {{ $t('cms.site.add') }}
           </a-button>
         </a-form-item>
@@ -349,7 +349,7 @@ async function save() {
             type="dashed"
             @click="draft.rows.push({ label: '', values: draft.plans.map(() => 'yes') })"
           >
-            <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+            <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
             {{ $t('cms.site.add') }}
           </a-button>
         </a-form-item>
@@ -358,7 +358,7 @@ async function save() {
       <template v-if="code === 'cases'">
         <div class="mb-2 text-sm font-medium">
           {{ $t('cms.site.fields.items') }}
-          <span class="ml-1 text-muted-foreground">{{ draft.cases.length }}</span>
+          <span class="ms-1 text-muted-foreground">{{ draft.cases.length }}</span>
         </div>
         <ItemCard
           v-for="(item, index) in draft.cases"
@@ -387,7 +387,7 @@ async function save() {
           type="dashed"
           @click="addItem(draft.cases, { logo: '', name: '', summary: '' })"
         >
-          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+          <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}
         </a-button>
       </template>
@@ -398,7 +398,7 @@ async function save() {
         </a-form-item>
         <div class="mb-2 text-sm font-medium">
           {{ $t('cms.site.fields.columns') }}
-          <span class="ml-1 text-muted-foreground">{{ draft.columns.length }}</span>
+          <span class="ms-1 text-muted-foreground">{{ draft.columns.length }}</span>
         </div>
         <ItemCard
           v-for="(column, index) in draft.columns"
@@ -426,7 +426,7 @@ async function save() {
           type="dashed"
           @click="addItem(draft.columns, { links: '', title: '' })"
         >
-          <template #icon><IconifyIcon class="mr-1" icon="lucide:plus" /></template>
+          <template #icon><IconifyIcon class="me-1" icon="lucide:plus" /></template>
           {{ $t('cms.site.add') }}{{ $t('cms.site.fields.columns') }}
         </a-button>
         <p class="text-xs text-muted-foreground">{{ $t('cms.site.icpMoved') }}</p>

@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "محتوى الصورة لا يطابق امتدادها، يرجى رفع صورة حقيقية بتنسيق jpg أو png أو webp أو gif",
+  "gallery.delete_required": "يرجى اختيار الصور المراد حذفها",
+  "gallery.image_required": "يرجى اختيار الصورة",
+  "gallery.name_required": "يرجى إدخال اسم الصورة",
+  "gallery.name_too_long": "لا يمكن أن يتجاوز اسم الصورة 64 حرفًا",
+  "gallery.not_editable": "الصورة غير موجودة أو أنها صورة مدمجة في المنصة، لذا لا يمكن تعديلها",
+  "gallery.some_not_editable": "بعض الصور غير موجودة أو أنها صور مدمجة في المنصة، يرجى التحديث ثم إعادة المحاولة",
+  "gallery.sort_out_of_range": "يجب أن يكون الترتيب بين 0 و9999",
+  "gallery.source_invalid": "مصدر الصورة غير صالح",
+  "gallery.too_large": "لا يمكن أن تتجاوز صورة معرض الصور 50 MB",
+  "gallery.type_unsupported": "لا يدعم معرض الصور إلا صور jpg وpng وwebp وgif",
+  "gallery.upload_required": "يرجى اختيار الصورة المراد رفعها"
+}

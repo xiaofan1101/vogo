@@ -255,7 +255,7 @@ useFieldAccess('system:role');
           <a-button type="primary" @click="handleSearch">
             {{ $t('system.texts.search2') }}
           </a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>

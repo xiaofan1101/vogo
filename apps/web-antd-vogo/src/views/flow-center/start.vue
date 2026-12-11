@@ -102,7 +102,7 @@ onMounted(load);
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -132,7 +132,7 @@ onMounted(load);
       v-model:current="pagination.current"
       :page-size="pagination.pageSize"
       :total="pagination.total"
-      class="mt-5 text-right"
+      class="mt-5 text-end"
       @change="load"
     />
     <a-modal

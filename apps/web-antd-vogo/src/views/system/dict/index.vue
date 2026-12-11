@@ -261,7 +261,7 @@ useFieldAccess('system:dict-type');
           <a-button type="primary" @click="handleSearch">
             {{ $t('system.texts.search2') }}
           </a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -320,10 +320,10 @@ useFieldAccess('system:dict-type');
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'name'">
           {{ record.name }}
-          <a-tag v-if="record.isBuiltin" class="ml-1">
+          <a-tag v-if="record.isBuiltin" class="ms-1">
             {{ $t('system.texts.builtinDictionary') }}
           </a-tag>
-          <a-tag v-if="record.inherited" class="ml-1" color="blue">
+          <a-tag v-if="record.inherited" class="ms-1" color="blue">
             {{ $t('system.texts.platformDictionary') }}
           </a-tag>
         </template>

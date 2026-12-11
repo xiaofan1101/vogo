@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "Il corpo della richiesta supera il limite di {max} MB.",
+  "validation.form_param_invalid": "Il parametro del modulo {name} non è scritto correttamente. Inserire i parametri di tipo array nel corpo JSON della richiesta.",
+  "validation.param_duplicate": "I parametri {first} e {second} sono duplicati.",
+  "validation.param_in_query_and_body": "Il parametro {name} non può comparire sia nella stringa di query sia nel corpo della richiesta.",
+  "validation.phone_length": "Il numero di cellulare deve contenere da 6 a 32 caratteri.",
+  "validation.query_invalid": "Il formato della stringa di query non è valido.",
+  "validation.query_param_duplicate": "Il parametro di query {name} è duplicato. Inserire i parametri di tipo array nel corpo JSON della richiesta.",
+  "validation.query_param_invalid": "Il parametro di query {name} non è scritto correttamente. Inserire i parametri di tipo array nel corpo JSON della richiesta.",
+  "validation.role_permissions_incomplete": "Inviare tutti e quattro i tipi di impostazioni delle autorizzazioni.",
+  "validation.role_versions_required": "Caricare prima le versioni del ruolo e del catalogo."
+}

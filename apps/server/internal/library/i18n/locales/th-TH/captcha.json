@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "CAPTCHA ต้องไม่เกิน 16 อักขระ",
+  "captcha.id_invalid": "รหัสอ้างอิง CAPTCHA ไม่ถูกต้อง",
+  "captcha.invalid": "CAPTCHA ไม่ถูกต้องหรือหมดอายุแล้ว กรุณากรอกใหม่",
+  "captcha.required": "กรุณากรอก CAPTCHA รูปภาพ",
+  "captcha.too_frequent": "ขอ CAPTCHA บ่อยเกินไป กรุณาลองอีกครั้งในภายหลัง",
+  "captcha.unavailable": "บริการ CAPTCHA ไม่พร้อมใช้งานในขณะนี้ กรุณาลองอีกครั้งในภายหลัง"
+}

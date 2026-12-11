@@ -262,7 +262,7 @@
   align-items: baseline;
   justify-content: space-between;
   max-width: none;
-  text-align: left;
+  text-align: start;
 }
 
 .tc-card {
@@ -448,7 +448,7 @@
 
 .tc-table td:first-child {
   color: var(--text);
-  text-align: left;
+  text-align: start;
 }
 
 .tc-table .is-highlight {

@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "Girilen değer çok uzun.",
+  "encryption.fields.cacheExtendSeconds": "Her kullanımda uzatma (saniye)",
+  "encryption.fields.cacheInitialSeconds": "Şifre çözme önbelleği ilk geçerlilik süresi (saniye)",
+  "encryption.fields.cacheMaxAgeSeconds": "Şifre çözme önbelleği en uzun saklama süresi (saniye)",
+  "encryption.fields.cacheMaxEntries": "Şifre çözme önbelleği en fazla kayıt sayısı",
+  "encryption.fields.maxUses": "Veri anahtarı başına en fazla şifreleme sayısı",
+  "encryption.fields.reuseSeconds": "Veri anahtarı yeniden kullanım süresi (saniye)",
+  "encryption.fingerprint_invalid": "Yerel ana anahtar parmak izi 16 onaltılık karakterden oluşmalıdır.",
+  "encryption.history_in_use": "Bu geçmiş ana anahtarı kullanan şifreli değerler hâlâ olabilir. Anahtar değiştirildikten sonra bir yeniden şifreleme çalıştırın ve istatistiklerde bu anahtara ait şifreli değer kalmadığını doğrulayın.",
+  "encryption.history_not_found": "Bu geçmiş ana anahtar bulunamadı.",
+  "encryption.kms_config_invalid": "KMS ayarları geçersiz: {reason}",
+  "encryption.local_key_missing_on_node": "Bu isteği işleyen sunucuda parmak izi {fingerprint} olan bir yerel ana anahtar dosyası yok. Önce ana anahtar dosyasını her sunucunun yerel ana anahtar dizinine koyun.",
+  "encryption.master_key_missing": "Şifreleme ana anahtarı yapılandırılmamış. Bu özelliği kullanabilmek için bir platform yöneticisinin önce “Sistem yönetimi → Sistem ayarları → Şifreleme ana anahtarı” bölümünden ana anahtarı yapılandırması gerekir.",
+  "encryption.mode_invalid": "Ana anahtar kaynağı yalnızca harici KMS veya yerel ana anahtar olabilir.",
+  "encryption.number_out_of_range": "{name}: değer {min} ile {max} arasında olmalıdır.",
+  "encryption.provider_invalid": "KMS sağlayıcısı yalnızca AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure veya Google Cloud olabilir.",
+  "encryption.rewrap_running": "Zaten çalışan bir yeniden şifreleme görevi var. Tamamlanmasını bekleyin.",
+  "encryption.self_test_failed": "Ana anahtarın öz denetimi başarısız oldu (şifrelenen veri çözülemedi): {reason}",
+  "encryption.signing_key_still_readable": "İmzalama anahtarı hâlâ çözülebiliyor, sıfırlanması gerekmiyor. “İmzalama anahtarını sıfırla” seçeneğini kaldırıp yeniden kaydedin.",
+  "encryption.signing_key_unavailable": "İmzalama anahtarı önceki ana anahtarla çözülemiyor: önceki ana anahtar kaybolmuş olabilir veya isteği işleyen sunucuda ana anahtar dosyası eksik olabilir. Önceki ana anahtar kurtarılabiliyorsa önce onu geri koyun (yerel ana anahtar dosyasını her sunucuya geri koyun veya KMS erişimini geri getirin) ve yeniden kaydedin. Kesinlikle kurtarılamıyorsa “İmzalama anahtarını sıfırla” seçeneğini işaretleyip kaydedin."
+}

@@ -25,15 +25,28 @@ const (
 	KoKR Lang = "ko-KR"
 	FrFR Lang = "fr-FR"
 	DeDE Lang = "de-DE"
+	EsES Lang = "es-ES"
+	PtBR Lang = "pt-BR"
+	RuRU Lang = "ru-RU"
+	ItIT Lang = "it-IT"
+	ViVN Lang = "vi-VN"
+	ThTH Lang = "th-TH"
+	IdID Lang = "id-ID"
+	TrTR Lang = "tr-TR"
+	ArEG Lang = "ar-EG"
 	// Default 是没有请求语言时（后台任务、没带 Accept-Language 的调用方）使用的语言。
 	Default = ZhCN
 )
 
 // Languages 是全部支持的语言，翻译表每种语言一个目录。
-var Languages = []Lang{ZhCN, EnUS, ZhTW, JaJP, KoKR, FrFR, DeDE}
+var Languages = []Lang{ZhCN, EnUS, ZhTW, JaJP, KoKR, FrFR, DeDE, EsES, PtBR, RuRU, ItIT, ViVN, ThTH, IdID, TrTR, ArEG}
 
 // languageByBase 把 Accept-Language 里的主语言对应到支持的界面语言；中文另按书写体系分简繁。
-var languageByBase = map[string]Lang{"en": EnUS, "ja": JaJP, "ko": KoKR, "fr": FrFR, "de": DeDE}
+// 同一主语言的其他地区（如 es-MX、pt-PT、ar-SA）也用这里的译文。
+var languageByBase = map[string]Lang{
+	"en": EnUS, "ja": JaJP, "ko": KoKR, "fr": FrFR, "de": DeDE, "es": EsES, "pt": PtBR, "ru": RuRU, "it": ItIT,
+	"vi": ViVN, "th": ThTH, "id": IdID, "tr": TrTR, "ar": ArEG,
+}
 
 // Params 是文案里 {name} 占位符的取值。取值是 Message 时按同一语言翻译后代入。
 type Params map[string]any
@@ -146,10 +159,10 @@ func Text(lang Lang, key string, params Params) string {
 	})
 }
 
-// List 是一组文字，渲染时按语言用分隔符连接（中文「；」，日文「、」，其他语言「; 」），元素可以是 Message。
+// List 是一组文字，渲染时按语言用分隔符连接（中文「；」，日文「、」，阿拉伯文「؛ 」，其他语言「; 」），元素可以是 Message。
 type List []any
 
-var listSeparators = map[Lang]string{ZhCN: "；", ZhTW: "；", JaJP: "、"}
+var listSeparators = map[Lang]string{ZhCN: "；", ZhTW: "；", JaJP: "、", ArEG: "؛ "}
 
 const defaultListSeparator = "; "
 

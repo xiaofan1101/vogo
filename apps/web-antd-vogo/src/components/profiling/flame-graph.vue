@@ -99,7 +99,7 @@ function describe(node: ProfilingApi.FlameNode) {
       </template>
       <span v-else class="text-muted-foreground">{{ t('flameHint') }}</span>
     </div>
-    <div class="relative w-full overflow-hidden" :style="{ height: `${height}px` }">
+    <div class="relative w-full overflow-hidden" dir="ltr" :style="{ height: `${height}px` }">
       <div
         v-for="rect in rects"
         :key="rect.key"

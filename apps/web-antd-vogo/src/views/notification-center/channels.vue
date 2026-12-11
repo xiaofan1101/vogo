@@ -204,7 +204,7 @@ onMounted(load);
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -244,7 +244,7 @@ onMounted(load);
                 )
               }}</span>
             </div>
-            <DictTag type="sys_common_status" :value="item.status" class="!mr-0" />
+            <DictTag type="sys_common_status" :value="item.status" class="!me-0" />
           </div>
           <p class="mb-3 mt-4 min-h-10 text-sm text-muted-foreground">
             {{ t(`${item.channel}Description`) }}
@@ -472,9 +472,10 @@ onMounted(load);
         >
           {{ t('simulationResult') }} · {{ t(result.status) }}
         </a-tag>
-        <pre class="mb-0 mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs">{{
-          result.request
-        }}</pre>
+        <pre
+          class="mb-0 mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs"
+          dir="ltr"
+          >{{ result.request }}</pre>
       </div>
     </a-modal>
   </BusinessDataView>

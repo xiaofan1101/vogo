@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "رمز المنصب موجود بالفعل",
+  "post.code_filter_too_long": "لا يمكن أن يتجاوز شرط تصفية رمز المنصب 200 حرف",
+  "post.code_required": "يرجى إدخال رمز المنصب",
+  "post.code_too_long": "لا يمكن أن يتجاوز رمز المنصب 64 حرفًا",
+  "post.delete_ids_required": "يرجى اختيار المناصب المراد حذفها",
+  "post.ids_required": "يرجى اختيار المناصب",
+  "post.name_required": "يرجى إدخال اسم المنصب",
+  "post.name_too_long": "لا يمكن أن يتجاوز اسم المنصب 64 حرفًا",
+  "post.not_found": "المنصب غير موجود",
+  "post.not_found_or_deleted": "المنصب غير موجود أو تم حذفه",
+  "post.seed.ceo": "المدير العام",
+  "post.seed.cto": "المدير التقني",
+  "post.seed.dev": "مهندس تطوير",
+  "post.some_not_found": "بعض المناصب غير موجودة أو تم حذفها، يرجى التحديث ثم إعادة المحاولة"
+}

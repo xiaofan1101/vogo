@@ -556,7 +556,7 @@ onMounted(() => {
 
 .auth-help ol,
 .auth-help-list {
-  padding-left: 20px;
+  padding-inline-start: 20px;
   margin: 0;
 }
 

@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "السطر {line} يفتقد إلى عنوان IP أو نطاق شبكة",
+  "ip_allowlist.entry_duplicated": "السطر {line} مكرر مع السطر {first}: {entry}",
+  "ip_allowlist.entry_invalid": "السطر {line} ليس عنوان IP أو نطاق شبكة صالحًا: {entry}",
+  "ip_allowlist.note_too_long": "لا يمكن أن تتجاوز الملاحظة في السطر {line} {max} حرفًا",
+  "ip_allowlist.too_many_entries": "يمكن إدخال {max} عنوان IP أو نطاق شبكة كحد أقصى"
+}

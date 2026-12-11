@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
         <template v-if="column.key === 'title'">
           <a-button
             type="link"
-            class="!h-auto max-w-full !whitespace-normal !px-0 !text-left"
+            class="!h-auto max-w-full !whitespace-normal !px-0 !text-start"
             @click="openDetail(record.id)"
           >
             <span :class="{ 'font-semibold': !record.isRead }">{{ record.title }}</span>

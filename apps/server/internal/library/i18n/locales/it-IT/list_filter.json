@@ -1,0 +1,6 @@
+{
+  "list_filter.field_forbidden": "Il ruolo corrente non può filtrare in base a questo campo.",
+  "list_filter.invalid": "Il formato del campo o della condizione di filtro non è valido.",
+  "list_filter.time_invalid": "Il formato dell'ora del filtro non è valido.",
+  "list_filter.time_range_invalid": "L'ora di fine del filtro deve essere successiva all'ora di inizio."
+}

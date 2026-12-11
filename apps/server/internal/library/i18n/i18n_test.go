@@ -26,8 +26,18 @@ func TestParseAcceptLanguage(t *testing.T) {
 		"ko-KR":                            KoKR,
 		"fr-CA,fr;q=0.9":                   FrFR,
 		"de-AT":                            DeDE,
-		"es-ES,de;q=0.8,en;q=0.5":          DeDE,
-		"es-ES,pt-BR;q=0.9":                EnUS,
+		"nl-NL,de;q=0.8,en;q=0.5":          DeDE,
+		"es-MX":                            EsES,
+		"pt-PT,pt;q=0.9":                   PtBR,
+		"ru":                               RuRU,
+		"it-CH":                            ItIT,
+		"vi-VN":                            ViVN,
+		"th":                               ThTH,
+		"id-ID":                            IdID,
+		"in":                               IdID,
+		"tr":                               TrTR,
+		"ar-SA,ar;q=0.9":                   ArEG,
+		"nl-NL,pl;q=0.9":                   EnUS,
 		"*":                                EnUS,
 		"not a language header at all ;;;": ZhCN,
 	}
@@ -65,12 +75,12 @@ func TestPickChoosesChineseForChineseScriptsAndEnglishOtherwise(t *testing.T) {
 func TestListSeparatorFollowsTheLanguage(t *testing.T) {
 	restore := useCatalog(t, map[Lang]map[string]string{
 		ZhCN: {"demo.list": "{items}"}, ZhTW: {"demo.list": "{items}"}, JaJP: {"demo.list": "{items}"},
-		FrFR: {"demo.list": "{items}"},
+		FrFR: {"demo.list": "{items}"}, ArEG: {"demo.list": "{items}"},
 	})
 	defer restore()
 
 	params := Params{"items": List{"a", "b"}}
-	cases := map[Lang]string{ZhCN: "a；b", ZhTW: "a；b", JaJP: "a、b", FrFR: "a; b"}
+	cases := map[Lang]string{ZhCN: "a；b", ZhTW: "a；b", JaJP: "a、b", FrFR: "a; b", ArEG: "a؛ b"}
 	for lang, want := range cases {
 		if got := Text(lang, "demo.list", params); got != want {
 			t.Errorf("%s list = %q, want %q", lang, got, want)

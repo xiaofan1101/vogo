@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "المرفق خارج نطاق صلاحيات بياناتك، لذا لا يمكنك سحب حذفه النهائي أو إعادة محاولته",
+  "queue_ops.attachment_purge_withdrawn": "سحب المسؤول الحذف النهائي، ويبقى الملف في سلة المحذوفات",
+  "queue_ops.attachment_subject": "المرفق {id}",
+  "queue_ops.attachment_subject_orphan": "ملف بلا مالك",
+  "queue_ops.attachment_subject_uploading": "ملف قيد الرفع",
+  "queue_ops.delivery_cancelled_by_admin": "ألغاه المسؤول",
+  "queue_ops.incident_subject": "الحادثة {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "عنصر قائمة الانتظار غير موجود أو تغيّرت حالته",
+  "queue_ops.orphan_cleanup_not_cancellable": "لا يمكن إلغاء تنظيف الملفات التي بلا مالك، ولا يمكن سحب إلا طلبات الحذف النهائي",
+  "queue_ops.queue_unsupported": "نوع قائمة الانتظار غير مدعوم",
+  "queue_ops.system_file_cleanup_not_cancellable": "لا يمكن سحب تنظيف الملفات التي أنشأها النظام عند انتهاء صلاحيتها"
+}

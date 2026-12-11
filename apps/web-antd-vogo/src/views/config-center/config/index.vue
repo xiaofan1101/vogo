@@ -641,7 +641,7 @@ async function appSaved(id: string, creating: boolean) {
                     <span class="font-mono">{{ record.key }}</span>
                     <IconifyIcon
                       v-if="record.isSecret"
-                      class="ml-2 text-orange-500"
+                      class="ms-2 text-orange-500"
                       icon="lucide:lock-keyhole"
                     />
                   </template>

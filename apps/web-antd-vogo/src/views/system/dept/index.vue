@@ -184,7 +184,7 @@ useFieldAccess('system:dept');
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="handleListReset">
+          <a-button class="ms-2" @click="handleListReset">
             {{ $t('listFilter.reset') }}
           </a-button>
         </a-form-item>
@@ -214,7 +214,7 @@ useFieldAccess('system:dept');
             <template #title="node">
               <div class="organization-node">
                 <span class="truncate" :title="node.name">{{ node.name }}</span>
-                <a-tag v-if="!manual(node)" class="ml-2" color="blue">
+                <a-tag v-if="!manual(node)" class="ms-2" color="blue">
                   {{ $t('identity.synced') }}
                 </a-tag>
                 <span
@@ -313,9 +313,9 @@ useFieldAccess('system:dept');
 
 .organization-tree {
   max-height: 75vh;
-  padding-right: 20px;
+  padding-inline-end: 20px;
   overflow: auto;
-  border-right: 1px solid var(--ant-color-border-secondary);
+  border-inline-end: 1px solid var(--ant-color-border-secondary);
 }
 
 .organization-members {
@@ -348,7 +348,7 @@ useFieldAccess('system:dept');
 }
 
 .organization-node-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 @media (max-width: 900px) {
@@ -359,7 +359,7 @@ useFieldAccess('system:dept');
   .organization-tree {
     max-height: 280px;
     padding-bottom: 16px;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--ant-color-border-secondary);
   }
 }

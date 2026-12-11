@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "Không hỗ trợ callback chỉ số bất đồng bộ của gmetric.",
+  "observability.gmetric_callbacks_registered": "Không hỗ trợ callback chỉ số bất đồng bộ của gmetric (đã đăng ký {count} callback).",
+  "observability.gmetric_observable_unsupported": "Không hỗ trợ chỉ số bất đồng bộ {name} của gmetric.",
+  "observability.metric_create_failed": "Tạo chỉ số {name} thất bại: {error}",
+  "observability.metric_init_failed": "Khởi tạo chỉ số {name} thất bại: {error}",
+  "observability.metrics_address_invalid": "Địa chỉ lắng nghe của endpoint chỉ số phải có dạng host:port, ví dụ {example}.",
+  "observability.metrics_listen_failed": "Endpoint chỉ số không thể lắng nghe trên {address}: {error}",
+  "observability.metrics_port_out_of_range": "Cổng của địa chỉ lắng nghe endpoint chỉ số phải nằm trong khoảng 1 đến 65535.",
+  "observability.metrics_start_failed": "Khởi động endpoint chỉ số thất bại: {error}",
+  "observability.metrics_token_required": "Khi địa chỉ lắng nghe của endpoint chỉ số không phải địa chỉ máy cục bộ (127.0.0.1 hoặc ::1), phải đặt token truy cập chỉ số (tối thiểu {min} ký tự); khi thu thập phải gửi kèm Authorization: Bearer <token>.",
+  "observability.metrics_token_too_short": "Token truy cập chỉ số phải có ít nhất {min} ký tự.",
+  "observability.prometheus_exporter_failed": "Tạo trình xuất Prometheus thất bại: {error}",
+  "observability.runtime_metrics_register_failed": "Đăng ký chỉ số runtime Go và chỉ số tiến trình thất bại: {error}",
+  "observability.tracing_endpoint_invalid": "Địa chỉ gửi dữ liệu truy vết phải là địa chỉ đầy đủ bắt đầu bằng http:// hoặc https://, ví dụ {example}.",
+  "observability.tracing_sample_percent_out_of_range": "Tỷ lệ lấy mẫu truy vết phải nằm trong khoảng 0 đến 100.",
+  "observability.tracing_service_name_required": "Vui lòng nhập tên dịch vụ truy vết.",
+  "observability.tracing_start_failed": "Khởi động truy vết thất bại: {error}"
+}

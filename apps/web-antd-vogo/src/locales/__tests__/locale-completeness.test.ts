@@ -18,18 +18,29 @@ interface LocaleRoot {
 
 /** 支持的界面语言（与后端 i18n.Languages 一致）和 Day.js 对应的语言名。 */
 const languages = {
+  'ar-EG': 'ar-sa',
   'de-DE': 'de',
   'en-US': 'en',
+  'es-ES': 'es',
   'fr-FR': 'fr',
+  'id-ID': 'id',
+  'it-IT': 'it',
   'ja-JP': 'ja',
   'ko-KR': 'ko',
+  'pt-BR': 'pt-br',
+  'ru-RU': 'ru',
+  'th-TH': 'th',
+  'tr-TR': 'tr',
+  'vi-VN': 'vi',
   'zh-CN': 'zh-cn',
   'zh-TW': 'zh-tw',
 } as const;
 type Language = keyof typeof languages;
 const languageIds = Object.keys(languages) as Language[];
-/** 不该出现汉字的语言：拼音文字和韩文。繁中、日文本身用汉字。 */
-const languagesWithoutHan = new Set<Language>(['de-DE', 'en-US', 'fr-FR', 'ko-KR']);
+/** 不该出现汉字的语言：除繁中、日文（本身用汉字）以外的语言。 */
+const languagesWithoutHan = new Set<Language>(
+  languageIds.filter((lang) => lang !== 'ja-JP' && lang !== 'zh-CN' && lang !== 'zh-TW'),
+);
 const hanPattern = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u;
 
 const workspaceRoot = process.cwd();

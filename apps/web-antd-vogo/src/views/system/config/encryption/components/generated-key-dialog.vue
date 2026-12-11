@@ -58,12 +58,12 @@ async function copyKey() {
           show-icon
           type="success"
         />
-        <ol class="mb-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+        <ol class="mb-0 list-decimal space-y-1 ps-5 text-sm text-muted-foreground">
           <li>{{ t('generatedSavedStepOtherServers') }}</li>
           <li>{{ t('generatedSavedStepSave') }}</li>
         </ol>
       </template>
-      <ol v-else class="mb-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+      <ol v-else class="mb-0 list-decimal space-y-1 ps-5 text-sm text-muted-foreground">
         <li>{{ t('generatedStepSave', { dir: generated.dir, file: generated.fileName }) }}</li>
         <li>{{ t('generatedStepPermission') }}</li>
         <li>{{ t('generatedStepSelect') }}</li>

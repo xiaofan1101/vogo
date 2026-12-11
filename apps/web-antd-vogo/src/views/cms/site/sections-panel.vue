@@ -85,7 +85,7 @@ function isLive(section: CmsSiteApi.Section) {
           size="small"
           @click="emit('edit', section)"
         >
-          <template #icon><IconifyIcon class="mr-1" icon="lucide:pencil" /></template>
+          <template #icon><IconifyIcon class="me-1" icon="lucide:pencil" /></template>
           {{ section.configured ? $t('cms.site.edit') : $t('cms.site.fill') }}
         </a-button>
       </div>
@@ -155,6 +155,6 @@ function isLive(section: CmsSiteApi.Section) {
   flex: none;
   gap: 12px;
   align-items: center;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 </style>

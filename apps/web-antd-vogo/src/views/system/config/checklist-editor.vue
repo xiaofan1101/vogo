@@ -93,7 +93,7 @@ function toggle(option: string, checked: boolean) {
 }
 
 .config-checklist-count {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   font-size: 12px;
   color: hsl(var(--muted-foreground));
 }
@@ -122,7 +122,7 @@ function toggle(option: string, checked: boolean) {
 }
 
 .config-checklist-code {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-size: 12px;
   color: hsl(var(--muted-foreground));
 }

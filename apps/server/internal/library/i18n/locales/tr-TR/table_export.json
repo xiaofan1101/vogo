@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "Bir hücre {limit} karakteri aşıyor.",
+  "table_export.rows_required": "Dışa aktarılacak içerik yok.",
+  "table_export.too_many_columns": "Tek seferde en fazla {limit} sütun dışa aktarılabilir.",
+  "table_export.too_many_rows": "Tek seferde en fazla 5000 satır dışa aktarılabilir."
+}

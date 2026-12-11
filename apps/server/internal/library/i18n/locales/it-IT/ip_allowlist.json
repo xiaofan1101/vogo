@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Alla riga {line} manca un indirizzo IP o un intervallo di rete.",
+  "ip_allowlist.entry_duplicated": "La riga {line} duplica la riga {first}: {entry}",
+  "ip_allowlist.entry_invalid": "La riga {line} non è un indirizzo IP o un intervallo di rete valido: {entry}",
+  "ip_allowlist.note_too_long": "La nota alla riga {line} non può superare {max} caratteri.",
+  "ip_allowlist.too_many_entries": "È possibile inserire al massimo {max} indirizzi IP o intervalli di rete."
+}

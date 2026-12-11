@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "Ek dosya veri kapsamınızın dışında olduğundan kalıcı silme işlemini geri çekemez veya yeniden deneyemezsiniz.",
+  "queue_ops.attachment_purge_withdrawn": "Kalıcı silme bir yönetici tarafından geri çekildi. Dosya geri dönüşüm kutusunda kalıyor.",
+  "queue_ops.attachment_subject": "Ek dosya {id}",
+  "queue_ops.attachment_subject_orphan": "Sahipsiz dosya",
+  "queue_ops.attachment_subject_uploading": "Yüklenmekte olan dosya",
+  "queue_ops.delivery_cancelled_by_admin": "Bir yönetici tarafından iptal edildi.",
+  "queue_ops.incident_subject": "Olay {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "Kuyruk öğesi mevcut değil veya durumu değişmiş.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Sahipsiz dosyaların temizlenmesi iptal edilemez. Yalnızca kalıcı silme talepleri geri çekilebilir.",
+  "queue_ops.queue_unsupported": "Bu kuyruk türü desteklenmiyor.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Sistemin oluşturduğu dosyaların süre sonu temizliği geri çekilemez."
+}

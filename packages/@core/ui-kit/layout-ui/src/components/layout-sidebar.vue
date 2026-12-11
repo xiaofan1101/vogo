@@ -4,7 +4,7 @@ import type { CSSProperties } from 'vue';
 import { computed, onUnmounted, shallowRef, useSlots } from 'vue';
 
 import { useScrollLock } from '@vben-core/composables';
-import { VbenScrollbar } from '@vben-core/shadcn-ui';
+import { useDocumentDirection, VbenScrollbar } from '@vben-core/shadcn-ui';
 
 import { useSidebarDrag } from '../hooks/use-sidebar-drag';
 import { SidebarCollapseButton, SidebarFixedButton } from './widgets';
@@ -147,6 +147,9 @@ const hiddenSideStyle = computed((): CSSProperties => {
   };
 });
 
+// 从右往左的页面（阿拉伯语）里侧边栏贴右边：隐藏时向右移出，多出的宽度从左边（行尾一侧）裁掉。
+const direction = useDocumentDirection();
+
 const sidebarVisualWidth = computed(() => {
   const currentWidth = Number.parseFloat(getMenuWidthValue(false));
   return !props.isMobile && !props.isSidebarMixed
@@ -157,7 +160,7 @@ const sidebarVisualWidth = computed(() => {
 const dragBarStyle = computed((): CSSProperties => {
   const currentWidth = Number.parseFloat(getMenuWidthValue(false));
   return {
-    right: `${Math.max(0, sidebarVisualWidth.value - currentWidth)}px`,
+    insetInlineEnd: `${Math.max(0, sidebarVisualWidth.value - currentWidth)}px`,
   };
 });
 
@@ -193,7 +196,7 @@ const extraStyle = computed((): CSSProperties => {
   const { extraWidth, width, zIndex } = props;
 
   return {
-    left: `${width}px`,
+    insetInlineStart: `${width}px`,
     width: extraPanelExpanded.value ? `${extraWidth}px` : 0,
     zIndex,
   };
@@ -275,12 +278,18 @@ function calcMenuWidthStyle(): CSSProperties {
   } else if (props.show) {
     transform = 'translate3d(0, 0, 0)';
   } else {
-    transform = 'translate3d(-100%, 0, 0)';
+    transform =
+      direction.value === 'rtl'
+        ? 'translate3d(100%, 0, 0)'
+        : 'translate3d(-100%, 0, 0)';
   }
 
   return {
     ...(widthValue === '0px' ? { overflow: 'hidden' } : {}),
-    clipPath: `inset(0 ${clippedWidth}px 0 0)`,
+    clipPath:
+      direction.value === 'rtl'
+        ? `inset(0 0 0 ${clippedWidth}px)`
+        : `inset(0 ${clippedWidth}px 0 0)`,
     transform,
     width: `${sidebarVisualWidth.value}px`,
   };
@@ -374,11 +383,11 @@ onUnmounted(() => {
       data-layout-region="sidebar"
       :inert="!show || width === 0"
       :style="style"
-      class="fixed left-0 top-0 h-full"
+      class="fixed start-0 top-0 h-full"
       :class="[
         theme,
         {
-          'border-r border-border bg-sidebar transition-[clip-path,transform] duration-300 ease-out':
+          'border-e border-border bg-sidebar transition-[clip-path,transform] duration-300 ease-out':
             !isMobile && !isSidebarMixed,
           'transition-transform duration-300 ease-out':
             !isMobile && isSidebarMixed,
@@ -392,7 +401,7 @@ onUnmounted(() => {
         :class="[
           {
             'bg-sidebar-deep': isSidebarMixed,
-            'border-r border-border bg-sidebar': !isSidebarMixed,
+            'border-e border-border bg-sidebar': !isSidebarMixed,
           },
         ]"
         :style="{ width: `${width}px` }"
@@ -422,11 +431,11 @@ onUnmounted(() => {
         :class="[
           themeSub,
           {
-            'border-l': extraPanelExpanded,
+            'border-s': extraPanelExpanded,
           },
         ]"
         :style="extraStyle"
-        class="fixed top-0 h-full overflow-hidden border-r border-border bg-sidebar transition-[left,width] duration-300 ease-out"
+        class="fixed top-0 h-full overflow-hidden border-e border-border bg-sidebar transition-[inset-inline-start,width] duration-300 ease-out"
       >
         <SidebarCollapseButton
           v-if="isSidebarMixed && expandOnHover"
@@ -440,7 +449,7 @@ onUnmounted(() => {
           v-model:expand-on-hovering="expandOnHovering"
           v-model:extra-visible="extraVisible"
         />
-        <div v-if="!extraCollapse" :style="extraTitleStyle" class="pl-2">
+        <div v-if="!extraCollapse" :style="extraTitleStyle" class="ps-2">
           <slot name="extra-title"></slot>
         </div>
         <VbenScrollbar
@@ -456,7 +465,7 @@ onUnmounted(() => {
         v-if="draggable"
         ref="dragBarRef"
         :style="dragBarStyle"
-        class="absolute inset-y-0 -right-px z-1000 w-0.5 cursor-col-resize hover:bg-primary"
+        class="absolute inset-y-0 -end-px z-1000 w-0.5 cursor-col-resize hover:bg-primary"
         @mousedown="handleDragSidebar"
       ></div>
     </aside>
@@ -473,6 +482,11 @@ onUnmounted(() => {
 .mobile-sidebar-enter-from,
 .mobile-sidebar-leave-to {
   transform: translate3d(-100%, 0, 0);
+}
+
+.mobile-sidebar-enter-from:dir(rtl),
+.mobile-sidebar-leave-to:dir(rtl) {
+  transform: translate3d(100%, 0, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {

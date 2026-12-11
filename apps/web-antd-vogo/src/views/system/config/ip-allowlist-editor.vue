@@ -246,7 +246,7 @@ function removeRow(id: number) {
   width: 24px;
   line-height: 32px;
   color: hsl(var(--muted-foreground));
-  text-align: right;
+  text-align: end;
 }
 
 .ip-allowlist-fields {
@@ -280,7 +280,7 @@ function removeRow(id: number) {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  padding-left: 32px;
+  padding-inline-start: 32px;
 }
 
 .ip-allowlist-count {

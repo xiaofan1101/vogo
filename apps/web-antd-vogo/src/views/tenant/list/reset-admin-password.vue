@@ -172,10 +172,10 @@ function candidateLabel(item: TenantApi.AdminCandidate) {
             :value="item.userId"
           >
             <span>{{ candidateLabel(item) }}</span>
-            <a-tag v-if="item.isTenantAdmin" class="ml-2" color="blue">
+            <a-tag v-if="item.isTenantAdmin" class="ms-2" color="blue">
               {{ $t('tenant.list.tenantAdmin') }}
             </a-tag>
-            <a-tag v-if="item.status !== 1" class="ml-2" color="red">
+            <a-tag v-if="item.status !== 1" class="ms-2" color="red">
               {{ $t('tenant.common.disabled') }}
             </a-tag>
           </a-radio>

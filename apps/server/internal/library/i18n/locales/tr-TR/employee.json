@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "Hesap silinmiş olduğundan departman ataması değiştirilemez.",
+  "employee.account_linked_other": "Hesap zaten başka bir dizin kişisine bağlı. Önce kişi bağlantısını doğrulayın.",
+  "employee.account_missing_person": "Hesabın kişi kaydı olmadığından bağlantı kurulamaz.",
+  "employee.account_not_found": "Bu kişiye bağlı hesap mevcut değil.",
+  "employee.accounts_conflict": "Bu iki çalışan farklı yönetim paneli hesaplarına bağlı. Önce hesap bağlantısını elle çözün.",
+  "employee.context_missing": "Personel yönetimi bağlamı eksik.",
+  "employee.dept_unavailable": "Bu kişinin departmanı silinmiş veya devre dışı bırakılmış. Önce departmanı geri yükleyin.",
+  "employee.directory_link_invalid": "Dizin kişisi bağlantısı geçersiz.",
+  "employee.link_same_record": "İki farklı çalışan kaydı seçin.",
+  "employee.link_unavailable": "Çalışan mevcut değil, zaten bağlı veya geçerli kiracıya ait değil.",
+  "employee.linked_other_account": "Bu kişi zaten başka bir yönetim paneli hesabına bağlı.",
+  "employee.local_dept_required": "Yerel kişiler için geçerli bir yerel departman seçin.",
+  "employee.local_use_binding": "Yerel kişileri kimlik kaynağının hesap bağlama özelliğiyle bağlayın.",
+  "employee.manage_denied": "Departman personelini yönetme yetkiniz yok.",
+  "employee.params_invalid": "Kişi veya departman parametresi geçersiz.",
+  "employee.primary_dept_invalid": "Birincil departman, çalışanın geçerli görevlendirmelerinden biri olmalıdır.",
+  "employee.reassign_requires_all": "Kişileri departmanlar arasında taşımak için tüm departmanları kapsayan bir veri kapsamı gerekir.",
+  "employee.record_changed": "Çalışan kaydı değişmiş. Sayfayı yenileyip tekrar deneyin.",
+  "employee.same_source_link": "Aynı kaynaktan gelen iki kimlik aynı çalışana bağlanamaz.",
+  "employee.unassigned_with_dept": "“Atanmamış” ile bir departmanı aynı anda seçemezsiniz."
+}

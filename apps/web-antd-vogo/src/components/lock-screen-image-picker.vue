@@ -91,7 +91,7 @@ function select(id: string) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  text-align: left;
+  text-align: start;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
@@ -138,8 +138,8 @@ function select(id: string) {
 
 .lock-screen-image-picker__tag {
   position: absolute;
+  inset-inline-end: 0;
   top: 0.25rem;
-  right: 0;
 }
 
 .lock-screen-image-picker__hint {

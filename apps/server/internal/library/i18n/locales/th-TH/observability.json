@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "ไม่รองรับ Callback เมตริกแบบอะซิงโครนัสของ GoFrame gmetric",
+  "observability.gmetric_callbacks_registered": "ไม่รองรับ Callback เมตริกแบบอะซิงโครนัสของ GoFrame gmetric (ลงทะเบียนไว้ {count} รายการ)",
+  "observability.gmetric_observable_unsupported": "ไม่รองรับเมตริกแบบอะซิงโครนัส {name} ของ GoFrame gmetric",
+  "observability.metric_create_failed": "สร้างเมตริก {name} ไม่สำเร็จ: {error}",
+  "observability.metric_init_failed": "เริ่มต้นเมตริก {name} ไม่สำเร็จ: {error}",
+  "observability.metrics_address_invalid": "ที่อยู่ที่เอนด์พอยต์เมตริกรับฟังต้องอยู่ในรูปแบบ host:port เช่น {example}",
+  "observability.metrics_listen_failed": "เอนด์พอยต์เมตริกรับฟังที่ {address} ไม่สำเร็จ: {error}",
+  "observability.metrics_port_out_of_range": "พอร์ตของเอนด์พอยต์เมตริกต้องอยู่ระหว่าง 1 ถึง 65535",
+  "observability.metrics_start_failed": "เริ่มเอนด์พอยต์เมตริกไม่สำเร็จ: {error}",
+  "observability.metrics_token_required": "เมื่อเอนด์พอยต์เมตริกรับฟังที่ที่อยู่อื่นที่ไม่ใช่เครื่องนี้ (127.0.0.1 หรือ ::1) ต้องตั้งค่าโทเค็นการเข้าถึงเมตริกอย่างน้อย {min} อักขระ และตัวดึงข้อมูลต้องส่ง Authorization: Bearer <โทเค็น>",
+  "observability.metrics_token_too_short": "โทเค็นการเข้าถึงเมตริกต้องมีอย่างน้อย {min} อักขระ",
+  "observability.prometheus_exporter_failed": "สร้างตัวส่งออก Prometheus ไม่สำเร็จ: {error}",
+  "observability.runtime_metrics_register_failed": "ลงทะเบียนเมตริกรันไทม์ Go และเมตริกโพรเซสไม่สำเร็จ: {error}",
+  "observability.tracing_endpoint_invalid": "URL สำหรับส่งข้อมูลการติดตามเส้นทางคำขอต้องเป็น URL แบบเต็มที่ขึ้นต้นด้วย http:// หรือ https:// เช่น {example}",
+  "observability.tracing_sample_percent_out_of_range": "เปอร์เซ็นต์การสุ่มตัวอย่างการติดตามเส้นทางคำขอต้องอยู่ระหว่าง 0 ถึง 100",
+  "observability.tracing_service_name_required": "กรุณากรอกชื่อบริการสำหรับการติดตามเส้นทางคำขอ",
+  "observability.tracing_start_failed": "เริ่มการติดตามเส้นทางคำขอไม่สำเร็จ: {error}"
+}

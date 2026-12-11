@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "clamd adresi host:port veya unix:/path/clamd.ctl biçiminde olmalıdır.",
+  "antivirus.client_limits_invalid": "clamd istemcisinin zaman aşımı ve tarama boyutu sınırı 0'dan büyük olmalıdır.",
+  "antivirus.connect_deadline_failed": "clamd bağlantısı için son süre ayarlanamadı: {error}",
+  "antivirus.connect_failed": "clamd'ye bağlanılamadı: {error}",
+  "antivirus.max_size_out_of_range": "Virüs taraması dosya boyutu sınırı 1 ile {max} MB arasında olmalıdır.",
+  "antivirus.ping_read_failed": "clamd'den gelen PING yanıtı okunamadı: {error}",
+  "antivirus.ping_reply_unexpected": "clamd, PING isteğine PONG yanıtı vermedi: {reply}",
+  "antivirus.ping_send_failed": "clamd'ye PING gönderilemedi: {error}",
+  "antivirus.timeout_out_of_range": "Virüs taraması zaman aşımı 1 ile {max} saniye arasında olmalıdır.",
+  "antivirus.unix_socket_path_required": "clamd adresindeki unix socket yolunu girin."
+}

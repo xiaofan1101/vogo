@@ -7,18 +7,37 @@ export const PORTAL_LANGUAGES = [
   'ko-KR',
   'fr-FR',
   'de-DE',
+  'es-ES',
+  'pt-BR',
+  'ru-RU',
+  'it-IT',
+  'vi-VN',
+  'th-TH',
+  'id-ID',
+  'tr-TR',
+  'ar-EG',
 ] as const;
 
 export type PortalLanguage = (typeof PORTAL_LANGUAGES)[number];
 
 const FALLBACK_LANGUAGE: PortalLanguage = 'en-US';
 
+// 同一主语言的其他地区（如 es-MX、pt-PT、ar-SA）也用这里的译文。
 const languageByBase: Record<string, PortalLanguage> = {
+  ar: 'ar-EG',
   de: 'de-DE',
   en: 'en-US',
+  es: 'es-ES',
   fr: 'fr-FR',
+  id: 'id-ID',
+  it: 'it-IT',
   ja: 'ja-JP',
   ko: 'ko-KR',
+  pt: 'pt-BR',
+  ru: 'ru-RU',
+  th: 'th-TH',
+  tr: 'tr-TR',
+  vi: 'vi-VN',
 };
 
 function supportedLanguage(tag: string): PortalLanguage | undefined {
@@ -50,3 +69,10 @@ function browserLanguages(): readonly string[] {
 }
 
 export const portalLanguage = pickPortalLanguage(browserLanguages());
+
+const RTL_LANGUAGES = new Set<PortalLanguage>(['ar-EG']);
+
+/** 页面书写方向：阿拉伯语从右往左，其余从左往右。 */
+export function portalDirection(language: PortalLanguage): 'ltr' | 'rtl' {
+  return RTL_LANGUAGES.has(language) ? 'rtl' : 'ltr';
+}

@@ -85,7 +85,7 @@ const hasProblem = computed(() => lines.value.some((line) => line.problems.lengt
       <ul class="observability-status-list">
         <li v-for="line in lines" :key="line.key">
           <strong>{{ line.label }}</strong>
-          <a-tag class="ml-2" :color="line.running ? 'green' : 'default'">
+          <a-tag class="ms-2" :color="line.running ? 'green' : 'default'">
             {{
               $t(
                 line.running
@@ -117,7 +117,7 @@ const hasProblem = computed(() => lines.value.some((line) => line.problems.lengt
 }
 
 .observability-status-detail {
-  margin-right: 12px;
+  margin-inline-end: 12px;
   overflow-wrap: anywhere;
 }
 

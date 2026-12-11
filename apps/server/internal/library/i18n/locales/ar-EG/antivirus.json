@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "يجب أن يكون عنوان clamd بالشكل host:port أو unix:/path/clamd.ctl",
+  "antivirus.client_limits_invalid": "يجب أن تكون مهلة عميل clamd والحد الأقصى لحجم الفحص أكبر من 0",
+  "antivirus.connect_deadline_failed": "فشل تعيين الموعد النهائي لاتصال clamd: {error}",
+  "antivirus.connect_failed": "فشل الاتصال بـ clamd: {error}",
+  "antivirus.max_size_out_of_range": "يجب أن يكون الحد الأقصى لحجم الملف لفحص الفيروسات بين 1 و{max} MB",
+  "antivirus.ping_read_failed": "فشلت قراءة رد PING من clamd: {error}",
+  "antivirus.ping_reply_unexpected": "لم يكن رد clamd على PING هو PONG: {reply}",
+  "antivirus.ping_send_failed": "فشل إرسال PING إلى clamd: {error}",
+  "antivirus.timeout_out_of_range": "يجب أن تكون مهلة فحص الفيروسات بين 1 و{max} ثانية",
+  "antivirus.unix_socket_path_required": "يرجى إدخال مسار unix socket في عنوان clamd"
+}

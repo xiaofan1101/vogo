@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "Вложение находится вне вашей области данных, поэтому вы не можете отозвать или повторить его безвозвратное удаление.",
+  "queue_ops.attachment_purge_withdrawn": "Администратор отозвал безвозвратное удаление. Файл остаётся в корзине.",
+  "queue_ops.attachment_subject": "Вложение {id}",
+  "queue_ops.attachment_subject_orphan": "Потерянный файл",
+  "queue_ops.attachment_subject_uploading": "Загружаемый файл",
+  "queue_ops.delivery_cancelled_by_admin": "Отменено администратором.",
+  "queue_ops.incident_subject": "Инцидент {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "Элемент очереди не существует или его статус изменился.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Очистку потерянных файлов нельзя отменить. Отозвать можно только запросы на безвозвратное удаление.",
+  "queue_ops.queue_unsupported": "Тип очереди не поддерживается.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Очистку системных файлов по истечении срока хранения нельзя отозвать."
+}

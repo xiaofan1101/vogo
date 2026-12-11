@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "Kuyruk öğesi kimliği gereklidir.",
+  "queue.name_invalid": "Kuyruk geçersiz.",
+  "queue.name_required": "Bir kuyruk seçin.",
+  "queue.retry_required": "Yeniden denenecek kuyruk öğelerini seçin.",
+  "queue.status_too_long": "Kuyruk durumu en fazla 16 karakter olabilir."
+}

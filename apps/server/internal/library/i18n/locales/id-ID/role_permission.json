@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "API terbuka ini tidak dapat diberikan di tenant ini.",
+  "role_permission.conflict": "Pengaturan peran atau katalog izin telah berubah. Muat ulang dan gabungkan perubahan Anda; draf Anda telah disimpan.",
+  "role_permission.data_scope_invalid": "Cakupan data tidak valid.",
+  "role_permission.data_scope_required": "Pilih cakupan data.",
+  "role_permission.field_not_grantable": "Bidang ini tidak dapat diberikan di tenant ini.",
+  "role_permission.id_invalid": "ID peran tidak valid.",
+  "role_permission.menu_invalid": "Menu tidak ada atau hierarkinya tidak valid.",
+  "role_permission.menu_not_grantable": "Menu dinonaktifkan atau tidak dapat diberikan.",
+  "role_permission.preview_user_invalid": "ID pengguna pratinjau tidak valid.",
+  "role_permission.role_unavailable": "Peran tidak ada atau Anda tidak dapat mengaksesnya.",
+  "role_permission.too_many_departments": "Anda dapat memilih paling banyak 1000 departemen kustom. Pilih departemen induk sebagai gantinya."
+}

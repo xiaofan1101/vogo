@@ -309,7 +309,7 @@ onMounted(load);
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="reset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="reset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -563,7 +563,8 @@ onMounted(load);
         </template>
         <template v-if="detail.code === 'openapi:job:trigger'">
           <h3 class="api-detail-heading">{{ t('requestBody') }}</h3>
-          <pre class="api-detail-path">{ "requestId": "external-request-001", "params": {} }</pre>
+          <pre class="api-detail-path" dir="ltr">
+{ "requestId": "external-request-001", "params": {} }</pre>
           <p class="api-subtext">{{ t('requestIdHelp') }}</p>
         </template>
       </template>

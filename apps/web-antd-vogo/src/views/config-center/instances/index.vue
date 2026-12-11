@@ -139,7 +139,7 @@ useFieldAccess('config-center:instance');
         </a-form-item>
         <a-form-item>
           <a-button type="primary" html-type="submit">{{ $t('common.search') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>
@@ -173,7 +173,7 @@ useFieldAccess('config-center:instance');
         </template>
         <template v-else-if="column.dataIndex === 'clientIp'">
           <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" />
-          <span class="font-mono ml-2">
+          <span class="font-mono ms-2">
             {{ record.clientIp || '-' }}
           </span>
         </template>

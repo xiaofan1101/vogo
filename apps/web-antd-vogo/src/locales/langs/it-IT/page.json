@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "Accedi",
+    "register": "Registrati",
+    "codeLogin": "Accesso con codice di verifica",
+    "qrcodeLogin": "Accesso con codice QR",
+    "forgetPassword": "Password dimenticata",
+    "profile": "Profilo"
+  },
+  "dashboard": {
+    "title": "Panoramica",
+    "analytics": "Analisi",
+    "workspace": "Area di lavoro",
+    "tenant": "Tenant",
+    "totalTenant": "Tenant totali",
+    "user": "Utenti",
+    "totalUser": "Utenti totali",
+    "online": "Utenti online",
+    "currentOnline": "Attualmente online",
+    "todayActive": "Attivi oggi",
+    "todayActiveTotal": "Utenti attivi oggi",
+    "registerTrend": "Andamento delle registrazioni",
+    "activeTrend": "Andamento dell'attività"
+  }
+}

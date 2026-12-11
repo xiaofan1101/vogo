@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "O código do cargo já existe.",
+  "post.code_filter_too_long": "O filtro de código do cargo não pode exceder 200 caracteres.",
+  "post.code_required": "Informe o código do cargo.",
+  "post.code_too_long": "O código do cargo não pode exceder 64 caracteres.",
+  "post.delete_ids_required": "Selecione os cargos que deseja excluir.",
+  "post.ids_required": "Selecione os cargos.",
+  "post.name_required": "Informe o nome do cargo.",
+  "post.name_too_long": "O nome do cargo não pode exceder 64 caracteres.",
+  "post.not_found": "O cargo não existe.",
+  "post.not_found_or_deleted": "O cargo não existe ou foi excluído.",
+  "post.seed.ceo": "Diretor-geral",
+  "post.seed.cto": "Diretor de tecnologia",
+  "post.seed.dev": "Desenvolvedor",
+  "post.some_not_found": "Alguns cargos não existem ou foram excluídos. Atualize a página e tente novamente."
+}

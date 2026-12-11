@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
     <a-alert class="mb-4" show-icon type="info">
       <template #message>{{ $t('system.dataExport.noticeTitle') }}</template>
       <template #description>
-        <ul class="list-disc space-y-1 pl-5" data-test="data-export-notice">
+        <ul class="list-disc space-y-1 ps-5" data-test="data-export-notice">
           <li>{{ $t('system.dataExport.includes') }}</li>
           <li>{{ $t('system.dataExport.stripped') }}</li>
           <li>{{ $t('system.dataExport.notBackup') }}</li>

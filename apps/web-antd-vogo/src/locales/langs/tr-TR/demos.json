@@ -1,0 +1,14 @@
+{
+  "title": "Demolar",
+  "antd": "Ant Design Vue",
+  "vben": {
+    "title": "Proje",
+    "about": "Hakkında",
+    "document": "Belgeler",
+    "antdv": "Ant Design Vue sürümü",
+    "antdv-next": "Antdv Next sürümü",
+    "naive-ui": "Naive UI sürümü",
+    "element-plus": "Element Plus sürümü",
+    "tdesign": "TDesign Vue sürümü"
+  }
+}

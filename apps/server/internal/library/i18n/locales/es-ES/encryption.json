@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "El valor es demasiado largo",
+  "encryption.fields.cacheExtendSeconds": "Ampliación por uso (segundos)",
+  "encryption.fields.cacheInitialSeconds": "Caducidad inicial de la caché de descifrado (segundos)",
+  "encryption.fields.cacheMaxAgeSeconds": "Conservación máxima en la caché de descifrado (segundos)",
+  "encryption.fields.cacheMaxEntries": "Número máximo de entradas de la caché de descifrado",
+  "encryption.fields.maxUses": "Número máximo de cifrados por clave de datos",
+  "encryption.fields.reuseSeconds": "Tiempo de reutilización de la clave de datos (segundos)",
+  "encryption.fingerprint_invalid": "La huella digital de la clave maestra local debe tener 16 caracteres hexadecimales",
+  "encryption.history_in_use": "Es posible que todavía haya datos cifrados que usen esta clave maestra histórica. Ejecute primero un recifrado completo después de que se haya sustituido y confirme que las estadísticas ya no muestran datos cifrados con ella",
+  "encryption.history_not_found": "No se ha encontrado esta clave maestra histórica",
+  "encryption.kms_config_invalid": "La configuración de KMS no es válida: {reason}",
+  "encryption.local_key_missing_on_node": "El servidor que procesa esta solicitud no tiene ningún archivo de clave maestra local con la huella digital {fingerprint}. Coloque primero el archivo de clave maestra en el directorio de claves maestras locales de todos los servidores",
+  "encryption.master_key_missing": "No hay ninguna clave maestra de cifrado configurada. Un administrador de la plataforma debe configurarla en «Gestión del sistema → Configuración del sistema → Clave maestra de cifrado» antes de poder usar esta función.",
+  "encryption.mode_invalid": "El origen de la clave maestra solo puede ser un KMS externo o una clave maestra local",
+  "encryption.number_out_of_range": "{name} debe estar entre {min} y {max}",
+  "encryption.provider_invalid": "El proveedor de KMS solo puede ser AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure o Google Cloud",
+  "encryption.rewrap_running": "Ya hay una tarea de recifrado en curso. Espere a que termine",
+  "encryption.self_test_failed": "La autoprueba de la clave maestra ha fallado (los datos cifrados no se han podido descifrar): {reason}",
+  "encryption.signing_key_still_readable": "La clave de firma todavía se puede descifrar y no es necesario restablecerla. Desmarque «Restablecer clave de firma» y vuelva a guardar",
+  "encryption.signing_key_unavailable": "La clave de firma no se puede descifrar con la clave maestra anterior: es posible que esta se haya perdido o que el servidor que procesa la solicitud no tenga el archivo de clave maestra. Si puede recuperar la clave maestra anterior, vuelva a colocarla primero (coloque de nuevo el archivo de clave maestra local en todos los servidores o restablezca el acceso a KMS) y guarde de nuevo; si está seguro de que no podrá recuperarla nunca, seleccione «Restablecer clave de firma» y guarde"
+}

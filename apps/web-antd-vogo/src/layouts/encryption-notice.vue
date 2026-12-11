@@ -13,7 +13,7 @@ const { visible } = useEncryptionNotice();
 </script>
 
 <template>
-  <div v-if="visible" class="mr-2 flex items-center" data-test="encryption-notice">
+  <div v-if="visible" class="me-2 flex items-center" data-test="encryption-notice">
     <a-alert banner class="!py-1" show-icon type="warning">
       <template #message>
         <span class="hidden whitespace-nowrap md:inline">

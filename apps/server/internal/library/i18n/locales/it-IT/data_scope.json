@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "Non si dispone dell'accesso a questi dati.",
+  "data_scope.dept_denied": "Non si dispone dell'accesso ai dati di questo reparto.",
+  "data_scope.grant_all_denied": "Impossibile concedere l'ambito di tutti i dati.",
+  "data_scope.grant_beyond_own": "Impossibile concedere un ambito dei dati più ampio del proprio."
+}

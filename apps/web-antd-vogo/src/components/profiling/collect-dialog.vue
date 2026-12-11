@@ -110,7 +110,7 @@ defineExpose({ open });
           >
             <a-checkbox v-for="type in PROFILE_TYPES" :key="type" :value="type">
               <span class="font-medium">{{ profileTypeLabel(type) }}</span>
-              <span class="ml-2 text-xs text-muted-foreground">{{
+              <span class="ms-2 text-xs text-muted-foreground">{{
                 t(`profileHints.${type}`)
               }}</span>
             </a-checkbox>

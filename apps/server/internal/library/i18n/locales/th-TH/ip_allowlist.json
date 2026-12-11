@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "บรรทัดที่ {line} ไม่มี IP หรือช่วงเครือข่าย",
+  "ip_allowlist.entry_duplicated": "บรรทัดที่ {line} ซ้ำกับบรรทัดที่ {first}: {entry}",
+  "ip_allowlist.entry_invalid": "บรรทัดที่ {line} ไม่ใช่ IP หรือช่วงเครือข่ายที่ถูกต้อง: {entry}",
+  "ip_allowlist.note_too_long": "หมายเหตุในบรรทัดที่ {line} ต้องไม่เกิน {max} อักขระ",
+  "ip_allowlist.too_many_entries": "กรอก IP หรือช่วงเครือข่ายได้สูงสุด {max} รายการ"
+}

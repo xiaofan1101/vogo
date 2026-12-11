@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "Nội dung ô vượt quá {limit} ký tự.",
+  "table_export.rows_required": "Không có nội dung nào để xuất.",
+  "table_export.too_many_columns": "Mỗi lần chỉ xuất được tối đa {limit} cột.",
+  "table_export.too_many_rows": "Mỗi lần chỉ xuất được tối đa 5000 dòng."
+}

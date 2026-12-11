@@ -110,7 +110,7 @@ defineExpose({ open: openNamespace });
         data-field="isPublic"
         data-field-resource="config-center:namespace"
       >
-        <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ml-2 text-gray-500">{{
+        <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ms-2 text-gray-500">{{
           $t('config-center.config.tenantSharedTip')
         }}</span>
       </a-form-item>

@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "L'allegato è al di fuori del proprio ambito dei dati, quindi non è possibile ritirarne o riprovarne l'eliminazione definitiva.",
+  "queue_ops.attachment_purge_withdrawn": "Un amministratore ha ritirato l'eliminazione definitiva. Il file resta nel cestino.",
+  "queue_ops.attachment_subject": "Allegato {id}",
+  "queue_ops.attachment_subject_orphan": "File orfano",
+  "queue_ops.attachment_subject_uploading": "File in caricamento",
+  "queue_ops.delivery_cancelled_by_admin": "Annullato da un amministratore.",
+  "queue_ops.incident_subject": "Evento {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "L'elemento della coda non esiste o il suo stato è cambiato.",
+  "queue_ops.orphan_cleanup_not_cancellable": "La pulizia dei file orfani non può essere annullata. Si possono ritirare solo le richieste di eliminazione definitiva.",
+  "queue_ops.queue_unsupported": "Il tipo di coda non è supportato.",
+  "queue_ops.system_file_cleanup_not_cancellable": "La pulizia alla scadenza dei file generati dal sistema non può essere ritirata."
+}

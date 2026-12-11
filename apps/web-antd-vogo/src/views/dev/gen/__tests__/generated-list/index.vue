@@ -340,7 +340,7 @@ useFieldAccess('gencheck:admin-role');
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{ $t('common.query') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
+          <a-button class="ms-2" @click="handleReset">{{ $t('common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </template>

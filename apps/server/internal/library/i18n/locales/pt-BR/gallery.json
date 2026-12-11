@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "O conteúdo da imagem não corresponde à extensão. Envie uma imagem jpg, png, webp ou gif verdadeira.",
+  "gallery.delete_required": "Selecione as imagens que deseja excluir.",
+  "gallery.image_required": "Selecione uma imagem.",
+  "gallery.name_required": "Informe o nome da imagem.",
+  "gallery.name_too_long": "O nome da imagem não pode exceder 64 caracteres.",
+  "gallery.not_editable": "A imagem não existe ou é uma imagem integrada da plataforma, por isso não pode ser alterada.",
+  "gallery.some_not_editable": "Algumas imagens não existem ou são imagens integradas da plataforma. Atualize a página e tente novamente.",
+  "gallery.sort_out_of_range": "A ordem deve estar entre 0 e 9999.",
+  "gallery.source_invalid": "A origem da imagem é inválida.",
+  "gallery.too_large": "As imagens da galeria não podem exceder 50 MB.",
+  "gallery.type_unsupported": "A galeria só aceita imagens jpg, png, webp e gif.",
+  "gallery.upload_required": "Selecione a imagem que deseja enviar."
+}

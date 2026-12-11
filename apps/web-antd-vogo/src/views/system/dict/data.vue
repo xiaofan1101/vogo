@@ -239,7 +239,7 @@ onMounted(() => {
             <a-button type="primary" @click="handleSearch">
               {{ $t('system.texts.search2') }}
             </a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+            <a-button class="ms-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
           </a-form-item>
         </a-form>
       </template>
@@ -372,7 +372,7 @@ onMounted(() => {
   .dict-data-search :deep(.ant-form-item) {
     display: flex;
     width: 100%;
-    margin-right: 0;
+    margin-inline-end: 0;
   }
 
   .dict-data-search :deep(.ant-form-item-control) {

@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "Rolünüz seçilen alanlara erişemez veya bunları değiştiremez.",
+  "field_permission.field_not_writable": "Rolünüz bu alanı değiştiremez: {field}",
+  "field_permission.param_key_duplicate": "Parametredeki anahtar yinelenmiş: {key}",
+  "field_permission.param_name_invalid": "Parametre adı geçersiz: {name}"
+}

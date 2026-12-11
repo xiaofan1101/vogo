@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "{0}을(를) 입력하세요",
+    "selectRequired": "{0}을(를) 선택하세요",
+    "minLength": "{0}은(는) {1}자 이상이어야 합니다",
+    "maxLength": "{0}은(는) {1}자를 넘을 수 없습니다",
+    "length": "{0}의 길이는 {1}자여야 합니다",
+    "alreadyExists": "{0} `{1}`이(가) 이미 있습니다",
+    "startWith": "{0}은(는) {1}(으)로 시작해야 합니다",
+    "invalidURL": "올바른 링크를 입력하세요",
+    "sizeLimit": "파일 크기는 {0}MB를 넘을 수 없습니다",
+    "previewWarning": "파일을 열 수 없습니다. 사용할 수 있는 URL 또는 미리 보기 주소가 없습니다"
+  },
+  "actionTitle": {
+    "edit": "{0} 편집",
+    "create": "{0} 추가",
+    "delete": "{0} 삭제",
+    "view": "{0} 보기"
+  },
+  "actionMessage": {
+    "deleteConfirm": "{0}을(를) 삭제하시겠습니까?",
+    "deleting": "{0} 삭제 중...",
+    "deleteSuccess": "{0}을(를) 삭제했습니다",
+    "operationSuccess": "작업이 완료되었습니다",
+    "operationFailed": "작업에 실패했습니다"
+  },
+  "placeholder": {
+    "input": "입력하세요",
+    "select": "선택하세요",
+    "upload": "클릭하여 업로드"
+  },
+  "captcha": {
+    "title": "보안 인증을 완료하세요",
+    "sliderSuccessText": "인증 통과",
+    "sliderDefaultText": "슬라이더를 누른 채 드래그하세요",
+    "sliderRotateDefaultTip": "이미지를 클릭하면 새로 고칠 수 있습니다",
+    "sliderTranslateDefaultTip": "이미지를 클릭하면 새로 고칠 수 있습니다",
+    "sliderRotateFailTip": "인증 실패",
+    "sliderRotateSuccessTip": "인증 성공, 소요 시간 {0}초",
+    "sliderTranslateFailTip": "인증 실패",
+    "sliderTranslateSuccessTip": "인증 성공, 소요 시간 {0}초",
+    "alt": "img 태그의 src 속성 값 지원",
+    "refreshAriaLabel": "보안 문자 새로 고침",
+    "confirmAriaLabel": "선택 확인",
+    "confirm": "확인",
+    "pointAriaLabel": "클릭 지점",
+    "clickInOrder": "순서대로 클릭하세요"
+  },
+  "iconPicker": {
+    "placeholder": "아이콘 선택",
+    "search": "아이콘 검색..."
+  },
+  "jsonViewer": {
+    "copy": "복사",
+    "copied": "복사됨"
+  },
+  "about": {
+    "title": "프로젝트 정보",
+    "description": "는 최신 기술 스택을 사용하는 현대적인 즉시 사용 가능한 관리 시스템 솔루션입니다. Vue 3.0, Vite, TailwindCSS, TypeScript 등 최신 기술을 채택하고 엄격한 코드 규범과 풍부한 설정 옵션을 제공하며, 중대형 프로젝트 개발을 위해 바로 사용할 수 있는 솔루션과 풍부한 예제를 제공하는 것을 목표로 합니다. 또한 프런트엔드 기술을 배우고 깊이 익히기에 좋은 예제이기도 합니다.",
+    "basicInformation": "기본 정보",
+    "version": "버전",
+    "license": "오픈 소스 라이선스",
+    "buildTime": "최종 빌드 시간",
+    "homepage": "홈페이지",
+    "documentation": "문서 주소",
+    "preview": "미리 보기 주소",
+    "author": "작성자",
+    "viewLink": "클릭하여 보기",
+    "productionDependencies": "운영 환경 의존성",
+    "developmentDependencies": "개발 환경 의존성"
+  },
+  "workbenchHeader": {
+    "todo": "할 일",
+    "projects": "프로젝트",
+    "teams": "팀"
+  },
+  "crop": {
+    "title": "이미지 자르기",
+    "titleTip": "자르기 비율 {0}",
+    "confirm": "자르기",
+    "cancel": "자르기 취소",
+    "errorTip": "자르기 오류",
+    "loadTimeout": "이미지 로드 시간이 초과되었습니다. 제한 시간은 10초입니다",
+    "loadFailed": "이미지 로드 실패: {0}",
+    "originalImage": "자르기 원본 이미지"
+  },
+  "formArray": {
+    "actions": "작업",
+    "addRow": "행 추가",
+    "empty": "데이터 없음"
+  },
+  "tiptap": {
+    "placeholder": "내용을 입력하세요...",
+    "prompts": {
+      "image": "이미지 주소를 입력하세요",
+      "link": "링크 주소를 입력하세요"
+    },
+    "toolbar": {
+      "bold": "굵게",
+      "italic": "기울임꼴",
+      "underline": "밑줄",
+      "strike": "취소선",
+      "code": "인라인 코드",
+      "codeBlock": "코드 블록",
+      "heading": "제목",
+      "paragraph": "본문",
+      "heading1": "제목 1",
+      "heading2": "제목 2",
+      "heading3": "제목 3",
+      "heading4": "제목 4",
+      "bulletList": "글머리 기호 목록",
+      "orderedList": "번호 매기기 목록",
+      "blockquote": "인용",
+      "link": "링크",
+      "unlink": "링크 제거",
+      "image": "이미지",
+      "imageUrl": "이미지 URL",
+      "imageUpload": "로컬에서 업로드",
+      "textColor": "글자 색",
+      "highlightColor": "강조 색",
+      "alignLeft": "왼쪽 정렬",
+      "alignCenter": "가운데 정렬",
+      "alignRight": "오른쪽 정렬",
+      "preview": "미리 보기",
+      "undo": "실행 취소",
+      "redo": "다시 실행",
+      "clear": "지우기"
+    },
+    "upload": {
+      "fileTooLarge": "파일 크기가 제한을 초과했습니다",
+      "fileTypeNotAllowed": "지원하지 않는 파일 형식입니다",
+      "onlySingleImage": "이미지는 한 장만 업로드할 수 있어 첫 번째 이미지를 선택했습니다",
+      "uploadFailed": "업로드 실패"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "앗! 페이지를 찾을 수 없습니다",
+    "pageNotFoundDesc": "죄송합니다. 찾으시는 페이지를 찾을 수 없습니다.",
+    "forbidden": "앗! 접근이 거부되었습니다",
+    "forbiddenDesc": "죄송합니다. 이 페이지에 접근할 권한이 없습니다.",
+    "internalError": "앗! 오류가 발생했습니다",
+    "internalErrorDesc": "죄송합니다. 서버에서 오류가 발생했습니다.",
+    "offline": "오프라인 페이지",
+    "offlineError": "앗! 네트워크 오류",
+    "offlineErrorDesc": "죄송합니다. 인터넷에 연결할 수 없습니다. 네트워크 연결을 확인한 후 다시 시도하세요.",
+    "comingSoon": "곧 제공 예정",
+    "http": {
+      "requestTimeout": "요청 시간이 초과되었습니다. 잠시 후 다시 시도하세요.",
+      "networkError": "네트워크에 문제가 있습니다. 네트워크 연결을 확인한 후 다시 시도하세요.",
+      "badRequest": "잘못된 요청입니다. 입력 내용을 확인한 후 다시 시도하세요.",
+      "unauthorized": "로그인 인증이 만료되었습니다. 다시 로그인한 후 계속하세요.",
+      "forbidden": "접근이 금지되었습니다. 이 리소스에 접근할 권한이 없습니다.",
+      "notFound": "찾을 수 없습니다. 요청한 리소스가 존재하지 않습니다.",
+      "internalServerError": "내부 서버 오류입니다. 잠시 후 다시 시도하세요."
+    }
+  },
+  "widgets": {
+    "document": "문서",
+    "qa": "질문 & 도움말",
+    "setting": "설정",
+    "logoutTip": "로그아웃하시겠습니까?",
+    "viewAll": "모든 메시지 보기",
+    "notifications": "알림",
+    "markAllAsRead": "모두 읽음으로 표시",
+    "clearNotifications": "비우기",
+    "checkUpdatesTitle": "새 버전 사용 가능",
+    "checkUpdatesDescription": "새로 고침을 클릭하여 최신 버전을 받으세요",
+    "search": {
+      "title": "검색",
+      "searchNavigate": "탐색 메뉴 검색",
+      "select": "선택",
+      "navigate": "이동",
+      "close": "닫기",
+      "noResults": "검색 결과가 없습니다",
+      "noRecent": "검색 기록이 없습니다",
+      "recent": "검색 기록"
+    },
+    "lockScreen": {
+      "title": "화면 잠금",
+      "placeholder": "로그인 비밀번호를 입력하세요",
+      "locked": "화면이 잠겼습니다",
+      "lockedJustNow": "방금 잠김",
+      "lockedMinutes": "{minutes}분째 잠김",
+      "lockedHours": "{hours}시간 {minutes}분째 잠김",
+      "greeting": {
+        "morning": "좋은 아침입니다, {name}님",
+        "noon": "좋은 점심입니다, {name}님",
+        "afternoon": "좋은 오후입니다, {name}님",
+        "evening": "좋은 저녁입니다, {name}님"
+      },
+      "unlock": "잠금 해제",
+      "backToLogin": "로그인으로 돌아가기",
+      "unlockUnsupported": "현재 애플리케이션은 잠금 화면에서 잠금 해제를 지원하지 않습니다. 로그인 페이지로 돌아가 다시 로그인하세요"
+    },
+    "timezone": {
+      "setTimezone": "시간대 설정",
+      "setSuccess": "시간대를 설정했습니다",
+      "search": "시간대 이름 또는 오프셋 검색(예: Shanghai, +08)",
+      "noMatch": "일치하는 시간대가 없습니다"
+    }
+  }
+}

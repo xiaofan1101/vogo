@@ -375,7 +375,7 @@ COMMENT ON COLUMN public.tenant_backup_record.expires_at IS '数据导出文件�
 COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss/cos/us3，非 local 时与 storage_config_id 对应的存储配置一致';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
 COMMENT ON COLUMN public.tenant_backup_record.storage_config_id IS '文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套';
-COMMENT ON COLUMN public.tenant_backup_record.language IS '发起数据导出的人的界面语言（zh-CN、en-US），导出包里的说明文件按这个语言生成；备份和归档用默认语言';
+COMMENT ON COLUMN public.tenant_backup_record.language IS '发起数据导出的人的界面语言（zh-CN、en-US、zh-TW 等，见 i18n.Languages），导出包里的说明文件按这个语言生成；备份和归档用默认语言';
 COMMENT ON TABLE public.tenant_contract IS '租户合同表';
 COMMENT ON COLUMN public.tenant_contract.status IS '状态: draft草稿 reviewing审核中 approved已通过 rejected已驳回 signed已签署 archived已归档';
 COMMENT ON COLUMN public.tenant_contract.reviewed_at IS '审核时间';

@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "clamd のアドレスは host:port または unix:/path/clamd.ctl の形式で指定してください",
+  "antivirus.client_limits_invalid": "clamd クライアントのタイムアウトとスキャンサイズ上限は 0 より大きくしてください",
+  "antivirus.connect_deadline_failed": "clamd 接続の期限設定に失敗しました：{error}",
+  "antivirus.connect_failed": "clamd への接続に失敗しました：{error}",
+  "antivirus.max_size_out_of_range": "ウイルススキャンのファイル上限は 1～{max} MB の範囲で指定してください",
+  "antivirus.ping_read_failed": "clamd からの PING 応答の読み取りに失敗しました：{error}",
+  "antivirus.ping_reply_unexpected": "clamd の PING への応答が PONG ではありません：{reply}",
+  "antivirus.ping_send_failed": "clamd への PING 送信に失敗しました：{error}",
+  "antivirus.timeout_out_of_range": "ウイルススキャンのタイムアウト秒数は 1～{max} の範囲で指定してください",
+  "antivirus.unix_socket_path_required": "clamd アドレスの unix socket パスは必須です"
+}

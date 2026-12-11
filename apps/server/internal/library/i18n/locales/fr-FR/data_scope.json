@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "Vous n'avez pas accès à ces données.",
+  "data_scope.dept_denied": "Vous n'avez pas accès aux données de ce département.",
+  "data_scope.grant_all_denied": "Vous ne pouvez pas accorder le périmètre de toutes les données.",
+  "data_scope.grant_beyond_own": "Vous ne pouvez pas accorder un périmètre des données plus étendu que le vôtre."
+}

@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "許可されていないグローバル保持ポリシーのクリーンアップ対象です",
+  "maintenance.orphan_child_invalid": "孤立データ点検の子テーブルが無効です",
+  "maintenance.orphan_identifier_invalid": "孤立データ点検の識別子が無効です",
+  "maintenance.orphan_parent_invalid": "孤立データ点検の親テーブルが無効です",
+  "maintenance.orphans_found": "{count} 種類の孤立した関連が見つかりました。手動で修復してください：{items}",
+  "maintenance.purge_claim_failed": "テナント {tenant} をクリーンアップ状態にできませんでした：{error}",
+  "maintenance.purge_failed": "テナント {tenant} のデータのクリーンアップに失敗しました：{error}",
+  "maintenance.purge_target_invalid": "許可されていない public テナントのクリーンアップ対象です",
+  "maintenance.retention_target_invalid": "許可されていない保持ポリシーのクリーンアップ対象です"
+}

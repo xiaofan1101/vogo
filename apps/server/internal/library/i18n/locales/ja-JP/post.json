@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "役職コードは既に存在します",
+  "post.code_filter_too_long": "役職コードの絞り込み条件は200文字以内で入力してください",
+  "post.code_required": "役職コードは必須です",
+  "post.code_too_long": "役職コードは64文字以内で入力してください",
+  "post.delete_ids_required": "削除する役職を選択してください",
+  "post.ids_required": "役職を選択してください",
+  "post.name_required": "役職名は必須です",
+  "post.name_too_long": "役職名は64文字以内で入力してください",
+  "post.not_found": "役職が存在しません",
+  "post.not_found_or_deleted": "役職が存在しないか、削除されています",
+  "post.seed.ceo": "代表取締役社長",
+  "post.seed.cto": "技術責任者",
+  "post.seed.dev": "開発エンジニア",
+  "post.some_not_found": "一部の役職が存在しないか、削除されています。再読み込みしてからもう一度お試しください"
+}

@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/consts"
+	"vogo/internal/library/i18n"
 	"vogo/internal/service/devtool/generator"
 )
 
@@ -69,8 +70,10 @@ func TestGeneratorRendersAllApplicationArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(artifacts) != 13 {
-		t.Fatalf("expected 7 source files, 2 server text catalogs, 2 frontend catalogs and 2 shared registries, got %d", len(artifacts))
+	// 7 个源码文件、每种语言各一份后端翻译表和前端语言包、2 个共享登记表。
+	if want := 7 + 2*len(i18n.Languages) + 2; len(artifacts) != want {
+		t.Fatalf("expected 7 source files, %d server text catalogs, %d frontend catalogs and 2 shared registries, got %d",
+			len(i18n.Languages), len(i18n.Languages), len(artifacts))
 	}
 
 	contents := make(map[string]string, len(artifacts))

@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "入力内容が長すぎます",
+  "encryption.fields.cacheExtendSeconds": "使用ごとの延長時間（秒）",
+  "encryption.fields.cacheInitialSeconds": "復号キャッシュの初回有効期限（秒）",
+  "encryption.fields.cacheMaxAgeSeconds": "復号キャッシュの最大保持時間（秒）",
+  "encryption.fields.cacheMaxEntries": "復号キャッシュの最大件数",
+  "encryption.fields.maxUses": "データキー 1 つあたりの最大暗号化回数",
+  "encryption.fields.reuseSeconds": "データキーの再利用時間（秒）",
+  "encryption.fingerprint_invalid": "ローカルマスターキーのフィンガープリントは 16 桁の 16 進文字で指定してください",
+  "encryption.history_in_use": "この履歴マスターキーで保護された暗号文がまだ使われている可能性があります。このキーが置き換えられた後に再暗号化を 1 回最後まで実行し、統計でこのキーの暗号文が残っていないことを確認してください",
+  "encryption.history_not_found": "この履歴マスターキーが見つかりません",
+  "encryption.kms_config_invalid": "KMS の設定が正しくありません：{reason}",
+  "encryption.local_key_missing_on_node": "このリクエストを処理したサーバーに、フィンガープリントが {fingerprint} のローカルマスターキーファイルがありません。先にマスターキーファイルを各サーバーのローカルマスターキーディレクトリに配置してください",
+  "encryption.master_key_missing": "暗号化マスターキーが設定されていません。プラットフォーム管理者が「システム管理 → システム設定 → 暗号化マスターキー」で設定してから、この機能を使用してください",
+  "encryption.mode_invalid": "マスターキーのソースは外部 KMS またはローカルマスターキーのいずれかにしてください",
+  "encryption.number_out_of_range": "{name}は {min}～{max} の範囲で指定してください",
+  "encryption.provider_invalid": "KMS プロバイダーは AWS、Alibaba Cloud、Tencent Cloud、Huawei Cloud、Azure、Google Cloud のいずれかにしてください",
+  "encryption.rewrap_running": "再暗号化タスクが既に実行中です。完了するまでお待ちください",
+  "encryption.self_test_failed": "マスターキーの自己テストに失敗しました（暗号化したデータを復号できません）：{reason}",
+  "encryption.signing_key_still_readable": "署名キーはまだ復号できるため、リセットは不要です。「署名キーをリセット」を外してから保存してください",
+  "encryption.signing_key_unavailable": "署名キーを元のマスターキーで復号できません。元のマスターキーが失われたか、リクエストを処理したサーバーにマスターキーファイルがない可能性があります。元のマスターキーを取り戻せる場合は、先に元に戻して（ローカルマスターキーファイルは各サーバーに戻し、KMS はアクセス権限を回復して）から保存してください。二度と取り戻せないことが確実な場合は、「署名キーをリセット」を選択して保存してください"
+}

@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "{0}を入力してください",
+    "selectRequired": "{0}を選択してください",
+    "minLength": "{0}は {1} 文字以上で入力してください",
+    "maxLength": "{0}は {1} 文字以内で入力してください",
+    "length": "{0}は {1} 文字で入力してください",
+    "alreadyExists": "{0} `{1}` はすでに存在します",
+    "startWith": "{0}は {1} で始まる必要があります",
+    "invalidURL": "有効なリンクを入力してください",
+    "sizeLimit": "ファイルサイズは {0}MB 以下にしてください",
+    "previewWarning": "ファイルを開けません。利用できる URL またはプレビューアドレスがありません"
+  },
+  "actionTitle": {
+    "edit": "{0}を編集",
+    "create": "{0}を追加",
+    "delete": "{0}を削除",
+    "view": "{0}を表示"
+  },
+  "actionMessage": {
+    "deleteConfirm": "{0} を削除してもよろしいですか?",
+    "deleting": "{0} を削除しています...",
+    "deleteSuccess": "{0} を削除しました",
+    "operationSuccess": "操作が完了しました",
+    "operationFailed": "操作に失敗しました"
+  },
+  "placeholder": {
+    "input": "入力してください",
+    "select": "選択してください",
+    "upload": "クリックしてアップロード"
+  },
+  "captcha": {
+    "title": "セキュリティ認証を完了してください",
+    "sliderSuccessText": "認証に成功しました",
+    "sliderDefaultText": "スライダーを押したままドラッグしてください",
+    "sliderRotateDefaultTip": "画像をクリックすると更新できます",
+    "sliderTranslateDefaultTip": "画像をクリックすると更新できます",
+    "sliderRotateFailTip": "認証に失敗しました",
+    "sliderRotateSuccessTip": "認証に成功しました。所要時間 {0} 秒",
+    "sliderTranslateFailTip": "認証に失敗しました",
+    "sliderTranslateSuccessTip": "認証に成功しました。所要時間 {0} 秒",
+    "alt": "img タグの src 属性値に対応",
+    "refreshAriaLabel": "画像認証を更新",
+    "confirmAriaLabel": "選択を確定",
+    "confirm": "確認",
+    "pointAriaLabel": "クリックポイント",
+    "clickInOrder": "順番にクリックしてください"
+  },
+  "iconPicker": {
+    "placeholder": "アイコンを選択",
+    "search": "アイコンを検索..."
+  },
+  "jsonViewer": {
+    "copy": "コピー",
+    "copied": "コピーしました"
+  },
+  "about": {
+    "title": "プロジェクトについて",
+    "description": "は、すぐに使えるモダンな管理システム向けソリューションです。Vue 3.0、Vite、TailwindCSS、TypeScript などの最新技術スタックを採用し、厳格なコード規約と豊富な設定オプションを備えています。中・大規模プロジェクトの開発向けに、すぐに使えるソリューションと豊富なサンプルを提供することを目的としており、フロントエンド技術を学び、理解を深めるための優れた教材でもあります。",
+    "basicInformation": "基本情報",
+    "version": "バージョン",
+    "license": "オープンソースライセンス",
+    "buildTime": "最終ビルド日時",
+    "homepage": "ホームページ",
+    "documentation": "ドキュメント",
+    "preview": "プレビュー",
+    "author": "作者",
+    "viewLink": "クリックして表示",
+    "productionDependencies": "本番環境の依存関係",
+    "developmentDependencies": "開発環境の依存関係"
+  },
+  "workbenchHeader": {
+    "todo": "ToDo",
+    "projects": "プロジェクト",
+    "teams": "チーム"
+  },
+  "crop": {
+    "title": "画像のトリミング",
+    "titleTip": "トリミング比率 {0}",
+    "confirm": "トリミング",
+    "cancel": "トリミングをキャンセル",
+    "errorTip": "トリミングエラー",
+    "loadTimeout": "画像の読み込みがタイムアウトしました。タイムアウト時間は 10 秒です",
+    "loadFailed": "画像の読み込みに失敗しました: {0}",
+    "originalImage": "トリミング元の画像"
+  },
+  "formArray": {
+    "actions": "操作",
+    "addRow": "行を追加",
+    "empty": "データがありません"
+  },
+  "tiptap": {
+    "placeholder": "内容を入力してください...",
+    "prompts": {
+      "image": "画像のアドレスを入力してください",
+      "link": "リンクのアドレスを入力してください"
+    },
+    "toolbar": {
+      "bold": "太字",
+      "italic": "斜体",
+      "underline": "下線",
+      "strike": "取り消し線",
+      "code": "インラインコード",
+      "codeBlock": "コードブロック",
+      "heading": "見出し",
+      "paragraph": "本文",
+      "heading1": "見出し 1",
+      "heading2": "見出し 2",
+      "heading3": "見出し 3",
+      "heading4": "見出し 4",
+      "bulletList": "箇条書きリスト",
+      "orderedList": "番号付きリスト",
+      "blockquote": "引用",
+      "link": "リンク",
+      "unlink": "リンクを解除",
+      "image": "画像",
+      "imageUrl": "画像 URL",
+      "imageUpload": "ローカルからアップロード",
+      "textColor": "文字色",
+      "highlightColor": "ハイライト色",
+      "alignLeft": "左揃え",
+      "alignCenter": "中央揃え",
+      "alignRight": "右揃え",
+      "preview": "プレビュー",
+      "undo": "元に戻す",
+      "redo": "やり直す",
+      "clear": "クリア"
+    },
+    "upload": {
+      "fileTooLarge": "ファイルサイズが上限を超えています",
+      "fileTypeNotAllowed": "サポートされていないファイル形式です",
+      "onlySingleImage": "画像は 1 枚のみアップロードできます。最初の 1 枚を選択しました",
+      "uploadFailed": "アップロードに失敗しました"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "おっと!ページが見つかりません",
+    "pageNotFoundDesc": "申し訳ありません。お探しのページが見つかりませんでした。",
+    "forbidden": "おっと!アクセスが拒否されました",
+    "forbiddenDesc": "申し訳ありません。このページへのアクセス権限がありません。",
+    "internalError": "おっと!エラーが発生しました",
+    "internalErrorDesc": "申し訳ありません。サーバーでエラーが発生しました。",
+    "offline": "オフラインページ",
+    "offlineError": "おっと!ネットワークエラー",
+    "offlineErrorDesc": "申し訳ありません。インターネットに接続できません。ネットワーク接続を確認して再度お試しください。",
+    "comingSoon": "近日公開",
+    "http": {
+      "requestTimeout": "リクエストがタイムアウトしました。しばらくしてから再度お試しください。",
+      "networkError": "ネットワークに異常があります。ネットワーク接続を確認して再度お試しください。",
+      "badRequest": "リクエストが正しくありません。入力内容を確認して再度お試しください。",
+      "unauthorized": "ログイン認証の有効期限が切れました。再度ログインしてから続行してください。",
+      "forbidden": "アクセスが禁止されています。このリソースへのアクセス権限がありません。",
+      "notFound": "見つかりません。リクエストされたリソースは存在しません。",
+      "internalServerError": "サーバー内部エラーです。しばらくしてから再度お試しください。"
+    }
+  },
+  "widgets": {
+    "document": "ドキュメント",
+    "qa": "よくある質問とヘルプ",
+    "setting": "設定",
+    "logoutTip": "ログアウトしますか?",
+    "viewAll": "すべてのメッセージを表示",
+    "notifications": "通知",
+    "markAllAsRead": "すべて既読にする",
+    "clearNotifications": "クリア",
+    "checkUpdatesTitle": "新しいバージョンがあります",
+    "checkUpdatesDescription": "クリックして更新し、最新バージョンを取得してください",
+    "search": {
+      "title": "検索",
+      "searchNavigate": "ナビゲーションメニューを検索",
+      "select": "選択",
+      "navigate": "移動",
+      "close": "閉じる",
+      "noResults": "検索結果が見つかりません",
+      "noRecent": "検索履歴がありません",
+      "recent": "検索履歴"
+    },
+    "lockScreen": {
+      "title": "画面をロック",
+      "placeholder": "ログインパスワードを入力してください",
+      "locked": "画面がロックされています",
+      "lockedJustNow": "たった今ロックしました",
+      "lockedMinutes": "{minutes} 分間ロック中",
+      "lockedHours": "{hours} 時間 {minutes} 分間ロック中",
+      "greeting": {
+        "morning": "おはようございます、{name} さん",
+        "noon": "こんにちは、{name} さん",
+        "afternoon": "こんにちは、{name} さん",
+        "evening": "こんばんは、{name} さん"
+      },
+      "unlock": "ロック解除",
+      "backToLogin": "ログインに戻る",
+      "unlockUnsupported": "このアプリケーションはロック画面でのロック解除に対応していません。ログインページに戻って再度ログインしてください"
+    },
+    "timezone": {
+      "setTimezone": "タイムゾーンを設定",
+      "setSuccess": "タイムゾーンを設定しました",
+      "search": "タイムゾーン名またはオフセットで検索 (例: Shanghai、+08)",
+      "noMatch": "一致するタイムゾーンがありません"
+    }
+  }
+}

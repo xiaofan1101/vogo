@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "L'API ouverte ne peut pas être accordée dans ce locataire.",
+  "role_permission.conflict": "Les paramètres du rôle ou le catalogue des autorisations ont changé. Rechargez la page et fusionnez vos modifications ; votre brouillon a été conservé.",
+  "role_permission.data_scope_invalid": "Le périmètre des données est invalide.",
+  "role_permission.data_scope_required": "Sélectionnez un périmètre des données.",
+  "role_permission.field_not_grantable": "Le champ ne peut pas être accordé dans ce locataire.",
+  "role_permission.id_invalid": "L'ID du rôle est invalide.",
+  "role_permission.menu_invalid": "Le menu n'existe pas ou sa hiérarchie est invalide.",
+  "role_permission.menu_not_grantable": "Le menu est désactivé ou ne peut pas être accordé.",
+  "role_permission.preview_user_invalid": "L'ID de l'utilisateur d'aperçu est invalide.",
+  "role_permission.role_unavailable": "Le rôle n'existe pas ou vous n'y avez pas accès.",
+  "role_permission.too_many_departments": "Vous pouvez sélectionner au maximum 1000 départements personnalisés. Sélectionnez plutôt des départements parents."
+}

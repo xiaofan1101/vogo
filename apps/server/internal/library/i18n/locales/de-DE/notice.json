@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "Sie können höchstens 8 Benachrichtigungskanäle wählen, und jeder Kanalcode darf höchstens 16 Zeichen lang sein.",
+  "notice.content_required": "Bitte geben Sie den Inhalt ein.",
+  "notice.content_too_long": "Der Inhalt darf höchstens 20000 Zeichen lang sein.",
+  "notice.delete_required": "Bitte wählen Sie die zu löschenden Ankündigungen aus.",
+  "notice.id_required": "Die Ankündigungs-ID ist erforderlich.",
+  "notice.items_required": "Bitte wählen Sie Benachrichtigungen aus.",
+  "notice.keyword_too_long": "Das Suchwort darf höchstens 128 Zeichen lang sein.",
+  "notice.message_id_required": "Die Nachrichten-ID ist erforderlich.",
+  "notice.sms_template_invalid": "Die SMS-Vorlage ist ungültig.",
+  "notice.sms_variables_too_many": "Sie können höchstens 20 SMS-Variablen angeben.",
+  "notice.source_kind_invalid": "Die Nachrichtenquelle ist ungültig.",
+  "notice.target_type_invalid": "Der Empfängerkreis ist ungültig.",
+  "notice.target_users_too_many": "Sie können höchstens 500 Empfänger einzeln angeben. Wählen Sie bei mehr Empfängern „Alle Benutzer“.",
+  "notice.title_required": "Bitte geben Sie den Titel ein.",
+  "notice.title_too_long": "Der Titel darf höchstens 128 Zeichen lang sein.",
+  "notice.type_invalid": "Der Typ ist ungültig."
+}

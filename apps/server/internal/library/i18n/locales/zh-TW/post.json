@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "職位編碼已存在",
+  "post.code_filter_too_long": "職位編碼篩選條件不能超過200個字元",
+  "post.code_required": "職位編碼不能為空",
+  "post.code_too_long": "職位編碼不能超過64個字元",
+  "post.delete_ids_required": "請選擇要刪除的職位",
+  "post.ids_required": "請選擇職位",
+  "post.name_required": "職位名稱不能為空",
+  "post.name_too_long": "職位名稱不能超過64個字元",
+  "post.not_found": "職位不存在",
+  "post.not_found_or_deleted": "職位不存在或已刪除",
+  "post.seed.ceo": "總經理",
+  "post.seed.cto": "技術總監",
+  "post.seed.dev": "開發工程師",
+  "post.some_not_found": "部分職位不存在或已刪除，請重新整理後重試"
+}

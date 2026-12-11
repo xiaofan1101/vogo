@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "画像の内容が拡張子と一致しません。実際の jpg、png、webp、gif 画像をアップロードしてください",
+  "gallery.delete_required": "削除する画像を選択してください",
+  "gallery.image_required": "画像を選択してください",
+  "gallery.name_required": "画像名は必須です",
+  "gallery.name_too_long": "画像名は64文字以内で入力してください",
+  "gallery.not_editable": "画像が存在しないか、プラットフォーム組み込みの画像のため変更できません",
+  "gallery.some_not_editable": "一部の画像が存在しないか、プラットフォーム組み込みの画像です。再読み込みしてからもう一度お試しください",
+  "gallery.sort_out_of_range": "並び順は 0～9999 の範囲で指定してください",
+  "gallery.source_invalid": "画像のソースが無効です",
+  "gallery.too_large": "ギャラリーの画像は 50 MB 以下にしてください",
+  "gallery.type_unsupported": "ギャラリーは jpg、png、webp、gif 画像のみ対応しています",
+  "gallery.upload_required": "アップロードする画像を選択してください"
+}

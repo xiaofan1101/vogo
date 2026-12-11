@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "Der eingegebene Wert ist zu lang",
+  "encryption.fields.cacheExtendSeconds": "Verlängerung pro Verwendung (Sekunden)",
+  "encryption.fields.cacheInitialSeconds": "Erste Ablaufzeit des Entschlüsselungs-Caches (Sekunden)",
+  "encryption.fields.cacheMaxAgeSeconds": "Maximale Aufbewahrung im Entschlüsselungs-Cache (Sekunden)",
+  "encryption.fields.cacheMaxEntries": "Maximale Anzahl Einträge im Entschlüsselungs-Cache",
+  "encryption.fields.maxUses": "Maximale Verschlüsselungen pro Datenschlüssel",
+  "encryption.fields.reuseSeconds": "Wiederverwendungsdauer des Datenschlüssels (Sekunden)",
+  "encryption.fingerprint_invalid": "Der Fingerabdruck des lokalen Hauptschlüssels muss aus 16 Hexadezimalzeichen bestehen",
+  "encryption.history_in_use": "Dieser frühere Hauptschlüssel wird möglicherweise noch von verschlüsselten Werten verwendet. Führen Sie nach seiner Ablösung eine Neuverschlüsselung vollständig aus und prüfen Sie, dass die Statistik für ihn keine verschlüsselten Werte mehr ausweist",
+  "encryption.history_not_found": "Dieser frühere Hauptschlüssel wurde nicht gefunden",
+  "encryption.kms_config_invalid": "Die KMS-Konfiguration ist ungültig: {reason}",
+  "encryption.local_key_missing_on_node": "Auf dem Server, der diese Anfrage verarbeitet, gibt es keine lokale Hauptschlüsseldatei mit dem Fingerabdruck {fingerprint}. Legen Sie die Hauptschlüsseldatei zuerst auf jedem Server in das Verzeichnis für lokale Hauptschlüssel",
+  "encryption.master_key_missing": "Es ist kein Verschlüsselungs-Hauptschlüssel konfiguriert. Ein Plattformadministrator muss ihn unter „Systemverwaltung → Systemeinstellungen → Verschlüsselungs-Hauptschlüssel“ konfigurieren, bevor diese Funktion verwendet werden kann.",
+  "encryption.mode_invalid": "Die Quelle des Hauptschlüssels muss ein externer KMS oder ein lokaler Hauptschlüssel sein",
+  "encryption.number_out_of_range": "{name} muss zwischen {min} und {max} liegen",
+  "encryption.provider_invalid": "Der KMS-Anbieter muss AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure oder Google Cloud sein",
+  "encryption.rewrap_running": "Es läuft bereits eine Neuverschlüsselungsaufgabe. Bitte warten Sie, bis sie abgeschlossen ist",
+  "encryption.self_test_failed": "Selbsttest des Hauptschlüssels fehlgeschlagen (verschlüsselte Daten konnten nicht entschlüsselt werden): {reason}",
+  "encryption.signing_key_still_readable": "Der Signaturschlüssel kann noch entschlüsselt werden und muss nicht zurückgesetzt werden. Entfernen Sie „Signaturschlüssel zurücksetzen“ und speichern Sie erneut",
+  "encryption.signing_key_unavailable": "Der Signaturschlüssel kann mit dem bisherigen Hauptschlüssel nicht entschlüsselt werden: Der bisherige Hauptschlüssel ist möglicherweise verloren, oder dem Server, der die Anfrage verarbeitet, fehlt die Hauptschlüsseldatei. Wenn sich der bisherige Hauptschlüssel wiederherstellen lässt, stellen Sie ihn zuerst wieder bereit (lokale Hauptschlüsseldatei zurück auf jeden Server legen bzw. KMS-Zugriff wiederherstellen) und speichern Sie dann erneut; wenn er endgültig nicht wiederherstellbar ist, wählen Sie „Signaturschlüssel zurücksetzen“ und speichern Sie"
+}

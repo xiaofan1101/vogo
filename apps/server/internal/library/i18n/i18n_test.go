@@ -11,11 +11,23 @@ func TestParseAcceptLanguage(t *testing.T) {
 	cases := map[string]Lang{
 		"":                                 ZhCN,
 		"zh-CN":                            ZhCN,
-		"zh-TW,zh;q=0.9":                   ZhCN,
+		"zh":                               ZhCN,
+		"zh-Hans-HK":                       ZhCN,
+		"zh-SG":                            ZhCN,
+		"zh-TW,zh;q=0.9":                   ZhTW,
+		"zh-HK":                            ZhTW,
+		"zh-MO":                            ZhTW,
+		"zh-Hant":                          ZhTW,
 		"en-US":                            EnUS,
 		"en-GB,en;q=0.9,zh-CN;q=0.8":       EnUS,
 		"zh-CN;q=0.5,en;q=0.9":             EnUS,
-		"ja-JP,ja;q=0.9":                   EnUS,
+		"ja-JP,ja;q=0.9":                   JaJP,
+		"ja":                               JaJP,
+		"ko-KR":                            KoKR,
+		"fr-CA,fr;q=0.9":                   FrFR,
+		"de-AT":                            DeDE,
+		"es-ES,de;q=0.8,en;q=0.5":          DeDE,
+		"es-ES,pt-BR;q=0.9":                EnUS,
 		"*":                                EnUS,
 		"not a language header at all ;;;": ZhCN,
 	}
@@ -33,6 +45,36 @@ func TestLanguageComesFromTheBusinessContext(t *testing.T) {
 	ctx := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(EnUS)})
 	if got := FromContext(ctx); got != EnUS {
 		t.Fatalf("request language = %s, want %s", got, EnUS)
+	}
+}
+
+// 用户填写的双语数据：两种中文界面都看中文，其他语言看英文，没有英文时看中文。
+func TestPickChoosesChineseForChineseScriptsAndEnglishOtherwise(t *testing.T) {
+	cases := map[Lang]string{ZhCN: "中文", ZhTW: "中文", EnUS: "English", JaJP: "English", DeDE: "English"}
+	for lang, want := range cases {
+		ctx := bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)})
+		if got := Pick(ctx, "中文", "English"); got != want {
+			t.Errorf("Pick in %s = %q, want %q", lang, got, want)
+		}
+		if got := Pick(ctx, "中文", " "); got != "中文" {
+			t.Errorf("Pick in %s without English = %q, want Chinese", lang, got)
+		}
+	}
+}
+
+func TestListSeparatorFollowsTheLanguage(t *testing.T) {
+	restore := useCatalog(t, map[Lang]map[string]string{
+		ZhCN: {"demo.list": "{items}"}, ZhTW: {"demo.list": "{items}"}, JaJP: {"demo.list": "{items}"},
+		FrFR: {"demo.list": "{items}"},
+	})
+	defer restore()
+
+	params := Params{"items": List{"a", "b"}}
+	cases := map[Lang]string{ZhCN: "a；b", ZhTW: "a；b", JaJP: "a、b", FrFR: "a; b"}
+	for lang, want := range cases {
+		if got := Text(lang, "demo.list", params); got != want {
+			t.Errorf("%s list = %q, want %q", lang, got, want)
+		}
 	}
 }
 

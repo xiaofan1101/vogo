@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "通知チャネルは最大8件で、チャネルコードは16文字以内にしてください",
+  "notice.content_required": "内容は必須です",
+  "notice.content_too_long": "内容は 20000 文字以内で入力してください",
+  "notice.delete_required": "削除するお知らせを選択してください",
+  "notice.id_required": "お知らせ ID は必須です",
+  "notice.items_required": "通知を選択してください",
+  "notice.keyword_too_long": "検索キーワードは 128 文字以内で入力してください",
+  "notice.message_id_required": "メッセージ ID は必須です",
+  "notice.sms_template_invalid": "SMS テンプレートが無効です",
+  "notice.sms_variables_too_many": "SMS 変数は最大 20 個までです",
+  "notice.source_kind_invalid": "メッセージのソースが無効です",
+  "notice.target_type_invalid": "受信範囲が無効です",
+  "notice.target_users_too_many": "受信ユーザーの指定は最大 500 人までです。それ以上の場合は全ユーザーを選択してください",
+  "notice.title_required": "タイトルは必須です",
+  "notice.title_too_long": "タイトルは 128 文字以内で入力してください",
+  "notice.type_invalid": "種類の値が無効です"
+}

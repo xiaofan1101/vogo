@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "セルの内容が {limit} 文字を超えています",
+  "table_export.rows_required": "エクスポートできる内容がありません",
+  "table_export.too_many_columns": "一度にエクスポートできるのは最大 {limit} 列です",
+  "table_export.too_many_rows": "一度にエクスポートできるのは最大 5000 行です"
+}

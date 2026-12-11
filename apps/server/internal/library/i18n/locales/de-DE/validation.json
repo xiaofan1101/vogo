@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "Der Anfrageinhalt überschreitet die Obergrenze von {max} MB.",
+  "validation.form_param_invalid": "Der Formularparameter {name} ist ungültig geschrieben. Übergeben Sie Array-Parameter im JSON-Anfragetext.",
+  "validation.param_duplicate": "Die Parameter {first} und {second} sind doppelt.",
+  "validation.param_in_query_and_body": "Der Parameter {name} darf nicht gleichzeitig in den Abfrageparametern und im Anfragetext stehen.",
+  "validation.phone_length": "Die Mobilnummer muss 6 bis 32 Zeichen lang sein.",
+  "validation.query_invalid": "Das Format der Abfrageparameter ist ungültig.",
+  "validation.query_param_duplicate": "Der Abfrageparameter {name} ist doppelt vorhanden. Übergeben Sie Array-Parameter im JSON-Anfragetext.",
+  "validation.query_param_invalid": "Der Abfrageparameter {name} ist ungültig geschrieben. Übergeben Sie Array-Parameter im JSON-Anfragetext.",
+  "validation.role_permissions_incomplete": "Bitte übermitteln Sie die Berechtigungseinstellungen aller vier Arten vollständig.",
+  "validation.role_versions_required": "Bitte laden Sie zuerst die Versionen der Rolle und des Katalogs."
+}

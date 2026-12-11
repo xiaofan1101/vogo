@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "Le délai de verrouillage automatique ne peut pas dépasser la valeur {duration} définie par votre administrateur, et le verrouillage automatique ne peut pas être désactivé.",
+  "lock_screen.auto_lock_invalid": "Le délai de verrouillage automatique est invalide.",
+  "lock_screen.background_override_disabled": "Votre administrateur n'a pas autorisé les arrière-plans personnels de l'écran de verrouillage. L'arrière-plan est défini par la configuration du système.",
+  "lock_screen.color_invalid": "La couleur d'arrière-plan de l'écran de verrouillage est invalide.",
+  "lock_screen.image_unavailable": "L'image sélectionnée n'existe pas ou a été désactivée. Choisissez-en une autre.",
+  "lock_screen.mode_invalid": "Le mode d'arrière-plan de l'écran de verrouillage est invalide.",
+  "lock_screen.play_mode_invalid": "Le mode de défilement des images est invalide."
+}

@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "gmetric の非同期メトリクスコールバックはサポートされていません",
+  "observability.gmetric_callbacks_registered": "gmetric の非同期メトリクスコールバックはサポートされていません（{count} 件登録済み）",
+  "observability.gmetric_observable_unsupported": "gmetric の非同期メトリクス {name} はサポートされていません",
+  "observability.metric_create_failed": "メトリクス {name} の作成に失敗しました：{error}",
+  "observability.metric_init_failed": "メトリクス {name} の初期化に失敗しました：{error}",
+  "observability.metrics_address_invalid": "メトリクスエンドポイントのリッスンアドレスは host:port の形式で指定してください（例：{example}）",
+  "observability.metrics_listen_failed": "メトリクスエンドポイントで {address} のリッスンに失敗しました：{error}",
+  "observability.metrics_port_out_of_range": "メトリクスエンドポイントのリッスンアドレスのポートは 1～65535 の範囲で指定してください",
+  "observability.metrics_start_failed": "メトリクスエンドポイントの起動に失敗しました：{error}",
+  "observability.metrics_token_required": "メトリクスエンドポイントのリッスンアドレスがローカルアドレス（127.0.0.1 または ::1）でない場合は、メトリクスアクセストークン（{min} 文字以上）を設定する必要があります。取得時は Authorization: Bearer <トークン> を付けてください",
+  "observability.metrics_token_too_short": "メトリクスアクセストークンは {min} 文字以上にしてください",
+  "observability.prometheus_exporter_failed": "Prometheus エクスポーターの作成に失敗しました：{error}",
+  "observability.runtime_metrics_register_failed": "Go ランタイムとプロセスのメトリクスの登録に失敗しました：{error}",
+  "observability.tracing_endpoint_invalid": "トレース送信先アドレスは http:// または https:// で始まる完全なアドレスで指定してください（例：{example}）",
+  "observability.tracing_sample_percent_out_of_range": "トレースのサンプリング率は 0～100 の範囲で指定してください",
+  "observability.tracing_service_name_required": "トレーシングのサービス名は必須です",
+  "observability.tracing_start_failed": "トレーシングの起動に失敗しました：{error}"
+}

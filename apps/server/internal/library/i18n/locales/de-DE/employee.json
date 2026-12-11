@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "Das Konto wurde gelöscht, daher kann die Abteilungszugehörigkeit nicht geändert werden.",
+  "employee.account_linked_other": "Das Konto ist bereits mit einer anderen Verzeichnisperson verknüpft. Bitte prüfen Sie zuerst die Personenverknüpfung.",
+  "employee.account_missing_person": "Zum Konto gibt es keinen Personendatensatz, daher kann keine Verknüpfung hergestellt werden.",
+  "employee.account_not_found": "Das mit dieser Person verknüpfte Konto existiert nicht.",
+  "employee.accounts_conflict": "Diese beiden Mitarbeiter sind mit unterschiedlichen Admin-Konten verknüpft. Bitte klären Sie die Kontoverknüpfung zuerst manuell.",
+  "employee.context_missing": "Der Kontext der Personalverwaltung fehlt.",
+  "employee.dept_unavailable": "Die Abteilung dieser Person wurde gelöscht oder deaktiviert. Bitte stellen Sie die Abteilung zuerst wieder her.",
+  "employee.directory_link_invalid": "Die Verknüpfung mit der Verzeichnisperson ist ungültig.",
+  "employee.link_same_record": "Bitte wählen Sie zwei verschiedene Mitarbeiterdatensätze aus.",
+  "employee.link_unavailable": "Der Mitarbeiter existiert nicht, ist bereits verknüpft oder gehört nicht zum aktuellen Mandanten.",
+  "employee.linked_other_account": "Diese Person ist bereits mit einem anderen Admin-Konto verknüpft.",
+  "employee.local_dept_required": "Bitte wählen Sie für lokale Personen eine gültige lokale Abteilung aus.",
+  "employee.local_use_binding": "Bitte verknüpfen Sie lokale Personen über die Kontoverknüpfung der Identitätsquelle.",
+  "employee.manage_denied": "Sie haben keine Berechtigung, Personen in Abteilungen zu verwalten.",
+  "employee.params_invalid": "Der Personen- oder Abteilungsparameter ist ungültig.",
+  "employee.primary_dept_invalid": "Die Hauptabteilung muss aus den aktuell gültigen Stellenzuordnungen des Mitarbeiters stammen.",
+  "employee.reassign_requires_all": "Um Personen anderen Abteilungen zuzuordnen, ist ein Datenbereich erforderlich, der alle Abteilungen umfasst.",
+  "employee.record_changed": "Der Mitarbeiterdatensatz hat sich geändert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+  "employee.same_source_link": "Zwei Identitäten aus derselben Quelle können nicht als derselbe Mitarbeiter verknüpft werden.",
+  "employee.unassigned_with_dept": "„Nicht zugeordnet“ und eine Abteilung können nicht gleichzeitig ausgewählt werden."
+}

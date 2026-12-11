@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "驗證碼不能超過16個字元",
+  "captcha.id_invalid": "驗證碼編號無效",
+  "captcha.invalid": "圖形驗證碼錯誤或已失效，請重新輸入",
+  "captcha.required": "請輸入圖形驗證碼",
+  "captcha.too_frequent": "取得驗證碼過於頻繁，請稍後再試",
+  "captcha.unavailable": "驗證碼服務暫不可用，請稍後重試"
+}

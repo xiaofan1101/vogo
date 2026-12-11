@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "셀 내용이 {limit}자를 초과합니다.",
+  "table_export.rows_required": "내보낼 내용이 없습니다.",
+  "table_export.too_many_columns": "한 번에 최대 {limit}개 열까지 내보낼 수 있습니다.",
+  "table_export.too_many_rows": "한 번에 최대 5000행까지 내보낼 수 있습니다."
+}

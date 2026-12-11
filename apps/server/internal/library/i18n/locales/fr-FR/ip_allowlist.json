@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "Il manque une adresse IP ou un réseau à la ligne {line}.",
+  "ip_allowlist.entry_duplicated": "La ligne {line} est un doublon de la ligne {first} : {entry}",
+  "ip_allowlist.entry_invalid": "La ligne {line} n'est pas une adresse IP ou un réseau valide : {entry}",
+  "ip_allowlist.note_too_long": "La remarque de la ligne {line} ne peut pas dépasser {max} caractères.",
+  "ip_allowlist.too_many_entries": "Vous pouvez saisir au plus {max} adresses IP ou réseaux."
+}

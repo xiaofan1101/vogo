@@ -1,0 +1,245 @@
+{
+  "title": "環境設定",
+  "subtitle": "環境設定のカスタマイズとリアルタイムプレビュー",
+  "enableStickyPreferencesNavigationBar": "環境設定のナビゲーションバーを上部に固定する",
+  "disableStickyPreferencesNavigationBar": "環境設定のナビゲーションバーの上部固定を解除する",
+  "resetTitle": "環境設定をリセット",
+  "resetTip": "設定が変更されています。クリックするとリセットできます",
+  "resetSuccess": "環境設定をリセットしました",
+  "appearance": "外観",
+  "layout": "レイアウト",
+  "content": "コンテンツ",
+  "other": "その他",
+  "wide": "フルード",
+  "compact": "固定幅",
+  "followSystem": "システムに合わせる",
+  "vertical": "垂直",
+  "verticalTip": "サイドに垂直メニューを表示するモード",
+  "horizontal": "水平",
+  "horizontalTip": "水平メニューモード。すべてのメニューを上部に表示します",
+  "twoColumn": "2 列メニュー",
+  "twoColumnTip": "垂直 2 列メニューモード",
+  "headerSidebarNav": "サイドナビゲーション",
+  "headerSidebarNavTip": "上部に全幅ヘッダー、サイドにナビゲーションを表示するモード",
+  "headerTwoColumn": "混合 2 列",
+  "headerTwoColumnTip": "2 列メニューと水平メニューを併用するモード",
+  "mixedMenu": "混合垂直",
+  "mixedMenuTip": "垂直メニューと水平メニューを併用",
+  "fullContent": "コンテンツ全画面",
+  "fullContentTip": "メニューを表示せず、コンテンツ本体のみを表示します",
+  "normal": "標準",
+  "plain": "シンプル",
+  "rounded": "丸み",
+  "copyPreferences": "環境設定をコピー",
+  "enableCopyPreferences": "環境設定のコピーボタンを表示",
+  "copyPreferencesSuccessTitle": "コピーしました",
+  "copyPreferencesSuccess": "コピーしました。app 配下の `src/preferences.ts` で上書きしてください",
+  "clearAndLogout": "キャッシュを消去してログアウト",
+  "mode": "モード",
+  "general": "一般",
+  "language": "言語",
+  "timezone": "タイムゾーン",
+  "dynamicTitle": "動的タイトル",
+  "watermark": "透かし",
+  "watermarkContent": "透かしの文言を入力してください",
+  "checkUpdates": "定期的に更新を確認",
+  "position": {
+    "title": "環境設定の位置",
+    "header": "ヘッダー",
+    "auto": "自動",
+    "fixed": "固定",
+    "userDropdown": "ユーザードロップダウン"
+  },
+  "sidebar": {
+    "buttons": "ボタンを表示",
+    "buttonFixed": "固定ボタン",
+    "buttonCollapsed": "折りたたみボタン",
+    "title": "サイドバー",
+    "width": "幅",
+    "visible": "サイドバーを表示",
+    "draggable": "サイドバーメニューのドラッグ",
+    "collapsed": "メニューを折りたたむ",
+    "collapsedShowTitle": "折りたたみ時にメニュー名を表示",
+    "autoActivateChild": "サブメニューを自動で選択",
+    "autoActivateChildTip": "トップレベルメニューをクリックしたとき、最初のサブメニューまたは前回選択したサブメニューを自動で選択します",
+    "expandOnHover": "マウスオーバーで展開",
+    "expandOnHoverTip": "折りたたみ領域にマウスを重ねたとき、`有効` の場合は現在のサブメニューを、`無効` の場合はサイドバー全体を展開します"
+  },
+  "tabbar": {
+    "title": "タブバー",
+    "enable": "タブバーを有効にする",
+    "icon": "タブバーのアイコンを表示",
+    "showMore": "その他ボタンを表示",
+    "showMaximize": "最大化ボタンを表示",
+    "persist": "タブを保持する",
+    "visitHistory": "閲覧履歴",
+    "visitHistoryTip": "有効にすると、タブバーがタブの閲覧履歴を記録します\n現在のタブを閉じると、直前に開いていたタブが自動で選択されます",
+    "maxCount": "最大タブ数",
+    "maxCountTip": "新しいタブを開くときに最大タブ数を超えた場合、\n最も早く開いたタブが自動で閉じられます\n0 に設定すると制限しません",
+    "draggable": "ドラッグで並べ替えを有効にする",
+    "wheelable": "縦方向のホイール操作を有効にする",
+    "middleClickClose": "マウスの中ボタンクリックでタブを閉じる",
+    "wheelableTip": "有効にすると、タブバー領域でホイールの縦スクロールに反応します。\n無効の場合は、システムの横スクロールにのみ反応します（Shift を押しながらホイールをスクロール）",
+    "styleType": {
+      "title": "タブのスタイル",
+      "chrome": "Chrome",
+      "card": "カード",
+      "plain": "シンプル",
+      "brisk": "軽快"
+    },
+    "contextMenu": {
+      "reload": "再読み込み",
+      "close": "閉じる",
+      "pin": "固定",
+      "unpin": "固定を解除",
+      "closeLeft": "左側のタブを閉じる",
+      "closeRight": "右側のタブを閉じる",
+      "closeOther": "他のタブを閉じる",
+      "closeAll": "すべてのタブを閉じる",
+      "openInNewWindow": "新しいウィンドウで開く",
+      "maximize": "最大化",
+      "restoreMaximize": "元に戻す"
+    }
+  },
+  "navigationMenu": {
+    "title": "ナビゲーションメニュー",
+    "style": "ナビゲーションメニューのスタイル",
+    "accordion": "サイドナビゲーションメニューのアコーディオンモード",
+    "split": "ナビゲーションメニューの分割",
+    "splitTip": "有効にすると、ヘッダーで選択したメニューのサブメニューをサイドバーに表示します"
+  },
+  "breadcrumb": {
+    "title": "パンくずリスト",
+    "enable": "パンくずリストを有効にする",
+    "icon": "パンくずリストのアイコンを表示",
+    "home": "ホームボタンを表示",
+    "style": "パンくずリストのスタイル",
+    "hideOnlyOne": "1 つだけの場合は非表示",
+    "background": "背景"
+  },
+  "animation": {
+    "title": "アニメーション",
+    "loading": "ページ切り替え時の Loading",
+    "transition": "ページ切り替えアニメーション",
+    "progress": "ページ切り替えプログレスバー"
+  },
+  "theme": {
+    "title": "テーマ",
+    "radius": "角丸",
+    "fontSize": "フォントサイズ",
+    "fontSizeTip": "全体のフォントサイズを調整し、結果をリアルタイムでプレビューします",
+    "light": "ライト",
+    "dark": "ダーク",
+    "darkSidebar": "ダークサイドバー",
+    "darkSidebarTip": "テーマがライトで、レイアウトが水平メニューまたはコンテンツ全画面でない場合に有効にできます",
+    "darkSidebarSub": "ダークサイドバーのサブ列",
+    "darkSidebarSubTip": "テーマがライトで、ダークサイドバーが有効かつレイアウトが 2 列メニューモードの場合に有効にできます",
+    "darkHeader": "ダークヘッダー",
+    "weakMode": "色覚サポートモード",
+    "grayMode": "グレーモード",
+    "builtin": {
+      "title": "組み込みテーマ",
+      "default": "デフォルト",
+      "violet": "バイオレット",
+      "pink": "サクラピンク",
+      "rose": "ローズレッド",
+      "skyBlue": "スカイブルー",
+      "deepBlue": "ディープブルー",
+      "green": "ライトグリーン",
+      "deepGreen": "ディープグリーン",
+      "orange": "オレンジ",
+      "yellow": "レモンイエロー",
+      "zinc": "ジンクグレー",
+      "neutral": "ニュートラル",
+      "slate": "スレートグレー",
+      "gray": "ミディアムグレー",
+      "custom": "カスタム"
+    }
+  },
+  "header": {
+    "title": "ヘッダー",
+    "modeStatic": "静的",
+    "modeFixed": "固定",
+    "modeAuto": "自動で表示・非表示",
+    "modeAutoScroll": "スクロールで表示・非表示",
+    "visible": "ヘッダーを表示",
+    "menuAlign": "メニューの位置",
+    "menuAlignStart": "左側",
+    "menuAlignEnd": "右側",
+    "menuAlignCenter": "中央"
+  },
+  "footer": {
+    "title": "フッター",
+    "visible": "フッターを表示",
+    "fixed": "下部に固定"
+  },
+  "copyright": {
+    "title": "著作権",
+    "enable": "著作権表示を有効にする",
+    "companyName": "会社名",
+    "companySiteLink": "会社のホームページ",
+    "date": "日付",
+    "icp": "ICP 登録番号",
+    "icpLink": "ICP サイトのリンク"
+  },
+  "shortcutKeys": {
+    "title": "ショートカットキー",
+    "global": "グローバル",
+    "search": "グローバル検索",
+    "logout": "ログアウト",
+    "escape": "現在のウィンドウを閉じる",
+    "preferences": "環境設定"
+  },
+  "widget": {
+    "title": "ウィジェット",
+    "globalSearch": "グローバル検索",
+    "globalSearchPosition": "グローバル検索の位置",
+    "fullscreen": "全画面",
+    "fullscreenPosition": "全画面ボタンの位置",
+    "themeToggle": "テーマ切り替え",
+    "themeTogglePosition": "テーマ切り替えの位置",
+    "languageToggle": "言語切り替え",
+    "languageTogglePosition": "言語切り替えの位置",
+    "notification": "通知",
+    "notificationPosition": "通知の位置",
+    "sidebarToggle": "サイドバー切り替えを有効にする",
+    "lockScreen": "画面ロック",
+    "lockScreenPosition": "画面ロックボタンの位置",
+    "logoutButtonPosition": "ログアウトボタンの位置",
+    "header": "ヘッダー",
+    "userDropdown": "ユーザードロップダウン",
+    "hidden": "非表示",
+    "refresh": "更新",
+    "refreshPosition": "更新ボタンの位置",
+    "timezone": "タイムゾーン",
+    "timezonePosition": "タイムゾーンボタンの位置"
+  },
+  "antd": {
+    "tabLabel": "Antd 拡張",
+    "title": "業務設定",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "フォームの全画面モードを有効にする",
+        "tip": "サブプロジェクトは、それぞれの業務シナリオでこの拡張設定を読み取れます。"
+      },
+      "tenantMode": {
+        "label": "テナントモード",
+        "options": {
+          "single": {
+            "label": "シングルテナント"
+          },
+          "multi": {
+            "label": "マルチテナント"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "デフォルトの 1 ページあたりの件数"
+      },
+      "reportTitle": {
+        "label": "レポートのデフォルトタイトル",
+        "placeholder": "レポートのデフォルトタイトルを入力してください"
+      }
+    }
+  }
+}

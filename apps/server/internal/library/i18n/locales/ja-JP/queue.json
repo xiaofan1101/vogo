@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "キュー項目 ID は必須です",
+  "queue.name_invalid": "キューが無効です",
+  "queue.name_required": "キューを選択してください",
+  "queue.retry_required": "再試行するキュー項目を選択してください",
+  "queue.status_too_long": "キューのステータスは16文字以内で指定してください"
+}

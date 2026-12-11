@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "自動ロック時間は管理者が設定した {duration} を超えることはできず、オフにすることもできません",
+  "lock_screen.auto_lock_invalid": "自動ロック時間の値が無効です",
+  "lock_screen.background_override_disabled": "管理者が個人のロック画面背景設定を有効にしていません。ロック画面の背景はシステム設定で統一されています",
+  "lock_screen.color_invalid": "ロック画面の背景色が無効です",
+  "lock_screen.image_unavailable": "選択した画像が存在しないか、無効化されています。もう一度選択してください",
+  "lock_screen.mode_invalid": "ロック画面の背景方式が無効です",
+  "lock_screen.play_mode_invalid": "画像の再生方式が無効です"
+}

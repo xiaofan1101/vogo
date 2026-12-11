@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "画像認証の答えは16文字以内で入力してください",
+  "captcha.id_invalid": "画像認証 ID が無効です",
+  "captcha.invalid": "画像認証が間違っているか、有効期限が切れています。もう一度入力してください",
+  "captcha.required": "画像認証を入力してください",
+  "captcha.too_frequent": "画像認証の取得が頻繁すぎます。しばらくしてからもう一度お試しください",
+  "captcha.unavailable": "画像認証サービスは一時的に利用できません。しばらくしてからもう一度お試しください"
+}

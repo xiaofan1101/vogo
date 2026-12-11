@@ -20,12 +20,20 @@ type Lang string
 const (
 	ZhCN Lang = "zh-CN"
 	EnUS Lang = "en-US"
+	ZhTW Lang = "zh-TW"
+	JaJP Lang = "ja-JP"
+	KoKR Lang = "ko-KR"
+	FrFR Lang = "fr-FR"
+	DeDE Lang = "de-DE"
 	// Default 是没有请求语言时（后台任务、没带 Accept-Language 的调用方）使用的语言。
 	Default = ZhCN
 )
 
 // Languages 是全部支持的语言，翻译表每种语言一个目录。
-var Languages = []Lang{ZhCN, EnUS}
+var Languages = []Lang{ZhCN, EnUS, ZhTW, JaJP, KoKR, FrFR, DeDE}
+
+// languageByBase 把 Accept-Language 里的主语言对应到支持的界面语言；中文另按书写体系分简繁。
+var languageByBase = map[string]Lang{"en": EnUS, "ja": JaJP, "ko": KoKR, "fr": FrFR, "de": DeDE}
 
 // Params 是文案里 {name} 占位符的取值。取值是 Message 时按同一语言翻译后代入。
 type Params map[string]any
@@ -57,8 +65,8 @@ func Merge(params ...Params) Params {
 
 var placeholderPattern = regexp.MustCompile(`\{([A-Za-z][A-Za-z0-9_]*)\}`)
 
-// ParseAcceptLanguage 按 Accept-Language 判定界面语言：权重最高的语言以 zh 开头用中文，没有请求头或无法解析时用默认语言，
-// 其余都用英文。
+// ParseAcceptLanguage 按 Accept-Language 判定界面语言：按权重从高到低取第一个支持的语言；中文按书写体系分简繁
+// （zh-TW、zh-HK、zh-MO、zh-Hant 是繁体）。没有请求头或无法解析时用默认语言，都不支持时用英文。
 func ParseAcceptLanguage(header string) Lang {
 	if strings.TrimSpace(header) == "" {
 		return Default
@@ -67,10 +75,29 @@ func ParseAcceptLanguage(header string) Lang {
 	if err != nil || len(tags) == 0 {
 		return Default
 	}
-	if base, _ := tags[0].Base(); base.String() == "zh" {
-		return ZhCN
+	for _, tag := range tags {
+		if lang, ok := supportedLanguage(tag); ok {
+			return lang
+		}
 	}
 	return EnUS
+}
+
+func supportedLanguage(tag language.Tag) (Lang, bool) {
+	base, _ := tag.Base()
+	if base.String() == "zh" {
+		if script, _ := tag.Script(); script.String() == "Hant" {
+			return ZhTW, true
+		}
+		return ZhCN, true
+	}
+	lang, ok := languageByBase[base.String()]
+	return lang, ok
+}
+
+// IsChinese 判断是不是中文界面（简体或繁体）。
+func IsChinese(lang Lang) bool {
+	return lang == ZhCN || lang == ZhTW
 }
 
 // FromContext 返回请求的界面语言；没有请求语言时返回默认语言。
@@ -119,10 +146,19 @@ func Text(lang Lang, key string, params Params) string {
 	})
 }
 
-// List 是一组文字，渲染时按语言用分隔符连接（中文「；」，英文「; 」），元素可以是 Message。
+// List 是一组文字，渲染时按语言用分隔符连接（中文「；」，日文「、」，其他语言「; 」），元素可以是 Message。
 type List []any
 
-var listSeparators = map[Lang]string{ZhCN: "；", EnUS: "; "}
+var listSeparators = map[Lang]string{ZhCN: "；", ZhTW: "；", JaJP: "、"}
+
+const defaultListSeparator = "; "
+
+func listSeparator(lang Lang) string {
+	if separator, ok := listSeparators[lang]; ok {
+		return separator
+	}
+	return defaultListSeparator
+}
 
 func renderValue(lang Lang, value any) string {
 	switch typed := value.(type) {
@@ -135,7 +171,7 @@ func renderValue(lang Lang, value any) string {
 				parts = append(parts, text)
 			}
 		}
-		return strings.Join(parts, listSeparators[lang])
+		return strings.Join(parts, listSeparator(lang))
 	case string:
 		// 参数是内置数据的名称（如角色名）时，按同一语言换成译文。
 		return SeedText(lang, typed)
@@ -144,9 +180,10 @@ func renderValue(lang Lang, value any) string {
 	}
 }
 
-// Pick 从数据里存的中英文两份文字里按请求语言选一份：英文界面且有英文时用英文，否则用中文。用于用户填写的双语数据。
+// Pick 从数据里存的中英文两份文字里按请求语言选一份：中文界面（简繁）用中文；其他语言有英文时用英文，否则用中文。
+// 用于用户填写的双语数据。
 func Pick(ctx context.Context, zh, en string) string {
-	if FromContext(ctx) == EnUS && strings.TrimSpace(en) != "" {
+	if !IsChinese(FromContext(ctx)) && strings.TrimSpace(en) != "" {
 		return en
 	}
 	return zh

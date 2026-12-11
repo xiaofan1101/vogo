@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "Le corps de la requête dépasse la limite de {max} MB.",
+  "validation.form_param_invalid": "Le paramètre de formulaire {name} est mal formé. Placez les paramètres de type tableau dans le corps JSON de la requête.",
+  "validation.param_duplicate": "Les paramètres {first} et {second} sont en double.",
+  "validation.param_in_query_and_body": "Le paramètre {name} ne peut pas figurer à la fois dans la chaîne de requête et dans le corps de la requête.",
+  "validation.phone_length": "Le numéro de téléphone doit comporter entre 6 et 32 caractères.",
+  "validation.query_invalid": "Le format de la chaîne de requête est invalide.",
+  "validation.query_param_duplicate": "Le paramètre de requête {name} est en double. Placez les paramètres de type tableau dans le corps JSON de la requête.",
+  "validation.query_param_invalid": "Le paramètre de requête {name} est mal formé. Placez les paramètres de type tableau dans le corps JSON de la requête.",
+  "validation.role_permissions_incomplete": "Soumettez les quatre types de paramètres d'autorisation au complet.",
+  "validation.role_versions_required": "Chargez d'abord les versions du rôle et du catalogue."
+}

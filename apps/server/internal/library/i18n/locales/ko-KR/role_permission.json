@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "이 오픈 API는 현재 테넌트에서 부여할 수 있는 범위에 없습니다.",
+  "role_permission.conflict": "역할 설정 또는 권한 카탈로그가 변경되었습니다. 다시 불러온 후 변경 사항을 병합하세요. 현재 초안은 보존되었습니다.",
+  "role_permission.data_scope_invalid": "데이터 범위가 유효하지 않습니다.",
+  "role_permission.data_scope_required": "데이터 범위를 선택하세요.",
+  "role_permission.field_not_grantable": "이 필드는 현재 테넌트에서 부여할 수 있는 범위에 없습니다.",
+  "role_permission.id_invalid": "역할 ID가 유효하지 않습니다.",
+  "role_permission.menu_invalid": "메뉴가 존재하지 않거나 계층 관계가 유효하지 않습니다.",
+  "role_permission.menu_not_grantable": "메뉴가 사용 중지되었거나 부여할 수 없습니다.",
+  "role_permission.preview_user_invalid": "미리 보기 계정 ID가 유효하지 않습니다.",
+  "role_permission.role_unavailable": "역할이 존재하지 않거나 접근 권한이 없습니다.",
+  "role_permission.too_many_departments": "사용자 지정 부서는 최대 1000개까지 선택할 수 있습니다. 상위 부서를 선택하세요."
+}

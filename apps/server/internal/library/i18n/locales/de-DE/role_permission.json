@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "Die offene API kann in diesem Mandanten nicht freigegeben werden.",
+  "role_permission.conflict": "Die Rolleneinstellungen oder der Berechtigungskatalog wurden geändert. Bitte laden Sie neu und führen Sie Ihre Änderungen zusammen; Ihr aktueller Entwurf wurde beibehalten.",
+  "role_permission.data_scope_invalid": "Der Datenbereich ist ungültig.",
+  "role_permission.data_scope_required": "Bitte wählen Sie einen Datenbereich aus.",
+  "role_permission.field_not_grantable": "Das Feld kann in diesem Mandanten nicht freigegeben werden.",
+  "role_permission.id_invalid": "Die Rollen-ID ist ungültig.",
+  "role_permission.menu_invalid": "Das Menü existiert nicht oder seine Hierarchie ist ungültig.",
+  "role_permission.menu_not_grantable": "Das Menü ist deaktiviert oder kann nicht freigegeben werden.",
+  "role_permission.preview_user_invalid": "Die ID des Vorschaukontos ist ungültig.",
+  "role_permission.role_unavailable": "Die Rolle existiert nicht oder Sie haben keinen Zugriff darauf.",
+  "role_permission.too_many_departments": "Sie können höchstens 1000 benutzerdefinierte Abteilungen auswählen. Bitte wählen Sie stattdessen übergeordnete Abteilungen aus."
+}

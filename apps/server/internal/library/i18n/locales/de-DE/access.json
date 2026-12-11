@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "Ihr Konto oder Ihre Identitätsquelle ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+  "access.audit_unavailable": "Der Audit-Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+  "access.auth_origin_untrusted": "Die Herkunft der Anmeldeanfrage ist nicht vertrauenswürdig.",
+  "access.config_unavailable": "Die Systemkonfiguration ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+  "access.forbidden": "Sie haben keine Berechtigung für diesen Vorgang.",
+  "access.initial_password_change_required": "Bitte ändern Sie zuerst Ihr Initialpasswort.",
+  "access.ip_blocked": "Der Zugriff von Ihrer IP-Adresse ist gesperrt.",
+  "access.mfa_setup_required": "Bitte aktivieren Sie zuerst die Zwei-Faktor-Authentifizierung.",
+  "access.open_api_forbidden": "Die API ist nicht freigegeben oder dieser Aufruf ist nicht autorisiert.",
+  "access.password_expired": "Ihr Passwort ist abgelaufen. Bitte ändern Sie es zuerst.",
+  "access.permission_check_failed": "Die Berechtigungsprüfung ist fehlgeschlagen.",
+  "access.platform_admin_required": "Sie haben keine Berechtigung zur Plattformverwaltung.",
+  "access.route_permission_missing": "Für diese Schnittstelle ist keine Berechtigungsregel konfiguriert.",
+  "access.too_many_requests": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
+}

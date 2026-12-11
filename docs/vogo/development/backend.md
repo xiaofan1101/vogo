@@ -365,7 +365,7 @@ return err
 
 ## 6. 报错与给人看的文字
 
-后端产生、给人看的文字一律用编码加参数，按请求语言（`Accept-Language`，zh-CN / en-US）翻译。数据（用户填写的内容、初始化数据、第三方原文）不翻译。
+后端产生、给人看的文字一律用编码加参数，按请求语言（`Accept-Language`，支持的语言见 `i18n.Languages`）翻译。数据（用户填写的内容、初始化数据、第三方原文）不翻译。
 
 | 函数（`internal/library/inputerror`） | 用途                                                   |
 | ------------------------------------- | ------------------------------------------------------ |
@@ -374,7 +374,7 @@ return err
 | `Internal(key)`                       | 不返回给调用方的内部原因，例如后台任务把失败原因写进表 |
 | `Wrap(err, key)`                      | 同 `Internal`，保留底层错误，`errors.Is/As` 仍可用     |
 
-- 文案登记在 `internal/library/i18n/locales/<语言>/<领域>.json`，中英文都写；编码形如 `<领域>.<名称>`。不要建 `manifest/i18n`、`manifest/config/i18n` 或 `i18n` 目录：GoFrame 自带的 i18n 会自动加载它们，参数校验器会把报错编码换成固定语言的文字（`internal/test/repocheck` 有测试检查）。
+- 文案登记在 `internal/library/i18n/locales/<语言>/<领域>.json`，每种语言都写；编码形如 `<领域>.<名称>`。不要建 `manifest/i18n`、`manifest/config/i18n` 或 `i18n` 目录：GoFrame 自带的 i18n 会自动加载它们，参数校验器会把报错编码换成固定语言的文字（`internal/test/repocheck` 有测试检查）。
 - 校验标签每条规则都写编码：`v:"required|max-length:64#post.code_required|post.code_too_long"`。
 - 给调用方看的报错用 `inputerror.Invalid/New`，不用 `gerror.New("中文")`、`fmt.Errorf`、`errors.New`：后者没有编码，接口只会返回通用的「系统内部错误」。参数校验不通过直接用 `Invalid`，不写成 `New(consts.CodeParamInvalid, ...)`，也不在模块里另起别名函数。
 - 不要把 `err.Error()` 当编码；底层包直接返回按编码创建的报错。
@@ -433,7 +433,7 @@ return err
 
 1. 在 `cron_engine.go` 的 `builtInCronFuncs` 里加一项，任务名用蛇形（`export_task_process`）；平台专属任务同时加进 `isGlobalCronFunc`。
 2. 在 `shared.sql` 的 `shared.sys_cron` 种子里加一行：名称写 `cron.seed.<名称>`，`misfire_policy=1`（`repocheck/cron_seed_test.go` 检查）。
-3. 在 `cron.json` 登记中英文。
+3. 在各语言的 `cron.json` 登记文案。
 
 处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListTenantScopes` 遍历，每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task.go`）。
 
@@ -560,7 +560,7 @@ return err
 6. `internal/controller/admin/<模块>/<资源>.go` 和 `mapping.go`。
 7. `internal/router/admin/<模块>.go` 路由分组；`middleware/permission.go` 权限规则。
 8. 菜单、按钮、超管授权、套餐、回收站、数据引用、操作日志、列表筛选（第 4 节）。
-9. i18n 中英文文案。
+9. i18n 各语言文案。
 10. 生成接口契约、字段目录（第 14 节）。
 11. 连库测试：列表（造数据后查）、编辑、唯一冲突、删除引用、租户隔离。
 12. 前端按[前端开发规范](frontend.md)第 19 节。

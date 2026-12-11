@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "{line}행에 IP 또는 네트워크 대역이 없습니다.",
+  "ip_allowlist.entry_duplicated": "{line}행이 {first}행과 중복됩니다: {entry}",
+  "ip_allowlist.entry_invalid": "{line}행은 유효한 IP 또는 네트워크 대역이 아닙니다: {entry}",
+  "ip_allowlist.note_too_long": "{line}행의 비고는 {max}자를 초과할 수 없습니다.",
+  "ip_allowlist.too_many_entries": "IP 또는 네트워크 대역은 최대 {max}개까지 입력할 수 있습니다."
+}

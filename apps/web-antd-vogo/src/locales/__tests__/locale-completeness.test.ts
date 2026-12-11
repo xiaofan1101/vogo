@@ -3,6 +3,7 @@ import { extname, join } from 'node:path';
 
 import { createApp } from 'vue';
 
+import { getSupportLanguages } from '@vben/constants';
 import { changeLocale, i18n } from '@vben/locales';
 
 import dayjs from 'dayjs';
@@ -11,10 +12,25 @@ import { describe, expect, it } from 'vitest';
 type JsonValue = boolean | JsonValue[] | null | number | string | { [key: string]: JsonValue };
 
 interface LocaleRoot {
-  en: string;
+  dir: string;
   name: string;
-  zh: string;
 }
+
+/** 支持的界面语言（与后端 i18n.Languages 一致）和 Day.js 对应的语言名。 */
+const languages = {
+  'de-DE': 'de',
+  'en-US': 'en',
+  'fr-FR': 'fr',
+  'ja-JP': 'ja',
+  'ko-KR': 'ko',
+  'zh-CN': 'zh-cn',
+  'zh-TW': 'zh-tw',
+} as const;
+type Language = keyof typeof languages;
+const languageIds = Object.keys(languages) as Language[];
+/** 不该出现汉字的语言：拼音文字和韩文。繁中、日文本身用汉字。 */
+const languagesWithoutHan = new Set<Language>(['de-DE', 'en-US', 'fr-FR', 'ko-KR']);
+const hanPattern = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u;
 
 const workspaceRoot = process.cwd();
 const appLocaleRoot = join(workspaceRoot, 'apps/web-antd-vogo/src/locales/langs');
@@ -28,16 +44,8 @@ const localizedSharedUiFiles = [
 ];
 
 const localeRoots: LocaleRoot[] = [
-  {
-    en: join(appLocaleRoot, 'en-US'),
-    name: 'app',
-    zh: join(appLocaleRoot, 'zh-CN'),
-  },
-  {
-    en: join(sharedLocaleRoot, 'en-US'),
-    name: 'shared',
-    zh: join(sharedLocaleRoot, 'zh-CN'),
-  },
+  { dir: appLocaleRoot, name: 'app' },
+  { dir: sharedLocaleRoot, name: 'shared' },
 ];
 
 function jsonFiles(directory: string) {
@@ -107,9 +115,10 @@ function sourceFiles(directory: string): string[] {
 function catalogKeys() {
   const keys = new Set<string>();
   for (const root of localeRoots) {
-    for (const file of jsonFiles(root.en)) {
+    const zhDir = join(root.dir, 'zh-CN');
+    for (const file of jsonFiles(zhDir)) {
       const namespace = file.replace(/\.json$/, '');
-      for (const key of flattenLeaves(readJson(join(root.en, file))).keys()) {
+      for (const key of flattenLeaves(readJson(join(zhDir, file))).keys()) {
         keys.add(`${namespace}.${key}`);
       }
     }
@@ -134,43 +143,57 @@ function setupAppLocales(): Promise<void> {
 }
 
 describe('locale completeness', () => {
-  it('keeps Chinese and English catalogs structurally identical', () => {
+  it('keeps every language catalog structurally identical to Chinese', () => {
+    const chineseInOtherScripts: string[] = [];
     for (const root of localeRoots) {
-      const enFiles = jsonFiles(root.en);
-      const zhFiles = jsonFiles(root.zh);
-      expect(enFiles, `${root.name} locale file set`).toEqual(zhFiles);
+      const zhDir = join(root.dir, 'zh-CN');
+      const zhFiles = jsonFiles(zhDir);
+      for (const lang of languageIds) {
+        const langDir = join(root.dir, lang);
+        expect(jsonFiles(langDir), `${root.name}/${lang} locale file set`).toEqual(zhFiles);
 
-      for (const file of enFiles) {
-        const enJson = readJson(join(root.en, file));
-        const zhJson = readJson(join(root.zh, file));
-        const en = flattenLeaves(enJson);
-        const zh = flattenLeaves(zhJson);
+        for (const file of zhFiles) {
+          const langJson = readJson(join(langDir, file));
+          const zhJson = readJson(join(zhDir, file));
+          const texts = flattenLeaves(langJson);
+          const zh = flattenLeaves(zhJson);
 
-        expect([...en.keys()].toSorted(), `${root.name}/${file} key set`).toEqual(
-          [...zh.keys()].toSorted(),
-        );
-        expect(emptyContainers(enJson), `${root.name}/en-US/${file} empty containers`).toEqual([]);
-        expect(emptyContainers(zhJson), `${root.name}/zh-CN/${file} empty containers`).toEqual([]);
-
-        for (const [key, enValue] of en) {
-          const zhValue = zh.get(key);
-          expect(typeof enValue, `${root.name}/${file}:${key} leaf type`).toBe(typeof zhValue);
-          expect(placeholders(enValue), `${root.name}/${file}:${key} placeholders`).toEqual(
-            placeholders(zhValue ?? null),
+          expect([...texts.keys()].toSorted(), `${root.name}/${lang}/${file} key set`).toEqual(
+            [...zh.keys()].toSorted(),
           );
-          // 非字符串叶子不检查文字内容：取不到文字时按 null 处理，下面的断言自然通过。
-          const enText = typeof enValue === 'string' ? enValue : null;
-          const zhText = typeof zhValue === 'string' ? zhValue : null;
-          expect(enValue, `${root.name}/en-US/${file}:${key} empty value`).not.toBeNull();
-          expect(enText?.trim(), `${root.name}/en-US/${file}:${key} empty string`).not.toBe('');
-          expect(enText ?? '', `${root.name}/en-US/${file}:${key} contains Chinese`).not.toMatch(
-            /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u,
-          );
-          expect(zhValue, `${root.name}/zh-CN/${file}:${key} empty value`).not.toBeNull();
-          expect(zhText?.trim(), `${root.name}/zh-CN/${file}:${key} empty string`).not.toBe('');
+          expect(
+            emptyContainers(langJson),
+            `${root.name}/${lang}/${file} empty containers`,
+          ).toEqual([]);
+
+          for (const [key, value] of texts) {
+            const zhValue = zh.get(key);
+            const where = `${root.name}/${lang}/${file}:${key}`;
+            expect(typeof value, `${where} leaf type`).toBe(typeof zhValue);
+            expect(placeholders(value), `${where} placeholders`).toEqual(
+              placeholders(zhValue ?? null),
+            );
+            // 非字符串叶子不检查文字内容：取不到文字时按 null 处理，下面的断言自然通过。
+            const text = typeof value === 'string' ? value : null;
+            expect(value, `${where} empty value`).not.toBeNull();
+            expect(text?.trim(), `${where} empty string`).not.toBe('');
+            if (languagesWithoutHan.has(lang) && hanPattern.test(text ?? '')) {
+              chineseInOtherScripts.push(where);
+            }
+          }
         }
       }
     }
+    expect(chineseInOtherScripts).toEqual([]);
+  });
+
+  it('offers every supported language in the language menu', async () => {
+    await setupAppLocales();
+    expect(
+      getSupportLanguages()
+        .map(({ value }) => value)
+        .toSorted(),
+    ).toEqual([...languageIds].toSorted());
   });
 
   it('resolves every static application translation key', () => {
@@ -238,7 +261,7 @@ describe('locale completeness', () => {
     const keys = [...catalogKeys()];
     const invalid: string[] = [];
     try {
-      for (const lang of ['zh-CN', 'en-US']) {
+      for (const lang of languageIds) {
         expect(await changeLocale(lang)).toBe(true);
         for (const key of keys) {
           try {
@@ -254,19 +277,21 @@ describe('locale completeness', () => {
 
     expect(invalid).toEqual([]);
     expect(i18n.global.t('operations.sms.placeholderHint')).toBe('使用 {{variable}} 引用短信变量');
+    // 字面的 | 要写成 {'|'}，否则被当成复数分隔，只显示前半句。
+    expect(i18n.global.t('cms.site.fields.links')).toBe('链接（每行一条：文字|地址）');
   });
 
-  it('switches Day.js in both directions', async () => {
+  it('switches Day.js to every supported language', async () => {
     const previousLocale = dayjs.locale();
     try {
       await setupAppLocales();
 
-      expect(await changeLocale('zh-CN')).toBe(true);
-      expect(dayjs.locale()).toBe('zh-cn');
-
-      expect(await changeLocale('en-US')).toBe(true);
-      expect(dayjs.locale()).toBe('en');
+      for (const lang of languageIds) {
+        expect(await changeLocale(lang)).toBe(true);
+        expect(dayjs.locale(), lang).toBe(languages[lang]);
+      }
     } finally {
+      await changeLocale('zh-CN');
       dayjs.locale(previousLocale);
     }
   });

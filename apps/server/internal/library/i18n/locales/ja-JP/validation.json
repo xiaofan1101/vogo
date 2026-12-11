@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "リクエストの内容が上限の {max} MB を超えています",
+  "validation.form_param_invalid": "フォームパラメーター {name} の書き方が無効です。配列パラメーターは JSON リクエストボディに含めてください",
+  "validation.param_duplicate": "パラメーター {first} と {second} が重複しています",
+  "validation.param_in_query_and_body": "パラメーター {name} をクエリパラメーターとリクエストボディの両方に含めることはできません",
+  "validation.phone_length": "携帯電話番号は6～32桁で入力してください",
+  "validation.query_invalid": "クエリパラメーターの形式が無効です",
+  "validation.query_param_duplicate": "クエリパラメーター {name} が重複しています。配列パラメーターは JSON リクエストボディに含めてください",
+  "validation.query_param_invalid": "クエリパラメーター {name} の書き方が無効です。配列パラメーターは JSON リクエストボディに含めてください",
+  "validation.role_permissions_incomplete": "4 種類すべての権限設定を送信してください",
+  "validation.role_versions_required": "先にロールとカタログのバージョンを読み込んでください"
+}

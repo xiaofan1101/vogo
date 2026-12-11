@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "Le contenu de l'image ne correspond pas à son extension. Téléversez une véritable image JPG, PNG, WebP ou GIF.",
+  "gallery.delete_required": "Sélectionnez les images à supprimer.",
+  "gallery.image_required": "Sélectionnez une image.",
+  "gallery.name_required": "Saisissez le nom de l'image.",
+  "gallery.name_too_long": "Le nom de l'image ne peut pas dépasser 64 caractères.",
+  "gallery.not_editable": "L'image n'existe pas ou est une image intégrée de la plateforme ; elle ne peut pas être modifiée.",
+  "gallery.some_not_editable": "Certaines images n'existent pas ou sont des images intégrées de la plateforme. Actualisez la page et réessayez.",
+  "gallery.sort_out_of_range": "L'ordre doit être compris entre 0 et 9999.",
+  "gallery.source_invalid": "La source de l'image est invalide.",
+  "gallery.too_large": "Les images de la galerie ne peuvent pas dépasser 50 MB.",
+  "gallery.type_unsupported": "La galerie ne prend en charge que les images JPG, PNG, WebP et GIF.",
+  "gallery.upload_required": "Sélectionnez une image à téléverser."
+}

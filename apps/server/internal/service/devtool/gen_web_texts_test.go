@@ -3,6 +3,7 @@ package devtool
 import (
 	"database/sql/driver"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -243,6 +244,32 @@ func TestGeneratedWebTextsEscapeMessageSyntax(t *testing.T) {
 	} {
 		if zh, en := texts[i18n.ZhCN][key], texts[i18n.EnUS][key]; zh != want[0] || en != want[1] {
 			t.Errorf("%s must read %q / %q, got %q / %q", key, want[0], want[1], zh, en)
+		}
+	}
+}
+
+// 生成时只有中文（表注释、字段说明）和英文（由表名、列名推出）两个来源：繁中界面用中文，其他语言先用英文，由人工补译。
+func TestGeneratedTextsFillOtherLanguagesFromChineseOrEnglish(t *testing.T) {
+	data, err := generator.BuildTplData("admin_sample", "system", "示例管理", "shared", consts.GenTypeCrud, `{"autoOps":[]}`,
+		`[{"name":"id","goName":"Id","goType":"int64","tsName":"id","tsType":"string","isPrimary":true,"dc":"ID"},
+		  {"name":"title","goName":"Title","goType":"string","tsName":"title","tsType":"string","isEdit":true,"isRequired":true,"formMode":"Input","dc":"标题"}]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, texts := range map[string]map[i18n.Lang]map[string]string{
+		"web": generator.WebTexts(data), "server": generator.FieldTexts(data),
+	} {
+		if len(texts[i18n.ZhCN]) == 0 {
+			t.Fatalf("%s texts must not be empty", name)
+		}
+		for _, lang := range i18n.Languages {
+			want := texts[i18n.EnUS]
+			if i18n.IsChinese(lang) {
+				want = texts[i18n.ZhCN]
+			}
+			if !maps.Equal(texts[lang], want) {
+				t.Errorf("%s texts in %s = %v, want %v", name, lang, texts[lang], want)
+			}
 		}
 	}
 }

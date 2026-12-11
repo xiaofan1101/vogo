@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "Le code du poste existe déjà.",
+  "post.code_filter_too_long": "Le filtre sur le code du poste ne peut pas dépasser 200 caractères.",
+  "post.code_required": "Saisissez un code de poste.",
+  "post.code_too_long": "Le code du poste ne peut pas dépasser 64 caractères.",
+  "post.delete_ids_required": "Sélectionnez les postes à supprimer.",
+  "post.ids_required": "Sélectionnez des postes.",
+  "post.name_required": "Saisissez un nom de poste.",
+  "post.name_too_long": "Le nom du poste ne peut pas dépasser 64 caractères.",
+  "post.not_found": "Le poste n'existe pas.",
+  "post.not_found_or_deleted": "Le poste n'existe pas ou a été supprimé.",
+  "post.seed.ceo": "Directeur général",
+  "post.seed.cto": "Directeur technique",
+  "post.seed.dev": "Développeur",
+  "post.some_not_found": "Certains postes n'existent pas ou ont été supprimés. Actualisez la page et réessayez."
+}

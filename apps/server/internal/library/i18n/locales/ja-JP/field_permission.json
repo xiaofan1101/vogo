@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "現在のロールには選択したフィールドを参照または変更する権限がありません",
+  "field_permission.field_not_writable": "現在のロールにはフィールドを変更する権限がありません：{field}",
+  "field_permission.param_key_duplicate": "パラメーター内のキー {key} が重複しています",
+  "field_permission.param_name_invalid": "パラメーター名 {name} の書き方が無効です"
+}

@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "添付ファイルがあなたのデータ権限の範囲外のため、完全削除の取り消しや再試行はできません",
+  "queue_ops.attachment_purge_withdrawn": "管理者が完全削除を取り消しました。ファイルはごみ箱に残っています",
+  "queue_ops.attachment_subject": "添付ファイル {id}",
+  "queue_ops.attachment_subject_orphan": "所有者のいないファイル",
+  "queue_ops.attachment_subject_uploading": "アップロード中のファイル",
+  "queue_ops.delivery_cancelled_by_admin": "管理者によりキャンセルされました",
+  "queue_ops.incident_subject": "イベント {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "キュー項目が存在しないか、ステータスが変更されています",
+  "queue_ops.orphan_cleanup_not_cancellable": "所有者のいないファイルのクリーンアップは取り消せません。取り消せるのは完全削除の申請のみです",
+  "queue_ops.queue_unsupported": "サポートされていないキューの種類です",
+  "queue_ops.system_file_cleanup_not_cancellable": "システムが生成したファイルの期限切れクリーンアップは取り消せません"
+}

@@ -175,7 +175,7 @@ func FieldTexts(data TplData) map[i18n.Lang]map[string]string {
 		zh, en := ResourceNames(data)
 		add([]fieldRule{{key: data.ReferenceTableNameKey(), zh: zh, en: en}})
 	}
-	return texts
+	return withOtherLanguages(texts)
 }
 
 // chineseLabel 是中文文字里的字段名：字段说明，没填时用列名。

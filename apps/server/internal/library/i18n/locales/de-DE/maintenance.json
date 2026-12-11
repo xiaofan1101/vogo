@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Dieses Bereinigungsziel der globalen Aufbewahrungsrichtlinie ist nicht zulässig.",
+  "maintenance.orphan_child_invalid": "Die untergeordnete Tabelle der Prüfung auf verwaiste Datensätze ist ungültig.",
+  "maintenance.orphan_identifier_invalid": "Der Bezeichner der Prüfung auf verwaiste Datensätze ist ungültig.",
+  "maintenance.orphan_parent_invalid": "Die übergeordnete Tabelle der Prüfung auf verwaiste Datensätze ist ungültig.",
+  "maintenance.orphans_found": "{count} Arten verwaister Beziehungen gefunden. Bitte beheben Sie sie manuell: {items}",
+  "maintenance.purge_claim_failed": "Mandant {tenant} konnte nicht in den Bereinigungsstatus versetzt werden: {error}",
+  "maintenance.purge_failed": "Die Daten von Mandant {tenant} konnten nicht bereinigt werden: {error}",
+  "maintenance.purge_target_invalid": "Dieses Bereinigungsziel für den public-Mandanten ist nicht zulässig.",
+  "maintenance.retention_target_invalid": "Dieses Bereinigungsziel der Aufbewahrungsrichtlinie ist nicht zulässig."
+}

@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "L'ID de l'élément de file d'attente est obligatoire.",
+  "queue.name_invalid": "La file d'attente est invalide.",
+  "queue.name_required": "Sélectionnez une file d'attente.",
+  "queue.retry_required": "Sélectionnez les éléments de file d'attente à réessayer.",
+  "queue.status_too_long": "Le statut de la file d'attente ne peut pas dépasser 16 caractères."
+}

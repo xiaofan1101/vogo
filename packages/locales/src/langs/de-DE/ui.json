@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Bitte geben Sie {0} ein",
+    "selectRequired": "Bitte wählen Sie {0} aus",
+    "minLength": "{0} muss mindestens {1} Zeichen lang sein",
+    "maxLength": "{0} darf höchstens {1} Zeichen lang sein",
+    "length": "{0} muss genau {1} Zeichen lang sein",
+    "alreadyExists": "{0} `{1}` ist bereits vorhanden",
+    "startWith": "{0} muss mit {1} beginnen",
+    "invalidURL": "Bitte geben Sie einen gültigen Link ein",
+    "sizeLimit": "Die Dateigröße darf {0} MB nicht überschreiten",
+    "previewWarning": "Die Datei kann nicht geöffnet werden, da keine URL oder Vorschauadresse verfügbar ist"
+  },
+  "actionTitle": {
+    "edit": "{0} bearbeiten",
+    "create": "{0} hinzufügen",
+    "delete": "{0} löschen",
+    "view": "{0} anzeigen"
+  },
+  "actionMessage": {
+    "deleteConfirm": "Möchten Sie {0} wirklich löschen?",
+    "deleting": "{0} wird gelöscht ...",
+    "deleteSuccess": "{0} wurde gelöscht",
+    "operationSuccess": "Vorgang erfolgreich",
+    "operationFailed": "Vorgang fehlgeschlagen"
+  },
+  "placeholder": {
+    "input": "Bitte eingeben",
+    "select": "Bitte auswählen",
+    "upload": "Zum Hochladen klicken"
+  },
+  "captcha": {
+    "title": "Bitte schließen Sie die Sicherheitsüberprüfung ab",
+    "sliderSuccessText": "Überprüfung bestanden",
+    "sliderDefaultText": "Schieberegler gedrückt halten und ziehen",
+    "sliderRotateDefaultTip": "Zum Aktualisieren auf das Bild klicken",
+    "sliderTranslateDefaultTip": "Zum Aktualisieren auf das Bild klicken",
+    "sliderRotateFailTip": "Überprüfung fehlgeschlagen",
+    "sliderRotateSuccessTip": "Überprüfung erfolgreich, Dauer {0} Sekunden",
+    "sliderTranslateFailTip": "Überprüfung fehlgeschlagen",
+    "sliderTranslateSuccessTip": "Überprüfung erfolgreich, Dauer {0} Sekunden",
+    "alt": "Unterstützt den Wert des src-Attributs eines img-Tags",
+    "refreshAriaLabel": "CAPTCHA aktualisieren",
+    "confirmAriaLabel": "Auswahl bestätigen",
+    "confirm": "Bestätigen",
+    "pointAriaLabel": "Klickpunkt",
+    "clickInOrder": "Bitte der Reihe nach klicken"
+  },
+  "iconPicker": {
+    "placeholder": "Symbol auswählen",
+    "search": "Symbol suchen ..."
+  },
+  "jsonViewer": {
+    "copy": "Kopieren",
+    "copied": "Kopiert"
+  },
+  "about": {
+    "title": "Über das Projekt",
+    "description": "Eine moderne, sofort einsatzbereite Lösung für Verwaltungsoberflächen auf Basis aktueller Technologien wie Vue 3.0, Vite, TailwindCSS und TypeScript. Sie folgt strengen Codierungsstandards, bietet umfangreiche Konfigurationsoptionen und soll mittleren und großen Projekten eine sofort nutzbare Lösung mit zahlreichen Beispielen bereitstellen. Zugleich eignet sie sich hervorragend zum Erlernen und Vertiefen von Frontend-Technologien.",
+    "basicInformation": "Basisinformationen",
+    "version": "Version",
+    "license": "Open-Source-Lizenz",
+    "buildTime": "Letzter Build",
+    "homepage": "Startseite",
+    "documentation": "Dokumentation",
+    "preview": "Vorschau",
+    "author": "Autor",
+    "viewLink": "Anzeigen",
+    "productionDependencies": "Produktionsabhängigkeiten",
+    "developmentDependencies": "Entwicklungsabhängigkeiten"
+  },
+  "workbenchHeader": {
+    "todo": "Aufgaben",
+    "projects": "Projekte",
+    "teams": "Teams"
+  },
+  "crop": {
+    "title": "Bild zuschneiden",
+    "titleTip": "Seitenverhältnis {0}",
+    "confirm": "Zuschneiden",
+    "cancel": "Zuschneiden abbrechen",
+    "errorTip": "Fehler beim Zuschneiden",
+    "loadTimeout": "Zeitüberschreitung beim Laden des Bildes (10 Sekunden)",
+    "loadFailed": "Bild konnte nicht geladen werden: {0}",
+    "originalImage": "Zuzuschneidendes Originalbild"
+  },
+  "formArray": {
+    "actions": "Aktionen",
+    "addRow": "Zeile hinzufügen",
+    "empty": "Keine Daten"
+  },
+  "tiptap": {
+    "placeholder": "Bitte geben Sie den Inhalt ein ...",
+    "prompts": {
+      "image": "Bitte geben Sie die Bildadresse ein",
+      "link": "Bitte geben Sie die Linkadresse ein"
+    },
+    "toolbar": {
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "underline": "Unterstrichen",
+      "strike": "Durchgestrichen",
+      "code": "Inline-Code",
+      "codeBlock": "Codeblock",
+      "heading": "Überschrift",
+      "paragraph": "Fließtext",
+      "heading1": "Überschrift 1",
+      "heading2": "Überschrift 2",
+      "heading3": "Überschrift 3",
+      "heading4": "Überschrift 4",
+      "bulletList": "Aufzählung",
+      "orderedList": "Nummerierte Liste",
+      "blockquote": "Zitat",
+      "link": "Link",
+      "unlink": "Link entfernen",
+      "image": "Bild",
+      "imageUrl": "Bild-URL",
+      "imageUpload": "Lokal hochladen",
+      "textColor": "Textfarbe",
+      "highlightColor": "Hervorhebungsfarbe",
+      "alignLeft": "Linksbündig",
+      "alignCenter": "Zentriert",
+      "alignRight": "Rechtsbündig",
+      "preview": "Vorschau",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "clear": "Löschen"
+    },
+    "upload": {
+      "fileTooLarge": "Die Dateigröße überschreitet das Limit",
+      "fileTypeNotAllowed": "Dateityp wird nicht unterstützt",
+      "onlySingleImage": "Es kann nur ein Bild hochgeladen werden; das erste wurde ausgewählt",
+      "uploadFailed": "Hochladen fehlgeschlagen"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Hoppla! Seite nicht gefunden",
+    "pageNotFoundDesc": "Die gesuchte Seite konnte leider nicht gefunden werden.",
+    "forbidden": "Hoppla! Zugriff verweigert",
+    "forbiddenDesc": "Sie haben leider keine Berechtigung für diese Seite.",
+    "internalError": "Hoppla! Ein Fehler ist aufgetreten",
+    "internalErrorDesc": "Auf dem Server ist leider ein Fehler aufgetreten.",
+    "offline": "Offline-Seite",
+    "offlineError": "Hoppla! Netzwerkfehler",
+    "offlineErrorDesc": "Es kann leider keine Verbindung zum Internet hergestellt werden. Bitte prüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
+    "comingSoon": "Demnächst verfügbar",
+    "http": {
+      "requestTimeout": "Zeitüberschreitung der Anfrage. Bitte versuchen Sie es später erneut.",
+      "networkError": "Netzwerkfehler. Bitte prüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
+      "badRequest": "Fehlerhafte Anfrage. Bitte prüfen Sie Ihre Eingaben und versuchen Sie es erneut.",
+      "unauthorized": "Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an, um fortzufahren.",
+      "forbidden": "Zugriff verweigert. Sie haben keine Berechtigung für diese Ressource.",
+      "notFound": "Nicht gefunden. Die angeforderte Ressource existiert nicht.",
+      "internalServerError": "Interner Serverfehler. Bitte versuchen Sie es später erneut."
+    }
+  },
+  "widgets": {
+    "document": "Dokumentation",
+    "qa": "Fragen & Hilfe",
+    "setting": "Einstellungen",
+    "logoutTip": "Möchten Sie sich abmelden?",
+    "viewAll": "Alle Nachrichten anzeigen",
+    "notifications": "Benachrichtigungen",
+    "markAllAsRead": "Alle als gelesen markieren",
+    "clearNotifications": "Leeren",
+    "checkUpdatesTitle": "Neue Version verfügbar",
+    "checkUpdatesDescription": "Klicken Sie zum Aktualisieren, um die neueste Version zu laden",
+    "search": {
+      "title": "Suche",
+      "searchNavigate": "Navigationsmenü durchsuchen",
+      "select": "Auswählen",
+      "navigate": "Navigieren",
+      "close": "Schließen",
+      "noResults": "Keine Suchergebnisse gefunden",
+      "noRecent": "Kein Suchverlauf",
+      "recent": "Suchverlauf"
+    },
+    "lockScreen": {
+      "title": "Bildschirm sperren",
+      "placeholder": "Bitte geben Sie Ihr Anmeldepasswort ein",
+      "locked": "Bildschirm gesperrt",
+      "lockedJustNow": "Gerade gesperrt",
+      "lockedMinutes": "Seit {minutes} Min. gesperrt",
+      "lockedHours": "Seit {hours} Std. {minutes} Min. gesperrt",
+      "greeting": {
+        "morning": "Guten Morgen, {name}",
+        "noon": "Guten Tag, {name}",
+        "afternoon": "Guten Tag, {name}",
+        "evening": "Guten Abend, {name}"
+      },
+      "unlock": "Entsperren",
+      "backToLogin": "Zurück zur Anmeldung",
+      "unlockUnsupported": "Diese Anwendung kann auf dem Sperrbildschirm nicht entsperrt werden. Bitte kehren Sie zur Anmeldeseite zurück und melden Sie sich erneut an."
+    },
+    "timezone": {
+      "setTimezone": "Zeitzone festlegen",
+      "setSuccess": "Zeitzone wurde festgelegt",
+      "search": "Nach Zeitzonenname oder Versatz suchen, z. B. Shanghai, +08",
+      "noMatch": "Keine passende Zeitzone"
+    }
+  }
+}

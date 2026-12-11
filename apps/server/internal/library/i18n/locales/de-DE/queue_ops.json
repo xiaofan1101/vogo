@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "Der Anhang liegt außerhalb Ihres Datenbereichs. Sie können seine endgültige Löschung daher weder zurückziehen noch wiederholen.",
+  "queue_ops.attachment_purge_withdrawn": "Ein Administrator hat die endgültige Löschung zurückgezogen. Die Datei verbleibt im Papierkorb.",
+  "queue_ops.attachment_subject": "Anhang {id}",
+  "queue_ops.attachment_subject_orphan": "Verwaiste Datei",
+  "queue_ops.attachment_subject_uploading": "Datei wird hochgeladen",
+  "queue_ops.delivery_cancelled_by_admin": "Von einem Administrator abgebrochen.",
+  "queue_ops.incident_subject": "Vorfall {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "Der Warteschlangeneintrag existiert nicht oder sein Status hat sich geändert.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Die Bereinigung verwaister Dateien kann nicht abgebrochen werden. Nur Anträge auf endgültige Löschung können zurückgezogen werden.",
+  "queue_ops.queue_unsupported": "Der Warteschlangentyp wird nicht unterstützt.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Die Bereinigung abgelaufener, vom System erzeugter Dateien kann nicht zurückgezogen werden."
+}

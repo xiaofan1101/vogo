@@ -1,0 +1,22 @@
+{
+  "encryption.field_too_long": "La valeur est trop longue",
+  "encryption.fields.cacheExtendSeconds": "Prolongation à chaque utilisation (secondes)",
+  "encryption.fields.cacheInitialSeconds": "Expiration initiale du cache de déchiffrement (secondes)",
+  "encryption.fields.cacheMaxAgeSeconds": "Durée maximale de conservation dans le cache de déchiffrement (secondes)",
+  "encryption.fields.cacheMaxEntries": "Nombre maximal d'entrées du cache de déchiffrement",
+  "encryption.fields.maxUses": "Nombre maximal de chiffrements par clé de données",
+  "encryption.fields.reuseSeconds": "Durée de réutilisation d'une clé de données (secondes)",
+  "encryption.fingerprint_invalid": "L'empreinte de la clé principale locale doit comporter 16 caractères hexadécimaux",
+  "encryption.history_in_use": "Des données chiffrées peuvent encore utiliser cette ancienne clé principale. Exécutez un rechiffrement après son remplacement et vérifiez dans les statistiques qu'il ne reste plus aucune donnée chiffrée avec elle",
+  "encryption.history_not_found": "Cette ancienne clé principale est introuvable",
+  "encryption.kms_config_invalid": "Les paramètres KMS sont invalides : {reason}",
+  "encryption.local_key_missing_on_node": "Le serveur qui traite cette requête ne dispose d'aucun fichier de clé principale locale avec l'empreinte {fingerprint}. Placez d'abord le fichier de clé dans le répertoire des clés principales locales de chaque serveur",
+  "encryption.master_key_missing": "Aucune clé principale de chiffrement n'est configurée. Un administrateur de la plateforme doit en configurer une dans « Gestion du système → Paramètres système → Clé principale de chiffrement » avant de pouvoir utiliser cette fonctionnalité.",
+  "encryption.mode_invalid": "La source de la clé principale doit être un KMS externe ou une clé principale locale",
+  "encryption.number_out_of_range": "{name} doit être compris entre {min} et {max}",
+  "encryption.provider_invalid": "Le fournisseur KMS doit être AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure ou Google Cloud",
+  "encryption.rewrap_running": "Une tâche de rechiffrement est déjà en cours. Attendez qu'elle se termine",
+  "encryption.self_test_failed": "L'autotest de la clé principale a échoué (les données chiffrées n'ont pas pu être déchiffrées) : {reason}",
+  "encryption.signing_key_still_readable": "La clé de signature peut encore être déchiffrée et n'a pas besoin d'être réinitialisée. Décochez « Réinitialiser la clé de signature » et enregistrez à nouveau",
+  "encryption.signing_key_unavailable": "La clé de signature ne peut pas être déchiffrée avec l'ancienne clé principale : celle-ci est peut-être perdue, ou le serveur qui traite cette requête ne dispose pas du fichier de clé principale. Si l'ancienne clé principale peut être récupérée, restaurez-la d'abord (replacez le fichier de clé principale locale sur chaque serveur, ou rétablissez l'accès au KMS) et enregistrez à nouveau ; si elle ne pourra jamais être récupérée, choisissez « Réinitialiser la clé de signature » et enregistrez"
+}

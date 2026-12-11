@@ -1,0 +1,16 @@
+{
+  "access.account_inactive": "アカウントまたは ID ソースのステータスが無効になりました。もう一度ログインしてください",
+  "access.audit_unavailable": "監査サービスは一時的に利用できません。しばらくしてからもう一度お試しください",
+  "access.auth_origin_untrusted": "認証リクエストの送信元が信頼されていません",
+  "access.config_unavailable": "システム設定は一時的に利用できません。しばらくしてからもう一度お試しください",
+  "access.forbidden": "操作権限がありません",
+  "access.initial_password_change_required": "先に初期パスワードを変更してください",
+  "access.ip_blocked": "あなたの IP からのアクセスは禁止されています",
+  "access.mfa_setup_required": "先に 2 段階認証を有効にしてください",
+  "access.open_api_forbidden": "API が公開されていないか、この呼び出しは許可されていません",
+  "access.password_expired": "パスワードの有効期限が切れています。先にパスワードを変更してください",
+  "access.permission_check_failed": "権限の確認に失敗しました",
+  "access.platform_admin_required": "プラットフォーム管理権限がありません",
+  "access.route_permission_missing": "このエンドポイントには権限ルールが設定されていません",
+  "access.too_many_requests": "リクエストが頻繁すぎます。しばらくしてからもう一度お試しください"
+}

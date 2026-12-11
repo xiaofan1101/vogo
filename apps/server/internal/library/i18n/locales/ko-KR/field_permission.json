@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "현재 역할로는 선택한 필드에 접근하거나 수정할 수 없습니다.",
+  "field_permission.field_not_writable": "현재 역할로는 다음 필드를 수정할 수 없습니다: {field}",
+  "field_permission.param_key_duplicate": "파라미터의 키 {key}이(가) 중복되었습니다.",
+  "field_permission.param_name_invalid": "파라미터 이름 {name}의 형식이 유효하지 않습니다."
+}

@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "Das CAPTCHA darf höchstens 16 Zeichen lang sein.",
+  "captcha.id_invalid": "Die CAPTCHA-ID ist ungültig.",
+  "captcha.invalid": "Das CAPTCHA ist falsch oder abgelaufen. Bitte geben Sie es erneut ein.",
+  "captcha.required": "Bitte geben Sie das Bild-CAPTCHA ein.",
+  "captcha.too_frequent": "CAPTCHAs werden zu häufig angefordert. Bitte versuchen Sie es später erneut.",
+  "captcha.unavailable": "Der CAPTCHA-Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut."
+}

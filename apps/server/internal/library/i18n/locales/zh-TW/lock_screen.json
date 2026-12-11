@@ -1,0 +1,9 @@
+{
+  "lock_screen.auto_lock_exceeds_limit": "自動鎖定螢幕時間不能超過管理員設定的 {duration}，也不能關閉",
+  "lock_screen.auto_lock_invalid": "自動鎖定螢幕時間的取值無效",
+  "lock_screen.background_override_disabled": "管理員沒有開啟個人鎖定畫面背景設定，鎖定畫面背景統一由系統設定決定",
+  "lock_screen.color_invalid": "鎖定畫面背景顏色無效",
+  "lock_screen.image_unavailable": "所選圖片不存在或已停用，請重新選擇",
+  "lock_screen.mode_invalid": "鎖定畫面背景方式無效",
+  "lock_screen.play_mode_invalid": "圖片播放方式無效"
+}

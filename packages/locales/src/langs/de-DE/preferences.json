@@ -1,0 +1,245 @@
+{
+  "title": "Präferenzen",
+  "subtitle": "Präferenzen anpassen & in Echtzeit anzeigen",
+  "enableStickyPreferencesNavigationBar": "Navigationsleiste der Präferenzen fixieren",
+  "disableStickyPreferencesNavigationBar": "Fixierung der Navigationsleiste der Präferenzen aufheben",
+  "resetTitle": "Präferenzen zurücksetzen",
+  "resetTip": "Die Daten wurden geändert. Klicken Sie hier, um sie zurückzusetzen",
+  "resetSuccess": "Präferenzen wurden zurückgesetzt",
+  "appearance": "Darstellung",
+  "layout": "Layout",
+  "content": "Inhalt",
+  "other": "Sonstiges",
+  "wide": "Fließend",
+  "compact": "Feste Breite",
+  "followSystem": "Wie System",
+  "vertical": "Vertikal",
+  "verticalTip": "Vertikaler Menümodus an der Seite",
+  "horizontal": "Horizontal",
+  "horizontalTip": "Horizontaler Menümodus, alle Menüs werden oben angezeigt",
+  "twoColumn": "Zweispaltiges Menü",
+  "twoColumnTip": "Vertikaler zweispaltiger Menümodus",
+  "headerSidebarNav": "Seitennavigation",
+  "headerSidebarNavTip": "Kopfzeile in voller Breite mit Seitennavigation",
+  "headerTwoColumn": "Gemischt zweispaltig",
+  "headerTwoColumnTip": "Zweispaltiges und horizontales Menü gleichzeitig",
+  "mixedMenu": "Gemischt vertikal",
+  "mixedMenuTip": "Vertikales und horizontales Menü gleichzeitig",
+  "fullContent": "Inhalt im Vollbild",
+  "fullContentTip": "Keine Menüs anzeigen, nur den Inhaltsbereich",
+  "normal": "Normal",
+  "plain": "Schlicht",
+  "rounded": "Abgerundet",
+  "copyPreferences": "Präferenzen kopieren",
+  "enableCopyPreferences": "Schaltfläche „Präferenzen kopieren“ anzeigen",
+  "copyPreferencesSuccessTitle": "Kopiert",
+  "copyPreferencesSuccess": "Kopiert. Bitte überschreiben Sie die Werte in `src/preferences.ts` unter app",
+  "clearAndLogout": "Cache leeren & abmelden",
+  "mode": "Modus",
+  "general": "Allgemein",
+  "language": "Sprache",
+  "timezone": "Zeitzone",
+  "dynamicTitle": "Dynamischer Titel",
+  "watermark": "Wasserzeichen",
+  "watermarkContent": "Bitte geben Sie den Wasserzeichentext ein",
+  "checkUpdates": "Regelmäßig nach Updates suchen",
+  "position": {
+    "title": "Position der Präferenzen",
+    "header": "Kopfzeile",
+    "auto": "Automatisch",
+    "fixed": "Fixiert",
+    "userDropdown": "Benutzer-Dropdown"
+  },
+  "sidebar": {
+    "buttons": "Schaltflächen anzeigen",
+    "buttonFixed": "Schaltfläche „Fixieren“",
+    "buttonCollapsed": "Schaltfläche „Einklappen“",
+    "title": "Seitenleiste",
+    "width": "Breite",
+    "visible": "Seitenleiste anzeigen",
+    "draggable": "Seitenleistenmenü ziehen",
+    "collapsed": "Menü einklappen",
+    "collapsedShowTitle": "Menünamen im eingeklappten Zustand anzeigen",
+    "autoActivateChild": "Untermenü automatisch aktivieren",
+    "autoActivateChildTip": "Beim Klick auf ein Menü der obersten Ebene wird automatisch das erste oder zuletzt aktivierte Untermenü aktiviert",
+    "expandOnHover": "Beim Überfahren ausklappen",
+    "expandOnHoverTip": "Wenn der Mauszeiger über dem eingeklappten Bereich steht, klappt `Aktiviert` das aktuelle Untermenü aus und `Deaktiviert` die gesamte Seitenleiste"
+  },
+  "tabbar": {
+    "title": "Tab-Leiste",
+    "enable": "Tab-Leiste aktivieren",
+    "icon": "Symbole in der Tab-Leiste anzeigen",
+    "showMore": "Schaltfläche „Mehr“ anzeigen",
+    "showMaximize": "Schaltfläche „Maximieren“ anzeigen",
+    "persist": "Tabs dauerhaft speichern",
+    "visitHistory": "Besuchsverlauf",
+    "visitHistoryTip": "Wenn aktiviert, speichert die Tab-Leiste den Besuchsverlauf der Tabs\nBeim Schließen des aktuellen Tabs wird automatisch der zuvor geöffnete Tab ausgewählt",
+    "maxCount": "Maximale Anzahl Tabs",
+    "maxCountTip": "Wird beim Öffnen eines neuen Tabs die maximale Anzahl überschritten,\nwird automatisch der älteste Tab geschlossen\n0 bedeutet keine Begrenzung",
+    "draggable": "Sortieren per Drag & Drop aktivieren",
+    "wheelable": "Vertikales Mausrad aktivieren",
+    "middleClickClose": "Tab mit mittlerer Maustaste schließen",
+    "wheelableTip": "Wenn aktiviert, reagiert die Tab-Leiste auf vertikales Scrollen mit dem Mausrad.\nWenn deaktiviert, reagiert sie nur auf horizontales Scrollen des Systems (Umschalttaste gedrückt halten und Mausrad drehen)",
+    "styleType": {
+      "title": "Tab-Stil",
+      "chrome": "Chrome",
+      "card": "Karte",
+      "plain": "Schlicht",
+      "brisk": "Leicht"
+    },
+    "contextMenu": {
+      "reload": "Neu laden",
+      "close": "Schließen",
+      "pin": "Anheften",
+      "unpin": "Lösen",
+      "closeLeft": "Tabs links schließen",
+      "closeRight": "Tabs rechts schließen",
+      "closeOther": "Andere Tabs schließen",
+      "closeAll": "Alle Tabs schließen",
+      "openInNewWindow": "In neuem Fenster öffnen",
+      "maximize": "Maximieren",
+      "restoreMaximize": "Wiederherstellen"
+    }
+  },
+  "navigationMenu": {
+    "title": "Navigationsmenü",
+    "style": "Stil des Navigationsmenüs",
+    "accordion": "Akkordeonmodus für Seitennavigation",
+    "split": "Navigationsmenü trennen",
+    "splitTip": "Wenn aktiviert, zeigt die Seitenleiste die Untermenüs des in der Kopfzeile gewählten Menüs"
+  },
+  "breadcrumb": {
+    "title": "Brotkrümelnavigation",
+    "enable": "Brotkrümelnavigation aktivieren",
+    "icon": "Brotkrümelsymbole anzeigen",
+    "home": "Schaltfläche „Startseite“ anzeigen",
+    "style": "Stil der Brotkrümelnavigation",
+    "hideOnlyOne": "Bei nur einem Eintrag ausblenden",
+    "background": "Hintergrund"
+  },
+  "animation": {
+    "title": "Animation",
+    "loading": "Ladeanzeige beim Seitenwechsel",
+    "transition": "Animation beim Seitenwechsel",
+    "progress": "Fortschrittsbalken beim Seitenwechsel"
+  },
+  "theme": {
+    "title": "Design",
+    "radius": "Eckenradius",
+    "fontSize": "Schriftgröße",
+    "fontSizeTip": "Globale Schriftgröße anpassen, mit Live-Vorschau",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "darkSidebar": "Dunkle Seitenleiste",
+    "darkSidebarTip": "Verfügbar, wenn das Design hell ist und das Layout weder „Horizontal“ noch „Inhalt im Vollbild“ ist",
+    "darkSidebarSub": "Dunkle Unterleiste der Seitenleiste",
+    "darkSidebarSubTip": "Verfügbar, wenn das Design hell ist, die dunkle Seitenleiste aktiviert ist und das Layout den zweispaltigen Menümodus verwendet",
+    "darkHeader": "Dunkle Kopfzeile",
+    "weakMode": "Modus für Farbsehschwäche",
+    "grayMode": "Graustufenmodus",
+    "builtin": {
+      "title": "Integrierte Designs",
+      "default": "Standard",
+      "violet": "Violett",
+      "pink": "Kirschblütenrosa",
+      "rose": "Rosenrot",
+      "skyBlue": "Himmelblau",
+      "deepBlue": "Dunkelblau",
+      "green": "Hellgrün",
+      "deepGreen": "Dunkelgrün",
+      "orange": "Orange",
+      "yellow": "Zitronengelb",
+      "zinc": "Zinkgrau",
+      "neutral": "Neutral",
+      "slate": "Schiefergrau",
+      "gray": "Mittelgrau",
+      "custom": "Benutzerdefiniert"
+    }
+  },
+  "header": {
+    "title": "Kopfzeile",
+    "modeStatic": "Statisch",
+    "modeFixed": "Fixiert",
+    "modeAuto": "Automatisch aus- und einblenden",
+    "modeAutoScroll": "Beim Scrollen aus- und einblenden",
+    "visible": "Kopfzeile anzeigen",
+    "menuAlign": "Menüposition",
+    "menuAlignStart": "Links",
+    "menuAlignEnd": "Rechts",
+    "menuAlignCenter": "Zentriert"
+  },
+  "footer": {
+    "title": "Fußzeile",
+    "visible": "Fußzeile anzeigen",
+    "fixed": "Unten fixieren"
+  },
+  "copyright": {
+    "title": "Copyright",
+    "enable": "Copyright aktivieren",
+    "companyName": "Firmenname",
+    "companySiteLink": "Firmenwebsite",
+    "date": "Datum",
+    "icp": "ICP-Registrierungsnummer",
+    "icpLink": "ICP-Website-Link"
+  },
+  "shortcutKeys": {
+    "title": "Tastenkürzel",
+    "global": "Global",
+    "search": "Globale Suche",
+    "logout": "Abmelden",
+    "escape": "Aktuelles Fenster schließen",
+    "preferences": "Präferenzen"
+  },
+  "widget": {
+    "title": "Widgets",
+    "globalSearch": "Globale Suche",
+    "globalSearchPosition": "Position der globalen Suche",
+    "fullscreen": "Vollbild",
+    "fullscreenPosition": "Position der Vollbild-Schaltfläche",
+    "themeToggle": "Designwechsel",
+    "themeTogglePosition": "Position des Designwechsels",
+    "languageToggle": "Sprachwechsel",
+    "languageTogglePosition": "Position des Sprachwechsels",
+    "notification": "Benachrichtigungen",
+    "notificationPosition": "Position der Benachrichtigungen",
+    "sidebarToggle": "Umschalten der Seitenleiste aktivieren",
+    "lockScreen": "Bildschirmsperre",
+    "lockScreenPosition": "Position der Sperrschaltfläche",
+    "logoutButtonPosition": "Position der Abmeldeschaltfläche",
+    "header": "Kopfzeile",
+    "userDropdown": "Benutzer-Dropdown",
+    "hidden": "Ausgeblendet",
+    "refresh": "Aktualisieren",
+    "refreshPosition": "Position der Aktualisierungsschaltfläche",
+    "timezone": "Zeitzone",
+    "timezonePosition": "Position der Zeitzonenschaltfläche"
+  },
+  "antd": {
+    "tabLabel": "Antd-Erweiterung",
+    "title": "Geschäftspräferenzen",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "Vollbildmodus für Formulare aktivieren",
+        "tip": "Unterprojekte können diese Erweiterungskonfiguration in ihren eigenen Geschäftsszenarien auslesen."
+      },
+      "tenantMode": {
+        "label": "Mandantenmodus",
+        "options": {
+          "single": {
+            "label": "Einzelmandant"
+          },
+          "multi": {
+            "label": "Mehrmandanten"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "Standardanzahl pro Seite"
+      },
+      "reportTitle": {
+        "label": "Standardtitel für Berichte",
+        "placeholder": "Bitte geben Sie den Standardtitel für Berichte ein"
+      }
+    }
+  }
+}

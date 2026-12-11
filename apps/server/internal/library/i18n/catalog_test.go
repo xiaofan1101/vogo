@@ -11,57 +11,76 @@ import (
 
 var hanPattern = regexp.MustCompile(`\p{Han}`)
 
-// 翻译表：每个领域一个文件，编码以文件名开头；中英文编码相同、参数相同；英文里没有中文。
+// 不该出现汉字的语言：拼音文字和韩文。繁中、日文本身用汉字，不在此列。
+var languagesWithoutHan = []Lang{EnUS, KoKR, FrFR, DeDE}
+
+// 翻译表：每个领域一个文件，编码以文件名开头；每种语言的文件、编码、参数都和 zh-CN 相同；拼音文字和韩文里没有汉字。
 func TestCatalogFilesAreConsistent(t *testing.T) {
 	files := map[Lang]map[string]map[string]string{}
 	for _, lang := range Languages {
-		files[lang] = map[string]map[string]string{}
-		entries, err := fs.ReadDir(localeFiles, "locales/"+string(lang))
+		files[lang] = readLanguageFiles(t, lang)
+	}
+	zh := files[ZhCN]
+	for _, lang := range Languages {
+		if lang != ZhCN {
+			compareWithChinese(t, lang, zh, files[lang])
+		}
+	}
+}
+
+func readLanguageFiles(t *testing.T, lang Lang) map[string]map[string]string {
+	t.Helper()
+	entries, err := fs.ReadDir(localeFiles, "locales/"+string(lang))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]map[string]string{}
+	for _, entry := range entries {
+		if entry.IsDir() || path.Ext(entry.Name()) != ".json" {
+			t.Fatalf("%s/%s: only .json files belong in a language directory", lang, entry.Name())
+		}
+		messages, err := readCatalogFile(string(lang), entry.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, entry := range entries {
-			if entry.IsDir() || path.Ext(entry.Name()) != ".json" {
-				t.Fatalf("%s/%s: only .json files belong in a language directory", lang, entry.Name())
+		domain := strings.TrimSuffix(entry.Name(), ".json")
+		for key, text := range messages {
+			if !strings.HasPrefix(key, domain+".") {
+				t.Errorf("%s/%s: key %s must start with %s.", lang, entry.Name(), key, domain)
 			}
-			messages, err := readCatalogFile(string(lang), entry.Name())
-			if err != nil {
-				t.Fatal(err)
+			if strings.TrimSpace(text) == "" {
+				t.Errorf("%s/%s: key %s has empty text", lang, entry.Name(), key)
 			}
-			domain := strings.TrimSuffix(entry.Name(), ".json")
-			for key, text := range messages {
-				if !strings.HasPrefix(key, domain+".") {
-					t.Errorf("%s/%s: key %s must start with %s.", lang, entry.Name(), key, domain)
-				}
-				if strings.TrimSpace(text) == "" {
-					t.Errorf("%s/%s: key %s has empty text", lang, entry.Name(), key)
-				}
-				if lang == EnUS && hanPattern.MatchString(text) {
-					t.Errorf("en-US/%s: key %s contains Chinese: %q", entry.Name(), key, text)
-				}
+			if slices.Contains(languagesWithoutHan, lang) && hanPattern.MatchString(text) {
+				t.Errorf("%s/%s: key %s contains Chinese: %q", lang, entry.Name(), key, text)
 			}
-			files[lang][entry.Name()] = messages
 		}
+		files[entry.Name()] = messages
 	}
-	zh, en := files[ZhCN], files[EnUS]
-	if !slices.Equal(sortedKeys(zh), sortedKeys(en)) {
-		t.Fatalf("zh-CN files %v and en-US files %v differ", sortedKeys(zh), sortedKeys(en))
+	return files
+}
+
+func compareWithChinese(t *testing.T, lang Lang, zh, other map[string]map[string]string) {
+	t.Helper()
+	if !slices.Equal(sortedKeys(zh), sortedKeys(other)) {
+		t.Errorf("zh-CN files %v and %s files %v differ", sortedKeys(zh), lang, sortedKeys(other))
+		return
 	}
 	for name, zhMessages := range zh {
-		enMessages := en[name]
+		messages := other[name]
 		for key, zhText := range zhMessages {
-			enText, ok := enMessages[key]
+			text, ok := messages[key]
 			if !ok {
-				t.Errorf("%s: en-US is missing %s", name, key)
+				t.Errorf("%s: %s is missing %s", name, lang, key)
 				continue
 			}
-			if !slices.Equal(placeholders(zhText), placeholders(enText)) {
-				t.Errorf("%s: %s placeholders differ: zh %v en %v", name, key, placeholders(zhText), placeholders(enText))
+			if !slices.Equal(placeholders(zhText), placeholders(text)) {
+				t.Errorf("%s: %s placeholders differ: zh %v %s %v", name, key, placeholders(zhText), lang, placeholders(text))
 			}
 		}
-		for key := range enMessages {
+		for key := range messages {
 			if _, ok := zhMessages[key]; !ok {
-				t.Errorf("%s: zh-CN is missing %s", name, key)
+				t.Errorf("%s: zh-CN is missing %s (found in %s)", name, key, lang)
 			}
 		}
 	}

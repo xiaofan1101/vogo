@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "허용되지 않는 전역 보존 정책 정리 대상입니다.",
+  "maintenance.orphan_child_invalid": "고아 데이터 점검의 하위 테이블이 유효하지 않습니다.",
+  "maintenance.orphan_identifier_invalid": "고아 데이터 점검의 식별자가 유효하지 않습니다.",
+  "maintenance.orphan_parent_invalid": "고아 데이터 점검의 상위 테이블이 유효하지 않습니다.",
+  "maintenance.orphans_found": "고아 관계 {count}종이 발견되었습니다. 직접 수정하세요: {items}",
+  "maintenance.purge_claim_failed": "테넌트 {tenant}을(를) 정리 상태로 전환하지 못했습니다: {error}",
+  "maintenance.purge_failed": "테넌트 {tenant}의 데이터를 정리하지 못했습니다: {error}",
+  "maintenance.purge_target_invalid": "허용되지 않는 public 테넌트 정리 대상입니다.",
+  "maintenance.retention_target_invalid": "허용되지 않는 보존 정책 정리 대상입니다."
+}

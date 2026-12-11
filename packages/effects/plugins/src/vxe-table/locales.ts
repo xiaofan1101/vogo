@@ -43,9 +43,20 @@ export const vxeLocaleAdapter = defineLocaleAdapter(
 );
 
 export const vxeLocales = {
+  'de-DE': () => import('vxe-pc-ui/es/language/de-DE'),
   'en-US': () => import('vxe-pc-ui/es/language/en-US'),
+  'fr-FR': () => import('vxe-pc-ui/es/language/fr-FR'),
+  'ja-JP': () => import('vxe-pc-ui/es/language/ja-JP'),
+  'ko-KR': () => import('vxe-pc-ui/es/language/ko-KR'),
   'zh-CN': () => import('vxe-pc-ui/es/language/zh-CN'),
+  'zh-TW': () => import('vxe-pc-ui/es/language/zh-TW'),
 };
+
+type VxeLocaleId = keyof typeof vxeLocales;
+
+function isVxeLocale(id: string): id is VxeLocaleId {
+  return Object.hasOwn(vxeLocales, id);
+}
 
 /** Called when the table is first imported, even if the language was selected earlier. */
 export function bindVxeLocale(api: Table, locale: Readonly<Ref<string>>) {
@@ -63,7 +74,7 @@ export function bindVxeLocale(api: Table, locale: Readonly<Ref<string>>) {
       onCleanup(() => {
         current = false;
       });
-      const lang = id === 'zh-CN' ? 'zh-CN' : 'en-US';
+      const lang = isVxeLocale(id) ? id : 'en-US';
       const { default: messages } = await vxeLocales[lang]();
       if (current && !selected) {
         standalone = { lang, messages };

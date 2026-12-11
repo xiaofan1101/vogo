@@ -1,0 +1,14 @@
+{
+  "title": "デモ",
+  "antd": "Ant Design Vue",
+  "vben": {
+    "title": "プロジェクト",
+    "about": "概要",
+    "document": "ドキュメント",
+    "antdv": "Ant Design Vue 版",
+    "antdv-next": "Antdv Next 版",
+    "naive-ui": "Naive UI 版",
+    "element-plus": "Element Plus 版",
+    "tdesign": "TDesign Vue 版"
+  }
+}

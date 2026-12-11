@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "로그인",
+    "register": "회원가입",
+    "codeLogin": "인증 코드 로그인",
+    "qrcodeLogin": "QR 코드 로그인",
+    "forgetPassword": "비밀번호 찾기",
+    "profile": "개인 센터"
+  },
+  "dashboard": {
+    "title": "개요",
+    "analytics": "분석",
+    "workspace": "워크스페이스",
+    "tenant": "테넌트",
+    "totalTenant": "전체 테넌트",
+    "user": "사용자",
+    "totalUser": "전체 사용자",
+    "online": "온라인 사용자 수",
+    "currentOnline": "현재 온라인",
+    "todayActive": "오늘 활성",
+    "todayActiveTotal": "오늘 활성 사용자 수",
+    "registerTrend": "가입 추이",
+    "activeTrend": "활성 추이"
+  }
+}

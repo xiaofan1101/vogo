@@ -1,0 +1,202 @@
+{
+  "formRules": {
+    "required": "Veuillez saisir {0}",
+    "selectRequired": "Veuillez sélectionner {0}",
+    "minLength": "{0} doit contenir au moins {1} caractères",
+    "maxLength": "{0} doit contenir au plus {1} caractères",
+    "length": "{0} doit contenir exactement {1} caractères",
+    "alreadyExists": "{0} `{1}` existe déjà",
+    "startWith": "{0} doit commencer par {1}",
+    "invalidURL": "Veuillez saisir un lien valide",
+    "sizeLimit": "La taille du fichier ne peut pas dépasser {0} Mo",
+    "previewWarning": "Impossible d'ouvrir le fichier : aucune URL ni adresse d'aperçu disponible"
+  },
+  "actionTitle": {
+    "edit": "Modifier {0}",
+    "create": "Ajouter {0}",
+    "delete": "Supprimer {0}",
+    "view": "Afficher {0}"
+  },
+  "actionMessage": {
+    "deleteConfirm": "Voulez-vous vraiment supprimer {0} ?",
+    "deleting": "Suppression de {0} en cours...",
+    "deleteSuccess": "{0} supprimé",
+    "operationSuccess": "Opération réussie",
+    "operationFailed": "Échec de l'opération"
+  },
+  "placeholder": {
+    "input": "Veuillez saisir",
+    "select": "Veuillez sélectionner",
+    "upload": "Cliquer pour téléverser"
+  },
+  "captcha": {
+    "title": "Veuillez effectuer la vérification de sécurité",
+    "sliderSuccessText": "Vérification réussie",
+    "sliderDefaultText": "Maintenez et faites glisser le curseur",
+    "sliderRotateDefaultTip": "Cliquez sur l'image pour l'actualiser",
+    "sliderTranslateDefaultTip": "Cliquez sur l'image pour l'actualiser",
+    "sliderRotateFailTip": "Échec de la vérification",
+    "sliderRotateSuccessTip": "Vérification réussie en {0} secondes",
+    "sliderTranslateFailTip": "Échec de la vérification",
+    "sliderTranslateSuccessTip": "Vérification réussie en {0} secondes",
+    "alt": "Prend en charge la valeur de l'attribut src de la balise img",
+    "refreshAriaLabel": "Actualiser le CAPTCHA",
+    "confirmAriaLabel": "Confirmer la sélection",
+    "confirm": "Confirmer",
+    "pointAriaLabel": "Point de clic",
+    "clickInOrder": "Veuillez cliquer dans l'ordre"
+  },
+  "iconPicker": {
+    "placeholder": "Sélectionner une icône",
+    "search": "Rechercher une icône..."
+  },
+  "jsonViewer": {
+    "copy": "Copier",
+    "copied": "Copié"
+  },
+  "about": {
+    "title": "À propos du projet",
+    "description": "est une solution d'administration moderne et prête à l'emploi, reposant sur des technologies récentes comme Vue 3.0, Vite, TailwindCSS et TypeScript. Son code suit des normes rigoureuses et offre de nombreuses options de configuration, afin de fournir aux projets de moyenne et grande taille une solution prête à l'emploi et de nombreux exemples. C'est également une excellente ressource pour apprendre et approfondir les technologies frontend.",
+    "basicInformation": "Informations de base",
+    "version": "Version",
+    "license": "Licence open source",
+    "buildTime": "Dernière compilation",
+    "homepage": "Page d'accueil",
+    "documentation": "Documentation",
+    "preview": "Aperçu",
+    "author": "Auteur",
+    "viewLink": "Cliquer pour voir",
+    "productionDependencies": "Dépendances de production",
+    "developmentDependencies": "Dépendances de développement"
+  },
+  "workbenchHeader": {
+    "todo": "À faire",
+    "projects": "Projets",
+    "teams": "Équipes"
+  },
+  "crop": {
+    "title": "Recadrage d'image",
+    "titleTip": "Ratio de recadrage {0}",
+    "confirm": "Recadrer",
+    "cancel": "Annuler le recadrage",
+    "errorTip": "Erreur de recadrage",
+    "loadTimeout": "Délai de chargement de l'image dépassé (10 secondes)",
+    "loadFailed": "Échec du chargement de l'image : {0}",
+    "originalImage": "Image d'origine à recadrer"
+  },
+  "formArray": {
+    "actions": "Actions",
+    "addRow": "Ajouter une ligne",
+    "empty": "Aucune donnée"
+  },
+  "tiptap": {
+    "placeholder": "Veuillez saisir le contenu...",
+    "prompts": {
+      "image": "Veuillez saisir l'adresse de l'image",
+      "link": "Veuillez saisir l'adresse du lien"
+    },
+    "toolbar": {
+      "bold": "Gras",
+      "italic": "Italique",
+      "underline": "Souligné",
+      "strike": "Barré",
+      "code": "Code en ligne",
+      "codeBlock": "Bloc de code",
+      "heading": "Titre",
+      "paragraph": "Paragraphe",
+      "heading1": "Titre 1",
+      "heading2": "Titre 2",
+      "heading3": "Titre 3",
+      "heading4": "Titre 4",
+      "bulletList": "Liste à puces",
+      "orderedList": "Liste numérotée",
+      "blockquote": "Citation",
+      "link": "Lien",
+      "unlink": "Supprimer le lien",
+      "image": "Image",
+      "imageUrl": "URL de l'image",
+      "imageUpload": "Téléverser depuis l'ordinateur",
+      "textColor": "Couleur du texte",
+      "highlightColor": "Couleur de surlignage",
+      "alignLeft": "Aligner à gauche",
+      "alignCenter": "Centrer",
+      "alignRight": "Aligner à droite",
+      "preview": "Aperçu",
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "clear": "Effacer"
+    },
+    "upload": {
+      "fileTooLarge": "La taille du fichier dépasse la limite",
+      "fileTypeNotAllowed": "Type de fichier non pris en charge",
+      "onlySingleImage": "Une seule image peut être téléversée, la première a été retenue",
+      "uploadFailed": "Échec du téléversement"
+    }
+  },
+  "fallback": {
+    "pageNotFound": "Oups ! Page introuvable",
+    "pageNotFoundDesc": "Désolé, nous ne trouvons pas la page que vous recherchez.",
+    "forbidden": "Oups ! Accès refusé",
+    "forbiddenDesc": "Désolé, vous n'avez pas l'autorisation d'accéder à cette page.",
+    "internalError": "Oups ! Une erreur s'est produite",
+    "internalErrorDesc": "Désolé, le serveur a rencontré une erreur.",
+    "offline": "Page hors ligne",
+    "offlineError": "Oups ! Erreur réseau",
+    "offlineErrorDesc": "Désolé, impossible de se connecter à Internet. Vérifiez votre connexion réseau et réessayez.",
+    "comingSoon": "Bientôt disponible",
+    "http": {
+      "requestTimeout": "La requête a expiré, veuillez réessayer plus tard.",
+      "networkError": "Erreur réseau, veuillez vérifier votre connexion et réessayer.",
+      "badRequest": "Requête incorrecte. Veuillez vérifier votre saisie et réessayer.",
+      "unauthorized": "Votre session a expiré, veuillez vous reconnecter pour continuer.",
+      "forbidden": "Accès interdit, vous n'avez pas l'autorisation d'accéder à cette ressource.",
+      "notFound": "Introuvable, la ressource demandée n'existe pas.",
+      "internalServerError": "Erreur interne du serveur, veuillez réessayer plus tard."
+    }
+  },
+  "widgets": {
+    "document": "Documentation",
+    "qa": "Questions et aide",
+    "setting": "Paramètres",
+    "logoutTip": "Voulez-vous vous déconnecter ?",
+    "viewAll": "Voir tous les messages",
+    "notifications": "Notifications",
+    "markAllAsRead": "Tout marquer comme lu",
+    "clearNotifications": "Vider",
+    "checkUpdatesTitle": "Nouvelle version disponible",
+    "checkUpdatesDescription": "Cliquez pour actualiser et obtenir la dernière version",
+    "search": {
+      "title": "Rechercher",
+      "searchNavigate": "Rechercher dans le menu de navigation",
+      "select": "Sélectionner",
+      "navigate": "Naviguer",
+      "close": "Fermer",
+      "noResults": "Aucun résultat trouvé",
+      "noRecent": "Aucun historique de recherche",
+      "recent": "Historique de recherche"
+    },
+    "lockScreen": {
+      "title": "Verrouiller l'écran",
+      "placeholder": "Veuillez saisir le mot de passe de connexion",
+      "locked": "Écran verrouillé",
+      "lockedJustNow": "Verrouillé à l'instant",
+      "lockedMinutes": "Verrouillé depuis {minutes} min",
+      "lockedHours": "Verrouillé depuis {hours} h {minutes} min",
+      "greeting": {
+        "morning": "Bonjour, {name}",
+        "noon": "Bonjour, {name}",
+        "afternoon": "Bon après-midi, {name}",
+        "evening": "Bonsoir, {name}"
+      },
+      "unlock": "Déverrouiller",
+      "backToLogin": "Retour à la connexion",
+      "unlockUnsupported": "Cette application ne permet pas le déverrouillage depuis l'écran de verrouillage. Veuillez revenir à la page de connexion et vous reconnecter."
+    },
+    "timezone": {
+      "setTimezone": "Définir le fuseau horaire",
+      "setSuccess": "Fuseau horaire défini",
+      "search": "Rechercher par nom de fuseau ou décalage, par ex. Shanghai, +08",
+      "noMatch": "Aucun fuseau horaire correspondant"
+    }
+  }
+}

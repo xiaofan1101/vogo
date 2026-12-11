@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "La pièce jointe est hors de votre périmètre des données : vous ne pouvez ni retirer ni réessayer sa suppression définitive.",
+  "queue_ops.attachment_purge_withdrawn": "Un administrateur a retiré la suppression définitive. Le fichier reste dans la corbeille.",
+  "queue_ops.attachment_subject": "Pièce jointe {id}",
+  "queue_ops.attachment_subject_orphan": "Fichier orphelin",
+  "queue_ops.attachment_subject_uploading": "Fichier en cours de téléversement",
+  "queue_ops.delivery_cancelled_by_admin": "Annulé par un administrateur.",
+  "queue_ops.incident_subject": "Incident {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "L'élément de file d'attente n'existe pas ou son statut a changé.",
+  "queue_ops.orphan_cleanup_not_cancellable": "Le nettoyage des fichiers orphelins ne peut pas être annulé. Seules les demandes de suppression définitive peuvent être retirées.",
+  "queue_ops.queue_unsupported": "Ce type de file d'attente n'est pas pris en charge.",
+  "queue_ops.system_file_cleanup_not_cancellable": "Le nettoyage à expiration des fichiers générés par le système ne peut pas être retiré."
+}

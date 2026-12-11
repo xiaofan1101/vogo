@@ -1,0 +1,6 @@
+{
+  "list_filter.field_forbidden": "目前角色無權依此欄位篩選",
+  "list_filter.invalid": "篩選欄位或條件格式無效",
+  "list_filter.time_invalid": "篩選時間格式無效",
+  "list_filter.time_range_invalid": "篩選結束時間必須晚於開始時間"
+}

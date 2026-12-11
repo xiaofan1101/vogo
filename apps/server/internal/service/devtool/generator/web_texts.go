@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"maps"
 	"strings"
 
 	"vogo/internal/library/i18n"
@@ -51,6 +52,22 @@ func WebTexts(data TplData) map[i18n.Lang]map[string]string {
 			texts[i18n.ZhCN][path] = webMessage(chineseLabel(col))
 			texts[i18n.EnUS][path] = webMessage(englishLabel(col))
 		}
+	}
+	return withOtherLanguages(texts)
+}
+
+// withOtherLanguages 给中英文以外的语言补上文字：生成时只有中文（注释）和英文（由表名、列名推出）两个来源，
+// 繁中界面用中文，其他语言先用英文，由人工在语言包里补译。
+func withOtherLanguages(texts map[i18n.Lang]map[string]string) map[i18n.Lang]map[string]string {
+	for _, lang := range i18n.Languages {
+		if _, ok := texts[lang]; ok {
+			continue
+		}
+		source := texts[i18n.EnUS]
+		if i18n.IsChinese(lang) {
+			source = texts[i18n.ZhCN]
+		}
+		texts[lang] = maps.Clone(source)
 	}
 	return texts
 }

@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "アカウントは削除されているため、人員の所属を変更できません",
+  "employee.account_linked_other": "アカウントは既に別のディレクトリ人員に関連付けられています。先に人員の関連付けを確認してください",
+  "employee.account_missing_person": "アカウントに人員レコードがないため、関連付けできません",
+  "employee.account_not_found": "人員に関連付けられたアカウントが存在しません",
+  "employee.accounts_conflict": "この 2 人の従業員は異なる管理画面アカウントに関連付けられています。先にアカウントの紐付けを手動で処理してください",
+  "employee.context_missing": "人員管理のコンテキストがありません",
+  "employee.dept_unavailable": "人員の所属部署が削除されているか、無効化されています。先に部署を復元してください",
+  "employee.directory_link_invalid": "ディレクトリ人員の関連付けが無効です",
+  "employee.link_same_record": "異なる 2 件の従業員レコードを選択してください",
+  "employee.link_unavailable": "従業員が存在しないか、既に関連付けられているか、現在のテナントに属していません",
+  "employee.linked_other_account": "この人員は既に別の管理画面アカウントに関連付けられています",
+  "employee.local_dept_required": "ローカル人員には有効なローカル部署を選択してください",
+  "employee.local_use_binding": "ローカル人員は ID ソースのアカウント紐付けで関連付けてください",
+  "employee.manage_denied": "部署の人員を管理する権限がありません",
+  "employee.params_invalid": "人員または部署のパラメーターが無効です",
+  "employee.primary_dept_invalid": "主部署は従業員の現在有効な所属関係から選択してください",
+  "employee.reassign_requires_all": "人員の所属を変更するには、全部署のデータ範囲が必要です",
+  "employee.record_changed": "従業員レコードが変更されています。再読み込みしてからもう一度お試しください",
+  "employee.same_source_link": "同じソースの 2 つの ID を同一の従業員として関連付けることはできません",
+  "employee.unassigned_with_dept": "部署未割り当てと部署の指定を同時に行うことはできません"
+}

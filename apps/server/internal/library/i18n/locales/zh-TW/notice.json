@@ -1,0 +1,18 @@
+{
+  "notice.channels_invalid": "通知管道最多8項，管道編碼不能超過16個字元",
+  "notice.content_required": "內容不能為空",
+  "notice.content_too_long": "內容不能超過 20000 個字元",
+  "notice.delete_required": "請選擇要刪除的通知公告",
+  "notice.id_required": "通知公告ID不能為空",
+  "notice.items_required": "請選擇通知",
+  "notice.keyword_too_long": "搜尋關鍵字不能超過 128 個字元",
+  "notice.message_id_required": "訊息ID不能為空",
+  "notice.sms_template_invalid": "簡訊範本無效",
+  "notice.sms_variables_too_many": "簡訊變數最多 20 個",
+  "notice.source_kind_invalid": "訊息來源無效",
+  "notice.target_type_invalid": "接收範圍無效",
+  "notice.target_users_too_many": "指定接收使用者最多 500 人，人數更多時請選擇全部使用者",
+  "notice.title_required": "標題不能為空",
+  "notice.title_too_long": "標題不能超過 128 個字元",
+  "notice.type_invalid": "類型值無效"
+}

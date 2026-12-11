@@ -1,0 +1,16 @@
+{
+  "post.code_exists": "Der Positionscode existiert bereits.",
+  "post.code_filter_too_long": "Der Filter für den Positionscode darf höchstens 200 Zeichen lang sein.",
+  "post.code_required": "Bitte geben Sie einen Positionscode ein.",
+  "post.code_too_long": "Der Positionscode darf höchstens 64 Zeichen lang sein.",
+  "post.delete_ids_required": "Bitte wählen Sie die zu löschenden Positionen aus.",
+  "post.ids_required": "Bitte wählen Sie Positionen aus.",
+  "post.name_required": "Bitte geben Sie einen Positionsnamen ein.",
+  "post.name_too_long": "Der Positionsname darf höchstens 64 Zeichen lang sein.",
+  "post.not_found": "Die Position existiert nicht.",
+  "post.not_found_or_deleted": "Die Position existiert nicht oder wurde gelöscht.",
+  "post.seed.ceo": "Geschäftsführer",
+  "post.seed.cto": "Technischer Leiter",
+  "post.seed.dev": "Entwickler",
+  "post.some_not_found": "Einige Positionen existieren nicht oder wurden gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+}

@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "Le compte a été supprimé : son département ne peut pas être modifié.",
+  "employee.account_linked_other": "Le compte est déjà lié à une autre personne de l'annuaire. Vérifiez d'abord le lien de la personne.",
+  "employee.account_missing_person": "Le compte n'a pas de fiche personne : il ne peut pas être lié.",
+  "employee.account_not_found": "Le compte lié à cette personne n'existe pas.",
+  "employee.accounts_conflict": "Ces deux employés sont liés à des comptes d'administration différents. Réglez d'abord manuellement l'association des comptes.",
+  "employee.context_missing": "Le contexte de gestion des personnes est manquant.",
+  "employee.dept_unavailable": "Le département de cette personne a été supprimé ou désactivé. Restaurez d'abord le département.",
+  "employee.directory_link_invalid": "Le lien vers la personne de l'annuaire est invalide.",
+  "employee.link_same_record": "Sélectionnez deux fiches d'employé différentes.",
+  "employee.link_unavailable": "L'employé n'existe pas, est déjà lié ou n'appartient pas au locataire actuel.",
+  "employee.linked_other_account": "Cette personne est déjà liée à un autre compte d'administration.",
+  "employee.local_dept_required": "Sélectionnez un département local valide pour les personnes locales.",
+  "employee.local_use_binding": "Liez les personnes locales via l'association de comptes de la source d'identité.",
+  "employee.manage_denied": "Vous n'êtes pas autorisé à gérer les personnes des départements.",
+  "employee.params_invalid": "Le paramètre de personne ou de département est invalide.",
+  "employee.primary_dept_invalid": "Le département principal doit faire partie des affectations actuelles de l'employé.",
+  "employee.reassign_requires_all": "Le déplacement de personnes entre départements nécessite un périmètre des données couvrant tous les départements.",
+  "employee.record_changed": "La fiche de l'employé a changé. Actualisez la page et réessayez.",
+  "employee.same_source_link": "Deux identités provenant de la même source ne peuvent pas être liées au même employé.",
+  "employee.unassigned_with_dept": "Vous ne pouvez pas choisir « Non affecté » et un département en même temps."
+}

@@ -1,0 +1,245 @@
+{
+  "title": "Préférences",
+  "subtitle": "Personnaliser les préférences et prévisualiser en temps réel",
+  "enableStickyPreferencesNavigationBar": "Fixer la barre de navigation des préférences en haut",
+  "disableStickyPreferencesNavigationBar": "Ne plus fixer la barre de navigation des préférences en haut",
+  "resetTitle": "Réinitialiser les préférences",
+  "resetTip": "Les données ont changé, cliquez pour réinitialiser",
+  "resetSuccess": "Préférences réinitialisées",
+  "appearance": "Apparence",
+  "layout": "Disposition",
+  "content": "Contenu",
+  "other": "Autres",
+  "wide": "Fluide",
+  "compact": "Largeur fixe",
+  "followSystem": "Suivre le système",
+  "vertical": "Vertical",
+  "verticalTip": "Mode menu vertical latéral",
+  "horizontal": "Horizontal",
+  "horizontalTip": "Mode menu horizontal, tous les menus sont affichés en haut",
+  "twoColumn": "Menu à deux colonnes",
+  "twoColumnTip": "Mode menu vertical à deux colonnes",
+  "headerSidebarNav": "Navigation latérale",
+  "headerSidebarNavTip": "En-tête pleine largeur, mode navigation latérale",
+  "headerTwoColumn": "Deux colonnes mixte",
+  "headerTwoColumnTip": "Menus à deux colonnes et horizontal combinés",
+  "mixedMenu": "Vertical mixte",
+  "mixedMenuTip": "Menus vertical et horizontal combinés",
+  "fullContent": "Contenu plein écran",
+  "fullContentTip": "N'affiche aucun menu, uniquement le contenu principal",
+  "normal": "Standard",
+  "plain": "Sobre",
+  "rounded": "Arrondi",
+  "copyPreferences": "Copier les préférences",
+  "enableCopyPreferences": "Afficher le bouton de copie des préférences",
+  "copyPreferencesSuccessTitle": "Copie réussie",
+  "copyPreferencesSuccess": "Copie réussie, veuillez remplacer le contenu de `src/preferences.ts` dans l'app",
+  "clearAndLogout": "Vider le cache et se déconnecter",
+  "mode": "Mode",
+  "general": "Général",
+  "language": "Langue",
+  "timezone": "Fuseau horaire",
+  "dynamicTitle": "Titre dynamique",
+  "watermark": "Filigrane",
+  "watermarkContent": "Veuillez saisir le texte du filigrane",
+  "checkUpdates": "Vérifier périodiquement les mises à jour",
+  "position": {
+    "title": "Position des préférences",
+    "header": "En-tête",
+    "auto": "Automatique",
+    "fixed": "Fixe",
+    "userDropdown": "Menu déroulant utilisateur"
+  },
+  "sidebar": {
+    "buttons": "Afficher les boutons",
+    "buttonFixed": "Bouton d'épinglage",
+    "buttonCollapsed": "Bouton de réduction",
+    "title": "Barre latérale",
+    "width": "Largeur",
+    "visible": "Afficher la barre latérale",
+    "draggable": "Glisser-déposer du menu latéral",
+    "collapsed": "Réduire le menu",
+    "collapsedShowTitle": "Afficher le nom des menus réduits",
+    "autoActivateChild": "Activer automatiquement le sous-menu",
+    "autoActivateChildTip": "Au clic sur un menu de premier niveau, active automatiquement le premier sous-menu ou le dernier sous-menu activé",
+    "expandOnHover": "Développer au survol",
+    "expandOnHoverTip": "Lorsque la souris survole la zone réduite, `Activé` développe le sous-menu courant, `Désactivé` développe toute la barre latérale"
+  },
+  "tabbar": {
+    "title": "Barre d'onglets",
+    "enable": "Activer la barre d'onglets",
+    "icon": "Afficher les icônes de la barre d'onglets",
+    "showMore": "Afficher le bouton Plus",
+    "showMaximize": "Afficher le bouton Agrandir",
+    "persist": "Conserver les onglets",
+    "visitHistory": "Historique de visite",
+    "visitHistoryTip": "Une fois activé, la barre d'onglets enregistre l'historique de visite des onglets\nÀ la fermeture de l'onglet courant, l'onglet ouvert précédemment est automatiquement sélectionné",
+    "maxCount": "Nombre maximal d'onglets",
+    "maxCountTip": "À l'ouverture d'un nouvel onglet, si le nombre maximal est dépassé,\nl'onglet ouvert en premier est fermé automatiquement\nIndiquez 0 pour ne pas limiter",
+    "draggable": "Activer le tri par glisser-déposer",
+    "wheelable": "Activer le défilement vertical à la molette",
+    "middleClickClose": "Fermer l'onglet par clic sur le bouton central de la souris",
+    "wheelableTip": "Une fois activé, la zone de la barre d'onglets réagit au défilement vertical de la molette.\nDésactivé, elle ne réagit qu'au défilement horizontal du système (maintenez Shift en tournant la molette)",
+    "styleType": {
+      "title": "Style des onglets",
+      "chrome": "Chrome",
+      "card": "Carte",
+      "plain": "Sobre",
+      "brisk": "Léger"
+    },
+    "contextMenu": {
+      "reload": "Recharger",
+      "close": "Fermer",
+      "pin": "Épingler",
+      "unpin": "Désépingler",
+      "closeLeft": "Fermer les onglets à gauche",
+      "closeRight": "Fermer les onglets à droite",
+      "closeOther": "Fermer les autres onglets",
+      "closeAll": "Fermer tous les onglets",
+      "openInNewWindow": "Ouvrir dans une nouvelle fenêtre",
+      "maximize": "Agrandir",
+      "restoreMaximize": "Restaurer"
+    }
+  },
+  "navigationMenu": {
+    "title": "Menu de navigation",
+    "style": "Style du menu de navigation",
+    "accordion": "Mode accordéon du menu latéral",
+    "split": "Séparation du menu de navigation",
+    "splitTip": "Une fois activé, la barre latérale affiche les sous-menus du menu correspondant de l'en-tête"
+  },
+  "breadcrumb": {
+    "title": "Fil d'Ariane",
+    "enable": "Activer le fil d'Ariane",
+    "icon": "Afficher les icônes du fil d'Ariane",
+    "home": "Afficher le bouton Accueil",
+    "style": "Style du fil d'Ariane",
+    "hideOnlyOne": "Masquer s'il n'y a qu'un seul élément",
+    "background": "Arrière-plan"
+  },
+  "animation": {
+    "title": "Animation",
+    "loading": "Chargement au changement de page",
+    "transition": "Animation de transition de page",
+    "progress": "Barre de progression au changement de page"
+  },
+  "theme": {
+    "title": "Thème",
+    "radius": "Arrondi des coins",
+    "fontSize": "Taille de police",
+    "fontSizeTip": "Ajuster la taille de police globale, avec aperçu en temps réel",
+    "light": "Clair",
+    "dark": "Sombre",
+    "darkSidebar": "Barre latérale sombre",
+    "darkSidebarTip": "Disponible lorsque le thème est clair et que la disposition n'est ni « Horizontal » ni « Contenu plein écran »",
+    "darkSidebarSub": "Sous-barre latérale sombre",
+    "darkSidebarSubTip": "Disponible lorsque le thème est clair, que la barre latérale sombre est activée et que la disposition utilise le mode menu à deux colonnes",
+    "darkHeader": "En-tête sombre",
+    "weakMode": "Mode daltonien",
+    "grayMode": "Mode gris",
+    "builtin": {
+      "title": "Thèmes intégrés",
+      "default": "Par défaut",
+      "violet": "Violet",
+      "pink": "Rose sakura",
+      "rose": "Rouge rose",
+      "skyBlue": "Bleu ciel",
+      "deepBlue": "Bleu foncé",
+      "green": "Vert clair",
+      "deepGreen": "Vert foncé",
+      "orange": "Orange",
+      "yellow": "Jaune citron",
+      "zinc": "Gris zinc",
+      "neutral": "Neutre",
+      "slate": "Gris ardoise",
+      "gray": "Gris moyen",
+      "custom": "Personnalisé"
+    }
+  },
+  "header": {
+    "title": "En-tête",
+    "modeStatic": "Statique",
+    "modeFixed": "Fixe",
+    "modeAuto": "Masquage et affichage automatiques",
+    "modeAutoScroll": "Masquer et afficher au défilement",
+    "visible": "Afficher l'en-tête",
+    "menuAlign": "Position du menu",
+    "menuAlignStart": "À gauche",
+    "menuAlignEnd": "À droite",
+    "menuAlignCenter": "Centré"
+  },
+  "footer": {
+    "title": "Pied de page",
+    "visible": "Afficher le pied de page",
+    "fixed": "Fixé en bas"
+  },
+  "copyright": {
+    "title": "Copyright",
+    "enable": "Activer le copyright",
+    "companyName": "Nom de l'entreprise",
+    "companySiteLink": "Site de l'entreprise",
+    "date": "Date",
+    "icp": "Numéro d'enregistrement ICP",
+    "icpLink": "Lien du site ICP"
+  },
+  "shortcutKeys": {
+    "title": "Raccourcis clavier",
+    "global": "Global",
+    "search": "Recherche globale",
+    "logout": "Se déconnecter",
+    "escape": "Fermer la fenêtre courante",
+    "preferences": "Préférences"
+  },
+  "widget": {
+    "title": "Widgets",
+    "globalSearch": "Recherche globale",
+    "globalSearchPosition": "Position de la recherche globale",
+    "fullscreen": "Plein écran",
+    "fullscreenPosition": "Position du bouton plein écran",
+    "themeToggle": "Changement de thème",
+    "themeTogglePosition": "Position du changement de thème",
+    "languageToggle": "Changement de langue",
+    "languageTogglePosition": "Position du changement de langue",
+    "notification": "Notifications",
+    "notificationPosition": "Position des notifications",
+    "sidebarToggle": "Activer l'affichage/masquage de la barre latérale",
+    "lockScreen": "Verrouillage de l'écran",
+    "lockScreenPosition": "Position du bouton de verrouillage",
+    "logoutButtonPosition": "Position du bouton de déconnexion",
+    "header": "En-tête",
+    "userDropdown": "Menu déroulant utilisateur",
+    "hidden": "Masqué",
+    "refresh": "Actualiser",
+    "refreshPosition": "Position du bouton d'actualisation",
+    "timezone": "Fuseau horaire",
+    "timezonePosition": "Position du bouton de fuseau horaire"
+  },
+  "antd": {
+    "tabLabel": "Extension Antd",
+    "title": "Préférences métier",
+    "fields": {
+      "enableFormFullscreen": {
+        "label": "Activer le mode plein écran des formulaires",
+        "tip": "Les sous-projets peuvent lire cette configuration d'extension dans leurs propres scénarios métier."
+      },
+      "tenantMode": {
+        "label": "Mode locataire",
+        "options": {
+          "single": {
+            "label": "Mono-locataire"
+          },
+          "multi": {
+            "label": "Multi-locataire"
+          }
+        }
+      },
+      "defaultTableSize": {
+        "label": "Nombre d'éléments par page par défaut"
+      },
+      "reportTitle": {
+        "label": "Titre par défaut des rapports",
+        "placeholder": "Veuillez saisir le titre par défaut des rapports"
+      }
+    }
+  }
+}

@@ -65,9 +65,56 @@ const localeConfig = defineLocaleConfig({
         vxe: vxeLocales['en-US'],
       },
     },
+    'zh-TW': {
+      label: '繁體中文',
+      resources: {
+        dayjs: () => import('dayjs/locale/zh-tw'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/zh_TW'),
+        vxe: vxeLocales['zh-TW'],
+      },
+    },
+    'ja-JP': {
+      label: '日本語',
+      resources: {
+        dayjs: () => import('dayjs/locale/ja'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/ja_JP'),
+        vxe: vxeLocales['ja-JP'],
+      },
+    },
+    'ko-KR': {
+      label: '한국어',
+      resources: {
+        dayjs: () => import('dayjs/locale/ko'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/ko_KR'),
+        vxe: vxeLocales['ko-KR'],
+      },
+    },
+    'fr-FR': {
+      label: 'Français',
+      resources: {
+        dayjs: () => import('dayjs/locale/fr'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/fr_FR'),
+        vxe: vxeLocales['fr-FR'],
+      },
+    },
+    'de-DE': {
+      label: 'Deutsch',
+      resources: {
+        dayjs: () => import('dayjs/locale/de'),
+        menuTitles: noMenuTitleResource,
+        ui: () => import('ant-design-vue/es/locale/de_DE'),
+        vxe: vxeLocales['de-DE'],
+      },
+    },
   },
   loadMessages: createMessageLoader(import.meta.glob('./langs/**/*.json')),
 });
+
+export type AppLocale = keyof typeof localeConfig.languages;
 
 async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
   await coreSetup(app, {

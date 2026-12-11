@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "Les rappels de métriques asynchrones gmetric de GoFrame ne sont pas pris en charge.",
+  "observability.gmetric_callbacks_registered": "Les rappels de métriques asynchrones gmetric de GoFrame ne sont pas pris en charge ({count} enregistrés).",
+  "observability.gmetric_observable_unsupported": "La métrique asynchrone gmetric de GoFrame {name} n'est pas prise en charge.",
+  "observability.metric_create_failed": "Échec de la création de la métrique {name} : {error}",
+  "observability.metric_init_failed": "Échec de l'initialisation de la métrique {name} : {error}",
+  "observability.metrics_address_invalid": "L'adresse d'écoute du point de terminaison des métriques doit être au format host:port, par exemple {example}.",
+  "observability.metrics_listen_failed": "Le point de terminaison des métriques n'a pas pu écouter sur {address} : {error}",
+  "observability.metrics_port_out_of_range": "Le port du point de terminaison des métriques doit être compris entre 1 et 65535.",
+  "observability.metrics_start_failed": "Le point de terminaison des métriques n'a pas pu démarrer : {error}",
+  "observability.metrics_token_required": "Lorsque le point de terminaison des métriques écoute sur une adresse autre que l'hôte local (127.0.0.1 ou ::1), définissez un jeton d'accès aux métriques d'au moins {min} caractères. La collecte doit envoyer Authorization: Bearer <jeton>.",
+  "observability.metrics_token_too_short": "Le jeton d'accès aux métriques doit contenir au moins {min} caractères.",
+  "observability.prometheus_exporter_failed": "Échec de la création de l'exportateur Prometheus : {error}",
+  "observability.runtime_metrics_register_failed": "Échec de l'enregistrement des métriques du runtime Go et du processus : {error}",
+  "observability.tracing_endpoint_invalid": "L'adresse d'export des traces doit être une adresse complète commençant par http:// ou https://, par exemple {example}.",
+  "observability.tracing_sample_percent_out_of_range": "Le pourcentage d'échantillonnage des traces doit être compris entre 0 et 100.",
+  "observability.tracing_service_name_required": "Saisissez le nom du service de traçage.",
+  "observability.tracing_start_failed": "Le traçage n'a pas pu démarrer : {error}"
+}

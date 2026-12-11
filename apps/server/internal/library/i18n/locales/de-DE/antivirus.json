@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "Die clamd-Adresse muss host:port oder unix:/path/clamd.ctl sein.",
+  "antivirus.client_limits_invalid": "Die Zeitüberschreitung und die maximale Scangröße des clamd-Clients müssen größer als 0 sein.",
+  "antivirus.connect_deadline_failed": "Die Verbindungsfrist für clamd konnte nicht gesetzt werden: {error}",
+  "antivirus.connect_failed": "Verbindung zu clamd fehlgeschlagen: {error}",
+  "antivirus.max_size_out_of_range": "Die maximale Dateigröße für den Virenscan muss zwischen 1 und {max} MB liegen.",
+  "antivirus.ping_read_failed": "Die PING-Antwort von clamd konnte nicht gelesen werden: {error}",
+  "antivirus.ping_reply_unexpected": "clamd hat auf PING nicht mit PONG geantwortet: {reply}",
+  "antivirus.ping_send_failed": "PING konnte nicht an clamd gesendet werden: {error}",
+  "antivirus.timeout_out_of_range": "Die Zeitüberschreitung für den Virenscan muss zwischen 1 und {max} Sekunden liegen.",
+  "antivirus.unix_socket_path_required": "Bitte geben Sie den Unix-Socket-Pfad in der clamd-Adresse ein."
+}

@@ -1,0 +1,11 @@
+{
+  "maintenance.global_retention_target_invalid": "Cette cible de nettoyage de la politique de conservation globale n'est pas autorisée.",
+  "maintenance.orphan_child_invalid": "La table enfant de l'analyse des orphelins est invalide.",
+  "maintenance.orphan_identifier_invalid": "L'identifiant de l'analyse des orphelins est invalide.",
+  "maintenance.orphan_parent_invalid": "La table parente de l'analyse des orphelins est invalide.",
+  "maintenance.orphans_found": "{count} types de relations orphelines détectés. Corrigez-les manuellement : {items}",
+  "maintenance.purge_claim_failed": "Impossible de faire passer le locataire {tenant} à l'état de purge : {error}",
+  "maintenance.purge_failed": "Impossible de purger les données du locataire {tenant} : {error}",
+  "maintenance.purge_target_invalid": "Cette cible de nettoyage des locataires public n'est pas autorisée.",
+  "maintenance.retention_target_invalid": "Cette cible de nettoyage de la politique de conservation n'est pas autorisée."
+}

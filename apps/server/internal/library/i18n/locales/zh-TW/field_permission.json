@@ -1,0 +1,6 @@
+{
+  "field_permission.denied": "目前角色無權存取或修改所選欄位",
+  "field_permission.field_not_writable": "目前角色無權修改欄位：{field}",
+  "field_permission.param_key_duplicate": "參數中的鍵 {key} 重複",
+  "field_permission.param_name_invalid": "參數名稱 {name} 寫法無效"
+}

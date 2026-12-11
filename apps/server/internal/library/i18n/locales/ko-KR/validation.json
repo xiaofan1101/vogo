@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "요청 내용이 {max} MB 상한을 초과합니다.",
+  "validation.form_param_invalid": "폼 파라미터 {name}의 형식이 유효하지 않습니다. 배열 파라미터는 JSON 요청 본문에 넣으세요.",
+  "validation.param_duplicate": "파라미터 {first}와(과) {second}이(가) 중복됩니다.",
+  "validation.param_in_query_and_body": "파라미터 {name}은(는) 쿼리 파라미터와 요청 본문에 동시에 포함될 수 없습니다.",
+  "validation.phone_length": "휴대폰 번호는 6~32자여야 합니다.",
+  "validation.query_invalid": "쿼리 파라미터 형식이 유효하지 않습니다.",
+  "validation.query_param_duplicate": "쿼리 파라미터 {name}이(가) 중복되었습니다. 배열 파라미터는 JSON 요청 본문에 넣으세요.",
+  "validation.query_param_invalid": "쿼리 파라미터 {name}의 형식이 유효하지 않습니다. 배열 파라미터는 JSON 요청 본문에 넣으세요.",
+  "validation.role_permissions_incomplete": "네 가지 권한 설정을 모두 제출하세요.",
+  "validation.role_versions_required": "먼저 역할 및 카탈로그 버전을 불러오세요."
+}

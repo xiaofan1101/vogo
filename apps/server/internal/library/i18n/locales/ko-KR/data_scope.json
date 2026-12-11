@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "이 데이터에 대한 데이터 권한이 없습니다.",
+  "data_scope.dept_denied": "이 부서의 데이터에 대한 권한이 없습니다.",
+  "data_scope.grant_all_denied": "전체 데이터 권한을 부여할 권한이 없습니다.",
+  "data_scope.grant_beyond_own": "본인의 범위를 넘는 데이터 권한은 부여할 수 없습니다."
+}

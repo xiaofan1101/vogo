@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "圖片內容與副檔名不符，請上傳真實的 jpg、png、webp 或 gif 圖片",
+  "gallery.delete_required": "請選擇要刪除的圖片",
+  "gallery.image_required": "請選擇圖片",
+  "gallery.name_required": "圖片名稱不能為空",
+  "gallery.name_too_long": "圖片名稱不能超過64個字元",
+  "gallery.not_editable": "圖片不存在或是平台內建圖片，不能修改",
+  "gallery.some_not_editable": "部分圖片不存在或是平台內建圖片，請重新整理後重試",
+  "gallery.sort_out_of_range": "排序必須在 0 到 9999 之間",
+  "gallery.source_invalid": "圖片來源無效",
+  "gallery.too_large": "圖庫圖片不能超過 50 MB",
+  "gallery.type_unsupported": "圖庫只支援 jpg、png、webp、gif 圖片",
+  "gallery.upload_required": "請選擇要上傳的圖片"
+}

@@ -1,0 +1,6 @@
+{
+  "table_export.cell_too_long": "儲存格內容超過 {limit} 個字元",
+  "table_export.rows_required": "沒有可匯出的內容",
+  "table_export.too_many_columns": "一次最多匯出 {limit} 欄",
+  "table_export.too_many_rows": "一次最多匯出 5000 列"
+}

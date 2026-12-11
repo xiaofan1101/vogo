@@ -1,0 +1,12 @@
+{
+  "antivirus.address_invalid": "clamd 주소는 host:port 또는 unix:/path/clamd.ctl 형식이어야 합니다.",
+  "antivirus.client_limits_invalid": "clamd 클라이언트의 시간 초과와 검사 크기 상한은 0보다 커야 합니다.",
+  "antivirus.connect_deadline_failed": "clamd 연결 기한을 설정하지 못했습니다: {error}",
+  "antivirus.connect_failed": "clamd에 연결하지 못했습니다: {error}",
+  "antivirus.max_size_out_of_range": "바이러스 검사 파일 상한은 1~{max} MB 사이여야 합니다.",
+  "antivirus.ping_read_failed": "clamd의 PING 응답을 읽지 못했습니다: {error}",
+  "antivirus.ping_reply_unexpected": "clamd의 PING 응답이 PONG이 아닙니다: {reply}",
+  "antivirus.ping_send_failed": "clamd에 PING을 보내지 못했습니다: {error}",
+  "antivirus.timeout_out_of_range": "바이러스 검사 시간 초과(초)는 1~{max} 사이여야 합니다.",
+  "antivirus.unix_socket_path_required": "clamd 주소의 unix socket 경로를 입력하세요."
+}

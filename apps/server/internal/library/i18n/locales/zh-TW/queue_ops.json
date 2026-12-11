@@ -1,0 +1,13 @@
+{
+  "queue_ops.attachment_out_of_scope": "附件不在你的資料權限範圍內，不能撤回或重試它的永久刪除",
+  "queue_ops.attachment_purge_withdrawn": "已由管理員撤回永久刪除，檔案保留在資源回收筒",
+  "queue_ops.attachment_subject": "附件 {id}",
+  "queue_ops.attachment_subject_orphan": "無主檔案",
+  "queue_ops.attachment_subject_uploading": "上傳中的檔案",
+  "queue_ops.delivery_cancelled_by_admin": "已由管理員取消",
+  "queue_ops.incident_subject": "事件 {id} / {channel} / {receiver}",
+  "queue_ops.item_changed": "佇列項目不存在或狀態已變化",
+  "queue_ops.orphan_cleanup_not_cancellable": "無主檔案的清理不能撤銷，只有永久刪除申請可以撤回",
+  "queue_ops.queue_unsupported": "不支援的佇列類型",
+  "queue_ops.system_file_cleanup_not_cancellable": "系統產生的檔案到期清理不能撤回"
+}

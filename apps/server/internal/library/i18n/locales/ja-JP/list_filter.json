@@ -1,0 +1,6 @@
+{
+  "list_filter.field_forbidden": "現在のロールにはこのフィールドで絞り込む権限がありません",
+  "list_filter.invalid": "絞り込みフィールドまたは条件の形式が無効です",
+  "list_filter.time_invalid": "絞り込み日時の形式が無効です",
+  "list_filter.time_range_invalid": "絞り込みの終了日時は開始日時より後にしてください"
+}

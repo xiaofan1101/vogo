@@ -1,0 +1,12 @@
+{
+  "validation.body_too_large": "請求內容超過 {max} MB 上限",
+  "validation.form_param_invalid": "表單參數 {name} 寫法無效，陣列參數請放在 JSON 請求本文中",
+  "validation.param_duplicate": "參數 {first} 與 {second} 重複",
+  "validation.param_in_query_and_body": "參數 {name} 不能同時出現在查詢參數和請求本文中",
+  "validation.phone_length": "手機號碼長度必須為6到32位",
+  "validation.query_invalid": "查詢參數格式無效",
+  "validation.query_param_duplicate": "查詢參數 {name} 重複，陣列參數請放在 JSON 請求本文中",
+  "validation.query_param_invalid": "查詢參數 {name} 寫法無效，陣列參數請放在 JSON 請求本文中",
+  "validation.role_permissions_incomplete": "請提交完整的四類權限設定",
+  "validation.role_versions_required": "請先讀取角色及目錄版本"
+}

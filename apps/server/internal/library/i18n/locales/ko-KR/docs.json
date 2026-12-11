@@ -1,0 +1,4 @@
+{
+  "docs.slug_required": "문서 식별자를 입력하세요.",
+  "docs.slug_too_long": "문서 식별자는 200자를 초과할 수 없습니다."
+}

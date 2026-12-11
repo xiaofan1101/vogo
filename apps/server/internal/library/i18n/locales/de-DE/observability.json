@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "Asynchrone Metrik-Callbacks von GoFrame gmetric werden nicht unterstützt.",
+  "observability.gmetric_callbacks_registered": "Asynchrone Metrik-Callbacks von GoFrame gmetric werden nicht unterstützt ({count} registriert).",
+  "observability.gmetric_observable_unsupported": "Die asynchrone GoFrame-gmetric-Metrik {name} wird nicht unterstützt.",
+  "observability.metric_create_failed": "Die Metrik {name} konnte nicht erstellt werden: {error}",
+  "observability.metric_init_failed": "Die Metrik {name} konnte nicht initialisiert werden: {error}",
+  "observability.metrics_address_invalid": "Die Abhöradresse des Metrik-Endpunkts muss das Format host:port haben, zum Beispiel {example}.",
+  "observability.metrics_listen_failed": "Der Metrik-Endpunkt konnte nicht auf {address} lauschen: {error}",
+  "observability.metrics_port_out_of_range": "Der Port der Abhöradresse des Metrik-Endpunkts muss zwischen 1 und 65535 liegen.",
+  "observability.metrics_start_failed": "Der Metrik-Endpunkt konnte nicht gestartet werden: {error}",
+  "observability.metrics_token_required": "Wenn der Metrik-Endpunkt nicht auf einer lokalen Adresse (127.0.0.1 oder ::1) lauscht, müssen Sie ein Metrik-Zugriffstoken mit mindestens {min} Zeichen festlegen. Abrufe müssen Authorization: Bearer <Token> mitsenden.",
+  "observability.metrics_token_too_short": "Das Metrik-Zugriffstoken muss mindestens {min} Zeichen lang sein.",
+  "observability.prometheus_exporter_failed": "Der Prometheus-Exporter konnte nicht erstellt werden: {error}",
+  "observability.runtime_metrics_register_failed": "Die Go-Laufzeit- und Prozessmetriken konnten nicht registriert werden: {error}",
+  "observability.tracing_endpoint_invalid": "Der Trace-Export-Endpunkt muss eine vollständige Adresse sein, die mit http:// oder https:// beginnt, zum Beispiel {example}.",
+  "observability.tracing_sample_percent_out_of_range": "Der Prozentsatz für das Trace-Sampling muss zwischen 0 und 100 liegen.",
+  "observability.tracing_service_name_required": "Bitte geben Sie den Dienstnamen für das Tracing ein.",
+  "observability.tracing_start_failed": "Das Tracing konnte nicht gestartet werden: {error}"
+}

@@ -113,7 +113,7 @@
       "summary": "Summary",
       "columns": "Columns",
       "columnTitle": "Column Title",
-      "links": "Links (one per line: text|url)"
+      "links": "Links (one per line: text{'|'}url)"
     },
     "add": "Add",
     "remove": "Remove",

@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "ログイン",
+    "register": "新規登録",
+    "codeLogin": "認証コードでログイン",
+    "qrcodeLogin": "QR コードでログイン",
+    "forgetPassword": "パスワードをお忘れの場合",
+    "profile": "個人設定"
+  },
+  "dashboard": {
+    "title": "概要",
+    "analytics": "分析",
+    "workspace": "ワークスペース",
+    "tenant": "テナント",
+    "totalTenant": "テナント総数",
+    "user": "ユーザー",
+    "totalUser": "ユーザー総数",
+    "online": "オンライン人数",
+    "currentOnline": "現在オンライン",
+    "todayActive": "本日のアクティブ",
+    "todayActiveTotal": "本日のアクティブ数",
+    "registerTrend": "登録の推移",
+    "activeTrend": "アクティブの推移"
+  }
+}

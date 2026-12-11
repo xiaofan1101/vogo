@@ -1,0 +1,7 @@
+{
+  "ip_allowlist.address_missing": "In Zeile {line} fehlt eine IP-Adresse oder ein IP-Bereich.",
+  "ip_allowlist.entry_duplicated": "Zeile {line} wiederholt Zeile {first}: {entry}",
+  "ip_allowlist.entry_invalid": "Zeile {line} ist keine gültige IP-Adresse und kein gültiger IP-Bereich: {entry}",
+  "ip_allowlist.note_too_long": "Die Bemerkung in Zeile {line} darf höchstens {max} Zeichen lang sein.",
+  "ip_allowlist.too_many_entries": "Sie können höchstens {max} IP-Adressen oder IP-Bereiche eingeben."
+}

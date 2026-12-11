@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "Anmelden",
+    "register": "Registrieren",
+    "codeLogin": "Anmeldung per Bestätigungscode",
+    "qrcodeLogin": "Anmeldung per QR-Code",
+    "forgetPassword": "Passwort vergessen",
+    "profile": "Persönlicher Bereich"
+  },
+  "dashboard": {
+    "title": "Übersicht",
+    "analytics": "Analyse",
+    "workspace": "Arbeitsbereich",
+    "tenant": "Mandanten",
+    "totalTenant": "Mandanten gesamt",
+    "user": "Benutzer",
+    "totalUser": "Benutzer gesamt",
+    "online": "Online-Benutzer",
+    "currentOnline": "Derzeit online",
+    "todayActive": "Heute aktiv",
+    "todayActiveTotal": "Aktive Benutzer heute",
+    "registerTrend": "Registrierungstrend",
+    "activeTrend": "Aktivitätstrend"
+  }
+}

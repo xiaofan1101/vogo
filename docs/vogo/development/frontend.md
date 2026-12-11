@@ -22,7 +22,7 @@ src/
 ├── utils/                  无状态工具（时间、列表筛选、文案拼接、审计列、CSV、下载）
 ├── adapter/                Vben 组件适配和日期选择器时区；业务页不直接用
 ├── layouts/                布局、锁屏
-└── locales/langs/{zh-CN,en-US}/<模块>.json   语言包，两种语言结构一致
+└── locales/langs/<语言>/<模块>.json   语言包，各语言结构一致
 ```
 
 ## 2. 页面与路由
@@ -200,7 +200,7 @@ async function handleOk() {
 
 ## 9. 文字与语言
 
-- 界面文字用 `$t`，中英文语言文件都要写，结构一致；不在模板和脚本里写死中文或中文标点（`locales/__tests__/locale-completeness.test.ts` 检查，注释和样式除外）。
+- 界面文字用 `$t`，每种语言的语言文件都要写（zh-CN、en-US、zh-TW、ja-JP、ko-KR、fr-FR、de-DE），结构一致；不在模板和脚本里写死中文或中文标点（`locales/__tests__/locale-completeness.test.ts` 检查，注释和样式除外）。
 - 列表连接用 `joinList`；「标签：」「标签：值」「文字（说明）」分别用 `utils/list-text.ts` 的 `labelText`、`labelValue`、`withNote`。
 - 新模块的键按层级命名：`<模块>.<页面>.<键>`（如 `operations.logForward.title`），不再往 `system.texts.*` 这种平铺的键里加。通用按钮和提示复用已有的 `common.*`、`ui.*`。
 - 后端返回的报错和后端定义的名称、说明已按界面语言翻译，直接显示 `message` 等字段；需要按错误分支处理时判断 `reason`，不按提示文字判断，也不在前端再翻译后端的文字或编码（内置菜单标题、内置字典标签也由后端按界面语言返回）。
@@ -294,7 +294,7 @@ async function handleOk() {
 2. `src/api/<领域>/<资源>.ts`：命名空间类型 + `xxxApi` 函数。
 3. `src/views/<领域>/<页面>/index.vue`：照第 4 节；`edit.vue`：照第 5 节。
 4. `src/router/routes/modules/<领域>.ts`：路由镜像，name 与后端菜单、`defineOptions` 一致。
-5. 语言包：`navigation.json` 的页面标题和模块语言包，中英文都写。
+5. 语言包：`navigation.json` 的页面标题和模块语言包，每种语言都写。
 6. 列表筛选：后端 `listfilter/catalog.json` 加了资源后，前端 `completeListFilterFields` 用同一个资源名（代码生成的模块由生成器追加）。
 7. 运行 `views/__tests__`、类型检查；浏览器验证页面。
 

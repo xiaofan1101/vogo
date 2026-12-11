@@ -1,0 +1,25 @@
+{
+  "auth": {
+    "login": "登入",
+    "register": "註冊",
+    "codeLogin": "驗證碼登入",
+    "qrcodeLogin": "QR Code 登入",
+    "forgetPassword": "忘記密碼",
+    "profile": "個人中心"
+  },
+  "dashboard": {
+    "title": "總覽",
+    "analytics": "分析頁",
+    "workspace": "工作台",
+    "tenant": "租戶",
+    "totalTenant": "租戶總數",
+    "user": "使用者",
+    "totalUser": "使用者總數",
+    "online": "線上人數",
+    "currentOnline": "目前線上",
+    "todayActive": "今日活躍",
+    "todayActiveTotal": "今日活躍量",
+    "registerTrend": "註冊趨勢",
+    "activeTrend": "活躍趨勢"
+  }
+}

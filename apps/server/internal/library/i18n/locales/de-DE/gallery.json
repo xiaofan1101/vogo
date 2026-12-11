@@ -1,0 +1,14 @@
+{
+  "gallery.content_mismatch": "Der Bildinhalt passt nicht zur Dateiendung. Bitte laden Sie ein echtes JPG-, PNG-, WebP- oder GIF-Bild hoch.",
+  "gallery.delete_required": "Bitte wählen Sie die zu löschenden Bilder aus.",
+  "gallery.image_required": "Bitte wählen Sie ein Bild aus.",
+  "gallery.name_required": "Bitte geben Sie den Bildnamen ein.",
+  "gallery.name_too_long": "Der Bildname darf höchstens 64 Zeichen lang sein.",
+  "gallery.not_editable": "Das Bild existiert nicht oder ist ein integriertes Plattformbild und kann nicht geändert werden.",
+  "gallery.some_not_editable": "Einige Bilder existieren nicht oder sind integrierte Plattformbilder. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+  "gallery.sort_out_of_range": "Die Reihenfolge muss zwischen 0 und 9999 liegen.",
+  "gallery.source_invalid": "Die Bildquelle ist ungültig.",
+  "gallery.too_large": "Bilder in der Galerie dürfen höchstens 50 MB groß sein.",
+  "gallery.type_unsupported": "Die Galerie unterstützt nur JPG-, PNG-, WebP- und GIF-Bilder.",
+  "gallery.upload_required": "Bitte wählen Sie ein Bild zum Hochladen aus."
+}

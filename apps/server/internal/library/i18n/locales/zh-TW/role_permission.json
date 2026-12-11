@@ -1,0 +1,13 @@
+{
+  "role_permission.api_not_grantable": "開放 API 不在目前租戶可授權範圍",
+  "role_permission.conflict": "角色設定或授權目錄已更新，請重新載入後合併修改；目前草稿已保留",
+  "role_permission.data_scope_invalid": "資料範圍無效",
+  "role_permission.data_scope_required": "請選擇資料範圍",
+  "role_permission.field_not_grantable": "欄位不在目前租戶可授權範圍",
+  "role_permission.id_invalid": "角色 ID 無效",
+  "role_permission.menu_invalid": "選單不存在或層級關係無效",
+  "role_permission.menu_not_grantable": "選單已停用或不允許授權",
+  "role_permission.preview_user_invalid": "預覽帳號 ID 無效",
+  "role_permission.role_unavailable": "角色不存在或無權存取",
+  "role_permission.too_many_departments": "自訂部門最多選擇1000個，請改選上級部門"
+}

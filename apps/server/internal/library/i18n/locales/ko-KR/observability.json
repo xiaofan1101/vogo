@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "gmetric 비동기 메트릭 콜백은 지원하지 않습니다.",
+  "observability.gmetric_callbacks_registered": "gmetric 비동기 메트릭 콜백은 지원하지 않습니다({count}개 등록됨).",
+  "observability.gmetric_observable_unsupported": "gmetric 비동기 메트릭 {name}은(는) 지원하지 않습니다.",
+  "observability.metric_create_failed": "메트릭 {name}을(를) 생성하지 못했습니다: {error}",
+  "observability.metric_init_failed": "메트릭 {name}을(를) 초기화하지 못했습니다: {error}",
+  "observability.metrics_address_invalid": "메트릭 엔드포인트 수신 주소는 host:port 형식이어야 합니다. 예: {example}",
+  "observability.metrics_listen_failed": "메트릭 엔드포인트가 {address}에서 수신하지 못했습니다: {error}",
+  "observability.metrics_port_out_of_range": "메트릭 엔드포인트 수신 주소의 포트는 1~65535 사이여야 합니다.",
+  "observability.metrics_start_failed": "메트릭 엔드포인트를 시작하지 못했습니다: {error}",
+  "observability.metrics_token_required": "메트릭 엔드포인트 수신 주소가 로컬 주소(127.0.0.1 또는 ::1)가 아니면 메트릭 접근 토큰({min}자 이상)을 설정해야 하며, 수집 시 Authorization: Bearer <토큰>을 함께 보내야 합니다.",
+  "observability.metrics_token_too_short": "메트릭 접근 토큰은 {min}자 이상이어야 합니다.",
+  "observability.prometheus_exporter_failed": "Prometheus 익스포터를 생성하지 못했습니다: {error}",
+  "observability.runtime_metrics_register_failed": "Go 런타임 및 프로세스 메트릭을 등록하지 못했습니다: {error}",
+  "observability.tracing_endpoint_invalid": "트레이스 전송 주소는 http:// 또는 https://로 시작하는 전체 주소여야 합니다. 예: {example}",
+  "observability.tracing_sample_percent_out_of_range": "트레이스 샘플링 비율은 0~100 사이여야 합니다.",
+  "observability.tracing_service_name_required": "트레이싱 서비스 이름을 입력하세요.",
+  "observability.tracing_start_failed": "트레이싱을 시작하지 못했습니다: {error}"
+}

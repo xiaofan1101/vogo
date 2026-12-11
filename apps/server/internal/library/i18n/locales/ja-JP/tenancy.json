@@ -1,0 +1,9 @@
+{
+  "tenancy.platform_only": "プラットフォームテナントのみアクセスできます",
+  "tenancy.resolve_failed": "テナントの解決に失敗しました",
+  "tenancy.tenant_disabled": "テナントは無効化されています",
+  "tenancy.tenant_expired": "テナントの有効期限が切れています。更新してから操作してください",
+  "tenancy.tenant_grace": "テナントは猶予期間中です。早めに更新してください",
+  "tenancy.tenant_id_invalid": "テナント ID には英小文字、数字、アンダースコアのみ使用でき、長さは 1～32 文字です",
+  "tenancy.tenant_mismatch": "テナント識別子がログイン資格情報と一致しません"
+}

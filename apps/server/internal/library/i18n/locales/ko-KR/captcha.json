@@ -1,0 +1,8 @@
+{
+  "captcha.answer_too_long": "보안 문자는 16자를 초과할 수 없습니다.",
+  "captcha.id_invalid": "보안 문자 ID가 유효하지 않습니다.",
+  "captcha.invalid": "보안 문자가 올바르지 않거나 만료되었습니다. 다시 입력하세요.",
+  "captcha.required": "이미지 보안 문자를 입력하세요.",
+  "captcha.too_frequent": "보안 문자를 너무 자주 요청했습니다. 잠시 후 다시 시도하세요.",
+  "captcha.unavailable": "보안 문자 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요."
+}

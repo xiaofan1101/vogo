@@ -1,0 +1,9 @@
+{
+  "tenancy.platform_only": "Seul le locataire de la plateforme peut y accéder.",
+  "tenancy.resolve_failed": "Le locataire n'a pas pu être déterminé.",
+  "tenancy.tenant_disabled": "Votre locataire est désactivé.",
+  "tenancy.tenant_expired": "Votre locataire a expiré. Renouvelez-le avant de continuer.",
+  "tenancy.tenant_grace": "Votre locataire est en période de grâce. Renouvelez-le rapidement.",
+  "tenancy.tenant_id_invalid": "L'ID du locataire ne peut contenir que des lettres minuscules, des chiffres et des traits de soulignement, de 1 à 32 caractères.",
+  "tenancy.tenant_mismatch": "L'ID du locataire ne correspond pas à vos identifiants de connexion."
+}

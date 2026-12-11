@@ -1,0 +1,19 @@
+{
+  "observability.gmetric_callback_unsupported": "不支援 gmetric 非同步指標回呼",
+  "observability.gmetric_callbacks_registered": "不支援 gmetric 非同步指標回呼（已註冊 {count} 個）",
+  "observability.gmetric_observable_unsupported": "不支援 gmetric 非同步指標 {name}",
+  "observability.metric_create_failed": "建立指標 {name} 失敗：{error}",
+  "observability.metric_init_failed": "初始化指標 {name} 失敗：{error}",
+  "observability.metrics_address_invalid": "指標端點監聽位址必須是 host:port，例如 {example}",
+  "observability.metrics_listen_failed": "指標端點監聽 {address} 失敗：{error}",
+  "observability.metrics_port_out_of_range": "指標端點監聽位址的連接埠必須在 1 到 65535 之間",
+  "observability.metrics_start_failed": "指標端點啟動失敗：{error}",
+  "observability.metrics_token_required": "指標端點監聽位址不是本機位址（127.0.0.1 或 ::1）時必須設定指標存取權杖（至少 {min} 個字元），抓取時帶 Authorization: Bearer <權杖>",
+  "observability.metrics_token_too_short": "指標存取權杖至少 {min} 個字元",
+  "observability.prometheus_exporter_failed": "建立 Prometheus 匯出器失敗：{error}",
+  "observability.runtime_metrics_register_failed": "註冊 Go 執行階段與行程指標失敗：{error}",
+  "observability.tracing_endpoint_invalid": "鏈路回報位址必須是 http:// 或 https:// 開頭的完整網址，例如 {example}",
+  "observability.tracing_sample_percent_out_of_range": "鏈路取樣百分比必須在 0 到 100 之間",
+  "observability.tracing_service_name_required": "鏈路追蹤服務名稱不能為空",
+  "observability.tracing_start_failed": "鏈路追蹤啟動失敗：{error}"
+}

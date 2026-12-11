@@ -1,0 +1,6 @@
+{
+  "data_scope.denied": "データ権限がありません",
+  "data_scope.dept_denied": "部署のデータ権限がありません",
+  "data_scope.grant_all_denied": "全データの権限を付与する権限がありません",
+  "data_scope.grant_beyond_own": "自分の範囲を超えるデータ権限を付与する権限がありません"
+}

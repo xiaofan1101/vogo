@@ -1,0 +1,22 @@
+{
+  "employee.account_deleted": "帳號已刪除，不能調整人員歸屬",
+  "employee.account_linked_other": "帳號已關聯其他目錄人員，請先確認人員關聯",
+  "employee.account_missing_person": "帳號缺少人員紀錄，無法建立關聯",
+  "employee.account_not_found": "人員關聯的帳號不存在",
+  "employee.accounts_conflict": "這兩個員工已關聯不同的後台帳號，請先人工處理帳號綁定",
+  "employee.context_missing": "缺少人員管理上下文",
+  "employee.dept_unavailable": "人員所屬部門已刪除或停用，請先還原部門",
+  "employee.directory_link_invalid": "目錄人員關聯無效",
+  "employee.link_same_record": "請選擇兩個不同的員工紀錄",
+  "employee.link_unavailable": "員工不存在、已關聯或不屬於目前租戶",
+  "employee.linked_other_account": "該人員已關聯其他後台帳號",
+  "employee.local_dept_required": "本地人員請選擇有效的本地部門",
+  "employee.local_use_binding": "本地人員請透過身分來源的帳號綁定建立關聯",
+  "employee.manage_denied": "沒有部門人員管理權限",
+  "employee.params_invalid": "人員或部門參數無效",
+  "employee.primary_dept_invalid": "主部門必須來自員工目前有效的任職關係",
+  "employee.reassign_requires_all": "調整人員歸屬需要全部部門的資料範圍",
+  "employee.record_changed": "員工紀錄已變化，請重新整理後重試",
+  "employee.same_source_link": "同一來源的兩個身分不能關聯為同一員工",
+  "employee.unassigned_with_dept": "未分配部門不能同時指定部門"
+}

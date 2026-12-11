@@ -9,7 +9,7 @@
     "startWith": "{0}必須以 {1} 開頭",
     "invalidURL": "請輸入有效的連結",
     "sizeLimit": "檔案大小不能超過 {0}MB",
-    "previewWarning": "無法開啟檔案，沒有可用的URL或預覽地址"
+    "previewWarning": "無法開啟檔案，沒有可用的 URL 或預覽網址"
   },
   "actionTitle": {
     "edit": "修改{0}",
@@ -18,7 +18,7 @@
     "view": "檢視{0}"
   },
   "actionMessage": {
-    "deleteConfirm": "確定刪除 {0} 嗎？",
+    "deleteConfirm": "確定要刪除 {0} 嗎？",
     "deleting": "正在刪除 {0} ...",
     "deleteSuccess": "{0} 刪除成功",
     "operationSuccess": "操作成功",
@@ -27,24 +27,24 @@
   "placeholder": {
     "input": "請輸入",
     "select": "請選擇",
-    "upload": "點選上傳"
+    "upload": "點擊上傳"
   },
   "captcha": {
     "title": "請完成安全驗證",
     "sliderSuccessText": "驗證通過",
-    "sliderDefaultText": "請按住滑塊拖動",
-    "sliderRotateDefaultTip": "點選圖片可重新整理",
-    "sliderTranslateDefaultTip": "點選圖片可重新整理",
+    "sliderDefaultText": "請按住滑桿拖動",
+    "sliderRotateDefaultTip": "點擊圖片可重新整理",
+    "sliderTranslateDefaultTip": "點擊圖片可重新整理",
     "sliderRotateFailTip": "驗證失敗",
-    "sliderRotateSuccessTip": "驗證成功，耗時{0}秒",
+    "sliderRotateSuccessTip": "驗證成功，耗時 {0} 秒",
     "sliderTranslateFailTip": "驗證失敗",
-    "sliderTranslateSuccessTip": "驗證成功，耗時{0}秒",
-    "alt": "支援img標籤src屬性值",
+    "sliderTranslateSuccessTip": "驗證成功，耗時 {0} 秒",
+    "alt": "支援 img 標籤的 src 屬性值",
     "refreshAriaLabel": "重新整理驗證碼",
     "confirmAriaLabel": "確認選擇",
     "confirm": "確認",
-    "pointAriaLabel": "點選點",
-    "clickInOrder": "請依次點選"
+    "pointAriaLabel": "點擊點",
+    "clickInOrder": "請依序點擊"
   },
   "iconPicker": {
     "placeholder": "選擇一個圖示",
@@ -54,98 +54,126 @@
     "copy": "複製",
     "copied": "已複製"
   },
+  "about": {
+    "title": "關於專案",
+    "description": "是一個現代化、開箱即用的中後台解決方案，採用最新的技術堆疊，包括 Vue 3.0、Vite、TailwindCSS 和 TypeScript 等前沿技術，程式碼規範嚴謹，提供豐富的設定選項，旨在為中大型專案的開發提供現成的開箱即用解決方案及豐富的範例；同時，它也是學習和深入了解前端技術的絕佳範例。",
+    "basicInformation": "基本資訊",
+    "version": "版本號",
+    "license": "開源授權條款",
+    "buildTime": "最後建置時間",
+    "homepage": "首頁",
+    "documentation": "文件網址",
+    "preview": "預覽網址",
+    "author": "作者",
+    "viewLink": "點擊檢視",
+    "productionDependencies": "正式環境相依套件",
+    "developmentDependencies": "開發環境相依套件"
+  },
+  "workbenchHeader": {
+    "todo": "待辦",
+    "projects": "專案",
+    "teams": "團隊"
+  },
   "crop": {
     "title": "圖片裁剪",
     "titleTip": "裁剪比例 {0}",
     "confirm": "裁剪",
     "cancel": "取消裁剪",
-    "errorTip": "裁剪錯誤"
+    "errorTip": "裁剪錯誤",
+    "loadTimeout": "圖片載入逾時，逾時時間為 10 秒",
+    "loadFailed": "圖片載入失敗：{0}",
+    "originalImage": "裁剪原圖"
+  },
+  "formArray": {
+    "actions": "操作",
+    "addRow": "新增一列",
+    "empty": "尚無資料"
   },
   "tiptap": {
     "placeholder": "請輸入內容...",
     "prompts": {
-      "image": "請輸入圖片地址",
-      "link": "請輸入連結地址"
+      "image": "請輸入圖片網址",
+      "link": "請輸入連結網址"
     },
     "toolbar": {
-      "bold": "加粗",
+      "bold": "粗體",
       "italic": "斜體",
-      "underline": "下劃線",
+      "underline": "底線",
       "strike": "刪除線",
       "code": "行內程式碼",
-      "codeBlock": "程式碼塊",
+      "codeBlock": "程式碼區塊",
       "heading": "標題",
-      "paragraph": "正文",
-      "heading1": "標題1",
-      "heading2": "標題2",
-      "heading3": "標題3",
-      "heading4": "標題4",
-      "bulletList": "無序列表",
-      "orderedList": "有序列表",
+      "paragraph": "內文",
+      "heading1": "標題 1",
+      "heading2": "標題 2",
+      "heading3": "標題 3",
+      "heading4": "標題 4",
+      "bulletList": "項目符號清單",
+      "orderedList": "編號清單",
       "blockquote": "引用",
       "link": "連結",
       "unlink": "移除連結",
       "image": "圖片",
-      "imageUrl": "圖片URL",
-      "imageUpload": "從本地上傳",
+      "imageUrl": "圖片 URL",
+      "imageUpload": "從本機上傳",
       "textColor": "文字顏色",
-      "highlightColor": "高亮顏色",
-      "alignLeft": "左對齊",
-      "alignCenter": "居中",
-      "alignRight": "右對齊",
+      "highlightColor": "醒目提示顏色",
+      "alignLeft": "靠左對齊",
+      "alignCenter": "置中",
+      "alignRight": "靠右對齊",
       "preview": "預覽",
-      "undo": "撤銷",
+      "undo": "復原",
       "redo": "重做",
       "clear": "清除"
     },
     "upload": {
       "fileTooLarge": "檔案大小超出限制",
-      "fileTypeNotAllowed": "不支援的檔案型別",
-      "onlySingleImage": "僅支援單張圖片上傳，已選取第一張",
+      "fileTypeNotAllowed": "不支援的檔案類型",
+      "onlySingleImage": "僅支援上傳單張圖片，已選取第一張",
       "uploadFailed": "上傳失敗"
     }
   },
   "fallback": {
-    "pageNotFound": "哎呀！未找到頁面",
-    "pageNotFoundDesc": "抱歉，我們無法找到您要找的頁面。",
-    "forbidden": "哎呀！訪問被拒絕",
-    "forbiddenDesc": "抱歉，您沒有許可權訪問此頁面。",
-    "internalError": "哎呀！出錯了",
-    "internalErrorDesc": "抱歉，伺服器遇到錯誤。",
+    "pageNotFound": "哎呀！找不到頁面",
+    "pageNotFoundDesc": "抱歉，我們找不到您要找的頁面。",
+    "forbidden": "哎呀！存取遭拒",
+    "forbiddenDesc": "抱歉，您沒有權限存取此頁面。",
+    "internalError": "哎呀！發生錯誤",
+    "internalErrorDesc": "抱歉，伺服器發生錯誤。",
     "offline": "離線頁面",
     "offlineError": "哎呀！網路錯誤",
-    "offlineErrorDesc": "抱歉，無法連線到網際網路，請檢查您的網路連線並重試。",
+    "offlineErrorDesc": "抱歉，無法連線到網際網路，請檢查您的網路連線後再試一次。",
     "comingSoon": "即將推出",
     "http": {
-      "requestTimeout": "請求超時，請稍後再試。",
+      "requestTimeout": "請求逾時，請稍後再試。",
       "networkError": "網路異常，請檢查您的網路連線後重試。",
-      "badRequest": "請求錯誤。請檢查您的輸入並重試。",
-      "unauthorized": "登入認證過期，請重新登入後繼續。",
-      "forbidden": "禁止訪問, 您沒有許可權訪問此資源。",
-      "notFound": "未找到, 請求的資源不存在。",
+      "badRequest": "請求錯誤。請檢查您的輸入後重試。",
+      "unauthorized": "登入驗證已過期，請重新登入後繼續。",
+      "forbidden": "禁止存取，您沒有權限存取此資源。",
+      "notFound": "找不到，請求的資源不存在。",
       "internalServerError": "內部伺服器錯誤，請稍後再試。"
     }
   },
   "widgets": {
     "document": "文件",
-    "qa": "問題 & 幫助",
+    "qa": "問題 & 說明",
     "setting": "設定",
-    "logoutTip": "是否退出登入？",
+    "logoutTip": "確定要登出嗎？",
     "viewAll": "檢視所有訊息",
     "notifications": "通知",
-    "markAllAsRead": "全部標記為已讀",
+    "markAllAsRead": "全部標示為已讀",
     "clearNotifications": "清空",
-    "checkUpdatesTitle": "新版本可用",
-    "checkUpdatesDescription": "點選重新整理以獲取最新版本",
+    "checkUpdatesTitle": "有新版本可用",
+    "checkUpdatesDescription": "點擊重新整理以取得最新版本",
     "search": {
       "title": "搜尋",
-      "searchNavigate": "搜尋導航選單",
+      "searchNavigate": "搜尋導覽選單",
       "select": "選擇",
-      "navigate": "導航",
+      "navigate": "導覽",
       "close": "關閉",
-      "noResults": "未找到搜尋結果",
-      "noRecent": "沒有搜尋歷史",
-      "recent": "搜尋歷史"
+      "noResults": "找不到搜尋結果",
+      "noRecent": "沒有搜尋紀錄",
+      "recent": "搜尋紀錄"
     },
     "lockScreen": {
       "title": "鎖定螢幕",
@@ -158,15 +186,17 @@
         "morning": "早安，{name}",
         "noon": "午安，{name}",
         "afternoon": "午安，{name}",
-        "evening": "晚上好，{name}"
+        "evening": "晚安，{name}"
       },
       "unlock": "解鎖",
       "backToLogin": "返回登入",
-      "unlockUnsupported": "目前應用不支援在鎖定畫面解鎖，請返回登入頁重新登入"
+      "unlockUnsupported": "目前的應用程式不支援在鎖定畫面解鎖，請返回登入頁重新登入"
     },
     "timezone": {
       "setTimezone": "設定時區",
-      "setSuccess": "時區設定成功"
+      "setSuccess": "時區設定成功",
+      "search": "搜尋時區名稱或時差，例如 Shanghai、+08",
+      "noMatch": "沒有符合的時區"
     }
   }
 }

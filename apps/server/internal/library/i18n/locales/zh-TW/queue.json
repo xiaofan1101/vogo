@@ -1,0 +1,7 @@
+{
+  "queue.item_id_required": "佇列項目 ID 不能為空",
+  "queue.name_invalid": "佇列無效",
+  "queue.name_required": "請選擇佇列",
+  "queue.retry_required": "請選擇要重試的佇列項目",
+  "queue.status_too_long": "佇列狀態不能超過16個字元"
+}

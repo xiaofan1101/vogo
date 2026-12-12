@@ -8,7 +8,7 @@ import { useAccess } from '@vben/access';
 
 import { SERVER_NODE_LIST_CODE, SERVER_NODES_PATH, t } from '../options';
 
-/** 在线 Server 节点的本地主密钥持有汇总；明细和同步在「Server 中心 → 节点管理」。 */
+/** 在线 Server 节点的本地主密钥持有汇总；明细和同步在「Server中心 → 节点管理」。 */
 defineOptions({ name: 'EncryptionNodeSummary' });
 
 const props = defineProps<{ status: EncryptionApi.Status }>();

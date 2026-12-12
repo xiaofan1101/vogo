@@ -353,7 +353,7 @@ CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenan
 -- public.tenant_renewal_record indexes
 CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
 CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
-COMMENT ON TABLE public.server_node IS 'Server 节点：每个运行中的 Server 进程按 Snowflake 节点号租约占一行，后台「Server 中心 → 节点管理」读取';
+COMMENT ON TABLE public.server_node IS 'Server 节点：每个运行中的 Server 进程按 Snowflake 节点号租约占一行，后台「Server中心 → 节点管理」读取';
 COMMENT ON COLUMN public.server_node.master_keys IS '本节点主密钥目录里的本地主密钥：[{fingerprint, generatedAt}]，不含密钥内容';
 COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里';
 COMMENT ON COLUMN public.server_node.master_key_sync_signature IS '节点号、实例标识和封装公钥的 HMAC（由配置文件里的 jwt.accessSecret 派生的密钥），发送方核对后才发主密钥';

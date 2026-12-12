@@ -91,7 +91,7 @@ func nodeMasterKeys(keys []envelope.LocalKey) []servernode.MasterKey {
 }
 
 // NodeSummary 是「加密主密钥」页的节点汇总：在线 Server 节点数，以及缺当前主密钥、缺任一历史主密钥的在线节点数。
-// 只在本地主密钥模式下统计；节点明细和同步在「Server 中心 → 节点管理」。
+// 只在本地主密钥模式下统计；节点明细和同步在「Server中心 → 节点管理」。
 type NodeSummary struct {
 	Online         int
 	MissingCurrent int
@@ -118,7 +118,7 @@ func summarizeNodes(settings envelope.Settings, nodes []servernode.Node) NodeSum
 	return summary
 }
 
-// 本地主密钥在 Server 中心里的身份。
+// 本地主密钥在 Server中心里的身份。
 const (
 	KeyRoleCurrent      = "current"
 	KeyRoleHistory      = "history"
@@ -126,14 +126,14 @@ const (
 	KeyRoleUnregistered = "unregistered"
 )
 
-// KnownLocalKey 是 Server 中心列出的一把本地主密钥（不含密钥内容）。
+// KnownLocalKey 是 Server中心列出的一把本地主密钥（不含密钥内容）。
 type KnownLocalKey struct {
 	Fingerprint string
 	GeneratedAt string
 	Role        string
 }
 
-// MasterKeyOverview 返回主密钥来源（local、kms，没配置为空）和 Server 中心要列出的本地主密钥：当前、历史、
+// MasterKeyOverview 返回主密钥来源（local、kms，没配置为空）和 Server中心要列出的本地主密钥：当前、历史、
 // 后台生成过的，以及 nodes 上报了但没登记的（不能同步）。当前在前，其余按生成时间排。
 func MasterKeyOverview(ctx context.Context, nodes []servernode.Node) (string, []KnownLocalKey, error) {
 	settings, err := loadSettings(ctx)

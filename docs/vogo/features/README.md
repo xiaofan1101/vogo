@@ -38,4 +38,4 @@
 - [流程中心](system/flow-center.md)：审批流程的定义、发起、办理和权限
 - [日志外发](system/log-forwarding.md)：把日志推送到 Kafka、Elasticsearch / OpenSearch、Splunk 或 HTTP
 - [通知中心](system/notification-center.md)：站内通知、公告和八种外发渠道、短信网关
-- [任务中心与 Agent 中心](system/task-center.md)：Task Agent 的任务调度、运行环境、mTLS 和 Agent 协议
+- [任务中心与 Agent中心](system/task-center.md)：Task Agent 的任务调度、运行环境、mTLS 和 Agent 协议

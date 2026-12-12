@@ -6,7 +6,7 @@ import (
 	"vogo/internal/controller/admin/agentmanager"
 )
 
-// agentManagerRoutes 注册Agent 中心（controller/admin/agentmanager）的租户侧接口；平台侧在平台控制面。
+// agentManagerRoutes 注册Agent中心（controller/admin/agentmanager）的租户侧接口；平台侧在平台控制面。
 func agentManagerRoutes(group *ghttp.RouterGroup) {
 	group.Group("/agent-manager", func(group *ghttp.RouterGroup) {
 		group.Bind(agentmanager.AgentManager.RuntimeEnvironmentList)

@@ -644,7 +644,7 @@ describe('encryption master key form', () => {
     );
   });
 
-  // 主密钥只在 Server 节点的主密钥目录里：生成后页面只给指纹和文件名，不显示内容，别的节点去 Server 中心同步。
+  // 主密钥只在 Server 节点的主密钥目录里：生成后页面只给指纹和文件名，不显示内容，别的节点去 Server中心同步。
   it('never shows the generated key and points to Server Center to sync it', async () => {
     mocks.codes.push('server-center:node:list');
     mocks.status.mockResolvedValue(status({ current: localKey(LOCAL_A) }));

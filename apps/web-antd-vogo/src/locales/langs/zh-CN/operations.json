@@ -283,7 +283,7 @@
   },
   "profiling": {
     "serverTitle": "性能诊断",
-    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件放在数据目录下，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent 中心 → 性能诊断。",
+    "serverDescription": "按需采集 Server 实例的性能剖析（pprof）：CPU、堆内存、协程、锁竞争和阻塞，可以一次选多种，打成一个 zip。文件放在数据目录下，保留 7 天后自动清理；可以在线查看火焰图和函数排行，也可以下载后用 go tool pprof 打开。Agent 的采集在 Agent中心 → 性能诊断。",
     "collect": "采集",
     "collectTitle": {
       "server": "采集 Server 实例的性能剖析",

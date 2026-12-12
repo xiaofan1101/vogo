@@ -2,7 +2,7 @@ package agentmanager
 
 import "github.com/gogf/gf/v2/frame/g"
 
-// Profiling*Req 是 Agent 中心 → 性能诊断的采集接口，只采本租户的 Agent；返回结构见 vogo/api/admin/common 的 Profiling*。
+// Profiling*Req 是 Agent中心 → 性能诊断的采集接口，只采本租户的 Agent；返回结构见 vogo/api/admin/common 的 Profiling*。
 
 // ProfilingTargetsReq 获取可以采集的对象。
 type ProfilingTargetsReq struct {

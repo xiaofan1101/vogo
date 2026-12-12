@@ -67225,7 +67225,7 @@
         ],
         "summary": "Server 节点列表",
         "tags": [
-          "Server 中心"
+          "Server中心"
         ],
         "x-permission": "server-center:node:list",
         "x-request-type": "ServerNodeListReq",
@@ -67316,7 +67316,7 @@
         ],
         "summary": "同步本地主密钥到其他 Server 节点",
         "tags": [
-          "Server 中心"
+          "Server中心"
         ],
         "x-permission": "server-center:node:sync-master-key",
         "x-request-type": "ServerNodeSyncMasterKeyReq",

@@ -1,12 +1,12 @@
-# Server 中心与本地主密钥同步（2026-12-12）
+# Server中心与本地主密钥同步（2026-12-12）
 
-Server 多节点部署后，按节点看的状态和要做的事会越来越多，第一件就是本地主密钥：它只在每台 Server 节点的主密钥目录里，后台生成时只写进处理请求的那一台，别的节点没有。本文是「Server 中心 → 节点管理」第一版和本地主密钥同步的设计与实施记录。状态：**已实施（2026-12-12）**。
+Server 多节点部署后，按节点看的状态和要做的事会越来越多，第一件就是本地主密钥：它只在每台 Server 节点的主密钥目录里，后台生成时只写进处理请求的那一台，别的节点没有。本文是「Server中心 → 节点管理」第一版和本地主密钥同步的设计与实施记录。状态：**已实施（2026-12-12）**。
 
 ## 一、名词
 
 | 名字 | 指什么 |
 | --- | --- |
-| Server 节点 | 一个运行中的 `vogo-server` 进程，在 `public.server_node` 里占一行。和「Agent 节点」（Agent 中心里一台 Agent，表 `shared.agent_node`）不是一回事，Agent 不参与本文的任何流程，也拿不到主密钥。 |
+| Server 节点 | 一个运行中的 `vogo-server` 进程，在 `public.server_node` 里占一行。和「Agent 节点」（Agent中心里一台 Agent，表 `shared.agent_node`）不是一回事，Agent 不参与本文的任何流程，也拿不到主密钥。 |
 | 本地主密钥 | 加密主密钥的一种来源：32 字节随机数，存成 Server 节点主密钥目录 `<数据目录>/master-keys/` 里的一个文件（见 [信封加密设计](2026-12-06-envelope-encryption.md)「主密钥配置」）。另一种来源是外部 KMS，用 KMS 时 Server 节点不需要主密钥文件。 |
 | 同步 | 管理员手动把一把本地主密钥从持有它的 Server 节点复制到缺它的在线 Server 节点。主密钥内容不经过浏览器，也不存数据库、Redis。 |
 
@@ -14,8 +14,8 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 
 | 项 | 决定 | 来源 |
 | --- | --- | --- |
-| 管理入口 | 新增只给平台用的「Server 中心」，第一版是「节点管理」页 | 用户定 |
-| Agent 中心菜单 | 「Agent管理」改叫「节点管理」，「Agent 配置」改叫「节点配置」 | 用户定 |
+| 管理入口 | 新增只给平台用的「Server中心」，第一版是「节点管理」页 | 用户定 |
+| Agent中心菜单 | 「Agent管理」改叫「节点管理」，「Agent 配置」改叫「节点配置」 | 用户定 |
 | 主密钥从哪来 | 后台生成，直接写进处理请求的 Server 节点；页面不显示主密钥内容；除了部署的 Server 节点，任何地方都不存 | 用户定 |
 | 别的节点怎么拿到 | 管理员在节点管理页手动点「同步」，从持有它的节点发过去；不自动同步 | 用户定 |
 | 切换前检查（A2） | 换成某把本地主密钥时，每台在线 Server 节点都要持有它，否则拒绝并列出缺的节点 | 我提，用户定要做 |
@@ -70,7 +70,7 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 
 - 表和身份：`apps/server/manifest/sql/public.sql`（`public.server_node`）、`internal/cmd/snowflake_lease.go`、`internal/library/servernode`。
 - 主密钥：`internal/service/encryption`（`nodes.go` 上报和总览、`sync.go`、`sync_crypto.go` 同步、`node_checks.go` 切换前检查和就绪检查、`store.go` 登记）、`internal/controller/api/health`。
-- Server 中心：`api/admin/servercenter`、`internal/controller/admin/servercenter`、`internal/service/servercenter`，路由 `/admin/server-center` 整组挂 `PlatformOnly`，权限码 `server-center:node:list`、`server-center:node:sync-master-key`（平台专属前缀 `server-center:`）。
+- Server中心：`api/admin/servercenter`、`internal/controller/admin/servercenter`、`internal/service/servercenter`，路由 `/admin/server-center` 整组挂 `PlatformOnly`，权限码 `server-center:node:list`、`server-center:node:sync-master-key`（平台专属前缀 `server-center:`）。
 - 前端：`apps/web-antd-vogo/src/views/server-center/nodes`；「加密主密钥」页的各节点表换成在线节点汇总，生成弹窗不再显示主密钥内容。
 - 验收中补的：两节点重启时，旧进程的租约还要 60 秒才过期，这段时间它们被当成缺主密钥的在线节点，切换被拒、同步只能「未确认」。改为正常停止时立即让出租约（`TestStoppedProcessReleasesItsNodeNumberPostgres`）。同一台机器上几个进程主机名相同，提示和同步结果里的节点名带上节点号（`名称 #节点号`）。
 - 提交后补的：同步消息和节点公钥签名（`internal/service/encryption/sync_auth.go`），测试 `TestKeyIsNotSentToANodeWhoseSyncKeyIsNotSignedPostgres`、`TestUnsignedSyncMessagesAreIgnored`、`TestSyncKeySignatureOnlyTrustsItsOwnNodeRow`；两节点上代发和直发都同步成功，把一个节点的公钥签名改掉后持有方拒绝发送。

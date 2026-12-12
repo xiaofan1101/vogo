@@ -53,7 +53,7 @@ type Status struct {
 	Configured bool
 	// SigningKeyState 是签名密钥状态，见 SigningKeyMissing 等。
 	SigningKeyState string
-	// Nodes 是在线 Server 节点的主密钥持有汇总，明细在「Server 中心 → 节点管理」。
+	// Nodes 是在线 Server 节点的主密钥持有汇总，明细在「Server中心 → 节点管理」。
 	Nodes     NodeSummary
 	LocalKeys []envelope.LocalKey
 	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径），页面提示运维把主密钥文件放在哪里。
@@ -349,7 +349,7 @@ func notifyLocalKeySynced(ctx context.Context, fingerprint, requestID, nodes, op
 }
 
 // GeneratedLocalKey 是新生成的本地主密钥：已按 FileName（指纹加生成时间）写进处理请求的节点的主密钥目录 Dir。
-// 主密钥内容不返回给页面，只在 Server 节点的主密钥目录里；别的节点要用时在「Server 中心 → 节点管理」同步。
+// 主密钥内容不返回给页面，只在 Server 节点的主密钥目录里；别的节点要用时在「Server中心 → 节点管理」同步。
 type GeneratedLocalKey struct {
 	Fingerprint string
 	FileName    string

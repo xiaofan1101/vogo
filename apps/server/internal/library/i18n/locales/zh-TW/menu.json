@@ -50,7 +50,7 @@
   "menu.seed.AgentDiagnostics": "效能診斷",
   "menu.seed.AgentEnvironmentList": "檢視執行環境",
   "menu.seed.AgentEnvironmentManage": "管理執行環境",
-  "menu.seed.AgentManager": "Agent 中心",
+  "menu.seed.AgentManager": "Agent中心",
   "menu.seed.AgentNodeApprove": "批准 Agent 節點接入",
   "menu.seed.AgentNodeDelete": "刪除 Agent 節點",
   "menu.seed.AgentNodeDrain": "排空 Agent 節點",
@@ -513,7 +513,7 @@
   "menu.type_invalid": "選單類型無效",
   "menu.seed.EncryptionView": "檢視加密主金鑰",
   "menu.seed.EncryptionManage": "管理加密主金鑰",
-  "menu.seed.ServerCenter": "Server 中心",
+  "menu.seed.ServerCenter": "Server中心",
   "menu.seed.ServerNodes": "節點管理",
   "menu.seed.ServerNodeList": "檢視 Server 節點",
   "menu.seed.ServerNodeSyncMasterKey": "同步本機主金鑰"

@@ -242,6 +242,6 @@
   "operlog.actions.history-remove": "刪除歷史主金鑰",
   "operlog.actions.remove_history": "刪除歷史主金鑰",
   "operlog.actions.sync_local_key": "同步本機主金鑰",
-  "operlog.modules.server-center": "Server 中心",
+  "operlog.modules.server-center": "Server中心",
   "operlog.actions.sync-master-key": "同步本機主金鑰"
 }

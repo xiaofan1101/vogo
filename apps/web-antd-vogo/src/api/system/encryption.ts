@@ -38,7 +38,7 @@ export namespace EncryptionApi {
     cacheMaxEntries: number;
   }
 
-  /** 在线 Server 节点的本地主密钥持有汇总（只在本地主密钥模式下统计），明细在「Server 中心 → 节点管理」 */
+  /** 在线 Server 节点的本地主密钥持有汇总（只在本地主密钥模式下统计），明细在「Server中心 → 节点管理」 */
   export interface NodeSummary {
     online: number;
     /** 缺当前主密钥的在线节点数 */
@@ -133,7 +133,7 @@ export async function saveEncryptionApi(data: EncryptionApi.SaveParams) {
   return requestClient.post('/admin/encryption/save', data);
 }
 
-/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在 Server 中心同步 */
+/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在 Server中心同步 */
 export async function generateLocalMasterKeyApi() {
   return requestClient.post<EncryptionApi.GeneratedKey>('/admin/encryption/local-key');
 }

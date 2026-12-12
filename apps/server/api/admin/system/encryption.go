@@ -32,7 +32,7 @@ type EncryptionRewrapItem struct {
 	Remaining  map[string]int64 `json:"remaining"`
 }
 
-// EncryptionNodeSummary 是在线 Server 节点的本地主密钥持有汇总，明细和同步在「Server 中心 → 节点管理」。
+// EncryptionNodeSummary 是在线 Server 节点的本地主密钥持有汇总，明细和同步在「Server中心 → 节点管理」。
 type EncryptionNodeSummary struct {
 	Online         int `json:"online"`
 	MissingCurrent int `json:"missingCurrent"`
@@ -105,7 +105,7 @@ type EncryptionGenerateKeyReq struct {
 }
 
 // EncryptionGenerateKeyRes 生成的本地主密钥已写进处理请求的 Server 节点的主密钥目录；主密钥内容不返回，
-// 别的节点在「Server 中心 → 节点管理」同步。
+// 别的节点在「Server中心 → 节点管理」同步。
 type EncryptionGenerateKeyRes struct {
 	Fingerprint string `json:"fingerprint"`
 	// FileName 是主密钥文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key。

@@ -1,4 +1,4 @@
-// Package servercenter 是后台「Server 中心」的控制器，只给平台用（路由组挂 PlatformOnly）。
+// Package servercenter 是后台「Server中心」的控制器，只给平台用（路由组挂 PlatformOnly）。
 package servercenter
 
 import (

@@ -7,7 +7,7 @@ import (
 	"vogo/internal/middleware"
 )
 
-// serverCenterRoutes 注册「Server 中心」：只属于平台，整组挂 PlatformOnly。
+// serverCenterRoutes 注册「Server中心」：只属于平台，整组挂 PlatformOnly。
 func serverCenterRoutes(group *ghttp.RouterGroup) {
 	group.Group("/server-center", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)

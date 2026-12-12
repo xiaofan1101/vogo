@@ -15,7 +15,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 租户看不到、也采不了 Server 实例；Agent 中心的性能诊断看不到 Server 实例的采集。
+// 租户看不到、也采不了 Server 实例；Agent中心的性能诊断看不到 Server 实例的采集。
 func TestTenantsCannotSeeOrTargetServerInstancesPostgres(t *testing.T) {
 	ctx := context.Background()
 	tenantID := pgtest.NewTenant(t)

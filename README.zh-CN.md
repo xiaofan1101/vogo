@@ -60,7 +60,7 @@ pnpm dev:portal
 | `pnpm run:vogo` | 重新编译并在 `.dev` 下启动 Server 和本地 Agent 进程 |
 | `pnpm status:vogo` / `pnpm stop:vogo` | 查看或停止本地启动器管理的进程 |
 
-生产构建需要提供 Agent 固定基础配置和公开 Server 根 CA。管理员从 Agent 中心下载时，Server 为模板附加租户、环境和接入信息。本地启动器管理开发 PKI 与进程，生产部署由外部进程管理器及运行配置接管。完整的资源、证书和启动契约见 [统一构建与调试](scripts/vogo/README.md)、[Agent 身份与部署](apps/agent/README.md)。
+生产构建需要提供 Agent 固定基础配置和公开 Server 根 CA。管理员从 Agent中心下载时，Server 为模板附加租户、环境和接入信息。本地启动器管理开发 PKI 与进程，生产部署由外部进程管理器及运行配置接管。完整的资源、证书和启动契约见 [统一构建与调试](scripts/vogo/README.md)、[Agent 身份与部署](apps/agent/README.md)。
 
 通用 `pnpm dev`、`pnpm build` 面向整个 Vben 工作区；Vogo 开发和发布使用上表的产品命令。
 

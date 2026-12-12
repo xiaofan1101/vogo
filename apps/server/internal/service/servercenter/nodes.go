@@ -1,4 +1,4 @@
-// Package servercenter 是后台「Server 中心」：列出在运行的 Server 进程和它们持有的本地主密钥，并把主密钥同步到缺它的节点。
+// Package servercenter 是后台「Server中心」：列出在运行的 Server 进程和它们持有的本地主密钥，并把主密钥同步到缺它的节点。
 // 节点身份和上报在 internal/library/servernode，主密钥同步在 internal/service/encryption。
 package servercenter
 

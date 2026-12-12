@@ -1,4 +1,4 @@
-// Package servercenter 是后台「Server 中心」的接口：只给平台用，管理在运行的 Server 进程。
+// Package servercenter 是后台「Server中心」的接口：只给平台用，管理在运行的 Server 进程。
 package servercenter
 
 import "github.com/gogf/gf/v2/frame/g"
@@ -36,7 +36,7 @@ type ServerNodeMasterKeyItem struct {
 
 // ServerNodeListReq Server 节点列表
 type ServerNodeListReq struct {
-	g.Meta `path:"/nodes" method:"get" tags:"Server 中心" summary:"Server 节点列表"`
+	g.Meta `path:"/nodes" method:"get" tags:"Server中心" summary:"Server 节点列表"`
 }
 
 // ServerNodeListRes Server 节点列表响应
@@ -50,7 +50,7 @@ type ServerNodeListRes struct {
 
 // ServerNodeSyncMasterKeyReq 把一把本地主密钥同步到缺它的在线 Server 节点；password、code 是当前账号的密码和两步验证码。
 type ServerNodeSyncMasterKeyReq struct {
-	g.Meta      `path:"/nodes/sync-master-key" method:"post" tags:"Server 中心" summary:"同步本地主密钥到其他 Server 节点"`
+	g.Meta      `path:"/nodes/sync-master-key" method:"post" tags:"Server中心" summary:"同步本地主密钥到其他 Server 节点"`
 	Fingerprint string `json:"fingerprint" v:"required|max-length:16#encryption.fingerprint_invalid|encryption.fingerprint_invalid"`
 	Password    string `json:"password" v:"required|max-length:128#user.current_password_required|auth.password_input_too_long"`
 	Code        string `json:"code" v:"max-length:16#auth.mfa_code_format_invalid"`

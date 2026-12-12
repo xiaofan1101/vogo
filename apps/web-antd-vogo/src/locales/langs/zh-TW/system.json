@@ -734,7 +734,7 @@
     "fingerprint": "本機主金鑰指紋",
     "fingerprintPlaceholder": "請選擇本機主金鑰",
     "fingerprintRequired": "請選擇本機主金鑰",
-    "fingerprintHint": "列出的是處理本次請求的 Server 節點在主金鑰目錄 {dir} 裡持有的本機主金鑰，每把標出身分和產生時間（取檔名裡的時間和檔案修改時間中較早的一個）。選用前請在「Server 中心 → 節點管理」確認每台線上 Server 節點都有這把主金鑰。",
+    "fingerprintHint": "列出的是處理本次請求的 Server 節點在主金鑰目錄 {dir} 裡持有的本機主金鑰，每把標出身分和產生時間（取檔名裡的時間和檔案修改時間中較早的一個）。選用前請在「Server中心 → 節點管理」確認每台線上 Server 節點都有這把主金鑰。",
     "noLocalKeys": "處理本次請求的伺服器上還沒有本機主金鑰。請先產生主金鑰，放到每台伺服器的本機主金鑰目錄後，重新整理本頁再選擇。",
     "generateKey": "產生主金鑰",
     "dataKeyTitle": "資料金鑰重複使用與解密快取",
@@ -776,7 +776,7 @@
     "generatedSavedStepSave": "確認每台線上 Server 節點都持有這把主金鑰後，點下面的「換成這把主金鑰」，核對密碼後立即生效；也可以點「稍後再換」，之後在右上角點「儲存設定」。",
     "localKeySummary": "本機主金鑰 {fingerprint}",
     "nodesTitle": "Server 節點",
-    "nodesDescription": "使用本機主金鑰時，每台線上 Server 節點都要有目前主金鑰和歷史主金鑰。各節點的明細和同步在「Server 中心 → 節點管理」。",
+    "nodesDescription": "使用本機主金鑰時，每台線上 Server 節點都要有目前主金鑰和歷史主金鑰。各節點的明細和同步在「Server中心 → 節點管理」。",
     "historyTitle": "歷史主金鑰",
     "historyDescription": "換下來的主金鑰只用於解密舊密文。必須在它被換下後執行完一次重新加密，且統計中已沒有它的密文時才能刪除。",
     "masterKey": "主金鑰",
@@ -829,11 +829,11 @@
     "pendingFirst": "已選擇 {selected}，點擊右上角的「{button}」後生效。",
     "generatedAdopt": "換成這把主金鑰",
     "generatedLater": "稍後再換",
-    "generatedStepSync": "只有一台 Server 節點時可以略過；有多台時，到「Server 中心 → 節點管理」把這把主金鑰同步到其他線上節點。",
+    "generatedStepSync": "只有一台 Server 節點時可以略過；有多台時，到「Server中心 → 節點管理」把這把主金鑰同步到其他線上節點。",
     "nodesOnline": "線上 {count} 台",
     "nodesAllHold": "都持有目前和歷史主金鑰",
     "nodesMissingCurrent": "{count} 台缺目前主金鑰",
     "nodesMissingHistory": "{count} 台缺歷史主金鑰",
-    "nodesOpenServerCenter": "前往 Server 中心"
+    "nodesOpenServerCenter": "前往 Server中心"
   }
 }

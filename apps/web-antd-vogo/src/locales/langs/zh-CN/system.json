@@ -734,7 +734,7 @@
     "fingerprint": "本地主密钥指纹",
     "fingerprintPlaceholder": "请选择本地主密钥",
     "fingerprintRequired": "请选择本地主密钥",
-    "fingerprintHint": "列出的是处理本次请求的 Server 节点在主密钥目录 {dir} 里持有的本地主密钥，每把标出身份和生成时间（取文件名里的时间和文件修改时间中较早的一个）。选用前请在「Server 中心 → 节点管理」确认每台在线 Server 节点都有这把主密钥。",
+    "fingerprintHint": "列出的是处理本次请求的 Server 节点在主密钥目录 {dir} 里持有的本地主密钥，每把标出身份和生成时间（取文件名里的时间和文件修改时间中较早的一个）。选用前请在「Server中心 → 节点管理」确认每台在线 Server 节点都有这把主密钥。",
     "noLocalKeys": "处理本次请求的服务器上还没有本地主密钥。请先生成主密钥，放到每台服务器的本地主密钥目录后刷新本页再选择。",
     "generateKey": "生成主密钥",
     "dataKeyTitle": "数据密钥复用与解密缓存",
@@ -776,7 +776,7 @@
     "generatedSavedStepSave": "确认每台在线 Server 节点都持有这把主密钥后，点下面的「换成这把主密钥」，核对密码后立即生效；也可以点「稍后再换」，之后在右上角点「保存配置」。",
     "localKeySummary": "本地主密钥 {fingerprint}",
     "nodesTitle": "Server 节点",
-    "nodesDescription": "使用本地主密钥时，每台在线 Server 节点都要有当前主密钥和历史主密钥。各节点的明细和同步在「Server 中心 → 节点管理」。",
+    "nodesDescription": "使用本地主密钥时，每台在线 Server 节点都要有当前主密钥和历史主密钥。各节点的明细和同步在「Server中心 → 节点管理」。",
     "historyTitle": "历史主密钥",
     "historyDescription": "换下来的主密钥只用于解开旧密文。在它被换下之后跑完一次重新加密、且统计里已经没有它的密文时才能删除。",
     "masterKey": "主密钥",
@@ -829,11 +829,11 @@
     "pendingFirst": "已选 {selected}，点右上角「{button}」后生效。",
     "generatedAdopt": "换成这把主密钥",
     "generatedLater": "稍后再换",
-    "generatedStepSync": "只有一台 Server 节点时可以跳过；有多台时，到「Server 中心 → 节点管理」把这把主密钥同步到其他在线节点。",
+    "generatedStepSync": "只有一台 Server 节点时可以跳过；有多台时，到「Server中心 → 节点管理」把这把主密钥同步到其他在线节点。",
     "nodesOnline": "在线 {count} 台",
     "nodesAllHold": "都持有当前和历史主密钥",
     "nodesMissingCurrent": "{count} 台缺当前主密钥",
     "nodesMissingHistory": "{count} 台缺历史主密钥",
-    "nodesOpenServerCenter": "去 Server 中心"
+    "nodesOpenServerCenter": "去 Server中心"
   }
 }

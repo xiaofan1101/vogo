@@ -16,7 +16,7 @@ export const ENCRYPTION_CONFIG_GROUP = 'encryption';
  * 不同分组的地址都落在同一个「系统配置」标签里，不会另开。
  */
 export const SYSTEM_CONFIG_PATH = '/system/config';
-/** Server 中心的节点管理页：各节点持有哪些本地主密钥、把主密钥同步到缺它的节点。 */
+/** Server中心的节点管理页：各节点持有哪些本地主密钥、把主密钥同步到缺它的节点。 */
 export const SERVER_NODES_PATH = '/server-center/nodes';
 export const SERVER_NODE_LIST_CODE = 'server-center:node:list';
 /** 直接打开系统配置页「加密主密钥」分组，顶栏未配置提示的「去配置」跳到这里。 */

@@ -21,7 +21,7 @@ import (
 	"vogo/internal/model"
 )
 
-// 平台运行参数：任务中心、Agent 中心、邮件发送，以及跨域、可信代理、入口页 CSP、外连 HTTP 这些部署级安全设置
+// 平台运行参数：任务中心、Agent中心、邮件发送，以及跨域、可信代理、入口页 CSP、外连 HTTP 这些部署级安全设置
 // （「系统配置」里只有平台能改的几组）。原来写在配置文件里，现在放后台，不填用定义里的默认值。
 //
 // 各模块通过 PlatformRuntimeInt 等读进程内快照，或用 OnPlatformRuntimeChange 在值变化时重新应用。快照在启动时

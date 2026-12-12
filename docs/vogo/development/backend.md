@@ -451,7 +451,7 @@ return err
 - 需要密钥的配置在后台加密存储（`internal/library/envelope`）。
 - Server 代码不读环境变量（线上机器登录不了，没法设）：启动强依赖项写在配置文件里，其余放后台。只放行 Kubernetes 自动注入的实例标识 `POD_NAME`、`POD_UID`、`SERVER_INSTANCE_ID`，由 `internal/test/repocheck/env_usage_test.go` 检查。
 - 配置文件只保留启动强依赖项（运行模式、监听地址、数据库、Redis、Agent 网关监听和证书文件、租户模式、JWT 密钥、日志）。本地开发用 `manifest/config/config.yaml`；每个线上环境一份 `deploy/config.<环境名>.yaml`，线上发布用 `make build ENV=<环境名>`（即 `scripts/vogo/vogo.sh server <环境名>`，打包整套用 `build|package <环境名>`），只把这一份打进程序（见 [deploy/README.md](../../../apps/server/deploy/README.md)）。
-- 平台级的运行参数（任务中心、Agent 中心、邮件发送、跨域、可信代理、CSP、外连内网地址等）定义在 `internal/service/system/config/platform_runtime.go`：使用方用 `PlatformRuntimeInt`、`PlatformRuntimeString`、`PlatformRuntimeLines`、`PlatformRuntimeSecret` 读进程内快照，每次用时读，改了不用重启；库包不能引用 service 包，由 `internal/cmd/platform_runtime.go` 的 `registerPlatformRuntimeSettings` 用 `OnPlatformRuntimeChange` 把值推给它们（平台发件账户每次发信时现读现解密）；中间件的可信代理和 CSP 由 `middleware.ConfigureClientIP`、`ConfigureSecurityHeaders` 自己登记。快照在启动时、每分钟和本机保存后刷新，读不到数据库时沿用上次的值或默认值。新增这类参数照这个做法，测试用 `SetPlatformRuntimeValuesForTest` 换值。
+- 平台级的运行参数（任务中心、Agent中心、邮件发送、跨域、可信代理、CSP、外连内网地址等）定义在 `internal/service/system/config/platform_runtime.go`：使用方用 `PlatformRuntimeInt`、`PlatformRuntimeString`、`PlatformRuntimeLines`、`PlatformRuntimeSecret` 读进程内快照，每次用时读，改了不用重启；库包不能引用 service 包，由 `internal/cmd/platform_runtime.go` 的 `registerPlatformRuntimeSettings` 用 `OnPlatformRuntimeChange` 把值推给它们（平台发件账户每次发信时现读现解密）；中间件的可信代理和 CSP 由 `middleware.ConfigureClientIP`、`ConfigureSecurityHeaders` 自己登记。快照在启动时、每分钟和本机保存后刷新，读不到数据库时沿用上次的值或默认值。新增这类参数照这个做法，测试用 `SetPlatformRuntimeValuesForTest` 换值。
 - 运行模式由配置文件的 `system.mode` 决定（develop、testing、product），不写按 product，`main` 最开始用 `utility/runmode` 设置。
 
 ## 12. 公共组件与工具

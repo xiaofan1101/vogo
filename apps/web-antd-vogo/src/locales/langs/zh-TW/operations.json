@@ -283,7 +283,7 @@
   },
   "profiling": {
     "serverTitle": "效能診斷",
-    "serverDescription": "視需要採集 Server 實例的效能剖析（pprof）：CPU、堆積記憶體、協程、鎖定競爭和阻塞，可以一次選擇多種，打包成一個 zip。檔案存放在資料目錄下，保留 7 天後自動清理；可以線上檢視火焰圖和函式排行，也可以下載後用 go tool pprof 開啟。Agent 的採集請至 Agent 中心 → 效能診斷。",
+    "serverDescription": "視需要採集 Server 實例的效能剖析（pprof）：CPU、堆積記憶體、協程、鎖定競爭和阻塞，可以一次選擇多種，打包成一個 zip。檔案存放在資料目錄下，保留 7 天後自動清理；可以線上檢視火焰圖和函式排行，也可以下載後用 go tool pprof 開啟。Agent 的採集請至 Agent中心 → 效能診斷。",
     "collect": "採集",
     "collectTitle": {
       "server": "採集 Server 實例的效能剖析",

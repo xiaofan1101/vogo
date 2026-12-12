@@ -12,7 +12,7 @@ import (
 )
 
 // requireAllNodesHold 是换成某把本地主密钥前的检查：每个在线 Server 节点都要持有它，否则拒绝并列出缺的节点，
-// 提示先在「Server 中心 → 节点管理」同步。处理请求的节点已在 normalizeMaster 里按本机目录查过，这里按各节点上报的看别的节点。
+// 提示先在「Server中心 → 节点管理」同步。处理请求的节点已在 normalizeMaster 里按本机目录查过，这里按各节点上报的看别的节点。
 func requireAllNodesHold(ctx context.Context, fingerprint string) error {
 	nodes, err := servernode.OnlineNodes(ctx)
 	if err != nil {

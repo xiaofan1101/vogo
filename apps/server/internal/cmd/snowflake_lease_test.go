@@ -12,7 +12,7 @@ import (
 )
 
 // 节点号会被后来的进程复用：新进程领到节点号时，必须清掉上一个进程在这一行上报的主密钥和同步公钥，
-// 否则 Server 中心会把已经退出的进程持有的主密钥算到新进程头上，切换主密钥前的检查也会误判。
+// 否则 Server中心会把已经退出的进程持有的主密钥算到新进程头上，切换主密钥前的检查也会误判。
 // 还在续约的节点号不能被别的进程领走，否则两个进程会用同一个节点号生成重复 ID。
 func TestAcquiringANodeNumberClearsThePreviousProcessReportPostgres(t *testing.T) {
 	pgtest.RequireDB(t)

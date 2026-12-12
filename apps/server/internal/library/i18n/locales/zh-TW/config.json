@@ -266,7 +266,7 @@
   "config.identity_ldap_addrs_invalid": "LDAP 伺服器每行寫一個「主機:連接埠」，連接埠在 1 到 65535 之間",
   "config.identity_http_origins_invalid": "內網位址每行寫一個 http:// 或 https:// 開頭的位址，不能帶路徑",
   "config.groups.job": "任務中心",
-  "config.groups.agent": "Agent 中心",
+  "config.groups.agent": "Agent中心",
   "config.groups.mail": "郵件發送",
   "config.groups.configCenter": "設定中心",
   "config.items.jobCenter.schedulerIntervalMs.name": "排程掃描間隔（毫秒）",

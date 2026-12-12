@@ -31,7 +31,7 @@ function openServerNodes() {
     @cancel="emit('close')"
   >
     <template v-if="generated">
-      <!-- 主密钥内容不显示：它只在 Server 节点的主密钥目录里，别的节点在 Server 中心同步。 -->
+      <!-- 主密钥内容不显示：它只在 Server 节点的主密钥目录里，别的节点在 Server中心同步。 -->
       <a-alert
         class="mb-3"
         data-test="encryption-generated-saved"

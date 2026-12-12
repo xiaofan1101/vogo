@@ -266,7 +266,7 @@
   "config.identity_ldap_addrs_invalid": "LDAP 服务器每行写一个“主机:端口”，端口在 1 到 65535 之间",
   "config.identity_http_origins_invalid": "内网地址每行写一个 http:// 或 https:// 开头的地址，不能带路径",
   "config.groups.job": "任务中心",
-  "config.groups.agent": "Agent 中心",
+  "config.groups.agent": "Agent中心",
   "config.groups.mail": "邮件发送",
   "config.groups.configCenter": "配置中心",
   "config.items.jobCenter.schedulerIntervalMs.name": "调度扫描间隔（毫秒）",

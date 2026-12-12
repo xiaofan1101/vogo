@@ -14,7 +14,7 @@ import (
 	diagnosticservice "vogo/internal/service/diagnostic"
 )
 
-// ProfilingTargets 把可以采集的对象和采集参数范围转成接口数据（系统监控、Agent 中心两个性能诊断页共用）。
+// ProfilingTargets 把可以采集的对象和采集参数范围转成接口数据（系统监控、Agent中心两个性能诊断页共用）。
 func ProfilingTargets(targets []diagnosticservice.Target) *commonApi.ProfilingTargetsRes {
 	items := make([]commonApi.ProfilingTarget, 0, len(targets))
 	for _, target := range targets {

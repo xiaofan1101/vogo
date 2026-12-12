@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Gestión de nodos",
+    "description": "Procesos Server en ejecución. Cada proceso se registra al arrancar y se renueva cada 15 segundos; si no se renueva en 60 segundos, queda desconectado. Un proceso que terminó se muestra desconectado hasta que un proceso nuevo reutiliza su número de nodo.",
+    "refresh": "Actualizar",
+    "masterKeysTitle": "Claves maestras locales",
+    "masterKeysDescription": "Con claves maestras locales, cada nodo Server en línea necesita la clave actual y las anteriores. Las claves solo están en los directorios de claves de los nodos Server; a un nodo que no la tiene se la puede enviar uno que la tenga, sin pasar por el navegador.",
+    "kmsMode": "La clave maestra de cifrado es un KMS externo, así que los nodos Server no necesitan archivos de clave maestra local.",
+    "notConfigured": "Todavía no hay una clave maestra de cifrado configurada.",
+    "noMasterKeys": "Todavía no hay claves maestras locales",
+    "fingerprint": "Huella",
+    "role": "Función",
+    "generatedAt": "Generada",
+    "holders": "En nodos en línea",
+    "action": "Acciones",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Falta en: {nodes}",
+    "unregisteredHint": "Esta clave no se generó en la consola de administración y no se puede sincronizar",
+    "sync": "Sincronizar a los nodos que faltan",
+    "nodesTitle": "Nodos",
+    "noNodes": "Todavía no se ha registrado ningún nodo Server",
+    "nodeId": "Nodo",
+    "name": "Nombre",
+    "ip": "Dirección",
+    "version": "Versión",
+    "startedAt": "Iniciado",
+    "lastRenewAt": "Última renovación",
+    "status": "Estado",
+    "masterKeys": "Claves maestras locales",
+    "currentNode": "Este nodo",
+    "online": "En línea",
+    "offline": "Desconectado",
+    "notReported": "Sin informar",
+    "missing": "falta",
+    "keyCount": "{count} claves",
+    "syncTitle": "Sincronizar la clave maestra local {fingerprint}",
+    "syncNotice": "La clave se cifra con la clave pública de cada nodo de destino, así que solo ese nodo puede abrirla. Introduce tu contraseña actual para confirmar.",
+    "syncResultTitle": "Resultado de la sincronización: {fingerprint}",
+    "syncNothing": "Todos los nodos en línea ya tienen esta clave",
+    "roles": {
+      "current": "Actual",
+      "history": "Anterior",
+      "unused": "Sin usar",
+      "unregistered": "Sin registrar"
+    },
+    "syncStatus": {
+      "synced": "Sincronizada",
+      "already": "Ya la tenía",
+      "failed": "Error",
+      "unconfirmed": "Sin confirmar"
+    }
+  }
+}

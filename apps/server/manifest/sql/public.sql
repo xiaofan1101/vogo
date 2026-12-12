@@ -13,20 +13,28 @@ CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION pg_database_owner;
 
 SELECT set_config('app.tenant_id', 'default', false);
 
--- public.server_node_lease
-CREATE TABLE public.server_node_lease (
+-- public.server_node
+CREATE TABLE public.server_node (
     node_id smallint NOT NULL,
     instance_id character varying(128) DEFAULT ''::character varying NOT NULL,
     hostname character varying(255) DEFAULT ''::character varying NOT NULL,
     pod_name character varying(255) DEFAULT ''::character varying NOT NULL,
     pod_uid character varying(128) DEFAULT ''::character varying NOT NULL,
     ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    version character varying(64) DEFAULT ''::character varying NOT NULL,
+    build_commit character varying(64) DEFAULT ''::character varying NOT NULL,
+    built_at timestamp with time zone,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    master_keys jsonb DEFAULT '[]'::jsonb NOT NULL,
+    master_key_sync_public_key text DEFAULT ''::text NOT NULL,
+    master_keys_reported_at timestamp with time zone,
     lease_until timestamp with time zone NOT NULL,
     last_renew_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT server_node_lease_pkey PRIMARY KEY (node_id),
-    CONSTRAINT server_node_lease_node_id_check CHECK (node_id >= 0 AND node_id <= 1023)
+    CONSTRAINT server_node_pkey PRIMARY KEY (node_id),
+    CONSTRAINT server_node_node_id_check CHECK (node_id >= 0 AND node_id <= 1023),
+    CONSTRAINT server_node_master_keys_check CHECK (jsonb_typeof(master_keys) = 'array')
 );
 
 -- public.monitor_host_sample
@@ -301,8 +309,8 @@ CREATE TABLE public.tenant_renewal_record (
 -- public.monitor_host_sample indexes
 CREATE UNIQUE INDEX uk_monitor_host_sample_instance_time ON public.monitor_host_sample USING btree (instance_id, sampled_at);
 CREATE INDEX idx_monitor_host_sample_range ON public.monitor_host_sample USING btree (sampled_at DESC);
--- public.server_node_lease indexes
-CREATE INDEX idx_server_node_lease_until ON public.server_node_lease USING btree (lease_until);
+-- public.server_node indexes
+CREATE INDEX idx_server_node_lease_until ON public.server_node USING btree (lease_until);
 
 -- public.tenant indexes
 CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
@@ -344,7 +352,9 @@ CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenan
 -- public.tenant_renewal_record indexes
 CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
 CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
-COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
+COMMENT ON TABLE public.server_node IS 'Server 节点：每个运行中的 Server 进程按 Snowflake 节点号租约占一行，后台「Server 中心 → 节点管理」读取';
+COMMENT ON COLUMN public.server_node.master_keys IS '本节点主密钥目录里的本地主密钥：[{fingerprint, generatedAt}]，不含密钥内容';
+COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
 COMMENT ON COLUMN public.monitor_host_sample.text_params IS 'message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';

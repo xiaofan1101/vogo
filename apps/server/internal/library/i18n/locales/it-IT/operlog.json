@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Configurazione della chiave master di crittografia",
   "operlog.actions.rewrap": "Crittografa di nuovo",
   "operlog.actions.history-remove": "Elimina chiave master storica",
-  "operlog.actions.remove_history": "Elimina chiave master storica"
+  "operlog.actions.remove_history": "Elimina chiave master storica",
+  "operlog.actions.sync_local_key": "Sincronizza chiave master locale",
+  "operlog.modules.server-center": "Centro Server",
+  "operlog.actions.sync-master-key": "Sincronizza chiave master locale"
 }

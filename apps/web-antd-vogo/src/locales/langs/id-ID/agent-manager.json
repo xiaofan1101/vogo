@@ -73,7 +73,7 @@
     "runtime": "Informasi runtime",
     "serverNode": "Node Server yang melayani",
     "slots": "Slot tersedia / total",
-    "title": "Manajemen Agent"
+    "title": "Manajemen node"
   },
   "configuration": {
     "activation": "Cara akses pertama",
@@ -87,7 +87,7 @@
     "description": "Konfigurasi Task Agent dibuat otomatis saat lingkungan runtime dibuat; kelola akses otomatis, sertifikat mTLS, dan konfigurasi sensitif terenkripsi di sini",
     "downloadCompleteHint": "Unduhan telah dimulai. Sebelum diserahkan, periksa checksum SHA-256 biner akhir; paket instalasi yang berisi tiket sekali pakai harus diserahkan sebagai file sensitif.",
     "downloadPackage": "Unduh Agent",
-    "edit": "Edit konfigurasi Agent",
+    "edit": "Edit konfigurasi node",
     "enrollmentTicketValidity": "Masa berlaku tiket (menit)",
     "fileName": "Nama file",
     "installLinuxDarwin": "Setelah diunduh, jalankan chmod +x {fileName} terlebih dahulu. Di Linux, disarankan memasang ke /usr/local/bin dan dijalankan oleh systemd dengan akun khusus; di macOS gunakan launchd. Jangan tampilkan tiket sekali pakai di baris perintah atau log.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Tidak dapat memeriksa status paket instalasi Agent, coba lagi; jika terus gagal, periksa log Server dan konfigurasi direktori templat.",
     "readinessReasonUnknown": "Paket instalasi Agent saat ini tidak dapat diunduh (kode alasan: {code}). Hubungi administrator platform untuk memeriksa log Server.",
     "readinessReasons": {
-      "certificate_authority_missing": "CA sertifikat klien belum dipilih. Edit konfigurasi Agent dan pilih CA yang aktif terlebih dahulu.",
+      "certificate_authority_missing": "CA sertifikat klien belum dipilih. Edit konfigurasi node dan pilih CA yang aktif terlebih dahulu.",
       "certificate_authority_unavailable": "CA sertifikat klien yang dipilih tidak ada, tidak aktif, atau bukan milik lingkungan runtime ini. Periksa konfigurasi CA sertifikat.",
       "certificate_private_key_unavailable": "Kunci privat CA yang dipilih hilang atau tidak dapat digunakan. Simpan ulang kunci privat yang valid di tab CA sertifikat.",
-      "configuration_disabled": "Konfigurasi Agent dinonaktifkan. Edit dan aktifkan konfigurasi tersebut terlebih dahulu.",
-      "configuration_not_found": "Konfigurasi Agent tidak ada atau telah dihapus. Muat ulang halaman lalu coba lagi.",
+      "configuration_disabled": "Konfigurasi node dinonaktifkan. Edit dan aktifkan konfigurasi tersebut terlebih dahulu.",
+      "configuration_not_found": "Konfigurasi node tidak ada atau telah dihapus. Muat ulang halaman lalu coba lagi.",
       "environment_unavailable": "Lingkungan runtime tidak ada atau dinonaktifkan. Aktifkan lingkungan runtime terkait terlebih dahulu.",
       "no_available_target": "Tidak ada target build Agent yang tersedia. Build atau unggah minimal satu templat Agent dasar terlebih dahulu.",
       "template_invalid": "Sebagian templat dasar Agent tidak valid. Build ulang dan terbitkan templat platform terkait.",
@@ -120,7 +120,7 @@
     "target": "Sistem operasi / arsitektur CPU",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "SHA-256 templat dasar",
-    "title": "Konfigurasi Agent",
+    "title": "Konfigurasi node",
     "validityDaysValue": "{days} hari",
     "version": "Versi Agent"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Masukkan nilai runtime yang akan dikirim ke Agent",
     "plaintextValue": "Nilai runtime (tidak ditampilkan setelah ditulis)",
     "provider": "Sumber ciphertext",
-    "securityDescription": "Materi autentikasi cloud yang diisi secara eksplisit dan nilai runtime plaintext disimpan terenkripsi; ciphertext KMS disimpan dalam konfigurasi Agent saat ini. Server memanggil SDK cloud untuk mendekripsi, dan hanya mengirim nilai runtime hasil dekripsi melalui kanal konfigurasi mTLS; Agent tidak berisi SDK KMS cloud maupun materi autentikasi cloud.",
+    "securityDescription": "Materi autentikasi cloud yang diisi secara eksplisit dan nilai runtime plaintext disimpan terenkripsi; ciphertext KMS disimpan dalam konfigurasi node saat ini. Server memanggil SDK cloud untuk mendekripsi, dan hanya mengirim nilai runtime hasil dekripsi melalui kanal konfigurasi mTLS; Agent tidak berisi SDK KMS cloud maupun materi autentikasi cloud.",
     "securityTitle": "Konfigurasi sensitif hanya didekripsi di Server",
     "testAuthenticationAndDecryption": "Uji autentikasi dan dekripsi",
     "testSavedHint": "Hanya menguji autentikasi dan ciphertext yang telah disimpan di Server; setelah mengubah, simpan konfigurasi terlebih dahulu. Hasil uji tidak mengembalikan teks asli.",

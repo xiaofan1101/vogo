@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Gérer les jetons d'API",
   "menu.seed.APITokens": "Jetons API",
   "menu.seed.AgentCertificateAuthorityManage": "Gérer les CA mTLS",
-  "menu.seed.AgentConfiguration": "Configuration Agent",
+  "menu.seed.AgentConfiguration": "Configuration des nœuds",
   "menu.seed.AgentConfigurationList": "Consulter la configuration des Agents",
   "menu.seed.AgentConfigurationManage": "Gérer la configuration des Agents",
   "menu.seed.AgentConfigurationPackage": "Télécharger le paquet d'installation de l'Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Drainer des nœuds Agent",
   "menu.seed.AgentNodeList": "Consulter les nœuds Agent",
   "menu.seed.AgentNodeStatus": "Activer ou désactiver des nœuds Agent",
-  "menu.seed.AgentNodes": "Gestion des Agents",
+  "menu.seed.AgentNodes": "Gestion des nœuds",
   "menu.seed.AgentProfilingCollect": "Collecter des profils de performance",
   "menu.seed.AgentProfilingDelete": "Supprimer des profils de performance",
   "menu.seed.AgentProfilingList": "Consulter les profils de performance",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "Le titre du menu ne peut pas dépasser 64 caractères.",
   "menu.type_invalid": "Le type de menu est invalide.",
   "menu.seed.EncryptionView": "Consulter la clé principale de chiffrement",
-  "menu.seed.EncryptionManage": "Gérer la clé principale de chiffrement"
+  "menu.seed.EncryptionManage": "Gérer la clé principale de chiffrement",
+  "menu.seed.ServerCenter": "Centre Server",
+  "menu.seed.ServerNodes": "Gestion des nœuds",
+  "menu.seed.ServerNodeList": "Voir les nœuds Server",
+  "menu.seed.ServerNodeSyncMasterKey": "Synchroniser la clé maîtresse locale"
 }

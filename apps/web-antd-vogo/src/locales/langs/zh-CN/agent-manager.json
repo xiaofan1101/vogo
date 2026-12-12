@@ -73,7 +73,7 @@
     "runtime": "运行信息",
     "serverNode": "承载 Server 节点",
     "slots": "可用 / 总槽位",
-    "title": "Agent管理"
+    "title": "节点管理"
   },
   "configuration": {
     "activation": "首次接入方式",
@@ -87,7 +87,7 @@
     "description": "运行环境创建时会自动生成 Task Agent 配置；在此管理自动接入、mTLS 证书和加密敏感配置",
     "downloadCompleteHint": "下载已开始。请在交付前核对最终二进制的 SHA-256 校验和；包含一次性票据的安装包必须作为敏感文件传递。",
     "downloadPackage": "下载 Agent",
-    "edit": "编辑 Agent 配置",
+    "edit": "编辑 节点配置",
     "enrollmentTicketValidity": "票据有效期（分钟）",
     "fileName": "文件名",
     "installLinuxDarwin": "下载后先执行 chmod +x {fileName}。Linux 建议安装到 /usr/local/bin 并由 systemd 使用专用账号托管；macOS 请使用 launchd。不要将一次性票据输出到命令行或日志。",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "无法检查 Agent 安装包状态，请重试；若持续失败，请检查 Server 日志和模板目录配置。",
     "readinessReasonUnknown": "Agent 安装包当前不可下载（原因代码：{code}），请联系平台管理员检查 Server 日志。",
     "readinessReasons": {
-      "certificate_authority_missing": "尚未选择客户端证书 CA。请先编辑 Agent 配置并选择已启用的 CA。",
+      "certificate_authority_missing": "尚未选择客户端证书 CA。请先编辑 节点配置并选择已启用的 CA。",
       "certificate_authority_unavailable": "所选客户端证书 CA 不存在、未启用或不属于该运行环境。请检查证书 CA 配置。",
       "certificate_private_key_unavailable": "所选 CA 的私钥缺失或不可用。请在证书 CA 页签重新保存有效私钥。",
-      "configuration_disabled": "Agent 配置已禁用。请先编辑并启用该配置。",
-      "configuration_not_found": "Agent 配置不存在或已删除。请刷新页面后重试。",
+      "configuration_disabled": "节点配置已禁用。请先编辑并启用该配置。",
+      "configuration_not_found": "节点配置不存在或已删除。请刷新页面后重试。",
       "environment_unavailable": "运行环境不存在或已禁用。请先启用对应运行环境。",
       "no_available_target": "没有可用的 Agent 构建目标。请先构建或上传至少一个基础 Agent 模板。",
       "template_invalid": "部分 Agent 基础模板无效。请重新构建并发布对应平台模板。",
@@ -120,7 +120,7 @@
     "target": "操作系统 / CPU 架构",
     "targetReadinessReason": "{target}：{reason}",
     "templateSha256": "基础模板 SHA-256",
-    "title": "Agent 配置",
+    "title": "节点配置",
     "validityDaysValue": "{days} 天",
     "version": "Agent 版本"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "输入要下发给 Agent 的运行值",
     "plaintextValue": "运行值（写入后不回显）",
     "provider": "密文来源",
-    "securityDescription": "显式填写的云认证材料和 plaintext 运行值均加密存储；KMS 密文保存在当前 Agent 配置中。Server 调用云 SDK 完成解密，只把解密后的运行值通过 mTLS 配置通道下发，Agent 不包含云 KMS SDK 和云认证材料。",
+    "securityDescription": "显式填写的云认证材料和 plaintext 运行值均加密存储；KMS 密文保存在当前 节点配置中。Server 调用云 SDK 完成解密，只把解密后的运行值通过 mTLS 配置通道下发，Agent 不包含云 KMS SDK 和云认证材料。",
     "securityTitle": "敏感配置仅在 Server 解密",
     "testAuthenticationAndDecryption": "测试认证与解密",
     "testSavedHint": "仅测试 Server 已保存的认证和密文；修改后请先保存配置。测试结果不会返回明文。",

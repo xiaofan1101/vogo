@@ -73,7 +73,7 @@
     "runtime": "Thông tin chạy",
     "serverNode": "Nút Server phục vụ",
     "slots": "Khe trống / Tổng số khe",
-    "title": "Quản lý Agent"
+    "title": "Quản lý nút"
   },
   "configuration": {
     "activation": "Cách kết nối lần đầu",
@@ -87,7 +87,7 @@
     "description": "Khi tạo môi trường chạy sẽ tự động tạo cấu hình Task Agent; tại đây quản lý kết nối tự động, chứng chỉ mTLS và cấu hình nhạy cảm được mã hóa",
     "downloadCompleteHint": "Đã bắt đầu tải xuống. Hãy đối chiếu checksum SHA-256 của tệp nhị phân cuối cùng trước khi chuyển giao; gói cài đặt chứa vé dùng một lần phải được chuyển giao như tệp nhạy cảm.",
     "downloadPackage": "Tải Agent",
-    "edit": "Sửa cấu hình Agent",
+    "edit": "Sửa cấu hình nút",
     "enrollmentTicketValidity": "Thời hạn vé (phút)",
     "fileName": "Tên tệp",
     "installLinuxDarwin": "Sau khi tải xuống, chạy chmod +x {fileName} trước. Trên Linux nên cài vào /usr/local/bin và để systemd quản lý bằng tài khoản chuyên dụng; trên macOS hãy dùng launchd. Không xuất vé dùng một lần ra dòng lệnh hoặc nhật ký.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Không thể kiểm tra trạng thái gói cài đặt Agent, hãy thử lại; nếu vẫn thất bại, hãy kiểm tra nhật ký Server và cấu hình thư mục mẫu.",
     "readinessReasonUnknown": "Gói cài đặt Agent hiện không thể tải xuống (mã lý do: {code}), hãy liên hệ quản trị viên nền tảng để kiểm tra nhật ký Server.",
     "readinessReasons": {
-      "certificate_authority_missing": "Chưa chọn CA chứng chỉ máy khách. Hãy sửa cấu hình Agent và chọn một CA đã bật.",
+      "certificate_authority_missing": "Chưa chọn CA chứng chỉ máy khách. Hãy sửa cấu hình nút và chọn một CA đã bật.",
       "certificate_authority_unavailable": "CA chứng chỉ máy khách đã chọn không tồn tại, chưa bật hoặc không thuộc môi trường chạy này. Hãy kiểm tra cấu hình CA chứng chỉ.",
       "certificate_private_key_unavailable": "Khóa riêng của CA đã chọn bị thiếu hoặc không dùng được. Hãy lưu lại khóa riêng hợp lệ trong thẻ CA chứng chỉ.",
-      "configuration_disabled": "Cấu hình Agent đã bị vô hiệu. Hãy sửa và bật cấu hình này trước.",
-      "configuration_not_found": "Cấu hình Agent không tồn tại hoặc đã bị xóa. Hãy làm mới trang rồi thử lại.",
+      "configuration_disabled": "Cấu hình nút đã bị vô hiệu. Hãy sửa và bật cấu hình này trước.",
+      "configuration_not_found": "Cấu hình nút không tồn tại hoặc đã bị xóa. Hãy làm mới trang rồi thử lại.",
       "environment_unavailable": "Môi trường chạy không tồn tại hoặc đã bị vô hiệu. Hãy bật môi trường chạy tương ứng trước.",
       "no_available_target": "Không có đích build Agent khả dụng. Hãy build hoặc tải lên ít nhất một mẫu Agent cơ sở.",
       "template_invalid": "Một số mẫu Agent cơ sở không hợp lệ. Hãy build lại và phát hành mẫu của nền tảng tương ứng.",
@@ -120,7 +120,7 @@
     "target": "Hệ điều hành / kiến trúc CPU",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "SHA-256 của mẫu cơ sở",
-    "title": "Cấu hình Agent",
+    "title": "Cấu hình nút",
     "validityDaysValue": "{days} ngày",
     "version": "Phiên bản Agent"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Nhập giá trị chạy cần cấp phát cho Agent",
     "plaintextValue": "Giá trị chạy (chỉ ghi, không hiển thị lại)",
     "provider": "Nguồn bản mã",
-    "securityDescription": "Tài liệu xác thực đám mây được điền tường minh và giá trị chạy plaintext đều được lưu mã hóa; bản mã KMS được lưu trong cấu hình Agent hiện tại. Server gọi SDK đám mây để giải mã và chỉ cấp phát giá trị chạy đã giải mã qua kênh cấu hình mTLS, Agent không chứa SDK KMS đám mây hay tài liệu xác thực đám mây.",
+    "securityDescription": "Tài liệu xác thực đám mây được điền tường minh và giá trị chạy plaintext đều được lưu mã hóa; bản mã KMS được lưu trong cấu hình nút hiện tại. Server gọi SDK đám mây để giải mã và chỉ cấp phát giá trị chạy đã giải mã qua kênh cấu hình mTLS, Agent không chứa SDK KMS đám mây hay tài liệu xác thực đám mây.",
     "securityTitle": "Cấu hình nhạy cảm chỉ được giải mã tại Server",
     "testAuthenticationAndDecryption": "Kiểm tra xác thực và giải mã",
     "testSavedHint": "Chỉ kiểm tra xác thực và bản mã đã lưu trên Server; sau khi sửa hãy lưu cấu hình trước. Kết quả kiểm tra không trả về bản rõ.",

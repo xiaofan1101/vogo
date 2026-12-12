@@ -1,8 +1,8 @@
 {
   "AgentManager": "Pusat Agent",
   "AgentRuntimeEnvironments": "Lingkungan runtime",
-  "AgentNodes": "Manajemen Agent",
-  "AgentConfiguration": "Konfigurasi Agent",
+  "AgentNodes": "Manajemen node",
+  "AgentConfiguration": "Konfigurasi node",
   "AgentDiagnostics": "Diagnostik performa",
   "Dashboard": "Dasbor",
   "Analytics": "Analitik",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Instans klien",
   "StorageConfigManagement": "Konfigurasi penyimpanan",
   "MySubscription": "Paket saya",
-  "TenantDataExport": "Ekspor data"
+  "TenantDataExport": "Ekspor data",
+  "ServerCenter": "Pusat Server",
+  "ServerNodes": "Manajemen node"
 }

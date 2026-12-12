@@ -1,8 +1,8 @@
 {
   "AgentManager": "مركز Agent",
   "AgentRuntimeEnvironments": "بيئات التشغيل",
-  "AgentNodes": "إدارة Agent",
-  "AgentConfiguration": "إعدادات Agent",
+  "AgentNodes": "إدارة العقد",
+  "AgentConfiguration": "إعدادات العقد",
   "AgentDiagnostics": "تشخيص الأداء",
   "Dashboard": "لوحة المعلومات",
   "Analytics": "التحليلات",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "مثيلات العملاء",
   "StorageConfigManagement": "إعدادات التخزين",
   "MySubscription": "باقتي",
-  "TenantDataExport": "تصدير البيانات"
+  "TenantDataExport": "تصدير البيانات",
+  "ServerCenter": "مركز Server",
+  "ServerNodes": "إدارة العقد"
 }

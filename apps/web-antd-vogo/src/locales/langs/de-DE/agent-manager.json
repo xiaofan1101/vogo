@@ -73,7 +73,7 @@
     "runtime": "Laufzeitinformationen",
     "serverNode": "Zuständiger Server-Knoten",
     "slots": "Verfügbare / gesamte Slots",
-    "title": "Agent-Verwaltung"
+    "title": "Knotenverwaltung"
   },
   "configuration": {
     "activation": "Art der Erstanbindung",
@@ -87,7 +87,7 @@
     "description": "Beim Anlegen einer Laufzeitumgebung wird automatisch eine Task-Agent-Konfiguration erzeugt; hier verwalten Sie automatische Anbindung, mTLS-Zertifikate und verschlüsselte vertrauliche Konfigurationen",
     "downloadCompleteHint": "Der Download wurde gestartet. Prüfen Sie vor der Weitergabe die SHA-256-Prüfsumme des endgültigen Binarys; Installationspakete mit Einmalticket müssen als vertrauliche Dateien weitergegeben werden.",
     "downloadPackage": "Agent herunterladen",
-    "edit": "Agent-Konfiguration bearbeiten",
+    "edit": "Knotenkonfiguration bearbeiten",
     "enrollmentTicketValidity": "Ticketgültigkeit (Minuten)",
     "fileName": "Dateiname",
     "installLinuxDarwin": "Führen Sie nach dem Download zuerst chmod +x {fileName} aus. Unter Linux empfiehlt sich die Installation nach /usr/local/bin und der Betrieb über systemd mit einem eigenen Konto; unter macOS verwenden Sie launchd. Geben Sie das Einmalticket nicht auf der Befehlszeile oder in Protokollen aus.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Der Status des Agent-Installationspakets kann nicht geprüft werden. Bitte versuchen Sie es erneut; bei anhaltenden Fehlern prüfen Sie die Server-Protokolle und die Konfiguration des Vorlagenverzeichnisses.",
     "readinessReasonUnknown": "Das Agent-Installationspaket kann derzeit nicht heruntergeladen werden (Ursachencode: {code}). Bitte wenden Sie sich an einen Plattformadministrator, um die Server-Protokolle zu prüfen.",
     "readinessReasons": {
-      "certificate_authority_missing": "Es wurde noch keine CA für Client-Zertifikate ausgewählt. Bitte bearbeiten Sie die Agent-Konfiguration und wählen Sie eine aktivierte CA aus.",
+      "certificate_authority_missing": "Es wurde noch keine CA für Client-Zertifikate ausgewählt. Bitte bearbeiten Sie die Knotenkonfiguration und wählen Sie eine aktivierte CA aus.",
       "certificate_authority_unavailable": "Die ausgewählte CA für Client-Zertifikate existiert nicht, ist nicht aktiviert oder gehört nicht zu dieser Laufzeitumgebung. Bitte prüfen Sie die Konfiguration der Zertifikats-CA.",
       "certificate_private_key_unavailable": "Der private Schlüssel der ausgewählten CA fehlt oder ist nicht verwendbar. Bitte speichern Sie im Tab „Zertifikats-CA“ erneut einen gültigen privaten Schlüssel.",
-      "configuration_disabled": "Die Agent-Konfiguration ist deaktiviert. Bitte bearbeiten und aktivieren Sie sie zuerst.",
-      "configuration_not_found": "Die Agent-Konfiguration existiert nicht oder wurde gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "configuration_disabled": "Die Knotenkonfiguration ist deaktiviert. Bitte bearbeiten und aktivieren Sie sie zuerst.",
+      "configuration_not_found": "Die Knotenkonfiguration existiert nicht oder wurde gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "environment_unavailable": "Die Laufzeitumgebung existiert nicht oder ist deaktiviert. Bitte aktivieren Sie zuerst die entsprechende Laufzeitumgebung.",
       "no_available_target": "Es ist kein Agent-Build-Ziel verfügbar. Bitte erstellen oder laden Sie zuerst mindestens eine Basis-Agent-Vorlage hoch.",
       "template_invalid": "Einige Basis-Agent-Vorlagen sind ungültig. Bitte erstellen und veröffentlichen Sie die Vorlagen der betroffenen Plattformen neu.",
@@ -120,7 +120,7 @@
     "target": "Betriebssystem / CPU-Architektur",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "SHA-256 der Basisvorlage",
-    "title": "Agent-Konfiguration",
+    "title": "Knotenkonfiguration",
     "validityDaysValue": "{days} Tage",
     "version": "Agent-Version"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Laufzeitwert eingeben, der an den Agent ausgeliefert wird",
     "plaintextValue": "Laufzeitwert (wird nach dem Schreiben nicht angezeigt)",
     "provider": "Chiffretextquelle",
-    "securityDescription": "Explizit eingegebenes Cloud-Authentifizierungsmaterial und plaintext-Laufzeitwerte werden verschlüsselt gespeichert; KMS-Chiffretext wird in der aktuellen Agent-Konfiguration gespeichert. Der Server ruft zur Entschlüsselung das Cloud-SDK auf und liefert nur den entschlüsselten Laufzeitwert über den mTLS-Konfigurationskanal aus; der Agent enthält weder Cloud-KMS-SDK noch Cloud-Authentifizierungsmaterial.",
+    "securityDescription": "Explizit eingegebenes Cloud-Authentifizierungsmaterial und plaintext-Laufzeitwerte werden verschlüsselt gespeichert; KMS-Chiffretext wird in der aktuellen Knotenkonfiguration gespeichert. Der Server ruft zur Entschlüsselung das Cloud-SDK auf und liefert nur den entschlüsselten Laufzeitwert über den mTLS-Konfigurationskanal aus; der Agent enthält weder Cloud-KMS-SDK noch Cloud-Authentifizierungsmaterial.",
     "securityTitle": "Vertrauliche Konfigurationen werden nur auf dem Server entschlüsselt",
     "testAuthenticationAndDecryption": "Authentifizierung und Entschlüsselung testen",
     "testSavedHint": "Getestet werden nur die bereits auf dem Server gespeicherte Authentifizierung und der gespeicherte Chiffretext; speichern Sie Änderungen zuerst. Das Testergebnis gibt keinen Klartext zurück.",

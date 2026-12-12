@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "إعدادات المفتاح الرئيسي للتشفير",
   "operlog.actions.rewrap": "إعادة التشفير",
   "operlog.actions.history-remove": "حذف المفتاح الرئيسي السابق",
-  "operlog.actions.remove_history": "حذف المفتاح الرئيسي السابق"
+  "operlog.actions.remove_history": "حذف المفتاح الرئيسي السابق",
+  "operlog.actions.sync_local_key": "مزامنة المفتاح الرئيسي المحلي",
+  "operlog.modules.server-center": "مركز Server",
+  "operlog.actions.sync-master-key": "مزامنة المفتاح الرئيسي المحلي"
 }

@@ -24,7 +24,9 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 		Configured: status.Configured, SigningKeyState: status.SigningKeyState, ReuseSeconds: settings.ReuseSeconds, MaxUses: settings.MaxUses,
 		CacheInitialSeconds: settings.CacheInitialSeconds, CacheExtendSeconds: settings.CacheExtendSeconds,
 		CacheMaxAgeSeconds: settings.CacheMaxAgeSeconds, CacheMaxEntries: settings.CacheMaxEntries,
-		History: make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)), Nodes: make([]v1.EncryptionNodeItem, 0, len(status.Nodes)),
+		History: make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)),
+		Nodes: v1.EncryptionNodeSummary{Online: status.Nodes.Online, MissingCurrent: status.Nodes.MissingCurrent,
+			MissingHistory: status.Nodes.MissingHistory},
 		LocalKeys: make([]v1.EncryptionLocalKeyItem, 0, len(status.LocalKeys)), LocalKeyDir: status.LocalKeyDir,
 	}
 	if settings.Current != nil {
@@ -33,10 +35,6 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 	}
 	for _, config := range settings.History {
 		res.History = append(res.History, masterKeyItem(config))
-	}
-	for _, node := range status.Nodes {
-		res.Nodes = append(res.Nodes, v1.EncryptionNodeItem{Node: node.Node, Fingerprints: node.Fingerprints,
-			SeenAt: time.Unix(node.SeenAt, 0).UTC().Format(time.RFC3339)})
 	}
 	for _, key := range status.LocalKeys {
 		item := v1.EncryptionLocalKeyItem{Fingerprint: key.Fingerprint}
@@ -83,8 +81,7 @@ func (c *cEncryption) GenerateLocalKey(ctx context.Context, _ *v1.EncryptionGene
 	if err != nil {
 		return nil, err
 	}
-	return &v1.EncryptionGenerateKeyRes{Key: generated.Key, Fingerprint: generated.Fingerprint, FileName: generated.FileName,
-		Saved: generated.Saved, Dir: generated.Dir}, nil
+	return &v1.EncryptionGenerateKeyRes{Fingerprint: generated.Fingerprint, FileName: generated.FileName, Dir: generated.Dir}, nil
 }
 
 func masterKeyItem(config envelope.MasterKeyConfig) v1.EncryptionMasterKeyItem {

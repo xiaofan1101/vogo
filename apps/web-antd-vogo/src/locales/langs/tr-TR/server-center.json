@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Düğüm yönetimi",
+    "description": "Çalışan Server süreçleri. Her süreç başlarken kendini kaydeder ve 15 saniyede bir yeniler; 60 saniye yenilemeyen süreç çevrimdışı sayılır. Biten bir süreç, düğüm numarası yeni bir süreç tarafından yeniden kullanılana kadar çevrimdışı görünür.",
+    "refresh": "Yenile",
+    "masterKeysTitle": "Yerel ana anahtarlar",
+    "masterKeysDescription": "Yerel ana anahtar kullanılırken her çevrimiçi Server düğümünde geçerli ve tüm önceki ana anahtarlar bulunmalıdır. Anahtarlar yalnızca Server düğümlerinin anahtar dizinlerindedir; anahtarı olmayan düğüm onu tutan bir düğümden alabilir, anahtar tarayıcıdan geçmez.",
+    "kmsMode": "Şifreleme ana anahtarı harici bir KMS olduğundan Server düğümlerinin yerel ana anahtar dosyasına ihtiyacı yoktur.",
+    "notConfigured": "Henüz şifreleme ana anahtarı yapılandırılmadı.",
+    "noMasterKeys": "Henüz yerel ana anahtar yok",
+    "fingerprint": "Parmak izi",
+    "role": "Rol",
+    "generatedAt": "Oluşturulma",
+    "holders": "Çevrimiçi düğümlerde",
+    "action": "İşlemler",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Eksik olduğu düğümler: {nodes}",
+    "unregisteredHint": "Bu anahtar yönetim panelinde oluşturulmadığı için eşitlenemez",
+    "sync": "Eksik düğümlere eşitle",
+    "nodesTitle": "Düğümler",
+    "noNodes": "Henüz kayıtlı Server düğümü yok",
+    "nodeId": "Düğüm",
+    "name": "Ad",
+    "ip": "Adres",
+    "version": "Sürüm",
+    "startedAt": "Başlangıç",
+    "lastRenewAt": "Son yenileme",
+    "status": "Durum",
+    "masterKeys": "Yerel ana anahtarlar",
+    "currentNode": "Bu düğüm",
+    "online": "Çevrimiçi",
+    "offline": "Çevrimdışı",
+    "notReported": "Henüz bildirilmedi",
+    "missing": "eksik",
+    "keyCount": "{count} anahtar",
+    "syncTitle": "{fingerprint} yerel ana anahtarını eşitle",
+    "syncNotice": "Anahtar her hedef düğümün açık anahtarıyla şifrelenir; yalnızca o düğüm açabilir. Onaylamak için geçerli parolanızı girin.",
+    "syncResultTitle": "Eşitleme sonucu: {fingerprint}",
+    "syncNothing": "Tüm çevrimiçi düğümlerde bu anahtar zaten var",
+    "roles": {
+      "current": "Geçerli",
+      "history": "Önceki",
+      "unused": "Kullanılmıyor",
+      "unregistered": "Kayıtsız"
+    },
+    "syncStatus": {
+      "synced": "Eşitlendi",
+      "already": "Zaten var",
+      "failed": "Başarısız",
+      "unconfirmed": "Doğrulanmadı"
+    }
+  }
+}

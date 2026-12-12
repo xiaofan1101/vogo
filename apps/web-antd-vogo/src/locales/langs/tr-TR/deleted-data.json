@@ -85,7 +85,7 @@
     "config-center:link": "Paylaşılan ad alanı ilişkisi",
     "config-center:item": "Yapılandırma öğesi",
     "agent-manager:environment": "Çalışma ortamı",
-    "agent-manager:configuration": "Agent yapılandırması",
+    "agent-manager:configuration": "Düğüm yapılandırması",
     "agent-manager:node": "Agent düğümü",
     "agent-manager:ca": "Sertifika yetkilisi",
     "agent-manager:certificate": "Düğüm sertifikası",

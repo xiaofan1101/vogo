@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Gestionar tokens de API",
   "menu.seed.APITokens": "Tokens de API",
   "menu.seed.AgentCertificateAuthorityManage": "Gestionar CA de mTLS",
-  "menu.seed.AgentConfiguration": "Configuración de Agent",
+  "menu.seed.AgentConfiguration": "Configuración de nodos",
   "menu.seed.AgentConfigurationList": "Ver configuración de Agent",
   "menu.seed.AgentConfigurationManage": "Gestionar configuración de Agent",
   "menu.seed.AgentConfigurationPackage": "Descargar paquete de instalación de Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Drenar nodos Agent",
   "menu.seed.AgentNodeList": "Ver nodos Agent",
   "menu.seed.AgentNodeStatus": "Activar o desactivar nodos Agent",
-  "menu.seed.AgentNodes": "Gestión de Agent",
+  "menu.seed.AgentNodes": "Gestión de nodos",
   "menu.seed.AgentProfilingCollect": "Recopilar perfiles de rendimiento",
   "menu.seed.AgentProfilingDelete": "Eliminar perfiles de rendimiento",
   "menu.seed.AgentProfilingList": "Ver perfiles de rendimiento",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "El título del menú no puede superar los 64 caracteres.",
   "menu.type_invalid": "El tipo de menú no es válido.",
   "menu.seed.EncryptionView": "Ver clave maestra de cifrado",
-  "menu.seed.EncryptionManage": "Gestionar clave maestra de cifrado"
+  "menu.seed.EncryptionManage": "Gestionar clave maestra de cifrado",
+  "menu.seed.ServerCenter": "Centro de Server",
+  "menu.seed.ServerNodes": "Gestión de nodos",
+  "menu.seed.ServerNodeList": "Ver nodos Server",
+  "menu.seed.ServerNodeSyncMasterKey": "Sincronizar clave maestra local"
 }

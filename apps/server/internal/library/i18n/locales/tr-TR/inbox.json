@@ -20,5 +20,7 @@
   "inbox.encryption_master_key_changed_title": "Şifreleme ana anahtarı değiştirildi",
   "inbox.encryption_master_key_changed_content": "{operator} şifreleme ana anahtarını değiştirdi. Şu anda kullanılan anahtar: {key}. Yeni kaydedilen şifreli değerler bu ana anahtarla korunur. Bu değişikliği ekibiniz yapmadıysa hesabı ve ana anahtar yapılandırmasını hemen kontrol edin.",
   "inbox.encryption_signing_key_reset_title": "İmzalama anahtarı sıfırlandı",
-  "inbox.encryption_signing_key_reset_content": "Önceki şifreleme ana anahtarı kurtarılamadığı için {operator} imzalama anahtarını sıfırladı. Şu anda kullanılan ana anahtar: {key}. Mevcut üye telefon numarası özetleri, iki faktörlü kimlik doğrulama kurtarma kodları, alarm alıcısı parmak izleri, bekleyen doğrulama kodları ile açık API belirteçleri ve publicKey değerleri artık geçersiz; önceki ana anahtarla şifrelenmiş veriler de artık çözülemez. Bu değişikliği ekibiniz yapmadıysa hemen kontrol edin."
+  "inbox.encryption_signing_key_reset_content": "Önceki şifreleme ana anahtarı kurtarılamadığı için {operator} imzalama anahtarını sıfırladı. Şu anda kullanılan ana anahtar: {key}. Mevcut üye telefon numarası özetleri, iki faktörlü kimlik doğrulama kurtarma kodları, alarm alıcısı parmak izleri, bekleyen doğrulama kodları ile açık API belirteçleri ve publicKey değerleri artık geçersiz; önceki ana anahtarla şifrelenmiş veriler de artık çözülemez. Bu değişikliği ekibiniz yapmadıysa hemen kontrol edin.",
+  "inbox.encryption_local_key_synced_title": "Yerel ana anahtar diğer Server düğümlerine eşitlendi",
+  "inbox.encryption_local_key_synced_content": "{operator}, {fingerprint} yerel ana anahtarını şuraya eşitledi: {nodes}. Bu işlemi ekibiniz yapmadıysa hesabı ve Server düğümlerini hemen kontrol edin."
 }

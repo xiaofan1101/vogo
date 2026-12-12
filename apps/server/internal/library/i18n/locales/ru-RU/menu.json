@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Управление токенами API",
   "menu.seed.APITokens": "Токены API",
   "menu.seed.AgentCertificateAuthorityManage": "Управление центрами сертификации mTLS",
-  "menu.seed.AgentConfiguration": "Конфигурация Agent",
+  "menu.seed.AgentConfiguration": "Настройка узлов",
   "menu.seed.AgentConfigurationList": "Просмотр конфигурации Agent",
   "menu.seed.AgentConfigurationManage": "Управление конфигурацией Agent",
   "menu.seed.AgentConfigurationPackage": "Скачивание установочного пакета Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Вывод узлов Agent из работы",
   "menu.seed.AgentNodeList": "Просмотр узлов Agent",
   "menu.seed.AgentNodeStatus": "Включение и отключение узлов Agent",
-  "menu.seed.AgentNodes": "Управление Agent",
+  "menu.seed.AgentNodes": "Управление узлами",
   "menu.seed.AgentProfilingCollect": "Сбор профилей производительности",
   "menu.seed.AgentProfilingDelete": "Удаление профилей производительности",
   "menu.seed.AgentProfilingList": "Просмотр профилей производительности",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "Заголовок меню не может быть длиннее 64 символов.",
   "menu.type_invalid": "Недопустимый тип меню.",
   "menu.seed.EncryptionView": "Просмотр мастер-ключа шифрования",
-  "menu.seed.EncryptionManage": "Управление мастер-ключом шифрования"
+  "menu.seed.EncryptionManage": "Управление мастер-ключом шифрования",
+  "menu.seed.ServerCenter": "Центр Server",
+  "menu.seed.ServerNodes": "Управление узлами",
+  "menu.seed.ServerNodeList": "Просмотр узлов Server",
+  "menu.seed.ServerNodeSyncMasterKey": "Синхронизировать локальный мастер-ключ"
 }

@@ -4016,6 +4016,14 @@ INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,a
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22006,'default',2200,3,'0/200/2200/','IdentitySourceBind','menu.seed.IdentitySourceBind',3,'system:identity-source:bind',1,6 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:bind' AND deleted_at IS NULL);
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 22000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND (m.id=2200 OR m.auth_code LIKE 'system:identity-source:%') AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL);
 
+-- Server 中心只属于平台：管理在运行的 Server 进程（public.server_node）和本地主密钥同步。
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
+(2400,'default',0,1,'0/','ServerCenter','menu.seed.ServerCenter','/server-center','','lucide:server',1,'',1,11),
+(2401,'default',2400,2,'0/2400/','ServerNodes','menu.seed.ServerNodes','/server-center/nodes','#/views/server-center/nodes/index.vue','lucide:server-cog',2,'server-center:node:list',1,1),
+(24010,'default',2401,3,'0/2400/2401/','ServerNodeList','menu.seed.ServerNodeList','','','',3,'server-center:node:list',1,0),
+(24011,'default',2401,3,'0/2400/2401/','ServerNodeSyncMasterKey','menu.seed.ServerNodeSyncMasterKey','','','',3,'server-center:node:sync-master-key',1,1);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 24000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2400,2401,24010,24011);
+
 CREATE INDEX IF NOT EXISTS idx_identity_employee ON shared.admin_external_identity(tenant_id,employee_id);
 CREATE INDEX IF NOT EXISTS idx_identity_org_dept ON shared.admin_identity_org_unit(tenant_id,dept_id);
 

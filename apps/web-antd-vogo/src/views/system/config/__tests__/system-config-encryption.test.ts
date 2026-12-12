@@ -10,6 +10,7 @@ import ConfigPage from '../index.vue';
 const mocks = vi.hoisted(() => ({
   codes: ['system:encryption:list', 'system:encryption:manage'],
   generate: vi.fn(),
+  push: vi.fn(),
   leaveGuard: undefined as
     | ((to: unknown, from: unknown, next: (value?: boolean) => void) => void)
     | undefined,
@@ -35,6 +36,7 @@ vi.mock('vue-router', async () => {
     useRoute: () => router.route,
     // 点左侧分组时页面用 replace 把分组写进地址；这里直接改模拟的当前路由。
     useRouter: () => ({
+      push: mocks.push,
       replace: async (to: { query: Record<string, unknown> }) => {
         router.route.query = to.query;
       },
@@ -166,15 +168,9 @@ function heldKeys() {
   ];
 }
 
-/** 开发环境生成、已写进本服务器主密钥目录的主密钥。 */
+/** 生成后已写进处理请求的 Server 节点主密钥目录的主密钥（接口不返回主密钥内容）。 */
 function savedGeneratedKey() {
-  return {
-    dir: '/dev/server/vogo/master-keys',
-    fileName: LOCAL_B_FILE,
-    fingerprint: LOCAL_B,
-    key: 'generated-key',
-    saved: true,
-  };
+  return { dir: '/dev/server/vogo/master-keys', fileName: LOCAL_B_FILE, fingerprint: LOCAL_B };
 }
 
 function status(overrides: Record<string, unknown> = {}) {
@@ -189,7 +185,7 @@ function status(overrides: Record<string, unknown> = {}) {
     localKeys: [{ fingerprint: LOCAL_A, generatedAt: '2026-12-01T07:00:00Z' }],
     localKeyDir: '/srv/vogo/master-keys',
     maxUses: 100_000_000,
-    nodes: [],
+    nodes: { missingCurrent: 0, missingHistory: 0, online: 1 },
     reuseSeconds: 86_400,
     rewrap: null,
     signingKeyState: 'ok',
@@ -648,31 +644,21 @@ describe('encryption master key form', () => {
     );
   });
 
-  it('tells where to put a key that production only shows once', async () => {
+  // 主密钥只在 Server 节点的主密钥目录里：生成后页面只给指纹和文件名，不显示内容，别的节点去 Server 中心同步。
+  it('never shows the generated key and points to Server Center to sync it', async () => {
+    mocks.codes.push('server-center:node:list');
     mocks.status.mockResolvedValue(status({ current: localKey(LOCAL_A) }));
-    mocks.generate.mockResolvedValue({
-      dir: '/data/vogo/master-keys',
-      fileName: LOCAL_B_FILE,
-      fingerprint: LOCAL_B,
-      key: 'generated-key',
-      saved: false,
-    });
+    mocks.generate.mockResolvedValue(savedGeneratedKey());
     await mountPage();
 
     buttonByText('system.encryption.generateKey')!.click();
     await flush();
 
-    const steps = openModal().querySelector('ol.list-decimal');
-    expect(steps?.querySelector('li')?.textContent?.trim()).toBe(
-      `system.encryption.generatedStepSave:{"dir":"/data/vogo/master-keys","file":"${LOCAL_B_FILE}"}`,
-    );
-    expect(steps?.querySelectorAll('li')).toHaveLength(3);
-    expect(openModal().textContent).not.toContain('system.encryption.generatedSavedNotice');
-    expect(openModal().querySelector('[data-test="encryption-generated-adopt"]')).toBeNull();
-    expect(mocks.status).toHaveBeenCalledTimes(1);
-    expect(
-      query('[data-test="encryption-fingerprint"] .ant-select-selection-item')?.textContent,
-    ).toBe(LOCAL_A);
+    expect(openModal().querySelector('input')).toBeNull();
+    expect(openModal().textContent).toContain('system.encryption.generatedStepSync');
+    openModal().querySelector<HTMLElement>('[data-test="encryption-generated-sync"]')!.click();
+    await flush();
+    expect(mocks.push).toHaveBeenCalledWith('/server-center/nodes');
   });
 
   it('selects a key saved into this server and refreshes the fingerprint list outside production', async () => {
@@ -838,78 +824,45 @@ describe('encryption master key form', () => {
   });
 });
 
-describe('local master keys on each node', () => {
-  it('flags nodes missing the current local master key', async () => {
-    mocks.status.mockResolvedValue(
-      status({
-        current: localKey(LOCAL_A),
-        nodes: [
-          { fingerprints: [LOCAL_A, LOCAL_B], node: 'node-1', seenAt: '2026-12-06T08:00:00Z' },
-          { fingerprints: [LOCAL_B], node: 'node-2', seenAt: '2026-12-06T08:00:00Z' },
-        ],
-      }),
-    );
-
-    await mountPage();
-
-    const rows = [...document.querySelectorAll<HTMLElement>('.ant-table-row')].filter((row) =>
-      row.querySelector('[data-test="encryption-node-name"]'),
-    );
-    expect(rows).toHaveLength(2);
-    const [healthy, missing] = rows;
-    expect(healthy!.querySelector('[data-test="encryption-node-missing-current"]')).toBeNull();
-    expect(
-      healthy!
-        .querySelector('[data-test="encryption-node-name"]')!
-        .classList.contains('text-destructive'),
-    ).toBe(false);
-    expect(
-      missing!.querySelector('[data-test="encryption-node-missing-current"]')?.textContent?.trim(),
-    ).toBe(`system.encryption.nodeMissingCurrent:{"fingerprint":"${LOCAL_A}"}`);
-    expect(
-      missing!
-        .querySelector('[data-test="encryption-node-name"]')!
-        .classList.contains('text-destructive'),
-    ).toBe(true);
-  });
-
-  it('marks each held key with its role: current, then unused, then previous', async () => {
+describe('server nodes holding the local master keys', () => {
+  it('counts the online nodes missing the current or a previous key', async () => {
     mocks.status.mockResolvedValue(
       status({
         current: localKey(LOCAL_A),
         history: [localKey(LOCAL_C)],
-        nodes: [
-          {
-            fingerprints: [LOCAL_C, LOCAL_B, LOCAL_A],
-            node: 'node-1',
-            seenAt: '2026-12-06T08:00:00Z',
-          },
-        ],
+        nodes: { missingCurrent: 1, missingHistory: 2, online: 3 },
       }),
     );
 
     await mountPage();
 
-    const tags = [...document.querySelectorAll<HTMLElement>('[data-test="encryption-node-key"]')];
-    expect(tags.map((tag) => tag.textContent?.replaceAll(/\s+/g, ' ').trim())).toEqual([
-      `${LOCAL_A} system.encryption.keyRoles.current`,
-      `${LOCAL_B} system.encryption.keyRoles.unused`,
-      `${LOCAL_C} system.encryption.keyRoles.history`,
-    ]);
-    expect(tags[0]!.classList.contains('ant-tag-blue')).toBe(true);
-    expect(tags[2]!.classList.contains('ant-tag-purple')).toBe(true);
+    const summary = query('[data-test="encryption-node-summary"]')!;
+    expect(summary.textContent).toContain('system.encryption.nodesOnline:{"count":3}');
+    expect(summary.textContent).toContain('system.encryption.nodesMissingCurrent:{"count":1}');
+    expect(summary.textContent).toContain('system.encryption.nodesMissingHistory:{"count":2}');
+    expect(summary.textContent).not.toContain('system.encryption.nodesAllHold');
   });
 
-  it('does not flag nodes for the current key when KMS is used', async () => {
+  it('says every node holds the keys when none is missing', async () => {
+    mocks.status.mockResolvedValue(status({ current: localKey(LOCAL_A) }));
+
+    await mountPage();
+
+    expect(query('[data-test="encryption-node-summary"]')!.textContent).toContain(
+      'system.encryption.nodesAllHold',
+    );
+  });
+
+  it('does not judge nodes by local keys when KMS is used', async () => {
     mocks.status.mockResolvedValue(
-      status({
-        nodes: [{ fingerprints: [], node: 'node-1', seenAt: '2026-12-06T08:00:00Z' }],
-      }),
+      status({ nodes: { missingCurrent: 0, missingHistory: 0, online: 2 } }),
     );
 
     await mountPage();
 
-    expect(query('[data-test="encryption-node-missing-current"]')).toBeNull();
+    const summary = query('[data-test="encryption-node-summary"]')!;
+    expect(summary.textContent).not.toContain('system.encryption.nodesAllHold');
+    expect(summary.textContent).not.toContain('system.encryption.nodesMissingCurrent');
   });
 });
 

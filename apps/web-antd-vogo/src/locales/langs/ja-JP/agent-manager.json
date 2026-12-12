@@ -73,7 +73,7 @@
     "runtime": "実行情報",
     "serverNode": "接続先の Server ノード",
     "slots": "利用可能 / 総スロット",
-    "title": "Agent 管理"
+    "title": "ノード管理"
   },
   "configuration": {
     "activation": "初回接続方式",
@@ -87,7 +87,7 @@
     "description": "実行環境の作成時に Task Agent 設定が自動生成されます。ここでは自動接続、mTLS 証明書、暗号化された機密設定を管理します",
     "downloadCompleteHint": "ダウンロードを開始しました。受け渡しの前に最終バイナリの SHA-256 チェックサムを確認してください。ワンタイムチケットを含むインストールパッケージは機密ファイルとして受け渡す必要があります。",
     "downloadPackage": "Agent をダウンロード",
-    "edit": "Agent 設定を編集",
+    "edit": "ノード設定を編集",
     "enrollmentTicketValidity": "チケットの有効期間（分）",
     "fileName": "ファイル名",
     "installLinuxDarwin": "ダウンロード後、まず chmod +x {fileName} を実行してください。Linux では /usr/local/bin にインストールし、systemd で専用アカウントを使って常駐させることをおすすめします。macOS では launchd を使用してください。ワンタイムチケットをコマンドラインやログに出力しないでください。",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Agent インストールパッケージの状態を確認できません。再試行してください。失敗が続く場合は、Server のログとテンプレートディレクトリの設定を確認してください。",
     "readinessReasonUnknown": "Agent インストールパッケージは現在ダウンロードできません（理由コード: {code}）。プラットフォーム管理者に Server ログの確認を依頼してください。",
     "readinessReasons": {
-      "certificate_authority_missing": "クライアント証明書 CA がまだ選択されていません。先に Agent 設定を編集して、有効な CA を選択してください。",
+      "certificate_authority_missing": "クライアント証明書 CA がまだ選択されていません。先に ノード設定を編集して、有効な CA を選択してください。",
       "certificate_authority_unavailable": "選択したクライアント証明書 CA が存在しないか、有効でないか、この実行環境に属していません。証明書 CA の設定を確認してください。",
       "certificate_private_key_unavailable": "選択した CA の秘密鍵がないか、利用できません。証明書 CA タブで有効な秘密鍵を再度保存してください。",
-      "configuration_disabled": "Agent 設定が無効になっています。先に設定を編集して有効にしてください。",
-      "configuration_not_found": "Agent 設定が存在しないか、削除されています。ページを更新して再試行してください。",
+      "configuration_disabled": "ノード設定が無効になっています。先に設定を編集して有効にしてください。",
+      "configuration_not_found": "ノード設定が存在しないか、削除されています。ページを更新して再試行してください。",
       "environment_unavailable": "実行環境が存在しないか、無効になっています。先に対応する実行環境を有効にしてください。",
       "no_available_target": "利用可能な Agent ビルドターゲットがありません。先にベース Agent テンプレートを 1 つ以上ビルドまたはアップロードしてください。",
       "template_invalid": "一部の Agent ベーステンプレートが無効です。対応するプラットフォームのテンプレートを再ビルドして公開してください。",
@@ -120,7 +120,7 @@
     "target": "OS / CPU アーキテクチャ",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "ベーステンプレートの SHA-256",
-    "title": "Agent 設定",
+    "title": "ノード設定",
     "validityDaysValue": "{days} 日",
     "version": "Agent バージョン"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Agent に配信する実行値を入力してください",
     "plaintextValue": "実行値（書き込み後は表示されません）",
     "provider": "暗号文の提供元",
-    "securityDescription": "明示的に入力したクラウド認証情報と plaintext の実行値はいずれも暗号化して保存され、KMS 暗号文は現在の Agent 設定に保存されます。Server がクラウド SDK を呼び出して復号し、復号後の実行値のみを mTLS 設定チャネル経由で配信します。Agent にはクラウド KMS SDK やクラウド認証情報は含まれません。",
+    "securityDescription": "明示的に入力したクラウド認証情報と plaintext の実行値はいずれも暗号化して保存され、KMS 暗号文は現在の ノード設定に保存されます。Server がクラウド SDK を呼び出して復号し、復号後の実行値のみを mTLS 設定チャネル経由で配信します。Agent にはクラウド KMS SDK やクラウド認証情報は含まれません。",
     "securityTitle": "機密設定は Server でのみ復号されます",
     "testAuthenticationAndDecryption": "認証と復号をテスト",
     "testSavedHint": "Server に保存済みの認証情報と暗号文のみをテストします。変更した場合は先に設定を保存してください。テスト結果に平文は含まれません。",

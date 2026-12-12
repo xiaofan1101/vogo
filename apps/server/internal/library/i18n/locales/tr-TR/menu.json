@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "API belirteçlerini yönet",
   "menu.seed.APITokens": "API belirteçleri",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS CA'ları yönet",
-  "menu.seed.AgentConfiguration": "Agent yapılandırması",
+  "menu.seed.AgentConfiguration": "Düğüm yapılandırması",
   "menu.seed.AgentConfigurationList": "Agent yapılandırmasını görüntüle",
   "menu.seed.AgentConfigurationManage": "Agent yapılandırmasını yönet",
   "menu.seed.AgentConfigurationPackage": "Agent kurulum paketini indir",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Agent düğümlerini boşalt",
   "menu.seed.AgentNodeList": "Agent düğümlerini görüntüle",
   "menu.seed.AgentNodeStatus": "Agent düğümlerini etkinleştir veya devre dışı bırak",
-  "menu.seed.AgentNodes": "Agent yönetimi",
+  "menu.seed.AgentNodes": "Düğüm yönetimi",
   "menu.seed.AgentProfilingCollect": "Performans profili topla",
   "menu.seed.AgentProfilingDelete": "Performans profillerini sil",
   "menu.seed.AgentProfilingList": "Performans profillerini görüntüle",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "Menü başlığı en fazla 64 karakter olabilir.",
   "menu.type_invalid": "Menü türü geçersiz.",
   "menu.seed.EncryptionView": "Şifreleme ana anahtarını görüntüle",
-  "menu.seed.EncryptionManage": "Şifreleme ana anahtarını yönet"
+  "menu.seed.EncryptionManage": "Şifreleme ana anahtarını yönet",
+  "menu.seed.ServerCenter": "Server Merkezi",
+  "menu.seed.ServerNodes": "Düğüm yönetimi",
+  "menu.seed.ServerNodeList": "Server düğümlerini görüntüle",
+  "menu.seed.ServerNodeSyncMasterKey": "Yerel ana anahtarı eşitle"
 }

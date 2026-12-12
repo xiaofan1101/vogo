@@ -85,7 +85,7 @@
     "config-center:link": "ارتباط مساحة اسم مشتركة",
     "config-center:item": "عنصر الإعدادات",
     "agent-manager:environment": "بيئة التشغيل",
-    "agent-manager:configuration": "إعدادات Agent",
+    "agent-manager:configuration": "إعدادات العقد",
     "agent-manager:node": "عقدة Agent",
     "agent-manager:ca": "جهة إصدار الشهادات",
     "agent-manager:certificate": "شهادة العقدة",

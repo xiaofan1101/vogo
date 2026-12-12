@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "จัดการ API Token",
   "menu.seed.APITokens": "API Token",
   "menu.seed.AgentCertificateAuthorityManage": "จัดการ mTLS CA",
-  "menu.seed.AgentConfiguration": "การตั้งค่า Agent",
+  "menu.seed.AgentConfiguration": "การตั้งค่าโหนด",
   "menu.seed.AgentConfigurationList": "ดูการตั้งค่า Agent",
   "menu.seed.AgentConfigurationManage": "จัดการการตั้งค่า Agent",
   "menu.seed.AgentConfigurationPackage": "ดาวน์โหลดแพ็กเกจติดตั้ง Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "ระบายงานออกจากโหนด Agent",
   "menu.seed.AgentNodeList": "ดูโหนด Agent",
   "menu.seed.AgentNodeStatus": "เปิด/ปิดใช้งานโหนด Agent",
-  "menu.seed.AgentNodes": "การจัดการ Agent",
+  "menu.seed.AgentNodes": "จัดการโหนด",
   "menu.seed.AgentProfilingCollect": "เก็บโปรไฟล์ประสิทธิภาพ",
   "menu.seed.AgentProfilingDelete": "ลบโปรไฟล์ประสิทธิภาพ",
   "menu.seed.AgentProfilingList": "ดูโปรไฟล์ประสิทธิภาพ",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "หัวข้อเมนูต้องไม่เกิน 64 อักขระ",
   "menu.type_invalid": "ประเภทเมนูไม่ถูกต้อง",
   "menu.seed.EncryptionView": "ดูคีย์หลักการเข้ารหัส",
-  "menu.seed.EncryptionManage": "จัดการคีย์หลักการเข้ารหัส"
+  "menu.seed.EncryptionManage": "จัดการคีย์หลักการเข้ารหัส",
+  "menu.seed.ServerCenter": "ศูนย์ Server",
+  "menu.seed.ServerNodes": "จัดการโหนด",
+  "menu.seed.ServerNodeList": "ดูโหนด Server",
+  "menu.seed.ServerNodeSyncMasterKey": "ซิงค์คีย์หลักภายในเครื่อง"
 }

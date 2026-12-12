@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "API-Tokens verwalten",
   "menu.seed.APITokens": "API-Token",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS-CAs verwalten",
-  "menu.seed.AgentConfiguration": "Agent-Konfiguration",
+  "menu.seed.AgentConfiguration": "Knotenkonfiguration",
   "menu.seed.AgentConfigurationList": "Agent-Konfiguration anzeigen",
   "menu.seed.AgentConfigurationManage": "Agent-Konfiguration verwalten",
   "menu.seed.AgentConfigurationPackage": "Agent-Installationspaket herunterladen",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Agent-Knoten leeren",
   "menu.seed.AgentNodeList": "Agent-Knoten anzeigen",
   "menu.seed.AgentNodeStatus": "Agent-Knoten aktivieren oder deaktivieren",
-  "menu.seed.AgentNodes": "Agent-Verwaltung",
+  "menu.seed.AgentNodes": "Knotenverwaltung",
   "menu.seed.AgentProfilingCollect": "Leistungsprofile erfassen",
   "menu.seed.AgentProfilingDelete": "Leistungsprofile löschen",
   "menu.seed.AgentProfilingList": "Leistungsprofile anzeigen",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "Der Menütitel darf höchstens 64 Zeichen lang sein.",
   "menu.type_invalid": "Der Menütyp ist ungültig.",
   "menu.seed.EncryptionView": "Verschlüsselungs-Hauptschlüssel anzeigen",
-  "menu.seed.EncryptionManage": "Verschlüsselungs-Hauptschlüssel verwalten"
+  "menu.seed.EncryptionManage": "Verschlüsselungs-Hauptschlüssel verwalten",
+  "menu.seed.ServerCenter": "Server-Center",
+  "menu.seed.ServerNodes": "Knotenverwaltung",
+  "menu.seed.ServerNodeList": "Server-Knoten anzeigen",
+  "menu.seed.ServerNodeSyncMasterKey": "Lokalen Hauptschlüssel synchronisieren"
 }

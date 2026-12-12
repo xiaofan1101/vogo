@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "覆盖之前调度",
       "discard_later": "丢弃后续调度",
-      "inherit": "继承 Agent 配置",
+      "inherit": "继承 节点配置",
       "serial": "单机串行"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "一致性 Hash",
       "failover": "故障转移",
       "first": "第一个",
-      "inherit": "继承 Agent 配置",
+      "inherit": "继承 节点配置",
       "last": "最后一个",
       "lfu": "LFU",
       "lru": "LRU",

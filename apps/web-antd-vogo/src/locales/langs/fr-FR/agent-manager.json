@@ -73,7 +73,7 @@
     "runtime": "Informations d'exécution",
     "serverNode": "Nœud Server hôte",
     "slots": "Emplacements disponibles / total",
-    "title": "Gestion des Agents"
+    "title": "Gestion des nœuds"
   },
   "configuration": {
     "activation": "Mode de premier enrôlement",
@@ -87,7 +87,7 @@
     "description": "Une configuration Task Agent est générée automatiquement à la création d'un environnement d'exécution ; gérez ici l'enrôlement automatique, les certificats mTLS et les configurations sensibles chiffrées",
     "downloadCompleteHint": "Le téléchargement a commencé. Vérifiez la somme de contrôle SHA-256 du binaire final avant de le livrer ; un paquet contenant un ticket à usage unique doit être transmis comme un fichier sensible.",
     "downloadPackage": "Télécharger l'Agent",
-    "edit": "Modifier la configuration Agent",
+    "edit": "Modifier la configuration des nœuds",
     "enrollmentTicketValidity": "Validité du ticket (minutes)",
     "fileName": "Nom du fichier",
     "installLinuxDarwin": "Après le téléchargement, exécutez d'abord chmod +x {fileName}. Sous Linux, il est conseillé de l'installer dans /usr/local/bin et de le faire gérer par systemd avec un compte dédié ; sous macOS, utilisez launchd. N'exposez jamais le ticket à usage unique dans une ligne de commande ou un journal.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Impossible de vérifier l'état du paquet d'installation de l'Agent ; veuillez réessayer. Si l'échec persiste, vérifiez les journaux du Server et la configuration du répertoire des modèles.",
     "readinessReasonUnknown": "Le paquet d'installation de l'Agent n'est pas téléchargeable actuellement (code de raison : {code}) ; contactez un administrateur de la plateforme pour vérifier les journaux du Server.",
     "readinessReasons": {
-      "certificate_authority_missing": "Aucune CA de certificat client n'est sélectionnée. Modifiez d'abord la configuration Agent et sélectionnez une CA activée.",
+      "certificate_authority_missing": "Aucune CA de certificat client n'est sélectionnée. Modifiez d'abord la configuration des nœuds et sélectionnez une CA activée.",
       "certificate_authority_unavailable": "La CA de certificat client sélectionnée n'existe pas, n'est pas activée ou n'appartient pas à cet environnement d'exécution. Vérifiez la configuration de la CA de certificat.",
       "certificate_private_key_unavailable": "La clé privée de la CA sélectionnée est manquante ou inutilisable. Enregistrez à nouveau une clé privée valide dans l'onglet CA de certificat.",
-      "configuration_disabled": "La configuration Agent est désactivée. Modifiez-la et activez-la d'abord.",
-      "configuration_not_found": "La configuration Agent n'existe pas ou a été supprimée. Actualisez la page et réessayez.",
+      "configuration_disabled": "La configuration des nœuds est désactivée. Modifiez-la et activez-la d'abord.",
+      "configuration_not_found": "La configuration des nœuds n'existe pas ou a été supprimée. Actualisez la page et réessayez.",
       "environment_unavailable": "L'environnement d'exécution n'existe pas ou est désactivé. Activez d'abord l'environnement d'exécution concerné.",
       "no_available_target": "Aucune cible de compilation Agent n'est disponible. Compilez ou téléversez d'abord au moins un modèle d'Agent de base.",
       "template_invalid": "Certains modèles d'Agent de base sont invalides. Recompilez et publiez les modèles des plateformes concernées.",
@@ -120,7 +120,7 @@
     "target": "Système d'exploitation / architecture CPU",
     "targetReadinessReason": "{target} : {reason}",
     "templateSha256": "SHA-256 du modèle de base",
-    "title": "Configuration Agent",
+    "title": "Configuration des nœuds",
     "validityDaysValue": "{days} jours",
     "version": "Version de l'Agent"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Saisissez la valeur d'exécution à distribuer à l'Agent",
     "plaintextValue": "Valeur d'exécution (non réaffichée après écriture)",
     "provider": "Source du texte chiffré",
-    "securityDescription": "Les éléments d'authentification cloud saisis explicitement et les valeurs d'exécution plaintext sont stockés chiffrés ; le texte chiffré KMS est conservé dans la configuration Agent actuelle. Le Server appelle le SDK cloud pour déchiffrer et ne distribue que la valeur d'exécution déchiffrée via le canal de configuration mTLS ; l'Agent ne contient ni SDK KMS cloud ni éléments d'authentification cloud.",
+    "securityDescription": "Les éléments d'authentification cloud saisis explicitement et les valeurs d'exécution plaintext sont stockés chiffrés ; le texte chiffré KMS est conservé dans la configuration des nœuds actuelle. Le Server appelle le SDK cloud pour déchiffrer et ne distribue que la valeur d'exécution déchiffrée via le canal de configuration mTLS ; l'Agent ne contient ni SDK KMS cloud ni éléments d'authentification cloud.",
     "securityTitle": "Les configurations sensibles ne sont déchiffrées que par le Server",
     "testAuthenticationAndDecryption": "Tester l'authentification et le déchiffrement",
     "testSavedHint": "Seuls l'authentification et le texte chiffré déjà enregistrés sur le Server sont testés ; enregistrez d'abord vos modifications. Le résultat du test ne renvoie jamais le texte en clair.",

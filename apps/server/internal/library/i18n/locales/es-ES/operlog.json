@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Configuración de la clave maestra de cifrado",
   "operlog.actions.rewrap": "Volver a cifrar",
   "operlog.actions.history-remove": "Eliminar clave maestra histórica",
-  "operlog.actions.remove_history": "Eliminar clave maestra histórica"
+  "operlog.actions.remove_history": "Eliminar clave maestra histórica",
+  "operlog.actions.sync_local_key": "Sincronizar clave maestra local",
+  "operlog.modules.server-center": "Centro de Server",
+  "operlog.actions.sync-master-key": "Sincronizar clave maestra local"
 }

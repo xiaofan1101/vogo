@@ -1,8 +1,8 @@
 {
   "AgentManager": "Agent 中心",
   "AgentRuntimeEnvironments": "執行環境",
-  "AgentNodes": "Agent 管理",
-  "AgentConfiguration": "Agent 設定",
+  "AgentNodes": "節點管理",
+  "AgentConfiguration": "節點設定",
   "AgentDiagnostics": "效能診斷",
   "Dashboard": "儀表板",
   "Analytics": "分析頁",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "用戶端實例",
   "StorageConfigManagement": "儲存設定",
   "MySubscription": "我的方案",
-  "TenantDataExport": "資料匯出"
+  "TenantDataExport": "資料匯出",
+  "ServerCenter": "Server 中心",
+  "ServerNodes": "節點管理"
 }

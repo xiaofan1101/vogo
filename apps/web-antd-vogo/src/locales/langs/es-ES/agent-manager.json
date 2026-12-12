@@ -73,7 +73,7 @@
     "runtime": "Entorno de ejecución",
     "serverNode": "Nodo de servidor asignado",
     "slots": "Ranuras disponibles / totales",
-    "title": "Gestión de Agent"
+    "title": "Gestión de nodos"
   },
   "configuration": {
     "activation": "Registro inicial",
@@ -87,7 +87,7 @@
     "description": "Con cada entorno de ejecución se crea una configuración de Task Agent; gestione aquí el registro automático, los certificados mTLS y la configuración sensible cifrada",
     "downloadCompleteHint": "La descarga ha comenzado. Verifique la suma de comprobación SHA-256 del binario final antes de entregarlo y trate los paquetes que contienen un ticket de un solo uso como archivos sensibles.",
     "downloadPackage": "Descargar Agent",
-    "edit": "Editar configuración de Agent",
+    "edit": "Editar configuración de nodos",
     "enrollmentTicketValidity": "Validez del ticket (minutos)",
     "fileName": "Nombre del archivo",
     "installLinuxDarwin": "Tras la descarga, ejecute chmod +x {fileName}. En Linux, instálelo en /usr/local/bin y ejecútelo con una cuenta de servicio systemd dedicada; en macOS, use launchd. No exponga nunca el ticket de un solo uso en líneas de comandos ni en registros.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "No se ha podido comprobar la disponibilidad del paquete de Agent. Vuelva a intentarlo y, si el problema persiste, revise los registros del servidor y la configuración del directorio de plantillas.",
     "readinessReasonUnknown": "El paquete de Agent no está disponible (código de motivo: {code}). Pida a un administrador de la plataforma que revise los registros del servidor.",
     "readinessReasons": {
-      "certificate_authority_missing": "No se ha seleccionado ninguna CA de certificados de cliente. Edite la configuración de Agent y seleccione una CA activada.",
+      "certificate_authority_missing": "No se ha seleccionado ninguna CA de certificados de cliente. Edite la configuración de nodos y seleccione una CA activada.",
       "certificate_authority_unavailable": "La CA de certificados de cliente seleccionada no existe, está desactivada o pertenece a otro entorno de ejecución. Revise la configuración de CA de certificados.",
       "certificate_private_key_unavailable": "Falta la clave privada de la CA seleccionada o no se puede usar. Vuelva a guardar una clave privada válida en la pestaña de CA de certificados.",
-      "configuration_disabled": "La configuración de Agent está desactivada. Edítela y actívela antes de descargar.",
-      "configuration_not_found": "La configuración de Agent no existe o se ha eliminado. Actualice la página e inténtelo de nuevo.",
+      "configuration_disabled": "La configuración de nodos está desactivada. Edítela y actívela antes de descargar.",
+      "configuration_not_found": "La configuración de nodos no existe o se ha eliminado. Actualice la página e inténtelo de nuevo.",
       "environment_unavailable": "El entorno de ejecución no existe o está desactivado. Active primero el entorno de ejecución.",
       "no_available_target": "No hay ningún destino de compilación de Agent disponible. Compile o suba al menos una plantilla base de Agent.",
       "template_invalid": "Una o varias plantillas base de Agent no son válidas. Vuelva a compilar y publicar las plantillas de las plataformas afectadas.",
@@ -120,7 +120,7 @@
     "target": "Sistema operativo / Arquitectura de CPU",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "SHA-256 de la plantilla base",
-    "title": "Configuración de Agent",
+    "title": "Configuración de nodos",
     "validityDaysValue": "{days} días",
     "version": "Versión de Agent"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Introduzca el valor de ejecución que se entrega al Agent",
     "plaintextValue": "Valor de ejecución (solo escritura)",
     "provider": "Origen del texto cifrado",
-    "securityDescription": "Las credenciales explícitas de la nube y los valores de ejecución en texto plano se almacenan cifrados. El texto cifrado de KMS se guarda en esta configuración de Agent. El servidor llama al SDK de la nube y solo envía el valor de ejecución descifrado por el canal de configuración mTLS; los Agent no contienen SDK de KMS en la nube ni credenciales de la nube.",
+    "securityDescription": "Las credenciales explícitas de la nube y los valores de ejecución en texto plano se almacenan cifrados. El texto cifrado de KMS se guarda en esta configuración de nodos. El servidor llama al SDK de la nube y solo envía el valor de ejecución descifrado por el canal de configuración mTLS; los Agent no contienen SDK de KMS en la nube ni credenciales de la nube.",
     "securityTitle": "La configuración sensible solo la descifra el servidor",
     "testAuthenticationAndDecryption": "Probar autenticación y descifrado",
     "testSavedHint": "Solo se prueban la autenticación y el texto cifrado ya guardados en el servidor. Guarde primero los cambios. La prueba nunca devuelve el texto plano.",

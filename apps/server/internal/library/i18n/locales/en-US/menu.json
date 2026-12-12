@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Manage API tokens",
   "menu.seed.APITokens": "API tokens",
   "menu.seed.AgentCertificateAuthorityManage": "Manage mTLS CAs",
-  "menu.seed.AgentConfiguration": "Agent Configuration",
+  "menu.seed.AgentConfiguration": "Node Configuration",
   "menu.seed.AgentConfigurationList": "View Agent Configuration",
   "menu.seed.AgentConfigurationManage": "Manage Agent Configuration",
   "menu.seed.AgentConfigurationPackage": "Download Agent Package",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Drain Agent Nodes",
   "menu.seed.AgentNodeList": "View Agent Nodes",
   "menu.seed.AgentNodeStatus": "Enable or Disable Agent Nodes",
-  "menu.seed.AgentNodes": "Agent Management",
+  "menu.seed.AgentNodes": "Node Management",
   "menu.seed.AgentProfilingCollect": "Collect profiles",
   "menu.seed.AgentProfilingDelete": "Delete profiles",
   "menu.seed.AgentProfilingList": "View profiles",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "The menu title cannot exceed 64 characters.",
   "menu.type_invalid": "The menu type is invalid.",
   "menu.seed.EncryptionView": "View Encryption Master Key",
-  "menu.seed.EncryptionManage": "Manage Encryption Master Key"
+  "menu.seed.EncryptionManage": "Manage Encryption Master Key",
+  "menu.seed.ServerCenter": "Server Center",
+  "menu.seed.ServerNodes": "Node Management",
+  "menu.seed.ServerNodeList": "View Server Nodes",
+  "menu.seed.ServerNodeSyncMasterKey": "Sync Local Master Key"
 }

@@ -23,7 +23,7 @@ import (
 // （设计见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.1 节）。本进程的 Registry 仍负责收发和断开，
 // Redis 里的只是给人看的副本。
 const (
-	// connectionDirectoryKeyPrefix 后面是 Server 节点号（server_node_lease.node_id）。
+	// connectionDirectoryKeyPrefix 后面是 Server 节点号（server_node.node_id）。
 	connectionDirectoryKeyPrefix = "vogo:agent-manager:connections:"
 	// connectionDirectoryStagingKeyPrefix 是整份重写时先写的临时键，写完改名成正式键，读的一方不会读到写了一半的清单。
 	connectionDirectoryStagingKeyPrefix = "vogo:agent-manager:connections-staging:"
@@ -235,9 +235,9 @@ func readConnectionDirectory(ctx context.Context, nodeIDs []int64) ([]directoryE
 
 // liveServerNodeIDs 返回租约有效的 Server 节点号：租约过期的节点（已停止或崩溃）即使清单还没过期也不再显示。
 func liveServerNodeIDs(ctx context.Context) ([]int64, error) {
-	columns := dao.ServerNodeLease.Columns()
-	var rows []entity.ServerNodeLease
-	if err := pgmodel.Public(ctx, dao.ServerNodeLease).Fields(columns.NodeId).
+	columns := dao.ServerNode.Columns()
+	var rows []entity.ServerNode
+	if err := pgmodel.Public(ctx, dao.ServerNode).Fields(columns.NodeId).
 		Where(columns.LeaseUntil + " > NOW()").OrderAsc(columns.NodeId).Scan(&rows); err != nil {
 		return nil, err
 	}

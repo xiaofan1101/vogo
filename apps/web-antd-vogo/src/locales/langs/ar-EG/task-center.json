@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "استبدال الجدولة السابقة",
       "discard_later": "تجاهل الجدولة اللاحقة",
-      "inherit": "وراثة إعدادات Agent",
+      "inherit": "وراثة إعدادات العقد",
       "serial": "تسلسلي على جهاز واحد"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Hash متّسق",
       "failover": "النقل عند الفشل",
       "first": "الأول",
-      "inherit": "وراثة إعدادات Agent",
+      "inherit": "وراثة إعدادات العقد",
       "last": "الأخير",
       "lfu": "LFU",
       "lru": "LRU",

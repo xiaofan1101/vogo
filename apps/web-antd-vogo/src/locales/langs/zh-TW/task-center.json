@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "覆蓋先前的排程",
       "discard_later": "捨棄後續的排程",
-      "inherit": "繼承 Agent 設定",
+      "inherit": "繼承 節點設定",
       "serial": "單機序列執行"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "一致性雜湊",
       "failover": "容錯移轉",
       "first": "第一個",
-      "inherit": "繼承 Agent 設定",
+      "inherit": "繼承 節點設定",
       "last": "最後一個",
       "lfu": "LFU",
       "lru": "LRU",

@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Ghi đè lần lập lịch trước",
       "discard_later": "Bỏ lần lập lịch sau",
-      "inherit": "Kế thừa cấu hình Agent",
+      "inherit": "Kế thừa cấu hình nút",
       "serial": "Tuần tự trên một máy"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Hash nhất quán",
       "failover": "Chuyển khi lỗi",
       "first": "Đầu tiên",
-      "inherit": "Kế thừa cấu hình Agent",
+      "inherit": "Kế thừa cấu hình nút",
       "last": "Cuối cùng",
       "lfu": "LFU",
       "lru": "LRU",

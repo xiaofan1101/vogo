@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "แทนที่รอบก่อนหน้า",
       "discard_later": "ทิ้งรอบถัดไป",
-      "inherit": "สืบทอดการตั้งค่า Agent",
+      "inherit": "สืบทอดการตั้งค่าโหนด",
       "serial": "ทีละรายการบนเครื่องเดียว"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Consistent Hash",
       "failover": "สลับเมื่อขัดข้อง",
       "first": "ตัวแรก",
-      "inherit": "สืบทอดการตั้งค่า Agent",
+      "inherit": "สืบทอดการตั้งค่าโหนด",
       "last": "ตัวสุดท้าย",
       "lfu": "LFU",
       "lru": "LRU",

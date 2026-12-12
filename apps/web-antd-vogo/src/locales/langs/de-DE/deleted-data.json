@@ -85,7 +85,7 @@
     "config-center:link": "Verknüpfung gemeinsamer Namespaces",
     "config-center:item": "Konfigurationseintrag",
     "agent-manager:environment": "Laufzeitumgebung",
-    "agent-manager:configuration": "Agent-Konfiguration",
+    "agent-manager:configuration": "Knotenkonfiguration",
     "agent-manager:node": "Agent-Knoten",
     "agent-manager:ca": "Zertifizierungsstelle",
     "agent-manager:certificate": "Knotenzertifikat",

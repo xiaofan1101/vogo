@@ -1,8 +1,8 @@
 {
   "AgentManager": "Agent-Center",
   "AgentRuntimeEnvironments": "Laufzeitumgebungen",
-  "AgentNodes": "Agent-Verwaltung",
-  "AgentConfiguration": "Agent-Konfiguration",
+  "AgentNodes": "Knotenverwaltung",
+  "AgentConfiguration": "Knotenkonfiguration",
   "AgentDiagnostics": "Leistungsdiagnose",
   "Dashboard": "Dashboard",
   "Analytics": "Analyse",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Client-Instanzen",
   "StorageConfigManagement": "Speicherkonfiguration",
   "MySubscription": "Mein Tarif",
-  "TenantDataExport": "Datenexport"
+  "TenantDataExport": "Datenexport",
+  "ServerCenter": "Server-Center",
+  "ServerNodes": "Knotenverwaltung"
 }

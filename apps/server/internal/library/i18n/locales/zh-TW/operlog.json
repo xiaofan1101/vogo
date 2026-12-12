@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "加密主金鑰設定",
   "operlog.actions.rewrap": "重新加密",
   "operlog.actions.history-remove": "刪除歷史主金鑰",
-  "operlog.actions.remove_history": "刪除歷史主金鑰"
+  "operlog.actions.remove_history": "刪除歷史主金鑰",
+  "operlog.actions.sync_local_key": "同步本機主金鑰",
+  "operlog.modules.server-center": "Server 中心",
+  "operlog.actions.sync-master-key": "同步本機主金鑰"
 }

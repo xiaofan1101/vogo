@@ -148,6 +148,7 @@ var roleReadActions = map[string]bool{
 	"monitor:alert-rule:list":                  true,
 	"monitor:alert:list":                       true,
 	"monitor:profiling:list":                   true,
+	"server-center:node:list":                  true,
 	"monitor:login-log:list":                   true,
 	"monitor:online:list":                      true,
 	"monitor:oper-log:list":                    true,

@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Gestione nodi",
+    "description": "Processi Server in esecuzione. Ogni processo si registra all'avvio e rinnova ogni 15 secondi; senza rinnovo per 60 secondi risulta offline. Un processo terminato resta elencato come offline finché un nuovo processo non riusa il suo numero di nodo.",
+    "refresh": "Aggiorna",
+    "masterKeysTitle": "Chiavi master locali",
+    "masterKeysDescription": "Con le chiavi master locali, ogni nodo Server online deve avere la chiave attuale e le precedenti. Le chiavi stanno solo nelle directory delle chiavi dei nodi Server; un nodo che ne è privo può riceverla da un nodo che la possiede, senza passare dal browser.",
+    "kmsMode": "La chiave master di cifratura è un KMS esterno, quindi i nodi Server non hanno bisogno di file di chiave master locale.",
+    "notConfigured": "Nessuna chiave master di cifratura ancora configurata.",
+    "noMasterKeys": "Nessuna chiave master locale",
+    "fingerprint": "Impronta",
+    "role": "Ruolo",
+    "generatedAt": "Generata",
+    "holders": "Sui nodi online",
+    "action": "Azioni",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Manca su: {nodes}",
+    "unregisteredHint": "Questa chiave non è stata generata nella console di amministrazione e non può essere sincronizzata",
+    "sync": "Sincronizza sui nodi mancanti",
+    "nodesTitle": "Nodi",
+    "noNodes": "Nessun nodo Server ancora registrato",
+    "nodeId": "Nodo",
+    "name": "Nome",
+    "ip": "Indirizzo",
+    "version": "Versione",
+    "startedAt": "Avviato",
+    "lastRenewAt": "Ultimo rinnovo",
+    "status": "Stato",
+    "masterKeys": "Chiavi master locali",
+    "currentNode": "Questo nodo",
+    "online": "Online",
+    "offline": "Offline",
+    "notReported": "Non ancora comunicato",
+    "missing": "manca",
+    "keyCount": "{count} chiavi",
+    "syncTitle": "Sincronizza la chiave master locale {fingerprint}",
+    "syncNotice": "La chiave viene cifrata con la chiave pubblica di ogni nodo di destinazione: solo quel nodo può aprirla. Inserisci la password attuale per confermare.",
+    "syncResultTitle": "Esito della sincronizzazione: {fingerprint}",
+    "syncNothing": "Tutti i nodi online hanno già questa chiave",
+    "roles": {
+      "current": "Attuale",
+      "history": "Precedente",
+      "unused": "Non usata",
+      "unregistered": "Non registrata"
+    },
+    "syncStatus": {
+      "synced": "Sincronizzata",
+      "already": "Già presente",
+      "failed": "Non riuscita",
+      "unconfirmed": "Non confermata"
+    }
+  }
+}

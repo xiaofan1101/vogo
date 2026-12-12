@@ -85,7 +85,7 @@
     "config-center:link": "共享命名空间关联",
     "config-center:item": "配置项",
     "agent-manager:environment": "运行环境",
-    "agent-manager:configuration": "Agent 配置",
+    "agent-manager:configuration": "节点配置",
     "agent-manager:node": "Agent 节点",
     "agent-manager:ca": "证书颁发机构",
     "agent-manager:certificate": "节点证书",

@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "การตั้งค่าคีย์หลักการเข้ารหัส",
   "operlog.actions.rewrap": "เข้ารหัสใหม่",
   "operlog.actions.history-remove": "ลบคีย์หลักเก่า",
-  "operlog.actions.remove_history": "ลบคีย์หลักเก่า"
+  "operlog.actions.remove_history": "ลบคีย์หลักเก่า",
+  "operlog.actions.sync_local_key": "ซิงค์คีย์หลักภายในเครื่อง",
+  "operlog.modules.server-center": "ศูนย์ Server",
+  "operlog.actions.sync-master-key": "ซิงค์คีย์หลักภายในเครื่อง"
 }

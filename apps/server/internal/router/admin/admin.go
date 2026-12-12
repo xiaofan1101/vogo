@@ -45,6 +45,7 @@ func Bind(group *ghttp.RouterGroup) {
 			systemRoutes(group)
 			commonRoutes(group)
 			agentManagerRoutes(group)
+			serverCenterRoutes(group)
 			configCenterRoutes(group)
 			monitorRoutes(group)
 			jobCenterRoutes(group)

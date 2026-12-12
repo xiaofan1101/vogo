@@ -20,5 +20,7 @@
   "inbox.encryption_master_key_changed_title": "Khóa chính mã hóa đã được thay đổi",
   "inbox.encryption_master_key_changed_content": "{operator} đã thay đổi khóa chính mã hóa, hiện đang dùng: {key}. Mọi bản mã mới lưu đều được bảo vệ bởi khóa chính này; nếu đây không phải thao tác của nhóm bạn, vui lòng kiểm tra tài khoản và cấu hình khóa chính ngay.",
   "inbox.encryption_signing_key_reset_title": "Khóa ký đã được đặt lại",
-  "inbox.encryption_signing_key_reset_content": "{operator} đã đặt lại khóa ký do không thể lấy lại khóa chính mã hóa cũ; khóa chính đang dùng: {key}. Các mã băm số điện thoại thành viên, mã khôi phục xác thực hai yếu tố, dấu vân tay người nhận cảnh báo, mã xác minh đang chờ cùng Token và publicKey của API mở trước đây đều đã hết hiệu lực, dữ liệu được mã hóa bằng khóa chính cũ cũng không thể giải mã được nữa. Nếu đây không phải thao tác của nhóm bạn, vui lòng kiểm tra ngay."
+  "inbox.encryption_signing_key_reset_content": "{operator} đã đặt lại khóa ký do không thể lấy lại khóa chính mã hóa cũ; khóa chính đang dùng: {key}. Các mã băm số điện thoại thành viên, mã khôi phục xác thực hai yếu tố, dấu vân tay người nhận cảnh báo, mã xác minh đang chờ cùng Token và publicKey của API mở trước đây đều đã hết hiệu lực, dữ liệu được mã hóa bằng khóa chính cũ cũng không thể giải mã được nữa. Nếu đây không phải thao tác của nhóm bạn, vui lòng kiểm tra ngay.",
+  "inbox.encryption_local_key_synced_title": "Đã đồng bộ khóa chính cục bộ sang các nút Server khác",
+  "inbox.encryption_local_key_synced_content": "{operator} đã đồng bộ khóa chính cục bộ {fingerprint} sang: {nodes}. Nếu không phải nhóm của bạn thực hiện, hãy kiểm tra ngay tài khoản và các nút Server."
 }

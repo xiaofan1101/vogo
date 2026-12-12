@@ -1,8 +1,8 @@
 {
   "AgentManager": "Trung tâm Agent",
   "AgentRuntimeEnvironments": "Môi trường chạy",
-  "AgentNodes": "Quản lý Agent",
-  "AgentConfiguration": "Cấu hình Agent",
+  "AgentNodes": "Quản lý nút",
+  "AgentConfiguration": "Cấu hình nút",
   "AgentDiagnostics": "Chẩn đoán hiệu năng",
   "Dashboard": "Bảng điều khiển",
   "Analytics": "Phân tích",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Thực thể máy khách",
   "StorageConfigManagement": "Lưu trữ",
   "MySubscription": "Gói của tôi",
-  "TenantDataExport": "Xuất dữ liệu"
+  "TenantDataExport": "Xuất dữ liệu",
+  "ServerCenter": "Trung tâm Server",
+  "ServerNodes": "Quản lý nút"
 }

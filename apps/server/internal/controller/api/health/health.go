@@ -17,6 +17,7 @@ import (
 
 	v1 "vogo/api/api/health/v1"
 	"vogo/internal/library/safelog"
+	encryptionservice "vogo/internal/service/encryption"
 )
 
 const (
@@ -38,21 +39,23 @@ type probe func(ctx context.Context) error
 
 // readiness 执行就绪检查并在 resultReuseWindow 内复用结果。
 type readiness struct {
-	database probe
-	redis    probe
-	timeout  time.Duration
-	now      func() time.Time
+	database  probe
+	redis     probe
+	masterKey probe
+	timeout   time.Duration
+	now       func() time.Time
 
 	mu        sync.Mutex
 	checkedAt time.Time
 	result    v1.HealthRes
 }
 
-var Health = cHealth{readiness: &readiness{database: pingDatabase, redis: pingRedis, timeout: probeTimeout, now: time.Now}}
+var Health = cHealth{readiness: &readiness{database: pingDatabase, redis: pingRedis, masterKey: encryptionservice.MasterKeyReadiness,
+	timeout: probeTimeout, now: time.Now}}
 
 type cHealth struct{ readiness *readiness }
 
-// Check 是就绪检查：数据库与 Redis 都可用返回 200，否则返回 503。
+// Check 是就绪检查：数据库与 Redis 都可用、本节点不缺别的在线节点都有的当前本地主密钥时返回 200，否则返回 503。
 func (c *cHealth) Check(ctx context.Context, _ *v1.HealthReq) (*v1.HealthRes, error) {
 	result := c.readiness.check(ctx)
 	status := http.StatusOK
@@ -86,19 +89,21 @@ func (r *readiness) check(ctx context.Context) v1.HealthRes {
 	// 检查不跟随单个请求取消：调用方断开时这次结果仍要给等待中的其他请求使用。
 	ctx = context.WithoutCancel(ctx)
 	var (
-		wg                    sync.WaitGroup
-		databaseErr, redisErr error
+		wg                                  sync.WaitGroup
+		databaseErr, redisErr, masterKeyErr error
 	)
-	wg.Add(2)
+	wg.Add(3)
 	go func() { defer wg.Done(); databaseErr = runProbe(ctx, r.timeout, r.database) }()
 	go func() { defer wg.Done(); redisErr = runProbe(ctx, r.timeout, r.redis) }()
+	go func() { defer wg.Done(); masterKeyErr = runProbe(ctx, r.timeout, r.masterKey) }()
 	wg.Wait()
 
 	result := v1.HealthRes{
 		Status: statusOK,
-		Checks: v1.HealthChecks{Database: checkResult(ctx, "database", databaseErr), Redis: checkResult(ctx, "redis", redisErr)},
+		Checks: v1.HealthChecks{Database: checkResult(ctx, "database", databaseErr), Redis: checkResult(ctx, "redis", redisErr),
+			MasterKey: checkResult(ctx, "masterKey", masterKeyErr)},
 	}
-	if databaseErr != nil || redisErr != nil {
+	if databaseErr != nil || redisErr != nil || masterKeyErr != nil {
 		result.Status = statusUnavailable
 	}
 	r.result, r.checkedAt = result, r.now()

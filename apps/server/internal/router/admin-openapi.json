@@ -14637,6 +14637,148 @@
         },
         "type": "object"
       },
+      "admin.servercenter.ServerNodeItem": {
+        "properties": {
+          "builtAt": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "instanceId": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "lastRenewAt": {
+            "type": "string"
+          },
+          "masterKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "masterKeysReportedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nodeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "podName": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.servercenter.ServerNodeListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.servercenter.ServerNodeListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.servercenter.ServerNodeItem"
+            },
+            "type": "array"
+          },
+          "masterKeyMode": {
+            "type": "string"
+          },
+          "masterKeys": {
+            "items": {
+              "$ref": "#/components/schemas/admin.servercenter.ServerNodeMasterKeyItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.servercenter.ServerNodeMasterKeyItem": {
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.servercenter.ServerNodeSyncMasterKeyReq": {
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "fingerprint": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "password"
+        ],
+        "type": "object"
+      },
+      "admin.servercenter.ServerNodeSyncMasterKeyRes": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/admin.servercenter.ServerNodeSyncResultItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.servercenter.ServerNodeSyncResultItem": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nodeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.sms.AuditInfo": {
         "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
@@ -16468,12 +16610,6 @@
           },
           "fingerprint": {
             "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "saved": {
-            "type": "boolean"
           }
         },
         "type": "object"
@@ -16549,19 +16685,19 @@
         },
         "type": "object"
       },
-      "admin.system.EncryptionNodeItem": {
+      "admin.system.EncryptionNodeSummary": {
         "properties": {
-          "fingerprints": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "missingCurrent": {
+            "format": "int32",
+            "type": "integer"
           },
-          "node": {
-            "type": "string"
+          "missingHistory": {
+            "format": "int32",
+            "type": "integer"
           },
-          "seenAt": {
-            "type": "string"
+          "online": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -16753,10 +16889,7 @@
             "type": "integer"
           },
           "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/admin.system.EncryptionNodeItem"
-            },
-            "type": "array"
+            "$ref": "#/components/schemas/admin.system.EncryptionNodeSummary"
           },
           "reuseSeconds": {
             "format": "int64",
@@ -25134,6 +25267,10 @@
         "properties": {
           "database": {
             "description": "数据库 SELECT 1：ok 或 fail",
+            "type": "string"
+          },
+          "masterKey": {
+            "description": "本地主密钥：ok 或 fail（本节点缺当前主密钥而别的在线节点有）",
             "type": "string"
           },
           "redis": {
@@ -67014,6 +67151,178 @@
         "x-response-type": "RoleWorkspaceRes"
       }
     },
+    "/api/v1/admin/server-center/nodes": {
+      "get": {
+        "operationId": "ServerNodeList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.servercenter.ServerNodeListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Server 节点列表",
+        "tags": [
+          "Server 中心"
+        ],
+        "x-permission": "server-center:node:list",
+        "x-request-type": "ServerNodeListReq",
+        "x-response-type": "ServerNodeListRes"
+      }
+    },
+    "/api/v1/admin/server-center/nodes/sync-master-key": {
+      "post": {
+        "operationId": "ServerNodeSyncMasterKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.servercenter.ServerNodeSyncMasterKeyReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.servercenter.ServerNodeSyncMasterKeyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "同步本地主密钥到其他 Server 节点",
+        "tags": [
+          "Server 中心"
+        ],
+        "x-permission": "server-center:node:sync-master-key",
+        "x-request-type": "ServerNodeSyncMasterKeyReq",
+        "x-response-type": "ServerNodeSyncMasterKeyRes"
+      }
+    },
     "/api/v1/admin/sms/log/list": {
       "get": {
         "operationId": "LogList",
@@ -72351,7 +72660,7 @@
             "description": "数据库或 Redis 不可用，正文结构与 200 相同"
           }
         },
-        "summary": "就绪检查（数据库、Redis）",
+        "summary": "就绪检查（数据库、Redis、本地主密钥）",
         "tags": [
           "系统"
         ],

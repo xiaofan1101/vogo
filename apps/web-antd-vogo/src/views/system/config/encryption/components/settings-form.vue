@@ -209,11 +209,9 @@ async function generateKey() {
   try {
     const result = await generateLocalMasterKeyApi();
     generated.value = result;
-    // 开发环境已写进本服务器的主密钥目录：刷新可选列表并直接选上，保存后生效。
-    if (result.saved) {
-      form.fingerprint = result.fingerprint;
-      emit('localKeysChanged');
-    }
+    // 已写进处理请求的 Server 节点的主密钥目录：刷新可选列表并直接选上，保存后生效。
+    form.fingerprint = result.fingerprint;
+    emit('localKeysChanged');
   } finally {
     generating.value = false;
   }

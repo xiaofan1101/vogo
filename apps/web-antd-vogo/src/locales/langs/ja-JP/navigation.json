@@ -1,8 +1,8 @@
 {
   "AgentManager": "Agent センター",
   "AgentRuntimeEnvironments": "実行環境",
-  "AgentNodes": "Agent 管理",
-  "AgentConfiguration": "Agent 設定",
+  "AgentNodes": "ノード管理",
+  "AgentConfiguration": "ノード設定",
   "AgentDiagnostics": "パフォーマンス診断",
   "Dashboard": "ダッシュボード",
   "Analytics": "分析",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "クライアントインスタンス",
   "StorageConfigManagement": "ストレージ設定",
   "MySubscription": "マイプラン",
-  "TenantDataExport": "データエクスポート"
+  "TenantDataExport": "データエクスポート",
+  "ServerCenter": "Server センター",
+  "ServerNodes": "ノード管理"
 }

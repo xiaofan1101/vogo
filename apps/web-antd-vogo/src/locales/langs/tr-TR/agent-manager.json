@@ -73,7 +73,7 @@
     "runtime": "Çalışma bilgileri",
     "serverNode": "Barındıran Server düğümü",
     "slots": "Kullanılabilir / toplam yuva",
-    "title": "Agent yönetimi"
+    "title": "Düğüm yönetimi"
   },
   "configuration": {
     "activation": "İlk kayıt yöntemi",
@@ -87,7 +87,7 @@
     "description": "Çalışma ortamı oluşturulduğunda Task Agent yapılandırması otomatik olarak oluşturulur; otomatik kaydı, mTLS sertifikalarını ve şifreli hassas yapılandırmaları burada yönetin",
     "downloadCompleteHint": "İndirme başladı. Teslim etmeden önce son ikili dosyanın SHA-256 sağlama toplamını doğrulayın; tek kullanımlık bilet içeren kurulum paketleri hassas dosya olarak iletilmelidir.",
     "downloadPackage": "Agent'ı indir",
-    "edit": "Agent yapılandırmasını düzenle",
+    "edit": "Düğüm yapılandırmasını düzenle",
     "enrollmentTicketValidity": "Bilet geçerlilik süresi (dakika)",
     "fileName": "Dosya adı",
     "installLinuxDarwin": "İndirdikten sonra önce chmod +x {fileName} komutunu çalıştırın. Linux'ta /usr/local/bin altına kurup systemd ile özel bir hizmet hesabı altında çalıştırmanız önerilir; macOS'ta launchd kullanın. Tek kullanımlık bileti komut satırına veya günlüklere yazdırmayın.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Agent kurulum paketinin durumu denetlenemedi, lütfen yeniden deneyin; sorun sürerse Server günlüklerini ve şablon dizini yapılandırmasını kontrol edin.",
     "readinessReasonUnknown": "Agent kurulum paketi şu anda indirilemiyor (neden kodu: {code}), lütfen Server günlüklerini kontrol etmesi için platform yöneticisine başvurun.",
     "readinessReasons": {
-      "certificate_authority_missing": "Henüz istemci sertifikası CA'sı seçilmedi. Lütfen önce Agent yapılandırmasını düzenleyip etkin bir CA seçin.",
+      "certificate_authority_missing": "Henüz istemci sertifikası CA'sı seçilmedi. Lütfen önce düğüm yapılandırmasını düzenleyip etkin bir CA seçin.",
       "certificate_authority_unavailable": "Seçilen istemci sertifikası CA'sı mevcut değil, etkin değil veya bu çalışma ortamına ait değil. Lütfen sertifika CA yapılandırmasını kontrol edin.",
       "certificate_private_key_unavailable": "Seçilen CA'nın özel anahtarı eksik veya kullanılamıyor. Lütfen Sertifika CA sekmesinde geçerli bir özel anahtarı yeniden kaydedin.",
-      "configuration_disabled": "Agent yapılandırması devre dışı. Lütfen önce yapılandırmayı düzenleyip etkinleştirin.",
-      "configuration_not_found": "Agent yapılandırması mevcut değil veya silinmiş. Lütfen sayfayı yenileyip yeniden deneyin.",
+      "configuration_disabled": "Düğüm yapılandırması devre dışı. Lütfen önce yapılandırmayı düzenleyip etkinleştirin.",
+      "configuration_not_found": "Düğüm yapılandırması mevcut değil veya silinmiş. Lütfen sayfayı yenileyip yeniden deneyin.",
       "environment_unavailable": "Çalışma ortamı mevcut değil veya devre dışı. Lütfen önce ilgili çalışma ortamını etkinleştirin.",
       "no_available_target": "Kullanılabilir Agent derleme hedefi yok. Lütfen önce en az bir temel Agent şablonu derleyin veya yükleyin.",
       "template_invalid": "Bazı temel Agent şablonları geçersiz. Lütfen ilgili platform şablonlarını yeniden derleyip yayınlayın.",
@@ -120,7 +120,7 @@
     "target": "İşletim sistemi / CPU mimarisi",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "Temel şablon SHA-256",
-    "title": "Agent yapılandırması",
+    "title": "Düğüm yapılandırması",
     "validityDaysValue": "{days} gün",
     "version": "Agent sürümü"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Agent'a dağıtılacak çalışma değerini girin",
     "plaintextValue": "Çalışma değeri (yazıldıktan sonra gösterilmez)",
     "provider": "Şifreli metin kaynağı",
-    "securityDescription": "Açıkça girilen bulut kimlik doğrulama materyali ve plaintext çalışma değerleri şifreli olarak saklanır; KMS şifreli metni geçerli Agent yapılandırmasında saklanır. Server şifre çözmeyi bulut SDK'sını çağırarak yapar ve yalnızca çözülmüş çalışma değerini mTLS yapılandırma kanalı üzerinden dağıtır; Agent bulut KMS SDK'sı veya bulut kimlik doğrulama materyali içermez.",
+    "securityDescription": "Açıkça girilen bulut kimlik doğrulama materyali ve plaintext çalışma değerleri şifreli olarak saklanır; KMS şifreli metni geçerli düğüm yapılandırmasında saklanır. Server şifre çözmeyi bulut SDK'sını çağırarak yapar ve yalnızca çözülmüş çalışma değerini mTLS yapılandırma kanalı üzerinden dağıtır; Agent bulut KMS SDK'sı veya bulut kimlik doğrulama materyali içermez.",
     "securityTitle": "Hassas yapılandırmaların şifresi yalnızca Server'da çözülür",
     "testAuthenticationAndDecryption": "Kimlik doğrulamayı ve şifre çözmeyi test et",
     "testSavedHint": "Yalnızca Server'da kayıtlı kimlik doğrulama ve şifreli metin test edilir; değişiklik yaptıysanız önce yapılandırmayı kaydedin. Test sonucu düz metin döndürmez.",

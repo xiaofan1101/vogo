@@ -85,7 +85,7 @@
     "config-center:link": "共有名前空間の関連付け",
     "config-center:item": "設定項目",
     "agent-manager:environment": "実行環境",
-    "agent-manager:configuration": "Agent 設定",
+    "agent-manager:configuration": "ノード設定",
     "agent-manager:node": "Agent ノード",
     "agent-manager:ca": "認証局",
     "agent-manager:certificate": "ノード証明書",

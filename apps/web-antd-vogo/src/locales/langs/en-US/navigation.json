@@ -1,8 +1,8 @@
 {
   "AgentManager": "Agent Center",
   "AgentRuntimeEnvironments": "Runtime Environments",
-  "AgentNodes": "Agent Management",
-  "AgentConfiguration": "Agent Configuration",
+  "AgentNodes": "Node Management",
+  "AgentConfiguration": "Node Configuration",
   "AgentDiagnostics": "Performance Diagnostics",
   "Dashboard": "Dashboard",
   "Analytics": "Analytics",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Client Instances",
   "StorageConfigManagement": "Storage",
   "MySubscription": "My Subscription",
-  "TenantDataExport": "Data Export"
+  "TenantDataExport": "Data Export",
+  "ServerCenter": "Server Center",
+  "ServerNodes": "Node Management"
 }

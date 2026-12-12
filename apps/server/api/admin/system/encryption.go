@@ -32,11 +32,11 @@ type EncryptionRewrapItem struct {
 	Remaining  map[string]int64 `json:"remaining"`
 }
 
-// EncryptionNodeItem 是一个服务节点持有的本地主密钥指纹。
-type EncryptionNodeItem struct {
-	Node         string   `json:"node"`
-	Fingerprints []string `json:"fingerprints"`
-	SeenAt       string   `json:"seenAt"`
+// EncryptionNodeSummary 是在线 Server 节点的本地主密钥持有汇总，明细和同步在「Server 中心 → 节点管理」。
+type EncryptionNodeSummary struct {
+	Online         int `json:"online"`
+	MissingCurrent int `json:"missingCurrent"`
+	MissingHistory int `json:"missingHistory"`
 }
 
 // EncryptionLocalKeyItem 是处理本次请求的节点持有的一把本地主密钥。
@@ -64,8 +64,8 @@ type EncryptionStatusRes struct {
 	CacheExtendSeconds  int64                     `json:"cacheExtendSeconds"`
 	CacheMaxAgeSeconds  int64                     `json:"cacheMaxAgeSeconds"`
 	CacheMaxEntries     int                       `json:"cacheMaxEntries"`
-	// Nodes 是最近上报过的服务节点及其持有的本地主密钥指纹。
-	Nodes []EncryptionNodeItem `json:"nodes"`
+	// Nodes 是在线 Server 节点数，以及缺当前主密钥、缺任一历史主密钥的在线节点数（只在本地主密钥模式下统计）。
+	Nodes EncryptionNodeSummary `json:"nodes"`
 	// LocalKeys 是处理本次请求的节点持有的本地主密钥。
 	LocalKeys []EncryptionLocalKeyItem `json:"localKeys"`
 	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径）。
@@ -104,14 +104,12 @@ type EncryptionGenerateKeyReq struct {
 	g.Meta `path:"/local-key" method:"post" tags:"加密主密钥" summary:"生成本地主密钥" transaction:"service"`
 }
 
-// EncryptionGenerateKeyRes 生成的本地主密钥只显示这一次。生产环境不保存；其他环境同时写进处理请求的节点的主密钥目录。
+// EncryptionGenerateKeyRes 生成的本地主密钥已写进处理请求的 Server 节点的主密钥目录；主密钥内容不返回，
+// 别的节点在「Server 中心 → 节点管理」同步。
 type EncryptionGenerateKeyRes struct {
-	Key         string `json:"key"`
 	Fingerprint string `json:"fingerprint"`
 	// FileName 是主密钥文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key。
 	FileName string `json:"fileName"`
-	// Saved 表示已按 FileName 写进本节点的主密钥目录 Dir（生产环境总是 false）。
-	Saved bool `json:"saved"`
 	// Dir 是处理本次请求的节点的本地主密钥目录（绝对路径）。
 	Dir string `json:"dir"`
 }

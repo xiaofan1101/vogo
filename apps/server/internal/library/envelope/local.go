@@ -85,6 +85,22 @@ func ReloadLocalKeys(ctx context.Context) []LocalKey {
 	return LocalKeys(ctx)
 }
 
+// ExportLocalKey 返回本节点持有的一把本地主密钥的内容，只供把它同步到别的 Server 节点时加密发送用；
+// 返回的是副本，调用方用完要 clear。
+func ExportLocalKey(ctx context.Context, fingerprint string) ([]byte, LocalKey, bool) {
+	key, ok := localKeyByFingerprint(ctx, fingerprint)
+	if !ok {
+		return nil, LocalKey{}, false
+	}
+	return append([]byte(nil), key.key...), LocalKey{Fingerprint: key.Fingerprint, Source: key.Source, GeneratedAt: key.GeneratedAt}, true
+}
+
+// HasLocalKey 判断本节点是否持有指纹为 fingerprint 的本地主密钥。
+func HasLocalKey(ctx context.Context, fingerprint string) bool {
+	_, ok := localKeyByFingerprint(ctx, fingerprint)
+	return ok
+}
+
 func localKeyByFingerprint(ctx context.Context, fingerprint string) (LocalKey, bool) {
 	key, ok := loadLocalKeys(ctx)[strings.ToLower(fingerprint)]
 	return key, ok
@@ -118,7 +134,7 @@ func LocalKeyDir() string {
 }
 
 // LocalKeyFileName 是一把本地主密钥的文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key。
-// 页面按文件名里的时间区分新旧主密钥；生产环境运维照这个名字在每台服务器上建文件。
+// 页面按文件名里的时间区分新旧主密钥；同步到别的节点时沿用原来的生成时间，各节点上的文件名相同。
 func LocalKeyFileName(fingerprint string, generatedAt time.Time) string {
 	return fingerprint + "-" + generatedAt.UTC().Format(localKeyTimeLayout) + ".key"
 }
@@ -139,7 +155,7 @@ func localKeyGeneratedAt(name, fingerprint string, modified time.Time) time.Time
 }
 
 // SaveLocalKey 把一把本地主密钥（base64 文本）写进本节点的主密钥目录，文件名见 LocalKeyFileName，权限 600；
-// 写完立即重新扫描。开发环境生成主密钥时用，生产环境由运维把主密钥放到每台服务器。
+// 写完立即重新扫描。后台生成主密钥、从别的 Server 节点同步主密钥时用。
 func SaveLocalKey(encoded string, generatedAt time.Time) (string, error) {
 	key, ok := decodeLocalKey(encoded)
 	if !ok {

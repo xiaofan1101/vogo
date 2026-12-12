@@ -24,7 +24,7 @@ func TestConnectionSnapshotsRequireAllDataScopePostgres(t *testing.T) {
 		identity := agentmodel.Identity{TenantId: consts.DefaultTenantId, AgentType: agentmodel.AgentTypeTask, AgentId: "scope-agent"}
 		service.registry.Put(newConnection(nil, identity, agentmodel.ChannelControl, "scope-connection", "10.0.0.9:1", 1))
 		nodeID := 900 + snowflake.GenID()%100
-		if _, err := tx.Exec(`INSERT INTO public.server_node_lease (node_id, lease_until) VALUES ($1, NOW() + interval '1 minute')
+		if _, err := tx.Exec(`INSERT INTO public.server_node (node_id, lease_until) VALUES ($1, NOW() + interval '1 minute')
 			ON CONFLICT (node_id) DO UPDATE SET lease_until = EXCLUDED.lease_until`, nodeID); err != nil {
 			return err
 		}

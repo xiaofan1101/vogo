@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Knotenverwaltung",
+    "description": "Laufende Server-Prozesse. Jeder Prozess meldet sich beim Start selbst an und erneuert sich alle 15 Sekunden; ohne Erneuerung für 60 Sekunden gilt er als offline. Ein beendeter Prozess bleibt als offline sichtbar, bis ein neuer Prozess seine Knotennummer übernimmt.",
+    "refresh": "Aktualisieren",
+    "masterKeysTitle": "Lokale Hauptschlüssel",
+    "masterKeysDescription": "Mit lokalen Hauptschlüsseln braucht jeder Online-Server-Knoten den aktuellen und alle früheren Hauptschlüssel. Die Schlüssel liegen nur in den Schlüsselverzeichnissen der Server-Knoten; einem Knoten ohne Schlüssel kann ein Knoten mit Schlüssel ihn übertragen, ohne dass er durch den Browser geht.",
+    "kmsMode": "Der Verschlüsselungs-Hauptschlüssel ist ein externes KMS; Server-Knoten brauchen keine lokalen Hauptschlüsseldateien.",
+    "notConfigured": "Es ist noch kein Verschlüsselungs-Hauptschlüssel konfiguriert.",
+    "noMasterKeys": "Noch keine lokalen Hauptschlüssel",
+    "fingerprint": "Fingerabdruck",
+    "role": "Rolle",
+    "generatedAt": "Erzeugt",
+    "holders": "Bei Online-Knoten",
+    "action": "Aktionen",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Fehlt auf: {nodes}",
+    "unregisteredHint": "Dieser Schlüssel wurde nicht in der Verwaltung erzeugt und kann nicht synchronisiert werden",
+    "sync": "Auf fehlende Knoten synchronisieren",
+    "nodesTitle": "Knoten",
+    "noNodes": "Noch kein Server-Knoten angemeldet",
+    "nodeId": "Knoten",
+    "name": "Name",
+    "ip": "Adresse",
+    "version": "Version",
+    "startedAt": "Gestartet",
+    "lastRenewAt": "Zuletzt erneuert",
+    "status": "Status",
+    "masterKeys": "Lokale Hauptschlüssel",
+    "currentNode": "Dieser Knoten",
+    "online": "Online",
+    "offline": "Offline",
+    "notReported": "Noch nicht gemeldet",
+    "missing": "fehlt",
+    "keyCount": "{count} Schlüssel",
+    "syncTitle": "Lokalen Hauptschlüssel {fingerprint} synchronisieren",
+    "syncNotice": "Der Schlüssel wird mit dem öffentlichen Schlüssel jedes Zielknotens verschlüsselt, nur der Zielknoten kann ihn öffnen. Geben Sie zur Bestätigung Ihr aktuelles Passwort ein.",
+    "syncResultTitle": "Ergebnis der Synchronisierung: {fingerprint}",
+    "syncNothing": "Alle Online-Knoten besitzen diesen Schlüssel bereits",
+    "roles": {
+      "current": "Aktuell",
+      "history": "Früher",
+      "unused": "Nicht verwendet",
+      "unregistered": "Nicht registriert"
+    },
+    "syncStatus": {
+      "synced": "Synchronisiert",
+      "already": "Bereits vorhanden",
+      "failed": "Fehlgeschlagen",
+      "unconfirmed": "Unbestätigt"
+    }
+  }
+}

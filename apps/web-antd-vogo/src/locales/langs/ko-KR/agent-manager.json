@@ -73,7 +73,7 @@
     "runtime": "실행 정보",
     "serverNode": "호스트 Server 노드",
     "slots": "사용 가능 / 전체 슬롯",
-    "title": "Agent 관리"
+    "title": "노드 관리"
   },
   "configuration": {
     "activation": "최초 연결 방식",
@@ -87,7 +87,7 @@
     "description": "실행 환경을 만들면 Task Agent 설정이 자동으로 생성됩니다. 여기에서 자동 연결, mTLS 인증서, 암호화된 민감 설정을 관리합니다",
     "downloadCompleteHint": "다운로드가 시작되었습니다. 전달하기 전에 최종 바이너리의 SHA-256 체크섬을 확인하세요. 일회용 티켓이 포함된 설치 패키지는 반드시 민감한 파일로 전달해야 합니다.",
     "downloadPackage": "Agent 다운로드",
-    "edit": "Agent 설정 편집",
+    "edit": "노드 설정 편집",
     "enrollmentTicketValidity": "티켓 유효 기간(분)",
     "fileName": "파일 이름",
     "installLinuxDarwin": "다운로드한 후 먼저 chmod +x {fileName}을(를) 실행하세요. Linux는 /usr/local/bin에 설치하고 systemd에서 전용 계정으로 관리하는 것을 권장하며, macOS는 launchd를 사용하세요. 일회용 티켓을 명령줄이나 로그에 출력하지 마세요.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Agent 설치 패키지 상태를 확인할 수 없습니다. 다시 시도하세요. 계속 실패하면 Server 로그와 템플릿 디렉터리 설정을 확인하세요.",
     "readinessReasonUnknown": "Agent 설치 패키지를 현재 다운로드할 수 없습니다(원인 코드: {code}). 플랫폼 관리자에게 Server 로그 확인을 요청하세요.",
     "readinessReasons": {
-      "certificate_authority_missing": "클라이언트 인증서 CA를 아직 선택하지 않았습니다. 먼저 Agent 설정을 편집하여 사용 중인 CA를 선택하세요.",
+      "certificate_authority_missing": "클라이언트 인증서 CA를 아직 선택하지 않았습니다. 먼저 노드 설정을 편집하여 사용 중인 CA를 선택하세요.",
       "certificate_authority_unavailable": "선택한 클라이언트 인증서 CA가 없거나 사용 중지되었거나 이 실행 환경에 속하지 않습니다. 인증서 CA 설정을 확인하세요.",
       "certificate_private_key_unavailable": "선택한 CA의 개인 키가 없거나 사용할 수 없습니다. 인증서 CA 탭에서 유효한 개인 키를 다시 저장하세요.",
-      "configuration_disabled": "Agent 설정이 사용 중지되었습니다. 먼저 편집하여 해당 설정을 사용하도록 설정하세요.",
-      "configuration_not_found": "Agent 설정이 없거나 삭제되었습니다. 페이지를 새로 고친 후 다시 시도하세요.",
+      "configuration_disabled": "노드 설정이 사용 중지되었습니다. 먼저 편집하여 해당 설정을 사용하도록 설정하세요.",
+      "configuration_not_found": "노드 설정이 없거나 삭제되었습니다. 페이지를 새로 고친 후 다시 시도하세요.",
       "environment_unavailable": "실행 환경이 없거나 사용 중지되었습니다. 먼저 해당 실행 환경을 사용하도록 설정하세요.",
       "no_available_target": "사용할 수 있는 Agent 빌드 대상이 없습니다. 먼저 기본 Agent 템플릿을 하나 이상 빌드하거나 업로드하세요.",
       "template_invalid": "일부 Agent 기본 템플릿이 유효하지 않습니다. 해당 플랫폼 템플릿을 다시 빌드하여 게시하세요.",
@@ -120,7 +120,7 @@
     "target": "운영 체제 / CPU 아키텍처",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "기본 템플릿 SHA-256",
-    "title": "Agent 설정",
+    "title": "노드 설정",
     "validityDaysValue": "{days}일",
     "version": "Agent 버전"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Agent에 전달할 실행 값을 입력하세요",
     "plaintextValue": "실행 값(저장 후 다시 표시되지 않음)",
     "provider": "암호문 출처",
-    "securityDescription": "명시적으로 입력한 클라우드 인증 자료와 plaintext 실행 값은 모두 암호화되어 저장되며, KMS 암호문은 현재 Agent 설정에 저장됩니다. Server가 클라우드 SDK를 호출하여 복호화하고 복호화된 실행 값만 mTLS 설정 채널로 전달하므로, Agent에는 클라우드 KMS SDK와 클라우드 인증 자료가 포함되지 않습니다.",
+    "securityDescription": "명시적으로 입력한 클라우드 인증 자료와 plaintext 실행 값은 모두 암호화되어 저장되며, KMS 암호문은 현재 노드 설정에 저장됩니다. Server가 클라우드 SDK를 호출하여 복호화하고 복호화된 실행 값만 mTLS 설정 채널로 전달하므로, Agent에는 클라우드 KMS SDK와 클라우드 인증 자료가 포함되지 않습니다.",
     "securityTitle": "민감한 설정은 Server에서만 복호화",
     "testAuthenticationAndDecryption": "인증 및 복호화 테스트",
     "testSavedHint": "Server에 저장된 인증 정보와 암호문만 테스트합니다. 수정한 후에는 먼저 설정을 저장하세요. 테스트 결과는 평문을 반환하지 않습니다.",

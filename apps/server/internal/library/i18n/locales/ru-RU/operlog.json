@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Настройки мастер-ключа шифрования",
   "operlog.actions.rewrap": "Повторное шифрование",
   "operlog.actions.history-remove": "Удаление исторического мастер-ключа",
-  "operlog.actions.remove_history": "Удаление исторического мастер-ключа"
+  "operlog.actions.remove_history": "Удаление исторического мастер-ключа",
+  "operlog.actions.sync_local_key": "Синхронизировать локальный мастер-ключ",
+  "operlog.modules.server-center": "Центр Server",
+  "operlog.actions.sync-master-key": "Синхронизировать локальный мастер-ключ"
 }

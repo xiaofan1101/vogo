@@ -38,12 +38,13 @@ export namespace EncryptionApi {
     cacheMaxEntries: number;
   }
 
-  /** 一个服务节点持有的本地主密钥指纹 */
-  export interface NodeKeys {
-    node: string;
-    fingerprints: string[];
-    /** 最近上报时间，UTC RFC3339 */
-    seenAt: string;
+  /** 在线 Server 节点的本地主密钥持有汇总（只在本地主密钥模式下统计），明细在「Server 中心 → 节点管理」 */
+  export interface NodeSummary {
+    online: number;
+    /** 缺当前主密钥的在线节点数 */
+    missingCurrent: number;
+    /** 缺任一历史主密钥的在线节点数 */
+    missingHistory: number;
   }
 
   /** 最近一次重新加密任务 */
@@ -81,7 +82,7 @@ export namespace EncryptionApi {
     signingKeyState: SigningKeyState;
     current: MasterKey | null;
     history: MasterKey[];
-    nodes: NodeKeys[];
+    nodes: NodeSummary;
     /** 处理本次请求的节点持有的本地主密钥 */
     localKeys: LocalKey[];
     /** 处理本次请求的节点的本地主密钥目录（绝对路径） */
@@ -108,14 +109,11 @@ export namespace EncryptionApi {
     fingerprint: string;
   }
 
-  /** 生成的本地主密钥，只返回这一次 */
+  /** 生成的本地主密钥：已写进处理本次请求的 Server 节点的主密钥目录，主密钥内容不返回 */
   export interface GeneratedKey {
-    key: string;
     fingerprint: string;
     /** 主密钥文件名：指纹加生成时间（UTC），例如 3125dc1777fc320b-20261207T002159Z.key */
     fileName: string;
-    /** 已按 fileName 写进处理本次请求的节点的主密钥目录（生产环境总是 false，由运维放到每台服务器） */
-    saved: boolean;
     /** 处理本次请求的节点的本地主密钥目录（绝对路径） */
     dir: string;
   }
@@ -125,7 +123,7 @@ export namespace EncryptionApi {
   }
 }
 
-/** 加密主密钥状态、各节点本地主密钥和最近一次重新加密任务 */
+/** 加密主密钥状态、Server 节点的主密钥持有汇总和最近一次重新加密任务 */
 export async function getEncryptionStatusApi() {
   return requestClient.get<EncryptionApi.Status>('/admin/encryption/status');
 }
@@ -135,7 +133,7 @@ export async function saveEncryptionApi(data: EncryptionApi.SaveParams) {
   return requestClient.post('/admin/encryption/save', data);
 }
 
-/** 生成一把本地主密钥：只返回这一次，后端不保存 */
+/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在 Server 中心同步 */
 export async function generateLocalMasterKeyApi() {
   return requestClient.post<EncryptionApi.GeneratedKey>('/admin/encryption/local-key');
 }

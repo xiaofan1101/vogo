@@ -85,7 +85,7 @@
     "config-center:link": "Vínculo de namespace compartilhado",
     "config-center:item": "Item de configuração",
     "agent-manager:environment": "Ambiente de execução",
-    "agent-manager:configuration": "Configuração do Agent",
+    "agent-manager:configuration": "Configuração de nós",
     "agent-manager:node": "Nó do Agent",
     "agent-manager:ca": "Autoridade certificadora",
     "agent-manager:certificate": "Certificado do nó",

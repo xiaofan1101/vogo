@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Frühere Planung ersetzen",
       "discard_later": "Spätere Planung verwerfen",
-      "inherit": "Agent-Konfiguration übernehmen",
+      "inherit": "Knotenkonfiguration übernehmen",
       "serial": "Seriell pro Instanz"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Konsistentes Hashing",
       "failover": "Failover",
       "first": "Erster",
-      "inherit": "Agent-Konfiguration übernehmen",
+      "inherit": "Knotenkonfiguration übernehmen",
       "last": "Letzter",
       "lfu": "LFU",
       "lru": "LRU",

@@ -20,5 +20,7 @@
   "inbox.encryption_master_key_changed_title": "暗号化マスターキーが変更されました",
   "inbox.encryption_master_key_changed_content": "{operator} が暗号化マスターキーを変更しました。現在使用中のキー：{key}。新しく保存される暗号文はすべてこのマスターキーで保護されます。チームによる操作でない場合は、すぐにアカウントとマスターキーの設定を確認してください。",
   "inbox.encryption_signing_key_reset_title": "署名キーがリセットされました",
-  "inbox.encryption_signing_key_reset_content": "{operator} が、元の暗号化マスターキーを取り戻せない状況で署名キーをリセットしました。現在使用中のマスターキー：{key}。これまでの会員の携帯電話番号ハッシュ、2 段階認証のリカバリーコード、アラート受信者のフィンガープリント、処理中の認証コード、オープン API の Token と publicKey はすべて無効になり、元のマスターキーで暗号化されたデータも復号できなくなりました。チームによる操作でない場合は、すぐに確認してください。"
+  "inbox.encryption_signing_key_reset_content": "{operator} が、元の暗号化マスターキーを取り戻せない状況で署名キーをリセットしました。現在使用中のマスターキー：{key}。これまでの会員の携帯電話番号ハッシュ、2 段階認証のリカバリーコード、アラート受信者のフィンガープリント、処理中の認証コード、オープン API の Token と publicKey はすべて無効になり、元のマスターキーで暗号化されたデータも復号できなくなりました。チームによる操作でない場合は、すぐに確認してください。",
+  "inbox.encryption_local_key_synced_title": "ローカルマスターキーを他の Server ノードに同期しました",
+  "inbox.encryption_local_key_synced_content": "{operator} がローカルマスターキー {fingerprint} を次のノードに同期しました：{nodes}。心当たりがない場合は、すぐにアカウントと Server ノードを確認してください。"
 }

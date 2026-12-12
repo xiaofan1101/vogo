@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Timpa jadwal sebelumnya",
       "discard_later": "Buang jadwal berikutnya",
-      "inherit": "Warisi konfigurasi Agent",
+      "inherit": "Warisi konfigurasi node",
       "serial": "Serial di satu mesin"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Hash konsisten",
       "failover": "Failover",
       "first": "Pertama",
-      "inherit": "Warisi konfigurasi Agent",
+      "inherit": "Warisi konfigurasi node",
       "last": "Terakhir",
       "lfu": "LFU",
       "lru": "LRU",

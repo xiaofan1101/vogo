@@ -85,7 +85,7 @@
     "config-center:link": "Vínculo de espacio de nombres compartido",
     "config-center:item": "Elemento de configuración",
     "agent-manager:environment": "Entorno de ejecución",
-    "agent-manager:configuration": "Configuración de Agent",
+    "agent-manager:configuration": "Configuración de nodos",
     "agent-manager:node": "Nodo Agent",
     "agent-manager:ca": "Autoridad de certificación",
     "agent-manager:certificate": "Certificado de nodo",

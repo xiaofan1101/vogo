@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "暗号化マスターキーの設定",
   "operlog.actions.rewrap": "再暗号化",
   "operlog.actions.history-remove": "履歴マスターキーの削除",
-  "operlog.actions.remove_history": "履歴マスターキーの削除"
+  "operlog.actions.remove_history": "履歴マスターキーの削除",
+  "operlog.actions.sync_local_key": "ローカルマスターキーを同期",
+  "operlog.modules.server-center": "Server センター",
+  "operlog.actions.sync-master-key": "ローカルマスターキーを同期"
 }

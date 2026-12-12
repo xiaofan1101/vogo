@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "암호화 마스터 키 설정",
   "operlog.actions.rewrap": "재암호화",
   "operlog.actions.history-remove": "이전 마스터 키 삭제",
-  "operlog.actions.remove_history": "이전 마스터 키 삭제"
+  "operlog.actions.remove_history": "이전 마스터 키 삭제",
+  "operlog.actions.sync_local_key": "로컬 마스터 키 동기화",
+  "operlog.modules.server-center": "Server 센터",
+  "operlog.actions.sync-master-key": "로컬 마스터 키 동기화"
 }

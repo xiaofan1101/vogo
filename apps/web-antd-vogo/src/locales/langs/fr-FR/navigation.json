@@ -1,8 +1,8 @@
 {
   "AgentManager": "Centre Agent",
   "AgentRuntimeEnvironments": "Environnements d'exécution",
-  "AgentNodes": "Gestion des Agents",
-  "AgentConfiguration": "Configuration Agent",
+  "AgentNodes": "Gestion des nœuds",
+  "AgentConfiguration": "Configuration des nœuds",
   "AgentDiagnostics": "Diagnostic des performances",
   "Dashboard": "Tableau de bord",
   "Analytics": "Analyse",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Instances clientes",
   "StorageConfigManagement": "Stockage",
   "MySubscription": "Mon forfait",
-  "TenantDataExport": "Exportation des données"
+  "TenantDataExport": "Exportation des données",
+  "ServerCenter": "Centre Server",
+  "ServerNodes": "Gestion des nœuds"
 }

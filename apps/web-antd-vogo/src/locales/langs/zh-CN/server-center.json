@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "节点管理",
+    "description": "列出在运行的 Server 进程。每个进程启动时自动登记，15 秒续约一次，60 秒没续约算离线；节点号被新进程复用前，已退出的进程显示为离线。",
+    "refresh": "刷新",
+    "masterKeysTitle": "本地主密钥",
+    "masterKeysDescription": "使用本地主密钥时，每台在线 Server 节点都要持有当前主密钥和历史主密钥。主密钥只存在 Server 节点的主密钥目录里；缺的节点可以从持有它的节点同步过去，主密钥内容不经过浏览器。",
+    "kmsMode": "加密主密钥使用外部 KMS，Server 节点不需要本地主密钥文件。",
+    "notConfigured": "还没有配置加密主密钥。",
+    "noMasterKeys": "还没有本地主密钥",
+    "fingerprint": "指纹",
+    "role": "身份",
+    "generatedAt": "生成时间",
+    "holders": "在线节点持有",
+    "action": "操作",
+    "holderCount": "{held}/{online} 台",
+    "missingOn": "缺：{nodes}",
+    "unregisteredHint": "这把主密钥不是在后台生成的，不能同步",
+    "sync": "同步到缺少的节点",
+    "nodesTitle": "节点",
+    "noNodes": "还没有 Server 节点登记",
+    "nodeId": "节点号",
+    "name": "名称",
+    "ip": "地址",
+    "version": "版本",
+    "startedAt": "启动时间",
+    "lastRenewAt": "最近续约",
+    "status": "状态",
+    "masterKeys": "本地主密钥",
+    "currentNode": "当前",
+    "online": "在线",
+    "offline": "离线",
+    "notReported": "还没上报",
+    "missing": "缺",
+    "keyCount": "{count} 把",
+    "syncTitle": "同步本地主密钥 {fingerprint}",
+    "syncNotice": "这把主密钥会用每个目标节点的公钥加密后发过去，只有目标节点能解开。请输入当前账号的密码确认。",
+    "syncResultTitle": "同步结果：{fingerprint}",
+    "syncNothing": "所有在线节点都已持有这把主密钥",
+    "roles": {
+      "current": "当前",
+      "history": "历史",
+      "unused": "未启用",
+      "unregistered": "未登记"
+    },
+    "syncStatus": {
+      "synced": "已同步",
+      "already": "已持有",
+      "failed": "失败",
+      "unconfirmed": "未确认"
+    }
+  }
+}

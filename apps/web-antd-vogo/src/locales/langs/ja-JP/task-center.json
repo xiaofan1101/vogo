@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "前のスケジュールを上書き",
       "discard_later": "後続のスケジュールを破棄",
-      "inherit": "Agent 設定を継承",
+      "inherit": "ノード設定を継承",
       "serial": "単一マシンで直列実行"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "コンシステントハッシュ",
       "failover": "フェイルオーバー",
       "first": "最初のノード",
-      "inherit": "Agent 設定を継承",
+      "inherit": "ノード設定を継承",
       "last": "最後のノード",
       "lfu": "LFU",
       "lru": "LRU",

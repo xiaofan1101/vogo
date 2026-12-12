@@ -1,8 +1,8 @@
 {
   "AgentManager": "Centro Agent",
   "AgentRuntimeEnvironments": "Ambienti di runtime",
-  "AgentNodes": "Gestione Agent",
-  "AgentConfiguration": "Configurazione Agent",
+  "AgentNodes": "Gestione nodi",
+  "AgentConfiguration": "Configurazione nodi",
   "AgentDiagnostics": "Diagnostica delle prestazioni",
   "Dashboard": "Dashboard",
   "Analytics": "Analisi",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Istanze client",
   "StorageConfigManagement": "Archiviazione",
   "MySubscription": "Il mio piano",
-  "TenantDataExport": "Esportazione dati"
+  "TenantDataExport": "Esportazione dati",
+  "ServerCenter": "Centro Server",
+  "ServerNodes": "Gestione nodi"
 }

@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Önceki zamanlamanın yerine geç",
       "discard_later": "Sonraki zamanlamayı at",
-      "inherit": "Agent yapılandırmasını devral",
+      "inherit": "Düğüm yapılandırmasını devral",
       "serial": "Tek makinede sıralı"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Tutarlı Hash",
       "failover": "Yük devretme",
       "first": "İlk",
-      "inherit": "Agent yapılandırmasını devral",
+      "inherit": "Düğüm yapılandırmasını devral",
       "last": "Son",
       "lfu": "LFU",
       "lru": "LRU",

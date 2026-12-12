@@ -30,7 +30,7 @@ func failProbe(context.Context) error {
 }
 
 func newTestReadiness(database, redis probe) *readiness {
-	return &readiness{database: database, redis: redis, timeout: probeTimeout, now: time.Now}
+	return &readiness{database: database, redis: redis, masterKey: okProbe, timeout: probeTimeout, now: time.Now}
 }
 
 func TestReadinessReportsEachDependency(t *testing.T) {
@@ -39,16 +39,26 @@ func TestReadinessReportsEachDependency(t *testing.T) {
 		database, redis probe
 		want            v1.HealthRes
 	}{
-		{"all ok", okProbe, okProbe, v1.HealthRes{Status: "ok", Checks: v1.HealthChecks{Database: "ok", Redis: "ok"}}},
-		{"database down", failProbe, okProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "ok"}}},
-		{"redis down", okProbe, failProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "ok", Redis: "fail"}}},
-		{"both down", failProbe, failProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "fail"}}},
+		{"all ok", okProbe, okProbe, v1.HealthRes{Status: "ok", Checks: v1.HealthChecks{Database: "ok", Redis: "ok", MasterKey: "ok"}}},
+		{"database down", failProbe, okProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "ok", MasterKey: "ok"}}},
+		{"redis down", okProbe, failProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "ok", Redis: "fail", MasterKey: "ok"}}},
+		{"both down", failProbe, failProbe, v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "fail", MasterKey: "ok"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := newTestReadiness(tc.database, tc.redis).check(context.Background()); got != tc.want {
 				t.Fatalf("check() = %#v, want %#v", got, tc.want)
 			}
 		})
+	}
+}
+
+// 本节点缺当前本地主密钥（别的在线节点有）时不就绪，负载均衡不再把请求发过来；数据库和 Redis 照常报告。
+func TestReadinessFailsWhenThisNodeLacksTheCurrentMasterKey(t *testing.T) {
+	r := newTestReadiness(okProbe, okProbe)
+	r.masterKey = failProbe
+	want := v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "ok", Redis: "ok", MasterKey: "fail"}}
+	if got := r.check(context.Background()); got != want {
+		t.Fatalf("check() = %#v, want %#v", got, want)
 	}
 }
 
@@ -65,7 +75,7 @@ func TestReadinessFailsSlowOrPanickingProbes(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > time.Second {
 		t.Fatalf("a hanging probe must be cut off at the timeout, took %s", elapsed)
 	}
-	want := v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "fail"}}
+	want := v1.HealthRes{Status: "unavailable", Checks: v1.HealthChecks{Database: "fail", Redis: "fail", MasterKey: "ok"}}
 	if got != want {
 		t.Fatalf("check() = %#v, want %#v", got, want)
 	}
@@ -97,7 +107,7 @@ func TestReadinessAgainstRealDependencies(t *testing.T) {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to probe the integration PostgreSQL and Redis")
 	}
 	got := newTestReadiness(pingDatabase, pingRedis).check(context.Background())
-	want := v1.HealthRes{Status: statusOK, Checks: v1.HealthChecks{Database: checkOK, Redis: checkOK}}
+	want := v1.HealthRes{Status: statusOK, Checks: v1.HealthChecks{Database: checkOK, Redis: checkOK, MasterKey: checkOK}}
 	if got != want {
 		t.Fatalf("check() = %#v, want %#v", got, want)
 	}
@@ -116,8 +126,8 @@ func TestHealthEndpointsWriteRawStatusBodies(t *testing.T) {
 		wantStatus int
 		wantBody   string
 	}{
-		{"ready", okProbe, "/api/v1/health", http.StatusOK, `{"status":"ok","checks":{"database":"ok","redis":"ok"}}`},
-		{"not ready", failProbe, "/api/v1/health", http.StatusServiceUnavailable, `{"status":"unavailable","checks":{"database":"fail","redis":"ok"}}`},
+		{"ready", okProbe, "/api/v1/health", http.StatusOK, `{"status":"ok","checks":{"database":"ok","redis":"ok","masterKey":"ok"}}`},
+		{"not ready", failProbe, "/api/v1/health", http.StatusServiceUnavailable, `{"status":"unavailable","checks":{"database":"fail","redis":"ok","masterKey":"ok"}}`},
 		{"live while dependencies are down", failProbe, "/api/v1/health/live", http.StatusOK, `{"status":"ok"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

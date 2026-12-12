@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Cấu hình khóa chính mã hóa",
   "operlog.actions.rewrap": "Mã hóa lại",
   "operlog.actions.history-remove": "Xóa khóa chính cũ",
-  "operlog.actions.remove_history": "Xóa khóa chính cũ"
+  "operlog.actions.remove_history": "Xóa khóa chính cũ",
+  "operlog.actions.sync_local_key": "Đồng bộ khóa chính cục bộ",
+  "operlog.modules.server-center": "Trung tâm Server",
+  "operlog.actions.sync-master-key": "Đồng bộ khóa chính cục bộ"
 }

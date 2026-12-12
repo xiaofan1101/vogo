@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Configuration de la clé principale de chiffrement",
   "operlog.actions.rewrap": "Rechiffrer",
   "operlog.actions.history-remove": "Supprimer une ancienne clé principale",
-  "operlog.actions.remove_history": "Supprimer une ancienne clé principale"
+  "operlog.actions.remove_history": "Supprimer une ancienne clé principale",
+  "operlog.actions.sync_local_key": "Synchroniser la clé maîtresse locale",
+  "operlog.modules.server-center": "Centre Server",
+  "operlog.actions.sync-master-key": "Synchroniser la clé maîtresse locale"
 }

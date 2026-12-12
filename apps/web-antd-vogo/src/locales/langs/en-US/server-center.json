@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Node Management",
+    "description": "Running Server processes. Each process registers itself at startup and renews every 15 seconds; one that has not renewed for 60 seconds is offline. An exited process stays listed as offline until a new process reuses its node number.",
+    "refresh": "Refresh",
+    "masterKeysTitle": "Local master keys",
+    "masterKeysDescription": "With local master keys, every online Server node needs the current and all previous master keys. Keys live only in the Server nodes' key directories; a node that lacks one can receive it from a node that holds it, and the key never passes through the browser.",
+    "kmsMode": "The encryption master key is an external KMS, so Server nodes need no local master key files.",
+    "notConfigured": "No encryption master key is configured yet.",
+    "noMasterKeys": "No local master keys yet",
+    "fingerprint": "Fingerprint",
+    "role": "Role",
+    "generatedAt": "Generated",
+    "holders": "Held by online nodes",
+    "action": "Actions",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Missing on: {nodes}",
+    "unregisteredHint": "This key was not generated in the admin console and cannot be synced",
+    "sync": "Sync to missing nodes",
+    "nodesTitle": "Nodes",
+    "noNodes": "No Server node has registered yet",
+    "nodeId": "Node",
+    "name": "Name",
+    "ip": "Address",
+    "version": "Version",
+    "startedAt": "Started",
+    "lastRenewAt": "Last renewed",
+    "status": "Status",
+    "masterKeys": "Local master keys",
+    "currentNode": "This node",
+    "online": "Online",
+    "offline": "Offline",
+    "notReported": "Not reported yet",
+    "missing": "missing",
+    "keyCount": "{count} keys",
+    "syncTitle": "Sync local master key {fingerprint}",
+    "syncNotice": "The key is encrypted with each target node's public key, so only the target node can open it. Enter your current password to confirm.",
+    "syncResultTitle": "Sync result: {fingerprint}",
+    "syncNothing": "Every online node already holds this key",
+    "roles": {
+      "current": "Current",
+      "history": "Previous",
+      "unused": "Not in use",
+      "unregistered": "Unregistered"
+    },
+    "syncStatus": {
+      "synced": "Synced",
+      "already": "Already held",
+      "failed": "Failed",
+      "unconfirmed": "Unconfirmed"
+    }
+  }
+}

@@ -73,7 +73,7 @@
     "runtime": "執行資訊",
     "serverNode": "承載的 Server 節點",
     "slots": "可用 / 總槽位",
-    "title": "Agent 管理"
+    "title": "節點管理"
   },
   "configuration": {
     "activation": "首次接入方式",
@@ -87,7 +87,7 @@
     "description": "建立執行環境時會自動產生 Task Agent 設定；在此管理自動接入、mTLS 憑證和加密的敏感設定",
     "downloadCompleteHint": "已開始下載。請在交付前核對最終二進位檔的 SHA-256 總和檢查碼；包含一次性票證的安裝套件必須視為敏感檔案傳遞。",
     "downloadPackage": "下載 Agent",
-    "edit": "編輯 Agent 設定",
+    "edit": "編輯 節點設定",
     "enrollmentTicketValidity": "票證有效期限（分鐘）",
     "fileName": "檔案名稱",
     "installLinuxDarwin": "下載後請先執行 chmod +x {fileName}。Linux 建議安裝到 /usr/local/bin，並由 systemd 以專用帳號託管；macOS 請使用 launchd。請勿將一次性票證輸出到命令列或日誌。",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "無法檢查 Agent 安裝套件狀態，請重試；若持續失敗，請檢查 Server 日誌和範本目錄設定。",
     "readinessReasonUnknown": "Agent 安裝套件目前無法下載（原因代碼：{code}），請聯絡平台管理員檢查 Server 日誌。",
     "readinessReasons": {
-      "certificate_authority_missing": "尚未選擇用戶端憑證 CA。請先編輯 Agent 設定並選擇已啟用的 CA。",
+      "certificate_authority_missing": "尚未選擇用戶端憑證 CA。請先編輯 節點設定並選擇已啟用的 CA。",
       "certificate_authority_unavailable": "所選的用戶端憑證 CA 不存在、未啟用或不屬於此執行環境。請檢查憑證 CA 設定。",
       "certificate_private_key_unavailable": "所選 CA 的私鑰遺失或無法使用。請在憑證 CA 分頁重新儲存有效的私鑰。",
-      "configuration_disabled": "Agent 設定已停用。請先編輯並啟用該設定。",
-      "configuration_not_found": "Agent 設定不存在或已刪除。請重新整理頁面後重試。",
+      "configuration_disabled": "節點設定已停用。請先編輯並啟用該設定。",
+      "configuration_not_found": "節點設定不存在或已刪除。請重新整理頁面後重試。",
       "environment_unavailable": "執行環境不存在或已停用。請先啟用對應的執行環境。",
       "no_available_target": "沒有可用的 Agent 建置目標。請先建置或上傳至少一個基礎 Agent 範本。",
       "template_invalid": "部分 Agent 基礎範本無效。請重新建置並發布對應平台的範本。",
@@ -120,7 +120,7 @@
     "target": "作業系統 / CPU 架構",
     "targetReadinessReason": "{target}：{reason}",
     "templateSha256": "基礎範本 SHA-256",
-    "title": "Agent 設定",
+    "title": "節點設定",
     "validityDaysValue": "{days} 天",
     "version": "Agent 版本"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "輸入要下發給 Agent 的執行值",
     "plaintextValue": "執行值（寫入後不再顯示）",
     "provider": "密文來源",
-    "securityDescription": "明確填寫的雲端驗證資料和 plaintext 執行值都會加密儲存；KMS 密文保存在目前的 Agent 設定中。Server 呼叫雲端 SDK 完成解密，只會將解密後的執行值透過 mTLS 設定通道下發，Agent 不包含雲端 KMS SDK 和雲端驗證資料。",
+    "securityDescription": "明確填寫的雲端驗證資料和 plaintext 執行值都會加密儲存；KMS 密文保存在目前的 節點設定中。Server 呼叫雲端 SDK 完成解密，只會將解密後的執行值透過 mTLS 設定通道下發，Agent 不包含雲端 KMS SDK 和雲端驗證資料。",
     "securityTitle": "敏感設定僅在 Server 解密",
     "testAuthenticationAndDecryption": "測試驗證與解密",
     "testSavedHint": "僅測試 Server 已儲存的驗證資料和密文；修改後請先儲存設定。測試結果不會傳回明文。",

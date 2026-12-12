@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Sustituir la ejecución anterior",
       "discard_later": "Descartar la ejecución posterior",
-      "inherit": "Heredar la configuración de Agent",
+      "inherit": "Heredar la configuración de nodos",
       "serial": "En serie"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Hash consistente",
       "failover": "Conmutación por error",
       "first": "Primero",
-      "inherit": "Heredar la configuración de Agent",
+      "inherit": "Heredar la configuración de nodos",
       "last": "Último",
       "lfu": "LFU",
       "lru": "LRU",

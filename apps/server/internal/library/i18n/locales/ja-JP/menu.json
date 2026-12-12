@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "API Token を管理",
   "menu.seed.APITokens": "API トークン",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS CA を管理",
-  "menu.seed.AgentConfiguration": "Agent 設定",
+  "menu.seed.AgentConfiguration": "ノード設定",
   "menu.seed.AgentConfigurationList": "Agent 設定を表示",
   "menu.seed.AgentConfigurationManage": "Agent 設定を管理",
   "menu.seed.AgentConfigurationPackage": "Agent インストールパッケージをダウンロード",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Agent ノードをドレイン",
   "menu.seed.AgentNodeList": "Agent ノードを表示",
   "menu.seed.AgentNodeStatus": "Agent ノードを有効化/無効化",
-  "menu.seed.AgentNodes": "Agent 管理",
+  "menu.seed.AgentNodes": "ノード管理",
   "menu.seed.AgentProfilingCollect": "パフォーマンスプロファイルを収集",
   "menu.seed.AgentProfilingDelete": "パフォーマンスプロファイルを削除",
   "menu.seed.AgentProfilingList": "パフォーマンスプロファイルを表示",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "メニュータイトルは 64 文字以内で入力してください",
   "menu.type_invalid": "メニューの種類が無効です",
   "menu.seed.EncryptionView": "暗号化マスターキーを表示",
-  "menu.seed.EncryptionManage": "暗号化マスターキーを管理"
+  "menu.seed.EncryptionManage": "暗号化マスターキーを管理",
+  "menu.seed.ServerCenter": "Server センター",
+  "menu.seed.ServerNodes": "ノード管理",
+  "menu.seed.ServerNodeList": "Server ノードを表示",
+  "menu.seed.ServerNodeSyncMasterKey": "ローカルマスターキーを同期"
 }

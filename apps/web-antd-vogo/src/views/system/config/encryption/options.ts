@@ -16,6 +16,9 @@ export const ENCRYPTION_CONFIG_GROUP = 'encryption';
  * 不同分组的地址都落在同一个「系统配置」标签里，不会另开。
  */
 export const SYSTEM_CONFIG_PATH = '/system/config';
+/** Server 中心的节点管理页：各节点持有哪些本地主密钥、把主密钥同步到缺它的节点。 */
+export const SERVER_NODES_PATH = '/server-center/nodes';
+export const SERVER_NODE_LIST_CODE = 'server-center:node:list';
 /** 直接打开系统配置页「加密主密钥」分组，顶栏未配置提示的「去配置」跳到这里。 */
 export const ENCRYPTION_CONFIG_LOCATION = {
   path: SYSTEM_CONFIG_PATH,
@@ -163,26 +166,6 @@ export interface VerifyRequest {
 /** 确认框的结果：密码、动态码，以及是否重置签名密钥 */
 export interface VerifyResult extends EncryptionApi.Verification {
   resetSigningKey: boolean;
-}
-
-export interface NodeIssues {
-  /** 当前是本地主密钥，而这个节点没有它 */
-  missingCurrent: boolean;
-  /** 这个节点缺少的历史本地主密钥指纹，缺了解不开旧密文 */
-  missingHistory: string[];
-}
-
-export function nodeIssues(
-  node: EncryptionApi.NodeKeys,
-  current: EncryptionApi.MasterKey | null,
-  history: readonly EncryptionApi.MasterKey[],
-): NodeIssues {
-  const held = new Set(node.fingerprints);
-  const missingCurrent = current?.mode === 'local' && !held.has(current.fingerprint);
-  const missingHistory = history
-    .filter((key) => key.mode === 'local' && key.fingerprint && !held.has(key.fingerprint))
-    .map((key) => key.fingerprint);
-  return { missingCurrent, missingHistory };
 }
 
 /**

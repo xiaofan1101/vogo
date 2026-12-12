@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "節點管理",
+    "description": "列出執行中的 Server 程序。每個程序啟動時自動登記，15 秒續約一次，60 秒沒續約算離線；節點號被新程序重用前，已結束的程序顯示為離線。",
+    "refresh": "重新整理",
+    "masterKeysTitle": "本機主金鑰",
+    "masterKeysDescription": "使用本機主金鑰時，每台線上 Server 節點都要持有目前主金鑰和歷史主金鑰。主金鑰只存在 Server 節點的主金鑰目錄裡；缺的節點可以從持有它的節點同步過去，主金鑰內容不經過瀏覽器。",
+    "kmsMode": "加密主金鑰使用外部 KMS，Server 節點不需要本機主金鑰檔案。",
+    "notConfigured": "還沒有設定加密主金鑰。",
+    "noMasterKeys": "還沒有本機主金鑰",
+    "fingerprint": "指紋",
+    "role": "身分",
+    "generatedAt": "產生時間",
+    "holders": "線上節點持有",
+    "action": "操作",
+    "holderCount": "{held}/{online} 台",
+    "missingOn": "缺：{nodes}",
+    "unregisteredHint": "這把主金鑰不是在後台產生的，不能同步",
+    "sync": "同步到缺少的節點",
+    "nodesTitle": "節點",
+    "noNodes": "還沒有 Server 節點登記",
+    "nodeId": "節點號",
+    "name": "名稱",
+    "ip": "位址",
+    "version": "版本",
+    "startedAt": "啟動時間",
+    "lastRenewAt": "最近續約",
+    "status": "狀態",
+    "masterKeys": "本機主金鑰",
+    "currentNode": "目前",
+    "online": "線上",
+    "offline": "離線",
+    "notReported": "還沒上報",
+    "missing": "缺",
+    "keyCount": "{count} 把",
+    "syncTitle": "同步本機主金鑰 {fingerprint}",
+    "syncNotice": "這把主金鑰會用每個目標節點的公鑰加密後傳過去，只有目標節點能解開。請輸入目前帳號的密碼確認。",
+    "syncResultTitle": "同步結果：{fingerprint}",
+    "syncNothing": "所有線上節點都已持有這把主金鑰",
+    "roles": {
+      "current": "目前",
+      "history": "歷史",
+      "unused": "未啟用",
+      "unregistered": "未登記"
+    },
+    "syncStatus": {
+      "synced": "已同步",
+      "already": "已持有",
+      "failed": "失敗",
+      "unconfirmed": "未確認"
+    }
+  }
+}

@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "API 토큰 관리",
   "menu.seed.APITokens": "API 토큰",
   "menu.seed.AgentCertificateAuthorityManage": "mTLS CA 관리",
-  "menu.seed.AgentConfiguration": "Agent 설정",
+  "menu.seed.AgentConfiguration": "노드 설정",
   "menu.seed.AgentConfigurationList": "Agent 설정 조회",
   "menu.seed.AgentConfigurationManage": "Agent 설정 관리",
   "menu.seed.AgentConfigurationPackage": "Agent 설치 패키지 다운로드",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Agent 노드 비우기",
   "menu.seed.AgentNodeList": "Agent 노드 조회",
   "menu.seed.AgentNodeStatus": "Agent 노드 사용/사용 중지",
-  "menu.seed.AgentNodes": "Agent 관리",
+  "menu.seed.AgentNodes": "노드 관리",
   "menu.seed.AgentProfilingCollect": "성능 프로파일 수집",
   "menu.seed.AgentProfilingDelete": "성능 프로파일 삭제",
   "menu.seed.AgentProfilingList": "성능 프로파일 조회",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "메뉴 제목은 최대 64자입니다.",
   "menu.type_invalid": "메뉴 유형이 유효하지 않습니다.",
   "menu.seed.EncryptionView": "암호화 마스터 키 조회",
-  "menu.seed.EncryptionManage": "암호화 마스터 키 관리"
+  "menu.seed.EncryptionManage": "암호화 마스터 키 관리",
+  "menu.seed.ServerCenter": "Server 센터",
+  "menu.seed.ServerNodes": "노드 관리",
+  "menu.seed.ServerNodeList": "Server 노드 보기",
+  "menu.seed.ServerNodeSyncMasterKey": "로컬 마스터 키 동기화"
 }

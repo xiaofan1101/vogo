@@ -73,7 +73,7 @@
     "runtime": "Runtime",
     "serverNode": "Serving Server Node",
     "slots": "Available / Total Slots",
-    "title": "Agent Management"
+    "title": "Node Management"
   },
   "configuration": {
     "activation": "Initial Enrollment",
@@ -87,7 +87,7 @@
     "description": "A Task Agent configuration is created with each runtime environment; manage automatic enrollment, mTLS certificates, and encrypted sensitive settings here",
     "downloadCompleteHint": "The download has started. Verify the final binary SHA-256 checksum before delivery, and treat packages containing a one-time ticket as sensitive files.",
     "downloadPackage": "Download Agent",
-    "edit": "Edit Agent Configuration",
+    "edit": "Edit Node Configuration",
     "enrollmentTicketValidity": "Ticket Validity (Minutes)",
     "fileName": "File Name",
     "installLinuxDarwin": "After downloading, run chmod +x {fileName}. On Linux, install it under /usr/local/bin and run it with a dedicated systemd service account; on macOS, use launchd. Never expose the one-time ticket in command lines or logs.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Unable to check Agent package readiness. Retry, then inspect the Server logs and template-directory configuration if the problem persists.",
     "readinessReasonUnknown": "The Agent package is unavailable (reason code: {code}). Ask a platform administrator to inspect the Server logs.",
     "readinessReasons": {
-      "certificate_authority_missing": "No client certificate CA is selected. Edit the Agent configuration and select an enabled CA.",
+      "certificate_authority_missing": "No client certificate CA is selected. Edit the node configuration and select an enabled CA.",
       "certificate_authority_unavailable": "The selected client certificate CA does not exist, is disabled, or belongs to another runtime environment. Check the Certificate CA configuration.",
       "certificate_private_key_unavailable": "The selected CA private key is missing or unusable. Save a valid private key again on the Certificate CA tab.",
-      "configuration_disabled": "The Agent configuration is disabled. Edit and enable it before downloading.",
-      "configuration_not_found": "The Agent configuration does not exist or was deleted. Refresh the page and try again.",
+      "configuration_disabled": "The node configuration is disabled. Edit and enable it before downloading.",
+      "configuration_not_found": "The node configuration does not exist or was deleted. Refresh the page and try again.",
       "environment_unavailable": "The runtime environment does not exist or is disabled. Enable the runtime environment first.",
       "no_available_target": "No Agent build target is available. Build or upload at least one base Agent template.",
       "template_invalid": "One or more base Agent templates are invalid. Rebuild and publish the affected platform templates.",
@@ -120,7 +120,7 @@
     "target": "Operating System / CPU Architecture",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "Base Template SHA-256",
-    "title": "Agent Configuration",
+    "title": "Node Configuration",
     "validityDaysValue": "{days} days",
     "version": "Agent Version"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Enter the runtime value delivered to the Agent",
     "plaintextValue": "Runtime Value (Write-only)",
     "provider": "Ciphertext Source",
-    "securityDescription": "Explicit cloud credentials and plaintext runtime values are encrypted at rest. KMS ciphertext is stored in this Agent configuration. The Server calls the cloud SDK and sends only the decrypted runtime value over the mTLS configuration channel; Agents contain neither cloud KMS SDKs nor cloud credentials.",
+    "securityDescription": "Explicit cloud credentials and plaintext runtime values are encrypted at rest. KMS ciphertext is stored in this node configuration. The Server calls the cloud SDK and sends only the decrypted runtime value over the mTLS configuration channel; Agents contain neither cloud KMS SDKs nor cloud credentials.",
     "securityTitle": "Sensitive settings are decrypted only by the Server",
     "testAuthenticationAndDecryption": "Test Authentication & Decryption",
     "testSavedHint": "Only the authentication and ciphertext already saved on the Server are tested. Save changes first. The test never returns plaintext.",

@@ -28,7 +28,7 @@ func TestHealthContract(t *testing.T) {
 		fields map[string]string
 	}{
 		{HealthRes{}, map[string]string{"Status": "status", "Checks": "checks"}},
-		{HealthChecks{}, map[string]string{"Database": "database", "Redis": "redis"}},
+		{HealthChecks{}, map[string]string{"Database": "database", "Redis": "redis", "MasterKey": "masterKey"}},
 		{LiveRes{}, map[string]string{"Status": "status"}},
 	} {
 		typ := reflect.TypeOf(tc.res)

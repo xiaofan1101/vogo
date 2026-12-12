@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "إدارة رموز API المميزة",
   "menu.seed.APITokens": "رموز API المميزة",
   "menu.seed.AgentCertificateAuthorityManage": "إدارة جهات mTLS CA",
-  "menu.seed.AgentConfiguration": "إعدادات Agent",
+  "menu.seed.AgentConfiguration": "إعدادات العقد",
   "menu.seed.AgentConfigurationList": "عرض إعدادات Agent",
   "menu.seed.AgentConfigurationManage": "إدارة إعدادات Agent",
   "menu.seed.AgentConfigurationPackage": "تنزيل حزمة تثبيت Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "تصريف عقد Agent",
   "menu.seed.AgentNodeList": "عرض عقد Agent",
   "menu.seed.AgentNodeStatus": "تفعيل عقد Agent أو تعطيلها",
-  "menu.seed.AgentNodes": "إدارة Agent",
+  "menu.seed.AgentNodes": "إدارة العقد",
   "menu.seed.AgentProfilingCollect": "جمع ملفات تحليل الأداء",
   "menu.seed.AgentProfilingDelete": "حذف ملفات تحليل الأداء",
   "menu.seed.AgentProfilingList": "عرض ملفات تحليل الأداء",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "لا يمكن أن يتجاوز عنوان القائمة 64 حرفًا",
   "menu.type_invalid": "نوع القائمة غير صالح",
   "menu.seed.EncryptionView": "عرض المفتاح الرئيسي للتشفير",
-  "menu.seed.EncryptionManage": "إدارة المفتاح الرئيسي للتشفير"
+  "menu.seed.EncryptionManage": "إدارة المفتاح الرئيسي للتشفير",
+  "menu.seed.ServerCenter": "مركز Server",
+  "menu.seed.ServerNodes": "إدارة العقد",
+  "menu.seed.ServerNodeList": "عرض عقد Server",
+  "menu.seed.ServerNodeSyncMasterKey": "مزامنة المفتاح الرئيسي المحلي"
 }

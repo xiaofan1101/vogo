@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Gestion des nœuds",
+    "description": "Processus Server en cours d'exécution. Chaque processus s'enregistre au démarrage et se renouvelle toutes les 15 secondes ; sans renouvellement pendant 60 secondes, il est hors ligne. Un processus arrêté reste affiché hors ligne jusqu'à ce qu'un nouveau processus réutilise son numéro de nœud.",
+    "refresh": "Actualiser",
+    "masterKeysTitle": "Clés maîtresses locales",
+    "masterKeysDescription": "Avec des clés maîtresses locales, chaque nœud Server en ligne doit détenir la clé actuelle et les anciennes. Les clés ne se trouvent que dans les répertoires de clés des nœuds Server ; un nœud qui en manque peut la recevoir d'un nœud qui la détient, sans qu'elle passe par le navigateur.",
+    "kmsMode": "La clé maîtresse de chiffrement est un KMS externe : les nœuds Server n'ont pas besoin de fichiers de clé maîtresse locale.",
+    "notConfigured": "Aucune clé maîtresse de chiffrement n'est encore configurée.",
+    "noMasterKeys": "Aucune clé maîtresse locale pour l'instant",
+    "fingerprint": "Empreinte",
+    "role": "Rôle",
+    "generatedAt": "Générée le",
+    "holders": "Détenue par les nœuds en ligne",
+    "action": "Actions",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Manquante sur : {nodes}",
+    "unregisteredHint": "Cette clé n'a pas été générée dans la console d'administration et ne peut pas être synchronisée",
+    "sync": "Synchroniser vers les nœuds manquants",
+    "nodesTitle": "Nœuds",
+    "noNodes": "Aucun nœud Server enregistré pour l'instant",
+    "nodeId": "Nœud",
+    "name": "Nom",
+    "ip": "Adresse",
+    "version": "Version",
+    "startedAt": "Démarré le",
+    "lastRenewAt": "Dernier renouvellement",
+    "status": "État",
+    "masterKeys": "Clés maîtresses locales",
+    "currentNode": "Ce nœud",
+    "online": "En ligne",
+    "offline": "Hors ligne",
+    "notReported": "Pas encore communiqué",
+    "missing": "manquante",
+    "keyCount": "{count} clés",
+    "syncTitle": "Synchroniser la clé maîtresse locale {fingerprint}",
+    "syncNotice": "La clé est chiffrée avec la clé publique de chaque nœud cible : seul ce nœud peut l'ouvrir. Saisissez votre mot de passe actuel pour confirmer.",
+    "syncResultTitle": "Résultat de la synchronisation : {fingerprint}",
+    "syncNothing": "Tous les nœuds en ligne détiennent déjà cette clé",
+    "roles": {
+      "current": "Actuelle",
+      "history": "Ancienne",
+      "unused": "Non utilisée",
+      "unregistered": "Non enregistrée"
+    },
+    "syncStatus": {
+      "synced": "Synchronisée",
+      "already": "Déjà détenue",
+      "failed": "Échec",
+      "unconfirmed": "Non confirmée"
+    }
+  }
+}

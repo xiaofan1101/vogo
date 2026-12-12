@@ -85,7 +85,7 @@
     "config-center:link": "공유 네임스페이스 연결",
     "config-center:item": "구성 항목",
     "agent-manager:environment": "실행 환경",
-    "agent-manager:configuration": "Agent 설정",
+    "agent-manager:configuration": "노드 설정",
     "agent-manager:node": "Agent 노드",
     "agent-manager:ca": "인증 기관",
     "agent-manager:certificate": "노드 인증서",

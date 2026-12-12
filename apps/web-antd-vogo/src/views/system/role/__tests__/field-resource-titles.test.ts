@@ -72,7 +72,7 @@ describe('field resource menu titles', () => {
       'member:tenant-member': '会员列表',
       'cms:article': '文章管理',
       'job-center:job': '任务管理',
-      'agent-manager:node': 'Agent管理',
+      'agent-manager:node': '节点管理',
       'tenant:package': '套餐管理',
       'tenant:backup': '备份恢复',
       'sms:log': '短信明细',

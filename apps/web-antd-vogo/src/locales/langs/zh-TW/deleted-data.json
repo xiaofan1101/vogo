@@ -85,7 +85,7 @@
     "config-center:link": "共用命名空間關聯",
     "config-center:item": "設定項目",
     "agent-manager:environment": "執行環境",
-    "agent-manager:configuration": "Agent 設定",
+    "agent-manager:configuration": "節點設定",
     "agent-manager:node": "Agent 節點",
     "agent-manager:ca": "憑證授權單位",
     "agent-manager:certificate": "節點憑證",

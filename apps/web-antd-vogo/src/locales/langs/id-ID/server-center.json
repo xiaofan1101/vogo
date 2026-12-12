@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Manajemen node",
+    "description": "Proses Server yang sedang berjalan. Setiap proses mendaftar sendiri saat mulai dan memperpanjang setiap 15 detik; yang tidak memperpanjang selama 60 detik dianggap offline. Proses yang sudah berhenti tetap tampil offline sampai nomor node-nya dipakai ulang proses baru.",
+    "refresh": "Muat ulang",
+    "masterKeysTitle": "Kunci master lokal",
+    "masterKeysDescription": "Dengan kunci master lokal, setiap node Server online memerlukan kunci saat ini dan semua kunci sebelumnya. Kunci hanya ada di direktori kunci node Server; node yang belum memilikinya dapat menerimanya dari node yang memiliki, tanpa melewati browser.",
+    "kmsMode": "Kunci master enkripsi memakai KMS eksternal, jadi node Server tidak memerlukan file kunci master lokal.",
+    "notConfigured": "Kunci master enkripsi belum dikonfigurasi.",
+    "noMasterKeys": "Belum ada kunci master lokal",
+    "fingerprint": "Sidik jari",
+    "role": "Peran",
+    "generatedAt": "Dibuat",
+    "holders": "Dimiliki node online",
+    "action": "Tindakan",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Tidak ada di: {nodes}",
+    "unregisteredHint": "Kunci ini tidak dibuat di konsol admin sehingga tidak dapat disinkronkan",
+    "sync": "Sinkronkan ke node yang belum punya",
+    "nodesTitle": "Node",
+    "noNodes": "Belum ada node Server yang terdaftar",
+    "nodeId": "Nomor node",
+    "name": "Nama",
+    "ip": "Alamat",
+    "version": "Versi",
+    "startedAt": "Dimulai",
+    "lastRenewAt": "Perpanjangan terakhir",
+    "status": "Status",
+    "masterKeys": "Kunci master lokal",
+    "currentNode": "Node ini",
+    "online": "Online",
+    "offline": "Offline",
+    "notReported": "Belum dilaporkan",
+    "missing": "tidak ada",
+    "keyCount": "{count} kunci",
+    "syncTitle": "Sinkronkan kunci master lokal {fingerprint}",
+    "syncNotice": "Kunci dienkripsi dengan kunci publik setiap node tujuan sehingga hanya node itu yang dapat membukanya. Masukkan kata sandi saat ini untuk konfirmasi.",
+    "syncResultTitle": "Hasil sinkronisasi: {fingerprint}",
+    "syncNothing": "Semua node online sudah memiliki kunci ini",
+    "roles": {
+      "current": "Saat ini",
+      "history": "Sebelumnya",
+      "unused": "Belum dipakai",
+      "unregistered": "Belum terdaftar"
+    },
+    "syncStatus": {
+      "synced": "Tersinkron",
+      "already": "Sudah ada",
+      "failed": "Gagal",
+      "unconfirmed": "Belum dikonfirmasi"
+    }
+  }
+}

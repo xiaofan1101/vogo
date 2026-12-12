@@ -20,5 +20,7 @@
   "inbox.encryption_master_key_changed_title": "加密主金鑰已修改",
   "inbox.encryption_master_key_changed_content": "{operator} 修改了加密主金鑰，現在使用：{key}。新儲存的密文都由這把主金鑰保護；如果不是你們團隊的操作，請立即檢查帳號和主金鑰設定。",
   "inbox.encryption_signing_key_reset_title": "簽章金鑰已重設",
-  "inbox.encryption_signing_key_reset_content": "{operator} 在原加密主金鑰找不回來的情況下重設了簽章金鑰，現在使用的主金鑰：{key}。原來的會員手機號碼摘要、兩步驟驗證復原碼、告警接收人指紋、進行中的驗證碼和開放 API Token、publicKey 都已失效，原主金鑰加密的資料也無法再解開。如果不是你們團隊的操作，請立即檢查。"
+  "inbox.encryption_signing_key_reset_content": "{operator} 在原加密主金鑰找不回來的情況下重設了簽章金鑰，現在使用的主金鑰：{key}。原來的會員手機號碼摘要、兩步驟驗證復原碼、告警接收人指紋、進行中的驗證碼和開放 API Token、publicKey 都已失效，原主金鑰加密的資料也無法再解開。如果不是你們團隊的操作，請立即檢查。",
+  "inbox.encryption_local_key_synced_title": "本機主金鑰已同步到其他 Server 節點",
+  "inbox.encryption_local_key_synced_content": "{operator} 把本機主金鑰 {fingerprint} 同步到了：{nodes}。如果不是你們團隊的操作，請立即檢查帳號和 Server 節點。"
 }

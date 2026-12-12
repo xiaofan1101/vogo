@@ -74,12 +74,12 @@ func findTarget(ctx context.Context, tenantID string, targetType diagnostics.Tar
 
 // serverTargets 返回租约有效的 Server 实例；nodeID 不为空时只查这一个（0 也是有效的节点编号）。
 func serverTargets(ctx context.Context, nodeID *int64) ([]Target, error) {
-	columns := dao.ServerNodeLease.Columns()
-	model := pgmodel.Public(ctx, dao.ServerNodeLease).Where(columns.LeaseUntil + " > NOW()").OrderAsc(columns.NodeId)
+	columns := dao.ServerNode.Columns()
+	model := pgmodel.Public(ctx, dao.ServerNode).Where(columns.LeaseUntil + " > NOW()").OrderAsc(columns.NodeId)
 	if nodeID != nil {
-		model = model.Where(do.ServerNodeLease{NodeId: *nodeID})
+		model = model.Where(do.ServerNode{NodeId: *nodeID})
 	}
-	var rows []entity.ServerNodeLease
+	var rows []entity.ServerNode
 	if err := model.Scan(&rows); err != nil {
 		return nil, err
 	}

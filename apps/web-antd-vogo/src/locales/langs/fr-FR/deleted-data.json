@@ -85,7 +85,7 @@
     "config-center:link": "Associations d'espaces de noms partagés",
     "config-center:item": "Éléments de configuration",
     "agent-manager:environment": "Environnements d'exécution",
-    "agent-manager:configuration": "Configurations Agent",
+    "agent-manager:configuration": "Configurations des nœuds",
     "agent-manager:node": "Nœuds Agent",
     "agent-manager:ca": "Autorités de certification",
     "agent-manager:certificate": "Certificats de nœud",

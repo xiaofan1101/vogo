@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "ノード管理",
+    "description": "実行中の Server プロセスです。各プロセスは起動時に自動で登録され、15 秒ごとに更新します。60 秒更新がないとオフラインです。終了したプロセスは、ノード番号が新しいプロセスに再利用されるまでオフラインとして表示されます。",
+    "refresh": "更新",
+    "masterKeysTitle": "ローカルマスターキー",
+    "masterKeysDescription": "ローカルマスターキーを使う場合、オンラインのすべての Server ノードに現在と過去のマスターキーが必要です。キーは Server ノードのマスターキーディレクトリにだけあり、持っていないノードへは持っているノードから同期できます。キーの内容はブラウザーを通りません。",
+    "kmsMode": "暗号化マスターキーは外部 KMS を使うため、Server ノードにローカルマスターキーファイルは不要です。",
+    "notConfigured": "暗号化マスターキーはまだ設定されていません。",
+    "noMasterKeys": "ローカルマスターキーはまだありません",
+    "fingerprint": "フィンガープリント",
+    "role": "役割",
+    "generatedAt": "生成日時",
+    "holders": "オンラインノードの保持",
+    "action": "操作",
+    "holderCount": "{held}/{online} 台",
+    "missingOn": "未保持：{nodes}",
+    "unregisteredHint": "このキーは管理画面で生成されたものではないため同期できません",
+    "sync": "未保持のノードへ同期",
+    "nodesTitle": "ノード",
+    "noNodes": "登録された Server ノードはまだありません",
+    "nodeId": "ノード番号",
+    "name": "名前",
+    "ip": "アドレス",
+    "version": "バージョン",
+    "startedAt": "起動日時",
+    "lastRenewAt": "最終更新",
+    "status": "状態",
+    "masterKeys": "ローカルマスターキー",
+    "currentNode": "このノード",
+    "online": "オンライン",
+    "offline": "オフライン",
+    "notReported": "未報告",
+    "missing": "未保持",
+    "keyCount": "{count} 個",
+    "syncTitle": "ローカルマスターキー {fingerprint} を同期",
+    "syncNotice": "キーは各対象ノードの公開鍵で暗号化して送られ、対象ノードだけが復号できます。確認のため現在のパスワードを入力してください。",
+    "syncResultTitle": "同期結果：{fingerprint}",
+    "syncNothing": "オンラインのすべてのノードがすでにこのキーを持っています",
+    "roles": {
+      "current": "現在",
+      "history": "過去",
+      "unused": "未使用",
+      "unregistered": "未登録"
+    },
+    "syncStatus": {
+      "synced": "同期済み",
+      "already": "保持済み",
+      "failed": "失敗",
+      "unconfirmed": "未確認"
+    }
+  }
+}

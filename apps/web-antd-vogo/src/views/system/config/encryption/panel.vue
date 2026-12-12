@@ -10,7 +10,7 @@ import { setEncryptionConfigured } from '#/layouts/encryption-notice';
 
 import CurrentKey from './components/current-key.vue';
 import HistoryTable from './components/history-table.vue';
-import NodeKeysTable from './components/node-keys-table.vue';
+import NodeSummary from './components/node-summary.vue';
 import RewrapPanel from './components/rewrap-panel.vue';
 import SettingsForm from './components/settings-form.vue';
 import { ENCRYPTION_MANAGE_CODE, REWRAP_POLL_MS, t } from './options';
@@ -82,7 +82,7 @@ function save() {
 defineExpose({ canSave, loading, reload, save });
 
 onMounted(reload);
-// 第一次激活紧跟挂载，状态已在读取；之后每次切回分组重新读取状态（各节点主密钥、重新加密进度），表单保持原样。
+// 第一次激活紧跟挂载，状态已在读取；之后每次切回分组重新读取状态（节点汇总、重新加密进度），表单保持原样。
 onActivated(() => {
   visible = true;
   if (activatedOnce) refreshStatus().catch(() => {});
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
         <section class="mt-6">
           <h3 class="mb-1 mt-0 text-base font-semibold">{{ t('nodesTitle') }}</h3>
           <p class="mb-3 mt-0 text-sm text-muted-foreground">{{ t('nodesDescription') }}</p>
-          <NodeKeysTable :status="status" />
+          <NodeSummary :status="status" />
         </section>
 
         <section class="mt-6">

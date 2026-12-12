@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "노드 관리",
+    "description": "실행 중인 Server 프로세스입니다. 각 프로세스는 시작할 때 자동으로 등록되고 15초마다 갱신합니다. 60초 동안 갱신하지 않으면 오프라인입니다. 종료된 프로세스는 노드 번호가 새 프로세스에 재사용될 때까지 오프라인으로 표시됩니다.",
+    "refresh": "새로 고침",
+    "masterKeysTitle": "로컬 마스터 키",
+    "masterKeysDescription": "로컬 마스터 키를 사용할 때는 모든 온라인 Server 노드에 현재 및 이전 마스터 키가 있어야 합니다. 키는 Server 노드의 마스터 키 디렉터리에만 있으며, 없는 노드는 가진 노드에서 동기화받을 수 있습니다. 키 내용은 브라우저를 거치지 않습니다.",
+    "kmsMode": "암호화 마스터 키로 외부 KMS를 사용하므로 Server 노드에 로컬 마스터 키 파일이 필요 없습니다.",
+    "notConfigured": "아직 암호화 마스터 키가 설정되지 않았습니다.",
+    "noMasterKeys": "아직 로컬 마스터 키가 없습니다",
+    "fingerprint": "지문",
+    "role": "역할",
+    "generatedAt": "생성 시각",
+    "holders": "온라인 노드 보유",
+    "action": "작업",
+    "holderCount": "{held}/{online}대",
+    "missingOn": "없음: {nodes}",
+    "unregisteredHint": "관리 콘솔에서 생성한 키가 아니어서 동기화할 수 없습니다",
+    "sync": "없는 노드로 동기화",
+    "nodesTitle": "노드",
+    "noNodes": "아직 등록된 Server 노드가 없습니다",
+    "nodeId": "노드 번호",
+    "name": "이름",
+    "ip": "주소",
+    "version": "버전",
+    "startedAt": "시작 시각",
+    "lastRenewAt": "최근 갱신",
+    "status": "상태",
+    "masterKeys": "로컬 마스터 키",
+    "currentNode": "이 노드",
+    "online": "온라인",
+    "offline": "오프라인",
+    "notReported": "아직 보고 안 됨",
+    "missing": "없음",
+    "keyCount": "{count}개",
+    "syncTitle": "로컬 마스터 키 {fingerprint} 동기화",
+    "syncNotice": "키는 각 대상 노드의 공개 키로 암호화해 보내므로 대상 노드만 열 수 있습니다. 확인을 위해 현재 비밀번호를 입력하세요.",
+    "syncResultTitle": "동기화 결과: {fingerprint}",
+    "syncNothing": "모든 온라인 노드가 이미 이 키를 가지고 있습니다",
+    "roles": {
+      "current": "현재",
+      "history": "이전",
+      "unused": "미사용",
+      "unregistered": "미등록"
+    },
+    "syncStatus": {
+      "synced": "동기화됨",
+      "already": "이미 보유",
+      "failed": "실패",
+      "unconfirmed": "미확인"
+    }
+  }
+}

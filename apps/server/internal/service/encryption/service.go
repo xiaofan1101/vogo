@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
@@ -19,11 +19,11 @@ import (
 	"vogo/internal/library/kms"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/servernode"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/service/notification/inbox"
 	systemcredential "vogo/internal/service/system/credential"
 	systemguard "vogo/internal/service/system/guard"
-	"vogo/utility/runmode"
 )
 
 // 各数值的取值范围（拟）：复用和缓存最长 30 天；加密次数上限低于 AES-GCM 随机 nonce 的 2³² 次安全上限。
@@ -37,13 +37,14 @@ const (
 
 var fingerprintPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
-// Start 注册加密配置的读取函数，没配置主密钥时打警告日志，并开始上报本节点持有的本地主密钥。
+// Start 注册加密配置的读取函数，没配置主密钥时打警告日志，开始上报本节点持有的本地主密钥，并接收别的节点同步来的主密钥。
 func Start(ctx context.Context) {
 	envelope.SetLoader(loadSettings)
 	if !envelope.Configured(ctx) {
 		g.Log().Warning(ctx, "未配置加密主密钥：需要加密的功能（短信、存储、支付、身份源等的密钥保存、二次验证、手机号登录、找回密码、开放接口凭据签发等）不可用，请在后台「系统管理 → 系统配置 → 加密主密钥」配置")
 	}
 	startHeartbeat(ctx)
+	startSyncListener(ctx)
 }
 
 // Status 是「加密主密钥」页显示的状态。
@@ -52,8 +53,9 @@ type Status struct {
 	Configured bool
 	// SigningKeyState 是签名密钥状态，见 SigningKeyMissing 等。
 	SigningKeyState string
-	Nodes           []NodeKeys
-	LocalKeys       []envelope.LocalKey
+	// Nodes 是在线 Server 节点的主密钥持有汇总，明细在「Server 中心 → 节点管理」。
+	Nodes     NodeSummary
+	LocalKeys []envelope.LocalKey
 	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径），页面提示运维把主密钥文件放在哪里。
 	LocalKeyDir string
 }
@@ -64,15 +66,15 @@ func GetStatus(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	// 重新扫描本节点的主密钥目录并马上上报：运维刚放进新文件时，刷新页面就能选到，各节点表也是最新的。
+	// 重新扫描本节点的主密钥目录并马上上报：刚生成或同步进来的主密钥，刷新页面就能选到，节点汇总也是最新的。
 	localKeys := envelope.ReloadLocalKeys(ctx)
 	report(ctx)
-	nodes, err := listNodes(ctx)
+	nodes, err := servernode.List(ctx)
 	if err != nil {
-		g.Log().Warningf(ctx, "读取各节点本地主密钥失败 error=%s", safelog.DiagnosticError(err))
+		g.Log().Warningf(ctx, "读取 Server 节点失败 error=%s", safelog.DiagnosticError(err))
 	}
 	return Status{Settings: settings, Configured: settings.Current != nil, SigningKeyState: signingKeyState(ctx, settings),
-		Nodes: nodes, LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
+		Nodes: summarizeNodes(settings, nodes), LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
 }
 
 // SaveInput 是保存加密配置的输入；Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。
@@ -115,6 +117,11 @@ func Save(ctx context.Context, in SaveInput) error {
 	after.CacheInitialSeconds, after.CacheExtendSeconds = in.CacheInitialSeconds, in.CacheExtendSeconds
 	after.CacheMaxAgeSeconds, after.CacheMaxEntries = in.CacheMaxAgeSeconds, in.CacheMaxEntries
 	changed := before.Current == nil || before.Current.Ref() != master.Ref() || before.Current.Endpoint != master.Endpoint
+	if changed && master.Mode == envelope.ModeLocal {
+		if err := requireAllNodesHold(ctx, master.Fingerprint); err != nil {
+			return err
+		}
+	}
 	if changed {
 		master.AddedAt = time.Now().UTC().Format(time.RFC3339)
 		after.Current, after.History = &master, historyAfterChange(before, master)
@@ -319,48 +326,58 @@ func notifyPlatformAdmins(ctx context.Context, master envelope.MasterKeyConfig, 
 	}
 }
 
-// GeneratedLocalKey 是新生成的本地主密钥：Key 只返回这一次。FileName 是主密钥文件名（指纹加生成时间），
-// Saved 表示已按这个文件名写进本节点的主密钥目录 Dir；生产环境由运维照这个文件名放到每台服务器。
+// notifyLocalKeySynced 给平台租户的全部管理员各发一条站内信：本地主密钥被同步到了哪些 Server 节点。
+func notifyLocalKeySynced(ctx context.Context, fingerprint, requestID, nodes, operator string) {
+	err := tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		admins, err := systemguard.TenantAdminUserIdsTx(ctx, tx, consts.DefaultTenantId)
+		if err != nil {
+			return err
+		}
+		text := inbox.SystemText{TitleKey: "inbox.encryption_local_key_synced_title", ContentKey: "inbox.encryption_local_key_synced_content",
+			Params: i18n.Params{"operator": operator, "fingerprint": fingerprint, "nodes": nodes}}
+		for _, admin := range admins {
+			key := fmt.Sprintf("encryption:local_key_synced:%s:%d", requestID, admin)
+			if _, err := inbox.RecordSystemOnceTx(ctx, tx, consts.DefaultTenantId, "system", key, admin, text); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		g.Log().Warningf(ctx, "给平台管理员发本地主密钥同步通知失败 error=%s", safelog.DiagnosticError(err))
+	}
+}
+
+// GeneratedLocalKey 是新生成的本地主密钥：已按 FileName（指纹加生成时间）写进处理请求的节点的主密钥目录 Dir。
+// 主密钥内容不返回给页面，只在 Server 节点的主密钥目录里；别的节点要用时在「Server 中心 → 节点管理」同步。
 type GeneratedLocalKey struct {
-	Key         string
 	Fingerprint string
 	FileName    string
-	Saved       bool
 	Dir         string
 }
 
-// GenerateLocalKey 生成一把本地主密钥。生产环境只返回一次、不保存，由运维放到每台服务器；其他环境同时写进本节点的
-// 主密钥目录（同一台机器上的开发节点共用这个目录），生成后就能选用。
+// GenerateLocalKey 生成一把本地主密钥，先登记指纹（Server 节点只接受同步进来的已登记主密钥），再写进本节点的主密钥目录。
+// 写文件失败时返回错误，登记的指纹没有节点持有，不影响什么。
 func GenerateLocalKey(ctx context.Context) (GeneratedLocalKey, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return GeneratedLocalKey{}, err
 	}
-	generated, err := generateLocalKey(ctx, runmode.IsProduct(gmode.Mode()))
-	if err != nil {
-		return GeneratedLocalKey{}, err
-	}
-	operlog.Record(ctx, "encryption_settings", "generate_local_key", generated.Fingerprint, nil,
-		map[string]any{"fingerprint": generated.Fingerprint, "saved": generated.Saved})
-	return generated, nil
-}
-
-func generateLocalKey(ctx context.Context, product bool) (GeneratedLocalKey, error) {
 	key, fingerprint, err := envelope.GenerateLocalKey()
 	if err != nil {
 		return GeneratedLocalKey{}, err
 	}
 	generatedAt := time.Now().UTC().Truncate(time.Second)
-	generated := GeneratedLocalKey{Key: key, Fingerprint: fingerprint, FileName: envelope.LocalKeyFileName(fingerprint, generatedAt),
+	generated := GeneratedLocalKey{Fingerprint: fingerprint, FileName: envelope.LocalKeyFileName(fingerprint, generatedAt),
 		Dir: envelope.LocalKeyDir()}
-	if product {
-		return generated, nil
+	if err := registerLocalKey(ctx, localKeyRecord{Fingerprint: fingerprint, GeneratedAt: generatedAt.Format(time.RFC3339)}, bizctx.UserID(ctx)); err != nil {
+		return GeneratedLocalKey{}, err
 	}
-	// 写不进去时仍返回主密钥，页面按生产环境的步骤提示手动放。
-	if _, err = envelope.SaveLocalKey(key, generatedAt); err != nil {
-		g.Log().Warningf(ctx, "生成的本地主密钥没能写进主密钥目录，需要手动放入 dir=%s error=%s", generated.Dir, safelog.DiagnosticError(err))
-		return generated, nil
+	if _, err := envelope.SaveLocalKey(key, generatedAt); err != nil {
+		g.Log().Errorf(ctx, "生成的本地主密钥没能写进主密钥目录 dir=%s error=%s", generated.Dir, safelog.DiagnosticError(err))
+		return GeneratedLocalKey{}, inputerror.New(gcode.CodeInternalError.Code(), "encryption.local_key_save_failed")
 	}
-	generated.Saved = true
+	report(ctx)
+	operlog.Record(ctx, "encryption_settings", "generate_local_key", fingerprint, nil, map[string]any{"fingerprint": fingerprint})
 	return generated, nil
 }
 

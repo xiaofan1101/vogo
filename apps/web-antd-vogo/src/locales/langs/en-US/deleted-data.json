@@ -87,7 +87,7 @@
     "config-center:link": "Config namespace link",
     "config-center:item": "Config item",
     "agent-manager:environment": "Agent runtime environment",
-    "agent-manager:configuration": "Agent configuration",
+    "agent-manager:configuration": "Node configuration",
     "agent-manager:node": "Agent node",
     "agent-manager:ca": "Agent certificate authority",
     "agent-manager:certificate": "Agent node certificate",

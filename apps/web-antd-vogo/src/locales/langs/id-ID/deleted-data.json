@@ -85,7 +85,7 @@
     "config-center:link": "Tautan namespace bersama",
     "config-center:item": "Item konfigurasi",
     "agent-manager:environment": "Lingkungan runtime",
-    "agent-manager:configuration": "Konfigurasi Agent",
+    "agent-manager:configuration": "Konfigurasi node",
     "agent-manager:node": "Node Agent",
     "agent-manager:ca": "Otoritas sertifikat",
     "agent-manager:certificate": "Sertifikat node",

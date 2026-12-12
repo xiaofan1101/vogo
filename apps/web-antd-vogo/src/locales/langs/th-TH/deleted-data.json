@@ -85,7 +85,7 @@
     "config-center:link": "การเชื่อมโยงเนมสเปซที่ใช้ร่วมกัน",
     "config-center:item": "รายการกำหนดค่า",
     "agent-manager:environment": "สภาพแวดล้อมรันไทม์",
-    "agent-manager:configuration": "การตั้งค่า Agent",
+    "agent-manager:configuration": "การตั้งค่าโหนด",
     "agent-manager:node": "โหนด Agent",
     "agent-manager:ca": "ผู้ออกใบรับรอง",
     "agent-manager:certificate": "ใบรับรองโหนด",

@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "管理 API Token",
   "menu.seed.APITokens": "API Token",
   "menu.seed.AgentCertificateAuthorityManage": "管理 mTLS CA",
-  "menu.seed.AgentConfiguration": "Agent 設定",
+  "menu.seed.AgentConfiguration": "節點設定",
   "menu.seed.AgentConfigurationList": "檢視 Agent 設定",
   "menu.seed.AgentConfigurationManage": "管理 Agent 設定",
   "menu.seed.AgentConfigurationPackage": "下載 Agent 安裝套件",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "排空 Agent 節點",
   "menu.seed.AgentNodeList": "檢視 Agent 節點",
   "menu.seed.AgentNodeStatus": "啟停 Agent 節點",
-  "menu.seed.AgentNodes": "Agent 管理",
+  "menu.seed.AgentNodes": "節點管理",
   "menu.seed.AgentProfilingCollect": "收集效能剖析",
   "menu.seed.AgentProfilingDelete": "刪除效能剖析",
   "menu.seed.AgentProfilingList": "檢視效能剖析",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "選單標題最長 64 個字元",
   "menu.type_invalid": "選單類型無效",
   "menu.seed.EncryptionView": "檢視加密主金鑰",
-  "menu.seed.EncryptionManage": "管理加密主金鑰"
+  "menu.seed.EncryptionManage": "管理加密主金鑰",
+  "menu.seed.ServerCenter": "Server 中心",
+  "menu.seed.ServerNodes": "節點管理",
+  "menu.seed.ServerNodeList": "檢視 Server 節點",
+  "menu.seed.ServerNodeSyncMasterKey": "同步本機主金鑰"
 }

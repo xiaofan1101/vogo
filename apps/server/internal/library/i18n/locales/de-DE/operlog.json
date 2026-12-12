@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Konfiguration des Verschlüsselungs-Hauptschlüssels",
   "operlog.actions.rewrap": "Neu verschlüsseln",
   "operlog.actions.history-remove": "Historischen Hauptschlüssel löschen",
-  "operlog.actions.remove_history": "Historischen Hauptschlüssel löschen"
+  "operlog.actions.remove_history": "Historischen Hauptschlüssel löschen",
+  "operlog.actions.sync_local_key": "Lokalen Hauptschlüssel synchronisieren",
+  "operlog.modules.server-center": "Server-Center",
+  "operlog.actions.sync-master-key": "Lokalen Hauptschlüssel synchronisieren"
 }

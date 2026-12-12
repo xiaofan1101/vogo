@@ -1,8 +1,8 @@
 {
   "AgentManager": "Центр Agent",
   "AgentRuntimeEnvironments": "Среды выполнения",
-  "AgentNodes": "Управление Agent",
-  "AgentConfiguration": "Конфигурация Agent",
+  "AgentNodes": "Управление узлами",
+  "AgentConfiguration": "Настройка узлов",
   "AgentDiagnostics": "Диагностика производительности",
   "Dashboard": "Дашборд",
   "Analytics": "Аналитика",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "Клиентские экземпляры",
   "StorageConfigManagement": "Хранилища",
   "MySubscription": "Мой тариф",
-  "TenantDataExport": "Экспорт данных"
+  "TenantDataExport": "Экспорт данных",
+  "ServerCenter": "Центр Server",
+  "ServerNodes": "Управление узлами"
 }

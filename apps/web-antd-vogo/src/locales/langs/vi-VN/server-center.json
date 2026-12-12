@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Quản lý nút",
+    "description": "Các tiến trình Server đang chạy. Mỗi tiến trình tự đăng ký khi khởi động và gia hạn mỗi 15 giây; không gia hạn trong 60 giây thì coi là ngoại tuyến. Tiến trình đã dừng vẫn hiện là ngoại tuyến cho đến khi số nút được tiến trình mới dùng lại.",
+    "refresh": "Làm mới",
+    "masterKeysTitle": "Khóa chính cục bộ",
+    "masterKeysDescription": "Khi dùng khóa chính cục bộ, mọi nút Server trực tuyến đều cần khóa chính hiện tại và tất cả khóa trước đây. Khóa chỉ nằm trong thư mục khóa của các nút Server; nút thiếu khóa có thể nhận từ nút đang giữ, khóa không đi qua trình duyệt.",
+    "kmsMode": "Khóa chính mã hóa dùng KMS bên ngoài nên các nút Server không cần tệp khóa chính cục bộ.",
+    "notConfigured": "Chưa cấu hình khóa chính mã hóa.",
+    "noMasterKeys": "Chưa có khóa chính cục bộ",
+    "fingerprint": "Dấu vân tay",
+    "role": "Vai trò",
+    "generatedAt": "Thời điểm tạo",
+    "holders": "Nút trực tuyến đang giữ",
+    "action": "Thao tác",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Thiếu trên: {nodes}",
+    "unregisteredHint": "Khóa này không được tạo trong trang quản trị nên không thể đồng bộ",
+    "sync": "Đồng bộ sang nút còn thiếu",
+    "nodesTitle": "Nút",
+    "noNodes": "Chưa có nút Server nào đăng ký",
+    "nodeId": "Số nút",
+    "name": "Tên",
+    "ip": "Địa chỉ",
+    "version": "Phiên bản",
+    "startedAt": "Khởi động lúc",
+    "lastRenewAt": "Gia hạn gần nhất",
+    "status": "Trạng thái",
+    "masterKeys": "Khóa chính cục bộ",
+    "currentNode": "Nút này",
+    "online": "Trực tuyến",
+    "offline": "Ngoại tuyến",
+    "notReported": "Chưa báo",
+    "missing": "thiếu",
+    "keyCount": "{count} khóa",
+    "syncTitle": "Đồng bộ khóa chính cục bộ {fingerprint}",
+    "syncNotice": "Khóa được mã hóa bằng khóa công khai của từng nút đích nên chỉ nút đó mở được. Hãy nhập mật khẩu hiện tại để xác nhận.",
+    "syncResultTitle": "Kết quả đồng bộ: {fingerprint}",
+    "syncNothing": "Mọi nút trực tuyến đều đã có khóa này",
+    "roles": {
+      "current": "Hiện tại",
+      "history": "Trước đây",
+      "unused": "Chưa dùng",
+      "unregistered": "Chưa đăng ký"
+    },
+    "syncStatus": {
+      "synced": "Đã đồng bộ",
+      "already": "Đã có sẵn",
+      "failed": "Thất bại",
+      "unconfirmed": "Chưa xác nhận"
+    }
+  }
+}

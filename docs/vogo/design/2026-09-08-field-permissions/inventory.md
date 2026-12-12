@@ -125,7 +125,7 @@
 | 表 / 结构来源 | 业务归属 | 列数 | 处理方式 | 说明 |
 | --- | --- | --: | --- | --- |
 | [`public.cron_distributed_lock`](../../../../apps/server/manifest/sql/public.sql#L45) | 定时任务跨实例锁 | 4 | 系统内部 | 跨实例锁，由锁协议维护。 |
-| [`public.server_node_lease`](../../../../apps/server/manifest/sql/public.sql#L53) | Server 分布式 Snowflake 节点租约表 | 10 | 系统内部 | 节点租约与 ID 分配基础设施。 |
+| [`public.server_node`](../../../../apps/server/manifest/sql/public.sql#L17)（2026-12-12 由 `server_node_lease` 改名） | Server 分布式 Snowflake 节点租约表 | 10 | 系统内部 | 节点租约与 ID 分配基础设施。 |
 | [`public.monitor_host_sample`](../../../../apps/server/manifest/sql/public.sql#L83) | 主机监控 | 20 | 只读业务记录 | 覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。 |
 | [`shared.sys_cron`](../../../../apps/server/manifest/sql/shared.sql#L678) | 定时任务 | 17 | 业务资源 | 对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。 |
 | [`shared.sys_cron_log`](../../../../apps/server/manifest/sql/shared.sql#L699) | 定时任务日志 | 10 | 只读业务记录 | 覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。 |

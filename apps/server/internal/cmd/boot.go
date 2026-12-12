@@ -104,5 +104,7 @@ func run(ctx context.Context) error {
 	// 管理后台的 HTTP 服务已按停止信号关闭。进程退出前停止 Agent 网关：先停止接受新连接，再分批断开已有连接，
 	// 这些 Agent 陆续重连到其他 Server 节点（见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.7 节）。
 	agentmanagerService.AgentManager().Shutdown()
+	// 最后让本节点的租约立即过期，节点管理页马上显示离线（见 docs/vogo/design/2026-12-12-server-center.md 第三节）。
+	releaseSnowflakeNodeLease(context.WithoutCancel(ctx))
 	return nil
 }

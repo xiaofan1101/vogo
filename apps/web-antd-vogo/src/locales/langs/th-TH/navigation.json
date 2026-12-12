@@ -1,8 +1,8 @@
 {
   "AgentManager": "ศูนย์ Agent",
   "AgentRuntimeEnvironments": "สภาพแวดล้อมรันไทม์",
-  "AgentNodes": "การจัดการ Agent",
-  "AgentConfiguration": "การตั้งค่า Agent",
+  "AgentNodes": "จัดการโหนด",
+  "AgentConfiguration": "การตั้งค่าโหนด",
   "AgentDiagnostics": "การวินิจฉัยประสิทธิภาพ",
   "Dashboard": "แดชบอร์ด",
   "Analytics": "การวิเคราะห์",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "อินสแตนซ์ไคลเอนต์",
   "StorageConfigManagement": "การตั้งค่าที่เก็บข้อมูล",
   "MySubscription": "แพ็กเกจของฉัน",
-  "TenantDataExport": "การส่งออกข้อมูล"
+  "TenantDataExport": "การส่งออกข้อมูล",
+  "ServerCenter": "ศูนย์ Server",
+  "ServerNodes": "จัดการโหนด"
 }

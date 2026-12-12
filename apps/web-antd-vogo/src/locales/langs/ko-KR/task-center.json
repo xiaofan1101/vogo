@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "이전 스케줄 덮어쓰기",
       "discard_later": "이후 스케줄 버리기",
-      "inherit": "Agent 설정 상속",
+      "inherit": "노드 설정 상속",
       "serial": "단일 노드 직렬 실행"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "일관된 해시",
       "failover": "장애 조치",
       "first": "첫 번째",
-      "inherit": "Agent 설정 상속",
+      "inherit": "노드 설정 상속",
       "last": "마지막",
       "lfu": "LFU",
       "lru": "LRU",

@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Sostituisci la pianificazione precedente",
       "discard_later": "Scarta le pianificazioni successive",
-      "inherit": "Eredita la configurazione dell'Agent",
+      "inherit": "Eredita la configurazione dei nodi",
       "serial": "Seriale su singolo nodo"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Hash coerente",
       "failover": "Failover",
       "first": "Primo",
-      "inherit": "Eredita la configurazione dell'Agent",
+      "inherit": "Eredita la configurazione dei nodi",
       "last": "Ultimo",
       "lfu": "LFU",
       "lru": "LRU",

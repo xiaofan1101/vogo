@@ -85,7 +85,7 @@
     "config-center:link": "Collegamento a namespace condiviso",
     "config-center:item": "Voce di configurazione",
     "agent-manager:environment": "Ambiente di runtime",
-    "agent-manager:configuration": "Configurazione Agent",
+    "agent-manager:configuration": "Configurazione nodi",
     "agent-manager:node": "Nodo Agent",
     "agent-manager:ca": "Autorità di certificazione",
     "agent-manager:certificate": "Certificato del nodo",

@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Kelola Token API",
   "menu.seed.APITokens": "Token API",
   "menu.seed.AgentCertificateAuthorityManage": "Kelola CA mTLS",
-  "menu.seed.AgentConfiguration": "Konfigurasi Agent",
+  "menu.seed.AgentConfiguration": "Konfigurasi node",
   "menu.seed.AgentConfigurationList": "Lihat Konfigurasi Agent",
   "menu.seed.AgentConfigurationManage": "Kelola Konfigurasi Agent",
   "menu.seed.AgentConfigurationPackage": "Unduh Paket Instalasi Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Kosongkan Node Agent",
   "menu.seed.AgentNodeList": "Lihat Node Agent",
   "menu.seed.AgentNodeStatus": "Aktifkan atau Nonaktifkan Node Agent",
-  "menu.seed.AgentNodes": "Manajemen Agent",
+  "menu.seed.AgentNodes": "Manajemen node",
   "menu.seed.AgentProfilingCollect": "Kumpulkan profil performa",
   "menu.seed.AgentProfilingDelete": "Hapus profil performa",
   "menu.seed.AgentProfilingList": "Lihat profil performa",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "Judul menu tidak boleh lebih dari 64 karakter.",
   "menu.type_invalid": "Tipe menu tidak valid.",
   "menu.seed.EncryptionView": "Lihat Kunci Master Enkripsi",
-  "menu.seed.EncryptionManage": "Kelola Kunci Master Enkripsi"
+  "menu.seed.EncryptionManage": "Kelola Kunci Master Enkripsi",
+  "menu.seed.ServerCenter": "Pusat Server",
+  "menu.seed.ServerNodes": "Manajemen node",
+  "menu.seed.ServerNodeList": "Lihat node Server",
+  "menu.seed.ServerNodeSyncMasterKey": "Sinkronkan kunci master lokal"
 }

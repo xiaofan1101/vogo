@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Gerenciar tokens de API",
   "menu.seed.APITokens": "Tokens de API",
   "menu.seed.AgentCertificateAuthorityManage": "Gerenciar CAs mTLS",
-  "menu.seed.AgentConfiguration": "Configuração do Agent",
+  "menu.seed.AgentConfiguration": "Configuração de nós",
   "menu.seed.AgentConfigurationList": "Visualizar configuração do Agent",
   "menu.seed.AgentConfigurationManage": "Gerenciar configuração do Agent",
   "menu.seed.AgentConfigurationPackage": "Baixar pacote de instalação do Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Drenar nós do Agent",
   "menu.seed.AgentNodeList": "Visualizar nós do Agent",
   "menu.seed.AgentNodeStatus": "Ativar ou desativar nós do Agent",
-  "menu.seed.AgentNodes": "Gerenciamento de Agent",
+  "menu.seed.AgentNodes": "Gestão de nós",
   "menu.seed.AgentProfilingCollect": "Coletar perfis de desempenho",
   "menu.seed.AgentProfilingDelete": "Excluir perfis de desempenho",
   "menu.seed.AgentProfilingList": "Visualizar perfis de desempenho",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "O título do menu não pode exceder 64 caracteres.",
   "menu.type_invalid": "O tipo de menu é inválido.",
   "menu.seed.EncryptionView": "Visualizar chave mestra de criptografia",
-  "menu.seed.EncryptionManage": "Gerenciar chave mestra de criptografia"
+  "menu.seed.EncryptionManage": "Gerenciar chave mestra de criptografia",
+  "menu.seed.ServerCenter": "Central de Server",
+  "menu.seed.ServerNodes": "Gestão de nós",
+  "menu.seed.ServerNodeList": "Ver nós Server",
+  "menu.seed.ServerNodeSyncMasterKey": "Sincronizar chave mestra local"
 }

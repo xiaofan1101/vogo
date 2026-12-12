@@ -240,5 +240,8 @@
   "operlog.targets.encryption_settings": "Şifreleme ana anahtarı yapılandırması",
   "operlog.actions.rewrap": "Yeniden şifrele",
   "operlog.actions.history-remove": "Geçmiş ana anahtarı sil",
-  "operlog.actions.remove_history": "Geçmiş ana anahtarı sil"
+  "operlog.actions.remove_history": "Geçmiş ana anahtarı sil",
+  "operlog.actions.sync_local_key": "Yerel ana anahtarı eşitle",
+  "operlog.modules.server-center": "Server Merkezi",
+  "operlog.actions.sync-master-key": "Yerel ana anahtarı eşitle"
 }

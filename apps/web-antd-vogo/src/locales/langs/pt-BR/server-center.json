@@ -1,0 +1,53 @@
+{
+  "nodes": {
+    "title": "Gestão de nós",
+    "description": "Processos Server em execução. Cada processo se registra ao iniciar e renova a cada 15 segundos; sem renovar por 60 segundos, fica offline. Um processo encerrado continua listado como offline até um novo processo reutilizar o número do nó.",
+    "refresh": "Atualizar",
+    "masterKeysTitle": "Chaves mestras locais",
+    "masterKeysDescription": "Com chaves mestras locais, todo nó Server online precisa da chave atual e das anteriores. As chaves ficam só nos diretórios de chaves dos nós Server; um nó sem a chave pode recebê-la de um nó que a tenha, sem passar pelo navegador.",
+    "kmsMode": "A chave mestra de criptografia é um KMS externo, então os nós Server não precisam de arquivos de chave mestra local.",
+    "notConfigured": "Ainda não há chave mestra de criptografia configurada.",
+    "noMasterKeys": "Ainda não há chaves mestras locais",
+    "fingerprint": "Impressão digital",
+    "role": "Função",
+    "generatedAt": "Gerada em",
+    "holders": "Nos nós online",
+    "action": "Ações",
+    "holderCount": "{held}/{online}",
+    "missingOn": "Falta em: {nodes}",
+    "unregisteredHint": "Esta chave não foi gerada no console de administração e não pode ser sincronizada",
+    "sync": "Sincronizar para os nós sem a chave",
+    "nodesTitle": "Nós",
+    "noNodes": "Nenhum nó Server registrado ainda",
+    "nodeId": "Nó",
+    "name": "Nome",
+    "ip": "Endereço",
+    "version": "Versão",
+    "startedAt": "Iniciado em",
+    "lastRenewAt": "Última renovação",
+    "status": "Status",
+    "masterKeys": "Chaves mestras locais",
+    "currentNode": "Este nó",
+    "online": "Online",
+    "offline": "Offline",
+    "notReported": "Ainda não informado",
+    "missing": "falta",
+    "keyCount": "{count} chaves",
+    "syncTitle": "Sincronizar a chave mestra local {fingerprint}",
+    "syncNotice": "A chave é criptografada com a chave pública de cada nó de destino, e só esse nó consegue abri-la. Digite sua senha atual para confirmar.",
+    "syncResultTitle": "Resultado da sincronização: {fingerprint}",
+    "syncNothing": "Todos os nós online já têm esta chave",
+    "roles": {
+      "current": "Atual",
+      "history": "Anterior",
+      "unused": "Não usada",
+      "unregistered": "Não registrada"
+    },
+    "syncStatus": {
+      "synced": "Sincronizada",
+      "already": "Já tinha",
+      "failed": "Falhou",
+      "unconfirmed": "Não confirmada"
+    }
+  }
+}

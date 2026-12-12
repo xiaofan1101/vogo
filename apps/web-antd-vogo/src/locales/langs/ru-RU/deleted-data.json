@@ -85,7 +85,7 @@
     "config-center:link": "Связь с общим пространством имён",
     "config-center:item": "Элемент конфигурации",
     "agent-manager:environment": "Среда выполнения",
-    "agent-manager:configuration": "Конфигурация Agent",
+    "agent-manager:configuration": "Настройка узлов",
     "agent-manager:node": "Узел Agent",
     "agent-manager:ca": "Центр сертификации",
     "agent-manager:certificate": "Сертификат узла",

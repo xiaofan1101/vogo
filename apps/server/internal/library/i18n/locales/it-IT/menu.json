@@ -41,7 +41,7 @@
   "menu.seed.APITokenManage": "Gestisci token API",
   "menu.seed.APITokens": "Token API",
   "menu.seed.AgentCertificateAuthorityManage": "Gestisci CA mTLS",
-  "menu.seed.AgentConfiguration": "Configurazione Agent",
+  "menu.seed.AgentConfiguration": "Configurazione nodi",
   "menu.seed.AgentConfigurationList": "Visualizza configurazione Agent",
   "menu.seed.AgentConfigurationManage": "Gestisci configurazione Agent",
   "menu.seed.AgentConfigurationPackage": "Scarica pacchetto di installazione Agent",
@@ -56,7 +56,7 @@
   "menu.seed.AgentNodeDrain": "Svuota nodi Agent",
   "menu.seed.AgentNodeList": "Visualizza nodi Agent",
   "menu.seed.AgentNodeStatus": "Abilita o disabilita nodi Agent",
-  "menu.seed.AgentNodes": "Gestione Agent",
+  "menu.seed.AgentNodes": "Gestione nodi",
   "menu.seed.AgentProfilingCollect": "Raccogli profili delle prestazioni",
   "menu.seed.AgentProfilingDelete": "Elimina profili delle prestazioni",
   "menu.seed.AgentProfilingList": "Visualizza profili delle prestazioni",
@@ -512,5 +512,9 @@
   "menu.title_too_long": "Il titolo del menu non può superare 64 caratteri.",
   "menu.type_invalid": "Il tipo di menu non è valido.",
   "menu.seed.EncryptionView": "Visualizza chiave master di crittografia",
-  "menu.seed.EncryptionManage": "Gestisci chiave master di crittografia"
+  "menu.seed.EncryptionManage": "Gestisci chiave master di crittografia",
+  "menu.seed.ServerCenter": "Centro Server",
+  "menu.seed.ServerNodes": "Gestione nodi",
+  "menu.seed.ServerNodeList": "Visualizza nodi Server",
+  "menu.seed.ServerNodeSyncMasterKey": "Sincronizza chiave master locale"
 }

@@ -73,7 +73,7 @@
     "runtime": "Informazioni di esecuzione",
     "serverNode": "Nodo Server di appoggio",
     "slots": "Slot disponibili / totali",
-    "title": "Gestione Agent"
+    "title": "Gestione nodi"
   },
   "configuration": {
     "activation": "Modalità di prima registrazione",
@@ -87,7 +87,7 @@
     "description": "Alla creazione di ogni ambiente di runtime viene generata automaticamente la configurazione Task Agent; qui si gestiscono la registrazione automatica, i certificati mTLS e le configurazioni sensibili cifrate",
     "downloadCompleteHint": "Download avviato. Prima della consegna verificare il checksum SHA-256 del binario finale; i pacchetti che contengono un ticket monouso vanno trasmessi come file sensibili.",
     "downloadPackage": "Scarica Agent",
-    "edit": "Modifica configurazione Agent",
+    "edit": "Modifica configurazione nodi",
     "enrollmentTicketValidity": "Validità del ticket (minuti)",
     "fileName": "Nome file",
     "installLinuxDarwin": "Dopo il download eseguire chmod +x {fileName}. Su Linux si consiglia di installarlo in /usr/local/bin e farlo gestire da systemd con un account dedicato; su macOS usare launchd. Non mostrare mai il ticket monouso nella riga di comando o nei log.",
@@ -102,11 +102,11 @@
     "readinessLoadFailed": "Impossibile verificare lo stato del pacchetto Agent. Riprovare; se l'errore persiste, controllare i log del Server e la configurazione della directory dei modelli.",
     "readinessReasonUnknown": "Il pacchetto Agent non è al momento scaricabile (codice motivo: {code}). Contattare l'amministratore della piattaforma per controllare i log del Server.",
     "readinessReasons": {
-      "certificate_authority_missing": "Nessuna CA per i certificati client selezionata. Modificare la configurazione Agent e selezionare una CA abilitata.",
+      "certificate_authority_missing": "Nessuna CA per i certificati client selezionata. Modificare la configurazione nodi e selezionare una CA abilitata.",
       "certificate_authority_unavailable": "La CA per i certificati client selezionata non esiste, non è abilitata o non appartiene a questo ambiente di runtime. Controllare la configurazione delle CA dei certificati.",
       "certificate_private_key_unavailable": "La chiave privata della CA selezionata manca o non è utilizzabile. Salvare di nuovo una chiave privata valida nella scheda CA dei certificati.",
-      "configuration_disabled": "La configurazione Agent è disabilitata. Modificarla e abilitarla prima del download.",
-      "configuration_not_found": "La configurazione Agent non esiste o è stata eliminata. Aggiornare la pagina e riprovare.",
+      "configuration_disabled": "La configurazione nodi è disabilitata. Modificarla e abilitarla prima del download.",
+      "configuration_not_found": "La configurazione nodi non esiste o è stata eliminata. Aggiornare la pagina e riprovare.",
       "environment_unavailable": "L'ambiente di runtime non esiste o è disabilitato. Abilitare prima l'ambiente di runtime corrispondente.",
       "no_available_target": "Nessuna destinazione di build Agent disponibile. Compilare o caricare almeno un modello Agent di base.",
       "template_invalid": "Alcuni modelli Agent di base non sono validi. Ricompilare e pubblicare i modelli delle piattaforme interessate.",
@@ -120,7 +120,7 @@
     "target": "Sistema operativo / architettura CPU",
     "targetReadinessReason": "{target}: {reason}",
     "templateSha256": "SHA-256 del modello di base",
-    "title": "Configurazione Agent",
+    "title": "Configurazione nodi",
     "validityDaysValue": "{days} giorni",
     "version": "Versione dell'Agent"
   },
@@ -203,7 +203,7 @@
     "plaintextPlaceholder": "Inserire il valore di runtime da distribuire all'Agent",
     "plaintextValue": "Valore di runtime (non mostrato dopo la scrittura)",
     "provider": "Origine del testo cifrato",
-    "securityDescription": "Il materiale di autenticazione cloud inserito esplicitamente e i valori di runtime plaintext sono salvati in forma cifrata; il testo cifrato KMS è salvato nella configurazione Agent corrente. Il Server chiama l'SDK cloud per la decifratura e distribuisce solo il valore di runtime decifrato tramite il canale di configurazione mTLS; l'Agent non contiene né SDK KMS cloud né materiale di autenticazione cloud.",
+    "securityDescription": "Il materiale di autenticazione cloud inserito esplicitamente e i valori di runtime plaintext sono salvati in forma cifrata; il testo cifrato KMS è salvato nella configurazione nodi corrente. Il Server chiama l'SDK cloud per la decifratura e distribuisce solo il valore di runtime decifrato tramite il canale di configurazione mTLS; l'Agent non contiene né SDK KMS cloud né materiale di autenticazione cloud.",
     "securityTitle": "Le configurazioni sensibili vengono decifrate solo dal Server",
     "testAuthenticationAndDecryption": "Testa autenticazione e decifratura",
     "testSavedHint": "Viene testato solo il materiale di autenticazione e il testo cifrato già salvati sul Server; dopo una modifica salvare prima la configurazione. Il risultato del test non restituisce mai il testo in chiaro.",

@@ -97,6 +97,7 @@ func TestAdminApiModulesHaveControllerDirectories(t *testing.T) {
 		"member":       true,
 		"monitor":      true,
 		"platform":     true,
+		"servercenter": true,
 		"sms":          true,
 		"system":       true,
 		"tenant":       true,

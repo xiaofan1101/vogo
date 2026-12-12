@@ -1,8 +1,8 @@
 {
   "AgentManager": "Agent merkezi",
   "AgentRuntimeEnvironments": "Çalışma ortamları",
-  "AgentNodes": "Agent yönetimi",
-  "AgentConfiguration": "Agent yapılandırması",
+  "AgentNodes": "Düğüm yönetimi",
+  "AgentConfiguration": "Düğüm yapılandırması",
   "AgentDiagnostics": "Performans tanılama",
   "Dashboard": "Gösterge paneli",
   "Analytics": "Analiz",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "İstemci örnekleri",
   "StorageConfigManagement": "Depolama yapılandırması",
   "MySubscription": "Planım",
-  "TenantDataExport": "Veri dışa aktarma"
+  "TenantDataExport": "Veri dışa aktarma",
+  "ServerCenter": "Server Merkezi",
+  "ServerNodes": "Düğüm yönetimi"
 }

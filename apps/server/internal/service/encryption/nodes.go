@@ -1,11 +1,13 @@
 package encryption
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"crypto/mlkem"
+	"encoding/base64"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -13,25 +15,36 @@ import (
 
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/servernode"
 )
 
-const (
-	// nodesKey 是 Redis 里各节点持有的本地主密钥指纹（哈希：节点 → JSON）。
-	nodesKey = "vogo:encryption:nodes"
-	// heartbeatInterval、nodeStale：每 30 秒上报一次，90 秒没上报的节点不显示。
-	heartbeatInterval = 30 * time.Second
-	nodeStale         = 90 * time.Second
+// reportInterval 是本节点把持有的本地主密钥写进 Server 节点表的间隔，与节点表的续约间隔（15 秒）一致；
+// 生成、同步进来主密钥和打开「加密主密钥」页时另外立即上报。
+const reportInterval = 15 * time.Second
+
+var (
+	heartbeatOnce sync.Once
+	syncKeyOnce   sync.Once
+	syncKey       *mlkem.DecapsulationKey1024
+	syncKeyErr    error
 )
 
-// NodeKeys 是一个节点持有的本地主密钥指纹。
-type NodeKeys struct {
-	Node         string   `json:"node"`
-	Fingerprints []string `json:"fingerprints"`
-	SeenAt       int64    `json:"seenAt"`
+// syncPrivateKey 是本进程同步主密钥用的临时 ML-KEM-1024 解封私钥：启动后第一次用到时生成，只在内存里，进程退出就没了。
+func syncPrivateKey() (*mlkem.DecapsulationKey1024, error) {
+	syncKeyOnce.Do(func() { syncKey, syncKeyErr = mlkem.GenerateKey1024() })
+	return syncKey, syncKeyErr
 }
 
-var heartbeatOnce sync.Once
+// syncPublicKey 是对应的封装公钥（base64），写进 Server 节点表，别的节点用它把主密钥加密后发给本进程。
+func syncPublicKey() string {
+	key, err := syncPrivateKey()
+	if err != nil {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString(key.EncapsulationKey().Bytes())
+}
 
+// nodeName 是本进程的名字，写在重新加密任务的锁里，便于排查是哪个进程在跑。
 func nodeName() string {
 	host, _ := os.Hostname()
 	return fmt.Sprintf("%s:%d", host, os.Getpid())
@@ -40,7 +53,7 @@ func nodeName() string {
 func startHeartbeat(ctx context.Context) {
 	heartbeatOnce.Do(func() {
 		go func() {
-			ticker := time.NewTicker(heartbeatInterval)
+			ticker := time.NewTicker(reportInterval)
 			defer ticker.Stop()
 			for {
 				report(ctx)
@@ -54,33 +67,118 @@ func startHeartbeat(ctx context.Context) {
 	})
 }
 
+// report 把本节点主密钥目录里的本地主密钥（不含密钥内容）和同步用的临时公钥写进 Server 节点表。
 func report(ctx context.Context) {
-	keys := envelope.LocalKeys(ctx)
-	fingerprints := make([]string, 0, len(keys))
-	for _, key := range keys {
-		fingerprints = append(fingerprints, key.Fingerprint)
-	}
-	value, _ := json.Marshal(NodeKeys{Node: nodeName(), Fingerprints: fingerprints, SeenAt: time.Now().Unix()})
-	if _, err := g.Redis().Do(ctx, "HSET", nodesKey, nodeName(), string(value)); err != nil {
-		g.Log().Debugf(ctx, "上报本节点本地主密钥失败 error=%s", safelog.DiagnosticError(err))
+	if err := servernode.ReportMasterKeys(ctx, nodeMasterKeys(envelope.LocalKeys(ctx)), syncPublicKey()); err != nil {
+		g.Log().Warningf(ctx, "上报本节点本地主密钥失败 error=%s", safelog.DiagnosticError(err))
 	}
 }
 
-// listNodes 返回最近 90 秒上报过的节点；过期的顺手删掉。
-func listNodes(ctx context.Context) ([]NodeKeys, error) {
-	values, err := g.Redis().Do(ctx, "HGETALL", nodesKey)
-	if err != nil {
-		return nil, err
+func nodeMasterKeys(keys []envelope.LocalKey) []servernode.MasterKey {
+	result := make([]servernode.MasterKey, 0, len(keys))
+	for _, key := range keys {
+		item := servernode.MasterKey{Fingerprint: key.Fingerprint}
+		if !key.GeneratedAt.IsZero() {
+			item.GeneratedAt = key.GeneratedAt.UTC().Format(time.RFC3339)
+		}
+		result = append(result, item)
 	}
-	var nodes []NodeKeys
-	for field, value := range values.MapStrStr() {
-		var node NodeKeys
-		if json.Unmarshal([]byte(value), &node) != nil || time.Since(time.Unix(node.SeenAt, 0)) > nodeStale {
-			_, _ = g.Redis().Do(ctx, "HDEL", nodesKey, field)
+	return result
+}
+
+// NodeSummary 是「加密主密钥」页的节点汇总：在线 Server 节点数，以及缺当前主密钥、缺任一历史主密钥的在线节点数。
+// 只在本地主密钥模式下统计；节点明细和同步在「Server 中心 → 节点管理」。
+type NodeSummary struct {
+	Online         int
+	MissingCurrent int
+	MissingHistory int
+}
+
+func summarizeNodes(settings envelope.Settings, nodes []servernode.Node) NodeSummary {
+	summary := NodeSummary{}
+	for _, node := range nodes {
+		if !node.Online {
 			continue
 		}
-		nodes = append(nodes, node)
+		summary.Online++
+		if current := settings.Current; current != nil && current.Mode == envelope.ModeLocal && !node.HoldsMasterKey(current.Fingerprint) {
+			summary.MissingCurrent++
+		}
+		for _, history := range settings.History {
+			if history.Mode == envelope.ModeLocal && !node.HoldsMasterKey(history.Fingerprint) {
+				summary.MissingHistory++
+				break
+			}
+		}
 	}
-	sort.Slice(nodes, func(i, j int) bool { return nodes[i].Node < nodes[j].Node })
-	return nodes, nil
+	return summary
+}
+
+// 本地主密钥在 Server 中心里的身份。
+const (
+	KeyRoleCurrent      = "current"
+	KeyRoleHistory      = "history"
+	KeyRoleUnused       = "unused"
+	KeyRoleUnregistered = "unregistered"
+)
+
+// KnownLocalKey 是 Server 中心列出的一把本地主密钥（不含密钥内容）。
+type KnownLocalKey struct {
+	Fingerprint string
+	GeneratedAt string
+	Role        string
+}
+
+// MasterKeyOverview 返回主密钥来源（local、kms，没配置为空）和 Server 中心要列出的本地主密钥：当前、历史、
+// 后台生成过的，以及 nodes 上报了但没登记的（不能同步）。当前在前，其余按生成时间排。
+func MasterKeyOverview(ctx context.Context, nodes []servernode.Node) (string, []KnownLocalKey, error) {
+	settings, err := loadSettings(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	records, err := loadLocalKeyRecords(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	mode := ""
+	if settings.Current != nil {
+		mode = settings.Current.Mode
+	}
+	known := map[string]*KnownLocalKey{}
+	order := make([]string, 0)
+	add := func(fingerprint, generatedAt, role string) {
+		if existing, ok := known[fingerprint]; ok {
+			if existing.GeneratedAt == "" {
+				existing.GeneratedAt = generatedAt
+			}
+			return
+		}
+		known[fingerprint] = &KnownLocalKey{Fingerprint: fingerprint, GeneratedAt: generatedAt, Role: role}
+		order = append(order, fingerprint)
+	}
+	if current := settings.Current; current != nil && current.Mode == envelope.ModeLocal {
+		add(current.Fingerprint, "", KeyRoleCurrent)
+	}
+	for _, history := range settings.History {
+		if history.Mode == envelope.ModeLocal {
+			add(history.Fingerprint, "", KeyRoleHistory)
+		}
+	}
+	for _, record := range records {
+		add(record.Fingerprint, record.GeneratedAt, KeyRoleUnused)
+	}
+	for _, node := range nodes {
+		for _, key := range node.MasterKeys {
+			add(key.Fingerprint, key.GeneratedAt, KeyRoleUnregistered)
+		}
+	}
+	rank := map[string]int{KeyRoleCurrent: 0, KeyRoleHistory: 1, KeyRoleUnused: 2, KeyRoleUnregistered: 3}
+	result := make([]KnownLocalKey, 0, len(order))
+	for _, fingerprint := range order {
+		result = append(result, *known[fingerprint])
+	}
+	slices.SortStableFunc(result, func(a, b KnownLocalKey) int {
+		return cmp.Or(cmp.Compare(rank[a.Role], rank[b.Role]), cmp.Compare(b.GeneratedAt, a.GeneratedAt))
+	})
+	return mode, result, nil
 }

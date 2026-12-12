@@ -85,7 +85,7 @@
     "config-center:link": "Liên kết không gian tên dùng chung",
     "config-center:item": "Mục cấu hình",
     "agent-manager:environment": "Môi trường chạy",
-    "agent-manager:configuration": "Cấu hình Agent",
+    "agent-manager:configuration": "Cấu hình nút",
     "agent-manager:node": "Nút Agent",
     "agent-manager:ca": "Tổ chức cấp chứng chỉ",
     "agent-manager:certificate": "Chứng chỉ nút",

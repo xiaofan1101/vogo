@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Remplacer la planification précédente",
       "discard_later": "Ignorer les planifications suivantes",
-      "inherit": "Hériter de la configuration Agent",
+      "inherit": "Hériter de la configuration des nœuds",
       "serial": "Exécution en série sur une machine"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Hachage cohérent",
       "failover": "Basculement en cas de panne",
       "first": "Premier",
-      "inherit": "Hériter de la configuration Agent",
+      "inherit": "Hériter de la configuration des nœuds",
       "last": "Dernier",
       "lfu": "LFU",
       "lru": "LRU",

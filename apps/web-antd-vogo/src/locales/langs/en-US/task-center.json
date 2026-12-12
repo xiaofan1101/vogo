@@ -193,7 +193,7 @@
     "block": {
       "cover_early": "Replace earlier run",
       "discard_later": "Discard later run",
-      "inherit": "Inherit Agent configuration",
+      "inherit": "Inherit node configuration",
       "serial": "Serial"
     },
     "dependency": {
@@ -220,7 +220,7 @@
       "consistent_hash": "Consistent hash",
       "failover": "Failover",
       "first": "First",
-      "inherit": "Inherit Agent configuration",
+      "inherit": "Inherit node configuration",
       "last": "Last",
       "lfu": "LFU",
       "lru": "LRU",

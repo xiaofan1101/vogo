@@ -1,8 +1,8 @@
 {
   "AgentManager": "Agent 센터",
   "AgentRuntimeEnvironments": "실행 환경",
-  "AgentNodes": "Agent 관리",
-  "AgentConfiguration": "Agent 설정",
+  "AgentNodes": "노드 관리",
+  "AgentConfiguration": "노드 설정",
   "AgentDiagnostics": "성능 진단",
   "Dashboard": "대시보드",
   "Analytics": "분석",
@@ -90,5 +90,7 @@
   "ConfigCenterInstances": "클라이언트 인스턴스",
   "StorageConfigManagement": "스토리지 설정",
   "MySubscription": "내 요금제",
-  "TenantDataExport": "데이터 내보내기"
+  "TenantDataExport": "데이터 내보내기",
+  "ServerCenter": "Server 센터",
+  "ServerNodes": "노드 관리"
 }

@@ -12,10 +12,8 @@ import (
 // 任务中心存数据库的密文绑定的用途：同一份密文换了用途、租户或对象编号就解不开。
 // 租户备份恢复到新租户时按同样的用途重新加密，所以导出。
 const (
-	// PurposeJobHandlerParams 是任务定义的处理参数（job_definition.handler_params），对象编号是任务编号。
-	PurposeJobHandlerParams = "job_definition.handler_params"
-	// PurposeExecutionHandlerParams 是执行快照里的处理参数（job_execution.definition_snapshot 的 handlerParams），对象编号是任务编号。
-	PurposeExecutionHandlerParams = "job_execution.definition_snapshot.handler_params"
+	// PurposeJobSecretParams 是任务的加密参数（job_definition.secret_params），对象编号是任务编号。
+	PurposeJobSecretParams = "job_definition.secret_params"
 	// PurposeTriggerParams 是执行的触发参数（job_execution.trigger_params），对象编号是任务编号。
 	PurposeTriggerParams = "job_execution.trigger_params"
 	// PurposeAlertRuleReceiver 是告警规则的每个接收人（job_alert_rule.receivers 数组里的每一项），对象编号是规则编号。
@@ -29,8 +27,7 @@ const (
 
 func init() {
 	for _, field := range []envelope.Field{
-		{Table: "shared.job_definition", Column: "handler_params", JSON: true},
-		{Table: "shared.job_execution", Column: "definition_snapshot", JSON: true},
+		{Table: "shared.job_definition", Column: "secret_params", JSON: true},
 		{Table: "shared.job_execution", Column: "trigger_params", JSON: true},
 		{Table: "shared.job_alert_rule", Column: "receivers", JSON: true},
 		{Table: "shared.job_alert_event", Column: "receiver"},

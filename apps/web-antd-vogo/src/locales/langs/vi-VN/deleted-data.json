@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Sẽ xóa vĩnh viễn {records} tệp. Sau khi gửi sẽ không thể khôi phục; bản ghi chỉ bị gỡ sau khi tác vụ dọn dẹp xóa thành công tệp gốc, nếu thất bại bản ghi được giữ lại để thử lại.",
   "fileCleanup": "Tệp đã vào quy trình dọn dẹp, không thể khôi phục.",
   "restoreDisabledNotice": "Sau khi khôi phục vẫn ở trạng thái tắt, hãy kiểm tra cấu hình rồi bật thủ công; tác vụ, bản phát hành và thông báo sẽ không được phát lại.",
-  "restoreAgentNotice": "Môi trường và cấu hình sau khi khôi phục vẫn ở trạng thái tắt, quyền thực thi tin cậy cần được xác nhận lại, thông tin xác thực cũ sẽ không được kích hoạt lại.",
+  "restoreAgentNotice": "Môi trường và cấu hình được khôi phục vẫn ở trạng thái tắt, thông tin xác thực cũ không được kích hoạt lại.",
   "restoreJobNotice": "Tác vụ sau khi khôi phục vẫn ở trạng thái tắt, lối kích hoạt qua API vẫn đóng và cần cấu hình lại; các lần thực thi trong quá khứ sẽ không được chạy bù.",
   "restoreDraftNotice": "Chỉ khôi phục cấu hình trong không gian làm việc và cập nhật phiên bản nháp, không phát hành cấu hình.",
   "open": "Dữ liệu đã xóa",

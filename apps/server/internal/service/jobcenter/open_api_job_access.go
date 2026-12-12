@@ -25,8 +25,8 @@ func (openAPIJobAuthorizer) AuthorizeJobBindingTx(ctx context.Context, _ gdb.TX,
 	if err != nil {
 		return err
 	}
-	// 公开接口没有调用方身份，脚本或命令任务只允许通过有角色约束的 Token 触发。
-	if public && requiresTrustedExecution(job.HandlerType) {
+	// 公开接口没有调用方身份，脚本任务只允许通过有角色约束的 Token 触发。
+	if public && isScriptHandler(job.HandlerType) {
 		return permissionError("job.script_open_api_forbidden")
 	}
 	return nil
@@ -44,7 +44,7 @@ func (openAPIJobAuthorizer) JobTriggerOptionsTx(ctx context.Context, tx gdb.TX, 
 		return nil, err
 	}
 	if !canTriggerScripts {
-		query = query.WhereNotIn("j.handler_type", trustedExecutionHandlerTypes())
+		query = query.WhereNotIn("j.handler_type", scriptHandlerTypes())
 	}
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		query = query.WhereLike("j.name", "%"+keyword+"%")

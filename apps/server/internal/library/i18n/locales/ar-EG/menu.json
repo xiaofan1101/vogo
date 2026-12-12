@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "تعديل مهمة",
   "menu.seed.JobCenterJobList": "عرض المهام",
   "menu.seed.JobCenterJobScript": "إدارة مهام البرامج النصية",
-  "menu.seed.JobCenterJobScript_remark": "يسمح بتشغيل الأوامر والبرامج النصية في Task Agent ضمن بيئات التشغيل الموثوقة، وهي صلاحية عالية الخطورة",
+  "menu.seed.JobCenterJobScript_remark": "يسمح بإدارة وتشغيل المهام التي تشغّل البرامج النصية المدمجة في Agent (Python وGo)؛ وهي صلاحية عالية الخطورة",
   "menu.seed.JobCenterJobTrigger": "تشغيل المهمة",
   "menu.seed.JobCenterJobs": "إدارة المهام",
   "menu.seed.JobCenterOverview": "نظرة عامة على المهام",

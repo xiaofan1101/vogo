@@ -19,7 +19,7 @@ import (
 // runningAttemptTx 触发一个允许重试 1 次的任务，并把它的尝试置为由 agentID 持有、正在运行，返回尝试。
 func runningAttemptTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (entity.JobExecutionAttempt, int64, error) {
 	var attempt entity.JobExecutionAttempt
-	environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return attempt, 0, err
 	}

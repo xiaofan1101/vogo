@@ -122,7 +122,6 @@
     "lastTriggeredAt": "Son tetikleme zamanı",
     "maxConcurrency": "En fazla eşzamanlılık",
     "revision": "Yapılandırma sürümü",
-    "trustedExecution": "Güvenilir yürütme",
     "leaderUserName": "Sorumlu",
     "component": "Bileşen yolu",
     "icon": "Simge",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "HTTP yanıt sınırı (bayt)",
     "runtimeMaxExecutionSeconds": "En uzun yürütme süresi (saniye)",
     "runtimeMaxPayloadBytes": "Yük sınırı (bayt)",
-    "runtimeMaxArguments": "Argüman sayısı sınırı",
-    "runtimeMaxEnvironmentVariables": "Ortam değişkeni sayısı sınırı",
     "allowedHandlers": "Etkin işleyiciler",
-    "allowedCommands": "Yürütülmesine izin verilen komutlar",
     "allowedCidrs": "Erişime izin verilen CIDR'lar"
   },
   "groups": {

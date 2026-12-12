@@ -184,7 +184,6 @@ func TestExternalSideEffectAPIsDeclareServiceTransactions(t *testing.T) {
 		{"POST /admin/attachment/upload", commonAPI.AttachmentUploadReq{}},
 		{"POST /admin/agent-manager/configurations/package", agentmanagerAPI.ConfigurationPackageReq{}},
 		{"GET /admin/agent-manager/configurations/package-readiness", agentmanagerAPI.ConfigurationPackageReadinessReq{}},
-		{"POST /admin/agent-manager/configurations/secrets/test", agentmanagerAPI.ConfigurationSecretTestReq{}},
 		{"POST /admin/agent-manager/nodes/status", agentmanagerAPI.NodeStatusReq{}},
 		{"POST /admin/agent-manager/nodes/delete", agentmanagerAPI.NodeDeleteReq{}},
 		{"GET /admin/platform/agent-manager/gateway-certificate", agentmanagerAPI.PlatformGatewayCertificateStatusReq{}},

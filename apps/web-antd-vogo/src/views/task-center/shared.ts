@@ -2,6 +2,8 @@ import type {
   AlertChannel,
   AlertDeliveryStatus,
   ExecutionStatus,
+  HandlerType,
+  JobCenterApi,
   JobStatus,
 } from '#/api/job-center';
 
@@ -27,6 +29,21 @@ export const MAX_JOB_AGENT_SELECTOR_PAIRS = 20;
 export const MAX_AGENT_LABEL_KEY_BYTES = 128;
 export const MAX_AGENT_LABEL_VALUE_BYTES = 512;
 export const MAX_JOB_DEPENDENCIES = 20;
+/** 一个任务最多的加密参数个数，与服务端一致。 */
+export const MAX_JOB_SECRET_PARAMS = 64;
+
+/** 内置脚本的任务类型（python、go）：只能启动编进 Agent 程序的脚本，管理这类任务要有脚本任务权限。 */
+export const SCRIPT_HANDLER_TYPES: HandlerType[] = ['python', 'go'];
+
+export function isScriptHandler(handlerType: HandlerType) {
+  return SCRIPT_HANDLER_TYPES.includes(handlerType);
+}
+
+/** 执行配置表单得出的要保存的内容：不加密的配置和勾选了加密的参数。 */
+export interface HandlerConfigResult {
+  handlerParams: Record<string, unknown>;
+  secretParams: JobCenterApi.SecretParam[];
+}
 
 const statusColors: Record<TaskCenterStatus, string> = {
   cancelled: 'default',

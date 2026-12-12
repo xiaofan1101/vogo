@@ -5,6 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo-agent-scriptspec"
+
 	"vogo/internal/model"
 )
 
@@ -14,11 +16,10 @@ type PageInput struct {
 }
 
 type TaskEnvironmentOption struct {
-	Id               int64
-	Code             string
-	Name             string
-	IsDefault        bool
-	TrustedExecution bool
+	Id        int64
+	Code      string
+	Name      string
+	IsDefault bool
 }
 
 type TaskAgentConfigurationListInput struct {
@@ -30,17 +31,16 @@ type TaskAgentConfigurationListInput struct {
 
 type TaskAgentConfigurationItem struct {
 	model.AuditInfo
-	Id               int64
-	EnvironmentId    int64
-	EnvironmentCode  string
-	EnvironmentName  string
-	RouteStrategy    string
-	BlockStrategy    string
-	MaxConcurrency   int
-	TrustedExecution bool
-	Settings         map[string]any
-	Revision         int64
-	Status           string
+	Id              int64
+	EnvironmentId   int64
+	EnvironmentCode string
+	EnvironmentName string
+	RouteStrategy   string
+	BlockStrategy   string
+	MaxConcurrency  int
+	Settings        map[string]any
+	Revision        int64
+	Status          string
 }
 
 type TaskAgentConfigurationListOutput struct {
@@ -49,12 +49,11 @@ type TaskAgentConfigurationListOutput struct {
 }
 
 type TaskAgentConfigurationSaveInput struct {
-	Id               int64
-	RouteStrategy    string
-	BlockStrategy    string
-	MaxConcurrency   int
-	TrustedExecution bool
-	Settings         map[string]any
+	Id             int64
+	RouteStrategy  string
+	BlockStrategy  string
+	MaxConcurrency int
+	Settings       map[string]any
 }
 
 type OverviewOutput struct {
@@ -128,6 +127,7 @@ type JobSaveInput struct {
 	MisfirePolicy        string
 	HandlerType          string
 	HandlerParams        map[string]any
+	SecretParams         []JobSecretParamInput
 	RouteStrategy        string
 	BlockStrategy        string
 	TimeoutSeconds       int
@@ -140,11 +140,19 @@ type JobSaveInput struct {
 	Enabled              bool
 }
 
+// JobSecretParamInput 是一个勾选了加密的参数；Value 为 nil 表示沿用已保存的值。
+type JobSecretParamInput struct {
+	Name  string
+	Value *string
+}
+
 type JobDetailOutput struct {
 	JobSaveInput
-	Status    string
-	CreatedAt string
-	UpdatedAt string
+	// SavedSecretParams 是已保存值的加密参数名，值不返回。
+	SavedSecretParams []string
+	Status            string
+	CreatedAt         string
+	UpdatedAt         string
 }
 
 type JobTriggerInput struct {
@@ -345,4 +353,10 @@ type AlertEventItem struct {
 type AlertEventListOutput struct {
 	Items []AlertEventItem
 	Total int
+}
+
+// JobScriptItem 是运行环境里 Agent 报上来的一个内置脚本说明，AgentCount 是报了它的 Agent 数。
+type JobScriptItem struct {
+	Spec       scriptspec.Spec
+	AgentCount int
 }

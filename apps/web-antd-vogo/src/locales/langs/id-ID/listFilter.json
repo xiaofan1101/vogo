@@ -122,7 +122,6 @@
     "lastTriggeredAt": "Waktu pemicu terakhir",
     "maxConcurrency": "Konkurensi maksimum",
     "revision": "Versi konfigurasi",
-    "trustedExecution": "Eksekusi tepercaya",
     "leaderUserName": "Penanggung jawab",
     "component": "Path komponen",
     "icon": "Ikon",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "Batas respons HTTP (byte)",
     "runtimeMaxExecutionSeconds": "Waktu eksekusi maksimum (detik)",
     "runtimeMaxPayloadBytes": "Batas payload (byte)",
-    "runtimeMaxArguments": "Batas jumlah argumen",
-    "runtimeMaxEnvironmentVariables": "Batas jumlah variabel lingkungan",
     "allowedHandlers": "Handler yang diaktifkan",
-    "allowedCommands": "Perintah yang diizinkan",
     "allowedCidrs": "CIDR yang diizinkan"
   },
   "groups": {

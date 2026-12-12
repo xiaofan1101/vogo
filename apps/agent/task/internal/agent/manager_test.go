@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"runtime"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -192,27 +192,25 @@ func TestManagerRejectsUnknownRemoteConfigurationField(t *testing.T) {
 	}
 }
 
-func TestManagerHotConfigurationAppliesConcurrencyRegistryAndHidesSecrets(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("uses POSIX test executable")
-	}
+func TestManagerHotConfigurationAppliesConcurrencyAndRegistry(t *testing.T) {
+	root := t.TempDir()
 	registry, err := executor.NewRegistry(executor.RegistryOptions{
-		Enabled: []string{"command", "http"}, AllowedCommands: []string{"/bin/echo"}, WorkspaceRoot: t.TempDir(),
+		Enabled: []string{"go", "http"},
+		Scripts: executor.ScriptOptions{WorkspaceRoot: filepath.Join(root, "workspace"), StateRoot: filepath.Join(root, "state")},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	api := newFakeAPI(protocol.TaskSpec{})
 	api.configResponse = protocol.ConfigGetResponse{Revision: 9, Changed: true, Settings: map[string]any{
-		"maxConcurrency":           float64(2),
-		"handlers":                 map[string]any{"enabled": []any{"command"}, "allowedCommands": []any{"/bin/echo"}, "maxOutputBytes": float64(2048), "killGraceSeconds": float64(1)},
-		"http":                     map[string]any{"timeoutSeconds": float64(5), "maxResponseBytes": float64(4096), "allowedCidrs": []any{"127.0.0.0/8"}},
-		"runtime":                  map[string]any{"maxExecutionSeconds": float64(60), "maxPayloadBytes": float64(4096), "maxArguments": float64(8), "maxEnvironmentVariables": float64(4)},
-		protocol.RuntimeSecretsKey: map[string]any{"deployment-token": "do-not-return"},
+		"maxConcurrency": float64(2),
+		"handlers":       map[string]any{"enabled": []any{"go"}, "maxOutputBytes": float64(2048), "killGraceSeconds": float64(1)},
+		"http":           map[string]any{"timeoutSeconds": float64(5), "maxResponseBytes": float64(4096), "allowedCidrs": []any{"127.0.0.0/8"}},
+		"runtime":        map[string]any{"maxExecutionSeconds": float64(60), "maxPayloadBytes": float64(4096)},
 	}}
 	options := testOptions(t, api, registry)
 	options.Slots = 4
-	options.Capabilities = []string{"command", "http"}
+	options.Capabilities = []string{"go", "http"}
 	manager, err := NewManager(options)
 	if err != nil {
 		t.Fatal(err)
@@ -226,11 +224,8 @@ func TestManagerHotConfigurationAppliesConcurrencyRegistryAndHidesSecrets(t *tes
 	if _, ok := registry.Get("http"); ok {
 		t.Fatal("hot handler disable was not applied")
 	}
-	if capabilities := manager.currentCapabilities(); len(capabilities) != 1 || capabilities[0] != "command" {
+	if capabilities := manager.currentCapabilities(); len(capabilities) != 1 || capabilities[0] != "go" {
 		t.Fatalf("hot handler capability advertisement was not updated: %v", capabilities)
-	}
-	if _, exists := manager.RemoteSettings()[protocol.RuntimeSecretsKey]; exists {
-		t.Fatal("decrypted runtime secrets escaped through observable remote settings")
 	}
 
 	api.configResponse = protocol.ConfigGetResponse{Revision: 10, Changed: true, Settings: map[string]any{"server": map[string]any{"url": "wss://other"}}}

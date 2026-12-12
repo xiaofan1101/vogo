@@ -1159,9 +1159,6 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			row["revoked_at"] = time.Now().UTC().Format(time.RFC3339)
 		}
 		if table == "agent_configuration" {
-			settings := restoreJSONObject(row["settings"])
-			delete(settings, consts.AgentSecretSettingsKey)
-			row["settings"] = settings
 			row["status"] = "disabled"
 		}
 		if table == "job_definition" {

@@ -1,6 +1,8 @@
 package jobcenter
 
 import (
+	"vogo-agent-scriptspec"
+
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -142,7 +144,7 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.AgentNode{
 			Hostname: strings.TrimSpace(input.Hostname), Ip: strings.TrimSpace(input.Ip), Version: strings.TrimSpace(input.Version),
 			Os: strings.TrimSpace(input.Os), Arch: strings.TrimSpace(input.Arch), Labels: gjson.New(labels),
-			Capabilities: gjson.New(capabilities), TotalSlots: input.TotalSlots,
+			Capabilities: gjson.New(capabilities), Scripts: gjson.New(agentScripts(input.Scripts)), TotalSlots: input.TotalSlots,
 			AvailableSlots: effectiveAgentAvailableSlots(input.TotalSlots, input.TotalSlots, activeAttempts),
 			Status:         status, RegisteredAt: now, LastSeenAt: now,
 		}).Update()
@@ -152,6 +154,14 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 		return nil, err
 	}
 	return output, nil
+}
+
+// agentScripts 是要存的内置脚本清单；Agent 没报时存空数组，不存 null。
+func agentScripts(items []scriptspec.Spec) []scriptspec.Spec {
+	if items == nil {
+		return []scriptspec.Spec{}
+	}
+	return items
 }
 
 func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentHeartbeatInput) error {
@@ -546,7 +556,7 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 			return credentialError("job.trigger_job_unavailable")
 		}
 		// 公开接口不带调用方身份，签发时禁止绑定脚本类任务；任务事后改成脚本类型时在这里复核。
-		if access.Public && requiresTrustedExecution(job.HandlerType) {
+		if access.Public && isScriptHandler(job.HandlerType) {
 			return credentialError("job.script_open_api_trigger_forbidden")
 		}
 
@@ -598,16 +608,6 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	if configuration.Id == 0 {
 		return []jobmodel.AgentAssignment{}, nil
 	}
-	if !configuration.TrustedExecution {
-		// 派发时按当前配置复核受信执行：关闭后，已排队或重试中的脚本尝试取消并记录原因，不再派发。
-		if err := s.cancelUntrustedScriptAttemptsTx(ctx, tx, identity.TenantId, identity.RuntimeEnvironmentId); err != nil {
-			return nil, err
-		}
-		capabilities = withoutTrustedExecutionHandlers(capabilities)
-		if len(capabilities) == 0 {
-			return []jobmodel.AgentAssignment{}, nil
-		}
-	}
 	type candidate struct {
 		Id int64 `json:"id"`
 	}
@@ -634,7 +634,8 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 				SELECT 1 FROM agent_node pa WHERE pa.id=s.preferred_agent_id AND pa.tenant_id=s.tenant_id
 				AND pa.status='online' AND pa.available_slots>0 AND pa.deleted_at IS NULL
 				AND pa.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')
-				AND pa.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)))`,
+				AND pa.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)
+				AND `+nodeHasScriptCondition("pa")+`))`,
 				identity.AgentRecordId, int(preferredAgentClaimWindow/time.Second)).
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ga
 				JOIN job_execution ge ON ge.id=ga.execution_id AND ge.tenant_id=ga.tenant_id
@@ -657,12 +658,25 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 		if candidate.Id == 0 {
 			break
 		}
+		prepared, err := s.prepareAssignmentTx(ctx, tx, identity.TenantId, candidate.Id)
+		if err != nil {
+			return nil, err
+		}
+		if prepared.unavailable {
+			// 快照记的加密参数在当前任务配置里取不到（任务已删除，或加密参数已被删掉、改名）：这次尝试失败，不发给 Agent。
+			if err = s.terminateQueuedAttemptsTx(ctx, tx, identity.TenantId, []queuedAttemptRef{prepared.ref},
+				jobmodel.ExecutionStatusFailed, secretParamsUnavailableReason, time.Now().UTC()); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		now := time.Now().UTC()
 		expiresAt := now.Add(time.Duration(s.runtimeConfig().LeaseSeconds) * time.Second)
 		result, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).
 			Where(do.JobExecutionAttempt{Id: candidate.Id, TenantId: identity.TenantId, Status: jobmodel.ExecutionStatusQueued}).
 			Data(do.JobExecutionAttempt{Status: jobmodel.ExecutionStatusDispatching, AgentId: identity.AgentRecordId,
-				LeaseToken: gdb.Raw("lease_token + 1"), LeaseExpiresAt: gtime.New(expiresAt), DispatchedAt: gtime.New(now)}).Update()
+				LeaseToken: gdb.Raw("lease_token + 1"), LeaseExpiresAt: gtime.New(expiresAt), DispatchedAt: gtime.New(now),
+				AgentVersion: agent.Version, ScriptDigest: nodeScriptDigest(agent.Scripts, prepared.handlerType, prepared.script)}).Update()
 		if err != nil {
 			return nil, err
 		}
@@ -679,34 +693,19 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 			ShardId        int64       `json:"shard_id"`
 			ShardIndex     int         `json:"shard_index"`
 			ShardTotal     int         `json:"shard_total"`
-			Definition     *gjson.Json `json:"definition_snapshot"`
 			TriggerKey     string      `json:"trigger_key"`
 		}
 		var row assignmentRow
 		if err = tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").
 			Fields(`a.id AS attempt_id,a.attempt_no,a.lease_token,a.lease_expires_at,
 				e.id AS execution_id,e.job_id,e.trigger_key,
-				s.id AS shard_id,s.shard_index,s.shard_total,
-				e.definition_snapshot`).
+				s.id AS shard_id,s.shard_index,s.shard_total`).
 			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
 			Where("a.id", candidate.Id).Where("a.tenant_id", identity.TenantId).Scan(&row); err != nil {
 			return nil, err
 		}
-		handlerType, handlerParams, timeoutSeconds := "", gjson.New(map[string]any{}), 0
-		if row.Definition != nil {
-			handlerType = row.Definition.Get("handlerType", handlerType).String()
-			plainHandlerParams, decryptErr := envelope.DecryptJSONObject(ctx, identity.TenantId, row.JobId, PurposeExecutionHandlerParams, row.Definition.Get("handlerParams", map[string]any{}).Map())
-			if decryptErr != nil {
-				return nil, decryptErr
-			}
-			handlerParams = gjson.New(plainHandlerParams)
-			timeoutSeconds = row.Definition.Get("timeoutSeconds", timeoutSeconds).Int()
-		}
-		payload, err := assignmentPayload(handlerParams)
-		if err != nil {
-			return nil, err
-		}
+		timeoutSeconds := prepared.timeoutSeconds
 		leaseExpiresAt := ""
 		if row.LeaseExpiresAt != nil {
 			leaseExpiresAt = row.LeaseExpiresAt.Time.UTC().Format(time.RFC3339Nano)
@@ -728,7 +727,7 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 		assignments = append(assignments, jobmodel.AgentAssignment{
 			ExecutionId: row.ExecutionId, JobId: row.JobId, ShardId: row.ShardId, AttemptId: row.AttemptId,
 			AttemptNo: row.AttemptNo, LeaseToken: row.LeaseToken, LeaseExpiresAt: leaseExpiresAt,
-			HandlerName: handlerType, Payload: payload, TimeoutSeconds: timeoutSeconds, DeadlineAt: deadlineAt,
+			HandlerName: prepared.handlerType, Payload: prepared.payload, TimeoutSeconds: timeoutSeconds, DeadlineAt: deadlineAt,
 			IdempotencyKey: fmt.Sprintf("%s:%d:%d", row.TriggerKey, row.ShardIndex, row.AttemptNo),
 			ShardIndex:     row.ShardIndex, ShardTotal: row.ShardTotal,
 		})
@@ -1076,14 +1075,11 @@ func validateAgentRequest(identity jobmodel.AgentIdentity, agentID, environment 
 }
 
 func normalizeCapabilities(items []string) []string {
-	allowed := map[string]struct{}{
-		"http": {}, "command": {}, "shell": {}, "python": {}, "nodejs": {}, "php": {}, "powershell": {},
-	}
 	seen := make(map[string]struct{}, len(items))
 	result := make([]string, 0, len(items))
 	for _, item := range items {
 		item = strings.ToLower(strings.TrimSpace(item))
-		if _, ok := allowed[item]; !ok {
+		if _, ok := supportedHandlers[item]; !ok {
 			continue
 		}
 		if _, ok := seen[item]; ok {
@@ -1178,17 +1174,67 @@ func normalizeCompletionStatus(attemptStatus, attemptError, submittedStatus stri
 	return submittedStatus, retryable, submittedError
 }
 
-// assignmentPayload is intentionally built only from the immutable definition
-// snapshot. Trigger params are audit metadata and cannot alter executable fields.
-func assignmentPayload(handlerParams *gjson.Json) (json.RawMessage, error) {
-	payload := make(map[string]any)
-	if handlerParams != nil {
-		for key, value := range handlerParams.Map() {
-			payload[key] = value
+// preparedAssignment 是认领前准备好的启动命令。
+type preparedAssignment struct {
+	ref            queuedAttemptRef
+	handlerType    string
+	script         string
+	payload        json.RawMessage
+	timeoutSeconds int
+	// unavailable 表示快照记的加密参数在当前任务配置里取不到，这次尝试要失败。
+	unavailable bool
+}
+
+// prepareAssignmentTx 按执行快照和当前任务配置的加密参数准备一次尝试的启动命令。
+func (s *Service) prepareAssignmentTx(ctx context.Context, tx gdb.TX, tenantID string, attemptID int64) (preparedAssignment, error) {
+	var row struct {
+		Id          int64       `json:"id"`
+		ExecutionId int64       `json:"execution_id"`
+		ShardId     int64       `json:"shard_id"`
+		JobId       int64       `json:"job_id"`
+		Definition  *gjson.Json `json:"definition_snapshot"`
+	}
+	if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").
+		Fields("a.id,a.execution_id,a.shard_id,e.job_id,e.definition_snapshot").
+		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
+		Where("a.id", attemptID).Where("a.tenant_id", tenantID).Scan(&row); err != nil {
+		return preparedAssignment{}, err
+	}
+	prepared := preparedAssignment{ref: queuedAttemptRef{Id: row.Id, ExecutionId: row.ExecutionId, ShardId: row.ShardId}}
+	snapshot := map[string]any{}
+	if row.Definition != nil {
+		prepared.handlerType = row.Definition.Get("handlerType", "").String()
+		prepared.timeoutSeconds = row.Definition.Get("timeoutSeconds", 0).Int()
+		snapshot = row.Definition.Get("handlerParams", map[string]any{}).Map()
+	}
+	if script, ok := snapshot["script"].(string); ok {
+		prepared.script = script
+	}
+	secrets := map[string]string{}
+	if _, names := splitStoredHandlerParams(prepared.handlerType, snapshot); len(names) > 0 {
+		var job entity.JobDefinition
+		if err := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Fields("id,secret_params").
+			Where(do.JobDefinition{Id: row.JobId, TenantId: tenantID}).Scan(&job)); err != nil {
+			return preparedAssignment{}, err
+		}
+		if job.Id > 0 {
+			values, err := decryptJobSecrets(ctx, tenantID, job.Id, job.SecretParams)
+			if err != nil && !payloadUndecryptable(err) {
+				return preparedAssignment{}, err
+			}
+			secrets = values
 		}
 	}
-	encoded, err := json.Marshal(payload)
-	return json.RawMessage(encoded), err
+	payload, err := assignmentPayload(prepared.handlerType, snapshot, secrets)
+	if errors.Is(err, errSecretParamsUnavailable) {
+		prepared.unavailable = true
+		return prepared, nil
+	}
+	if err != nil {
+		return preparedAssignment{}, err
+	}
+	prepared.payload = payload
+	return prepared, nil
 }
 
 func attemptIdentityMatches(attempt entity.JobExecutionAttempt, identity jobmodel.AgentIdentity, executionID, shardID, leaseToken int64) bool {

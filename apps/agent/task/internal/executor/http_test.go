@@ -124,28 +124,58 @@ func TestHTTPHandlerRejectsUserSuppliedShardHeaders(t *testing.T) {
 	}
 }
 
-func TestHTTPHandlerAppliesSecretHeadersWithoutReturningSecret(t *testing.T) {
-	const secret = "http-runtime-secret"
+// 加密请求头的值由 Server 解密后放进 Headers 发来；对方把它原样回显到响应里时，进日志和执行结果之前要遮掉。
+func TestHTTPHandlerMasksEncryptedHeaderValuesEchoedInTheResponse(t *testing.T) {
+	const secret = "Bearer encrypted-token-value"
 	var received http.Header
 	handler, err := NewHTTPHandler(HTTPOptions{
-		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"}, Secrets: map[string]string{"api-token": secret},
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
 		RoundTripper: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			received = request.Header.Clone()
-			return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader("ok")), Header: make(http.Header)}, nil
+			body := "echo: " + request.Header.Get("Authorization")
+			return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 		}),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	payload, _ := json.Marshal(HTTPPayload{
-		URL: "http://127.0.0.1/task", SecretHeaders: map[string]string{"Authorization": "api-token"},
+		URL: "http://127.0.0.1/task", Headers: map[string]string{"Authorization": secret}, SecretHeaders: []string{"Authorization"},
 	})
-	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	logger := &recordingLogger{}
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, logger)
 	if result.Error != "" || received.Get("Authorization") != secret {
-		t.Fatalf("runtime secret header was not applied: header=%q result=%#v", received.Get("Authorization"), result)
+		t.Fatalf("encrypted header was not sent: header=%q result=%#v", received.Get("Authorization"), result)
 	}
-	if strings.Contains(result.Output, secret) || strings.Contains(result.Error, secret) {
-		t.Fatalf("runtime secret leaked into task result: %#v", result)
+	if result.Output != "echo: ******" || strings.Contains(logger.String(), "encrypted-token") {
+		t.Fatalf("encrypted header value leaked into output or logs: output=%q log=%q", result.Output, logger.String())
+	}
+}
+
+func TestHTTPHandlerRejectsPayloadsOutsideTheContract(t *testing.T) {
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
+		RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			t.Fatal("an invalid HTTP payload must be rejected before the request is sent")
+			return nil, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, payload := range map[string]string{
+		"unknown field":          `{"url":"http://127.0.0.1/task","command":"id"}`,
+		"secret header not sent": `{"url":"http://127.0.0.1/task","secretHeaders":["Authorization"]}`,
+		"method not allowed":     `{"url":"http://127.0.0.1/task","method":"CONNECT"}`,
+		"header injection":       `{"url":"http://127.0.0.1/task","headers":{"X-A":"1\r\nX-B: 2"}}`,
+		"trailing data":          `{"url":"http://127.0.0.1/task"} {}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := handler.Run(context.Background(), protocol.TaskSpec{Payload: json.RawMessage(payload)}, DiscardLogger{})
+			if result.Error == "" {
+				t.Fatalf("payload was accepted: %#v", result)
+			}
+		})
 	}
 }
 
@@ -172,7 +202,7 @@ func TestHTTPConnectionErrorKeepsOriginalCauseWithoutLeakingURLQuery(t *testing.
 
 func TestRegistryHotConfigurationReplacesHTTPCIDRAndResponseLimit(t *testing.T) {
 	registry, err := NewRegistry(RegistryOptions{
-		Enabled: []string{"http"}, WorkspaceRoot: t.TempDir(),
+		Enabled: []string{"http"},
 		HTTP: HTTPOptions{
 			Timeout: time.Second, MaxResponseBytes: 10,
 			RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {

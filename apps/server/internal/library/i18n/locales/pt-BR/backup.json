@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hash de vínculo do navegador no fluxo de login",
   "backup.export_stripped_identity_ticket_payload": "Dados temporários do fluxo de login",
   "backup.export_stripped_identity_ticket_state_hash": "Hash antifalsificação do fluxo de login",
-  "backup.export_stripped_job_definition_snapshot": "Snapshot da definição da tarefa, incluindo parâmetros criptografados",
-  "backup.export_stripped_job_handler_params": "Parâmetros da tarefa (criptografados)",
   "backup.export_stripped_job_trigger_params": "Parâmetros de disparo (criptografados)",
   "backup.export_stripped_login_device_hash": "Hash do identificador do dispositivo de login",
   "backup.export_stripped_member_grant_proof_hash": "Hash da credencial de autorização de operações sensíveis de membros",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "O locatário do backup não corresponde ao locatário de origem.",
   "backup.tenant_purging": "O locatário está passando pela limpeza de expiração e não pode ser restaurado ao mesmo tempo.",
   "backup.type_too_long": "O tipo de backup não pode exceder 16 caracteres.",
-  "backup.export_stripped_log_forward_secret": "Senhas, tokens ou chaves de API dos destinos de encaminhamento de logs"
+  "backup.export_stripped_log_forward_secret": "Senhas, tokens ou chaves de API dos destinos de encaminhamento de logs",
+  "backup.export_stripped_job_secret_params": "Texto cifrado dos parâmetros criptografados da tarefa"
 }

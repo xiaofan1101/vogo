@@ -30,7 +30,7 @@ func (c *cJobCenter) TaskEnvironmentOptions(ctx context.Context, _ *v1.TaskEnvir
 	for _, item := range data {
 		items = append(items, v1.TaskEnvironmentOption{
 			Id: item.Id, Code: item.Code, Name: item.Name,
-			IsDefault: item.IsDefault, TrustedExecution: item.TrustedExecution,
+			IsDefault: item.IsDefault,
 		})
 	}
 	return &v1.TaskEnvironmentOptionsRes{Items: items}, nil
@@ -51,8 +51,8 @@ func (c *cJobCenter) TaskAgentConfigurationList(ctx context.Context, req *v1.Tas
 			Id:        item.Id, EnvironmentId: item.EnvironmentId,
 			EnvironmentCode: item.EnvironmentCode, EnvironmentName: item.EnvironmentName,
 			RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
-			MaxConcurrency: item.MaxConcurrency, TrustedExecution: item.TrustedExecution,
-			Settings: item.Settings, Revision: item.Revision, Status: item.Status,
+			MaxConcurrency: item.MaxConcurrency,
+			Settings:       item.Settings, Revision: item.Revision, Status: item.Status,
 		})
 	}
 	return &v1.TaskAgentConfigurationListRes{Items: items, Total: data.Total}, nil
@@ -61,7 +61,7 @@ func (c *cJobCenter) TaskAgentConfigurationList(ctx context.Context, req *v1.Tas
 func (c *cJobCenter) TaskAgentConfigurationSave(ctx context.Context, req *v1.TaskAgentConfigurationSaveReq) (*v1.TaskAgentConfigurationSaveRes, error) {
 	err := jobcenterService.JobCenter().TaskAgentConfigurationSave(ctx, jobmodel.TaskAgentConfigurationSaveInput{
 		Id: req.Id, RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy,
-		MaxConcurrency: req.MaxConcurrency, TrustedExecution: req.TrustedExecution, Settings: req.Settings,
+		MaxConcurrency: req.MaxConcurrency, Settings: req.Settings,
 	})
 	return &v1.TaskAgentConfigurationSaveRes{}, err
 }
@@ -122,7 +122,7 @@ func (c *cJobCenter) JobDetail(ctx context.Context, req *v1.JobDetailReq) (*v1.J
 	return &v1.JobDetailRes{Id: data.Id, EnvironmentId: data.EnvironmentId, AgentSelector: data.AgentSelector, DeptId: data.DeptId, Code: data.Code, Name: data.Name,
 		Description: data.Description, TriggerType: data.ScheduleType, CronExpression: data.CronExpression, Timezone: data.Timezone,
 		IntervalSeconds: data.IntervalSeconds, MisfirePolicy: data.MisfirePolicy, HandlerType: data.HandlerType,
-		HandlerParams: data.HandlerParams, RouteStrategy: data.RouteStrategy, BlockStrategy: data.BlockStrategy, TimeoutSeconds: data.TimeoutSeconds,
+		HandlerParams: data.HandlerParams, SecretParams: data.SavedSecretParams, RouteStrategy: data.RouteStrategy, BlockStrategy: data.BlockStrategy, TimeoutSeconds: data.TimeoutSeconds,
 		RetryCount: data.RetryCount, RetryIntervalSeconds: data.RetryIntervalSeconds, ShardCount: data.ShardCount, MaxConcurrency: data.MaxConcurrency,
 		Dependencies: toAPIDependencies(data.Dependencies), ApiTriggerEnabled: data.ApiTriggerEnabled, Status: data.Status, CreatedAt: data.CreatedAt, UpdatedAt: data.UpdatedAt}, nil
 }
@@ -131,7 +131,7 @@ func (c *cJobCenter) JobSave(ctx context.Context, req *v1.JobSaveReq) (*v1.JobSa
 	id, err := jobcenterService.JobCenter().JobSave(ctx, jobmodel.JobSaveInput{Id: req.Id, EnvironmentId: req.EnvironmentId, AgentSelector: req.AgentSelector, DeptId: req.DeptId, Code: req.Code,
 		Name: req.Name, Description: req.Description, ScheduleType: req.TriggerType, CronExpression: req.CronExpression, Timezone: req.Timezone,
 		IntervalSeconds: req.IntervalSeconds, MisfirePolicy: req.MisfirePolicy, HandlerType: req.HandlerType,
-		HandlerParams: req.HandlerParams, RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy, TimeoutSeconds: req.TimeoutSeconds,
+		HandlerParams: req.HandlerParams, SecretParams: toModelSecretParams(req.SecretParams), RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy, TimeoutSeconds: req.TimeoutSeconds,
 		RetryCount: req.RetryCount, RetryIntervalSeconds: req.RetryIntervalSeconds, ShardCount: req.ShardCount, MaxConcurrency: req.MaxConcurrency,
 		Dependencies: toModelDependencies(req.Dependencies), ApiTriggerEnabled: req.ApiTriggerEnabled, Enabled: req.Enabled})
 	return &v1.JobSaveRes{Id: id}, err
@@ -419,4 +419,34 @@ func currentUserID(ctx context.Context) int64 {
 		return request.GetCtxVar(consts.CtxKeyUserId).Int64()
 	}
 	return 0
+}
+
+func toModelSecretParams(items []v1.JobSecretParamInput) []jobmodel.JobSecretParamInput {
+	result := make([]jobmodel.JobSecretParamInput, 0, len(items))
+	for _, item := range items {
+		result = append(result, jobmodel.JobSecretParamInput{Name: item.Name, Value: item.Value})
+	}
+	return result
+}
+
+func (c *cJobCenter) JobScriptList(ctx context.Context, req *v1.JobScriptListReq) (*v1.JobScriptListRes, error) {
+	data, err := jobcenterService.JobCenter().JobScriptList(ctx, req.EnvironmentId)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.JobScriptItem, 0, len(data))
+	for _, item := range data {
+		params := make([]v1.JobScriptParam, 0, len(item.Spec.Params))
+		for _, param := range item.Spec.Params {
+			params = append(params, v1.JobScriptParam{
+				Name: param.Name, Type: param.Type, Required: param.Required, Description: param.Description,
+				MaxLength: param.MaxLength, Min: param.Min, Max: param.Max, Enum: append([]string{}, param.Enum...), Pattern: param.Pattern,
+			})
+		}
+		items = append(items, v1.JobScriptItem{
+			Type: item.Spec.Type, Name: item.Spec.Name, Description: item.Spec.Description, TimeoutSeconds: item.Spec.TimeoutSeconds,
+			Params: params, Digest: item.Spec.Digest, AgentCount: item.AgentCount,
+		})
+	}
+	return &v1.JobScriptListRes{Items: items}, nil
 }

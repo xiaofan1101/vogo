@@ -65,7 +65,7 @@ func setUserEmailTx(ctx context.Context, tx gdb.TX, userID int64) (string, error
 // 修复前全局规则写入 job_id=0，生成事件时只匹配 job_id IS NULL OR job_id=?，全局失败告警一封也不发。
 func TestGlobalAlertRuleMatchesEveryJobPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

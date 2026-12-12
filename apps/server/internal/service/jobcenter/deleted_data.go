@@ -6,7 +6,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
-	"vogo/internal/library/envelope"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -73,17 +72,16 @@ func restoreJobDefinitionTx(ctx context.Context, tx gdb.TX, record gdb.Record) e
 	if err := ensureScriptJobPermission(ctx, row.HandlerType); err != nil {
 		return err
 	}
-	params := map[string]any{}
+	stored := map[string]any{}
 	if row.HandlerParams != nil {
-		params, err = envelope.DecryptJSONObject(ctx, tenantIdFromContext(ctx), row.Id, PurposeJobHandlerParams, row.HandlerParams.Map())
-		if payloadUndecryptable(err) {
-			return businessError("job.restore_decrypt_failed")
-		}
-		if err != nil {
-			return err
-		}
+		stored = row.HandlerParams.Map()
 	}
-	input := jobmodel.JobSaveInput{Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, Enabled: false}
+	params, secretNames := splitStoredHandlerParams(row.HandlerType, stored)
+	secretInputs := make([]jobmodel.JobSecretParamInput, 0, len(secretNames))
+	for _, name := range secretNames {
+		secretInputs = append(secretInputs, jobmodel.JobSecretParamInput{Name: name})
+	}
+	input := jobmodel.JobSaveInput{Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds, MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params, SecretParams: secretInputs, RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount, RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency, Enabled: false}
 	if err := validateJobSave(input); err != nil {
 		return err
 	}

@@ -21,7 +21,7 @@ import (
 
 // inboxRuleWithEventsTx 建一条关联任务的站内信规则（接收人为 fixture 的两个用户），让任务失败一次产生两条待投递事件。
 func inboxRuleWithEventsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) (jobmodel.AlertRuleSaveInput, []entity.JobAlertEvent, error) {
-	environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return jobmodel.AlertRuleSaveInput{}, nil, err
 	}
@@ -154,7 +154,7 @@ func TestRetryRequiresAnEnabledRuleThatStillHasTheReceiverPostgres(t *testing.T)
 // 编辑时原样提交掩码就保留原地址。
 func TestWebhookReceiversAreMaskedAndKeptOnSavePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

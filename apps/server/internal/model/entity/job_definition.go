@@ -25,7 +25,8 @@ type JobDefinition struct {
 	NextTriggerAt        *gtime.Time `json:"next_trigger_at"        orm:"next_trigger_at"        description:""`
 	MisfirePolicy        string      `json:"misfire_policy"         orm:"misfire_policy"         description:""`
 	HandlerType          string      `json:"handler_type"           orm:"handler_type"           description:""`
-	HandlerParams        *gjson.Json `json:"handler_params"         orm:"handler_params"         description:""`
+	HandlerParams        *gjson.Json `json:"handler_params"         orm:"handler_params"         description:"不加密的任务配置：Python、Go 任务是脚本名称、参数和加密参数名（secretParams），HTTP 任务是地址、方法、请求头、请求体和加密请求头名（secretHeaders）"`
+	SecretParams         *gjson.Json `json:"secret_params"          orm:"secret_params"          description:"填写人勾选加密的参数值（名称到值），用平台主密钥信封加密，绑定租户和任务编号；执行快照不存"`
 	AgentSelector        *gjson.Json `json:"agent_selector"         orm:"agent_selector"         description:""`
 	RouteStrategy        string      `json:"route_strategy"         orm:"route_strategy"         description:""`
 	BlockStrategy        string      `json:"block_strategy"         orm:"block_strategy"         description:""`

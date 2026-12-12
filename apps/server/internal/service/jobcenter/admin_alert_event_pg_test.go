@@ -126,7 +126,7 @@ func prepareAlertEventScopeTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixtu
 	if err != nil {
 		return fixture, err
 	}
-	environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return fixture, err
 	}
@@ -248,7 +248,7 @@ func TestAlertEventCancelRequiresDataScopePostgres(t *testing.T) {
 // 发送进程只领取重试次数未达上限的事件，次数不归零的话，用完次数的事件重新排队后永远不会被发送。
 func TestRetryingAFailedAlertEventRequeuesItFromScratchPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

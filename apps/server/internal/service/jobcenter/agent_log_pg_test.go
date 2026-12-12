@@ -11,7 +11,6 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/library/envelope"
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
@@ -69,15 +68,12 @@ func newLeasedLogFixture(t *testing.T, shardCount int) leasedLogFixture {
 		VALUES($1,'default',$2,$3,'task',$4,'r9a log cap',$5,$6,'["http"]',$7,$7,'online')`,
 		agentID, environmentID, fmt.Sprintf("r9a-machine-%d", agentID), fmt.Sprintf("r9a-agent-%d", agentID),
 		fmt.Sprintf("r9a-token-%d", agentID), fmt.Sprintf("%064d", agentID), shardCount)
-	handlerParams, err := envelope.EncryptJSONObject(ctx, "default", jobID, PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	handlerParams := map[string]any{"url": "https://example.com"}
 	mustExec(`INSERT INTO shared.job_definition
 		(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_params,agent_selector,route_strategy,block_strategy,shard_count,max_concurrency,status)
 		VALUES($1,'default',$2,$3,'r9a log cap','none','http',$4::jsonb,'{}','inherit','inherit',$5,$5,'enabled')`,
 		jobID, environmentID, fmt.Sprintf("r9a-log-job-%d", jobID), gjson.New(handlerParams).MustToJsonString(), shardCount)
-	err = fixture.Service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
+	err := fixture.Service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
 		output, triggerErr := fixture.Service.triggerJobTx(txCtx, tx, "default", jobID, "manual", fmt.Sprintf("r9a-log-%d", jobID), nil, 0, 0, nil, true)
 		if output != nil {
 			fixture.ExecutionId = output.ExecutionId

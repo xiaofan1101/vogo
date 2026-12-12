@@ -1,6 +1,8 @@
 package jobcenter
 
 import (
+	"vogo-agent-scriptspec"
+
 	"encoding/json"
 	"vogo/internal/model"
 )
@@ -32,6 +34,7 @@ type AgentRegisterInput struct {
 	Arch         string
 	Labels       map[string]string
 	Capabilities []string
+	Scripts      []scriptspec.Spec
 	TotalSlots   int
 	Ip           string
 }

@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/model/entity"
@@ -185,11 +184,11 @@ func TestLogAppendAllowsTerminalSpoolButRejectsExpiredActiveLease(t *testing.T) 
 	}
 }
 
-func TestAssignmentPayloadCannotOverrideImmutableHandlerConfig(t *testing.T) {
-	handler := gjson.New(map[string]any{
-		"script": "echo trusted", "dir": "jobs", "env": map[string]any{"SAFE": "1"},
-	})
-	payload, err := assignmentPayload(handler)
+// 启动命令只从执行快照和当前任务配置的加密参数组出来：脚本名、不加密的参数来自快照，加密参数的值另外合并进去，
+// 并带上加密参数名让 Agent 遮挡输出；快照里没有的值取不到时整次执行失败，不会发出缺参数的命令。
+func TestAssignmentPayloadMergesSecretsIntoTheSnapshot(t *testing.T) {
+	snapshot := map[string]any{"script": "example_echo", "params": map[string]any{"message": "hi"}, "secretParams": []any{"password"}}
+	payload, err := assignmentPayload("python", snapshot, map[string]string{"password": "s3cret", "unused": "x"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,11 +196,28 @@ func TestAssignmentPayloadCannotOverrideImmutableHandlerConfig(t *testing.T) {
 	if err = json.Unmarshal(payload, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["script"] != "echo trusted" || got["dir"] != "jobs" {
-		t.Fatalf("trigger params overrode immutable handler config: %#v", got)
+	params, _ := got["params"].(map[string]any)
+	if got["script"] != "example_echo" || params["message"] != "hi" || params["password"] != "s3cret" || params["unused"] != nil {
+		t.Fatalf("unexpected start command: %#v", got)
 	}
-	if _, exists := got["url"]; exists {
-		t.Fatalf("audit-only trigger params leaked into handler payload: %#v", got)
+	if names, _ := got["secretParams"].([]any); len(names) != 1 || names[0] != "password" {
+		t.Fatalf("encrypted parameter names were not sent for masking: %#v", got)
+	}
+	if _, err = assignmentPayload("python", snapshot, map[string]string{}); !errors.Is(err, errSecretParamsUnavailable) {
+		t.Fatalf("missing secret must fail the attempt, got %v", err)
+	}
+	httpPayload, err := assignmentPayload("http", map[string]any{
+		"url": "https://example.com", "headers": map[string]any{"Accept": "json"}, "secretHeaders": []any{"Authorization"},
+	}, map[string]string{"Authorization": "Bearer t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(httpPayload, &got); err != nil {
+		t.Fatal(err)
+	}
+	headers, _ := got["headers"].(map[string]any)
+	if headers["Authorization"] != "Bearer t" || headers["Accept"] != "json" {
+		t.Fatalf("encrypted header was not merged: %#v", got)
 	}
 }
 
@@ -248,7 +264,7 @@ func TestNoAssignmentOnlyHandlesSQLNoRows(t *testing.T) {
 func TestPollCapabilitiesAreRestrictedToRegisteredCapabilities(t *testing.T) {
 	got := intersectCapabilities(
 		[]string{"shell", "HTTP", "python", "unknown", "http"},
-		[]string{"http", "command"},
+		[]string{"http", "go"},
 	)
 	if strings.Join(got, ",") != "http" {
 		t.Fatalf("poll advertised unregistered capabilities: %v", got)
@@ -298,33 +314,17 @@ func TestDependentTriggerOnlyIgnoresUnavailableTargets(t *testing.T) {
 	}
 }
 
-func TestTrustedJobExecutionBoundary(t *testing.T) {
-	if err := validateTrustedJobExecution("http", false, false, true); err != nil {
-		t.Fatalf("HTTP tasks must not require a trusted runtime environment: %v", err)
-	}
-	if err := validateTrustedJobExecution("shell", false, true, true); err == nil {
-		t.Fatal("script tasks must not run in an untrusted runtime environment")
-	}
-	if err := validateTrustedJobExecution("command", true, false, true); err == nil {
-		t.Fatal("administrative activation of a command task must require script permission")
-	}
-	if err := validateTrustedJobExecution("python", true, false, false); err != nil {
-		t.Fatalf("runtime dispatch must depend on trusted Task Agent configuration, not an administrator permission: %v", err)
-	}
-	if err := validateTrustedJobExecution("powershell", true, true, true); err != nil {
-		t.Fatalf("trusted script task with script permission should be accepted: %v", err)
-	}
-}
-
 func TestScriptTaskUserActionsRequireHighRiskPermission(t *testing.T) {
 	if err := validateScriptJobPermission("http", false); err != nil {
 		t.Fatalf("HTTP task action must not require script permission: %v", err)
 	}
-	if err := validateScriptJobPermission("shell", false); err == nil {
-		t.Fatal("script task action must require high-risk permission")
-	}
-	if err := validateScriptJobPermission("command", true); err != nil {
-		t.Fatalf("script permission should authorize command task action: %v", err)
+	for _, handlerType := range []string{"python", "go"} {
+		if err := validateScriptJobPermission(handlerType, false); err == nil {
+			t.Fatalf("%s task action must require high-risk permission", handlerType)
+		}
+		if err := validateScriptJobPermission(handlerType, true); err != nil {
+			t.Fatalf("script permission should authorize %s task action: %v", handlerType, err)
+		}
 	}
 }
 

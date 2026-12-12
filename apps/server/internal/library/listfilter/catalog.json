@@ -609,7 +609,7 @@
       {
         "key": "handlerType",
         "kind": "enum",
-        "choices": ["http", "command", "nodejs", "php", "powershell", "python", "shell"]
+        "choices": ["http", "python", "go"]
       },
       {
         "key": "routeStrategy",
@@ -693,10 +693,6 @@
         "kind": "integer"
       },
       {
-        "key": "trustedExecution",
-        "kind": "boolean"
-      },
-      {
         "key": "diagnosticIntervalSeconds",
         "kind": "integer"
       },
@@ -729,19 +725,7 @@
         "kind": "integer"
       },
       {
-        "key": "runtimeMaxArguments",
-        "kind": "integer"
-      },
-      {
-        "key": "runtimeMaxEnvironmentVariables",
-        "kind": "integer"
-      },
-      {
         "key": "allowedHandlers",
-        "kind": "text"
-      },
-      {
-        "key": "allowedCommands",
         "kind": "text"
       },
       {

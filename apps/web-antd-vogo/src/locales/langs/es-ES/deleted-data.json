@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Se eliminarán permanentemente {records} archivos. Tras enviarlo no se podrá restaurar. Los registros se quitan cuando la tarea de limpieza elimina los archivos originales; si falla, se conservan para reintentarlo.",
   "fileCleanup": "Los archivos están en proceso de limpieza y no se pueden restaurar.",
   "restoreDisabledNotice": "Los datos restaurados permanecen desactivados. Revise su configuración y actívelos manualmente; no se vuelven a ejecutar tareas, publicaciones ni notificaciones.",
-  "restoreAgentNotice": "Los entornos y configuraciones restaurados permanecen desactivados. La autorización de ejecución de confianza debe confirmarse de nuevo y las credenciales antiguas no se reactivan.",
+  "restoreAgentNotice": "Los entornos y configuraciones restaurados siguen desactivados y las credenciales antiguas no se reactivan.",
   "restoreJobNotice": "Las tareas restauradas permanecen desactivadas y con la activación por API cerrada; vuelva a configurarlas. Las ejecuciones pasadas no se recuperan.",
   "restoreDraftNotice": "Solo restaura la configuración del área de trabajo y actualiza la versión del borrador, sin publicarla.",
   "open": "Datos eliminados",

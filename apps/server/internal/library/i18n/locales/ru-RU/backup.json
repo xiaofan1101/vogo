@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Хеш привязки браузера в процессе входа",
   "backup.export_stripped_identity_ticket_payload": "Временные данные процесса входа",
   "backup.export_stripped_identity_ticket_state_hash": "Хеш защиты от подделки в процессе входа",
-  "backup.export_stripped_job_definition_snapshot": "Снимок определения задачи, включая зашифрованные параметры",
-  "backup.export_stripped_job_handler_params": "Зашифрованные параметры задачи",
   "backup.export_stripped_job_trigger_params": "Зашифрованные параметры запуска",
   "backup.export_stripped_login_device_hash": "Хеш отпечатка устройства входа",
   "backup.export_stripped_member_grant_proof_hash": "Хеш подтверждения авторизации конфиденциальных операций участника",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Арендатор резервной копии не соответствует исходному арендатору.",
   "backup.tenant_purging": "Арендатор очищается после истечения срока и не может быть одновременно восстановлен.",
   "backup.type_too_long": "Тип резервной копии не может быть длиннее 16 символов.",
-  "backup.export_stripped_log_forward_secret": "Пароли, токены или ключи API назначений пересылки журналов"
+  "backup.export_stripped_log_forward_secret": "Пароли, токены или ключи API назначений пересылки журналов",
+  "backup.export_stripped_job_secret_params": "Шифротекст зашифрованных параметров задачи"
 }

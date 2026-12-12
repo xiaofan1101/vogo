@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "编辑任务",
   "menu.seed.JobCenterJobList": "查看任务",
   "menu.seed.JobCenterJobScript": "管理脚本任务",
-  "menu.seed.JobCenterJobScript_remark": "允许在可信运行环境的 Task Agent 中运行命令与脚本，属于高风险权限",
+  "menu.seed.JobCenterJobScript_remark": "允许管理和触发运行 Agent 内置脚本（Python、Go）的任务，属于高风险权限",
   "menu.seed.JobCenterJobTrigger": "触发任务",
   "menu.seed.JobCenterJobs": "任务管理",
   "menu.seed.JobCenterOverview": "任务概览",

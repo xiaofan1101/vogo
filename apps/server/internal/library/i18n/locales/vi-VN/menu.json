@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Sửa tác vụ",
   "menu.seed.JobCenterJobList": "Xem tác vụ",
   "menu.seed.JobCenterJobScript": "Quản lý tác vụ script",
-  "menu.seed.JobCenterJobScript_remark": "Cho phép chạy lệnh và script trong Task Agent ở môi trường chạy tin cậy. Đây là quyền có rủi ro cao.",
+  "menu.seed.JobCenterJobScript_remark": "Cho phép quản lý và kích hoạt tác vụ chạy script tích hợp của Agent (Python, Go); là quyền rủi ro cao",
   "menu.seed.JobCenterJobTrigger": "Kích hoạt tác vụ",
   "menu.seed.JobCenterJobs": "Tác vụ",
   "menu.seed.JobCenterOverview": "Tổng quan tác vụ",

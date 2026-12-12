@@ -37,9 +37,6 @@ func restoreAgentConfigurationTx(ctx context.Context, tx gdb.TX, record gdb.Reco
 			return adminBusinessError("agent.deleted_ca_unavailable")
 		}
 	}
-	if _, err := parseStoredSecretSettings(settings); err != nil {
-		return adminInputError("agent.deleted_key_invalid")
-	}
 	// Revoke any outstanding tickets before restoring a configuration so
 	// restoration cannot reactivate previously issued enrollment credentials.
 	if _, err := dao.AgentEnrollmentTicket.Ctx(ctx).TX(tx).
@@ -47,6 +44,6 @@ func restoreAgentConfigurationTx(ctx context.Context, tx gdb.TX, record gdb.Reco
 		Data(do.AgentEnrollmentTicket{Status: "revoked", UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 		return err
 	}
-	_, err = dao.AgentConfiguration.Ctx(ctx).TX(tx).Unscoped().Where(do.AgentConfiguration{TenantId: tenantIDFromContext(ctx), Id: row.Id}).WhereNotNull("deleted_at").Data(do.AgentConfiguration{Revision: gdb.Raw("revision + 1"), TrustedExecution: false}).Update()
+	_, err = dao.AgentConfiguration.Ctx(ctx).TX(tx).Unscoped().Where(do.AgentConfiguration{TenantId: tenantIDFromContext(ctx), Id: row.Id}).WhereNotNull("deleted_at").Data(do.AgentConfiguration{Revision: gdb.Raw("revision + 1")}).Update()
 	return err
 }

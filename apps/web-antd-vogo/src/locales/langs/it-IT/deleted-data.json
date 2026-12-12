@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Verranno eliminati definitivamente {records} file. Dopo l'invio non è più possibile ripristinarli; il record viene rimosso solo dopo che l'attività di pulizia ha eliminato il file originale, e in caso di errore viene conservato per un nuovo tentativo.",
   "fileCleanup": "Il file è già in fase di pulizia e non può essere ripristinato.",
   "restoreDisabledNotice": "Dopo il ripristino resta disabilitato: verificare la configurazione e abilitarlo manualmente. Attività, rilasci e notifiche non vengono rieseguiti.",
-  "restoreAgentNotice": "Dopo il ripristino ambienti e configurazioni restano disabilitati; l'autorizzazione all'esecuzione attendibile va confermata di nuovo e le vecchie credenziali non vengono riattivate.",
+  "restoreAgentNotice": "Ambienti e configurazioni ripristinati restano disattivati e le vecchie credenziali non vengono riattivate.",
   "restoreJobNotice": "Dopo il ripristino l'attività resta disabilitata e l'avvio tramite API resta disattivato, quindi va riconfigurata; le esecuzioni passate non vengono recuperate.",
   "restoreDraftNotice": "Ripristina solo la configurazione nell'area di lavoro e aggiorna la versione della bozza, senza pubblicarla.",
   "open": "Dati eliminati",

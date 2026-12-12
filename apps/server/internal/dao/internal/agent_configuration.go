@@ -28,7 +28,6 @@ type AgentConfigurationColumns struct {
 	RouteStrategy        string //
 	BlockStrategy        string //
 	MaxConcurrency       string //
-	TrustedExecution     string //
 	Settings             string //
 	Revision             string //
 	Status               string //
@@ -50,7 +49,6 @@ var agentConfigurationColumns = AgentConfigurationColumns{
 	RouteStrategy:        "route_strategy",
 	BlockStrategy:        "block_strategy",
 	MaxConcurrency:       "max_concurrency",
-	TrustedExecution:     "trusted_execution",
 	Settings:             "settings",
 	Revision:             "revision",
 	Status:               "status",

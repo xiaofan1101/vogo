@@ -5,16 +5,19 @@ import (
 	"strings"
 	"testing"
 
+	"vogo-agent-scriptspec"
+
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
 func TestValidateAgentRegisterInputBounds(t *testing.T) {
 	valid := jobmodel.AgentRegisterInput{
 		Hostname: "agent.example", Version: "1.0.0", Os: "linux", Arch: "amd64",
-		Labels: map[string]string{"region": "ap-southeast-1"}, Capabilities: []string{"HTTP", "http", "shell"}, TotalSlots: 1,
+		Labels: map[string]string{"region": "ap-southeast-1"}, Capabilities: []string{"HTTP", "http", "python"}, TotalSlots: 1,
+		Scripts: []scriptspec.Spec{{Type: "python", Name: "example_echo", Digest: strings.Repeat("a", 64)}, {Type: "go", Name: "example_echo"}},
 	}
 	capabilities, err := validateAgentRegisterPayload(valid)
-	if err != nil || strings.Join(capabilities, ",") != "http,shell" {
+	if err != nil || strings.Join(capabilities, ",") != "http,python" {
 		t.Fatalf("valid registration rejected or not normalized: capabilities=%v err=%v", capabilities, err)
 	}
 
@@ -37,6 +40,10 @@ func TestValidateAgentRegisterInputBounds(t *testing.T) {
 		{Hostname: "h", Version: "1", Labels: map[string]string{"key": strings.Repeat("v", 513)}, TotalSlots: 1, Capabilities: []string{"http"}},
 		{Hostname: "h", Version: "1", TotalSlots: 1, Capabilities: tooManyCapabilities},
 		{Hostname: "h", Version: "1", TotalSlots: 1, Capabilities: []string{"unknown"}},
+		{Hostname: "h", Version: "1", TotalSlots: 1, Capabilities: []string{"shell"}},
+		{Hostname: "h", Version: "1", TotalSlots: 1, Capabilities: []string{"http"}, Scripts: make([]scriptspec.Spec, maxAgentScripts+1)},
+		{Hostname: "h", Version: "1", TotalSlots: 1, Capabilities: []string{"http"}, Scripts: []scriptspec.Spec{{Type: "shell", Name: "x"}}},
+		{Hostname: "h", Version: "1", TotalSlots: 1, Capabilities: []string{"http"}, Scripts: []scriptspec.Spec{{Type: "go", Name: "x"}, {Type: "go", Name: "x"}}},
 	} {
 		if _, err = validateAgentRegisterPayload(input); err == nil {
 			t.Fatalf("oversized or unsupported registration payload accepted: %#v", input)

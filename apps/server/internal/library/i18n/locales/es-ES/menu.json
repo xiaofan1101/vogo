@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Editar tarea",
   "menu.seed.JobCenterJobList": "Ver tareas",
   "menu.seed.JobCenterJobScript": "Gestionar tareas de script",
-  "menu.seed.JobCenterJobScript_remark": "Permite ejecutar comandos y scripts en los Task Agent de entornos de ejecución de confianza. Es un permiso de alto riesgo.",
+  "menu.seed.JobCenterJobScript_remark": "Permite gestionar y lanzar tareas que ejecutan los scripts integrados del agente (Python, Go); permiso de alto riesgo",
   "menu.seed.JobCenterJobTrigger": "Lanzar tarea",
   "menu.seed.JobCenterJobs": "Tareas",
   "menu.seed.JobCenterOverview": "Resumen de tareas",

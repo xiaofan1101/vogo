@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"vogo-task-agent/internal/protocol"
+	"vogo-task-agent/scripts"
 )
 
 type Logger interface {
@@ -40,22 +41,18 @@ type Registry struct {
 	configurable bool
 }
 
+// RegistryOptions 是打包进程序的执行设置。Server 下发的远程配置只能在这个范围内收窄（见 Reconfigure）。
 type RegistryOptions struct {
-	Enabled         []string
-	AllowedCommands []string
-	WorkspaceRoot   string
-	MaxOutputBytes  int
-	KillGrace       time.Duration
-	HTTP            HTTPOptions
-	Runtime         RuntimeLimits
-	Secrets         map[string]string
+	// Enabled 是启用的任务类型：http、python、go。
+	Enabled []string
+	Scripts ScriptOptions
+	HTTP    HTTPOptions
+	Runtime RuntimeLimits
 }
 
 type RuntimeLimits struct {
-	MaxExecutionSeconds     int
-	MaxPayloadBytes         int
-	MaxArguments            int
-	MaxEnvironmentVariables int
+	MaxExecutionSeconds int
+	MaxPayloadBytes     int
 }
 
 type RemoteHTTPConfiguration struct {
@@ -66,15 +63,18 @@ type RemoteHTTPConfiguration struct {
 
 // RemoteConfiguration contains the intentionally hot-reloadable Task Agent
 // policy. Omitted pointers restore the immutable packaged base value on each
-// Server revision; secrets replace the previous in-memory secret set.
+// Server revision.
 type RemoteConfiguration struct {
-	Enabled         *[]string
-	AllowedCommands *[]string
-	MaxOutputBytes  *int
-	KillGrace       *time.Duration
-	HTTP            *RemoteHTTPConfiguration
-	Runtime         *RuntimeLimits
-	Secrets         map[string]string
+	Enabled        *[]string
+	MaxOutputBytes *int
+	KillGrace      *time.Duration
+	HTTP           *RemoteHTTPConfiguration
+	Runtime        *RuntimeLimits
+}
+
+// catalogHandler 是带内置脚本清单的任务类型（python、go）。
+type catalogHandler interface {
+	Catalog() []scripts.Spec
 }
 
 func NewEmptyRegistry() *Registry {
@@ -91,58 +91,34 @@ func NewRegistry(options RegistryOptions) (*Registry, error) {
 }
 
 func normalizeRegistryOptions(options RegistryOptions) RegistryOptions {
-	if options.MaxOutputBytes <= 0 {
-		options.MaxOutputBytes = 256 * 1024
+	if options.Scripts.MaxOutputBytes <= 0 {
+		options.Scripts.MaxOutputBytes = 256 * 1024
 	}
-	if options.KillGrace <= 0 {
-		options.KillGrace = 2 * time.Second
+	if options.Scripts.KillGrace <= 0 {
+		options.Scripts.KillGrace = 2 * time.Second
 	}
 	options.Runtime = normalizeRuntimeLimits(options.Runtime)
-	options.Secrets = cloneSecrets(options.Secrets)
-	options.Enabled = append([]string(nil), options.Enabled...)
-	options.AllowedCommands = append([]string(nil), options.AllowedCommands...)
-	options.HTTP.AllowedCIDRs = append([]string(nil), options.HTTP.AllowedCIDRs...)
-	options.HTTP.Secrets = cloneSecrets(options.Secrets)
+	options = cloneRegistryOptions(options)
 	options.HTTP.Runtime = options.Runtime
 	return options
 }
 
 func buildHandlers(options RegistryOptions) (map[string]Handler, error) {
-	commandOptions := CommandOptions{
-		AllowedCommands: options.AllowedCommands,
-		WorkspaceRoot:   options.WorkspaceRoot,
-		MaxOutputBytes:  options.MaxOutputBytes,
-		KillGrace:       options.KillGrace,
-		Runtime:         options.Runtime,
-		Secrets:         cloneSecrets(options.Secrets),
-	}
-	httpHandler, err := NewHTTPHandler(options.HTTP)
-	if err != nil {
-		return nil, err
-	}
-	available := map[string]Handler{
-		"command":    NewCommandHandler(commandOptions),
-		"shell":      NewScriptHandler("shell", commandOptions),
-		"python":     NewScriptHandler("python", commandOptions),
-		"nodejs":     NewScriptHandler("nodejs", commandOptions),
-		"php":        NewScriptHandler("php", commandOptions),
-		"powershell": NewScriptHandler("powershell", commandOptions),
-		"http":       httpHandler,
-	}
 	handlers := make(map[string]Handler)
 	for _, name := range options.Enabled {
 		name = strings.ToLower(strings.TrimSpace(name))
-		handler, ok := available[name]
-		if !ok {
+		var handler Handler
+		var err error
+		switch name {
+		case "http":
+			handler, err = NewHTTPHandler(options.HTTP)
+		case scripts.TypePython, scripts.TypeGo:
+			handler, err = newScriptHandler(name, options.Scripts)
+		default:
 			return nil, fmt.Errorf("unsupported handler %q", name)
 		}
-		if process, ok := handler.(*processHandler); ok && process.workspaceErr != nil {
-			return nil, fmt.Errorf("prepare handler workspace: %w", process.workspaceErr)
-		}
-		if process, ok := handler.(*processHandler); ok {
-			if err := process.validateRuntime(); err != nil {
-				return nil, err
-			}
+		if err != nil {
+			return nil, err
 		}
 		handlers[name] = &limitedHandler{handler: handler, limits: options.Runtime}
 	}
@@ -182,6 +158,26 @@ func (r *Registry) Capabilities() []string {
 	return items
 }
 
+// Scripts 返回启用的任务类型里可用的内置脚本说明，Agent 注册时报给 Server。
+func (r *Registry) Scripts() []scripts.Spec {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	result := make([]scripts.Spec, 0)
+	for _, name := range []string{scripts.TypeGo, scripts.TypePython} {
+		handler, ok := r.handlers[name]
+		if !ok {
+			continue
+		}
+		if limited, ok := handler.(*limitedHandler); ok {
+			handler = limited.handler
+		}
+		if catalog, ok := handler.(catalogHandler); ok {
+			result = append(result, catalog.Catalog()...)
+		}
+	}
+	return result
+}
+
 func (r *Registry) Reconfigure(remote RemoteConfiguration) error {
 	if r == nil || !r.configurable {
 		return errors.New("handler registry does not support remote configuration")
@@ -193,23 +189,17 @@ func (r *Registry) Reconfigure(remote RemoteConfiguration) error {
 			return errors.New("remote handlers.enabled must be a subset of the packaged handlers")
 		}
 	}
-	if remote.AllowedCommands != nil {
-		options.AllowedCommands = append([]string(nil), (*remote.AllowedCommands)...)
-		if !stringSubset(options.AllowedCommands, r.base.AllowedCommands) {
-			return errors.New("remote handlers.allowedCommands must be a subset of the packaged allowlist")
-		}
-	}
 	if remote.MaxOutputBytes != nil {
-		if *remote.MaxOutputBytes <= 0 || *remote.MaxOutputBytes > r.base.MaxOutputBytes {
+		if *remote.MaxOutputBytes <= 0 || *remote.MaxOutputBytes > r.base.Scripts.MaxOutputBytes {
 			return errors.New("remote handlers.maxOutputBytes must be positive and not exceed the packaged limit")
 		}
-		options.MaxOutputBytes = *remote.MaxOutputBytes
+		options.Scripts.MaxOutputBytes = *remote.MaxOutputBytes
 	}
 	if remote.KillGrace != nil {
-		if *remote.KillGrace <= 0 || *remote.KillGrace > r.base.KillGrace {
+		if *remote.KillGrace <= 0 || *remote.KillGrace > r.base.Scripts.KillGrace {
 			return errors.New("remote handlers.killGraceSeconds must be positive and not exceed the packaged limit")
 		}
-		options.KillGrace = *remote.KillGrace
+		options.Scripts.KillGrace = *remote.KillGrace
 	}
 	if remote.HTTP != nil {
 		if remote.HTTP.Timeout != nil {
@@ -235,8 +225,6 @@ func (r *Registry) Reconfigure(remote RemoteConfiguration) error {
 		}
 		options.Runtime = limits
 	}
-	options.Secrets = cloneSecrets(remote.Secrets)
-	options.HTTP.Secrets = cloneSecrets(remote.Secrets)
 	options.HTTP.Runtime = options.Runtime
 	handlers, err := buildHandlers(options)
 	if err != nil {
@@ -252,15 +240,11 @@ func (r *Registry) SupportsRemoteConfiguration() bool {
 	return r != nil && r.configurable
 }
 
+// ValidateImmutableSettings 拒绝远程配置里改不了的项：连接、身份、数据目录和内置脚本范围只来自打包进程序的配置。
 func (r *Registry) ValidateImmutableSettings(settings map[string]any) error {
-	for _, key := range []string{"server", "tls", "tenantId", "environment", "machineId", "agentId", "dataDir", "workspaceRoot", "spoolDir", "completionDir", "logger"} {
+	for _, key := range []string{"server", "tls", "tenantId", "environment", "machineId", "agentId", "dataDir", "scripts", "logger"} {
 		if _, exists := settings[key]; exists {
 			return fmt.Errorf("remote setting %q is immutable and requires an Agent restart or rebuild", key)
-		}
-	}
-	if handlers, ok := settings["handlers"].(map[string]any); ok {
-		if _, exists := handlers["workspaceRoot"]; exists {
-			return errors.New("remote setting \"handlers.workspaceRoot\" is immutable and requires an Agent restart or rebuild")
 		}
 	}
 	return nil
@@ -290,12 +274,6 @@ func normalizeRuntimeLimits(limits RuntimeLimits) RuntimeLimits {
 	if limits.MaxPayloadBytes <= 0 {
 		limits.MaxPayloadBytes = 4 * 1024 * 1024
 	}
-	if limits.MaxArguments <= 0 {
-		limits.MaxArguments = 1024
-	}
-	if limits.MaxEnvironmentVariables <= 0 {
-		limits.MaxEnvironmentVariables = 256
-	}
 	return limits
 }
 
@@ -309,8 +287,6 @@ func mergeRuntimeLimits(base, remote RuntimeLimits) (RuntimeLimits, error) {
 	}{
 		{"runtime.maxExecutionSeconds", remote.MaxExecutionSeconds, base.MaxExecutionSeconds, func(value int) { result.MaxExecutionSeconds = value }},
 		{"runtime.maxPayloadBytes", remote.MaxPayloadBytes, base.MaxPayloadBytes, func(value int) { result.MaxPayloadBytes = value }},
-		{"runtime.maxArguments", remote.MaxArguments, base.MaxArguments, func(value int) { result.MaxArguments = value }},
-		{"runtime.maxEnvironmentVariables", remote.MaxEnvironmentVariables, base.MaxEnvironmentVariables, func(value int) { result.MaxEnvironmentVariables = value }},
 	}
 	for _, item := range values {
 		if item.remote == 0 {
@@ -326,19 +302,9 @@ func mergeRuntimeLimits(base, remote RuntimeLimits) (RuntimeLimits, error) {
 
 func cloneRegistryOptions(options RegistryOptions) RegistryOptions {
 	options.Enabled = append([]string(nil), options.Enabled...)
-	options.AllowedCommands = append([]string(nil), options.AllowedCommands...)
+	options.Scripts.Scripts = append([]string(nil), options.Scripts.Scripts...)
 	options.HTTP.AllowedCIDRs = append([]string(nil), options.HTTP.AllowedCIDRs...)
-	options.Secrets = cloneSecrets(options.Secrets)
-	options.HTTP.Secrets = cloneSecrets(options.HTTP.Secrets)
 	return options
-}
-
-func cloneSecrets(source map[string]string) map[string]string {
-	result := make(map[string]string, len(source))
-	for key, value := range source {
-		result[key] = value
-	}
-	return result
 }
 
 func stringSubset(values, allowed []string) bool {

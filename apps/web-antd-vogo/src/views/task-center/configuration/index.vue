@@ -4,8 +4,6 @@ import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { useAccess } from '@vben/access';
-
 import { message } from 'ant-design-vue';
 
 import {
@@ -42,8 +40,6 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
   },
 ]);
 
-const { hasAccessByCodes } = useAccess();
-const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
 const loading = ref(false);
 const saving = ref(false);
 const editorOpen = ref(false);
@@ -63,11 +59,7 @@ const form = reactive<JobCenterApi.TaskAgentConfigurationSaveParams>({
   maxConcurrency: 100,
   routeStrategy: 'round_robin',
   settings: defaultTaskSettings,
-  trustedExecution: false,
 });
-const trustedExecutionPermissionMissing = computed(
-  () => !canManageScripts.value && !editing.value?.trustedExecution,
-);
 
 const environmentOptions = computed(() =>
   environments.value.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
@@ -77,7 +69,6 @@ const columns = computed(() => [
   { dataIndex: 'routeStrategy', title: $t('task-center.configuration.route'), width: 160 },
   { dataIndex: 'blockStrategy', title: $t('task-center.configuration.block'), width: 160 },
   { dataIndex: 'maxConcurrency', title: $t('task-center.configuration.concurrency'), width: 130 },
-  { dataIndex: 'trustedExecution', title: $t('task-center.configuration.trusted'), width: 130 },
   { dataIndex: 'revision', title: $t('task-center.configuration.revision'), width: 110 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
   ...createAuditColumns(),
@@ -141,21 +132,12 @@ function editConfiguration(item: JobCenterApi.TaskAgentConfiguration) {
     maxConcurrency: item.maxConcurrency,
     routeStrategy: item.routeStrategy,
     settings: item.settings,
-    trustedExecution: item.trustedExecution,
   });
   settingsText.value = JSON.stringify(item.settings, null, 2);
   editorOpen.value = true;
 }
 
 async function saveConfiguration() {
-  if (
-    form.trustedExecution &&
-    !editing.value?.trustedExecution &&
-    trustedExecutionPermissionMissing.value
-  ) {
-    message.warning($t('task-center.configuration.trustedPermissionRequired'));
-    return;
-  }
   let settings: Record<string, unknown>;
   try {
     const parsed = JSON.parse(settingsText.value || '{}');
@@ -259,15 +241,6 @@ useFieldAccess('agent-manager:configuration');
         <template v-else-if="column.dataIndex === 'blockStrategy'">
           {{ $t(`task-center.options.block.${record.blockStrategy}`) }}
         </template>
-        <template v-else-if="column.dataIndex === 'trustedExecution'">
-          <a-tag :color="record.trustedExecution ? 'orange' : 'default'">
-            {{
-              record.trustedExecution
-                ? $t('task-center.configuration.yes')
-                : $t('task-center.configuration.no')
-            }}
-          </a-tag>
-        </template>
         <template v-else-if="column.dataIndex === 'status'">
           <TableStatusSwitch
             v-access:code="'job-center:configuration:manage'"
@@ -334,18 +307,6 @@ useFieldAccess('agent-manager:configuration');
           data-field="maxConcurrency"
         >
           <a-input-number v-model:value="form.maxConcurrency" :max="100000" :min="1" />
-        </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.trusted')" data-field="trustedExecution">
-          <a-switch
-            v-model:checked="form.trustedExecution"
-            :disabled="trustedExecutionPermissionMissing && !form.trustedExecution"
-          />
-          <div class="text-xs text-muted-foreground">
-            {{ $t('task-center.configuration.trustedHint') }}
-          </div>
-          <div v-if="trustedExecutionPermissionMissing" class="text-xs text-red-500">
-            {{ $t('task-center.configuration.trustedPermissionRequired') }}
-          </div>
         </a-form-item>
         <a-form-item :label="$t('task-center.configuration.settings')" data-field="settings">
           <a-textarea v-model:value="settingsText" :rows="10" class="font-mono" />

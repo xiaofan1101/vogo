@@ -122,7 +122,6 @@
     "lastTriggeredAt": "Lần kích hoạt trước",
     "maxConcurrency": "Số lượng đồng thời tối đa",
     "revision": "Phiên bản cấu hình",
-    "trustedExecution": "Thực thi tin cậy",
     "leaderUserName": "Người phụ trách",
     "component": "Đường dẫn component",
     "icon": "Biểu tượng",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "Giới hạn phản hồi HTTP (byte)",
     "runtimeMaxExecutionSeconds": "Thời gian thực thi tối đa (giây)",
     "runtimeMaxPayloadBytes": "Giới hạn payload (byte)",
-    "runtimeMaxArguments": "Số tham số tối đa",
-    "runtimeMaxEnvironmentVariables": "Số biến môi trường tối đa",
     "allowedHandlers": "Trình xử lý được bật",
-    "allowedCommands": "Lệnh được phép thực thi",
     "allowedCidrs": "CIDR được phép truy cập"
   },
   "groups": {

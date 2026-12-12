@@ -13,7 +13,6 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
-	"vogo/internal/library/kms"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -130,27 +129,19 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	if err != nil {
 		return nil, err
 	}
-	storedSecrets, err := parseStoredSecretSettings(settings)
-	if err != nil {
-		return nil, err
-	}
 	settings, _, _, err = splitEnrollmentSettings(settings)
 	if err != nil {
 		return nil, err
 	}
 	injectServerManagedTaskSettings(settings, row.MaxConcurrency)
-	if storedSecrets != nil {
-		resolved, resolveErr := resolveSecretSettings(ctx, identity.TenantId, row.Id, storedSecrets, kms.Decrypt)
-		if resolveErr != nil {
-			return nil, resolveErr
-		}
-		settings[runtimeSecretsKey] = resolved
-	}
 	if raw, marshalErr := json.Marshal(settings); marshalErr != nil || len(raw) > maxResolvedSettingsBytes {
 		return nil, fmt.Errorf("resolved Agent configuration exceeds 512 KiB")
 	}
 	return &agentmodel.ConfigGetResponse{Revision: row.Revision, Changed: true, Settings: settings}, nil
 }
+
+// maxResolvedSettingsBytes 是下发给 Agent 的远程配置的上限。
+const maxResolvedSettingsBytes = 512 * 1024
 
 func injectServerManagedTaskSettings(settings map[string]any, maxConcurrency int) {
 	delete(settings, "diagnosticRetentionDays")

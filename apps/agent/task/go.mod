@@ -10,6 +10,7 @@ require (
 	golang.org/x/sys v0.47.0
 	vogo-agent-bundle v0.0.0
 	vogo-agent-client v0.0.0
+	vogo-agent-scriptspec v0.0.0
 )
 
 require (
@@ -45,3 +46,4 @@ require (
 replace vogo-agent-client => ../client
 
 replace vogo-agent-bundle => ../bundle
+replace vogo-agent-scriptspec => ../scriptspec

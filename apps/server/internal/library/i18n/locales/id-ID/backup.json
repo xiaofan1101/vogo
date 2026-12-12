@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hash pengikatan browser alur masuk",
   "backup.export_stripped_identity_ticket_payload": "Data sementara alur masuk",
   "backup.export_stripped_identity_ticket_state_hash": "Hash antipemalsuan alur masuk",
-  "backup.export_stripped_job_definition_snapshot": "Snapshot definisi tugas, termasuk parameter terenkripsi",
-  "backup.export_stripped_job_handler_params": "Parameter tugas terenkripsi",
   "backup.export_stripped_job_trigger_params": "Parameter pemicu terenkripsi",
   "backup.export_stripped_login_device_hash": "Hash sidik jari perangkat masuk",
   "backup.export_stripped_member_grant_proof_hash": "Hash bukti otorisasi operasi sensitif anggota",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Tenant cadangan tidak cocok dengan tenant sumber.",
   "backup.tenant_purging": "Tenant sedang dibersihkan setelah kedaluwarsa dan tidak dapat dipulihkan pada saat yang sama.",
   "backup.type_too_long": "Tipe cadangan tidak boleh lebih dari 16 karakter.",
-  "backup.export_stripped_log_forward_secret": "Kata sandi, token, atau kunci API target penerusan log"
+  "backup.export_stripped_log_forward_secret": "Kata sandi, token, atau kunci API target penerusan log",
+  "backup.export_stripped_job_secret_params": "Ciphertext parameter terenkripsi tugas"
 }

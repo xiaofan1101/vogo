@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "작업 편집",
   "menu.seed.JobCenterJobList": "작업 조회",
   "menu.seed.JobCenterJobScript": "스크립트 작업 관리",
-  "menu.seed.JobCenterJobScript_remark": "신뢰할 수 있는 실행 환경의 Task Agent에서 명령과 스크립트를 실행할 수 있는 고위험 권한입니다.",
+  "menu.seed.JobCenterJobScript_remark": "Agent 내장 스크립트(Python, Go)를 실행하는 작업의 관리와 실행을 허용하는 고위험 권한입니다",
   "menu.seed.JobCenterJobTrigger": "작업 트리거",
   "menu.seed.JobCenterJobs": "작업 관리",
   "menu.seed.JobCenterOverview": "작업 개요",

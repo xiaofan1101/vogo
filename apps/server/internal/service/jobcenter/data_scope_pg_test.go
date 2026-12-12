@@ -21,7 +21,7 @@ func TestDeptScopedUserCannotReachUnassignedJobPostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

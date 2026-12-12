@@ -16,7 +16,6 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	"vogo/internal/library/envelope"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -135,7 +134,7 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 			return err
 		}
 		for _, data := range []do.AgentConfiguration{
-			{Id: config, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, AgentType: "task", TrustedExecution: true, CreatedBy: actor},
+			{Id: config, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, AgentType: "task", CreatedBy: actor},
 			{Id: oldConfig, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, AgentType: "gateway", CreatedBy: actor, DeletedAt: gtime.Now()},
 		} {
 			if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(data).Insert(); err != nil {
@@ -149,11 +148,11 @@ func TestDeletedAgentEnvironmentRestoresOnlyOwnedBatchDisabledPostgres(t *testin
 		if err := core.DeletedData().Restore(ctx, input); err != nil {
 			return err
 		}
-		rows, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env}).Fields("id,status,trusted_execution,revision").All()
+		rows, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env}).Fields("id,status,revision").All()
 		if err != nil {
 			return err
 		}
-		if len(rows) != 1 || rows[0]["id"].Int64() != config || rows[0]["status"].String() != "disabled" || rows[0]["trusted_execution"].Bool() || rows[0]["revision"].Int64() != 2 {
+		if len(rows) != 1 || rows[0]["id"].Int64() != config || rows[0]["status"].String() != "disabled" || rows[0]["revision"].Int64() != 2 {
 			return errors.New("restored old configuration or reenabled trust/execution")
 		}
 		ticket := snowflake.GenID()
@@ -184,10 +183,7 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 			return err
 		}
 		for _, id := range []int64{parent, child} {
-			params, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, id, jobcenter.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
-			if err != nil {
-				return err
-			}
+			params := map[string]any{"url": "https://example.com"}
 			if _, err := dao.JobDefinition.Ctx(ctx).TX(tx).Data(do.JobDefinition{Id: id, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, Code: fmt.Sprintf("restore-job-%d", id), Name: "Restore job", HandlerType: "http", HandlerParams: gjson.New(params), Status: "enabled", ApiTriggerEnabled: true, NextTriggerAt: gtime.Now(), CreatedBy: actor}).Insert(); err != nil {
 				return err
 			}

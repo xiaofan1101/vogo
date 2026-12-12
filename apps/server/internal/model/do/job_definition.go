@@ -27,7 +27,8 @@ type JobDefinition struct {
 	NextTriggerAt        *gtime.Time //
 	MisfirePolicy        any         //
 	HandlerType          any         //
-	HandlerParams        *gjson.Json //
+	HandlerParams        *gjson.Json // 不加密的任务配置：Python、Go 任务是脚本名称、参数和加密参数名（secretParams），HTTP 任务是地址、方法、请求头、请求体和加密请求头名（secretHeaders）
+	SecretParams         *gjson.Json // 填写人勾选加密的参数值（名称到值），用平台主密钥信封加密，绑定租户和任务编号；执行快照不存
 	AgentSelector        *gjson.Json //
 	RouteStrategy        any         //
 	BlockStrategy        any         //

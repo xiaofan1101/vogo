@@ -1,6 +1,7 @@
 package executor
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -24,15 +25,21 @@ type HTTPOptions struct {
 	Resolver         resolver
 	RoundTripper     http.RoundTripper
 	Runtime          RuntimeLimits
-	Secrets          map[string]string
 }
 
+// HTTPPayload 是 Server 发来的 HTTP 任务。加密的请求头已由 Server 解密放进 Headers，只在内存里用；
+// SecretHeaders 是其中加密请求头的名字，只用来遮掉响应里原样出现的这些值。
 type HTTPPayload struct {
 	URL           string            `json:"url"`
 	Method        string            `json:"method,omitempty"`
 	Headers       map[string]string `json:"headers,omitempty"`
 	Body          string            `json:"body,omitempty"`
-	SecretHeaders map[string]string `json:"secretHeaders,omitempty"`
+	SecretHeaders []string          `json:"secretHeaders,omitempty"`
+}
+
+// httpMethods 是 HTTP 任务能用的请求方法，与 Server 保存任务时的校验一致。
+var httpMethods = map[string]struct{}{
+	http.MethodGet: {}, http.MethodPost: {}, http.MethodPut: {}, http.MethodPatch: {}, http.MethodDelete: {}, http.MethodHead: {},
 }
 
 type httpHandler struct {
@@ -41,7 +48,6 @@ type httpHandler struct {
 	allowed          []*net.IPNet
 	maxResponseBytes int64
 	runtime          RuntimeLimits
-	secrets          map[string]string
 }
 
 func NewHTTPHandler(options HTTPOptions) (Handler, error) {
@@ -56,7 +62,7 @@ func NewHTTPHandler(options HTTPOptions) (Handler, error) {
 	}
 	handler := &httpHandler{
 		resolver: options.Resolver, maxResponseBytes: options.MaxResponseBytes,
-		runtime: normalizeRuntimeLimits(options.Runtime), secrets: cloneSecrets(options.Secrets),
+		runtime: normalizeRuntimeLimits(options.Runtime),
 	}
 	for _, raw := range options.AllowedCIDRs {
 		_, network, err := net.ParseCIDR(strings.TrimSpace(raw))
@@ -97,13 +103,17 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 	if err != nil {
 		return Result{ExitCode: -1, Error: err.Error()}
 	}
-	var payload HTTPPayload
-	if err := json.Unmarshal(task.Payload, &payload); err != nil {
-		return Result{ExitCode: -1, Error: fmt.Sprintf("decode HTTP payload: %v", err)}
+	payload, err := decodeHTTPPayload(task.Payload)
+	if err != nil {
+		return Result{ExitCode: -1, Error: err.Error()}
+	}
+	mask, err := httpSecretMask(payload)
+	if err != nil {
+		return Result{ExitCode: -1, Error: err.Error()}
 	}
 	target, err := url.Parse(strings.TrimSpace(payload.URL))
 	if err != nil {
-		return Result{ExitCode: -1, Error: fmt.Sprintf("parse HTTP URL: %v", err)}
+		return Result{ExitCode: -1, Error: "parse HTTP URL: invalid URL"}
 	}
 	if err := h.validateTarget(ctx, target); err != nil {
 		return Result{ExitCode: -1, Error: err.Error()}
@@ -112,9 +122,12 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 	if method == "" {
 		method = http.MethodGet
 	}
+	if _, ok := httpMethods[method]; !ok {
+		return Result{ExitCode: -1, Error: fmt.Sprintf("HTTP method %q is not allowed", method)}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, target.String(), strings.NewReader(payload.Body))
 	if err != nil {
-		return Result{ExitCode: -1, Error: fmt.Sprintf("build HTTP request: %v", err)}
+		return Result{ExitCode: -1, Error: mask.String(fmt.Sprintf("build HTTP request: %v", safeHTTPError(err)))}
 	}
 	for key, value := range payload.Headers {
 		lower := strings.ToLower(strings.TrimSpace(key))
@@ -122,20 +135,8 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 			lower == "x-vogo-shard-index" || lower == "x-vogo-shard-total" {
 			return Result{ExitCode: -1, Error: fmt.Sprintf("HTTP header %q is not allowed", key)}
 		}
-		req.Header.Set(key, value)
-	}
-	for key, secretKey := range payload.SecretHeaders {
-		lower := strings.ToLower(strings.TrimSpace(key))
-		if lower == "host" || lower == "connection" || lower == "proxy-authorization" ||
-			lower == "x-vogo-shard-index" || lower == "x-vogo-shard-total" {
-			return Result{ExitCode: -1, Error: fmt.Sprintf("HTTP header %q is not allowed", key)}
-		}
-		if req.Header.Get(key) != "" {
-			return Result{ExitCode: -1, Error: "HTTP plain and secret headers contain the same header"}
-		}
-		value, exists := h.secrets[strings.TrimSpace(secretKey)]
-		if !exists || strings.ContainsAny(value, "\r\n") {
-			return Result{ExitCode: -1, Error: "requested runtime secret is unavailable"}
+		if strings.ContainsAny(key+value, "\r\n") {
+			return Result{ExitCode: -1, Error: fmt.Sprintf("HTTP header %q is invalid", key)}
 		}
 		req.Header.Set(key, value)
 	}
@@ -143,26 +144,53 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 	req.Header.Set("X-Vogo-Shard-Total", strconv.Itoa(shardTotal))
 	response, err := h.client.Do(req)
 	if err != nil {
-		return Result{ExitCode: -1, Error: fmt.Sprintf("execute HTTP request: %v", safeHTTPError(err)), Retryable: true}
+		return Result{ExitCode: -1, Error: mask.String(fmt.Sprintf("execute HTTP request: %v", safeHTTPError(err))), Retryable: true}
 	}
 	defer response.Body.Close()
 	raw, readErr := io.ReadAll(io.LimitReader(response.Body, h.maxResponseBytes+1))
 	if readErr != nil {
-		return Result{ExitCode: -1, Error: fmt.Sprintf("read HTTP response: %v", readErr), Retryable: true}
+		return Result{ExitCode: -1, Error: mask.String(fmt.Sprintf("read HTTP response: %v", readErr)), Retryable: true}
 	}
-	truncated := int64(len(raw)) > h.maxResponseBytes
-	if truncated {
-		raw = raw[:h.maxResponseBytes]
+	output := mask.String(string(raw))
+	truncated := int64(len(raw)) > h.maxResponseBytes || int64(len(output)) > h.maxResponseBytes
+	if int64(len(output)) > h.maxResponseBytes {
+		output = output[:h.maxResponseBytes]
 	}
-	if logger != nil && len(raw) > 0 {
-		_ = logger.Write(protocol.StreamStdout, raw)
+	if logger != nil && len(output) > 0 {
+		_ = logger.Write(protocol.StreamStdout, []byte(output))
 	}
-	result := Result{ExitCode: response.StatusCode, Output: string(raw), OutputTruncated: truncated}
+	result := Result{ExitCode: response.StatusCode, Output: output, OutputTruncated: truncated}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		result.Error = "HTTP request returned " + response.Status
 		result.Retryable = response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500
 	}
 	return result
+}
+
+func decodeHTTPPayload(raw []byte) (HTTPPayload, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	var payload HTTPPayload
+	if err := decoder.Decode(&payload); err != nil {
+		return HTTPPayload{}, fmt.Errorf("decode HTTP payload: %w", err)
+	}
+	if decoder.More() {
+		return HTTPPayload{}, errors.New("decode HTTP payload: trailing data")
+	}
+	return payload, nil
+}
+
+// httpSecretMask 核对加密请求头的名字（必须是这次的请求头），返回遮挡它们的值用的 masker。
+func httpSecretMask(payload HTTPPayload) (masker, error) {
+	values := make([]string, 0, len(payload.SecretHeaders))
+	for _, name := range payload.SecretHeaders {
+		value, ok := payload.Headers[name]
+		if !ok {
+			return masker{}, fmt.Errorf("secret HTTP header %q is not one of the request headers", name)
+		}
+		values = append(values, value)
+	}
+	return newMasker(values), nil
 }
 
 func safeHTTPError(err error) error {

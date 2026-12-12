@@ -3,18 +3,19 @@ package jobcenter
 import (
 	"encoding/json"
 	"math"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"vogo-agent-scriptspec"
 
 	"vogo/internal/library/i18n"
 	jobmodel "vogo/internal/model/jobcenter"
 )
 
+// supportedHandlers 是任务类型：http 由 Agent 替 Server 发请求；python、go 只能启动编进 Agent 程序的内置脚本。
 var supportedHandlers = map[string]struct{}{
-	"http": {}, "command": {}, "shell": {}, "python": {},
-	"nodejs": {}, "php": {}, "powershell": {},
+	handlerTypeHTTP: {}, scriptspec.TypePython: {}, scriptspec.TypeGo: {},
 }
 
 const (
@@ -24,17 +25,18 @@ const (
 	maxCompletionErrorBytes      = 64 * 1024
 	maxPublicAgentLogChunkBytes  = 64 * 1024
 	maxCompletionSerializedBytes = maxCompletionOutputBytes + maxCompletionErrorBytes + 32
-	maxScriptBytes               = 128 * 1024
 	maxHTTPBodyBytes             = 128 * 1024
-	maxProcessArgs               = 256
-	maxProcessEnv                = 256
 	maxHTTPHeaders               = 128
+	maxHTTPHeaderNameBytes       = 128
+	maxHTTPHeaderValueBytes      = 8192
 	maxAgentLabels               = 64
 	maxAgentCapabilities         = 32
 	maxAgentSlots                = 1000
 	maxAgentRunningAttempts      = maxAgentSlots
 	maxAgentLeaseRenewals        = maxAgentSlots
 	maxAgentCommandMessageBytes  = 1024
+	// maxAgentScripts 是一个 Agent 注册时最多报的内置脚本数。脚本编进 Agent 程序、靠代码评审增加，256 个足够。
+	maxAgentScripts = 256
 	// maxAgentLabelKeyBytes、maxAgentLabelValueBytes 是 Agent 注册标签的键值上限。任务的 Agent 标签选择器沿用同一上限：
 	// 能注册的标签都能被选中，更长的键值不可能匹配任何 Agent。
 	maxAgentLabelKeyBytes   = 128
@@ -64,8 +66,6 @@ const (
 	dependencyCascadeTriggerBudget = 200
 	// maxHTTPURLBytes 是 HTTP 任务 URL 的字节上限，与常见 Web 服务器和代理接受的请求行长度（8 KiB）一致。
 	maxHTTPURLBytes = 8192
-	// maxCommandBytes 是命令任务 command 的字节上限。command 是可执行文件名或路径，与工作目录同按 Linux PATH_MAX（4096）限制。
-	maxCommandBytes = 4096
 	// maxTriggerRequestIdRunes 是后台手动触发和开放接口触发的幂等键字符上限。幂等键拼进 trigger_key（varchar 128）：
 	// 触发类型最长 14 个字符、任务 ID 最长 19 位，加两个分隔符后留给幂等键的不到 93 个字符，取 64。
 	maxTriggerRequestIdRunes = 64
@@ -78,34 +78,23 @@ func effectiveAgentLogChunkBytes(configured int) int {
 	return min(configured, maxPublicAgentLogChunkBytes)
 }
 
-func requiresTrustedExecution(handlerType string) bool {
+// isScriptHandler 判断任务类型是不是内置脚本（python、go）。管理这类任务要有脚本任务权限。
+func isScriptHandler(handlerType string) bool {
 	switch strings.TrimSpace(handlerType) {
-	case "command", "shell", "python", "nodejs", "php", "powershell":
+	case scriptspec.TypePython, scriptspec.TypeGo:
 		return true
 	default:
 		return false
 	}
 }
 
-func trustedExecutionHandlerTypes() []string {
-	return []string{"command", "shell", "python", "nodejs", "php", "powershell"}
-}
-
-func validateTrustedJobExecution(handlerType string, trustedExecution, hasScriptPermission, requireScriptPermission bool) error {
-	if !requiresTrustedExecution(handlerType) {
-		return nil
-	}
-	if !trustedExecution {
-		return businessErrorWrap(errRuntimeEnvironmentUnavailable, "job.script_requires_trusted_environment")
-	}
-	if requireScriptPermission && !hasScriptPermission {
-		return permissionError("job.script_permission_required")
-	}
-	return nil
+// scriptHandlerTypes 是内置脚本的任务类型，用于按类型筛选的查询。
+func scriptHandlerTypes() []string {
+	return []string{scriptspec.TypePython, scriptspec.TypeGo}
 }
 
 func validateScriptJobPermission(handlerType string, hasScriptPermission bool) error {
-	if requiresTrustedExecution(handlerType) && !hasScriptPermission {
+	if isScriptHandler(handlerType) && !hasScriptPermission {
 		return permissionError("job.script_permission_required")
 	}
 	return nil
@@ -138,7 +127,7 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 	if _, ok := supportedHandlers[strings.TrimSpace(input.HandlerType)]; !ok {
 		return inputError("job.handler_type_unsupported")
 	}
-	if err := validateHandlerParams(input.HandlerType, input.HandlerParams); err != nil {
+	if err := validateHandlerParams(input.HandlerType, input.HandlerParams, secretParamNames(input.SecretParams)); err != nil {
 		return err
 	}
 	if input.TimeoutSeconds < 0 || input.RetryCount < 0 || input.RetryIntervalSeconds < 0 || input.ShardCount < 1 || input.MaxConcurrency < 1 {
@@ -221,89 +210,6 @@ func validateTriggerRequestId(requestId string) error {
 	return nil
 }
 
-func validateHandlerParams(handlerType string, params map[string]any) error {
-	if params == nil {
-		params = map[string]any{}
-	}
-	raw, err := json.Marshal(params)
-	if err != nil || len(raw) > maxHandlerParamsBytes {
-		return inputError("job.handler_params_too_large")
-	}
-	switch strings.TrimSpace(handlerType) {
-	case "http":
-		var payload struct {
-			URL     string            `json:"url"`
-			Method  string            `json:"method"`
-			Headers map[string]string `json:"headers"`
-			Body    string            `json:"body"`
-		}
-		if err = decodeHandlerParams(raw, &payload); err != nil {
-			return err
-		}
-		if strings.TrimSpace(payload.URL) == "" {
-			return inputError("job.http_url_required")
-		}
-		if len(payload.URL) > maxHTTPURLBytes {
-			return inputError("job.http_url_too_long", i18n.Params{"max": maxHTTPURLBytes})
-		}
-		method := strings.ToUpper(strings.TrimSpace(payload.Method))
-		if method == "" {
-			method = "GET"
-		}
-		allowedMethods := map[string]struct{}{"GET": {}, "POST": {}, "PUT": {}, "PATCH": {}, "DELETE": {}, "HEAD": {}}
-		if _, ok := allowedMethods[method]; !ok {
-			return inputError("job.http_method_unsupported")
-		}
-		if len(payload.Headers) > maxHTTPHeaders || len([]byte(payload.Body)) > maxHTTPBodyBytes {
-			return inputError("job.http_payload_too_large")
-		}
-		for key, value := range payload.Headers {
-			lower := strings.ToLower(strings.TrimSpace(key))
-			if lower == "host" || lower == "connection" || lower == "proxy-authorization" ||
-				lower == "x-vogo-shard-index" || lower == "x-vogo-shard-total" {
-				return inputError("job.http_header_forbidden", i18n.Params{"header": strconv.Quote(key)})
-			}
-			if key == "" || len(key) > 128 || len(value) > 8192 || strings.ContainsAny(key+value, "\r\n") {
-				return inputError("job.http_header_invalid")
-			}
-		}
-		return nil
-	case "command":
-		var payload struct {
-			Command string            `json:"command"`
-			Args    []string          `json:"args"`
-			Env     map[string]string `json:"env"`
-			Dir     string            `json:"dir"`
-		}
-		if err = decodeHandlerParams(raw, &payload); err != nil {
-			return err
-		}
-		if strings.TrimSpace(payload.Command) == "" {
-			return inputError("job.command_required")
-		}
-		if len(payload.Command) > maxCommandBytes {
-			return inputError("job.command_too_long", i18n.Params{"max": maxCommandBytes})
-		}
-		return validateProcessFields(payload.Args, payload.Env, payload.Dir)
-	case "shell", "python", "nodejs", "php", "powershell":
-		var payload struct {
-			Script string            `json:"script"`
-			Args   []string          `json:"args"`
-			Env    map[string]string `json:"env"`
-			Dir    string            `json:"dir"`
-		}
-		if err = decodeHandlerParams(raw, &payload); err != nil {
-			return err
-		}
-		if payload.Script == "" || len([]byte(payload.Script)) > maxScriptBytes {
-			return inputError("job.script_invalid")
-		}
-		return validateProcessFields(payload.Args, payload.Env, payload.Dir)
-	default:
-		return nil
-	}
-}
-
 func validateTriggerParams(params map[string]any) error {
 	raw, err := json.Marshal(normalizedJSONObject(params))
 	if err != nil || len(raw) > maxTriggerParamsBytes {
@@ -348,7 +254,29 @@ func validateAgentRegisterPayload(input jobmodel.AgentRegisterInput) ([]string, 
 			return nil, inputError("job.agent_label_invalid")
 		}
 	}
+	if err := validateAgentScripts(input.Scripts); err != nil {
+		return nil, err
+	}
 	return validateAgentCapabilities(input.Capabilities)
+}
+
+// validateAgentScripts 校验 Agent 报上来的内置脚本说明：个数有上限，每份说明都要合规，同一类型里不能重名。
+func validateAgentScripts(items []scriptspec.Spec) error {
+	if len(items) > maxAgentScripts {
+		return inputError("job.agent_scripts_too_many")
+	}
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		if err := scriptspec.ValidateSpec(item); err != nil {
+			return inputError("job.agent_script_invalid")
+		}
+		key := item.Type + "/" + item.Name
+		if _, exists := seen[key]; exists {
+			return inputError("job.agent_script_invalid")
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }
 
 func validateAgentHeartbeatPayload(input jobmodel.AgentHeartbeatInput) error {
@@ -455,34 +383,6 @@ func decodeHandlerParams(raw []byte, target any) error {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return inputError("job.handler_params_invalid")
-	}
-	return nil
-}
-
-func validateProcessFields(args []string, env map[string]string, dir string) error {
-	if len(args) > maxProcessArgs || len(env) > maxProcessEnv || len(dir) > 4096 {
-		return inputError("job.process_fields_too_large")
-	}
-	dir = strings.TrimSpace(dir)
-	if dir != "" {
-		clean := filepath.Clean(dir)
-		if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-			return inputError("job.work_dir_invalid")
-		}
-	}
-	for _, arg := range args {
-		if len(arg) > 8192 {
-			return inputError("job.command_arg_too_long")
-		}
-	}
-	for key, value := range env {
-		if key == "" || len(key) > 256 || len(value) > 8192 || strings.ContainsAny(key, "=\x00") || strings.ContainsRune(value, '\x00') {
-			return inputError("job.env_var_invalid", i18n.Params{"name": strconv.Quote(key)})
-		}
-		upper := strings.ToUpper(key)
-		if strings.HasPrefix(upper, "VOGO_AGENT_") || strings.HasPrefix(upper, "VOGO_TASK_") {
-			return inputError("job.env_var_reserved", i18n.Params{"name": strconv.Quote(key)})
-		}
 	}
 	return nil
 }

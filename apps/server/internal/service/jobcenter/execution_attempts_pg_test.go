@@ -25,7 +25,7 @@ type retriedShardsFixture struct {
 }
 
 func insertRetriedShardsTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, retried int) (retriedShardsFixture, error) {
-	environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return retriedShardsFixture{}, err
 	}

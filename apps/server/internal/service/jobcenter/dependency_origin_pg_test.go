@@ -22,14 +22,14 @@ type scriptChainFixture struct {
 
 func newScriptChainTx(ctx context.Context, tx gdb.TX) (scriptChainFixture, error) {
 	var chain scriptChainFixture
-	environment, err := insertTaskEnvironmentTx(ctx, tx, true)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return chain, err
 	}
 	if chain.parent, err = insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http"}); err != nil {
 		return chain, err
 	}
-	if chain.scriptChild, err = insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "shell"}); err != nil {
+	if chain.scriptChild, err = insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "python"}); err != nil {
 		return chain, err
 	}
 	if chain.httpChild, err = insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, HandlerType: "http"}); err != nil {
@@ -129,7 +129,7 @@ func TestOpenAPITriggerNeverStartsScriptDescendantsPostgres(t *testing.T) {
 			return err
 		}
 		// 第二层：HTTP 子任务结束后，它下面的脚本任务同样不能被带起。
-		grandchild, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: mustJobEnvironmentTx(ctx, tx, chain.httpChild), HandlerType: "shell"})
+		grandchild, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: mustJobEnvironmentTx(ctx, tx, chain.httpChild), HandlerType: "python"})
 		if err != nil {
 			return err
 		}

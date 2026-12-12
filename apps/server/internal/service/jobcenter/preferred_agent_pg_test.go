@@ -17,7 +17,7 @@ import (
 // 就能让环境里的任务停摆。首选只在分片可领取后的 preferredAgentClaimWindow 内有效。
 func TestPreferredAgentOnlyHoldsAShardForTheClaimWindowPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

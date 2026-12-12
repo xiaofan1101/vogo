@@ -9,7 +9,6 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/listfilter"
 	coreModel "vogo/internal/model"
@@ -17,7 +16,6 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/service/audituser"
-	systemaccess "vogo/internal/service/system/access"
 	"vogo/utility/batchids"
 )
 
@@ -26,14 +24,13 @@ const taskAgentType = "task"
 func (s *Service) TaskEnvironmentOptions(ctx context.Context) ([]jobmodel.TaskEnvironmentOption, error) {
 	tenantID := tenantIdFromContext(ctx)
 	var rows []struct {
-		Id               int64  `json:"id"`
-		Code             string `json:"code"`
-		Name             string `json:"name"`
-		IsDefault        bool   `json:"is_default"`
-		TrustedExecution bool   `json:"trusted_execution"`
+		Id        int64  `json:"id"`
+		Code      string `json:"code"`
+		Name      string `json:"name"`
+		IsDefault bool   `json:"is_default"`
 	}
 	err := dao.AgentRuntimeEnvironment.Ctx(ctx).As("e").
-		Fields("e.id,e.code,e.name,e.is_default,c.trusted_execution").
+		Fields("e.id,e.code,e.name,e.is_default").
 		InnerJoin(dao.AgentConfiguration.Table()+" c", "c.tenant_id=e.tenant_id AND c.runtime_environment_id=e.id AND c.agent_type='task' AND c.status='enabled' AND c.deleted_at IS NULL").
 		Where("e.tenant_id", tenantID).Where("e.status", "enabled").Where("e.deleted_at IS NULL").
 		Order("e.is_default DESC,e.created_at ASC").Scan(&rows)
@@ -43,8 +40,7 @@ func (s *Service) TaskEnvironmentOptions(ctx context.Context) ([]jobmodel.TaskEn
 	items := make([]jobmodel.TaskEnvironmentOption, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, jobmodel.TaskEnvironmentOption{
-			Id: row.Id, Code: row.Code, Name: row.Name,
-			IsDefault: row.IsDefault, TrustedExecution: row.TrustedExecution,
+			Id: row.Id, Code: row.Code, Name: row.Name, IsDefault: row.IsDefault,
 		})
 	}
 	return items, nil
@@ -95,8 +91,7 @@ func (s *Service) TaskAgentConfigurationList(ctx context.Context, input jobmodel
 			Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
 			RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy,
-			MaxConcurrency: row.MaxConcurrency, TrustedExecution: row.TrustedExecution,
-			Settings: settings, Revision: row.Revision, Status: row.Status,
+			MaxConcurrency: row.MaxConcurrency, Settings: settings, Revision: row.Revision, Status: row.Status,
 		})
 	}
 	if err := audituser.Fill(ctx, tenantID, items, func(item *jobmodel.TaskAgentConfigurationItem) *coreModel.AuditInfo {
@@ -114,15 +109,6 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 	if err := validateTaskAgentConfiguration(input); err != nil {
 		return err
 	}
-	if input.TrustedExecution {
-		allowed, err := systemaccess.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
-		if err != nil {
-			return err
-		}
-		if !allowed {
-			return permissionError("job.trusted_execution_requires_script_permission")
-		}
-	}
 	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		var existing entity.AgentConfiguration
@@ -134,36 +120,8 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 		if existing.Id == 0 {
 			return businessError("job.agent_config_not_found")
 		}
-		if existing.TrustedExecution && !input.TrustedExecution {
-			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
-				Where(do.JobDefinition{TenantId: tenantID, RuntimeEnvironmentId: existing.RuntimeEnvironmentId}).
-				WhereIn("handler_type", trustedExecutionHandlerTypes()).
-				Count()
-			if err != nil {
-				return err
-			}
-			if count > 0 {
-				return businessError("job.trusted_execution_has_script_jobs")
-			}
-			// 任务改了处理器类型或运行环境后，旧快照的脚本执行仍可能在排队或重试。拒绝关闭而不是静默取消：
-			// 运行中的脚本需要 Agent 配合终止，由管理员显式取消更可控；派发时还会按当前配置再复核一次。
-			activeScripts, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
-				Where(do.JobExecution{TenantId: tenantID, RuntimeEnvironmentId: existing.RuntimeEnvironmentId}).
-				WhereIn("status", activeExecutionStatuses).
-				WhereIn("definition_snapshot->>'handlerType'", trustedExecutionHandlerTypes()).
-				Count()
-			if err != nil {
-				return err
-			}
-			if activeScripts > 0 {
-				return businessError("job.trusted_execution_has_active_script_executions")
-			}
-		}
 		existingSettings, err := taskSettingsObject(existing.Settings)
 		if err != nil {
-			return err
-		}
-		if err = validateTaskSecretCollisions(input.Settings, existingSettings); err != nil {
 			return err
 		}
 		settings := mergeTaskAgentSettings(input.Settings, existingSettings)
@@ -171,8 +129,8 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 			Where(do.AgentConfiguration{Id: existing.Id, TenantId: tenantID}).
 			Data(do.AgentConfiguration{
 				RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
-				MaxConcurrency: input.MaxConcurrency, TrustedExecution: input.TrustedExecution,
-				Settings: gjson.New(settings), Revision: existing.Revision + 1, UpdatedBy: userID,
+				MaxConcurrency: input.MaxConcurrency,
+				Settings:       gjson.New(settings), Revision: existing.Revision + 1, UpdatedBy: userID,
 			}).Update()
 		if err != nil {
 			return err
@@ -270,26 +228,13 @@ func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationSaveInp
 func validateTaskAgentHotSettings(settings map[string]any) error {
 	if raw, exists := settings["handlers"]; exists {
 		handlers, ok := raw.(map[string]any)
-		if !ok || !taskKeysAllowed(handlers, "enabled", "allowedCommands", "maxOutputBytes", "killGraceSeconds") {
+		if !ok || !taskKeysAllowed(handlers, "enabled", "maxOutputBytes", "killGraceSeconds") {
 			return inputError("job.agent_handlers_unsupported_field")
 		}
-		var enabled []string
-		hasEnabled := false
 		if rawEnabled, exists := handlers["enabled"]; exists {
-			var valid bool
-			enabled, valid = taskStringSlice(rawEnabled)
-			hasEnabled = true
+			enabled, valid := taskStringSlice(rawEnabled)
 			if !valid || len(enabled) == 0 || !taskHandlerNamesAllowed(enabled) {
 				return inputError("job.agent_handlers_enabled_invalid")
-			}
-		}
-		if rawCommands, exists := handlers["allowedCommands"]; exists {
-			commands, valid := taskStringSlice(rawCommands)
-			if !valid || len(commands) > 256 {
-				return inputError("job.agent_allowed_commands_invalid")
-			}
-			if len(commands) == 0 && (!hasEnabled || taskStringSliceContains(enabled, "command")) {
-				return inputError("job.agent_allowed_commands_required")
 			}
 		}
 		for _, key := range []string{"maxOutputBytes", "killGraceSeconds"} {
@@ -322,10 +267,10 @@ func validateTaskAgentHotSettings(settings map[string]any) error {
 	}
 	if raw, exists := settings["runtime"]; exists {
 		runtimeSettings, ok := raw.(map[string]any)
-		if !ok || !taskKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables") {
+		if !ok || !taskKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes") {
 			return inputError("job.agent_runtime_unsupported_field")
 		}
-		for _, key := range []string{"maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables"} {
+		for _, key := range []string{"maxExecutionSeconds", "maxPayloadBytes"} {
 			if value, exists := runtimeSettings[key]; exists && !taskPositiveInteger(value) {
 				return inputError("job.agent_runtime_limit_invalid")
 			}
@@ -374,10 +319,9 @@ func taskStringSlice(value any) ([]string, bool) {
 }
 
 func taskHandlerNamesAllowed(items []string) bool {
-	allowed := map[string]struct{}{"command": {}, "shell": {}, "python": {}, "nodejs": {}, "php": {}, "powershell": {}, "http": {}}
 	seen := make(map[string]struct{}, len(items))
 	for _, item := range items {
-		if _, ok := allowed[item]; !ok {
+		if _, ok := supportedHandlers[item]; !ok {
 			return false
 		}
 		if _, duplicated := seen[item]; duplicated {
@@ -386,15 +330,6 @@ func taskHandlerNamesAllowed(items []string) bool {
 		seen[item] = struct{}{}
 	}
 	return true
-}
-
-func taskStringSliceContains(items []string, expected string) bool {
-	for _, item := range items {
-		if item == expected {
-			return true
-		}
-	}
-	return false
 }
 
 func taskPositiveInteger(value any) bool {
@@ -441,28 +376,6 @@ func taskSettingsObject(value *gjson.Json) (map[string]any, error) {
 		return nil, err
 	}
 	return result, nil
-}
-
-func validateTaskSecretCollisions(public, stored map[string]any) error {
-	value, exists := stored[consts.AgentSecretSettingsKey]
-	if !exists {
-		return nil
-	}
-	var envelope struct {
-		Items []struct {
-			Key string `json:"key"`
-		} `json:"items"`
-	}
-	raw, err := json.Marshal(value)
-	if err != nil || json.Unmarshal(raw, &envelope) != nil {
-		return businessError("job.agent_secret_config_corrupted")
-	}
-	for _, item := range envelope.Items {
-		if _, collision := public[item.Key]; collision {
-			return inputError("job.agent_config_key_conflict")
-		}
-	}
-	return nil
 }
 
 func mergeTaskAgentSettings(public, stored map[string]any) map[string]any {

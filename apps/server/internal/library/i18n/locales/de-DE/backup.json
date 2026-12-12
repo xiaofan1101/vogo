@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hash der Browserbindung im Anmeldeablauf",
   "backup.export_stripped_identity_ticket_payload": "Temporäre Daten des Anmeldeablaufs",
   "backup.export_stripped_identity_ticket_state_hash": "Fälschungsschutz-Hash des Anmeldeablaufs",
-  "backup.export_stripped_job_definition_snapshot": "Snapshot der Aufgabendefinition, einschließlich verschlüsselter Parameter",
-  "backup.export_stripped_job_handler_params": "Verschlüsselte Aufgabenparameter",
   "backup.export_stripped_job_trigger_params": "Verschlüsselte Auslöseparameter",
   "backup.export_stripped_login_device_hash": "Hash der Gerätekennung bei der Anmeldung",
   "backup.export_stripped_member_grant_proof_hash": "Hash des Autorisierungsnachweises für vertrauliche Mitgliedervorgänge",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Der Mandant der Sicherung stimmt nicht mit dem Quellmandanten überein.",
   "backup.tenant_purging": "Für den Mandanten läuft gerade die Bereinigung nach Ablauf, daher ist keine gleichzeitige Wiederherstellung möglich.",
   "backup.type_too_long": "Der Sicherungstyp darf höchstens 16 Zeichen lang sein.",
-  "backup.export_stripped_log_forward_secret": "Passwörter, Token oder API Keys der Ziele der Protokollweiterleitung"
+  "backup.export_stripped_log_forward_secret": "Passwörter, Token oder API Keys der Ziele der Protokollweiterleitung",
+  "backup.export_stripped_job_secret_params": "Chiffretext der verschlüsselten Job-Parameter"
 }

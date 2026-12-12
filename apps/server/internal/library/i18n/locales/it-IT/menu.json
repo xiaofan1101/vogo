@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Modifica attività",
   "menu.seed.JobCenterJobList": "Visualizza attività",
   "menu.seed.JobCenterJobScript": "Gestisci attività script",
-  "menu.seed.JobCenterJobScript_remark": "Consente di eseguire comandi e script nei Task Agent degli ambienti di runtime attendibili. È un'autorizzazione ad alto rischio.",
+  "menu.seed.JobCenterJobScript_remark": "Consente di gestire e avviare i job che eseguono gli script integrati dell’agent (Python, Go); permesso ad alto rischio",
   "menu.seed.JobCenterJobTrigger": "Attiva attività",
   "menu.seed.JobCenterJobs": "Attività",
   "menu.seed.JobCenterOverview": "Panoramica attività",

@@ -18,7 +18,9 @@ export type ExecutionStatus =
   | 'skipped'
   | 'succeeded'
   | 'timed_out';
-export type HandlerType = 'command' | 'http' | 'nodejs' | 'php' | 'powershell' | 'python' | 'shell';
+/** 任务类型：http 由 Agent 替 Server 发请求；python、go 只能启动编进 Agent 程序的内置脚本。 */
+export type HandlerType = 'go' | 'http' | 'python';
+export type ScriptParamType = 'boolean' | 'integer' | 'number' | 'string';
 export type JobStatus = 'disabled' | 'enabled';
 export type MisfirePolicy = 'catch_up' | 'fire_once' | 'ignore';
 export type RouteStrategy =
@@ -74,7 +76,6 @@ export namespace JobCenterApi {
     id: string;
     isDefault: boolean;
     name: string;
-    trustedExecution: boolean;
   }
 
   export interface TaskAgentConfiguration extends AuditInfo {
@@ -88,7 +89,6 @@ export namespace JobCenterApi {
     routeStrategy: Exclude<RouteStrategy, 'inherit'>;
     settings: Record<string, unknown>;
     status: JobStatus;
-    trustedExecution: boolean;
   }
 
   export interface TaskAgentConfigurationListParams extends PageParams {
@@ -103,7 +103,36 @@ export namespace JobCenterApi {
     maxConcurrency: number;
     routeStrategy: TaskAgentConfiguration['routeStrategy'];
     settings: Record<string, unknown>;
-    trustedExecution: boolean;
+  }
+
+  /** 内置脚本说明里的一个参数。 */
+  export interface ScriptParam {
+    description: string;
+    enum: null | string[];
+    max: null | number;
+    maxLength: number;
+    min: null | number;
+    name: string;
+    pattern: string;
+    required: boolean;
+    type: ScriptParamType;
+  }
+
+  /** 运行环境里 Agent 报上来的一个内置脚本。 */
+  export interface Script {
+    agentCount: number;
+    description: string;
+    digest: string;
+    name: string;
+    params: ScriptParam[];
+    timeoutSeconds: number;
+    type: Exclude<HandlerType, 'http'>;
+  }
+
+  /** 勾选了加密的参数（脚本参数名或 HTTP 请求头名）；不带 value 表示沿用已保存的值。 */
+  export interface SecretParam {
+    name: string;
+    value?: string;
   }
 
   export interface JobDependency {
@@ -165,15 +194,18 @@ export namespace JobCenterApi {
     retryCount: number;
     retryIntervalSeconds: number;
     routeStrategy: RouteStrategy;
+    secretParams: SecretParam[];
     triggerType: ScheduleType;
     shardCount: number;
     timeoutSeconds: number;
     timezone: string;
   }
 
-  export interface JobDetail extends Omit<JobSaveParams, 'enabled' | 'id'> {
+  export interface JobDetail extends Omit<JobSaveParams, 'enabled' | 'id' | 'secretParams'> {
     createdAt: string;
     id: string;
+    /** 已保存值的加密参数名；值不返回。 */
+    secretParams: string[];
     status: JobStatus;
     updatedAt: string;
   }
@@ -349,6 +381,7 @@ const endpoints = {
   jobTrigger: '/admin/job-center/jobs/trigger',
   overview: '/admin/job-center/overview',
   taskEnvironmentOptions: '/admin/job-center/environments/options',
+  taskEnvironmentScripts: '/admin/job-center/environments/scripts',
 } as const;
 
 export async function getJobCenterOverviewApi() {
@@ -359,6 +392,13 @@ export async function getTaskEnvironmentOptionsApi() {
   return requestClient.get<{ items: JobCenterApi.TaskEnvironmentOption[] }>(
     endpoints.taskEnvironmentOptions,
   );
+}
+
+/** 运行环境里可用的内置脚本，编辑 Python、Go 任务时选择。 */
+export async function getTaskEnvironmentScriptsApi(environmentId: string) {
+  return requestClient.get<{ items: JobCenterApi.Script[] }>(endpoints.taskEnvironmentScripts, {
+    params: { environmentId },
+  });
 }
 
 export async function getTaskAgentConfigurationsApi(

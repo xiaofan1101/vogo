@@ -89,7 +89,7 @@ GoFrame 资源代码先生成到本次临时目录，再替换指定的 `zz_buil
 首次部署可以使用独立脚本生成网关和 Agent 接入所需的两套信任根：
 
 ```bash
-./scripts/generate-agent-pki.sh \
+./scripts/vogo/generate-agent-pki.sh \
   --server-name scheduler.example.com \
   --dns agent-gateway.example.com \
   --ip 10.0.0.10
@@ -130,8 +130,11 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 本地调试未设置 `VOGO_SERVER_CONFIG` 时，默认读取 `apps/server/manifest/config`。线上不需要配置目录，
 配置已在 `build/package <环境名>` 时打进程序。
 
-- 固定基础配置只包含所有租户共享的 SaaS WSS 地址、Server Name、运行限制和本地相对路径；
-  禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token 或 `caFile`。
+- 固定基础配置只包含所有租户共享的 SaaS WSS 地址、Server Name、运行限制、启用的任务类型和内置脚本设置；
+  禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token、`caFile` 或任何数据目录下的路径。
+- Agent 数据目录固定：发布模板（`build/package`）用 `-ldflags "-X vogo-task-agent/internal/config.buildMode=release"`
+  标记，数据在 `/data/vogo/agent`（Windows `C:\ProgramData\vogo\agent`）；本地运行不加标记，数据在 Agent 运行目录下的
+  `vogo/agent`，即 `.dev/agents/vogo/agent`。
 - `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的本地配置目录。本地启动时脚本把它复制到 `.dev/runtime/server-config/config.yaml`，
   只改 `agentManager.enabled/address/tls.certFile/tls.keyFile/packaging.templateDir` 指向本地网关和 `.dev` 的证书、模板，
   再用命令行参数 `--gf.gcfg.path` 让 Server 读这份配置；运行模式照原配置的 `system.mode`（本地是 develop）。
@@ -153,7 +156,9 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
   “Agent中心 / Agent管理”手工批准后才可用。客户端 CA 尚未配置或 Server 暂不可用时，
   Agent 保持运行并按 1、2、4、5 秒上限退避重试；配置完成后会自动继续接入。
 - 下载后的 Agent 不读取外部配置。机器 ID、Agent ID、Bearer Token、客户端证书和私钥由
-  Agent 首次运行时生成并写入其本地数据目录。
+  Agent 首次运行时生成并写入其数据目录。
+- 本地 Agent 启用 `http`、`python`、`go` 三种任务类型；Python 内置脚本用本机 `/usr/bin/python3` 运行（macOS 自带）。
+  批准节点后，任务中心编辑 Python、Go 任务时就能选到它报上来的内置脚本（例如 `example_echo`）。
 - `VOGO_DEV_DIR`、`VOGO_RUNTIME_DIR` 和 `VOGO_AGENT_RUN_DIR` 可覆盖本地构建、运行状态和 Agent 目录；
   `VOGO_AGENT_TEMPLATE_DIR` 覆盖写进本地 Server 配置的模板目录（默认 `.dev/templates`）；
   `VOGO_RELEASE_DIR` 只覆盖生产 `build/package` 输出根目录，`VOGO_SERVER_DEPLOY_DIR` 覆盖各环境配置所在目录。
@@ -207,8 +212,8 @@ Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二�
 ## 脚本契约测试
 
 ```bash
-bash scripts/tests/vogo_test.sh
-bash scripts/tests/generate_agent_pki_test.sh
+bash scripts/vogo/tests/vogo_test.sh
+bash scripts/vogo/tests/generate_agent_pki_test.sh
 ```
 
 第一项测试通过 `--dry-run` 和隔离的假进程验证组件发现、构建、打包、启动、状态和停止契约，
@@ -217,6 +222,6 @@ bash scripts/tests/generate_agent_pki_test.sh
 第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
 防覆盖和参数边界，退出时删除全部测试密钥。
 
-CI 在两个前端生产构建后运行 `scripts/ci/test-embedded-frontends.sh`，使用真实 GoFrame 资源打包、校验两个首页及其 JS/CSS 引用，并编译 Server。该检查不启动 Server、不需要业务数据库或 Agent 密钥；临时资源代码与二进制在退出时清理。
+CI 在两个前端生产构建后运行 `scripts/vogo/ci/test-embedded-frontends.sh`，使用真实 GoFrame 资源打包、校验两个首页及其 JS/CSS 引用，并编译 Server。该检查不启动 Server、不需要业务数据库或 Agent 密钥；临时资源代码与二进制在退出时清理。
 
 2026-09-27 验证：两套生产 dist 经真实 `gf pack` 后，内嵌首页及本地资源引用检查通过，Server 编译通过；全量 Go 测试、磁盘/内嵌门户 GET/HEAD 与缺失返回 404、隔离构建和重启夹具均通过。没有启动实际业务服务或完整 Agent 发布；Agent 发布配置仍需由部署环境提供。没有额外主动逻辑。

@@ -20,7 +20,7 @@ import (
 // 告警规则也比对只读字段的话，猜对猜错会得到不同的错误；它必须先给出与写入时相同的范围检查结果。
 func TestFieldGuardAnswersOutOfScopeJobsAndAlertRulesLikeTheServicePostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

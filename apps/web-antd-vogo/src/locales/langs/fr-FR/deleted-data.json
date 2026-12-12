@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "{records} fichiers seront définitivement supprimés. Après envoi, aucune restauration n'est possible ; les enregistrements ne sont retirés qu'une fois les fichiers d'origine supprimés par la tâche de nettoyage, et sont conservés en cas d'échec pour permettre une nouvelle tentative.",
   "fileCleanup": "Le fichier est en cours de nettoyage et ne peut pas être restauré.",
   "restoreDisabledNotice": "Les éléments restaurés restent désactivés : vérifiez leur configuration avant de les activer manuellement. Les tâches, publications et notifications ne sont pas rejouées.",
-  "restoreAgentNotice": "Les environnements et configurations restaurés restent désactivés, l'autorisation d'exécution de confiance doit être reconfirmée et les anciens identifiants d'accès ne sont pas réactivés.",
+  "restoreAgentNotice": "Les environnements et configurations restaurés restent désactivés et les anciens identifiants ne sont pas réactivés.",
   "restoreJobNotice": "Les tâches restaurées restent désactivées et le déclenchement par API reste fermé ; elles doivent être reconfigurées. Les exécutions passées ne sont pas rattrapées.",
   "restoreDraftNotice": "Seule la configuration de l'espace de travail est restaurée et la version brouillon mise à jour ; aucune configuration n'est publiée.",
   "open": "Données supprimées",

@@ -12,7 +12,7 @@ import (
 func TestStoredReasonCodesAreRegistered(t *testing.T) {
 	for _, key := range []string{
 		executionTimeoutError, agentLeaseExpiredReason, coveredByLaterExecutionReason, discardLaterReason,
-		queuedAttemptExpiredReason, untrustedExecutionCancelReason, attemptLogTruncatedNotice,
+		queuedAttemptExpiredReason, secretParamsUnavailableReason, attemptLogTruncatedNotice,
 		alertReasonSendingInterrupted, alertReasonStaleCancelled, alertReasonCancelledByAdmin, alertReasonRuleDisabled,
 		alertReasonRuleDeleted, alertReasonReceiverRemoved, alertReasonDeliveryFailed,
 		alertInboxTitleKey, alertInboxContentKey, alertmail.BudgetExceededReason, alertmail.ReceiverInvalidReason,

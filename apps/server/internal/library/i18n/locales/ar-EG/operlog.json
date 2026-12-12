@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "حذف المفتاح الرئيسي السابق",
   "operlog.actions.sync_local_key": "مزامنة المفتاح الرئيسي المحلي",
   "operlog.modules.server-center": "مركز Server",
-  "operlog.actions.sync-master-key": "مزامنة المفتاح الرئيسي المحلي"
+  "operlog.actions.sync-master-key": "مزامنة المفتاح الرئيسي المحلي",
+  "operlog.actions.scripts": "البرامج النصية المدمجة"
 }

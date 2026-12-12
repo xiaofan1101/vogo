@@ -24,7 +24,6 @@ func agentManagerRoutes(group *ghttp.RouterGroup) {
 		group.Bind(agentmanager.AgentManager.ConfigurationStatus)
 		group.Bind(agentmanager.AgentManager.ConfigurationPackage)
 		group.Bind(agentmanager.AgentManager.ConfigurationPackageReadiness)
-		group.Bind(agentmanager.AgentManager.ConfigurationSecretTest)
 		group.Bind(agentmanager.AgentManager.CertificateAuthorityList)
 		group.Bind(agentmanager.AgentManager.CertificateAuthoritySave)
 		group.Bind(agentmanager.AgentManager.CertificateAuthorityStatus)

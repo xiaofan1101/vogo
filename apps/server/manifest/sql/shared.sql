@@ -1258,7 +1258,6 @@ CREATE TABLE shared.agent_configuration (
     route_strategy character varying(32) DEFAULT 'round_robin'::character varying NOT NULL,
     block_strategy character varying(32) DEFAULT 'serial'::character varying NOT NULL,
     max_concurrency integer DEFAULT 100 NOT NULL,
-    trusted_execution boolean DEFAULT false NOT NULL,
     settings jsonb DEFAULT '{}'::jsonb NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
     status character varying(16) DEFAULT 'enabled'::character varying NOT NULL,
@@ -1325,6 +1324,7 @@ CREATE TABLE shared.agent_node (
     arch character varying(32) DEFAULT ''::character varying NOT NULL,
     labels jsonb DEFAULT '{}'::jsonb NOT NULL,
     capabilities jsonb DEFAULT '[]'::jsonb NOT NULL,
+    scripts jsonb DEFAULT '[]'::jsonb NOT NULL,
     total_slots integer DEFAULT 1 NOT NULL,
     available_slots integer DEFAULT 0 NOT NULL,
     config_revision bigint DEFAULT 0 NOT NULL,
@@ -1347,6 +1347,7 @@ CREATE TABLE shared.agent_node (
     CONSTRAINT chk_agent_node_slots CHECK (total_slots > 0 AND available_slots >= 0 AND available_slots <= total_slots),
     CONSTRAINT chk_agent_node_labels CHECK (jsonb_typeof(labels) = 'object'),
     CONSTRAINT chk_agent_node_capabilities CHECK (jsonb_typeof(capabilities) = 'array'),
+    CONSTRAINT chk_agent_node_scripts CHECK (jsonb_typeof(scripts) = 'array'),
     CONSTRAINT chk_agent_node_status CHECK (status IN ('pending', 'online', 'offline', 'draining', 'disabled', 'revoked'))
 );
 -- shared.agent_certificate_authority
@@ -1482,6 +1483,7 @@ CREATE TABLE shared.job_definition (
     misfire_policy character varying(16) DEFAULT 'ignore'::character varying NOT NULL,
     handler_type character varying(32) NOT NULL,
     handler_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    secret_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     agent_selector jsonb DEFAULT '{}'::jsonb NOT NULL,
     route_strategy character varying(32) DEFAULT 'inherit'::character varying NOT NULL,
     block_strategy character varying(32) DEFAULT 'inherit'::character varying NOT NULL,
@@ -1504,15 +1506,17 @@ CREATE TABLE shared.job_definition (
     CONSTRAINT chk_job_definition_schedule CHECK (schedule_type IN ('cron', 'fixed_interval', 'fixed_delay', 'none')),
     CONSTRAINT chk_job_definition_schedule_value CHECK ((schedule_type = 'cron' AND cron_expression <> '') OR (schedule_type IN ('fixed_interval', 'fixed_delay') AND interval_seconds >= 10) OR schedule_type = 'none'),
     CONSTRAINT chk_job_definition_misfire CHECK (misfire_policy IN ('ignore', 'fire_once', 'catch_up')),
-    CONSTRAINT chk_job_definition_handler CHECK (handler_type IN ('http', 'command', 'shell', 'python', 'nodejs', 'php', 'powershell')),
+    CONSTRAINT chk_job_definition_handler CHECK (handler_type IN ('http', 'python', 'go')),
     CONSTRAINT chk_job_definition_route CHECK (route_strategy IN ('inherit', 'first', 'last', 'round_robin', 'random', 'consistent_hash', 'lfu', 'lru', 'failover', 'busyover', 'sharding_broadcast')),
     CONSTRAINT chk_job_definition_block CHECK (block_strategy IN ('inherit', 'serial', 'discard_later', 'cover_early')),
     CONSTRAINT chk_job_definition_limits CHECK (timeout_seconds >= 0 AND retry_count >= 0 AND retry_interval_seconds >= 0 AND shard_count BETWEEN 1 AND 1000 AND max_concurrency > 0),
-    CONSTRAINT chk_job_definition_json CHECK (jsonb_typeof(handler_params) = 'object' AND jsonb_typeof(agent_selector) = 'object'),
+    CONSTRAINT chk_job_definition_json CHECK (jsonb_typeof(handler_params) = 'object' AND jsonb_typeof(secret_params) = 'object' AND jsonb_typeof(agent_selector) = 'object'),
     CONSTRAINT chk_job_definition_status CHECK (status IN ('disabled', 'enabled')),
     delete_batch_id bigint
 );
 COMMENT ON COLUMN shared.job_definition.delete_batch_id IS '所属主记录删除批次；独立删除为空';
+COMMENT ON COLUMN shared.job_definition.handler_params IS '不加密的任务配置：Python、Go 任务是脚本名称、参数和加密参数名（secretParams），HTTP 任务是地址、方法、请求头、请求体和加密请求头名（secretHeaders）';
+COMMENT ON COLUMN shared.job_definition.secret_params IS '填写人勾选加密的参数值（名称到值），用平台主密钥信封加密，绑定租户和任务编号；执行快照不存';
 -- shared.job_dependency
 CREATE TABLE shared.job_dependency (
     id bigint NOT NULL,
@@ -1617,6 +1621,8 @@ CREATE TABLE shared.job_execution_attempt (
     retryable boolean DEFAULT true NOT NULL,
     result jsonb DEFAULT '{}'::jsonb NOT NULL,
     error_message text DEFAULT ''::text NOT NULL,
+    agent_version character varying(32) DEFAULT ''::character varying NOT NULL,
+    script_digest character varying(64) DEFAULT ''::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT job_execution_attempt_pkey PRIMARY KEY (id),
@@ -2194,6 +2200,7 @@ COMMENT ON TABLE shared.agent_node IS '通用 Agent 节点、运行状态与凭�
 COMMENT ON COLUMN shared.agent_node.machine_id IS '宿主机器稳定标识，同一机器上的不同 Agent 实例共享';
 COMMENT ON COLUMN shared.agent_node.agent_id IS '具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例';
 COMMENT ON COLUMN shared.agent_node.secret_hash IS '完整 Bearer token 的 SHA-256 哈希，不保存明文凭证';
+COMMENT ON COLUMN shared.agent_node.scripts IS 'Agent 注册时报的内置脚本说明（类型、名称、参数清单、内容摘要），只能按名称启动这些脚本';
 COMMENT ON COLUMN shared.agent_node.drain_requested IS '管理员要求排空；Agent 停机时自己报的排空只记在 status，重启后不保留';
 COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥只保存用平台加密主密钥信封加密的密文';
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
@@ -2229,6 +2236,8 @@ COMMENT ON TABLE shared.job_execution IS '任务执行实例';
 COMMENT ON TABLE shared.job_execution_shard IS '任务执行分片';
 COMMENT ON TABLE shared.job_execution_attempt IS '分片执行尝试与租约';
 COMMENT ON COLUMN shared.job_execution_attempt.lease_token IS '数据库单调递增 fencing token；Agent 协议以 opaque string 传输';
+COMMENT ON COLUMN shared.job_execution_attempt.agent_version IS '分配这次尝试时 Agent 的版本';
+COMMENT ON COLUMN shared.job_execution_attempt.script_digest IS '分配这次尝试时 Agent 报的 Python 脚本内容摘要（SHA-256），Go 脚本和 HTTP 任务为空';
 COMMENT ON COLUMN shared.job_execution_attempt.log_bytes IS '已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入';
 COMMENT ON TABLE shared.job_log_chunk IS '可增量拉取的执行日志块';
 COMMENT ON TABLE shared.job_alert_rule IS '任务失败等事件的告警规则';
@@ -2489,9 +2498,9 @@ INSERT INTO shared.agent_runtime_environment (id, tenant_id, code, name, descrip
 VALUES
   (1500001, 'default', 'default', 'Default Runtime', 'Default Agent runtime environment', TRUE, 'enabled', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.agent_configuration
-INSERT INTO shared.agent_configuration (id, tenant_id, runtime_environment_id, agent_type, route_strategy, block_strategy, max_concurrency, trusted_execution, settings, revision, status, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+INSERT INTO shared.agent_configuration (id, tenant_id, runtime_environment_id, agent_type, route_strategy, block_strategy, max_concurrency, settings, revision, status, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1500101, 'default', 1500001, 'task', 'round_robin', 'serial', 100, FALSE, '{"diagnosticIntervalSeconds":30,"diagnosticRetentionDays":30}'::jsonb, 1, 'enabled', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1500101, 'default', 1500001, 'task', 'round_robin', 'serial', 100, '{"diagnosticIntervalSeconds":30,"diagnosticRetentionDays":30}'::jsonb, 1, 'enabled', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_menu
 INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

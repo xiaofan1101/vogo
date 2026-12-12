@@ -61,9 +61,12 @@ require (
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
 	vogo-agent-bundle v0.0.0
+	vogo-agent-scriptspec v0.0.0
 )
 
 replace vogo-agent-bundle => ../agent/bundle
+
+replace vogo-agent-scriptspec => ../agent/scriptspec
 
 require (
 	cloud.google.com/go v0.123.0 // indirect

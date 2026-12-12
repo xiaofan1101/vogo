@@ -21,15 +21,6 @@ func (c *cAgentManager) ConfigurationList(ctx context.Context, req *adminapi.Con
 	}
 	items := make([]adminapi.ConfigurationItem, 0, len(data.Items))
 	for _, item := range data.Items {
-		secretSettings := make([]adminapi.SecretSettingItem, 0, len(item.SecretSettings))
-		for _, secret := range item.SecretSettings {
-			secretSettings = append(secretSettings, adminapi.SecretSettingItem{
-				Key: secret.Key, Provider: secret.Provider, Ciphertext: secret.Ciphertext,
-				KeyId: secret.KeyId, Region: secret.Region, Endpoint: secret.Endpoint,
-				VaultUrl: secret.VaultUrl, KeyVersion: secret.KeyVersion, Algorithm: secret.Algorithm,
-				AuthMethod: secret.AuthMethod, Configured: secret.Configured, AuthConfigured: secret.AuthConfigured,
-			})
-		}
 		items = append(items, adminapi.ConfigurationItem{
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id:        item.Id, RuntimeEnvironmentId: item.RuntimeEnvironmentId,
@@ -37,7 +28,6 @@ func (c *cAgentManager) ConfigurationList(ctx context.Context, req *adminapi.Con
 			AgentType:               item.AgentType,
 			CertificateAuthorityId:  item.CertificateAuthorityId,
 			CertificateValidityDays: item.CertificateValidityDays,
-			SecretSettings:          secretSettings,
 			Revision:                item.Revision, Status: item.Status,
 		})
 	}
@@ -45,24 +35,10 @@ func (c *cAgentManager) ConfigurationList(ctx context.Context, req *adminapi.Con
 }
 
 func (c *cAgentManager) ConfigurationSave(ctx context.Context, req *adminapi.ConfigurationSaveReq) (*adminapi.ConfigurationSaveRes, error) {
-	var secretSettings []agentmodel.SecretSettingSaveInput
-	if req.SecretSettings != nil {
-		secretSettings = make([]agentmodel.SecretSettingSaveInput, 0, len(req.SecretSettings))
-	}
-	for _, secret := range req.SecretSettings {
-		secretSettings = append(secretSettings, agentmodel.SecretSettingSaveInput{
-			Key: secret.Key, Provider: secret.Provider, Value: secret.Value, Ciphertext: secret.Ciphertext,
-			KeyId: secret.KeyId, Region: secret.Region, Endpoint: secret.Endpoint,
-			VaultUrl: secret.VaultUrl, KeyVersion: secret.KeyVersion, Algorithm: secret.Algorithm,
-			AuthMethod: secret.AuthMethod, AuthConfig: secret.AuthConfig,
-		})
-	}
 	id, err := agentmanagerService.AgentManager().ConfigurationSave(ctx, agentmodel.ConfigurationSaveInput{
 		Id: req.Id, RuntimeEnvironmentId: req.EnvironmentId, AgentType: req.AgentType,
 		CertificateAuthorityId:  req.CertificateAuthorityId,
-		CertificateValidityDays: req.CertificateValidityDays,
-		SecretSettingsMode:      req.SecretSettingsMode,
-		SecretSettings:          secretSettings, Enabled: req.Enabled,
+		CertificateValidityDays: req.CertificateValidityDays, Enabled: req.Enabled,
 	})
 	return &adminapi.ConfigurationSaveRes{Id: id}, err
 }
@@ -106,17 +82,6 @@ func (c *cAgentManager) ConfigurationPackageReadiness(ctx context.Context, req *
 	}
 	return &adminapi.ConfigurationPackageReadinessRes{
 		Ready: readiness.Ready, Reasons: readiness.Reasons, Version: readiness.Version, Targets: targets,
-	}, nil
-}
-
-func (c *cAgentManager) ConfigurationSecretTest(ctx context.Context, req *adminapi.ConfigurationSecretTestReq) (*adminapi.ConfigurationSecretTestRes, error) {
-	result, err := agentmanagerService.AgentManager().ConfigurationSecretTest(ctx, req.Id, req.Key)
-	if err != nil {
-		return nil, err
-	}
-	return &adminapi.ConfigurationSecretTestRes{
-		Success: result.Success, Provider: result.Provider, TestedAt: result.TestedAt,
-		Code: result.Code, Message: result.Message, TraceId: result.TraceId,
 	}, nil
 }
 

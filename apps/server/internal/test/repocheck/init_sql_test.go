@@ -72,11 +72,15 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 			return nil
 		})
 		t.AssertNil(err)
+		// 除初始化 SQL 外，只有手工测试数据的装入和清理两个文件（见 docs/vogo/development/test-data.md）；
+		// 它们不属于初始化，建库、集成测试和打包都按文件名只执行四个初始化文件。
 		t.Assert(sqlFiles, []string{
 			"../../../manifest/sql/devtool.sql",
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/shared.sql",
+			"../../../manifest/sql/test-data-cleanup.sql",
+			"../../../manifest/sql/test-data.sql",
 		})
 
 		initMatches, err := filepath.Glob("../../../manifest/sql/*.sql")
@@ -86,6 +90,8 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/shared.sql",
+			"../../../manifest/sql/test-data-cleanup.sql",
+			"../../../manifest/sql/test-data.sql",
 		})
 
 		migrationMatches, err := filepath.Glob("../../../manifest/migrations/*.sql")

@@ -242,10 +242,7 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		setColumn("httpMaxResponseBytes", "(c.settings #>> '{http,maxResponseBytes}')::bigint")
 		setColumn("runtimeMaxExecutionSeconds", "(c.settings #>> '{runtime,maxExecutionSeconds}')::bigint")
 		setColumn("runtimeMaxPayloadBytes", "(c.settings #>> '{runtime,maxPayloadBytes}')::bigint")
-		setColumn("runtimeMaxArguments", "(c.settings #>> '{runtime,maxArguments}')::bigint")
-		setColumn("runtimeMaxEnvironmentVariables", "(c.settings #>> '{runtime,maxEnvironmentVariables}')::bigint")
 		setColumn("allowedHandlers", "(c.settings #>> '{handlers,enabled}')")
-		setColumn("allowedCommands", "(c.settings #>> '{handlers,allowedCommands}')")
 		setColumn("allowedCidrs", "(c.settings #>> '{http,allowedCidrs}')")
 	}
 	if resource == "notice" || resource == "memberNotice" {

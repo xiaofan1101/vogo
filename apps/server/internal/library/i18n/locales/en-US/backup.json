@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Sign-in flow browser binding hash",
   "backup.export_stripped_identity_ticket_payload": "Temporary sign-in flow data",
   "backup.export_stripped_identity_ticket_state_hash": "Sign-in flow anti-forgery hash",
-  "backup.export_stripped_job_definition_snapshot": "Job definition snapshot, including encrypted parameters",
-  "backup.export_stripped_job_handler_params": "Encrypted job parameters",
   "backup.export_stripped_job_trigger_params": "Encrypted trigger parameters",
   "backup.export_stripped_login_device_hash": "Sign-in device fingerprint hash",
   "backup.export_stripped_member_grant_proof_hash": "Member sensitive operation authorization proof hash",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "The backup tenant does not match the source tenant.",
   "backup.tenant_purging": "The tenant is being purged after expiration and cannot be restored at the same time.",
   "backup.type_too_long": "The backup type cannot exceed 16 characters.",
-  "backup.export_stripped_log_forward_secret": "Log forwarding target passwords, tokens or API keys"
+  "backup.export_stripped_log_forward_secret": "Log forwarding target passwords, tokens or API keys",
+  "backup.export_stripped_job_secret_params": "Ciphertext of the job's encrypted parameters"
 }

@@ -31,7 +31,8 @@ var restoreSealedObjects = map[string]restoreSealedObject{
 	"admin_identity_sync_run": {column: "snapshot", purpose: systemidentity.IdentitySnapshotPurpose},
 	"notification_channel":    {column: "settings", purpose: notificationchannel.NotificationChannelPurpose},
 	"notification_delivery":   {column: "payload", purpose: notificationchannel.NotificationPayloadPurpose},
-	"job_definition":          {column: "handler_params", purpose: jobcenter.PurposeJobHandlerParams},
+	// 没有加密参数的任务存空对象。
+	"job_definition": {column: "secret_params", purpose: jobcenter.PurposeJobSecretParams, optional: true},
 }
 
 func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(ctx context.Context, table string, rows []map[string]interface{}) error {
@@ -60,13 +61,7 @@ func (r *tenantRestoreRewriter) decryptSourceRow(ctx context.Context, table stri
 		}
 		row["private_key_ciphertext"] = string(plain)
 	case "job_execution":
-		jobID := restoreInt64(row["job_id"])
-		definition := restoreJSONObject(row["definition_snapshot"])
-		if err := r.openObject(ctx, definition, restoreSealedObject{column: "handlerParams", purpose: jobcenter.PurposeExecutionHandlerParams}, jobID); err != nil {
-			return err
-		}
-		row["definition_snapshot"] = definition
-		return r.openObject(ctx, row, restoreSealedObject{column: "trigger_params", purpose: jobcenter.PurposeTriggerParams}, jobID)
+		return r.openObject(ctx, row, restoreSealedObject{column: "trigger_params", purpose: jobcenter.PurposeTriggerParams}, restoreInt64(row["job_id"]))
 	case "job_alert_rule":
 		receivers := restoreStringSlice(row["receivers"])
 		for index, stored := range receivers {
@@ -117,13 +112,7 @@ func (r *tenantRestoreRewriter) encryptTargetRow(ctx context.Context, table stri
 		}
 		row["private_key_ciphertext"] = map[string]any{envelope.JSONKey: sealed}
 	case "job_execution":
-		jobID := restoreInt64(row["job_id"])
-		definition := restoreJSONObject(row["definition_snapshot"])
-		if err := r.sealObject(ctx, definition, restoreSealedObject{column: "handlerParams", purpose: jobcenter.PurposeExecutionHandlerParams}, jobID); err != nil {
-			return err
-		}
-		row["definition_snapshot"] = definition
-		return r.sealObject(ctx, row, restoreSealedObject{column: "trigger_params", purpose: jobcenter.PurposeTriggerParams}, jobID)
+		return r.sealObject(ctx, row, restoreSealedObject{column: "trigger_params", purpose: jobcenter.PurposeTriggerParams}, restoreInt64(row["job_id"]))
 	case "job_alert_rule":
 		receivers := restoreStringSlice(row["receivers"])
 		for index, receiver := range receivers {

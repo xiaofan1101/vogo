@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "將永久刪除 {records} 個檔案。提交後無法復原，清理任務成功刪除原始檔案後才會移除紀錄；失敗時保留紀錄以供重試。",
   "fileCleanup": "檔案已進入清理流程，無法還原。",
   "restoreDisabledNotice": "還原後維持停用，請檢查設定後手動啟用；不會重新執行任務、發布或通知。",
-  "restoreAgentNotice": "還原後的環境和設定維持停用，可信執行授權需要重新確認，舊憑據不會恢復效力。",
+  "restoreAgentNotice": "恢復後的環境和設定保持停用，舊憑證不會復活。",
   "restoreJobNotice": "任務還原後維持停用，API 觸發入口維持關閉，需要重新設定；不會補執行歷史執行。",
   "restoreDraftNotice": "只還原工作區中的設定並更新草稿版本，不會發布設定。",
   "open": "已刪除資料",

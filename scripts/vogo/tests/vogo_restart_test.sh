@@ -3,7 +3,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -175,9 +175,9 @@ diff <(grep -v -e '^  enabled:' -e '^  address:' -e '^    certFile:' -e '^    ke
   <(grep -v -e '^  enabled:' -e '^  address:' -e '^    certFile:' -e '^    keyFile:' -e '^    templateDir:' "$runtime_config") >/dev/null \
   || fail 'local Server config must only change the Agent gateway settings'
 agent_pid="$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")"
-mkdir -p "$VOGO_DEV_DIR/server/logs" "$VOGO_AGENT_RUN_DIR/data/task"
+mkdir -p "$VOGO_DEV_DIR/server/logs" "$VOGO_AGENT_RUN_DIR/vogo/agent/task"
 printf 'keep Server logs\n' > "$VOGO_DEV_DIR/server/logs/keep"
-printf 'keep Agent identity\n' > "$VOGO_AGENT_RUN_DIR/data/task/identity"
+printf 'keep Agent identity\n' > "$VOGO_AGENT_RUN_DIR/vogo/agent/task/agent-id"
 
 seed_packed_files
 : > "$VOGO_TEST_EVENTS"
@@ -193,7 +193,7 @@ done
 [[ "$(<"$VOGO_RUNTIME_DIR/pids/server.pid")" != "$server_pid" ]] || fail 'Server PID did not change'
 [[ "$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")" != "$agent_pid" ]] || fail 'Agent PID did not change'
 [[ "$(<"$VOGO_DEV_DIR/server/logs/keep")" == 'keep Server logs' ]] || fail 'Server logs were overwritten'
-[[ "$(<"$VOGO_AGENT_RUN_DIR/data/task/identity")" == 'keep Agent identity' ]] || fail 'Agent identity was overwritten'
+[[ "$(<"$VOGO_AGENT_RUN_DIR/vogo/agent/task/agent-id")" == 'keep Agent identity' ]] || fail 'Agent identity was overwritten'
 
 server_pid="$(<"$VOGO_RUNTIME_DIR/pids/server.pid")"
 agent_pid="$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")"

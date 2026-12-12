@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -12,7 +13,6 @@ func TestLoadContentKeepsSaaSGatewayStaticAndAppliesBootstrapFooter(t *testing.T
 	base := []byte(`
 server:
   url: wss://agents.saas.example.com:8443
-  bearerTokenFile: data/credentials/bearer-token
   reconnectMin: 100ms
   reconnectMax: 5s
   pingInterval: 20s
@@ -20,14 +20,9 @@ server:
   writeTimeout: 10s
   maxMessageBytes: 4194304
   tls:
-    certFile: data/credentials/client.crt
-    keyFile: data/credentials/client.key
     serverName: agents.saas.example.com
 agent:
-  machineIdFile: data/machine-id
-  idFile: data/task/agent-id
   slots: 2
-  dataDir: data/task
 handlers:
   enabled: [http]
 http:
@@ -56,14 +51,14 @@ http:
 	if string(cfg.Server.TLS.CAPEM) != testRootCertificatePEM {
 		t.Fatal("embedded Server trust root was not loaded")
 	}
+	credentials := filepath.Join(directory, "task", "credentials")
 	for name, got := range map[string]string{
 		"bearer": cfg.Server.BearerTokenFile,
 		"cert":   cfg.Server.TLS.CertFile,
 		"key":    cfg.Server.TLS.KeyFile,
-		"data":   cfg.Agent.DataDir,
 	} {
-		if !filepath.IsAbs(got) || filepath.Dir(got) == "." {
-			t.Fatalf("%s path was not resolved against executable directory: %q", name, got)
+		if filepath.Dir(got) != credentials {
+			t.Fatalf("%s path is not in the fixed credentials directory: %q", name, got)
 		}
 	}
 }
@@ -85,3 +80,19 @@ agent:
 }
 
 const testRootCertificatePEM = "-----BEGIN CERTIFICATE-----\nTEST ROOT\n-----END CERTIFICATE-----\n"
+
+func TestSampleBaseConfigurationLoads(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "manifest", "config", "config.example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+		TenantID: "tenant-a", Environment: "default",
+	}, t.TempDir())
+	if err != nil {
+		t.Fatalf("the documented base configuration must load: %v", err)
+	}
+	if len(cfg.Handlers.Enabled) != 3 {
+		t.Fatalf("the sample must enable http, python and go: %v", cfg.Handlers.Enabled)
+	}
+}

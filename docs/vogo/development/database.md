@@ -164,6 +164,7 @@ Raw SQL 必须满足：
   - `public.sql`、`shared.sql`：表、索引、约束、RLS 策略和种子数据。由建表账号（线上是 Archery 等平台用的账号）依次执行，不出现任何数据库账号名、`GRANT`/`REVOKE`、`ALTER DEFAULT PRIVILEGES` 或 `DO` 语句块。`shared.sql` 开头的 `set_config('app.tenant_id', 'default', false)` 要和后面的种子数据在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 `default`。
   - `roles.sql`：线上唯一的运行账号 `vogo_app` 和它的授权。建完表后由运维用超级用户执行一次；账号名可以换成运维的命名，换名时一并改 `database.default.user`。PostgreSQL 的 `GRANT ... ON ALL TABLES` 只管执行时已有的表，所以它还对现有表的属主设了默认权限（`ALTER DEFAULT PRIVILEGES FOR ROLE`），以后建的表自动授权；换了建表账号时，对新账号也执行一次这两句。
   - `devtool.sql`：开发环境的可视化建表账号 `vogo_ddl`、`vogo_schema_owner` 和受控建表函数。代码生成在生产模式禁用，线上不执行；开发库和测试库在 `roles.sql` 之后执行。
+- 同目录的 `test-data.sql`、`test-data-cleanup.sql` 不属于初始化：是后台手工测试用的全系统测试数据和它的清理，只在开发库、测试库按需手工执行，建库、集成测试和打包都不执行它们。用法、账号和覆盖范围见[手工测试数据](test-data.md)；表结构或种子变化时同步更新这两个文件。
 - 禁止在初始化 SQL 中加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理语句；数据库清理由人工执行。
 - 禁止在同一 SQL 文件混写 PostgreSQL 与 MySQL 方言；未来引入 MySQL 时必须使用独立目录和独立结构契约测试。
 - 禁止只修改运行中的本地数据库；表结构变化必须同步初始化 SQL、主键、租户字段、RLS、索引、唯一约束、`CHECK`、字段注释、种子及测试。

@@ -122,7 +122,6 @@
     "lastTriggeredAt": "Last trigger",
     "maxConcurrency": "Maximum concurrency",
     "revision": "Configuration revision",
-    "trustedExecution": "Trusted execution",
     "leaderUserName": "Leader",
     "component": "Component path",
     "icon": "Icon",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "HTTP response limit (bytes)",
     "runtimeMaxExecutionSeconds": "Maximum execution time (seconds)",
     "runtimeMaxPayloadBytes": "Payload limit (bytes)",
-    "runtimeMaxArguments": "Argument limit",
-    "runtimeMaxEnvironmentVariables": "Environment variable limit",
     "allowedHandlers": "Enabled handlers",
-    "allowedCommands": "Allowed commands",
     "allowedCidrs": "Allowed CIDRs"
   },
   "groups": {

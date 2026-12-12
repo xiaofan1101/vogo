@@ -28,22 +28,17 @@
   "configuration": {
     "block": "預設阻塞策略",
     "concurrency": "最大並行數",
-    "description": "依執行環境管理僅屬於任務執行的預設策略、可信執行和 Task Agent 遠端設定",
+    "description": "按執行環境管理僅屬於任務執行的預設策略和 Task Agent 遠端設定",
     "edit": "編輯 Task Agent 設定",
     "environment": "執行環境",
     "invalidSettings": "遠端設定必須是有效的 JSON 物件",
-    "no": "否",
     "reservedSettings": "遠端設定不能使用以 __vogo 開頭的 Server 保留欄位",
     "revision": "設定版本",
     "route": "預設路由策略",
     "saved": "Task Agent 設定已儲存",
     "settings": "遠端設定（JSON）",
     "settingsHint": "Server 依 revision 透過 config 長連線下發。最上層僅支援 diagnosticIntervalSeconds（5–3600）、diagnosticRetentionDays（1–365，僅供 Server 使用）、handlers、http 和 runtime；maxConcurrency 請使用上方欄位設定，Agent 仍會驗證二進位檔內建的安全上限。",
-    "title": "Task Agent 設定",
-    "trusted": "可信執行",
-    "trustedHint": "啟用後允許此執行環境執行指令和指令碼任務，請確保 Task Agent 執行在隔離的環境中。",
-    "trustedPermissionRequired": "啟用可信執行需要指令碼任務權限；沒有該權限時仍可關閉現有的可信設定。",
-    "yes": "是"
+    "title": "Task Agent 設定"
   },
   "jobs": {
     "addDependency": "新增父任務相依",
@@ -82,14 +77,13 @@
     "misfirePolicy": "錯過排程策略",
     "name": "任務名稱",
     "nextTriggerAt": "下次排程",
-    "parameters": "任務參數",
     "retryCount": "失敗重試次數",
     "retryInterval": "重試間隔（秒）",
     "removeDependency": "移除",
     "routeStrategy": "路由策略",
     "schedule": "排程設定",
     "scheduleType": "排程類型",
-    "scriptExecutionWarning": "指令與指令碼任務會在 Task Agent 上執行遠端程式碼，只能選擇已隔離的可信執行環境。",
+    "scriptExecutionWarning": "Python、Go 任務只執行編譯在 Agent 程式裡的內建腳本，Server 只下發腳本名稱和參數；管理這類任務需要腳本任務權限。",
     "scriptPermissionWarning": "您沒有指令碼任務權限。目前設定僅供識別；如需儲存，請改為 HTTP Handler 或聯絡管理員授權。",
     "shardCount": "分片數",
     "shardCountHelp": "單次執行最多 1000 個分片（含分片廣播展開後的 Agent 數）",
@@ -101,7 +95,24 @@
     "triggerConfirm": "確定要立即執行任務「{name}」嗎？",
     "triggerParams": "觸發參數（JSON）",
     "triggered": "已建立執行紀錄 {id}",
-    "untrustedEnvironment": "{name}（未啟用可信執行）"
+    "script": "內建腳本",
+    "scriptPlaceholder": "選擇執行環境裡 Agent 提供的內建腳本",
+    "noScripts": "這個執行環境的 Agent 還沒有回報這類內建腳本",
+    "scriptAgents": "{count} 個 Agent 提供這個腳本",
+    "noScriptParams": "這個腳本沒有參數",
+    "encrypt": "加密",
+    "encryptHint": "勾選「加密」的值單獨加密儲存，執行記錄不保存，儲存後只顯示「已設定」",
+    "secretSaved": "已設定",
+    "secretReplace": "重新填寫",
+    "httpUrl": "請求位址",
+    "httpMethod": "請求方法",
+    "httpHeaders": "請求標頭",
+    "httpHeaderName": "名稱",
+    "httpHeaderValue": "值",
+    "addHeader": "新增請求標頭",
+    "removeHeader": "刪除",
+    "httpBody": "請求內容",
+    "secretReenter": "改了執行環境、腳本、腳本參數或請求位址的主機，已儲存的加密值不會再用，請重新填寫"
   },
   "editor": {
     "alert": "可靠性與相依",
@@ -202,13 +213,9 @@
       "success": "父任務成功後"
     },
     "handler": {
-      "command": "通用指令",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "有限補償",
@@ -284,10 +291,13 @@
     "agentSelector": "Agent 標籤選擇器必須是由字串值組成的 JSON 物件",
     "environment": "請選擇執行環境",
     "handler": "請輸入 Handler 名稱",
-    "handlerParams": "任務參數必須是 JSON 物件",
     "interval": "間隔秒數不能小於 10",
     "name": "請輸入任務名稱",
     "scriptPermission": "目前帳號沒有指令碼任務權限",
-    "trustedExecution": "指令碼任務需要獨立權限，且只能使用已啟用可信執行的執行環境"
+    "script": "請選擇內建腳本",
+    "scriptParamRequired": "請填寫參數 {name}",
+    "secretValue": "請填寫加密參數 {name} 的值",
+    "secretLimit": "加密參數最多 {max} 個",
+    "httpUrl": "請填寫請求位址"
   }
 }

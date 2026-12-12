@@ -45,7 +45,7 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 	if err != nil {
 		return fixture, err
 	}
-	environment, err := insertTaskEnvironmentTx(ctx, tx, true)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return fixture, err
 	}
@@ -54,7 +54,7 @@ func prepareOpenAPIJobFixtureTx(ctx context.Context, tx gdb.TX, f bizfixture.Fix
 		handler string
 		dept    int64
 	}{
-		{&fixture.scriptOther, "shell", other}, {&fixture.scriptOwn, "shell", own},
+		{&fixture.scriptOther, "python", other}, {&fixture.scriptOwn, "python", own},
 		{&fixture.httpOwn, "http", own}, {&fixture.httpOther, "http", other}, {&fixture.unassigned, "http", 0},
 	} {
 		if *item.target, err = insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, DeptID: item.dept, HandlerType: item.handler, APITrigger: true}); err != nil {
@@ -179,7 +179,7 @@ func TestPublicTriggerRejectsJobThatBecameScriptPostgres(t *testing.T) {
 		if _, err = JobCenter().TriggerAPI(ctx, identity, "r7e-public-http", nil); err != nil {
 			return fmt.Errorf("the published HTTP job must be triggerable: %w", err)
 		}
-		if _, err = dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: consts.DefaultTenantId, Id: fixture.httpOwn}).Data(do.JobDefinition{HandlerType: "shell"}).Update(); err != nil {
+		if _, err = dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: consts.DefaultTenantId, Id: fixture.httpOwn}).Data(do.JobDefinition{HandlerType: "python"}).Update(); err != nil {
 			return err
 		}
 		if _, err = JobCenter().TriggerAPI(ctx, identity, "r7e-public-shell", nil); err == nil {

@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hash de vinculación del navegador del flujo de inicio de sesión",
   "backup.export_stripped_identity_ticket_payload": "Datos temporales del flujo de inicio de sesión",
   "backup.export_stripped_identity_ticket_state_hash": "Hash antifalsificación del flujo de inicio de sesión",
-  "backup.export_stripped_job_definition_snapshot": "Instantánea de la definición de la tarea, incluidos los parámetros cifrados",
-  "backup.export_stripped_job_handler_params": "Parámetros de tarea cifrados",
   "backup.export_stripped_job_trigger_params": "Parámetros de lanzamiento cifrados",
   "backup.export_stripped_login_device_hash": "Hash del identificador del dispositivo de inicio de sesión",
   "backup.export_stripped_member_grant_proof_hash": "Hash de la credencial de autorización de operaciones sensibles de miembros",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "El inquilino de la copia de seguridad no coincide con el inquilino de origen.",
   "backup.tenant_purging": "Se está realizando la limpieza por caducidad del inquilino, por lo que no se puede restaurar al mismo tiempo.",
   "backup.type_too_long": "El tipo de copia de seguridad no puede superar los 16 caracteres.",
-  "backup.export_stripped_log_forward_secret": "Contraseñas, tokens o claves de API de los destinos de reenvío de registros"
+  "backup.export_stripped_log_forward_secret": "Contraseñas, tokens o claves de API de los destinos de reenvío de registros",
+  "backup.export_stripped_job_secret_params": "Texto cifrado de los parámetros cifrados de la tarea"
 }

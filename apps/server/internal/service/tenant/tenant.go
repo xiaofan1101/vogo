@@ -359,9 +359,9 @@ func (s *sTenant) initTenantAgentRuntime(
 	if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{
 		Id: snowflake.GenID(), TenantId: tenantId, RuntimeEnvironmentId: environmentId,
 		AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial",
-		MaxConcurrency: 100, TrustedExecution: false,
-		Settings: gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
-		Revision: 1, Status: "enabled", CreatedBy: userId, UpdatedBy: userId,
+		MaxConcurrency: 100,
+		Settings:       gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
+		Revision:       1, Status: "enabled", CreatedBy: userId, UpdatedBy: userId,
 	}).Insert(); err != nil {
 		return fmt.Errorf("创建默认 Task Agent 配置失败: %w", err)
 	}

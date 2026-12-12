@@ -242,9 +242,9 @@ func (s *Service) runtimeEnvironmentSave(ctx context.Context, tenantID string, i
 			_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
 				Id: snowflake.GenID(), TenantId: tenantID, RuntimeEnvironmentId: input.Id,
 				AgentType: agentmodel.AgentTypeTask, RouteStrategy: "round_robin", BlockStrategy: "serial",
-				MaxConcurrency: 100, TrustedExecution: false,
-				Settings: gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
-				Revision: 1, Status: status, CreatedBy: userID, UpdatedBy: userID,
+				MaxConcurrency: 100,
+				Settings:       gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
+				Revision:       1, Status: status, CreatedBy: userID, UpdatedBy: userID,
 			}).Insert()
 			return err
 		})
@@ -483,10 +483,6 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 		if err != nil {
 			return nil, err
 		}
-		secretSettings, err := parseStoredSecretSettings(settings)
-		if err != nil {
-			return nil, err
-		}
 		_, authorityID, validityDays, err := splitEnrollmentSettings(settings)
 		if err != nil {
 			return nil, err
@@ -497,8 +493,7 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId, EnvironmentCode: row.EnvironmentCode,
 			EnvironmentName: row.EnvironmentName, AgentType: row.AgentType,
 			CertificateAuthorityId: authorityID, CertificateValidityDays: validityDays,
-			SecretSettings: summarizeSecretSettings(secretSettings),
-			Revision:       row.Revision, Status: row.Status,
+			Revision: row.Revision, Status: row.Status,
 		})
 	}
 	if err := audituser.Fill(ctx, tenantID, items, func(item *agentmodel.ConfigurationItem) *coreModel.AuditInfo {
@@ -569,10 +564,6 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 			}
 			existingSettings = parsed
 		}
-		existingSecrets, err := parseStoredSecretSettings(existingSettings)
-		if err != nil {
-			return err
-		}
 		publicSettings, _, _, err := splitEnrollmentSettings(existingSettings)
 		if err != nil {
 			return err
@@ -583,22 +574,13 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		if existing.Id > 0 {
 			configurationID = existing.Id
 		}
-		storedSecrets, err := applySecretSettingsMode(txCtx, tenantID, configurationID,
-			input.SecretSettingsMode, input.SecretSettings, existingSecrets)
-		if err != nil {
-			return err
-		}
-		managedSettings := storeEnrollmentSettings(publicSettings, input.CertificateAuthorityId, input.CertificateValidityDays)
-		if err = validateSecretSettingCollisions(publicSettings, summarizeSecretSettings(storedSecrets)); err != nil {
-			return err
-		}
-		settings := gjson.New(storeSecretSettings(managedSettings, storedSecrets))
+		settings := gjson.New(storeEnrollmentSettings(publicSettings, input.CertificateAuthorityId, input.CertificateValidityDays))
 		if existing.Id == 0 {
 			input.Id = configurationID
 			_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
 				Id: input.Id, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
 				AgentType: input.AgentType, RouteStrategy: "round_robin", BlockStrategy: "serial",
-				MaxConcurrency: 100, TrustedExecution: false, Settings: settings,
+				MaxConcurrency: 100, Settings: settings,
 				Revision: 1, Status: status, CreatedBy: userID, UpdatedBy: userID,
 			}).Insert()
 			return err

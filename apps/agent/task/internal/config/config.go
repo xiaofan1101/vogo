@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,19 +28,91 @@ const (
 	serverCAResource   = "resource/certs/server-ca.crt"
 )
 
+// 数据目录固定，不能配置（与 Server 的数据目录同一做法）：发布构建是 /data/vogo/agent（Windows 是
+// C:\ProgramData\vogo\agent），开发和测试构建是运行目录下的 vogo/agent。发布构建由 scripts/vogo/vogo.sh 用
+// -ldflags "-X vogo-task-agent/internal/config.buildMode=release" 标记。
+const (
+	releaseBuildMode   = "release"
+	productRoot        = "/data/vogo/agent"
+	windowsProductRoot = `C:\ProgramData\vogo\agent`
+	developRoot        = "vogo/agent"
+)
+
+// DefaultPythonInterpreter 是没有配置 scripts.python.interpreter 时用的 Python 解释器。只用绝对路径，不按 PATH 查找。
+const DefaultPythonInterpreter = "/usr/bin/python3"
+
+var buildMode string
+
+// DataRoot 返回这个构建的数据目录（绝对路径）。
+func DataRoot() (string, error) {
+	if buildMode == releaseBuildMode {
+		if runtime.GOOS == "windows" {
+			return windowsProductRoot, nil
+		}
+		return productRoot, nil
+	}
+	root, err := filepath.Abs(developRoot)
+	if err != nil {
+		return "", gerror.Wrap(err, "resolve development Agent data directory")
+	}
+	return root, nil
+}
+
 type Config struct {
 	Server   ServerConfig  `json:"server" yaml:"server"`
 	Agent    AgentConfig   `json:"agent" yaml:"agent"`
 	Handlers HandlerConfig `json:"handlers" yaml:"handlers"`
+	Scripts  ScriptsConfig `json:"scripts" yaml:"scripts"`
 	HTTP     HTTPConfig    `json:"http" yaml:"http"`
 	Runtime  RuntimeConfig `json:"runtime" yaml:"runtime"`
 	Logger   LoggerConfig  `json:"logger" yaml:"logger"`
+	Paths    Paths         `json:"-" yaml:"-"`
+}
+
+// Paths 是数据目录下各项的位置，由数据目录算出，不能配置：
+//
+//	<数据目录>/machine-id                同一台机器上各种 Agent 共用
+//	<数据目录>/task/agent-id
+//	<数据目录>/task/credentials/         客户端证书、私钥、令牌
+//	<数据目录>/task/logs/
+//	<数据目录>/task/spool/               日志的本地缓冲
+//	<数据目录>/task/completions/         完成记录的本地缓冲
+//	<数据目录>/task/workspace/<尝试编号>/ 每次执行一个目录，跑完删除
+//	<数据目录>/task/state/<类型>/<脚本名>/ 需要跨次保留数据的脚本自己管理
+type Paths struct {
+	Root          string
+	MachineIDFile string
+	TaskDir       string
+	AgentIDFile   string
+	Credentials   string
+	Logs          string
+	Spool         string
+	Completions   string
+	Workspace     string
+	State         string
+}
+
+// NewPaths 按数据目录算出各项位置。
+func NewPaths(root string) Paths {
+	task := filepath.Join(root, "task")
+	return Paths{
+		Root:          root,
+		MachineIDFile: filepath.Join(root, "machine-id"),
+		TaskDir:       task,
+		AgentIDFile:   filepath.Join(task, "agent-id"),
+		Credentials:   filepath.Join(task, "credentials"),
+		Logs:          filepath.Join(task, "logs"),
+		Spool:         filepath.Join(task, "spool"),
+		Completions:   filepath.Join(task, "completions"),
+		Workspace:     filepath.Join(task, "workspace"),
+		State:         filepath.Join(task, "state"),
+	}
 }
 
 type ServerConfig struct {
 	URL             string        `json:"url" yaml:"url"`
 	BearerToken     string        `json:"-" yaml:"-"`
-	BearerTokenFile string        `json:"bearerTokenFile" yaml:"bearerTokenFile"`
+	BearerTokenFile string        `json:"-" yaml:"-"`
 	EnrollmentToken string        `json:"-" yaml:"-"`
 	ReconnectMin    time.Duration `json:"reconnectMin" yaml:"reconnectMin"`
 	ReconnectMax    time.Duration `json:"reconnectMax" yaml:"reconnectMax"`
@@ -52,21 +125,18 @@ type ServerConfig struct {
 
 type TLSConfig struct {
 	CAPEM      []byte `json:"-" yaml:"-"`
-	CertFile   string `json:"certFile" yaml:"certFile"`
-	KeyFile    string `json:"keyFile" yaml:"keyFile"`
+	CertFile   string `json:"-" yaml:"-"`
+	KeyFile    string `json:"-" yaml:"-"`
 	ServerName string `json:"serverName" yaml:"serverName"`
 }
 
 type AgentConfig struct {
 	TenantID           string            `json:"-" yaml:"-"`
 	MachineID          string            `json:"machineId" yaml:"machineId"`
-	MachineIDFile      string            `json:"machineIdFile" yaml:"machineIdFile"`
 	ID                 string            `json:"id" yaml:"id"`
-	IDFile             string            `json:"idFile" yaml:"idFile"`
 	Environment        string            `json:"-" yaml:"-"`
 	Labels             map[string]string `json:"labels" yaml:"labels"`
 	Slots              int               `json:"slots" yaml:"slots"`
-	DataDir            string            `json:"dataDir" yaml:"dataDir"`
 	HeartbeatInterval  time.Duration     `json:"heartbeatInterval" yaml:"heartbeatInterval"`
 	PollTimeout        time.Duration     `json:"pollTimeout" yaml:"pollTimeout"`
 	LeaseRenewInterval time.Duration     `json:"leaseRenewInterval" yaml:"leaseRenewInterval"`
@@ -78,12 +148,23 @@ type AgentConfig struct {
 	Capabilities       []string          `json:"capabilities" yaml:"capabilities"`
 }
 
+// HandlerConfig 是任务类型（http、python、go）的开关和输出上限。
 type HandlerConfig struct {
-	Enabled         []string      `json:"enabled" yaml:"enabled"`
-	AllowedCommands []string      `json:"allowedCommands" yaml:"allowedCommands"`
-	WorkspaceRoot   string        `json:"workspaceRoot" yaml:"workspaceRoot"`
-	MaxOutputBytes  int           `json:"maxOutputBytes" yaml:"maxOutputBytes"`
-	KillGrace       time.Duration `json:"killGrace" yaml:"killGrace"`
+	Enabled        []string      `json:"enabled" yaml:"enabled"`
+	MaxOutputBytes int           `json:"maxOutputBytes" yaml:"maxOutputBytes"`
+	KillGrace      time.Duration `json:"killGrace" yaml:"killGrace"`
+}
+
+// ScriptsConfig 是内置脚本的本地设置。Enabled 为空表示程序里的内置脚本全部可用；不为空时只有其中的可用，
+// 写法是「类型/名称」，例如 python/example_echo。Server 不能放宽这里的范围。
+type ScriptsConfig struct {
+	Enabled []string     `json:"enabled" yaml:"enabled"`
+	Python  PythonConfig `json:"python" yaml:"python"`
+}
+
+// PythonConfig 是 Python 脚本的解释器，必须是绝对路径。
+type PythonConfig struct {
+	Interpreter string `json:"interpreter" yaml:"interpreter"`
 }
 
 type HTTPConfig struct {
@@ -93,14 +174,12 @@ type HTTPConfig struct {
 }
 
 type RuntimeConfig struct {
-	MaxExecutionSeconds     int `json:"maxExecutionSeconds" yaml:"maxExecutionSeconds"`
-	MaxPayloadBytes         int `json:"maxPayloadBytes" yaml:"maxPayloadBytes"`
-	MaxArguments            int `json:"maxArguments" yaml:"maxArguments"`
-	MaxEnvironmentVariables int `json:"maxEnvironmentVariables" yaml:"maxEnvironmentVariables"`
+	MaxExecutionSeconds int `json:"maxExecutionSeconds" yaml:"maxExecutionSeconds"`
+	MaxPayloadBytes     int `json:"maxPayloadBytes" yaml:"maxPayloadBytes"`
 }
 
 type LoggerConfig struct {
-	Path                 string        `json:"path" yaml:"path"`
+	Path                 string        `json:"-" yaml:"-"`
 	RotateSize           int64         `json:"rotateSize" yaml:"rotateSize"`
 	RotateBackupLimit    int           `json:"rotateBackupLimit" yaml:"rotateBackupLimit"`
 	RotateBackupExpire   time.Duration `json:"rotateBackupExpire" yaml:"rotateBackupExpire"`
@@ -119,7 +198,6 @@ func Default() Config {
 			MachineID:          "machine-local",
 			Environment:        "default",
 			Slots:              1,
-			DataDir:            "./data",
 			HeartbeatInterval:  10 * time.Second,
 			PollTimeout:        25 * time.Second,
 			LeaseRenewInterval: 5 * time.Second,
@@ -130,17 +208,15 @@ func Default() Config {
 			DeadLetterMaxBytes: 64 * 1024 * 1024,
 		},
 		Handlers: HandlerConfig{
-			Enabled:        []string{"shell", "python", "nodejs", "php", "http"},
+			Enabled:        []string{"http", "python", "go"},
 			MaxOutputBytes: 256 * 1024,
 			KillGrace:      2 * time.Second,
 		},
-		HTTP: HTTPConfig{Timeout: 30 * time.Second, MaxResponseBytes: 1024 * 1024},
-		Runtime: RuntimeConfig{
-			MaxExecutionSeconds: 24 * 60 * 60, MaxPayloadBytes: 4 * 1024 * 1024,
-			MaxArguments: 1024, MaxEnvironmentVariables: 256,
-		},
+		Scripts: ScriptsConfig{Python: PythonConfig{Interpreter: DefaultPythonInterpreter}},
+		HTTP:    HTTPConfig{Timeout: 30 * time.Second, MaxResponseBytes: 1024 * 1024},
+		Runtime: RuntimeConfig{MaxExecutionSeconds: 24 * 60 * 60, MaxPayloadBytes: 4 * 1024 * 1024},
 		Logger: LoggerConfig{
-			Path: "./data/logs", RotateSize: 20 * 1024 * 1024, RotateBackupLimit: 10,
+			RotateSize: 20 * 1024 * 1024, RotateBackupLimit: 10,
 			RotateBackupExpire: 7 * 24 * time.Hour, RotateBackupCompress: 6,
 		},
 	}
@@ -171,24 +247,37 @@ func Load(ctx context.Context, executablePath string) (Config, error) {
 	if err != nil {
 		return Config{}, gerror.Wrap(err, "read Agent bootstrap footer")
 	}
-	return LoadContent(ctx, base, serverCA, bootstrap, filepath.Dir(executablePath))
+	root, err := DataRoot()
+	if err != nil {
+		return Config{}, err
+	}
+	return LoadContent(ctx, base, serverCA, bootstrap, root)
+}
+
+// forbiddenBaseKeys 是不能写进内置基础配置的项：租户、运行环境和票据只来自 Server 附加在程序末尾的信息，
+// 数据目录下的各项位置固定（见 Paths）。
+var forbiddenBaseKeys = []string{
+	"agent.tenantId", "agent.environment", "server.bearerToken", "server.enrollmentToken", "server.enrollmentTokenFile",
+	"server.tls.caFile", "server.bearerTokenFile", "server.tls.certFile", "server.tls.keyFile",
+	"agent.machineIdFile", "agent.idFile", "agent.dataDir", "logger.path",
 }
 
 // LoadContent is the deterministic configuration assembly boundary used by
 // Load and tests. Values which identify a tenant installation are accepted
 // only from the Server-generated download footer, never from the base resource.
-func LoadContent(ctx context.Context, base, serverCA []byte, bootstrap agentbundle.BootstrapConfig, executableDir string) (Config, error) {
+// dataRoot is the fixed data directory (see DataRoot); tests pass a temporary one.
+func LoadContent(ctx context.Context, base, serverCA []byte, bootstrap agentbundle.BootstrapConfig, dataRoot string) (Config, error) {
 	adapter, err := gcfg.NewAdapterContent(string(base))
 	if err != nil {
 		return Config{}, gerror.Wrap(err, "decode embedded Agent base configuration")
 	}
-	for _, path := range []string{"agent.tenantId", "agent.environment", "server.bearerToken", "server.enrollmentToken", "server.enrollmentTokenFile", "server.tls.caFile"} {
+	for _, path := range forbiddenBaseKeys {
 		value, getErr := adapter.Get(ctx, path)
 		if getErr != nil {
 			return Config{}, gerror.Wrapf(getErr, "read forbidden static configuration %q", path)
 		}
 		if value != nil {
-			return Config{}, gerror.Newf("%s must be supplied by the Agent bundle or embedded trust resource", path)
+			return Config{}, gerror.Newf("%s must not be set in the embedded base configuration: it comes from the Agent bundle, the embedded trust resource or the fixed data directory", path)
 		}
 	}
 	data, err := adapter.Data(ctx)
@@ -207,10 +296,10 @@ func LoadContent(ctx context.Context, base, serverCA []byte, bootstrap agentbund
 	cfg.Agent.Environment = bootstrap.Environment
 	cfg.Server.EnrollmentToken = bootstrap.EnrollmentToken
 	cfg.Server.TLS.CAPEM = append([]byte(nil), serverCA...)
-	if strings.TrimSpace(cfg.Handlers.WorkspaceRoot) == "" {
-		cfg.Handlers.WorkspaceRoot = filepath.Join(cfg.Agent.DataDir, "workspace")
+	cfg.applyPaths(NewPaths(dataRoot))
+	if strings.TrimSpace(cfg.Scripts.Python.Interpreter) == "" {
+		cfg.Scripts.Python.Interpreter = DefaultPythonInterpreter
 	}
-	resolveRelativePaths(executableDir, &cfg)
 	if err := resolveAgentIdentity(&cfg); err != nil {
 		return Config{}, err
 	}
@@ -263,8 +352,8 @@ func (c Config) Validate() error {
 	if err := protocol.ValidateRegistrationMetadata(c.Agent.Labels, c.Agent.Capabilities); err != nil {
 		return err
 	}
-	if strings.TrimSpace(c.Agent.DataDir) == "" {
-		return errors.New("agent.dataDir is required")
+	if strings.TrimSpace(c.Paths.TaskDir) == "" || !filepath.IsAbs(c.Paths.TaskDir) {
+		return errors.New("the Agent data directory must be an absolute path")
 	}
 	if c.Agent.Slots <= 0 || c.Agent.Slots > protocol.MaxAgentSlots {
 		return errors.New("agent.slots must be between 1 and 1000")
@@ -289,17 +378,8 @@ func (c Config) Validate() error {
 	for _, handlerType := range c.Handlers.Enabled {
 		enabledHandlers[strings.ToLower(strings.TrimSpace(handlerType))] = struct{}{}
 	}
-	if _, commandEnabled := enabledHandlers["command"]; commandEnabled {
-		allowed := false
-		for _, command := range c.Handlers.AllowedCommands {
-			if strings.TrimSpace(command) != "" {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			return errors.New("handlers.allowedCommands is required when command handler is enabled")
-		}
+	if _, pythonEnabled := enabledHandlers["python"]; pythonEnabled && !filepath.IsAbs(strings.TrimSpace(c.Scripts.Python.Interpreter)) {
+		return errors.New("scripts.python.interpreter must be an absolute path when the python handler is enabled")
 	}
 	for _, capability := range c.Agent.Capabilities {
 		if _, enabled := enabledHandlers[strings.ToLower(strings.TrimSpace(capability))]; !enabled {
@@ -310,10 +390,8 @@ func (c Config) Validate() error {
 		return errors.New("HTTP handler limits must be positive and fit the completion protocol")
 	}
 	if c.Runtime.MaxExecutionSeconds <= 0 || c.Runtime.MaxExecutionSeconds > 24*60*60 ||
-		c.Runtime.MaxPayloadBytes <= 0 || int64(c.Runtime.MaxPayloadBytes) > c.Server.MaxMessageBytes ||
-		c.Runtime.MaxArguments <= 0 || c.Runtime.MaxArguments > 1024 ||
-		c.Runtime.MaxEnvironmentVariables <= 0 || c.Runtime.MaxEnvironmentVariables > 256 {
-		return errors.New("runtime execution, payload, argument and environment limits must be positive and not exceed packaged safety bounds")
+		c.Runtime.MaxPayloadBytes <= 0 || int64(c.Runtime.MaxPayloadBytes) > c.Server.MaxMessageBytes {
+		return errors.New("runtime execution and payload limits must be positive and not exceed packaged safety bounds")
 	}
 	if strings.TrimSpace(c.Logger.Path) == "" || c.Logger.RotateSize <= 0 || c.Logger.RotateBackupLimit <= 0 ||
 		c.Logger.RotateBackupExpire <= 0 || c.Logger.RotateBackupCompress < 0 || c.Logger.RotateBackupCompress > 9 {
@@ -344,22 +422,13 @@ func (c Config) TokenProvider() func() (string, error) {
 	}
 }
 
-func resolveRelativePaths(base string, cfg *Config) {
-	for _, item := range []*string{
-		&cfg.Server.BearerTokenFile,
-		&cfg.Server.TLS.CertFile,
-		&cfg.Server.TLS.KeyFile,
-		&cfg.Agent.DataDir,
-		&cfg.Agent.MachineIDFile,
-		&cfg.Agent.IDFile,
-		&cfg.Handlers.WorkspaceRoot,
-		&cfg.Logger.Path,
-	} {
-		value := strings.TrimSpace(*item)
-		if value != "" && !filepath.IsAbs(value) {
-			*item = filepath.Clean(filepath.Join(base, value))
-		}
-	}
+// applyPaths 把固定位置填进各项配置。
+func (c *Config) applyPaths(paths Paths) {
+	c.Paths = paths
+	c.Server.BearerTokenFile = filepath.Join(paths.Credentials, "bearer-token")
+	c.Server.TLS.CertFile = filepath.Join(paths.Credentials, "client.crt")
+	c.Server.TLS.KeyFile = filepath.Join(paths.Credentials, "client.key")
+	c.Logger.Path = paths.Logs
 }
 
 func (c ServerConfig) AutomaticEnrollmentConfigured() bool {
@@ -369,37 +438,18 @@ func (c ServerConfig) AutomaticEnrollmentConfigured() bool {
 
 func resolveAgentIdentity(cfg *Config) error {
 	if strings.TrimSpace(cfg.Agent.MachineID) == "" {
-		path := strings.TrimSpace(cfg.Agent.MachineIDFile)
-		if path == "" {
-			path = filepath.Join(filepath.Dir(cfg.Agent.DataDir), "machine-id")
-			cfg.Agent.MachineIDFile = path
-		}
-		value, err := clientidentity.LoadOrCreate(path, "machine")
+		value, err := clientidentity.LoadOrCreate(cfg.Paths.MachineIDFile, "machine")
 		if err != nil {
 			return fmt.Errorf("load machine identity: %w", err)
 		}
 		cfg.Agent.MachineID = value
 	}
 	if strings.TrimSpace(cfg.Agent.ID) == "" {
-		path := strings.TrimSpace(cfg.Agent.IDFile)
-		if path == "" {
-			path = filepath.Join(cfg.Agent.DataDir, "agent-id")
-			cfg.Agent.IDFile = path
-		}
-		value, err := clientidentity.LoadOrCreate(path, "task")
+		value, err := clientidentity.LoadOrCreate(cfg.Paths.AgentIDFile, "task")
 		if err != nil {
 			return fmt.Errorf("load Task Agent identity: %w", err)
 		}
 		cfg.Agent.ID = value
 	}
 	return nil
-}
-
-// EffectiveWorkspaceRoot returns the configured workspace or its data-directory default.
-// Load materializes this default, while this method also supports programmatic Config values.
-func (c Config) EffectiveWorkspaceRoot() string {
-	if root := strings.TrimSpace(c.Handlers.WorkspaceRoot); root != "" {
-		return root
-	}
-	return filepath.Join(c.Agent.DataDir, "workspace")
 }

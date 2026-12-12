@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Akan menghapus permanen {records} file. Setelah dikirim, file tidak dapat dipulihkan; catatan baru dihapus setelah tugas pembersihan berhasil menghapus file asli, dan jika gagal catatan tetap disimpan untuk dicoba lagi.",
   "fileCleanup": "File sudah masuk proses pembersihan dan tidak dapat dipulihkan.",
   "restoreDisabledNotice": "Setelah dipulihkan, data tetap nonaktif. Periksa konfigurasinya lalu aktifkan secara manual; tugas, rilis, atau notifikasi tidak akan diputar ulang.",
-  "restoreAgentNotice": "Lingkungan dan konfigurasi yang dipulihkan tetap nonaktif. Otorisasi eksekusi tepercaya perlu dikonfirmasi ulang, dan kredensial lama tidak akan diaktifkan kembali.",
+  "restoreAgentNotice": "Lingkungan dan konfigurasi yang dipulihkan tetap nonaktif, dan kredensial lama tidak aktif kembali.",
   "restoreJobNotice": "Setelah dipulihkan, tugas tetap nonaktif dan pemicu API tetap tertutup sehingga perlu dikonfigurasi ulang; eksekusi historis tidak akan dijalankan ulang.",
   "restoreDraftNotice": "Hanya memulihkan konfigurasi di ruang kerja dan memperbarui versi draf, tanpa menerbitkan konfigurasi.",
   "open": "Data terhapus",

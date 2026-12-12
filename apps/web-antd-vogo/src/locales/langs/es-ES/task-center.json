@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Estrategia de bloqueo predeterminada",
     "concurrency": "Concurrencia máxima",
-    "description": "Gestione los valores predeterminados exclusivos de las tareas, la ejecución de confianza y la configuración remota de Task Agent por entorno de ejecución",
+    "description": "Gestione por entorno de ejecución las políticas predeterminadas de las tareas y la configuración remota del Task Agent",
     "edit": "Editar configuración de Task Agent",
     "environment": "Entorno de ejecución",
     "invalidSettings": "La configuración remota debe ser un objeto JSON válido",
-    "no": "No",
     "reservedSettings": "La configuración remota no puede usar claves reservadas del servidor que empiecen por __vogo",
     "revision": "Revisión de la configuración",
     "route": "Estrategia de enrutamiento predeterminada",
     "saved": "Configuración de Task Agent guardada",
     "settings": "Configuración remota (JSON)",
     "settingsHint": "Se entrega por revisión a través del canal de configuración. Las claves de primer nivel se limitan a diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, solo servidor), handlers, http y runtime. Configure maxConcurrency arriba; el Agent sigue aplicando sus límites de seguridad integrados.",
-    "title": "Configuración de Task Agent",
-    "trusted": "Ejecución de confianza",
-    "trustedHint": "Permite tareas de comandos y scripts en este entorno de ejecución. Ejecute el Task Agent dentro de un límite de ejecución aislado.",
-    "trustedPermissionRequired": "Se requiere el permiso de tareas de script para activar la ejecución de confianza. Aún puede desactivar una configuración de confianza existente.",
-    "yes": "Sí"
+    "title": "Configuración de Task Agent"
   },
   "jobs": {
     "addDependency": "Añadir dependencia padre",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Política de ejecución omitida",
     "name": "Nombre de la tarea",
     "nextTriggerAt": "Próxima ejecución",
-    "parameters": "Parámetros",
     "retryCount": "Número de reintentos",
     "retryInterval": "Intervalo de reintento (segundos)",
     "removeDependency": "Quitar",
     "routeStrategy": "Estrategia de enrutamiento",
     "schedule": "Programación",
     "scheduleType": "Tipo de programación",
-    "scriptExecutionWarning": "Las tareas de comandos y scripts ejecutan código remoto en los Task Agent y requieren un entorno de ejecución de confianza aislado.",
+    "scriptExecutionWarning": "Las tareas Python y Go solo ejecutan scripts integrados compilados en el agente; el servidor solo envía el nombre del script y sus parámetros. Gestionarlas requiere el permiso de tareas de script.",
     "scriptPermissionWarning": "No tiene el permiso de tareas de script. Esta configuración existente se muestra como referencia; cambie al controlador HTTP o consulte a un administrador antes de guardar.",
     "shardCount": "Número de fragmentos",
     "shardCountHelp": "Como máximo 1000 fragmentos por ejecución, incluidos los Agent expandidos por difusión fragmentada",
@@ -101,7 +95,24 @@
     "triggerConfirm": "¿Ejecutar ahora la tarea «{name}»?",
     "triggerParams": "Parámetros de activación (JSON)",
     "triggered": "Ejecución {id} creada",
-    "untrustedEnvironment": "{name} (ejecución de confianza desactivada)"
+    "script": "Script integrado",
+    "scriptPlaceholder": "Elija un script integrado que ofrecen los agentes de este entorno",
+    "noScripts": "Ningún agente de este entorno ha informado aún de scripts integrados de este tipo",
+    "scriptAgents": "{count} agente(s) ofrecen este script",
+    "noScriptParams": "Este script no tiene parámetros",
+    "encrypt": "Cifrar",
+    "encryptHint": "Los valores marcados como Cifrar se guardan cifrados, nunca se conservan en los registros de ejecución y solo se muestran como Definido tras guardar",
+    "secretSaved": "Definido",
+    "secretReplace": "Sustituir",
+    "httpUrl": "URL de la solicitud",
+    "httpMethod": "Método",
+    "httpHeaders": "Encabezados",
+    "httpHeaderName": "Nombre",
+    "httpHeaderValue": "Valor",
+    "addHeader": "Añadir encabezado",
+    "removeHeader": "Quitar",
+    "httpBody": "Cuerpo",
+    "secretReenter": "Cambió el entorno, el script, sus parámetros o el host: los valores cifrados guardados no se reutilizarán, vuelva a introducirlos"
   },
   "editor": {
     "alert": "Fiabilidad y dependencias",
@@ -202,13 +213,9 @@
       "success": "Cuando el padre tenga éxito"
     },
     "handler": {
-      "command": "Comando",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Recuperación limitada",
@@ -284,10 +291,13 @@
     "agentSelector": "El selector de etiquetas de Agent debe ser un objeto JSON con valores de cadena",
     "environment": "Seleccione un entorno de ejecución",
     "handler": "Introduzca un nombre de controlador",
-    "handlerParams": "Los parámetros del controlador deben ser un objeto JSON",
     "interval": "El intervalo debe ser de al menos 10 segundos",
     "name": "Introduzca un nombre de tarea",
     "scriptPermission": "La cuenta actual no tiene el permiso de tareas de script",
-    "trustedExecution": "Las tareas de script requieren el permiso específico y un entorno de ejecución con la ejecución de confianza activada"
+    "script": "Elija un script integrado",
+    "scriptParamRequired": "Indique el parámetro {name}",
+    "secretValue": "Introduzca un valor para el parámetro cifrado {name}",
+    "secretLimit": "Como máximo {max} parámetros cifrados",
+    "httpUrl": "Introduzca la URL de la solicitud"
   }
 }

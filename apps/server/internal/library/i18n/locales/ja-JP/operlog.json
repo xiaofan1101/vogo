@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "履歴マスターキーの削除",
   "operlog.actions.sync_local_key": "ローカルマスターキーを同期",
   "operlog.modules.server-center": "Server センター",
-  "operlog.actions.sync-master-key": "ローカルマスターキーを同期"
+  "operlog.actions.sync-master-key": "ローカルマスターキーを同期",
+  "operlog.actions.scripts": "組み込みスクリプト"
 }

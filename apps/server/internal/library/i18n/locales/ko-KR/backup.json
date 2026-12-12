@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "로그인 흐름 브라우저 바인딩 해시",
   "backup.export_stripped_identity_ticket_payload": "로그인 흐름 임시 데이터",
   "backup.export_stripped_identity_ticket_state_hash": "로그인 흐름 위조 방지 해시",
-  "backup.export_stripped_job_definition_snapshot": "작업 정의 스냅샷(파라미터 암호문 포함)",
-  "backup.export_stripped_job_handler_params": "작업 파라미터 암호문",
   "backup.export_stripped_job_trigger_params": "트리거 파라미터 암호문",
   "backup.export_stripped_login_device_hash": "로그인 기기 식별 해시",
   "backup.export_stripped_member_grant_proof_hash": "회원 민감 작업 승인 증명 해시",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "백업 테넌트가 원본 테넌트와 일치하지 않습니다.",
   "backup.tenant_purging": "테넌트에 대해 만료 정리가 진행 중이므로 동시에 복원할 수 없습니다.",
   "backup.type_too_long": "백업 유형은 16자를 초과할 수 없습니다.",
-  "backup.export_stripped_log_forward_secret": "로그 전송 대상의 비밀번호, 토큰 또는 API Key"
+  "backup.export_stripped_log_forward_secret": "로그 전송 대상의 비밀번호, 토큰 또는 API Key",
+  "backup.export_stripped_job_secret_params": "작업 암호화 매개변수의 암호문"
 }

@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "将永久删除 {records} 个文件。提交后不可恢复，清理任务成功删除原文件后才移除记录；失败时保留记录供重试。",
   "fileCleanup": "文件已进入清理流程，不能恢复。",
   "restoreDisabledNotice": "恢复后保持停用，请检查配置后手动启用；不会重放任务、发布或通知。",
-  "restoreAgentNotice": "恢复后的环境和配置保持停用，可信执行授权需要重新确认，旧凭证不会复活。",
+  "restoreAgentNotice": "恢复后的环境和配置保持停用，旧凭证不会复活。",
   "restoreJobNotice": "任务恢复后保持停用，API 触发入口保持关闭，需要重新配置；不会补跑历史执行。",
   "restoreDraftNotice": "只恢复工作区中的配置并更新草稿版本，不会发布配置。",
   "open": "已删除数据",

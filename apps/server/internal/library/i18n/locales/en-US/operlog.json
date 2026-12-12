@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "Remove History Master Key",
   "operlog.actions.sync_local_key": "Sync local master key",
   "operlog.modules.server-center": "Server Center",
-  "operlog.actions.sync-master-key": "Sync local master key"
+  "operlog.actions.sync-master-key": "Sync local master key",
+  "operlog.actions.scripts": "Built-in scripts"
 }

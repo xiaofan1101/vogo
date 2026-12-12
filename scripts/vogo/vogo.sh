@@ -19,6 +19,9 @@ RUNTIME_DIR="${VOGO_RUNTIME_DIR:-$DEV_ROOT/runtime}"
 PID_DIR="$RUNTIME_DIR/pids"
 LOG_DIR="$RUNTIME_DIR/logs"
 AGENT_RUN_DIR="${VOGO_AGENT_RUN_DIR:-$DEV_AGENT_RUN_DIR}"
+# Release Agent templates use the fixed data directory /data/vogo/agent; development builds omit this
+# marker and keep their data in vogo/agent below the run directory (.dev/agents/vogo/agent).
+AGENT_RELEASE_LDFLAGS="-X vogo-task-agent/internal/config.buildMode=release"
 FRONTEND_PACKAGE="@vben/web-antd-vogo"
 FRONTEND_DIST="$REPO_ROOT/apps/web-antd-vogo/dist"
 PORTAL_PACKAGE="@vben/portal"
@@ -172,7 +175,7 @@ build_agent_templates() {
       target_arch="${target#*/}"
       suffix=""
       [[ "$target_os" == "windows" ]] && suffix=".exe"
-      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
+      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version $AGENT_RELEASE_LDFLAGS" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
     done
     return
   fi
@@ -202,7 +205,7 @@ build_agent_templates() {
       esac
       suffix=""
       [[ "$target_os" == "windows" ]] && suffix=".exe"
-      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
+      run_command "build Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version $AGENT_RELEASE_LDFLAGS" -o "$BUILD_DIR/agents/vogo-agent-$agent_type-$target_os-$target_arch$suffix" .
     done
   )
 }
@@ -330,7 +333,7 @@ prepare_development_pki() {
     return
   fi
   if "$DRY_RUN"; then
-    run_command "generate development Agent PKI" "$REPO_ROOT/scripts/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
+    run_command "generate development Agent PKI" "$REPO_ROOT/scripts/vogo/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
     return
   fi
   for name in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
@@ -338,7 +341,7 @@ prepare_development_pki() {
   done
   "$found" && die "development PKI is incomplete in $DEV_PKI_DIR; repair it or set VOGO_DEV_PKI_DIR to a complete PKI directory"
   require_command openssl
-  run_command "generate development Agent PKI" "$REPO_ROOT/scripts/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
+  run_command "generate development Agent PKI" "$REPO_ROOT/scripts/vogo/generate-agent-pki.sh" --out-dir "$DEV_PKI_DIR"
 }
 
 discover_development_agent_binaries() {

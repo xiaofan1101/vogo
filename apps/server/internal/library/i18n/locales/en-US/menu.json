@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Edit Task",
   "menu.seed.JobCenterJobList": "View Tasks",
   "menu.seed.JobCenterJobScript": "Manage Script Tasks",
-  "menu.seed.JobCenterJobScript_remark": "Runs commands and scripts in Task Agents on trusted runtime environments. This is a high-risk permission.",
+  "menu.seed.JobCenterJobScript_remark": "Allows managing and triggering jobs that run the agent's built-in scripts (Python, Go); a high-risk permission",
   "menu.seed.JobCenterJobTrigger": "Trigger Task",
   "menu.seed.JobCenterJobs": "Tasks",
   "menu.seed.JobCenterOverview": "Task Overview",

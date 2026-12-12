@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "タスクを編集",
   "menu.seed.JobCenterJobList": "タスクを表示",
   "menu.seed.JobCenterJobScript": "スクリプトタスクを管理",
-  "menu.seed.JobCenterJobScript_remark": "信頼された実行環境の Task Agent でコマンドとスクリプトを実行することを許可します。リスクの高い権限です",
+  "menu.seed.JobCenterJobScript_remark": "Agent の組み込みスクリプト（Python・Go）を実行するジョブの管理と実行を許可する高リスク権限です",
   "menu.seed.JobCenterJobTrigger": "タスクをトリガー",
   "menu.seed.JobCenterJobs": "タスク管理",
   "menu.seed.JobCenterOverview": "タスク概要",

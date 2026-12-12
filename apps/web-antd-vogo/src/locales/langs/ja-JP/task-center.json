@@ -28,22 +28,17 @@
   "configuration": {
     "block": "デフォルトのブロック戦略",
     "concurrency": "最大同時実行数",
-    "description": "タスク実行専用のデフォルト戦略、信頼済み実行、Task Agent のリモート設定を実行環境ごとに管理します",
+    "description": "実行環境ごとに、タスク実行専用の既定ポリシーと Task Agent のリモート設定を管理します",
     "edit": "Task Agent 設定を編集",
     "environment": "実行環境",
     "invalidSettings": "リモート設定は有効な JSON オブジェクトである必要があります",
-    "no": "いいえ",
     "reservedSettings": "リモート設定では __vogo で始まる Server の予約フィールドを使用できません",
     "revision": "設定バージョン",
     "route": "デフォルトのルーティング戦略",
     "saved": "Task Agent 設定を保存しました",
     "settings": "リモート設定（JSON）",
     "settingsHint": "Server は revision に基づいて config の常時接続経由で配信します。トップレベルでサポートされるのは diagnosticIntervalSeconds（5～3600）、diagnosticRetentionDays（1～365、Server のみが使用）、handlers、http、runtime のみです。maxConcurrency は上のフィールドで設定してください。Agent はバイナリに組み込まれた安全上限も引き続き検証します。",
-    "title": "Task Agent 設定",
-    "trusted": "信頼済み実行",
-    "trustedHint": "有効にすると、この実行環境でコマンドとスクリプトのタスクを実行できます。Task Agent が隔離された環境で動作していることを確認してください。",
-    "trustedPermissionRequired": "信頼済み実行を有効にするにはスクリプトタスクの権限が必要です。この権限がない場合でも、既存の信頼済み設定を無効にすることはできます。",
-    "yes": "はい"
+    "title": "Task Agent 設定"
   },
   "jobs": {
     "addDependency": "親タスクの依存関係を追加",
@@ -82,14 +77,13 @@
     "misfirePolicy": "スケジュールを逃した場合のポリシー",
     "name": "タスク名",
     "nextTriggerAt": "次回スケジュール",
-    "parameters": "タスクパラメーター",
     "retryCount": "失敗時の再試行回数",
     "retryInterval": "再試行間隔（秒）",
     "removeDependency": "削除",
     "routeStrategy": "ルーティング戦略",
     "schedule": "スケジュール設定",
     "scheduleType": "スケジュール種別",
-    "scriptExecutionWarning": "コマンドとスクリプトのタスクは Task Agent 上でリモートコードを実行します。隔離された信頼済みの実行環境のみを選択してください。",
+    "scriptExecutionWarning": "Python・Go ジョブは Agent に組み込まれたスクリプトだけを実行し、Server はスクリプト名とパラメータだけを送ります。管理にはスクリプトジョブ権限が必要です。",
     "scriptPermissionWarning": "スクリプトタスクの権限がありません。現在の設定は識別用のみです。保存する場合は HTTP Handler に変更するか、管理者に権限の付与を依頼してください。",
     "shardCount": "シャード数",
     "shardCountHelp": "1 回の実行で最大 1000 シャードです（シャードブロードキャストで展開された Agent 数を含みます）",
@@ -101,7 +95,24 @@
     "triggerConfirm": "タスク「{name}」を今すぐ実行してもよろしいですか?",
     "triggerParams": "トリガーパラメーター（JSON）",
     "triggered": "実行記録 {id} を作成しました",
-    "untrustedEnvironment": "{name}（信頼済み実行が無効）"
+    "script": "組み込みスクリプト",
+    "scriptPlaceholder": "この実行環境の Agent が提供する組み込みスクリプトを選択",
+    "noScripts": "この実行環境の Agent はまだこの種類の組み込みスクリプトを報告していません",
+    "scriptAgents": "{count} 台の Agent がこのスクリプトを提供しています",
+    "noScriptParams": "このスクリプトにはパラメータがありません",
+    "encrypt": "暗号化",
+    "encryptHint": "「暗号化」にチェックした値は個別に暗号化して保存され、実行記録には残らず、保存後は「設定済み」とだけ表示されます",
+    "secretSaved": "設定済み",
+    "secretReplace": "入力し直す",
+    "httpUrl": "リクエスト URL",
+    "httpMethod": "メソッド",
+    "httpHeaders": "ヘッダー",
+    "httpHeaderName": "名前",
+    "httpHeaderValue": "値",
+    "addHeader": "ヘッダーを追加",
+    "removeHeader": "削除",
+    "httpBody": "ボディ",
+    "secretReenter": "実行環境、スクリプト、スクリプトのパラメータ、またはリクエスト先のホストを変更したため、保存済みの暗号化値は使われません。再入力してください"
   },
   "editor": {
     "alert": "信頼性と依存関係",
@@ -202,13 +213,9 @@
       "success": "親タスクの成功後"
     },
     "handler": {
-      "command": "汎用コマンド",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "上限付きで補完実行",
@@ -284,10 +291,13 @@
     "agentSelector": "Agent ラベルセレクターは文字列値で構成された JSON オブジェクトである必要があります",
     "environment": "実行環境を選択してください",
     "handler": "Handler 名を入力してください",
-    "handlerParams": "タスクパラメーターは JSON オブジェクトである必要があります",
     "interval": "間隔は 10 秒以上にしてください",
     "name": "タスク名を入力してください",
     "scriptPermission": "現在のアカウントにはスクリプトタスクの権限がありません",
-    "trustedExecution": "スクリプトタスクには個別の権限が必要で、信頼済み実行が有効な実行環境のみを使用できます"
+    "script": "組み込みスクリプトを選択してください",
+    "scriptParamRequired": "パラメータ {name} を入力してください",
+    "secretValue": "暗号化パラメータ {name} の値を入力してください",
+    "secretLimit": "暗号化パラメータは最大 {max} 個です",
+    "httpUrl": "リクエスト URL を入力してください"
   }
 }

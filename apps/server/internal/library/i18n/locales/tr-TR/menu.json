@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Görev düzenle",
   "menu.seed.JobCenterJobList": "Görevleri görüntüle",
   "menu.seed.JobCenterJobScript": "Betik görevlerini yönet",
-  "menu.seed.JobCenterJobScript_remark": "Güvenilir çalışma ortamlarındaki Task Agent'larda komut ve betik çalıştırmaya izin verir. Yüksek riskli bir yetkidir.",
+  "menu.seed.JobCenterJobScript_remark": "Agent'ın yerleşik betiklerini (Python, Go) çalıştıran görevleri yönetme ve tetikleme izni verir; yüksek riskli bir izindir",
   "menu.seed.JobCenterJobTrigger": "Görevi tetikle",
   "menu.seed.JobCenterJobs": "Görev yönetimi",
   "menu.seed.JobCenterOverview": "Görev özeti",

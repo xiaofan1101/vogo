@@ -34,7 +34,7 @@ func (a drainAgent) start(t *testing.T) {
 	t.Helper()
 	if _, err := jobcenter.JobCenter().AgentRegister(context.Background(), a.identity, jobmodel.AgentRegisterInput{
 		AgentId: a.identity.AgentId, Environment: a.identity.EnvironmentCode, Hostname: "drain-host", Version: "1.0.0",
-		Os: "linux", Arch: "amd64", Capabilities: []string{"shell"}, TotalSlots: 1,
+		Os: "linux", Arch: "amd64", Capabilities: []string{"python"}, TotalSlots: 1,
 	}); err != nil {
 		t.Fatal(err)
 	}

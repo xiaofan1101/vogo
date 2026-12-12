@@ -37,7 +37,7 @@ func TestAlertEmailEventsSkipReceiversThatAreNoLongerEnabledTenantUsersPostgres(
 				return err
 			}
 		}
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

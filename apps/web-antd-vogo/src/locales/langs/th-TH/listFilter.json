@@ -122,7 +122,6 @@
     "lastTriggeredAt": "เวลาทริกเกอร์ครั้งล่าสุด",
     "maxConcurrency": "จำนวนการรันพร้อมกันสูงสุด",
     "revision": "เวอร์ชันการตั้งค่า",
-    "trustedExecution": "การรันที่เชื่อถือได้",
     "leaderUserName": "ผู้รับผิดชอบ",
     "component": "พาธคอมโพเนนต์",
     "icon": "ไอคอน",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "ขีดจำกัดการตอบกลับ HTTP (ไบต์)",
     "runtimeMaxExecutionSeconds": "ระยะเวลารันสูงสุด (วินาที)",
     "runtimeMaxPayloadBytes": "ขีดจำกัดเพย์โหลด (ไบต์)",
-    "runtimeMaxArguments": "จำนวนอาร์กิวเมนต์สูงสุด",
-    "runtimeMaxEnvironmentVariables": "จำนวนตัวแปรสภาพแวดล้อมสูงสุด",
     "allowedHandlers": "ตัวจัดการที่เปิดใช้งาน",
-    "allowedCommands": "คำสั่งที่อนุญาตให้รัน",
     "allowedCidrs": "CIDR ที่อนุญาตให้เข้าถึง"
   },
   "groups": {

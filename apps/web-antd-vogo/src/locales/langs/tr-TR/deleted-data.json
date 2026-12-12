@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "{records} dosya kalıcı olarak silinecek. Gönderildikten sonra geri yüklenemez; kayıtlar ancak temizleme görevi özgün dosyaları başarıyla sildikten sonra kaldırılır, başarısız olursa yeniden deneme için kayıtlar saklanır.",
   "fileCleanup": "Dosya temizleme sürecine girdi, geri yüklenemez.",
   "restoreDisabledNotice": "Geri yüklenen kayıtlar devre dışı kalır; lütfen yapılandırmayı kontrol edip elle etkinleştirin. Görevler, yayınlar veya bildirimler yeniden oynatılmaz.",
-  "restoreAgentNotice": "Geri yüklenen ortamlar ve yapılandırmalar devre dışı kalır; güvenilir yürütme yetkisinin yeniden onaylanması gerekir, eski kimlik bilgileri yeniden etkinleşmez.",
+  "restoreAgentNotice": "Geri yüklenen ortamlar ve yapılandırmalar devre dışı kalır; eski kimlik bilgileri yeniden geçerli olmaz.",
   "restoreJobNotice": "Geri yüklenen görevler devre dışı kalır ve API tetikleme girişi kapalı kalır, yeniden yapılandırılması gerekir; geçmiş yürütmeler telafi amacıyla yeniden çalıştırılmaz.",
   "restoreDraftNotice": "Yalnızca çalışma alanındaki yapılandırma geri yüklenir ve taslak sürüm güncellenir; yapılandırma yayınlanmaz.",
   "open": "Silinen veriler",

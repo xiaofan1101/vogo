@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "登录流程浏览器绑定哈希",
   "backup.export_stripped_identity_ticket_payload": "登录流程临时数据",
   "backup.export_stripped_identity_ticket_state_hash": "登录流程防伪哈希",
-  "backup.export_stripped_job_definition_snapshot": "任务定义快照，含参数密文",
-  "backup.export_stripped_job_handler_params": "任务参数密文",
   "backup.export_stripped_job_trigger_params": "触发参数密文",
   "backup.export_stripped_login_device_hash": "登录设备标识哈希",
   "backup.export_stripped_member_grant_proof_hash": "会员敏感操作授权凭证哈希",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "备份租户与来源租户不一致",
   "backup.tenant_purging": "租户正在执行到期清理，不能并发恢复",
   "backup.type_too_long": "备份类型不能超过16个字符",
-  "backup.export_stripped_log_forward_secret": "日志外发目标的密码、令牌或 API Key"
+  "backup.export_stripped_log_forward_secret": "日志外发目标的密码、令牌或 API Key",
+  "backup.export_stripped_job_secret_params": "任务加密参数的密文"
 }

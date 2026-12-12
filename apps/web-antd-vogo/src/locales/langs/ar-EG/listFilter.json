@@ -122,7 +122,6 @@
     "lastTriggeredAt": "وقت آخر تشغيل",
     "maxConcurrency": "الحد الأقصى للتزامن",
     "revision": "إصدار الإعدادات",
-    "trustedExecution": "التنفيذ الموثوق",
     "leaderUserName": "المسؤول",
     "component": "مسار المكوّن",
     "icon": "الأيقونة",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "الحد الأقصى لاستجابة HTTP (بالبايت)",
     "runtimeMaxExecutionSeconds": "أقصى مدة للتنفيذ (بالثواني)",
     "runtimeMaxPayloadBytes": "الحد الأقصى للحمولة (بالبايت)",
-    "runtimeMaxArguments": "الحد الأقصى لعدد الوسائط",
-    "runtimeMaxEnvironmentVariables": "الحد الأقصى لعدد متغيرات البيئة",
     "allowedHandlers": "المعالجات المفعّلة",
-    "allowedCommands": "الأوامر المسموح بتنفيذها",
     "allowedCidrs": "نطاقات CIDR المسموح لها بالوصول"
   },
   "groups": {

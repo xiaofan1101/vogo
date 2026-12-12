@@ -10,7 +10,6 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	"vogo/internal/consts"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/service/agentmanager"
@@ -418,39 +417,17 @@ func TestTenantRestoreRewriterMakesJobCenterSnapshotInert(t *testing.T) {
 	}
 }
 
-func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *testing.T) {
-	seq := int64(7000)
-	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	rewritten, err := rewriter.rewriteTableSet(context.Background(), map[string]json.RawMessage{
-		"agent_configuration": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 12, "tenant_id": "tenant_a", "status": "enabled",
-			"settings": map[string]any{
-				"diagnosticIntervalSeconds":   30,
-				consts.AgentSecretSettingsKey: map[string]any{"version": 1, "items": []any{map[string]any{"key": "secret"}}},
-			},
-		}}),
-	}, tenancy.TenantScopedTableNames())
-	if err != nil {
-		t.Fatal(err)
-	}
-	row := decodeTestRestoreRows(t, rewritten["agent_configuration"])[0]
-	settings := restoreJSONObject(row["settings"])
-	if row["status"] != "disabled" || settings[consts.AgentSecretSettingsKey] != nil || restoreInt64(settings["diagnosticIntervalSeconds"]) != 30 {
-		t.Fatalf("cross-tenant restore must disable Agent config and remove cloud credentials: %#v", row)
-	}
-}
-
 func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetBinding(t *testing.T) {
 	ctx := context.Background()
-	handlerPlain := map[string]any{"env": map[string]any{"TOKEN": "secret"}}
+	secretPlain := map[string]any{"password": "secret"}
 	triggerPlain := map[string]any{"batch": float64(7)}
 	tables := map[string]json.RawMessage{
 		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
-			"id": 13, "tenant_id": "tenant_a", "handler_params": sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeJobHandlerParams, handlerPlain),
+			"id": 13, "tenant_id": "tenant_a", "secret_params": sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeJobSecretParams, secretPlain),
 		}}),
 		"job_execution": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 15, "tenant_id": "tenant_a", "job_id": 13,
-			"definition_snapshot": map[string]any{"handlerParams": sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeExecutionHandlerParams, handlerPlain), "deptId": 2},
+			"definition_snapshot": map[string]any{"handlerParams": map[string]any{"script": "example_echo", "secretParams": []string{"password"}}, "deptId": 2},
 			"trigger_params":      sealedTestObject(t, "tenant_a", 13, jobcenter.PurposeTriggerParams, triggerPlain),
 		}}),
 		"job_alert_rule": mustRestoreRowsJSON(t, []map[string]any{{
@@ -468,15 +445,11 @@ func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetBinding(t *tes
 	}
 	rows := decodeTestRestoreRows(t, rewritten["job_definition"])
 	newJobID := int64(rows[0]["id"].(float64))
-	plain, err := envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeJobHandlerParams, rows[0]["handler_params"].(map[string]any))
-	if err != nil || fmt.Sprint(plain["env"]) != fmt.Sprint(handlerPlain["env"]) {
-		t.Fatalf("job handler payload was not rebound to the target binding: %#v %v", plain, err)
+	plain, err := envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeJobSecretParams, rows[0]["secret_params"].(map[string]any))
+	if err != nil || plain["password"] != secretPlain["password"] {
+		t.Fatalf("job secret params were not rebound to the target binding: %#v %v", plain, err)
 	}
 	executionRows := decodeTestRestoreRows(t, rewritten["job_execution"])
-	snapshot := executionRows[0]["definition_snapshot"].(map[string]any)
-	if _, err = envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeExecutionHandlerParams, snapshot["handlerParams"].(map[string]any)); err != nil {
-		t.Fatalf("snapshot handler payload was not rebound: %v", err)
-	}
 	if _, err = envelope.DecryptJSONObject(ctx, "tenant_b", newJobID, jobcenter.PurposeTriggerParams, executionRows[0]["trigger_params"].(map[string]any)); err != nil {
 		t.Fatalf("trigger params were not rebound: %v", err)
 	}
@@ -535,19 +508,19 @@ func sealedTestCAPrivateKey(t *testing.T, tenantID string, authorityID int64, pr
 // sealedTestJobDefinition 返回租户 tenant_a 的一条任务定义，处理参数已加密；fields 覆盖其他列。
 func sealedTestJobDefinition(t *testing.T, id int64, fields map[string]any) map[string]any {
 	t.Helper()
-	row := map[string]any{"id": id, "tenant_id": "tenant_a", "handler_params": sealedTestObject(t, "tenant_a", id, jobcenter.PurposeJobHandlerParams, map[string]any{})}
+	row := map[string]any{"id": id, "tenant_id": "tenant_a", "handler_params": map[string]any{}, "secret_params": map[string]any{}}
 	for key, value := range fields {
 		row[key] = value
 	}
 	return row
 }
 
-// sealedTestJobExecution 返回租户 tenant_a 的一次执行，快照里的处理参数和触发参数已加密；fields 覆盖其他列。
+// sealedTestJobExecution 返回租户 tenant_a 的一次执行，触发参数已加密；fields 覆盖其他列。
 func sealedTestJobExecution(t *testing.T, id, jobID int64, fields map[string]any) map[string]any {
 	t.Helper()
 	row := map[string]any{
 		"id": id, "tenant_id": "tenant_a", "job_id": jobID,
-		"definition_snapshot": map[string]any{"handlerParams": sealedTestObject(t, "tenant_a", jobID, jobcenter.PurposeExecutionHandlerParams, map[string]any{})},
+		"definition_snapshot": map[string]any{"handlerParams": map[string]any{}},
 		"trigger_params":      sealedTestObject(t, "tenant_a", jobID, jobcenter.PurposeTriggerParams, map[string]any{}),
 	}
 	for key, value := range fields {

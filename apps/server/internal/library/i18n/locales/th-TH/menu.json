@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "แก้ไขงาน",
   "menu.seed.JobCenterJobList": "ดูงาน",
   "menu.seed.JobCenterJobScript": "จัดการงานสคริปต์",
-  "menu.seed.JobCenterJobScript_remark": "อนุญาตให้รันคำสั่งและสคริปต์ใน Task Agent บนสภาพแวดล้อมรันไทม์ที่เชื่อถือได้ เป็นสิทธิ์ที่มีความเสี่ยงสูง",
+  "menu.seed.JobCenterJobScript_remark": "อนุญาตให้จัดการและสั่งรันงานที่รันสคริปต์ในตัวของ Agent (Python, Go) เป็นสิทธิ์ความเสี่ยงสูง",
   "menu.seed.JobCenterJobTrigger": "ทริกเกอร์งาน",
   "menu.seed.JobCenterJobs": "การจัดการงาน",
   "menu.seed.JobCenterOverview": "ภาพรวมงาน",

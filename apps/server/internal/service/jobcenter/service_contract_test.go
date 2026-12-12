@@ -54,17 +54,6 @@ func TestExecutionSnapshotExcludesSecretsAndDrivesAssignments(t *testing.T) {
 	}
 }
 
-func TestAgentHandlerNameIsDerivedOnlyAtTheWireBoundary(t *testing.T) {
-	admin := readJobCenterServiceSource(t, "admin_job.go")
-	if strings.Contains(admin, "HandlerName") || strings.Contains(admin, "handler_name") {
-		t.Fatal("management persistence must expose only handlerType")
-	}
-	agent := readJobCenterServiceSource(t, "agent.go")
-	if !strings.Contains(agent, "HandlerName: handlerType") {
-		t.Fatal("Agent wire handlerName must be derived from the persisted handlerType")
-	}
-}
-
 func TestTriggerParamsRemainAuditOnly(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
 	if !strings.Contains(execution, "TriggerParams: gjson.New(encryptedTriggerParams)") ||
@@ -341,31 +330,6 @@ func TestCancellingAttemptsCannotRenewLease(t *testing.T) {
 	}
 }
 
-func TestScriptExecutionTrustBoundaryIsRecheckedAtEveryStateTransition(t *testing.T) {
-	job := readJobCenterServiceSource(t, "admin_job.go")
-	statusStart := strings.Index(job, "func (s *Service) JobStatus")
-	credentialStart := len(job)
-	if statusStart < 0 || credentialStart <= statusStart {
-		t.Fatal("JobStatus implementation boundaries are missing")
-	}
-	statusSource := job[statusStart:credentialStart]
-	for _, expected := range []string{
-		`HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})`,
-		`validateTrustedJobExecution(row.HandlerType, configuration.TrustedExecution, allowed, true)`,
-	} {
-		if !strings.Contains(statusSource, expected) {
-			t.Fatalf("script task activation guard missing %q", expected)
-		}
-	}
-
-	execution := readJobCenterServiceSource(t, "execution.go")
-	triggerStart := strings.Index(execution, "func (s *Service) triggerJobTx")
-	if triggerStart < 0 || !strings.Contains(execution[triggerStart:],
-		"validateTrustedJobExecution(job.HandlerType, configuration.TrustedExecution, true, false)") {
-		t.Fatal("runtime trigger must reject script tasks assigned to an untrusted Task Agent environment")
-	}
-}
-
 func TestScriptPermissionProtectsEveryUserInitiatedExecutionAndSecretRead(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	for _, name := range []string{"JobDetail"} {
@@ -444,43 +408,6 @@ func TestBroadcastPlansOneShardForEveryOnlineCapableAgent(t *testing.T) {
 	}
 	if strings.Contains(execution, `Where("a.deleted_at IS NULL AND a.available_slots > 0")`) {
 		t.Fatal("the candidate query must not discard busy Agents before choosing the route strategy")
-	}
-}
-
-func TestResolvedRouteStrategyIsSnapshottedAndDynamicRetriesReplan(t *testing.T) {
-	execution := readJobCenterServiceSource(t, "execution.go")
-	for _, expected := range []string{
-		`definitionSnapshot(ctx, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))`,
-		`"routeStrategy": effectiveRoute`,
-	} {
-		if !strings.Contains(execution, expected) {
-			t.Fatalf("resolved route snapshot invariant missing %q", expected)
-		}
-	}
-	scheduler := readJobCenterServiceSource(t, "scheduler.go")
-	for _, expected := range []string{
-		`snapshotString(execution.DefinitionSnapshot, "routeStrategy", "")`,
-		`s.selectRetryPreferredAgent(`,
-		`PreferredAgentId: retryPreferredAgentID`,
-	} {
-		if !strings.Contains(scheduler, expected) {
-			t.Fatalf("dynamic retry routing invariant missing %q", expected)
-		}
-	}
-	agent := readJobCenterServiceSource(t, "agent.go")
-	completeAt := strings.Index(agent, "func (s *Service) completeAgentAttempt")
-	aggregateAt := strings.Index(agent, "func aggregateExecution")
-	if completeAt < 0 || aggregateAt <= completeAt {
-		t.Fatal("Agent completion implementation is missing")
-	}
-	completion := agent[completeAt:aggregateAt]
-	for _, expected := range []string{
-		`s.selectRetryPreferredAgent(ctx, tx, identity.TenantId, execution, attempt.AgentId)`,
-		`PreferredAgentId: retryPreferredAgentID`,
-	} {
-		if !strings.Contains(completion, expected) {
-			t.Fatalf("Agent-completed dynamic retry routing invariant missing %q", expected)
-		}
 	}
 }
 
@@ -599,37 +526,6 @@ func TestExpectedClientFailuresDoNotUseUncodedErrors(t *testing.T) {
 		if strings.Contains(source, "gerror.New") || strings.Contains(source, "gerror.Wrap") {
 			t.Fatalf("%s contains uncoded expected client errors that the response boundary would hide as 500", file)
 		}
-	}
-}
-
-func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testing.T) {
-	job := readJobCenterServiceSource(t, "admin_job.go")
-	for _, expected := range []string{
-		`envelope.EncryptJSONObject(ctx, tenantId, input.Id, PurposeJobHandlerParams, input.HandlerParams)`,
-		`envelope.DecryptJSONObject(ctx, tenantId, row.Id, PurposeJobHandlerParams, row.HandlerParams.Map())`,
-	} {
-		if !strings.Contains(job, expected) {
-			t.Fatalf("job handler payload encryption boundary missing %q", expected)
-		}
-	}
-	execution := readJobCenterServiceSource(t, "execution.go")
-	for _, expected := range []string{
-		`PurposeExecutionHandlerParams`,
-		`PurposeTriggerParams`,
-		`DefinitionSnapshot: gjson.New(snapshot)`,
-		`TriggerParams: gjson.New(encryptedTriggerParams)`,
-	} {
-		if !strings.Contains(execution, expected) {
-			t.Fatalf("execution payload encryption boundary missing %q", expected)
-		}
-	}
-	agent := readJobCenterServiceSource(t, "agent.go")
-	if !strings.Contains(agent, `envelope.DecryptJSONObject(ctx, identity.TenantId, row.JobId, PurposeExecutionHandlerParams`) {
-		t.Fatal("Agent assignment must transparently decrypt the immutable handler payload")
-	}
-	detail := readJobCenterServiceSource(t, "admin_execution.go")
-	if !strings.Contains(detail, "envelope.DecryptJSONObject(ctx, tenantIdFromContext(ctx), item.JobId, PurposeTriggerParams") {
-		t.Fatal("execution detail must transparently decrypt trigger audit params")
 	}
 }
 

@@ -14,10 +14,9 @@ import (
 )
 
 const (
-	// queuedAttemptExpiredReason、untrustedExecutionCancelReason 是写进 error_message 的原因编码（见 scheduler.go 的说明）。
-	queuedAttemptExpiredReason        = "job.reason_queued_attempt_expired"
-	untrustedExecutionCancelReason    = "job.reason_trusted_execution_disabled"
-	untrustedExecutionCancelBatchSize = maxPollAssignments
+	// queuedAttemptExpiredReason、secretParamsUnavailableReason 是写进 error_message 的原因编码（见 scheduler.go 的说明）。
+	queuedAttemptExpiredReason    = "job.reason_queued_attempt_expired"
+	secretParamsUnavailableReason = "job.reason_secret_params_unavailable"
 )
 
 type queuedAttemptRef struct {
@@ -28,18 +27,25 @@ type queuedAttemptRef struct {
 
 // agentCanClaimCondition 是“agent_node n 现在能认领执行 e 的排队尝试”的唯一定义，排队超时和 Agent 认领共用：
 // n 是 e 所在环境的 Task Agent，在线（状态 online 且最近一次心跳在 HeartbeatTimeoutSecond 内，即 onlineSince 之后），
-// 能力包含处理器类型、标签满足 agentSelector；该环境有启用的 task 类 agent_configuration，脚本或命令类处理器还要求该配置启用受信执行。
-// 并发上限、串行策略和空闲槽位只决定何时认领，不属于这里的“能否认领”。
+// 能力包含任务类型、标签满足 agentSelector，python、go 任务还要求 n 报过这个内置脚本（nodeHasScriptCondition）；
+// 该环境有启用的 task 类 agent_configuration。并发上限、串行策略和空闲槽位只决定何时认领，不属于这里的“能否认领”。
 func agentCanClaimCondition(onlineSince time.Time) (string, []any) {
 	return `n.tenant_id=e.tenant_id AND n.runtime_environment_id=e.runtime_environment_id
 		AND n.agent_type='task' AND n.status='online' AND n.last_seen_at >= ? AND n.deleted_at IS NULL
 		AND n.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')
 		AND n.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)
+		AND ` + nodeHasScriptCondition("n") + `
 		AND EXISTS (SELECT 1 FROM agent_configuration c
 			WHERE c.tenant_id=e.tenant_id AND c.runtime_environment_id=e.runtime_environment_id
-			AND c.agent_type='task' AND c.status='enabled' AND c.deleted_at IS NULL
-			AND (c.trusted_execution OR e.definition_snapshot->>'handlerType' NOT IN (?)))`,
-		[]any{onlineSince, trustedExecutionHandlerTypes()}
+			AND c.agent_type='task' AND c.status='enabled' AND c.deleted_at IS NULL)`,
+		[]any{onlineSince}
+}
+
+// nodeHasScriptCondition 是“节点 alias 能运行执行 e 的脚本”：http 任务不需要脚本；python、go 任务要求节点注册时报的
+// 内置脚本清单里有同类型、同名的脚本。
+func nodeHasScriptCondition(alias string) string {
+	return `(e.definition_snapshot->>'handlerType' NOT IN ('python','go') OR ` + alias + `.scripts @> jsonb_build_array(jsonb_build_object(
+			'type', e.definition_snapshot->>'handlerType', 'name', e.definition_snapshot->'handlerParams'->>'script')))`
 }
 
 // agentOnlineSince 返回按心跳判定在线的最早心跳时间。
@@ -64,21 +70,6 @@ func (s *Service) expireStaleQueuedAttemptsTx(ctx context.Context, tx gdb.TX, te
 		return err
 	}
 	return s.terminateQueuedAttemptsTx(ctx, tx, tenantID, attempts, jobmodel.ExecutionStatusFailed, queuedAttemptExpiredReason, now)
-}
-
-// cancelUntrustedScriptAttemptsTx 在运行环境未启用受信执行时，取消该环境仍在排队的脚本或命令尝试。
-// 这些尝试可能在关闭受信执行前已入队，或是旧执行按原快照产生的重试。
-func (s *Service) cancelUntrustedScriptAttemptsTx(ctx context.Context, tx gdb.TX, tenantID string, environmentID int64) error {
-	var attempts []queuedAttemptRef
-	if err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).As("a").Fields("a.id,a.execution_id,a.shard_id").
-		InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
-		Where("a.tenant_id", tenantID).Where("a.status", jobmodel.ExecutionStatusQueued).
-		Where("e.runtime_environment_id", environmentID).
-		WhereIn("e.definition_snapshot->>'handlerType'", trustedExecutionHandlerTypes()).
-		Order("a.id ASC").Limit(untrustedExecutionCancelBatchSize).LockUpdateSkipLocked().Scan(&attempts); err != nil {
-		return err
-	}
-	return s.terminateQueuedAttemptsTx(ctx, tx, tenantID, attempts, jobmodel.ExecutionStatusCancelled, untrustedExecutionCancelReason, time.Now().UTC())
 }
 
 // terminateQueuedAttemptsTx 把一组仍在排队的尝试及其分片结束为指定终态并记录原因，再逐个结算所属执行。
@@ -122,15 +113,4 @@ func (s *Service) terminateQueuedAttemptsTx(
 		}
 	}
 	return nil
-}
-
-// withoutTrustedExecutionHandlers 去掉需要受信执行的处理器类型，用于未启用受信执行的环境派发。
-func withoutTrustedExecutionHandlers(capabilities []string) []string {
-	result := make([]string, 0, len(capabilities))
-	for _, capability := range capabilities {
-		if !requiresTrustedExecution(capability) {
-			result = append(result, capability)
-		}
-	}
-	return result
 }

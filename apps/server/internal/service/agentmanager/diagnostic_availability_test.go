@@ -12,7 +12,7 @@ func TestDiagnosticAvailabilityRequiresExplicitUnavailableMetrics(t *testing.T) 
 	report := agentmodel.DiagnosticReport{
 		MemoryBytes:        &memory,
 		UnavailableMetrics: []string{"cpuPercent", "diskFreeBytes", "openFds", "websocketRttMs"},
-		HandlerMetrics:     map[string]any{"command": map[string]any{"running": 0}},
+		HandlerMetrics:     map[string]any{"python": map[string]any{"running": 0}},
 	}
 	metrics, err := diagnosticMetricsForStorage(report)
 	if err != nil {

@@ -190,6 +190,7 @@ func (m *Manager) Run(ctx context.Context) error {
 		Arch:         runtime.GOARCH,
 		Labels:       cloneLabels(m.options.Labels),
 		Capabilities: m.currentCapabilities(),
+		Scripts:      m.options.Registry.Scripts(),
 		TotalSlots:   m.currentSlotLimit(),
 	})
 	if err != nil {
@@ -632,7 +633,7 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 		return err
 	}
 	if !configurationKeysAllowed(
-		settings, "diagnosticIntervalSeconds", "maxConcurrency", "handlers", "http", "runtime", protocol.RuntimeSecretsKey,
+		settings, "diagnosticIntervalSeconds", "maxConcurrency", "handlers", "http", "runtime",
 	) {
 		return errors.New("remote Task Agent configuration contains an unsupported top-level field")
 	}
@@ -670,10 +671,6 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 			return fmt.Errorf("apply remote Task Agent execution policy: %w", err)
 		}
 	}
-	// Decrypted runtime secret values are intentionally retained only inside
-	// the live handler registry. They must not escape through diagnostics,
-	// RemoteSettings, or structured logs.
-	delete(settings, protocol.RuntimeSecretsKey)
 	m.diagnosticIntervalNanos.Store(int64(interval))
 	m.slotLimit.Store(int64(slotLimit))
 	m.configurationSettings.Store(settings)
@@ -682,17 +679,10 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 }
 
 func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteConfiguration, error) {
-	remote := executor.RemoteConfiguration{Secrets: map[string]string{}}
-	if value, exists := settings[protocol.RuntimeSecretsKey]; exists {
-		secrets, valid := configurationStringMap(value)
-		if !valid {
-			return remote, errors.New("remote runtime secrets must be a string map")
-		}
-		remote.Secrets = secrets
-	}
+	remote := executor.RemoteConfiguration{}
 	if value, exists := settings["handlers"]; exists {
 		handlers, valid := configurationObject(value)
-		if !valid || !configurationKeysAllowed(handlers, "enabled", "allowedCommands", "maxOutputBytes", "killGraceSeconds") {
+		if !valid || !configurationKeysAllowed(handlers, "enabled", "maxOutputBytes", "killGraceSeconds") {
 			return remote, errors.New("remote handlers configuration contains an invalid or unsupported field")
 		}
 		if raw, ok := handlers["enabled"]; ok {
@@ -701,13 +691,6 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 				return remote, errors.New("remote handlers.enabled must be a string array")
 			}
 			remote.Enabled = &items
-		}
-		if raw, ok := handlers["allowedCommands"]; ok {
-			items, valid := configurationStringSlice(raw)
-			if !valid {
-				return remote, errors.New("remote handlers.allowedCommands must be a string array")
-			}
-			remote.AllowedCommands = &items
 		}
 		if raw, ok := handlers["maxOutputBytes"]; ok {
 			value, valid := configurationPositiveInt(raw)
@@ -756,7 +739,7 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 	}
 	if value, exists := settings["runtime"]; exists {
 		runtimeSettings, valid := configurationObject(value)
-		if !valid || !configurationKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables") {
+		if !valid || !configurationKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes") {
 			return remote, errors.New("remote runtime configuration contains an invalid or unsupported field")
 		}
 		limits := executor.RuntimeLimits{}
@@ -766,8 +749,6 @@ func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteC
 		}{
 			{"maxExecutionSeconds", &limits.MaxExecutionSeconds},
 			{"maxPayloadBytes", &limits.MaxPayloadBytes},
-			{"maxArguments", &limits.MaxArguments},
-			{"maxEnvironmentVariables", &limits.MaxEnvironmentVariables},
 		}
 		for _, field := range fields {
 			if raw, ok := runtimeSettings[field.name]; ok {
@@ -811,32 +792,6 @@ func configurationStringSlice(value any) ([]string, bool) {
 	default:
 		return nil, false
 	}
-}
-
-func configurationStringMap(value any) (map[string]string, bool) {
-	object, ok := value.(map[string]any)
-	if !ok {
-		if direct, directOK := value.(map[string]string); directOK {
-			result := make(map[string]string, len(direct))
-			for key, item := range direct {
-				if strings.TrimSpace(key) == "" {
-					return nil, false
-				}
-				result[key] = item
-			}
-			return result, true
-		}
-		return nil, false
-	}
-	result := make(map[string]string, len(object))
-	for key, item := range object {
-		text, valid := item.(string)
-		if !valid || strings.TrimSpace(key) == "" {
-			return nil, false
-		}
-		result[key] = text
-	}
-	return result, true
 }
 
 func configurationKeysAllowed(values map[string]any, allowed ...string) bool {

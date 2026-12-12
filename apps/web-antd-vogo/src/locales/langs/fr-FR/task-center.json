@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Stratégie de blocage par défaut",
     "concurrency": "Simultanéité maximale",
-    "description": "Gérez par environnement d'exécution les stratégies par défaut propres à l'exécution des tâches, l'exécution de confiance et la configuration distante de Task Agent",
+    "description": "Gérer par environnement d’exécution les stratégies par défaut propres aux tâches et la configuration distante du Task Agent",
     "edit": "Modifier la configuration Task Agent",
     "environment": "Environnement d'exécution",
     "invalidSettings": "La configuration distante doit être un objet JSON valide",
-    "no": "Non",
     "reservedSettings": "La configuration distante ne peut pas utiliser les champs réservés au Server commençant par __vogo",
     "revision": "Révision de la configuration",
     "route": "Stratégie de routage par défaut",
     "saved": "Configuration Task Agent enregistrée",
     "settings": "Configuration distante (JSON)",
     "settingsHint": "Le Server la distribue par revision via la connexion longue config. Au premier niveau, seuls diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, utilisé uniquement par le Server), handlers, http et runtime sont pris en charge ; configurez maxConcurrency avec le champ ci-dessus. L'Agent continue d'appliquer les limites de sécurité intégrées à son binaire.",
-    "title": "Configuration Task Agent",
-    "trusted": "Exécution de confiance",
-    "trustedHint": "Une fois activée, cet environnement d'exécution peut exécuter des tâches de commande et de script ; assurez-vous que Task Agent s'exécute dans un environnement isolé.",
-    "trustedPermissionRequired": "L'activation de l'exécution de confiance requiert l'autorisation des tâches de script ; sans cette autorisation, vous pouvez toujours désactiver une configuration de confiance existante.",
-    "yes": "Oui"
+    "title": "Configuration Task Agent"
   },
   "jobs": {
     "addDependency": "Ajouter une dépendance à une tâche parente",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Stratégie en cas de planification manquée",
     "name": "Nom de la tâche",
     "nextTriggerAt": "Prochaine planification",
-    "parameters": "Paramètres de la tâche",
     "retryCount": "Nombre de tentatives en cas d'échec",
     "retryInterval": "Intervalle entre tentatives (secondes)",
     "removeDependency": "Retirer",
     "routeStrategy": "Stratégie de routage",
     "schedule": "Planification",
     "scheduleType": "Type de planification",
-    "scriptExecutionWarning": "Les tâches de commande et de script exécutent du code distant sur Task Agent ; seul un environnement d'exécution de confiance isolé peut être sélectionné.",
+    "scriptExecutionWarning": "Les tâches Python et Go n’exécutent que des scripts intégrés compilés dans l’agent ; le serveur n’envoie que le nom du script et ses paramètres. Leur gestion exige l’autorisation des tâches script.",
     "scriptPermissionWarning": "Vous n'avez pas l'autorisation des tâches de script. La configuration actuelle n'est affichée qu'à titre indicatif ; pour enregistrer, passez au HTTP Handler ou demandez l'autorisation à un administrateur.",
     "shardCount": "Nombre de fragments",
     "shardCountHelp": "1000 fragments au maximum par exécution (y compris le nombre d'Agents après expansion de la diffusion par fragments)",
@@ -101,7 +95,24 @@
     "triggerConfirm": "Voulez-vous vraiment exécuter la tâche « {name} » maintenant ?",
     "triggerParams": "Paramètres de déclenchement (JSON)",
     "triggered": "Exécution {id} créée",
-    "untrustedEnvironment": "{name} (exécution de confiance non activée)"
+    "script": "Script intégré",
+    "scriptPlaceholder": "Choisir un script intégré fourni par les agents de cet environnement",
+    "noScripts": "Aucun agent de cet environnement n’a encore déclaré de script intégré de ce type",
+    "scriptAgents": "{count} agent(s) fournissent ce script",
+    "noScriptParams": "Ce script n’a pas de paramètres",
+    "encrypt": "Chiffrer",
+    "encryptHint": "Les valeurs marquées Chiffrer sont stockées chiffrées, jamais conservées dans les exécutions et affichées seulement comme Défini après l’enregistrement",
+    "secretSaved": "Défini",
+    "secretReplace": "Remplacer",
+    "httpUrl": "URL de la requête",
+    "httpMethod": "Méthode",
+    "httpHeaders": "En-têtes",
+    "httpHeaderName": "Nom",
+    "httpHeaderValue": "Valeur",
+    "addHeader": "Ajouter un en-tête",
+    "removeHeader": "Supprimer",
+    "httpBody": "Corps",
+    "secretReenter": "L’environnement, le script, ses paramètres ou l’hôte ont changé : les valeurs chiffrées enregistrées ne seront pas réutilisées, saisissez-les à nouveau"
   },
   "editor": {
     "alert": "Fiabilité et dépendances",
@@ -202,13 +213,9 @@
       "success": "Après la réussite de la tâche parente"
     },
     "handler": {
-      "command": "Commande générique",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Rattrapage borné",
@@ -284,10 +291,13 @@
     "agentSelector": "Le sélecteur d'étiquettes Agent doit être un objet JSON dont les valeurs sont des chaînes",
     "environment": "Veuillez sélectionner l'environnement d'exécution",
     "handler": "Veuillez saisir le nom du Handler",
-    "handlerParams": "Les paramètres de la tâche doivent être un objet JSON",
     "interval": "L'intervalle ne peut pas être inférieur à 10 secondes",
     "name": "Veuillez saisir le nom de la tâche",
     "scriptPermission": "Le compte actuel n'a pas l'autorisation des tâches de script",
-    "trustedExecution": "Les tâches de script nécessitent une autorisation dédiée et ne peuvent utiliser qu'un environnement d'exécution où l'exécution de confiance est activée"
+    "script": "Choisissez un script intégré",
+    "scriptParamRequired": "Renseignez le paramètre {name}",
+    "secretValue": "Saisissez une valeur pour le paramètre chiffré {name}",
+    "secretLimit": "Au plus {max} paramètres chiffrés",
+    "httpUrl": "Saisissez l’URL de la requête"
   }
 }

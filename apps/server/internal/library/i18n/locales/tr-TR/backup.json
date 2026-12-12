@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Giriş akışı tarayıcı bağlama hash değeri",
   "backup.export_stripped_identity_ticket_payload": "Giriş akışı geçici verileri",
   "backup.export_stripped_identity_ticket_state_hash": "Giriş akışı sahtecilik önleme hash değeri",
-  "backup.export_stripped_job_definition_snapshot": "Şifreli parametreler dahil görev tanımı anlık görüntüsü",
-  "backup.export_stripped_job_handler_params": "Görev parametrelerinin şifreli değeri",
   "backup.export_stripped_job_trigger_params": "Tetikleme parametrelerinin şifreli değeri",
   "backup.export_stripped_login_device_hash": "Giriş cihazı tanımlayıcısı hash değeri",
   "backup.export_stripped_member_grant_proof_hash": "Üye hassas işlem yetkilendirme kanıtı hash değeri",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Yedekteki kiracı kaynak kiracıyla eşleşmiyor.",
   "backup.tenant_purging": "Kiracı için süre sonu temizliği yürütülüyor; aynı anda geri yükleme yapılamaz.",
   "backup.type_too_long": "Yedek türü en fazla 16 karakter olabilir.",
-  "backup.export_stripped_log_forward_secret": "Günlük iletme hedefinin parolaları, belirteçleri veya API anahtarları"
+  "backup.export_stripped_log_forward_secret": "Günlük iletme hedefinin parolaları, belirteçleri veya API anahtarları",
+  "backup.export_stripped_job_secret_params": "Görevin şifreli parametrelerinin şifreli metni"
 }

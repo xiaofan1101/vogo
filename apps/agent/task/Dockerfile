@@ -9,11 +9,12 @@ FROM alpine:3.22
 
 ARG AGENT_BINARY=vogo-agent-task
 
-RUN apk add --no-cache ca-certificates tzdata tini bash python3 nodejs php84 \
+# python3 runs the built-in Python scripts (/usr/bin/python3, scripts.python.interpreter).
+RUN apk add --no-cache ca-certificates tzdata tini python3 \
     && addgroup -S -g 10001 agent \
     && adduser -S -D -H -u 10001 -G agent agent \
-    && mkdir -p /app/data/task/workspace \
-    && chown -R agent:agent /app/data
+    && mkdir -p /data/vogo/agent \
+    && chown -R agent:agent /data/vogo/agent
 
 COPY --chmod=0555 ${AGENT_BINARY} /app/vogo-agent-task
 

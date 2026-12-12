@@ -37,6 +37,7 @@ type AgentNodeColumns struct {
 	Arch                   string //
 	Labels                 string //
 	Capabilities           string //
+	Scripts                string // Agent 注册时报的内置脚本说明（类型、名称、参数清单、内容摘要），只能按名称启动这些脚本
 	TotalSlots             string //
 	AvailableSlots         string //
 	ConfigRevision         string //
@@ -72,6 +73,7 @@ var agentNodeColumns = AgentNodeColumns{
 	Arch:                   "arch",
 	Labels:                 "labels",
 	Capabilities:           "capabilities",
+	Scripts:                "scripts",
 	TotalSlots:             "total_slots",
 	AvailableSlots:         "available_slots",
 	ConfigRevision:         "config_revision",

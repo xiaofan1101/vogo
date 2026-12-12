@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify real gf-packed product resources and compile without starting services.
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SERVER_DIR="$REPO_ROOT/apps/server"
 packed_file="$SERVER_DIR/internal/packed/zz_build_pack_data.go"
 [[ ! -e "$packed_file" ]] || { echo 'Another resource build is in progress.' >&2; exit 1; }

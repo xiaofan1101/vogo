@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "تجزئة ربط المتصفح في مسار تسجيل الدخول",
   "backup.export_stripped_identity_ticket_payload": "البيانات المؤقتة لمسار تسجيل الدخول",
   "backup.export_stripped_identity_ticket_state_hash": "تجزئة مكافحة التزوير في مسار تسجيل الدخول",
-  "backup.export_stripped_job_definition_snapshot": "لقطة تعريف المهمة، بما فيها المعاملات المشفّرة",
-  "backup.export_stripped_job_handler_params": "النص المشفّر لمعاملات المهمة",
   "backup.export_stripped_job_trigger_params": "النص المشفّر لمعاملات التشغيل",
   "backup.export_stripped_login_device_hash": "تجزئة معرّف جهاز تسجيل الدخول",
   "backup.export_stripped_member_grant_proof_hash": "تجزئة إثبات تفويض العمليات الحساسة للعضو",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "مستأجر النسخة الاحتياطية لا يطابق المستأجر المصدر",
   "backup.tenant_purging": "يجري تنظيف المستأجر بعد انتهاء صلاحيته، ولا يمكن استعادته في الوقت نفسه",
   "backup.type_too_long": "لا يمكن أن يتجاوز نوع النسخة الاحتياطية 16 حرفًا",
-  "backup.export_stripped_log_forward_secret": "كلمات المرور أو الرموز المميزة أو مفاتيح API لأهداف إعادة توجيه السجلات"
+  "backup.export_stripped_log_forward_secret": "كلمات المرور أو الرموز المميزة أو مفاتيح API لأهداف إعادة توجيه السجلات",
+  "backup.export_stripped_job_secret_params": "النص المشفّر لمعاملات المهمة المشفّرة"
 }

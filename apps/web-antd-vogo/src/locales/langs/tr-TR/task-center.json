@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Varsayılan engelleme stratejisi",
     "concurrency": "En fazla eşzamanlılık",
-    "description": "Yalnızca görev yürütmeye ait varsayılan stratejileri, güvenilir yürütmeyi ve Task Agent uzak yapılandırmasını çalışma ortamına göre yönetin",
+    "description": "Çalışma ortamı başına görev yürütmeye özgü varsayılan ilkeleri ve Task Agent uzak yapılandırmasını yönetin",
     "edit": "Task Agent yapılandırmasını düzenle",
     "environment": "Çalışma ortamı",
     "invalidSettings": "Uzak yapılandırma geçerli bir JSON nesnesi olmalıdır",
-    "no": "Hayır",
     "reservedSettings": "Uzak yapılandırma, __vogo ile başlayan Server ayrılmış alanlarını kullanamaz",
     "revision": "Yapılandırma sürümü",
     "route": "Varsayılan yönlendirme stratejisi",
     "saved": "Task Agent yapılandırması kaydedildi",
     "settings": "Uzak yapılandırma (JSON)",
     "settingsHint": "Server, revision'a göre config uzun bağlantısı üzerinden dağıtır. Üst düzeyde yalnızca diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, yalnızca Server kullanır), handlers, http ve runtime desteklenir; maxConcurrency için yukarıdaki alanı kullanın, Agent yine de ikili dosyaya gömülü güvenlik üst sınırlarını doğrular.",
-    "title": "Task Agent yapılandırması",
-    "trusted": "Güvenilir yürütme",
-    "trustedHint": "Etkinleştirildiğinde bu çalışma ortamında komut ve betik görevlerinin yürütülmesine izin verilir; lütfen Task Agent'ın yalıtılmış bir ortamda çalıştığından emin olun.",
-    "trustedPermissionRequired": "Güvenilir yürütmeyi etkinleştirmek için betik görevi yetkisi gerekir; bu yetki olmadan da mevcut güvenilir yapılandırmayı kapatabilirsiniz.",
-    "yes": "Evet"
+    "title": "Task Agent yapılandırması"
   },
   "jobs": {
     "addDependency": "Üst görev bağımlılığı ekle",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Kaçırılan zamanlama stratejisi",
     "name": "Görev adı",
     "nextTriggerAt": "Sonraki zamanlama",
-    "parameters": "Görev parametreleri",
     "retryCount": "Başarısızlıkta yeniden deneme sayısı",
     "retryInterval": "Yeniden deneme aralığı (saniye)",
     "removeDependency": "Kaldır",
     "routeStrategy": "Yönlendirme stratejisi",
     "schedule": "Zamanlama yapılandırması",
     "scheduleType": "Zamanlama türü",
-    "scriptExecutionWarning": "Komut ve betik görevleri Task Agent üzerinde uzak kod yürütür; yalnızca yalıtılmış güvenilir çalışma ortamları seçilebilir.",
+    "scriptExecutionWarning": "Python ve Go görevleri yalnızca Agent'a derlenmiş yerleşik betikleri çalıştırır; sunucu yalnızca betik adını ve parametreleri gönderir. Yönetmek için betik görevi izni gerekir.",
     "scriptPermissionWarning": "Betik görevi yetkiniz yok. Geçerli yapılandırma yalnızca bilgi amaçlıdır; kaydetmek için HTTP Handler'a geçin veya yetki için yöneticiye başvurun.",
     "shardCount": "Parça sayısı",
     "shardCountHelp": "Tek bir yürütmede en fazla 1000 parça (parçalı yayınla genişletilen Agent sayısı dâhil)",
@@ -101,7 +95,24 @@
     "triggerConfirm": "“{name}” görevi şimdi çalıştırılsın mı?",
     "triggerParams": "Tetikleme parametreleri (JSON)",
     "triggered": "{id} yürütme kaydı oluşturuldu",
-    "untrustedEnvironment": "{name} (güvenilir yürütme etkin değil)"
+    "script": "Yerleşik betik",
+    "scriptPlaceholder": "Bu ortamdaki Agent'ların sağladığı yerleşik betiği seçin",
+    "noScripts": "Bu ortamdaki hiçbir Agent henüz bu türde yerleşik betik bildirmedi",
+    "scriptAgents": "{count} Agent bu betiği sağlıyor",
+    "noScriptParams": "Bu betiğin parametresi yok",
+    "encrypt": "Şifrele",
+    "encryptHint": "Şifrele işaretli değerler şifreli saklanır, çalıştırma kayıtlarında tutulmaz ve kaydedildikten sonra yalnızca Ayarlandı olarak görünür",
+    "secretSaved": "Ayarlandı",
+    "secretReplace": "Değiştir",
+    "httpUrl": "İstek URL'si",
+    "httpMethod": "Yöntem",
+    "httpHeaders": "Başlıklar",
+    "httpHeaderName": "Ad",
+    "httpHeaderValue": "Değer",
+    "addHeader": "Başlık ekle",
+    "removeHeader": "Kaldır",
+    "httpBody": "Gövde",
+    "secretReenter": "Ortam, betik, betik parametreleri veya sunucu değişti; kayıtlı şifreli değerler yeniden kullanılmaz, lütfen tekrar girin"
   },
   "editor": {
     "alert": "Güvenilirlik ve bağımlılıklar",
@@ -202,13 +213,9 @@
       "success": "Üst görev başarılı olduktan sonra"
     },
     "handler": {
-      "command": "Genel komut",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Sınırlı telafi",
@@ -284,10 +291,13 @@
     "agentSelector": "Agent etiket seçicisi, değerleri dize olan bir JSON nesnesi olmalıdır",
     "environment": "Lütfen çalışma ortamını seçin",
     "handler": "Lütfen Handler adını girin",
-    "handlerParams": "Görev parametreleri bir JSON nesnesi olmalıdır",
     "interval": "Aralık 10 saniyeden az olamaz",
     "name": "Lütfen görev adını girin",
     "scriptPermission": "Geçerli hesabın betik görevi yetkisi yok",
-    "trustedExecution": "Betik görevleri ayrı bir yetki gerektirir ve yalnızca güvenilir yürütmesi etkin çalışma ortamlarını kullanabilir"
+    "script": "Yerleşik bir betik seçin",
+    "scriptParamRequired": "{name} parametresini doldurun",
+    "secretValue": "{name} şifreli parametresi için bir değer girin",
+    "secretLimit": "En fazla {max} şifreli parametre",
+    "httpUrl": "İstek URL'sini girin"
   }
 }

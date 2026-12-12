@@ -9,48 +9,6 @@ import (
 	"testing"
 )
 
-func TestConfigurationSecretTestRunsKMSOutsideTenantTransaction(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "secret_check.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	var inspect func(ast.Node, bool)
-	inspect = func(node ast.Node, insideFunctionLiteral bool) {
-		if node == nil {
-			return
-		}
-		if _, ok := node.(*ast.FuncLit); ok {
-			insideFunctionLiteral = true
-		}
-		if call, ok := node.(*ast.CallExpr); ok {
-			if name, ok := call.Fun.(*ast.Ident); ok && name.Name == "testStoredSecret" {
-				found = true
-				if insideFunctionLiteral {
-					t.Error("KMS secret test must run after the bounded tenant transaction has closed")
-				}
-			}
-		}
-		ast.Inspect(node, func(child ast.Node) bool {
-			if child == nil || child == node {
-				return true
-			}
-			inspect(child, insideFunctionLiteral)
-			return false
-		})
-	}
-	for _, declaration := range file.Decls {
-		function, ok := declaration.(*ast.FuncDecl)
-		if !ok || function.Name.Name != "ConfigurationSecretTest" {
-			continue
-		}
-		inspect(function.Body, false)
-	}
-	if !found {
-		t.Fatal("ConfigurationSecretTest no longer calls testStoredSecret")
-	}
-}
-
 func TestGatewayCertificateAdminIOFollowsIndependentDatabaseTransactions(t *testing.T) {
 	source := readAgentManagerSource(t, "gateway_certificate.go")
 	// 网关证书存在平台租户的系统配置里：读写都走 withGatewayCertificateTx，它开一个独立的平台租户短事务。

@@ -7,45 +7,6 @@ const appRoot = join(process.cwd(), 'apps/web-antd-vogo');
 const source = (path: string) => readFileSync(join(appRoot, path), 'utf8');
 
 describe('job center frontend contract', () => {
-  it('owns Task Agent execution defaults and remote configuration', () => {
-    const api = source('src/api/job-center/index.ts');
-    const page = source('src/views/task-center/configuration/index.vue');
-    for (const endpoint of [
-      '/admin/job-center/agent-configurations',
-      '/admin/job-center/agent-configurations/save',
-      '/admin/job-center/environments/options',
-    ]) {
-      expect(api).toContain(endpoint);
-    }
-    for (const field of [
-      'blockStrategy',
-      'maxConcurrency',
-      'routeStrategy',
-      'settingsText',
-      'trustedExecution',
-    ]) {
-      expect(page).toContain(field);
-    }
-    expect(page).toContain(`v-access:code="'job-center:configuration:manage'"`);
-    expect(page).toContain('diagnosticIntervalSeconds');
-    expect(page).toContain('diagnosticRetentionDays');
-  });
-
-  it('gates script execution behind both permission and trusted environment', () => {
-    const editor = source('src/views/task-center/jobs/editor-drawer.vue');
-    const jobs = source('src/views/task-center/jobs/index.vue');
-    const executions = source('src/views/task-center/executions/index.vue');
-    expect(editor).toContain('job-center:job:script');
-    expect(editor).toContain('scriptHandlerSelected');
-    expect(editor).toContain('environment?.trustedExecution');
-    expect(jobs).toContain('!isScriptJob(record) || canManageScripts');
-    expect(executions).toContain("record.handlerType === 'http' || canManageScripts.value");
-    expect(executions).toContain('v-if="canRetry(record)"');
-    const configuration = source('src/views/task-center/configuration/index.vue');
-    expect(configuration).toContain('canManageScripts');
-    expect(configuration).toContain('trustedExecutionPermissionMissing');
-  });
-
   it('guards every mutating Task Center action with access codes', () => {
     const jobs = source('src/views/task-center/jobs/index.vue');
     const alerts = source('src/views/task-center/alerts/rules-panel.vue');

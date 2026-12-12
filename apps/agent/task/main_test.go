@@ -23,13 +23,13 @@ func TestHealthCheckValidatesCredentialsAndWritableDataDirectory(t *testing.T) {
 	cfg.Agent.MachineID = "machine-a"
 	cfg.Agent.ID = "agent-a"
 	cfg.Agent.Environment = "default"
-	cfg.Agent.DataDir = t.TempDir()
+	cfg.Paths = config.NewPaths(t.TempDir())
 	cfg.Handlers.Enabled = []string{"http"}
 	if err := healthCheck(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if info, err := os.Stat(filepath.Join(cfg.Agent.DataDir, "workspace")); err != nil || !info.IsDir() {
-		t.Fatalf("health check did not create default workspace: info=%v err=%v", info, err)
+	if info, err := os.Stat(cfg.Paths.Workspace); err != nil || !info.IsDir() {
+		t.Fatalf("health check did not create the workspace: info=%v err=%v", info, err)
 	}
 }
 
@@ -39,11 +39,11 @@ func TestHealthCheckRejectsMissingEnabledRuntime(t *testing.T) {
 	cfg.Agent.TenantID = "tenant-a"
 	cfg.Agent.MachineID = "machine-a"
 	cfg.Agent.ID = "agent-a"
-	cfg.Agent.DataDir = t.TempDir()
-	cfg.Handlers.Enabled = []string{"nodejs"}
-	t.Setenv("PATH", t.TempDir())
+	cfg.Paths = config.NewPaths(t.TempDir())
+	cfg.Handlers.Enabled = []string{"python"}
+	cfg.Scripts.Python.Interpreter = filepath.Join(t.TempDir(), "python3")
 	if err := healthCheck(cfg); err == nil {
-		t.Fatal("health check must reject an enabled handler whose runtime is missing")
+		t.Fatal("health check must reject an enabled Python handler whose interpreter is missing")
 	}
 }
 

@@ -86,10 +86,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 		if configuration.Id == 0 {
 			return adminBusinessError("agent.configuration_unavailable")
 		}
-		if permissionErr := validateTrustedCredentialPermission(ctx, configuration.TrustedExecution); permissionErr != nil {
-			return permissionErr
-		}
-		// 带票据接入的节点直接可用、能拉取配置的运行时密钥，等于预先批准：签发票据要求“批准节点”权限。
+		// 带票据接入的节点直接可用，等于预先批准：签发票据要求“批准节点”权限。
 		if permissionErr := requireNodeApprovalPermission(ctx); permissionErr != nil {
 			return permissionErr
 		}

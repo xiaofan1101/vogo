@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Standard-Blockierungsstrategie",
     "concurrency": "Maximale Parallelität",
-    "description": "Verwalten Sie pro Laufzeitumgebung die nur für die Aufgabenausführung geltenden Standardstrategien, die vertrauenswürdige Ausführung und die Remote-Konfiguration des Task Agent",
+    "description": "Standardrichtlinien für die Jobausführung und die Remote-Konfiguration des Task Agent je Laufzeitumgebung verwalten",
     "edit": "Task-Agent-Konfiguration bearbeiten",
     "environment": "Laufzeitumgebung",
     "invalidSettings": "Die Remote-Konfiguration muss ein gültiges JSON-Objekt sein",
-    "no": "Nein",
     "reservedSettings": "Die Remote-Konfiguration darf keine für den Server reservierten Felder verwenden, die mit __vogo beginnen",
     "revision": "Konfigurationsversion",
     "route": "Standard-Routingstrategie",
     "saved": "Task-Agent-Konfiguration gespeichert",
     "settings": "Remote-Konfiguration (JSON)",
     "settingsHint": "Der Server liefert die Konfiguration nach revision über die config-Dauerverbindung aus. Auf oberster Ebene werden nur diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, nur vom Server verwendet), handlers, http und runtime unterstützt; konfigurieren Sie maxConcurrency über das Feld oben. Der Agent prüft weiterhin die im Binary integrierten Sicherheitsobergrenzen.",
-    "title": "Task-Agent-Konfiguration",
-    "trusted": "Vertrauenswürdige Ausführung",
-    "trustedHint": "Wenn aktiviert, darf diese Laufzeitumgebung Befehls- und Skriptaufgaben ausführen. Stellen Sie sicher, dass der Task Agent in einer isolierten Umgebung läuft.",
-    "trustedPermissionRequired": "Zum Aktivieren der vertrauenswürdigen Ausführung ist die Berechtigung für Skriptaufgaben erforderlich; ohne diese Berechtigung können Sie eine bestehende vertrauenswürdige Konfiguration dennoch deaktivieren.",
-    "yes": "Ja"
+    "title": "Task-Agent-Konfiguration"
   },
   "jobs": {
     "addDependency": "Abhängigkeit von übergeordneter Aufgabe hinzufügen",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Strategie bei verpasster Planung",
     "name": "Aufgabenname",
     "nextTriggerAt": "Nächste Planung",
-    "parameters": "Aufgabenparameter",
     "retryCount": "Wiederholungen bei Fehler",
     "retryInterval": "Wiederholungsintervall (Sekunden)",
     "removeDependency": "Entfernen",
     "routeStrategy": "Routingstrategie",
     "schedule": "Zeitplanung",
     "scheduleType": "Planungstyp",
-    "scriptExecutionWarning": "Befehls- und Skriptaufgaben führen Remote-Code auf dem Task Agent aus; es können nur isolierte, vertrauenswürdige Laufzeitumgebungen gewählt werden.",
+    "scriptExecutionWarning": "Python- und Go-Jobs führen nur in den Agent kompilierte Skripte aus; der Server sendet nur Skriptname und Parameter. Für die Verwaltung ist die Skriptjob-Berechtigung nötig.",
     "scriptPermissionWarning": "Sie haben keine Berechtigung für Skriptaufgaben. Die aktuelle Konfiguration dient nur zur Information; zum Speichern wechseln Sie zu HTTP Handler oder bitten Sie einen Administrator um Autorisierung.",
     "shardCount": "Anzahl Shards",
     "shardCountHelp": "Höchstens 1000 Shards pro Ausführung (einschließlich der durch Shard-Broadcast aufgefächerten Agents)",
@@ -101,7 +95,24 @@
     "triggerConfirm": "Möchten Sie die Aufgabe „{name}“ jetzt ausführen?",
     "triggerParams": "Auslöseparameter (JSON)",
     "triggered": "Ausführung {id} erstellt",
-    "untrustedEnvironment": "{name} (vertrauenswürdige Ausführung nicht aktiviert)"
+    "script": "Integriertes Skript",
+    "scriptPlaceholder": "Ein von den Agents dieser Umgebung bereitgestelltes Skript wählen",
+    "noScripts": "Kein Agent dieser Umgebung hat bisher ein solches Skript gemeldet",
+    "scriptAgents": "{count} Agent(s) stellen dieses Skript bereit",
+    "noScriptParams": "Dieses Skript hat keine Parameter",
+    "encrypt": "Verschlüsseln",
+    "encryptHint": "Als verschlüsselt markierte Werte werden verschlüsselt gespeichert, nie in Laufprotokollen abgelegt und nach dem Speichern nur als „Gesetzt“ angezeigt",
+    "secretSaved": "Gesetzt",
+    "secretReplace": "Ersetzen",
+    "httpUrl": "Anfrage-URL",
+    "httpMethod": "Methode",
+    "httpHeaders": "Header",
+    "httpHeaderName": "Name",
+    "httpHeaderValue": "Wert",
+    "addHeader": "Header hinzufügen",
+    "removeHeader": "Entfernen",
+    "httpBody": "Body",
+    "secretReenter": "Laufzeitumgebung, Skript, Skriptparameter oder Anfrage-Host geändert: gespeicherte verschlüsselte Werte werden nicht übernommen, bitte neu eingeben"
   },
   "editor": {
     "alert": "Zuverlässigkeit und Abhängigkeiten",
@@ -202,13 +213,9 @@
       "success": "Nach Erfolg der übergeordneten Aufgabe"
     },
     "handler": {
-      "command": "Allgemeiner Befehl",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Begrenztes Nachholen",
@@ -284,10 +291,13 @@
     "agentSelector": "Der Agent-Label-Selektor muss ein JSON-Objekt mit Zeichenkettenwerten sein",
     "environment": "Bitte wählen Sie die Laufzeitumgebung aus",
     "handler": "Bitte geben Sie den Handler-Namen ein",
-    "handlerParams": "Die Aufgabenparameter müssen ein JSON-Objekt sein",
     "interval": "Das Intervall muss mindestens 10 Sekunden betragen",
     "name": "Bitte geben Sie den Aufgabennamen ein",
     "scriptPermission": "Das aktuelle Konto hat keine Berechtigung für Skriptaufgaben",
-    "trustedExecution": "Skriptaufgaben erfordern eine eigene Berechtigung und können nur Laufzeitumgebungen mit aktivierter vertrauenswürdiger Ausführung verwenden"
+    "script": "Bitte ein integriertes Skript wählen",
+    "scriptParamRequired": "Bitte den Parameter {name} angeben",
+    "secretValue": "Bitte einen Wert für den verschlüsselten Parameter {name} angeben",
+    "secretLimit": "Höchstens {max} verschlüsselte Parameter",
+    "httpUrl": "Bitte die Anfrage-URL angeben"
   }
 }

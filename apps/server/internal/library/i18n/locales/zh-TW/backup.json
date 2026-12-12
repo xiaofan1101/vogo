@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "登入流程瀏覽器綁定雜湊",
   "backup.export_stripped_identity_ticket_payload": "登入流程臨時資料",
   "backup.export_stripped_identity_ticket_state_hash": "登入流程防偽雜湊",
-  "backup.export_stripped_job_definition_snapshot": "任務定義快照，含參數密文",
-  "backup.export_stripped_job_handler_params": "任務參數密文",
   "backup.export_stripped_job_trigger_params": "觸發參數密文",
   "backup.export_stripped_login_device_hash": "登入裝置識別碼雜湊",
   "backup.export_stripped_member_grant_proof_hash": "會員敏感操作授權憑證雜湊",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "備份租戶與來源租戶不一致",
   "backup.tenant_purging": "租戶正在執行到期清理，不能並行還原",
   "backup.type_too_long": "備份類型不能超過16個字元",
-  "backup.export_stripped_log_forward_secret": "日誌外發目標的密碼、權杖或 API Key"
+  "backup.export_stripped_log_forward_secret": "日誌外發目標的密碼、權杖或 API Key",
+  "backup.export_stripped_job_secret_params": "任務加密參數的密文"
 }

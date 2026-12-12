@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Excluir permanentemente {records} arquivos. A restauração fica bloqueada após o envio. Os registros permanecem até que a limpeza dos objetos seja concluída; falhas podem ser repetidas.",
   "fileCleanup": "A limpeza de arquivos foi iniciada; a restauração está bloqueada.",
   "restoreDisabledNotice": "Os registros restaurados permanecem desativados. Revise as configurações antes de ativá-los. Tarefas, publicações e notificações não são reexecutadas.",
-  "restoreAgentNotice": "Ambientes e configurações restaurados permanecem desativados. A execução confiável exige revisão; as credenciais antigas não são reativadas.",
+  "restoreAgentNotice": "Ambientes e configurações restaurados continuam desativados, e as credenciais antigas não voltam a valer.",
   "restoreJobNotice": "As tarefas restauradas permanecem desativadas, com o acionamento por API desligado. Reconfigure-as antes de ativar; execuções anteriores não são reexecutadas.",
   "restoreDraftNotice": "Restaura o item do espaço de trabalho e avança a versão do rascunho, sem publicar.",
   "open": "Dados excluídos",

@@ -20,7 +20,6 @@ type AgentConfiguration struct {
 	RouteStrategy        any         //
 	BlockStrategy        any         //
 	MaxConcurrency       any         //
-	TrustedExecution     any         //
 	Settings             *gjson.Json //
 	Revision             any         //
 	Status               any         //

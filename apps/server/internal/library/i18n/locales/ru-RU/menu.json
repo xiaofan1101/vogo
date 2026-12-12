@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Изменение задачи",
   "menu.seed.JobCenterJobList": "Просмотр задач",
   "menu.seed.JobCenterJobScript": "Управление задачами-скриптами",
-  "menu.seed.JobCenterJobScript_remark": "Позволяет запускать команды и скрипты в Task Agent в доверенных средах выполнения. Это разрешение с высоким уровнем риска.",
+  "menu.seed.JobCenterJobScript_remark": "Разрешает управлять задачами, запускающими встроенные скрипты агента (Python, Go), и запускать их; право высокого риска",
   "menu.seed.JobCenterJobTrigger": "Запуск задачи",
   "menu.seed.JobCenterJobs": "Задачи",
   "menu.seed.JobCenterOverview": "Обзор задач",

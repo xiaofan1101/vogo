@@ -29,6 +29,7 @@ type AgentNode struct {
 	Arch                   any         //
 	Labels                 *gjson.Json //
 	Capabilities           *gjson.Json //
+	Scripts                *gjson.Json // Agent 注册时报的内置脚本说明（类型、名称、参数清单、内容摘要），只能按名称启动这些脚本
 	TotalSlots             any         //
 	AvailableSlots         any         //
 	ConfigRevision         any         //

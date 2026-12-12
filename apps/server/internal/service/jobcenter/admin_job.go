@@ -11,7 +11,6 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
-	"vogo/internal/library/envelope"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/listfilter"
@@ -200,7 +199,7 @@ func authorizeJobDependenciesTx(ctx context.Context, tx gdb.TX, tenantID string,
 }
 
 func ensureScriptJobPermission(ctx context.Context, handlerType string) error {
-	if !requiresTrustedExecution(handlerType) {
+	if !isScriptHandler(handlerType) {
 		return nil
 	}
 	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:job:script"})
@@ -295,13 +294,11 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 	if err = ensureScriptJobPermission(ctx, row.HandlerType); err != nil {
 		return nil, err
 	}
-	params := map[string]any{}
+	stored := map[string]any{}
 	if row.HandlerParams != nil {
-		params, err = envelope.DecryptJSONObject(ctx, tenantId, row.Id, PurposeJobHandlerParams, row.HandlerParams.Map())
-		if err != nil {
-			return nil, err
-		}
+		stored = row.HandlerParams.Map()
 	}
+	params, secretNames := splitStoredHandlerParams(row.HandlerType, stored)
 	selector := map[string]string{}
 	if row.AgentSelector != nil {
 		if err = row.AgentSelector.Scan(&selector); err != nil {
@@ -315,7 +312,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 		RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount,
 		RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency,
 		ApiTriggerEnabled: row.ApiTriggerEnabled, Enabled: row.Status == jobmodel.StatusEnabled,
-	}, Status: row.Status, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
+	}, SavedSecretParams: secretNames, Status: row.Status, CreatedAt: viewtime.Format(row.CreatedAt), UpdatedAt: viewtime.Format(row.UpdatedAt)}
 	var dependencies []struct {
 		JobId     int64  `json:"job_id"`
 		Condition string `json:"condition"`
@@ -355,10 +352,28 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		return 0, err
 	}
 	input.DeptId = resolvedDeptId
+	storedSecrets := map[string]string{}
+	secretsReusable := true
 	if input.Id > 0 {
-		if _, err := ensureJobAccess(ctx, tenantId, input.Id); err != nil {
+		existing, err := ensureJobAccess(ctx, tenantId, input.Id)
+		if err != nil {
 			return 0, err
 		}
+		if storedSecrets, err = decryptJobSecrets(ctx, tenantId, existing.Id, existing.SecretParams); err != nil {
+			return 0, err
+		}
+		existingParams := map[string]any{}
+		if existing.HandlerParams != nil {
+			existingParams = existing.HandlerParams.Map()
+		}
+		existingSelector := map[string]string{}
+		if existing.AgentSelector != nil {
+			if err = existing.AgentSelector.Scan(&existingSelector); err != nil {
+				return 0, err
+			}
+		}
+		secretsReusable = secretDestination(existing.HandlerType, existing.RuntimeEnvironmentId, existingSelector, existingParams) ==
+			secretDestination(input.HandlerType, input.EnvironmentId, input.AgentSelector, input.HandlerParams)
 	}
 	for _, dependency := range input.Dependencies {
 		if dependency.JobId == input.Id && input.Id > 0 {
@@ -371,10 +386,18 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	if input.Id == 0 {
 		input.Id = snowflake.GenID()
 	}
-	encryptedHandlerParams, err := envelope.EncryptJSONObject(ctx, tenantId, input.Id, PurposeJobHandlerParams, input.HandlerParams)
+	secrets, err := resolveSecretValues(input.SecretParams, storedSecrets, secretsReusable)
 	if err != nil {
 		return 0, err
 	}
+	if err = validateJobConfiguration(ctx, tenantId, input, secrets); err != nil {
+		return 0, err
+	}
+	encryptedSecrets, err := encryptJobSecrets(ctx, tenantId, input.Id, secrets)
+	if err != nil {
+		return 0, err
+	}
+	handlerParams := storedHandlerParams(input.HandlerType, input.HandlerParams, secretParamNames(input.SecretParams))
 	return input.Id, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		parentIDs := make([]int64, 0, len(input.Dependencies))
 		for _, dependency := range input.Dependencies {
@@ -391,12 +414,8 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 				return err
 			}
 		}
-		configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true)
-		if err != nil {
-			return err
-		}
-		// 脚本任务权限已由 authorizeJobDependenciesTx 检查，这里只校验运行环境是否启用受信执行。
-		if err = validateTrustedJobExecution(input.HandlerType, configuration.TrustedExecution, true, false); err != nil {
+		// 脚本任务权限已由 authorizeJobDependenciesTx 检查，这里只确认运行环境有启用的 Task Agent 配置。
+		if _, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true); err != nil {
 			return err
 		}
 		var nextTriggerAt *gtime.Time
@@ -411,7 +430,8 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			TenantId: tenantId, RuntimeEnvironmentId: input.EnvironmentId, AgentSelector: gjson.New(input.AgentSelector), DeptId: input.DeptId, Code: strings.TrimSpace(input.Code), Name: strings.TrimSpace(input.Name), Description: input.Description,
 			ScheduleType: input.ScheduleType, CronExpression: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, IntervalSeconds: input.IntervalSeconds,
 			NextTriggerAt: nextTriggerAt, MisfirePolicy: input.MisfirePolicy, HandlerType: input.HandlerType,
-			HandlerParams: gjson.New(encryptedHandlerParams), RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
+			HandlerParams: gjson.New(handlerParams), SecretParams: gjson.New(encryptedSecrets),
+			RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
 			TimeoutSeconds: input.TimeoutSeconds, RetryCount: input.RetryCount, RetryIntervalSeconds: input.RetryIntervalSeconds,
 			ShardCount: input.ShardCount, MaxConcurrency: input.MaxConcurrency, ApiTriggerEnabled: input.ApiTriggerEnabled,
 			Status: normalizeStatus(input.Enabled), UpdatedBy: userId,
@@ -537,20 +557,17 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 				}
 			}
 			if enabled {
-				configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, row.RuntimeEnvironmentId, true)
-				if err != nil {
+				if _, err := loadTaskConfigurationTx(txCtx, tx, tenantId, row.RuntimeEnvironmentId, true); err != nil {
 					return err
 				}
-				allowed := true
-				if requiresTrustedExecution(row.HandlerType) {
-					var err error
-					allowed, err = systemaccess.HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
+				if isScriptHandler(row.HandlerType) {
+					allowed, err := systemaccess.HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
 					if err != nil {
 						return err
 					}
-				}
-				if err := validateTrustedJobExecution(row.HandlerType, configuration.TrustedExecution, allowed, true); err != nil {
-					return err
+					if err := validateScriptJobPermission(row.HandlerType, allowed); err != nil {
+						return err
+					}
 				}
 			}
 			var next *gtime.Time
@@ -604,8 +621,8 @@ func ensureScheduleChangeAllowedTx(ctx context.Context, tx gdb.TX, tenantID stri
 	return ensureScriptDescendantPermissionTx(ctx, tx, tenantID, userID, jobID)
 }
 
-// ensureScriptDescendantPermissionTx：调度触发会经依赖链带起脚本或命令类后代（见 triggerOriginAllowsScripts），
-// 因此给带有启用的脚本或命令类后代的任务设置、修改调度，或启用带调度的这类任务，都要求脚本任务权限。
+// ensureScriptDescendantPermissionTx：调度触发会经依赖链带起脚本类后代（见 triggerOriginAllowsScripts），
+// 因此给带有启用的脚本类后代的任务设置、修改调度，或启用带调度的这类任务，都要求脚本任务权限。
 func ensureScriptDescendantPermissionTx(ctx context.Context, tx gdb.TX, tenantID string, userID, jobID int64) error {
 	allowed, err := systemaccess.HasAnyAccessCode(ctx, userID, []string{"job-center:job:script"})
 	if err != nil || allowed {
@@ -616,7 +633,7 @@ func ensureScriptDescendantPermissionTx(ctx context.Context, tx gdb.TX, tenantID
 			UNION SELECT d.child_job_id FROM job_dependency d JOIN descendants x ON d.parent_job_id=x.id
 			WHERE d.tenant_id=? AND d.status='enabled' AND d.deleted_at IS NULL
 		) SELECT EXISTS(SELECT 1 FROM descendants x JOIN job_definition j ON j.id=x.id AND j.tenant_id=? AND j.deleted_at IS NULL
-			WHERE j.status='enabled' AND j.handler_type IN (?))`, tenantID, jobID, tenantID, tenantID, trustedExecutionHandlerTypes())
+			WHERE j.status='enabled' AND j.handler_type IN (?))`, tenantID, jobID, tenantID, tenantID, scriptHandlerTypes())
 	if err != nil {
 		return err
 	}

@@ -78,8 +78,8 @@ func TestValidateJobSaveBoundsEveryTextAndCollectionField(t *testing.T) {
 		"http url": func(input *jobmodel.JobSaveInput) {
 			input.HandlerParams = map[string]any{"url": "https://example.com/" + strings.Repeat("p", maxHTTPURLBytes)}
 		},
-		"command": func(input *jobmodel.JobSaveInput) {
-			input.HandlerType, input.HandlerParams = "command", map[string]any{"command": strings.Repeat("c", maxCommandBytes+1)}
+		"secret params": func(input *jobmodel.JobSaveInput) {
+			input.SecretParams = make([]jobmodel.JobSecretParamInput, maxSecretParams+1)
 		},
 		"cron expression": func(input *jobmodel.JobSaveInput) { input.ScheduleType, input.CronExpression = "cron", paddedCron },
 		"interval timezone": func(input *jobmodel.JobSaveInput) {
@@ -99,10 +99,7 @@ func TestValidateJobSaveBoundsEveryTextAndCollectionField(t *testing.T) {
 
 // 修复前描述会复制进每次执行的快照；执行侧没有任何地方读取它。
 func TestDefinitionSnapshotOmitsDescription(t *testing.T) {
-	snapshot, err := definitionSnapshot(context.Background(), "default", entity.JobDefinition{Id: 1, Code: "job", Name: "job", Description: strings.Repeat("d", 4096)}, "first")
-	if err != nil {
-		t.Fatal(err)
-	}
+	snapshot := definitionSnapshot(entity.JobDefinition{Id: 1, Code: "job", Name: "job", Description: strings.Repeat("d", 4096)}, "first")
 	if _, exists := snapshot["description"]; exists {
 		t.Fatal("execution snapshot must not copy the job description")
 	}

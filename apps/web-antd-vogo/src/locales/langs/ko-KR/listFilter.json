@@ -122,7 +122,6 @@
     "lastTriggeredAt": "마지막 트리거 시간",
     "maxConcurrency": "최대 동시 실행 수",
     "revision": "구성 버전",
-    "trustedExecution": "신뢰 실행",
     "leaderUserName": "책임자",
     "component": "컴포넌트 경로",
     "icon": "아이콘",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "HTTP 응답 상한(바이트)",
     "runtimeMaxExecutionSeconds": "최대 실행 시간(초)",
     "runtimeMaxPayloadBytes": "페이로드 상한(바이트)",
-    "runtimeMaxArguments": "인수 개수 상한",
-    "runtimeMaxEnvironmentVariables": "환경 변수 개수 상한",
     "allowedHandlers": "사용 중인 핸들러",
-    "allowedCommands": "실행 허용 명령",
     "allowedCidrs": "접근 허용 CIDR"
   },
   "groups": {

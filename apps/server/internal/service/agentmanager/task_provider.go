@@ -156,7 +156,7 @@ func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identit
 	data, err := p.service.AgentRegister(ctx, taskIdentity(identity), jobmodel.AgentRegisterInput{
 		AgentId: request.AgentId, Environment: request.Environment, Hostname: request.Hostname, Version: request.Version,
 		Os: request.Os, Arch: request.Arch, Labels: request.Labels, Capabilities: request.Capabilities,
-		TotalSlots: request.TotalSlots, Ip: message.RemoteHost,
+		Scripts: request.Scripts, TotalSlots: request.TotalSlots, Ip: message.RemoteHost,
 	})
 	if err != nil {
 		return nil, err

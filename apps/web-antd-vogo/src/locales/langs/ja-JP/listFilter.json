@@ -122,7 +122,6 @@
     "lastTriggeredAt": "前回トリガー日時",
     "maxConcurrency": "最大同時実行数",
     "revision": "設定バージョン",
-    "trustedExecution": "信頼済み実行",
     "leaderUserName": "責任者",
     "component": "コンポーネントパス",
     "icon": "アイコン",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "HTTP レスポンス上限（バイト）",
     "runtimeMaxExecutionSeconds": "最大実行時間（秒）",
     "runtimeMaxPayloadBytes": "ペイロード上限（バイト）",
-    "runtimeMaxArguments": "引数の数の上限",
-    "runtimeMaxEnvironmentVariables": "環境変数の数の上限",
     "allowedHandlers": "有効なハンドラー",
-    "allowedCommands": "実行を許可するコマンド",
     "allowedCidrs": "アクセスを許可する CIDR"
   },
   "groups": {

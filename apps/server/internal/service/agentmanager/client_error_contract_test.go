@@ -81,19 +81,19 @@ func containsRawErrorMessage(node ast.Node) bool {
 }
 
 func TestAdminInputWrapKeepsSafeMessageAndDiagnosticCause(t *testing.T) {
-	cause := errors.New("KMS AccessDenied requestId=req-1 secret=must-not-reach-client")
-	err := adminInputWrap("agent.kms_auth_invalid", cause)
+	cause := errors.New("decode failed requestId=req-1 secret=must-not-reach-client")
+	err := adminInputWrap("agent.payload_invalid", cause)
 	if gerror.Code(err).Code() != consts.CodeParamInvalid {
 		t.Fatalf("coded input error lost parameter code: %v", err)
 	}
-	if current := gerror.Current(err); current == nil || current.Error() != "云 KMS 认证配置无效" {
+	if current := gerror.Current(err); current == nil || current.Error() != "消息 payload 格式无效" {
 		t.Fatalf("client-safe message contains diagnostic cause: %v", current)
 	}
 	if !errors.Is(err, cause) {
 		t.Fatal("wrapped diagnostic cause was lost")
 	}
 	reason, message, ok := inputerror.ClientText(englishContext(), err)
-	if !ok || reason != "agent.kms_auth_invalid" || message != "The cloud KMS authentication settings are invalid." {
+	if !ok || reason != "agent.payload_invalid" || message != "The message payload format is invalid." {
 		t.Fatalf("admin error was not translated for the request language: %q %q %v", reason, message, ok)
 	}
 }

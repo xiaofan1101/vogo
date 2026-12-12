@@ -12,6 +12,7 @@ func jobCenterRoutes(group *ghttp.RouterGroup) {
 	group.Group("/job-center", func(group *ghttp.RouterGroup) {
 		group.Bind(jobcenter.JobCenter.Overview)
 		group.Bind(jobcenter.JobCenter.TaskEnvironmentOptions)
+		group.Bind(jobcenter.JobCenter.JobScriptList)
 		group.Bind(jobcenter.JobCenter.TaskAgentConfigurationList)
 		group.Bind(jobcenter.JobCenter.TaskAgentConfigurationSave)
 		group.Bind(jobcenter.JobCenter.TaskAgentConfigurationStatus)

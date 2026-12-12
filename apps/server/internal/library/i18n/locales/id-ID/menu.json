@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Edit Tugas",
   "menu.seed.JobCenterJobList": "Lihat Tugas",
   "menu.seed.JobCenterJobScript": "Kelola Tugas Skrip",
-  "menu.seed.JobCenterJobScript_remark": "Menjalankan perintah dan skrip di Task Agent pada lingkungan runtime tepercaya. Ini adalah izin berisiko tinggi.",
+  "menu.seed.JobCenterJobScript_remark": "Mengizinkan mengelola dan memicu tugas yang menjalankan skrip bawaan Agent (Python, Go); izin berisiko tinggi",
   "menu.seed.JobCenterJobTrigger": "Picu Tugas",
   "menu.seed.JobCenterJobs": "Manajemen tugas",
   "menu.seed.JobCenterOverview": "Ringkasan tugas",

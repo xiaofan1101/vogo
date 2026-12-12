@@ -1,5 +1,7 @@
 package agentmanager
 
+import "vogo-agent-scriptspec"
+
 type TaskRegisterRequest struct {
 	AgentId      string            `json:"agentId"`
 	Environment  string            `json:"environment"`
@@ -9,6 +11,7 @@ type TaskRegisterRequest struct {
 	Arch         string            `json:"arch"`
 	Labels       map[string]string `json:"labels,omitempty"`
 	Capabilities []string          `json:"capabilities"`
+	Scripts      []scriptspec.Spec `json:"scripts"`
 	TotalSlots   int               `json:"totalSlots"`
 }
 

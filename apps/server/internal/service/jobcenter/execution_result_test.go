@@ -56,7 +56,7 @@ const largeResultShards, largeResultOutputBytes = 300, 64 * 1024
 
 // prepareLargeShardOutputsTx 触发一个多分片执行，并让每个分片以 64 KiB 输出成功结束。
 func prepareLargeShardOutputsTx(ctx context.Context, tx gdb.TX, operator int64) (int64, error) {
-	environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return 0, err
 	}

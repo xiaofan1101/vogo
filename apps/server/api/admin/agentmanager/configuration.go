@@ -4,46 +4,15 @@ import "github.com/gogf/gf/v2/frame/g"
 
 type ConfigurationItem struct {
 	AuditInfo
-	Id                      int64               `json:"id,string"`
-	RuntimeEnvironmentId    int64               `json:"environmentId,string"`
-	EnvironmentCode         string              `json:"environmentCode"`
-	EnvironmentName         string              `json:"environmentName"`
-	AgentType               string              `json:"agentType"`
-	CertificateAuthorityId  int64               `json:"certificateAuthorityId,string"`
-	CertificateValidityDays int                 `json:"certificateValidityDays"`
-	SecretSettings          []SecretSettingItem `json:"secretSettings"`
-	Revision                int64               `json:"revision,string"`
-	Status                  string              `json:"status"`
-}
-
-type SecretSettingItem struct {
-	Key            string `json:"key"`
-	Provider       string `json:"provider"`
-	Ciphertext     string `json:"ciphertext,omitempty"`
-	KeyId          string `json:"keyId,omitempty"`
-	Region         string `json:"region,omitempty"`
-	Endpoint       string `json:"endpoint,omitempty"`
-	VaultUrl       string `json:"vaultUrl,omitempty"`
-	KeyVersion     string `json:"keyVersion,omitempty"`
-	Algorithm      string `json:"algorithm,omitempty"`
-	AuthMethod     string `json:"authMethod,omitempty"`
-	Configured     bool   `json:"configured"`
-	AuthConfigured bool   `json:"authConfigured"`
-}
-
-type SecretSettingSaveInput struct {
-	Key        string            `json:"key" v:"max-length:128#agent.secret_key_too_long"`
-	Provider   string            `json:"provider" v:"max-length:32#agent.secret_provider_unsupported"`
-	Value      string            `json:"value,omitempty" v:"max-length:65536#agent.secret_value_too_large"`
-	Ciphertext string            `json:"ciphertext,omitempty" v:"max-length:131072#agent.kms_ciphertext_too_large"`
-	KeyId      string            `json:"keyId,omitempty" v:"max-length:2048#agent.kms_key_id_too_long"`
-	Region     string            `json:"region,omitempty" v:"max-length:64#agent.kms_region_too_long"`
-	Endpoint   string            `json:"endpoint,omitempty" v:"max-length:2048#agent.kms_endpoint_too_long"`
-	VaultUrl   string            `json:"vaultUrl,omitempty" v:"max-length:2048#agent.key_vault_url_too_long"`
-	KeyVersion string            `json:"keyVersion,omitempty" v:"max-length:128#agent.kms_key_version_too_long"`
-	Algorithm  string            `json:"algorithm,omitempty" v:"max-length:64#agent.kms_algorithm_too_long"`
-	AuthMethod string            `json:"authMethod,omitempty" v:"max-length:64#agent.cloud_auth_method_too_long"`
-	AuthConfig map[string]string `json:"authConfig,omitempty" v:"max-length:64#agent.cloud_auth_too_many_fields"`
+	Id                      int64  `json:"id,string"`
+	RuntimeEnvironmentId    int64  `json:"environmentId,string"`
+	EnvironmentCode         string `json:"environmentCode"`
+	EnvironmentName         string `json:"environmentName"`
+	AgentType               string `json:"agentType"`
+	CertificateAuthorityId  int64  `json:"certificateAuthorityId,string"`
+	CertificateValidityDays int    `json:"certificateValidityDays"`
+	Revision                int64  `json:"revision,string"`
+	Status                  string `json:"status"`
 }
 
 type ConfigurationListReq struct {
@@ -60,14 +29,12 @@ type ConfigurationListRes struct {
 
 type ConfigurationSaveReq struct {
 	g.Meta                  `path:"/configurations/save" method:"post" tags:"Agent 管理" summary:"保存 Agent 配置"`
-	Id                      int64                    `json:"id,string"`
-	EnvironmentId           int64                    `json:"environmentId,string" v:"required#agent.environment_id_required"`
-	AgentType               string                   `json:"agentType" v:"required|in:task#agent.agent_type_required|agent.agent_type_invalid"`
-	CertificateAuthorityId  int64                    `json:"certificateAuthorityId,string" v:"required#agent.client_ca_required"`
-	CertificateValidityDays int                      `json:"certificateValidityDays" d:"90" v:"min:1|max:3650#agent.certificate_validity_too_short|agent.certificate_validity_too_long"`
-	SecretSettingsMode      string                   `json:"secretSettingsMode" d:"preserve" v:"in:preserve,replace,clear#agent.secret_mode_invalid"`
-	SecretSettings          []SecretSettingSaveInput `json:"secretSettings" v:"max-length:64#agent.secret_too_many"`
-	Enabled                 bool                     `json:"enabled"`
+	Id                      int64  `json:"id,string"`
+	EnvironmentId           int64  `json:"environmentId,string" v:"required#agent.environment_id_required"`
+	AgentType               string `json:"agentType" v:"required|in:task#agent.agent_type_required|agent.agent_type_invalid"`
+	CertificateAuthorityId  int64  `json:"certificateAuthorityId,string" v:"required#agent.client_ca_required"`
+	CertificateValidityDays int    `json:"certificateValidityDays" d:"90" v:"min:1|max:3650#agent.certificate_validity_too_short|agent.certificate_validity_too_long"`
+	Enabled                 bool   `json:"enabled"`
 }
 type ConfigurationSaveRes struct {
 	Id int64 `json:"id,string"`
@@ -112,21 +79,6 @@ type ConfigurationPackageReadinessRes struct {
 	Reasons []string        `json:"reasons"`
 	Version string          `json:"version,omitempty"`
 	Targets []PackageTarget `json:"targets"`
-}
-
-type ConfigurationSecretTestReq struct {
-	g.Meta `path:"/configurations/secrets/test" method:"post" tags:"Agent 管理" summary:"测试已保存的 Agent 敏感配置" transaction:"service"`
-	Id     int64  `json:"id,string" v:"required#agent.configuration_id_required"`
-	Key    string `json:"key" v:"required|length:1,128#agent.secret_key_required|agent.secret_key_too_long"`
-}
-
-type ConfigurationSecretTestRes struct {
-	Success  bool   `json:"success"`
-	Provider string `json:"provider,omitempty"`
-	TestedAt string `json:"testedAt"`
-	Code     string `json:"code,omitempty"`
-	Message  string `json:"message,omitempty"`
-	TraceId  string `json:"traceId,omitempty"`
 }
 
 type CertificateAuthorityItem struct {

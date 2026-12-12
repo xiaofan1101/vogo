@@ -25,7 +25,7 @@ func pendingAlertEventsTx(ctx context.Context, tx gdb.TX) (int, error) {
 // 修复前待投递的告警事件没有上限：100 条规则 × 20 个接收人，一次失败就能写入 2000 条，Webhook 没有发送额度，积压无限增长。
 func TestAlertEventGenerationStopsAtTheTenantPendingCapPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

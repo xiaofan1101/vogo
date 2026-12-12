@@ -85,17 +85,6 @@ describe('agent manager architecture contract', () => {
     expect(nodes).not.toContain('bearerToken');
   });
 
-  it('edits the automatically provisioned Agent configuration without an unsafe create path', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const configuration = configurationSource();
-
-    expect(configuration).toContain('secretSettingsMode');
-    expect(configuration).toContain("secretSettingsMode: 'preserve'");
-    expect(configuration).toContain("secretSettingsMode = next.length > 0 ? 'replace' : 'clear'");
-    expect(configuration).toContain('agent-manager.secret.clearConfirm');
-    expect(api).toContain("secretSettingsMode: 'clear' | 'preserve' | 'replace'");
-  });
-
   it('packages only tenant bootstrap data while keeping the SaaS gateway and trust root static', () => {
     const api = source('src/api/agent-manager/index.ts');
     const configuration = configurationSource();
@@ -117,85 +106,6 @@ describe('agent manager architecture contract', () => {
     expect(nodes).toContain('agent-manager:node:approve');
     expect(nodes).toContain("record.status === 'pending'");
     expect(nodes).toContain('record.machineId');
-  });
-
-  it('offers only the backend tenant-safe explicit KMS authentication allowlist', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const editor = source('src/views/agent-manager/configuration/secret-settings-editor.vue');
-    const options = source('src/views/agent-manager/configuration/secret-setting-options.ts');
-    const configuration = configurationSource();
-    for (const provider of ['plaintext', 'aws', 'gcp', 'azure', 'alibaba', 'tencent', 'huawei']) {
-      expect(options).toContain(`'${provider}'`);
-    }
-    for (const method of [
-      'static',
-      'credentials_json',
-      'client_secret',
-      'client_certificate',
-      'access_key',
-      'sts',
-      'ram_role_arn',
-      'role_arn',
-    ]) {
-      expect(options).toContain(`'${method}'`);
-    }
-    for (const method of [
-      'default',
-      'profile',
-      'web_identity',
-      'assume_role',
-      'workload_identity',
-      'managed_identity',
-      'azure_cli',
-      'azure_developer_cli',
-      'azure_powershell',
-      'oidc_role_arn',
-      'ecs_ram_role',
-      'credentials_uri',
-      'cvm_role',
-      'metadata',
-      'pod_identity',
-    ]) {
-      expect(options).not.toContain(`'${method}'`);
-    }
-    for (const field of [
-      'endpoint',
-      'stsEndpoint',
-      'credentialsUri',
-      'tokenFilePath',
-      'oidcTokenFilePath',
-    ]) {
-      expect(options).not.toContain(`key: '${field}'`);
-    }
-    expect(options).toContain("credentialSource: 'explicit'");
-    expect(options).toContain('isOfficialAzureVaultUrl');
-    expect(options).toContain('isGcpServiceAccountCredentials');
-    expect(api).toContain('secretSettings: SecretSetting[]');
-    expect(api).toContain('authConfig?: Record<string, string>');
-    expect(editor).toContain('agent-manager.secret.plaintextHint');
-    expect(editor).toContain('agent-manager.secret.explicitAuthOnlyHint');
-    expect(configuration).toContain('SecretSettingsEditor');
-    expect(configuration).toContain('validateSecretSettings');
-  });
-
-  it('tests the saved KMS authentication and decryption without exposing plaintext', () => {
-    const api = source('src/api/agent-manager/index.ts');
-    const editor = source('src/views/agent-manager/configuration/secret-settings-editor.vue');
-    const configuration = configurationSource();
-
-    expect(api).toContain('testAgentSecretApi');
-    expect(api).toContain(`\`\${prefix}/configurations/secrets/test\``);
-    expect(api).toContain('testedAt: string');
-    expect(api).not.toContain('decryptedValue');
-    expect(editor).toContain("emit('test', item)");
-    expect(editor).toContain('agent-manager.secret.testAuthenticationAndDecryption');
-    expect(configuration).toContain('testAgentSecretApi');
-    expect(configuration).toContain('if (!result.success)');
-    // 失败提示由服务端按界面语言翻译（只说明失败类别），前端直接显示并附带诊断参考号。
-    expect(configuration).toContain('result.message');
-    expect(configuration).toContain('agent-manager.common.errorWithReference');
-    expect(configuration).toContain('agent-manager.secret.testSucceeded');
-    expect(configuration).not.toContain('result.plaintext');
   });
 
   it('lets only platform administrators manage the Agent Gateway server certificate', () => {

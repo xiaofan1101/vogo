@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "Historischen Hauptschlüssel löschen",
   "operlog.actions.sync_local_key": "Lokalen Hauptschlüssel synchronisieren",
   "operlog.modules.server-center": "Server-Center",
-  "operlog.actions.sync-master-key": "Lokalen Hauptschlüssel synchronisieren"
+  "operlog.actions.sync-master-key": "Lokalen Hauptschlüssel synchronisieren",
+  "operlog.actions.scripts": "Integrierte Skripte"
 }

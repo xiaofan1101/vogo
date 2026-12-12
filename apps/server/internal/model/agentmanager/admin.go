@@ -88,41 +88,8 @@ type ConfigurationItem struct {
 	AgentType               string
 	CertificateAuthorityId  int64
 	CertificateValidityDays int
-	SecretSettings          []SecretSettingItem
 	Revision                int64
 	Status                  string
-}
-
-type SecretSettingItem struct {
-	Key            string
-	Provider       string
-	Ciphertext     string
-	KeyId          string
-	Region         string
-	Endpoint       string
-	VaultUrl       string
-	KeyVersion     string
-	Algorithm      string
-	AuthMethod     string
-	Configured     bool
-	AuthConfigured bool
-	Value          string
-	AuthConfig     map[string]string
-}
-
-type SecretSettingSaveInput struct {
-	Key        string
-	Provider   string
-	Value      string
-	Ciphertext string
-	KeyId      string
-	Region     string
-	Endpoint   string
-	VaultUrl   string
-	KeyVersion string
-	Algorithm  string
-	AuthMethod string
-	AuthConfig map[string]string
 }
 
 type ConfigurationListOutput struct {
@@ -136,8 +103,6 @@ type ConfigurationSaveInput struct {
 	AgentType               string
 	CertificateAuthorityId  int64
 	CertificateValidityDays int
-	SecretSettingsMode      string
-	SecretSettings          []SecretSettingSaveInput
 	Enabled                 bool
 }
 
@@ -176,15 +141,6 @@ type ConfigurationPackageReadinessOutput struct {
 	Reasons []string
 	Version string
 	Targets []PackageTarget
-}
-
-type ConfigurationSecretTestOutput struct {
-	Success  bool
-	Provider string
-	TestedAt string
-	Code     string
-	Message  string
-	TraceId  string
 }
 
 type GatewayCertificateStatus struct {

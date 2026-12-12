@@ -27,6 +27,7 @@ type AgentNode struct {
 	Arch                   string      `json:"arch"                    orm:"arch"                    description:""`
 	Labels                 *gjson.Json `json:"labels"                  orm:"labels"                  description:""`
 	Capabilities           *gjson.Json `json:"capabilities"            orm:"capabilities"            description:""`
+	Scripts                *gjson.Json `json:"scripts"                 orm:"scripts"                 description:"Agent 注册时报的内置脚本说明（类型、名称、参数清单、内容摘要），只能按名称启动这些脚本"`
 	TotalSlots             int         `json:"total_slots"             orm:"total_slots"             description:""`
 	AvailableSlots         int         `json:"available_slots"         orm:"available_slots"         description:""`
 	ConfigRevision         int64       `json:"config_revision"         orm:"config_revision"         description:""`

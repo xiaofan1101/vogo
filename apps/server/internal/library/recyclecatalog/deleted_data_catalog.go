@@ -276,7 +276,7 @@ func DeletedPermissionRelations(parent string) []deletedOwnedRelation {
 		}}}
 	case "agent_runtime_environment":
 		return []deletedOwnedRelation{{"agent_configuration", "runtime_environment_id", dao.AgentConfiguration.Ctx, func() any {
-			return do.AgentConfiguration{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled", TrustedExecution: false}
+			return do.AgentConfiguration{DeletedBy: gdb.Raw("NULL"), DeleteBatchId: gdb.Raw("NULL"), Status: "disabled"}
 		}, func(actor, batch int64) any { return do.AgentConfiguration{DeletedBy: actor, DeleteBatchId: batch} }}}
 	case "job_definition":
 		return []deletedOwnedRelation{jobDependency("parent_job_id"), jobDependency("child_job_id")}

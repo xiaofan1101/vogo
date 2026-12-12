@@ -9,20 +9,60 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import JobEditorDrawer from '../editor-drawer.vue';
 
-const api = vi.hoisted(() => ({ codes: [] as string[], detail: vi.fn(), save: vi.fn() }));
+const api = vi.hoisted(() => ({
+  codes: [] as string[],
+  detail: vi.fn(),
+  save: vi.fn(),
+  scripts: vi.fn(),
+}));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@vben/access', () => ({
   useAccess: () => ({
     hasAccessByCodes: (codes: string[]) => codes.some((code) => api.codes.includes(code)),
   }),
 }));
-vi.mock('#/api/job-center', () => ({ getJobDetailApi: api.detail, saveJobApi: api.save }));
+vi.mock('#/api/job-center', () => ({
+  getJobDetailApi: api.detail,
+  getTaskEnvironmentScriptsApi: api.scripts,
+  saveJobApi: api.save,
+}));
 
 const environments: JobCenterApi.TaskEnvironmentOption[] = [
-  { code: 'prod', id: 'env-prod', isDefault: true, name: 'Production', trustedExecution: false },
-  { code: 'ops', id: 'env-ops', isDefault: false, name: 'Operations', trustedExecution: true },
-  { code: 'edge', id: 'env-edge', isDefault: false, name: 'Edge', trustedExecution: false },
+  { code: 'prod', id: 'env-prod', isDefault: true, name: 'Production' },
+  { code: 'ops', id: 'env-ops', isDefault: false, name: 'Operations' },
 ];
+const echoScript: JobCenterApi.Script = {
+  agentCount: 2,
+  description: 'echo',
+  digest: 'a'.repeat(64),
+  name: 'example_echo',
+  params: [
+    {
+      description: '',
+      enum: null,
+      max: null,
+      maxLength: 200,
+      min: null,
+      name: 'message',
+      pattern: '',
+      required: true,
+      type: 'string',
+    },
+    {
+      description: '',
+      enum: null,
+      max: null,
+      maxLength: 200,
+      min: null,
+      name: 'password',
+      pattern: '',
+      required: false,
+      type: 'string',
+    },
+  ],
+  timeoutSeconds: 60,
+  type: 'python',
+};
 const referenceJobs: JobCenterApi.JobOption[] = [
   { code: 'extract', id: '11', name: 'Extract' },
   { code: 'load', id: '12', name: 'Load' },
@@ -37,7 +77,7 @@ async function flush() {
   }
 }
 
-async function openNewJobEditor() {
+async function openNewJobEditor(job?: JobCenterApi.Job) {
   const open = ref(false);
   const host = document.createElement('div');
   document.body.append(host);
@@ -46,6 +86,7 @@ async function openNewJobEditor() {
       setup: () => () =>
         h(JobEditorDrawer, {
           environments,
+          job,
           jobs: referenceJobs,
           open: open.value,
           'onUpdate:open': (value: boolean) => (open.value = value),
@@ -114,6 +155,18 @@ async function fillCronSchedule(expression: string) {
   await typeInto(formItem('task-center.jobs.cronExpression').querySelector('input')!, expression);
 }
 
+async function fillHttpUrl() {
+  await openTab('task-center.editor.execution');
+  await typeInto(
+    formItem('task-center.jobs.httpUrl').querySelector('input')!,
+    'https://example.com/hook',
+  );
+}
+
+function checkbox(label: string) {
+  return formItem(label).querySelector<HTMLInputElement>('.ant-checkbox-input')!;
+}
+
 async function save() {
   [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer button')]
     .find((button) => button.textContent?.trim() === 'task-center.editor.save')!
@@ -138,6 +191,7 @@ function savedJob() {
 let messageWarning: MockInstance<typeof message.warning>;
 beforeEach(() => {
   api.save.mockResolvedValue({});
+  api.scripts.mockResolvedValue({ items: [echoScript] });
   vi.spyOn(message, 'success').mockImplementation(() => ({}) as never);
   messageWarning = vi.spyOn(message, 'warning').mockImplementation(() => ({}) as never);
 });
@@ -156,7 +210,7 @@ describe('task job editor', () => {
     await fillRequiredBasics();
     expect(formItem('task-center.jobs.environment').textContent).toContain('Production (prod)');
     await fillCronSchedule('0 0 2 * * *');
-    await openTab('task-center.editor.execution');
+    await fillHttpUrl();
     await typeInto(
       formItem('task-center.jobs.agentSelector').querySelector('textarea')!,
       '{"region":"cn-east","tier":"batch"}',
@@ -167,6 +221,8 @@ describe('task job editor', () => {
     expect(savedJob()).toMatchObject({
       agentSelector: { region: 'cn-east', tier: 'batch' },
       environmentId: 'env-prod',
+      handlerParams: { headers: {}, method: 'GET', url: 'https://example.com/hook' },
+      secretParams: [],
     });
   });
 
@@ -183,7 +239,7 @@ describe('task job editor', () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
-  it('offers script jobs only trusted runtime environments', async () => {
+  it('saves a built-in script with its plain and encrypted parameters', async () => {
     api.codes.push('job-center:job:script');
     await openNewJobEditor();
     await fillRequiredBasics();
@@ -191,42 +247,116 @@ describe('task job editor', () => {
     await openTab('task-center.editor.execution');
     await chooseOption(
       formItem('task-center.jobs.handlerType'),
-      'task-center.options.handler.shell',
+      'task-center.options.handler.python',
     );
-    await openTab('task-center.editor.basic');
-    formItem('task-center.jobs.environment')
-      .querySelector<HTMLElement>('.ant-select-selector')!
-      .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(api.scripts).toHaveBeenCalledWith('env-prod');
+    await chooseOption(formItem('task-center.jobs.script'), 'example_echo — echo');
+    await typeInto(formItem('message').querySelector('input')!, 'hello');
+    checkbox('password').click();
     await flush();
-    const environmentOptions = [
-      ...document.querySelectorAll<HTMLElement>('.ant-select-item-option'),
-    ].filter((option) =>
-      ['Edge (edge)', 'Operations (ops)', 'task-center.jobs.untrustedEnvironment'].includes(
-        option.textContent?.trim() ?? '',
-      ),
+    await typeInto(
+      formItem('password').querySelector<HTMLInputElement>('input[type="password"]')!,
+      's3cret',
     );
-    expect(
-      environmentOptions.map((option) => [
-        option.textContent?.trim(),
-        option.classList.contains('ant-select-item-option-disabled'),
-      ]),
-    ).toEqual([
-      ['task-center.jobs.untrustedEnvironment', true],
-      ['Operations (ops)', false],
-    ]);
-    environmentOptions[1]!.click();
-    await flush();
 
     await save();
 
-    expect(savedJob()).toMatchObject({ environmentId: 'env-ops', handlerType: 'shell' });
+    expect(savedJob()).toMatchObject({
+      handlerParams: { params: { message: 'hello' }, script: 'example_echo' },
+      handlerType: 'python',
+      secretParams: [{ name: 'password', value: 's3cret' }],
+    });
+  });
+
+  it('keeps a saved encrypted value without sending it back', async () => {
+    api.codes.push('job-center:job:script');
+    api.detail.mockResolvedValue({
+      agentSelector: {},
+      apiTriggerEnabled: false,
+      blockStrategy: 'inherit',
+      code: 'echo',
+      createdAt: '',
+      cronExpression: '',
+      dependencies: [],
+      environmentId: 'env-prod',
+      handlerParams: { params: { message: 'hi' }, script: 'example_echo' },
+      handlerType: 'python',
+      id: '21',
+      maxConcurrency: 1,
+      misfirePolicy: 'ignore',
+      name: 'Echo',
+      retryCount: 0,
+      retryIntervalSeconds: 0,
+      routeStrategy: 'inherit',
+      secretParams: ['password'],
+      shardCount: 1,
+      status: 'enabled',
+      timeoutSeconds: 0,
+      timezone: 'Asia/Shanghai',
+      triggerType: 'none',
+      updatedAt: '',
+    } satisfies JobCenterApi.JobDetail);
+    await openNewJobEditor({ id: '21' } as JobCenterApi.Job);
+    await openTab('task-center.editor.execution');
+
+    expect(formItem('password').textContent).toContain('task-center.jobs.secretSaved');
+    await save();
+
+    expect(savedJob()).toMatchObject({
+      handlerParams: { params: { message: 'hi' }, script: 'example_echo' },
+      secretParams: [{ name: 'password' }],
+    });
+    expect(savedJob().secretParams[0]).not.toHaveProperty('value');
+  });
+
+  it('asks for the encrypted value again after the script changes', async () => {
+    api.codes.push('job-center:job:script');
+    api.scripts.mockResolvedValue({
+      items: [echoScript, { ...echoScript, description: 'other', name: 'other_echo' }],
+    });
+    api.detail.mockResolvedValue({
+      agentSelector: {},
+      apiTriggerEnabled: false,
+      blockStrategy: 'inherit',
+      code: 'echo',
+      createdAt: '',
+      cronExpression: '',
+      dependencies: [],
+      environmentId: 'env-prod',
+      handlerParams: { params: { message: 'hi' }, script: 'example_echo' },
+      handlerType: 'python',
+      id: '21',
+      maxConcurrency: 1,
+      misfirePolicy: 'ignore',
+      name: 'Echo',
+      retryCount: 0,
+      retryIntervalSeconds: 0,
+      routeStrategy: 'inherit',
+      secretParams: ['password'],
+      shardCount: 1,
+      status: 'enabled',
+      timeoutSeconds: 0,
+      timezone: 'Asia/Shanghai',
+      triggerType: 'none',
+      updatedAt: '',
+    } satisfies JobCenterApi.JobDetail);
+    await openNewJobEditor({ id: '21' } as JobCenterApi.Job);
+    await openTab('task-center.editor.execution');
+    await chooseOption(formItem('task-center.jobs.script'), 'other_echo — other');
+    await typeInto(formItem('message').querySelector('input')!, 'hi');
+
+    expect(formItem('password').textContent).not.toContain('task-center.jobs.secretSaved');
+    await save();
+
+    expect(messageWarning).toHaveBeenCalledWith('task-center.validation.secretValue');
+    expect(api.save).not.toHaveBeenCalled();
   });
 
   it('rejects an Agent label selector whose values are not strings', async () => {
     await openNewJobEditor();
     await fillRequiredBasics();
     await fillCronSchedule('0 0 2 * * *');
-    await openTab('task-center.editor.execution');
+    await fillHttpUrl();
     await typeInto(
       formItem('task-center.jobs.agentSelector').querySelector('textarea')!,
       '{"replicas":3}',
@@ -242,6 +372,7 @@ describe('task job editor', () => {
     await openNewJobEditor();
     await fillRequiredBasics();
     await fillCronSchedule('0 */5 * * * *');
+    await fillHttpUrl();
 
     await save();
 
@@ -263,7 +394,7 @@ describe('task job editor', () => {
       'task-center.options.schedule.fixed_interval',
     );
     await typeNumber('task-center.jobs.intervalSeconds', '5');
-    await openTab('task-center.editor.execution');
+    await fillHttpUrl();
     await typeNumber('task-center.jobs.shardCount', '5000');
 
     await save();
@@ -279,6 +410,7 @@ describe('task job editor', () => {
     await openNewJobEditor();
     await fillRequiredBasics();
     await fillCronSchedule('0 0 2 * * *');
+    await fillHttpUrl();
     await openTab('task-center.editor.alert');
     const addDependency = () =>
       [...document.querySelectorAll<HTMLButtonElement>('.ant-drawer button')]

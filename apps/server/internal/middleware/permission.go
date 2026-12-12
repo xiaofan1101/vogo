@@ -68,7 +68,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/agent-manager/configurations/status":             {codes: []string{"agent-manager:configuration:manage"}},
 	"POST /admin/agent-manager/configurations/package":            {codes: []string{"agent-manager:configuration:package"}},
 	"GET /admin/agent-manager/configurations/package-readiness":   {codes: []string{"agent-manager:configuration:package"}},
-	"POST /admin/agent-manager/configurations/secrets/test":       {codes: []string{"agent-manager:configuration:manage"}},
 	"GET /admin/agent-manager/certificate-authorities":            {codes: []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:ca:manage"}},
 	"POST /admin/agent-manager/certificate-authorities/save":      {codes: []string{"agent-manager:ca:manage"}},
 	"POST /admin/agent-manager/certificate-authorities/status":    {codes: []string{"agent-manager:ca:manage"}},
@@ -237,6 +236,7 @@ var permissionRules = map[string]permissionRule{
 
 	"GET /admin/job-center/overview":                     {codes: []string{"job-center:overview:view"}},
 	"GET /admin/job-center/environments/options":         {codes: []string{"job-center:configuration:list", "job-center:job:list", "job-center:job:add", "job-center:job:edit"}},
+	"GET /admin/job-center/environments/scripts":         {codes: []string{"job-center:job:add", "job-center:job:edit"}},
 	"GET /admin/job-center/agent-configurations":         {codes: []string{"job-center:configuration:list"}},
 	"POST /admin/job-center/agent-configurations/save":   {codes: []string{"job-center:configuration:manage"}},
 	"POST /admin/job-center/agent-configurations/status": {codes: []string{"job-center:configuration:manage"}},

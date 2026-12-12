@@ -6,11 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"vogo-task-agent/scripts"
 )
 
 const (
 	Version                  = "1"
-	RuntimeSecretsKey        = "__vogoRuntimeSecrets"
 	MaxAgentSlots            = 1000
 	MaxControlCommands       = MaxAgentSlots + 1
 	MaxLogChunkBytes         = 64 * 1024
@@ -57,7 +58,10 @@ type RegisterRequest struct {
 	Arch         string            `json:"arch"`
 	Labels       map[string]string `json:"labels,omitempty"`
 	Capabilities []string          `json:"capabilities"`
-	TotalSlots   int               `json:"totalSlots"`
+	// Scripts 是这个 Agent 可用的内置脚本说明（类型、名称、参数清单和内容摘要），Server 据此让用户选脚本、
+	// 校验参数，并只把脚本任务分给有这个脚本的 Agent。
+	Scripts    []scripts.Spec `json:"scripts"`
+	TotalSlots int            `json:"totalSlots"`
 }
 
 type RegisterResponse struct {

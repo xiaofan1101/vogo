@@ -9,13 +9,12 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
-	"vogo/internal/library/envelope"
 	"vogo/internal/model/do"
 	"vogo/utility/snowflake"
 )
 
 // insertTaskEnvironmentTx 创建一个启用的运行环境及其 Task Agent 配置，返回环境 ID。
-func insertTaskEnvironmentTx(ctx context.Context, tx gdb.TX, trusted bool) (int64, error) {
+func insertTaskEnvironmentTx(ctx context.Context, tx gdb.TX) (int64, error) {
 	environmentID := snowflake.GenID()
 	code := fmt.Sprintf("r7e-env-%d", environmentID)
 	if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{
@@ -25,7 +24,7 @@ func insertTaskEnvironmentTx(ctx context.Context, tx gdb.TX, trusted bool) (int6
 	}
 	_, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{
 		Id: snowflake.GenID(), TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: environmentID, AgentType: "task",
-		RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 100, TrustedExecution: trusted, Status: "enabled",
+		RouteStrategy: "round_robin", BlockStrategy: "serial", MaxConcurrency: 100, Status: "enabled",
 	}).Insert()
 	return environmentID, err
 }
@@ -42,19 +41,15 @@ type testJob struct {
 	Params        map[string]any
 }
 
-// insertTestJobTx 创建一个启用的任务，处理器参数按真实格式加密，返回任务 ID。
+// insertTestJobTx 创建一个启用的任务，返回任务 ID。脚本任务默认运行内置示例 example_echo。
 func insertTestJobTx(ctx context.Context, tx gdb.TX, job testJob) (int64, error) {
 	jobID := snowflake.GenID()
 	params := job.Params
 	if params == nil {
-		params = map[string]any{"url": "https://example.invalid", "headers": map[string]any{"Authorization": "Bearer secret"}}
-		if requiresTrustedExecution(job.HandlerType) {
-			params = map[string]any{"script": "echo ok"}
+		params = map[string]any{"url": "https://example.invalid", "headers": map[string]any{"Accept": "application/json"}}
+		if isScriptHandler(job.HandlerType) {
+			params = map[string]any{"script": "example_echo", "params": map[string]any{"message": "ok"}}
 		}
-	}
-	encrypted, err := envelope.EncryptJSONObject(ctx, consts.DefaultTenantId, jobID, PurposeJobHandlerParams, params)
-	if err != nil {
-		return 0, err
 	}
 	scheduleType, misfire := job.ScheduleType, job.Misfire
 	if scheduleType == "" {
@@ -64,9 +59,9 @@ func insertTestJobTx(ctx context.Context, tx gdb.TX, job testJob) (int64, error)
 		misfire = "ignore"
 	}
 	code := fmt.Sprintf("r7e-job-%d", jobID)
-	_, err = dao.JobDefinition.Ctx(ctx).TX(tx).Data(do.JobDefinition{
+	_, err := dao.JobDefinition.Ctx(ctx).TX(tx).Data(do.JobDefinition{
 		Id: jobID, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: job.EnvironmentID, DeptId: job.DeptID,
-		Code: code, Name: code, HandlerType: job.HandlerType, HandlerParams: gjson.New(encrypted),
+		Code: code, Name: code, HandlerType: job.HandlerType, HandlerParams: gjson.New(params),
 		ScheduleType: scheduleType, CronExpression: job.Cron, MisfirePolicy: misfire,
 		RouteStrategy: "inherit", BlockStrategy: "inherit", ShardCount: max(job.ShardCount, 1), MaxConcurrency: 1,
 		Status: "enabled", ApiTriggerEnabled: job.APITrigger,

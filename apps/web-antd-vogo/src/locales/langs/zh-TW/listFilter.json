@@ -122,7 +122,6 @@
     "lastTriggeredAt": "上次觸發時間",
     "maxConcurrency": "最大並行數",
     "revision": "設定版本",
-    "trustedExecution": "信任執行",
     "leaderUserName": "負責人",
     "component": "元件路徑",
     "icon": "圖示",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "HTTP 回應上限（位元組）",
     "runtimeMaxExecutionSeconds": "最長執行時間（秒）",
     "runtimeMaxPayloadBytes": "承載資料上限（位元組）",
-    "runtimeMaxArguments": "參數數量上限",
-    "runtimeMaxEnvironmentVariables": "環境變數數量上限",
     "allowedHandlers": "啟用的處理器",
-    "allowedCommands": "允許執行的指令",
     "allowedCidrs": "允許存取的 CIDR"
   },
   "groups": {

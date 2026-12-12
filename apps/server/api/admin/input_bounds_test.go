@@ -47,10 +47,7 @@ func TestRequestFieldsDeclareInputBounds(t *testing.T) {
 // 按包分段追加，段内按键排序，避免多人同时修改时冲突。
 var inputBoundExemptions = mergeInputBoundExemptions(
 	// ---- api/admin/agentmanager ----
-	map[string]string{
-		"api/admin/agentmanager.SecretSettingSaveInput.AuthConfig": "标签 max-length:64 限制字段条数；服务层 prepareSecretSettingsWithCryptor（service/agentmanager/secret_settings.go）" +
-			"去空白后限制最多 64 个字段、JSON 序列化后不超过 64 KiB，kms.ValidateTenantConfig 再按云厂商和认证方式限定允许的字段名",
-	},
+	map[string]string{},
 	// ---- api/admin/commerce ----
 	map[string]string{},
 	// ---- api/admin/common ----

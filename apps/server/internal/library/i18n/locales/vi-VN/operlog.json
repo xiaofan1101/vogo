@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "Xóa khóa chính cũ",
   "operlog.actions.sync_local_key": "Đồng bộ khóa chính cục bộ",
   "operlog.modules.server-center": "Trung tâm Server",
-  "operlog.actions.sync-master-key": "Đồng bộ khóa chính cục bộ"
+  "operlog.actions.sync-master-key": "Đồng bộ khóa chính cục bộ",
+  "operlog.actions.scripts": "Script tích hợp"
 }

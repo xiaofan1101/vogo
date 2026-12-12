@@ -35,7 +35,8 @@ type JobDefinitionColumns struct {
 	NextTriggerAt        string //
 	MisfirePolicy        string //
 	HandlerType          string //
-	HandlerParams        string //
+	HandlerParams        string // 不加密的任务配置：Python、Go 任务是脚本名称、参数和加密参数名（secretParams），HTTP 任务是地址、方法、请求头、请求体和加密请求头名（secretHeaders）
+	SecretParams         string // 填写人勾选加密的参数值（名称到值），用平台主密钥信封加密，绑定租户和任务编号；执行快照不存
 	AgentSelector        string //
 	RouteStrategy        string //
 	BlockStrategy        string //
@@ -74,6 +75,7 @@ var jobDefinitionColumns = JobDefinitionColumns{
 	MisfirePolicy:        "misfire_policy",
 	HandlerType:          "handler_type",
 	HandlerParams:        "handler_params",
+	SecretParams:         "secret_params",
 	AgentSelector:        "agent_selector",
 	RouteStrategy:        "route_strategy",
 	BlockStrategy:        "block_strategy",

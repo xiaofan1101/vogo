@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hash liên kết trình duyệt của luồng đăng nhập",
   "backup.export_stripped_identity_ticket_payload": "Dữ liệu tạm của luồng đăng nhập",
   "backup.export_stripped_identity_ticket_state_hash": "Hash chống giả mạo của luồng đăng nhập",
-  "backup.export_stripped_job_definition_snapshot": "Bản chụp định nghĩa tác vụ, gồm cả bản mã tham số",
-  "backup.export_stripped_job_handler_params": "Bản mã tham số tác vụ",
   "backup.export_stripped_job_trigger_params": "Bản mã tham số kích hoạt",
   "backup.export_stripped_login_device_hash": "Hash định danh thiết bị đăng nhập",
   "backup.export_stripped_member_grant_proof_hash": "Hash bằng chứng ủy quyền thao tác nhạy cảm của thành viên",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Tenant trong bản sao lưu không khớp với tenant nguồn.",
   "backup.tenant_purging": "Tenant đang được dọn dẹp do hết hạn nên không thể khôi phục đồng thời.",
   "backup.type_too_long": "Loại sao lưu không được vượt quá 16 ký tự.",
-  "backup.export_stripped_log_forward_secret": "Mật khẩu, token hoặc API Key của đích chuyển tiếp nhật ký"
+  "backup.export_stripped_log_forward_secret": "Mật khẩu, token hoặc API Key của đích chuyển tiếp nhật ký",
+  "backup.export_stripped_job_secret_params": "Bản mã của các tham số mã hóa của tác vụ"
 }

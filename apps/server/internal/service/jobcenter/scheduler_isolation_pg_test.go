@@ -18,7 +18,7 @@ import (
 // 超时标记和租约回收都不执行，下一轮它还排在最前，调度永久卡住。现在只回滚出错的任务，并按它自己的周期推迟到下一次。
 func TestOneBrokenScheduledJobDoesNotStopTheTenantSchedulerPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

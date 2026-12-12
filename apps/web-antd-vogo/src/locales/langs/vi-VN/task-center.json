@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Chiến lược chặn mặc định",
     "concurrency": "Số lượng đồng thời tối đa",
-    "description": "Quản lý theo môi trường chạy các chính sách mặc định chỉ dành cho thực thi tác vụ, thực thi tin cậy và cấu hình từ xa của Task Agent",
+    "description": "Quản lý chính sách mặc định riêng cho việc chạy tác vụ và cấu hình từ xa của Task Agent theo môi trường chạy",
     "edit": "Sửa cấu hình Task Agent",
     "environment": "Môi trường chạy",
     "invalidSettings": "Cấu hình từ xa phải là một đối tượng JSON hợp lệ",
-    "no": "Không",
     "reservedSettings": "Cấu hình từ xa không được dùng các trường dành riêng của Server bắt đầu bằng __vogo",
     "revision": "Phiên bản cấu hình",
     "route": "Chiến lược định tuyến mặc định",
     "saved": "Đã lưu cấu hình Task Agent",
     "settings": "Cấu hình từ xa (JSON)",
     "settingsHint": "Server cấp phát theo revision qua kết nối dài config. Cấp cao nhất chỉ hỗ trợ diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, chỉ Server dùng), handlers, http và runtime; maxConcurrency hãy cấu hình bằng trường ở trên, Agent vẫn kiểm tra giới hạn an toàn tích hợp trong tệp nhị phân.",
-    "title": "Cấu hình Task Agent",
-    "trusted": "Thực thi tin cậy",
-    "trustedHint": "Khi bật, môi trường chạy này được phép thực thi tác vụ lệnh và script, hãy đảm bảo Task Agent chạy trong môi trường cách ly.",
-    "trustedPermissionRequired": "Bật thực thi tin cậy cần quyền tác vụ script; khi không có quyền này vẫn có thể tắt cấu hình tin cậy hiện có.",
-    "yes": "Có"
+    "title": "Cấu hình Task Agent"
   },
   "jobs": {
     "addDependency": "Thêm phụ thuộc tác vụ cha",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Chính sách khi lỡ lịch",
     "name": "Tên tác vụ",
     "nextTriggerAt": "Lần chạy tiếp theo",
-    "parameters": "Tham số tác vụ",
     "retryCount": "Số lần thử lại khi thất bại",
     "retryInterval": "Khoảng cách thử lại (giây)",
     "removeDependency": "Gỡ bỏ",
     "routeStrategy": "Chiến lược định tuyến",
     "schedule": "Cấu hình lập lịch",
     "scheduleType": "Loại lập lịch",
-    "scriptExecutionWarning": "Tác vụ lệnh và script sẽ thực thi mã từ xa trên Task Agent, chỉ được chọn môi trường chạy tin cậy đã cách ly.",
+    "scriptExecutionWarning": "Tác vụ Python và Go chỉ chạy script tích hợp được biên dịch trong Agent; Server chỉ gửi tên script và tham số. Quản lý chúng cần quyền tác vụ script.",
     "scriptPermissionWarning": "Bạn không có quyền tác vụ script. Cấu hình hiện tại chỉ để tham khảo; nếu cần lưu, hãy chuyển sang HTTP Handler hoặc liên hệ quản trị viên để được cấp quyền.",
     "shardCount": "Số phân mảnh",
     "shardCountHelp": "Mỗi lần thực thi tối đa 1000 phân mảnh (bao gồm số Agent sau khi mở rộng theo phát tán phân mảnh)",
@@ -101,7 +95,24 @@
     "triggerConfirm": "Thực thi ngay tác vụ “{name}”?",
     "triggerParams": "Tham số kích hoạt (JSON)",
     "triggered": "Đã tạo bản ghi thực thi {id}",
-    "untrustedEnvironment": "{name} (chưa bật thực thi tin cậy)"
+    "script": "Script tích hợp",
+    "scriptPlaceholder": "Chọn script tích hợp do Agent trong môi trường này cung cấp",
+    "noScripts": "Chưa có Agent nào trong môi trường này báo script tích hợp loại này",
+    "scriptAgents": "{count} Agent cung cấp script này",
+    "noScriptParams": "Script này không có tham số",
+    "encrypt": "Mã hóa",
+    "encryptHint": "Giá trị đánh dấu Mã hóa được lưu mã hóa riêng, không lưu trong bản ghi lần chạy và sau khi lưu chỉ hiển thị Đã đặt",
+    "secretSaved": "Đã đặt",
+    "secretReplace": "Nhập lại",
+    "httpUrl": "URL yêu cầu",
+    "httpMethod": "Phương thức",
+    "httpHeaders": "Header",
+    "httpHeaderName": "Tên",
+    "httpHeaderValue": "Giá trị",
+    "addHeader": "Thêm header",
+    "removeHeader": "Xóa",
+    "httpBody": "Nội dung",
+    "secretReenter": "Môi trường, script, tham số script hoặc máy chủ đã thay đổi, giá trị mã hóa đã lưu sẽ không được dùng lại, hãy nhập lại"
   },
   "editor": {
     "alert": "Độ tin cậy và phụ thuộc",
@@ -202,13 +213,9 @@
       "success": "Sau khi tác vụ cha thành công"
     },
     "handler": {
-      "command": "Lệnh chung",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Chạy bù có giới hạn",
@@ -284,10 +291,13 @@
     "agentSelector": "Bộ chọn nhãn Agent phải là đối tượng JSON có giá trị là chuỗi",
     "environment": "Chọn môi trường chạy",
     "handler": "Nhập tên Handler",
-    "handlerParams": "Tham số tác vụ phải là đối tượng JSON",
     "interval": "Số giây giãn cách không được nhỏ hơn 10",
     "name": "Nhập tên tác vụ",
     "scriptPermission": "Tài khoản hiện tại không có quyền tác vụ script",
-    "trustedExecution": "Tác vụ script cần quyền riêng và chỉ được dùng môi trường chạy đã bật thực thi tin cậy"
+    "script": "Hãy chọn script tích hợp",
+    "scriptParamRequired": "Hãy nhập tham số {name}",
+    "secretValue": "Hãy nhập giá trị cho tham số mã hóa {name}",
+    "secretLimit": "Tối đa {max} tham số mã hóa",
+    "httpUrl": "Hãy nhập URL yêu cầu"
   }
 }

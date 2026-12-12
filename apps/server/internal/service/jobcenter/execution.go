@@ -80,19 +80,12 @@ func loadTaskConfigurationTx(
 	return &configuration, nil
 }
 
-// definitionSnapshot 复制执行需要的任务定义字段，写进每次执行。只在任务详情展示的描述不进入快照。
-func definitionSnapshot(ctx context.Context, tenantID string, job entity.JobDefinition, effectiveRoute string) (map[string]any, error) {
+// definitionSnapshot 复制执行需要的任务定义字段，写进每次执行。只在任务详情展示的描述不进入快照；
+// 加密参数的值（job_definition.secret_params）也不进入快照，handlerParams 里只有它们的名字，分配执行时再从任务配置取。
+func definitionSnapshot(job entity.JobDefinition, effectiveRoute string) map[string]any {
 	handlerParams := map[string]any{}
 	if job.HandlerParams != nil {
-		var err error
-		handlerParams, err = envelope.DecryptJSONObject(ctx, tenantID, job.Id, PurposeJobHandlerParams, job.HandlerParams.Map())
-		if err != nil {
-			return nil, err
-		}
-	}
-	encryptedHandlerParams, err := envelope.EncryptJSONObject(ctx, tenantID, job.Id, PurposeExecutionHandlerParams, handlerParams)
-	if err != nil {
-		return nil, err
+		handlerParams = job.HandlerParams.Map()
 	}
 	agentSelector := map[string]any{}
 	if job.AgentSelector != nil {
@@ -103,13 +96,13 @@ func definitionSnapshot(ctx context.Context, tenantID string, job entity.JobDefi
 		"code": job.Code, "name": job.Name,
 		"scheduleType": job.ScheduleType, "cronExpression": job.CronExpression, "timezone": job.Timezone,
 		"intervalSeconds": job.IntervalSeconds, "misfirePolicy": job.MisfirePolicy,
-		"handlerType": job.HandlerType, "handlerParams": encryptedHandlerParams,
+		"handlerType": job.HandlerType, "handlerParams": handlerParams,
 		"agentSelector": agentSelector,
 		"routeStrategy": effectiveRoute, "blockStrategy": job.BlockStrategy,
 		"timeoutSeconds": job.TimeoutSeconds, "retryCount": job.RetryCount,
 		"retryIntervalSeconds": job.RetryIntervalSeconds, "shardCount": job.ShardCount,
 		"maxConcurrency": job.MaxConcurrency, "version": job.Version,
-	}, nil
+	}
 }
 
 func (s *Service) Trigger(ctx context.Context, input jobmodel.JobTriggerInput) (*jobmodel.JobTriggerOutput, error) {
@@ -202,14 +195,11 @@ func (s *Service) triggerJobTx(
 	if err != nil {
 		return nil, err
 	}
-	if err := validateTrustedJobExecution(job.HandlerType, configuration.TrustedExecution, true, false); err != nil {
-		return nil, err
-	}
 	scriptDependentsAllowed, err := s.triggerOriginAllowsScripts(ctx, tx, tenantId, triggerType, requestedBy, parentExecutionId)
 	if err != nil {
 		return nil, err
 	}
-	if triggerType == "parent" && requiresTrustedExecution(job.HandlerType) && !scriptDependentsAllowed {
+	if triggerType == "parent" && isScriptHandler(job.HandlerType) && !scriptDependentsAllowed {
 		return nil, businessErrorWrap(errScriptDependentNotAllowed, "job.dependency_script_skipped")
 	}
 	blockStrategy := job.BlockStrategy
@@ -309,10 +299,7 @@ func (s *Service) triggerJobTx(
 	}
 	output.ExecutionId = snowflake.GenID()
 	now := gtime.Now()
-	snapshot, err := definitionSnapshot(ctx, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))
-	if err != nil {
-		return nil, err
-	}
+	snapshot := definitionSnapshot(job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))
 	encryptedTriggerParams, err := envelope.EncryptJSONObject(ctx, tenantId, job.Id, PurposeTriggerParams, normalizedJSONObject(params))
 	if err != nil {
 		return nil, err

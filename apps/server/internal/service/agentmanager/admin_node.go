@@ -335,20 +335,6 @@ func requireNodeApprovalPermission(ctx context.Context) error {
 	return nil
 }
 
-func validateTrustedCredentialPermission(ctx context.Context, trusted bool) error {
-	if !trusted {
-		return nil
-	}
-	allowed, err := systemaccess.HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"job-center:job:script"})
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return adminPermissionError("agent.trusted_environment_permission_required")
-	}
-	return nil
-}
-
 func ensureNoActiveNodeAttempts(ctx context.Context, tx gdb.TX, tenantID string, nodeID int64) error {
 	count, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).
 		Where(do.JobExecutionAttempt{TenantId: tenantID, AgentId: nodeID}).

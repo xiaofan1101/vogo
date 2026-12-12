@@ -3,19 +3,10 @@ import type { AgentManagerApi } from '#/api/agent-manager';
 
 import { computed, reactive, ref } from 'vue';
 
-import { formatDateTime } from '@vben/utils';
+import { message } from 'ant-design-vue';
 
-import { message, Modal } from 'ant-design-vue';
-
-import {
-  getCertificateAuthoritiesApi,
-  saveAgentConfigurationApi,
-  testAgentSecretApi,
-} from '#/api/agent-manager';
+import { getCertificateAuthoritiesApi, saveAgentConfigurationApi } from '#/api/agent-manager';
 import { $t } from '#/locales';
-
-import { authMethods, validateSecretSettings } from '../secret-setting-options';
-import SecretSettingsEditor from '../secret-settings-editor.vue';
 
 defineOptions({ name: 'AgentConfigurationEditor' });
 const props = defineProps<{
@@ -32,10 +23,6 @@ const configurationAuthorities = ref<AgentManagerApi.CertificateAuthority[]>([])
 
 const configurationEditorOpen = ref(false);
 
-const secretTestingKey = ref('');
-
-const configurationHadSecrets = ref(false);
-
 const configurationFormRef = ref();
 
 const configurationForm = reactive<AgentManagerApi.ConfigurationSaveParams>({
@@ -44,8 +31,6 @@ const configurationForm = reactive<AgentManagerApi.ConfigurationSaveParams>({
   certificateValidityDays: 90,
   enabled: true,
   environmentId: '',
-  secretSettings: [],
-  secretSettingsMode: 'preserve',
 });
 
 const configurationAuthorityOptions = computed(() =>
@@ -67,7 +52,6 @@ async function loadConfigurationAuthorities(environmentId: string) {
 }
 
 async function editConfiguration(item: AgentManagerApi.AgentConfiguration) {
-  configurationHadSecrets.value = item.secretSettings.length > 0;
   Object.assign(configurationForm, {
     agentType: 'task',
     certificateAuthorityId: item.certificateAuthorityId,
@@ -75,69 +59,18 @@ async function editConfiguration(item: AgentManagerApi.AgentConfiguration) {
     enabled: item.status === 'enabled',
     environmentId: item.environmentId,
     id: item.id,
-    secretSettings: item.secretSettings.map((secret) => {
-      const sanitized = { ...secret };
-      delete sanitized.endpoint;
-      const allowedMethod =
-        secret.provider === 'plaintext'
-          ? undefined
-          : authMethods[secret.provider].find((method) => method.value === secret.authMethod)
-              ?.value || authMethods[secret.provider][0]?.value;
-      return {
-        ...sanitized,
-        authConfigured: allowedMethod === secret.authMethod ? secret.authConfigured : false,
-        authConfig: {},
-        authMethod: allowedMethod,
-        value: '',
-      };
-    }),
-    secretSettingsMode: 'preserve',
   });
   await loadConfigurationAuthorities(configurationForm.environmentId);
   configurationEditorOpen.value = true;
 }
 
-function configurationSecretsChanged(next: AgentManagerApi.SecretSettingSaveParams[]) {
-  configurationForm.secretSettings = next;
-  configurationForm.secretSettingsMode = next.length > 0 ? 'replace' : 'clear';
-}
-
-function diagnosticReference(value: unknown) {
-  if (typeof value !== 'string' || value.length > 128) return '';
-  return /^[a-zA-Z0-9._:-]+$/.test(value) ? value : '';
-}
-
-async function testSecret(item: AgentManagerApi.SecretSettingSaveParams) {
-  if (!configurationForm.id || !item.key || item.provider === 'plaintext') return;
-  secretTestingKey.value = item.key;
+async function saveConfiguration() {
   try {
-    const result = await testAgentSecretApi({ id: configurationForm.id, key: item.key });
-    if (!result.success) {
-      // 失败提示由服务端按界面语言翻译，只说明失败类别，不含云 SDK 原始报错。
-      const errorText = result.message || $t('core.errors.requestFailed');
-      const reference = diagnosticReference(result.traceId || result.requestId);
-      message.error(
-        reference
-          ? $t('agent-manager.common.errorWithReference', {
-              message: errorText,
-              reference,
-            })
-          : errorText,
-      );
-      return;
-    }
-    message.success(
-      $t('agent-manager.secret.testSucceeded', {
-        provider: result.provider || item.provider,
-        time: formatDateTime(result.testedAt),
-      }),
-    );
-  } finally {
-    secretTestingKey.value = '';
+    await configurationFormRef.value?.validateFields();
+  } catch {
+    // 校验失败时表单已在字段下方提示，不再继续保存。
+    return;
   }
-}
-
-async function persistConfiguration() {
   saving.value = true;
   try {
     await saveAgentConfigurationApi({ ...configurationForm });
@@ -149,32 +82,6 @@ async function persistConfiguration() {
   }
 }
 
-async function saveConfiguration() {
-  try {
-    await configurationFormRef.value?.validateFields();
-  } catch {
-    // 校验失败时表单已在字段下方提示，不再继续保存。
-    return;
-  }
-  const secretValidation = validateSecretSettings(configurationForm.secretSettings);
-  if (secretValidation) {
-    message.warning($t(`agent-manager.secret.validation.${secretValidation}`));
-    return;
-  }
-  if (configurationHadSecrets.value && configurationForm.secretSettingsMode === 'clear') {
-    Modal.confirm({
-      content: $t('agent-manager.secret.clearConfirm'),
-      okType: 'danger',
-      title: $t('agent-manager.secret.clearTitle'),
-      async onOk() {
-        await persistConfiguration();
-      },
-    });
-    return;
-  }
-  await persistConfiguration();
-}
-
 defineExpose({ open: editConfiguration });
 </script>
 <template>
@@ -182,7 +89,7 @@ defineExpose({ open: editConfiguration });
     v-model:open="configurationEditorOpen"
     :confirm-loading="saving"
     :title="$t('agent-manager.configuration.edit')"
-    width="1040px"
+    width="720px"
     @ok="saveConfiguration"
   >
     <a-form ref="configurationFormRef" :label-col="{ span: 7 }" :model="configurationForm">
@@ -228,14 +135,6 @@ defineExpose({ open: editConfiguration });
           :min="1"
         />
       </a-form-item>
-      <a-divider orientation="left">{{ $t('agent-manager.secret.title') }}</a-divider>
-      <SecretSettingsEditor
-        :configuration-id="configurationForm.id"
-        :model-value="configurationForm.secretSettings"
-        :testing-key="secretTestingKey"
-        @test="testSecret"
-        @update:model-value="configurationSecretsChanged"
-      />
       <a-form-item
         :label="$t('agent-manager.common.status')"
         data-field="enabled"

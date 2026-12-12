@@ -48,7 +48,7 @@ jobs:
       - name: Verify both frontends in the Server binary
         run: |
           go install github.com/gogf/gf/cmd/gf/v2@v2.10.0
-          bash scripts/ci/test-embedded-frontends.sh
+          bash scripts/vogo/ci/test-embedded-frontends.sh
 
   backend:
     name: Backend Tests
@@ -92,10 +92,10 @@ jobs:
           VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: '1'
-        run: bash scripts/ci/test-postgres.sh
+        run: bash scripts/vogo/ci/test-postgres.sh
 
       - name: Test CI runner safety and sequencing
-        run: bash scripts/tests/ci_postgres_test.sh
+        run: bash scripts/vogo/tests/ci_postgres_test.sh
 
       - name: Test worker process recovery
         working-directory: apps/server
@@ -139,20 +139,20 @@ jobs:
 
       - name: Test agent
         working-directory: apps/agent
-        run: go test -race ./bundle/... ./client/... ./task/...
+        run: go test -race ./bundle/... ./client/... ./scriptspec/... ./task/...
 
       - name: Vet agent
         working-directory: apps/agent
-        run: go vet ./bundle/... ./client/... ./task/...
+        run: go vet ./bundle/... ./client/... ./scriptspec/... ./task/...
 
       - name: Build agent
         working-directory: apps/agent
-        run: go build ./bundle/... ./client/... ./task/...
+        run: go build ./bundle/... ./client/... ./scriptspec/... ./task/...
 
       - name: Test deployment scripts
         run: |
-          bash scripts/tests/vogo_test.sh
-          bash scripts/tests/generate_agent_pki_test.sh
+          bash scripts/vogo/tests/vogo_test.sh
+          bash scripts/vogo/tests/generate_agent_pki_test.sh
 
   ci-ok:
     name: CI OK

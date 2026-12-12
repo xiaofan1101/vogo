@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "ログインフローのブラウザー紐付けハッシュ",
   "backup.export_stripped_identity_ticket_payload": "ログインフローの一時データ",
   "backup.export_stripped_identity_ticket_state_hash": "ログインフローの偽造防止ハッシュ",
-  "backup.export_stripped_job_definition_snapshot": "タスク定義のスナップショット（パラメーターの暗号文を含む）",
-  "backup.export_stripped_job_handler_params": "タスクパラメーターの暗号文",
   "backup.export_stripped_job_trigger_params": "トリガーパラメーターの暗号文",
   "backup.export_stripped_login_device_hash": "ログインデバイス識別子のハッシュ",
   "backup.export_stripped_member_grant_proof_hash": "会員の機密操作の認可資格情報のハッシュ",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "バックアップのテナントがソーステナントと一致しません",
   "backup.tenant_purging": "テナントは期限切れのクリーンアップを実行中のため、同時に復元できません",
   "backup.type_too_long": "バックアップの種類は16文字以内で指定してください",
-  "backup.export_stripped_log_forward_secret": "ログ転送先のパスワード、トークン、または API Key"
+  "backup.export_stripped_log_forward_secret": "ログ転送先のパスワード、トークン、または API Key",
+  "backup.export_stripped_job_secret_params": "ジョブの暗号化パラメータの暗号文"
 }

@@ -300,12 +300,6 @@
           "revision": {
             "type": "string"
           },
-          "secretSettings": {
-            "items": {
-              "$ref": "#/components/schemas/admin.agentmanager.SecretSettingItem"
-            },
-            "type": "array"
-          },
           "status": {
             "type": "string"
           },
@@ -477,22 +471,6 @@
           },
           "id": {
             "type": "string"
-          },
-          "secretSettings": {
-            "items": {
-              "$ref": "#/components/schemas/admin.agentmanager.SecretSettingSaveInput"
-            },
-            "maxItems": 64,
-            "type": "array"
-          },
-          "secretSettingsMode": {
-            "default": "preserve",
-            "enum": [
-              "preserve",
-              "replace",
-              "clear"
-            ],
-            "type": "string"
           }
         },
         "required": [
@@ -505,46 +483,6 @@
       "admin.agentmanager.ConfigurationSaveRes": {
         "properties": {
           "id": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.agentmanager.ConfigurationSecretTestReq": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "key": {
-            "maxLength": 128,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "key"
-        ],
-        "type": "object"
-      },
-      "admin.agentmanager.ConfigurationSecretTestRes": {
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "success": {
-            "type": "boolean"
-          },
-          "testedAt": {
-            "type": "string"
-          },
-          "traceId": {
             "type": "string"
           }
         },
@@ -1713,103 +1651,6 @@
       },
       "admin.agentmanager.RuntimeEnvironmentStatusRes": {
         "properties": {},
-        "type": "object"
-      },
-      "admin.agentmanager.SecretSettingItem": {
-        "properties": {
-          "algorithm": {
-            "type": "string"
-          },
-          "authConfigured": {
-            "type": "boolean"
-          },
-          "authMethod": {
-            "type": "string"
-          },
-          "ciphertext": {
-            "type": "string"
-          },
-          "configured": {
-            "type": "boolean"
-          },
-          "endpoint": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "keyId": {
-            "type": "string"
-          },
-          "keyVersion": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          },
-          "vaultUrl": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "admin.agentmanager.SecretSettingSaveInput": {
-        "properties": {
-          "algorithm": {
-            "maxLength": 64,
-            "type": "string"
-          },
-          "authConfig": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "maxLength": 64,
-            "type": "object"
-          },
-          "authMethod": {
-            "maxLength": 64,
-            "type": "string"
-          },
-          "ciphertext": {
-            "maxLength": 131072,
-            "type": "string"
-          },
-          "endpoint": {
-            "maxLength": 2048,
-            "type": "string"
-          },
-          "key": {
-            "maxLength": 128,
-            "type": "string"
-          },
-          "keyId": {
-            "maxLength": 2048,
-            "type": "string"
-          },
-          "keyVersion": {
-            "maxLength": 128,
-            "type": "string"
-          },
-          "provider": {
-            "maxLength": 32,
-            "type": "string"
-          },
-          "region": {
-            "maxLength": 64,
-            "type": "string"
-          },
-          "value": {
-            "maxLength": 65536,
-            "type": "string"
-          },
-          "vaultUrl": {
-            "maxLength": 2048,
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "admin.commerce.CommerceAlipayCallbackReq": {
@@ -9083,6 +8924,13 @@
           "routeStrategy": {
             "type": "string"
           },
+          "secretParams": {
+            "description": "已保存值的加密参数名；值不返回",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "shardCount": {
             "format": "int32",
             "type": "integer"
@@ -9322,17 +9170,14 @@
           },
           "handlerParams": {
             "additionalProperties": true,
+            "description": "不加密的任务配置：python、go 是 {script, params}，http 是 {url, method, headers, body}",
             "type": "object"
           },
           "handlerType": {
             "enum": [
               "http",
-              "command",
-              "shell",
               "python",
-              "nodejs",
-              "php",
-              "powershell"
+              "go"
             ],
             "type": "string"
           },
@@ -9394,6 +9239,14 @@
             ],
             "type": "string"
           },
+          "secretParams": {
+            "description": "勾选加密的参数，加密存储，执行快照不存",
+            "items": {
+              "$ref": "#/components/schemas/admin.jobcenter.JobSecretParamInput"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "shardCount": {
             "default": 1,
             "format": "int32",
@@ -9433,6 +9286,121 @@
       },
       "admin.jobcenter.JobSaveRes": {
         "$ref": "#/components/schemas/admin.jobcenter.IdRes"
+      },
+      "admin.jobcenter.JobScriptItem": {
+        "properties": {
+          "agentCount": {
+            "description": "报了这个脚本的 Agent 数",
+            "format": "int32",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "digest": {
+            "description": "Python 脚本内容的 SHA-256",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/admin.jobcenter.JobScriptParam"
+            },
+            "type": "array"
+          },
+          "timeoutSeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": {
+            "description": "python 或 go",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.jobcenter.JobScriptListReq": {
+        "properties": {
+          "environmentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environmentId"
+        ],
+        "type": "object"
+      },
+      "admin.jobcenter.JobScriptListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.jobcenter.JobScriptItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.jobcenter.JobScriptParam": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "enum": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "maxLength": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "min": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "description": "string、integer、number、boolean",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.jobcenter.JobSecretParamInput": {
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "value": {
+            "description": "不超过 65536 个字符；脚本参数还受脚本说明的长度上限约束，HTTP 请求头不超过 8192 字节",
+            "maxLength": 65536,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
       },
       "admin.jobcenter.JobStatusReq": {
         "properties": {
@@ -9585,9 +9553,6 @@
           "status": {
             "type": "string"
           },
-          "trustedExecution": {
-            "type": "boolean"
-          },
           "updatedAt": {
             "type": "string"
           },
@@ -9685,9 +9650,6 @@
           "settings": {
             "additionalProperties": true,
             "type": "object"
-          },
-          "trustedExecution": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -9737,9 +9699,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "trustedExecution": {
-            "type": "boolean"
           }
         },
         "type": "object"
@@ -28057,97 +28016,6 @@
         "x-permission": "agent-manager:configuration:manage",
         "x-request-type": "ConfigurationSaveReq",
         "x-response-type": "ConfigurationSaveRes"
-      }
-    },
-    "/api/v1/admin/agent-manager/configurations/secrets/test": {
-      "post": {
-        "operationId": "ConfigurationSecretTest",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/admin.agentmanager.ConfigurationSecretTestReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/SuccessResponse"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/admin.agentmanager.ConfigurationSecretTestRes"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "请求成功"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "请求参数或业务校验失败"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "身份认证失败"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "权限不足"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "服务器内部错误"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "测试已保存的 Agent 敏感配置",
-        "tags": [
-          "Agent 管理"
-        ],
-        "x-permission": "agent-manager:configuration:manage",
-        "x-request-type": "ConfigurationSecretTestReq",
-        "x-response-type": "ConfigurationSecretTestRes"
       }
     },
     "/api/v1/admin/agent-manager/configurations/status": {
@@ -46661,6 +46529,97 @@
         "x-permission": "job-center:configuration:list,job-center:job:list,job-center:job:add,job-center:job:edit",
         "x-request-type": "TaskEnvironmentOptionsReq",
         "x-response-type": "TaskEnvironmentOptionsRes"
+      }
+    },
+    "/api/v1/admin/job-center/environments/scripts": {
+      "get": {
+        "operationId": "JobScriptList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.jobcenter.JobScriptListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "运行环境里可用的内置脚本",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:job:add,job-center:job:edit",
+        "x-request-type": "JobScriptListReq",
+        "x-response-type": "JobScriptListRes"
       }
     },
     "/api/v1/admin/job-center/executions": {

@@ -11,7 +11,6 @@ const api = vi.hoisted(() => ({ authorities: vi.fn(), save: vi.fn() }));
 vi.mock('#/api/agent-manager', () => ({
   getCertificateAuthoritiesApi: api.authorities,
   saveAgentConfigurationApi: api.save,
-  testAgentSecretApi: vi.fn(),
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 
@@ -65,7 +64,6 @@ async function openEditor(reload: () => Promise<void>) {
     environmentName: 'Production',
     id: '11',
     revision: '1',
-    secretSettings: [],
     status: 'enabled',
     updatedAt: '',
     updatedBy: '',

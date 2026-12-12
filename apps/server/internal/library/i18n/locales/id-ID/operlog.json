@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "Hapus Kunci Master Riwayat",
   "operlog.actions.sync_local_key": "Sinkronkan kunci master lokal",
   "operlog.modules.server-center": "Pusat Server",
-  "operlog.actions.sync-master-key": "Sinkronkan kunci master lokal"
+  "operlog.actions.sync-master-key": "Sinkronkan kunci master lokal",
+  "operlog.actions.scripts": "Skrip bawaan"
 }

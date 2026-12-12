@@ -31,6 +31,8 @@ type JobExecutionAttempt struct {
 	Retryable       bool        `json:"retryable"         orm:"retryable"         description:""`
 	Result          *gjson.Json `json:"result"            orm:"result"            description:""`
 	ErrorMessage    string      `json:"error_message"     orm:"error_message"     description:""`
+	AgentVersion    string      `json:"agent_version"     orm:"agent_version"     description:"分配这次尝试时 Agent 的版本"`
+	ScriptDigest    string      `json:"script_digest"     orm:"script_digest"     description:"分配这次尝试时 Agent 报的 Python 脚本内容摘要（SHA-256），Go 脚本和 HTTP 任务为空"`
 	CreatedAt       *gtime.Time `json:"created_at"        orm:"created_at"        description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	LogBytes        int64       `json:"log_bytes"         orm:"log_bytes"         description:"已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入"`

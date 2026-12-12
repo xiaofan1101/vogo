@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Permanently delete {records} files. Restoration is blocked after submission. Records remain until object cleanup succeeds; failures can be retried.",
   "fileCleanup": "File cleanup has started; restoration is blocked.",
   "restoreDisabledNotice": "Restored records stay disabled. Review their settings before enabling them. Tasks, releases and notifications are not replayed.",
-  "restoreAgentNotice": "Restored environments and configurations stay disabled. Trusted execution requires review; old credentials are not reactivated.",
+  "restoreAgentNotice": "Restored environments and configurations stay disabled, and old credentials are not revived.",
   "restoreJobNotice": "Restored jobs stay disabled with API triggering off. Reconfigure before enabling; past executions are not replayed.",
   "restoreDraftNotice": "Restores the workspace item and advances its draft version without publishing.",
   "open": "Deleted data",

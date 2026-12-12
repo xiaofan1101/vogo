@@ -10,7 +10,7 @@ import (
 func TestTaskSpecKeepsIdentifiersAndLeaseTokenAsJSONStrings(t *testing.T) {
 	raw, err := json.Marshal(TaskSpec{
 		ExecutionID: "9007199254740993", JobID: "9007199254740995", ShardID: "9007199254740997",
-		AttemptID: "9007199254740999", LeaseToken: "42", HandlerName: "command",
+		AttemptID: "9007199254740999", LeaseToken: "42", HandlerName: "python",
 	})
 	if err != nil {
 		t.Fatal(err)

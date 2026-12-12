@@ -38,7 +38,7 @@ func TestDeletedJobDataFollowsOnlineJobScopePostgres(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ func TestDeletedDependencyRestoreRequiresChildScriptPermissionPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		environment, err := insertTaskEnvironmentTx(ctx, tx, true)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -107,7 +107,7 @@ func TestDeletedDependencyRestoreRequiresChildScriptPermissionPostgres(t *testin
 		if err != nil {
 			return err
 		}
-		script, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, DeptID: own, HandlerType: "shell"})
+		script, err := insertTestJobTx(ctx, tx, testJob{EnvironmentID: environment, DeptID: own, HandlerType: "python"})
 		if err != nil {
 			return err
 		}

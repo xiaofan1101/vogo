@@ -122,7 +122,7 @@
   "deferredPurgeImpact": "Es werden {records} Dateien endgültig gelöscht. Nach dem Absenden ist keine Wiederherstellung möglich. Die Datensätze werden erst entfernt, wenn die Bereinigungsaufgabe die Originaldateien erfolgreich gelöscht hat; bei einem Fehler bleiben sie für einen erneuten Versuch erhalten.",
   "fileCleanup": "Die Datei befindet sich bereits in der Bereinigung und kann nicht wiederhergestellt werden.",
   "restoreDisabledNotice": "Nach der Wiederherstellung bleiben die Einträge deaktiviert. Bitte prüfen Sie die Konfiguration und aktivieren Sie sie manuell; Aufgaben, Veröffentlichungen und Benachrichtigungen werden nicht erneut ausgeführt.",
-  "restoreAgentNotice": "Wiederhergestellte Umgebungen und Konfigurationen bleiben deaktiviert. Die Autorisierung für vertrauenswürdige Ausführung muss erneut bestätigt werden; alte Anmeldedaten werden nicht reaktiviert.",
+  "restoreAgentNotice": "Wiederhergestellte Umgebungen und Konfigurationen bleiben deaktiviert; alte Zugangsdaten werden nicht reaktiviert.",
   "restoreJobNotice": "Wiederhergestellte Aufgaben bleiben deaktiviert und der API-Auslöser bleibt geschlossen; beides muss neu konfiguriert werden. Frühere Ausführungen werden nicht nachgeholt.",
   "restoreDraftNotice": "Stellt nur die Konfiguration im Arbeitsbereich wieder her und aktualisiert die Entwurfsversion, ohne die Konfiguration zu veröffentlichen.",
   "open": "Gelöschte Daten",

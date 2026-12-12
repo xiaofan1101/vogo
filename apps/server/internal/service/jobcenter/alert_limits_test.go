@@ -129,7 +129,7 @@ func TestAlertRuleSaveRequiresCooldownAndTenantUserEmailsPostgres(t *testing.T) 
 // 修复前告警载荷带 Agent 上报的 error，Webhook 与邮件都会转发这段外部可控文本。
 func TestAlertEventPayloadOmitsAgentReportedErrorPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

@@ -8,14 +8,6 @@ export namespace AgentManagerApi {
   export type AgentPackageOS = 'darwin' | 'linux' | 'windows';
   export type ChannelType = 'config' | 'control' | 'diagnostic' | 'log' | 'report' | 'task';
   export type EnabledStatus = 'disabled' | 'enabled';
-  export type SecretProvider =
-    | 'alibaba'
-    | 'aws'
-    | 'azure'
-    | 'gcp'
-    | 'huawei'
-    | 'plaintext'
-    | 'tencent';
   export type NodeStatus = 'disabled' | 'draining' | 'offline' | 'online' | 'pending' | 'revoked';
 
   export interface PageParams {
@@ -107,28 +99,7 @@ export namespace AgentManagerApi {
     environmentName: string;
     id: string;
     revision: string;
-    secretSettings: SecretSetting[];
     status: EnabledStatus;
-  }
-
-  export interface SecretSetting {
-    algorithm?: string;
-    authConfigured: boolean;
-    authMethod?: string;
-    ciphertext?: string;
-    configured: boolean;
-    endpoint?: string;
-    key: string;
-    keyId?: string;
-    keyVersion?: string;
-    provider: SecretProvider;
-    region?: string;
-    vaultUrl?: string;
-  }
-
-  export interface SecretSettingSaveParams extends SecretSetting {
-    authConfig?: Record<string, string>;
-    value?: string;
   }
 
   export interface ConfigurationListParams extends PageParams {
@@ -144,8 +115,6 @@ export namespace AgentManagerApi {
     enabled: boolean;
     environmentId: string;
     id?: string;
-    secretSettings: SecretSettingSaveParams[];
-    secretSettingsMode: 'clear' | 'preserve' | 'replace';
   }
 
   export interface ConfigurationPackageParams {
@@ -178,26 +147,6 @@ export namespace AgentManagerApi {
     headers: Record<string, unknown> & {
       get?: (name: string) => unknown;
     };
-  }
-
-  export interface SecretTestParams {
-    id: string;
-    key: string;
-  }
-
-  export interface SecretTestResult {
-    code?:
-      | 'configuration_not_found'
-      | 'kms_authentication_failed'
-      | 'kms_decryption_failed'
-      | 'kms_provider_unavailable'
-      | 'secret_not_found';
-    message?: string;
-    provider?: SecretProvider;
-    requestId?: string;
-    success: boolean;
-    testedAt: string;
-    traceId?: string;
   }
 
   export interface CertificateAuthority extends AuditInfo {
@@ -438,13 +387,6 @@ export function downloadAgentPackageApi(data: AgentManagerApi.ConfigurationPacka
       method: 'POST',
       responseReturn: 'raw',
     },
-  );
-}
-
-export function testAgentSecretApi(data: AgentManagerApi.SecretTestParams) {
-  return requestClient.post<AgentManagerApi.SecretTestResult>(
-    `${prefix}/configurations/secrets/test`,
-    data,
   );
 }
 

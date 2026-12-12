@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Strategi pemblokiran default",
     "concurrency": "Konkurensi maksimum",
-    "description": "Kelola strategi default khusus eksekusi tugas, eksekusi tepercaya, dan konfigurasi jarak jauh Task Agent per lingkungan runtime",
+    "description": "Kelola kebijakan bawaan khusus eksekusi tugas dan konfigurasi jarak jauh Task Agent per lingkungan runtime",
     "edit": "Edit konfigurasi Task Agent",
     "environment": "Lingkungan runtime",
     "invalidSettings": "Konfigurasi jarak jauh harus berupa objek JSON yang valid",
-    "no": "Tidak",
     "reservedSettings": "Konfigurasi jarak jauh tidak boleh menggunakan kolom cadangan Server yang diawali __vogo",
     "revision": "Versi konfigurasi",
     "route": "Strategi perutean default",
     "saved": "Konfigurasi Task Agent disimpan",
     "settings": "Konfigurasi jarak jauh (JSON)",
     "settingsHint": "Server mengirimkannya per revision melalui koneksi panjang config. Tingkat teratas hanya mendukung diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, hanya digunakan Server), handlers, http, dan runtime; konfigurasikan maxConcurrency melalui kolom di atas, dan Agent tetap memvalidasi batas keamanan bawaan biner.",
-    "title": "Konfigurasi Task Agent",
-    "trusted": "Eksekusi tepercaya",
-    "trustedHint": "Jika diaktifkan, lingkungan runtime ini diizinkan menjalankan tugas perintah dan skrip. Pastikan Task Agent berjalan di lingkungan yang terisolasi.",
-    "trustedPermissionRequired": "Mengaktifkan eksekusi tepercaya memerlukan izin tugas skrip; tanpa izin tersebut, konfigurasi tepercaya yang ada tetap dapat dinonaktifkan.",
-    "yes": "Ya"
+    "title": "Konfigurasi Task Agent"
   },
   "jobs": {
     "addDependency": "Tambah dependensi tugas induk",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Kebijakan jadwal terlewat",
     "name": "Nama tugas",
     "nextTriggerAt": "Jadwal berikutnya",
-    "parameters": "Parameter tugas",
     "retryCount": "Jumlah percobaan ulang saat gagal",
     "retryInterval": "Interval percobaan ulang (detik)",
     "removeDependency": "Hapus",
     "routeStrategy": "Strategi perutean",
     "schedule": "Konfigurasi penjadwalan",
     "scheduleType": "Jenis penjadwalan",
-    "scriptExecutionWarning": "Tugas perintah dan skrip menjalankan kode jarak jauh di Task Agent, sehingga hanya dapat memilih lingkungan runtime tepercaya yang terisolasi.",
+    "scriptExecutionWarning": "Tugas Python dan Go hanya menjalankan skrip bawaan yang dikompilasi di Agent; Server hanya mengirim nama skrip dan parameter. Mengelolanya perlu izin tugas skrip.",
     "scriptPermissionWarning": "Anda tidak memiliki izin tugas skrip. Konfigurasi saat ini hanya ditampilkan untuk identifikasi; untuk menyimpan, ubah ke HTTP Handler atau minta otorisasi dari administrator.",
     "shardCount": "Jumlah shard",
     "shardCountHelp": "Maksimal 1000 shard per eksekusi (termasuk jumlah Agent setelah siaran shard diperluas)",
@@ -101,7 +95,24 @@
     "triggerConfirm": "Yakin ingin menjalankan tugas “{name}” sekarang?",
     "triggerParams": "Parameter pemicu (JSON)",
     "triggered": "Catatan eksekusi {id} telah dibuat",
-    "untrustedEnvironment": "{name} (eksekusi tepercaya tidak aktif)"
+    "script": "Skrip bawaan",
+    "scriptPlaceholder": "Pilih skrip bawaan yang disediakan Agent di lingkungan ini",
+    "noScripts": "Belum ada Agent di lingkungan ini yang melaporkan skrip bawaan jenis ini",
+    "scriptAgents": "{count} Agent menyediakan skrip ini",
+    "noScriptParams": "Skrip ini tidak memiliki parameter",
+    "encrypt": "Enkripsi",
+    "encryptHint": "Nilai yang ditandai Enkripsi disimpan terenkripsi, tidak pernah disimpan di catatan eksekusi, dan setelah disimpan hanya tampil sebagai Sudah diatur",
+    "secretSaved": "Sudah diatur",
+    "secretReplace": "Ganti",
+    "httpUrl": "URL permintaan",
+    "httpMethod": "Metode",
+    "httpHeaders": "Header",
+    "httpHeaderName": "Nama",
+    "httpHeaderValue": "Nilai",
+    "addHeader": "Tambah header",
+    "removeHeader": "Hapus",
+    "httpBody": "Body",
+    "secretReenter": "Lingkungan, skrip, parameter skrip, atau host berubah, nilai terenkripsi yang tersimpan tidak dipakai lagi, isi ulang"
   },
   "editor": {
     "alert": "Keandalan dan dependensi",
@@ -202,13 +213,9 @@
       "success": "Setelah tugas induk berhasil"
     },
     "handler": {
-      "command": "Perintah umum",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Kompensasi terbatas",
@@ -284,10 +291,13 @@
     "agentSelector": "Pemilih label Agent harus berupa objek JSON dengan nilai string",
     "environment": "Pilih lingkungan runtime",
     "handler": "Masukkan nama Handler",
-    "handlerParams": "Parameter tugas harus berupa objek JSON",
     "interval": "Interval tidak boleh kurang dari 10 detik",
     "name": "Masukkan nama tugas",
     "scriptPermission": "Akun saat ini tidak memiliki izin tugas skrip",
-    "trustedExecution": "Tugas skrip memerlukan izin khusus dan hanya dapat menggunakan lingkungan runtime yang mengaktifkan eksekusi tepercaya"
+    "script": "Pilih skrip bawaan",
+    "scriptParamRequired": "Isi parameter {name}",
+    "secretValue": "Isi nilai parameter terenkripsi {name}",
+    "secretLimit": "Maksimal {max} parameter terenkripsi",
+    "httpUrl": "Isi URL permintaan"
   }
 }

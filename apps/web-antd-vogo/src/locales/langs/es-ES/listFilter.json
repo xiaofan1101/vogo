@@ -122,7 +122,6 @@
     "lastTriggeredAt": "Última activación",
     "maxConcurrency": "Concurrencia máxima",
     "revision": "Revisión de la configuración",
-    "trustedExecution": "Ejecución de confianza",
     "leaderUserName": "Responsable",
     "component": "Ruta del componente",
     "icon": "Icono",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "Límite de respuesta HTTP (bytes)",
     "runtimeMaxExecutionSeconds": "Tiempo máximo de ejecución (segundos)",
     "runtimeMaxPayloadBytes": "Límite de carga útil (bytes)",
-    "runtimeMaxArguments": "Límite de argumentos",
-    "runtimeMaxEnvironmentVariables": "Límite de variables de entorno",
     "allowedHandlers": "Controladores habilitados",
-    "allowedCommands": "Comandos permitidos",
     "allowedCidrs": "CIDR permitidos"
   },
   "groups": {

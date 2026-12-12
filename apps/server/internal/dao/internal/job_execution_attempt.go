@@ -41,6 +41,8 @@ type JobExecutionAttemptColumns struct {
 	Retryable       string //
 	Result          string //
 	ErrorMessage    string //
+	AgentVersion    string // 分配这次尝试时 Agent 的版本
+	ScriptDigest    string // 分配这次尝试时 Agent 报的 Python 脚本内容摘要（SHA-256），Go 脚本和 HTTP 任务为空
 	CreatedAt       string //
 	UpdatedAt       string //
 	LogBytes        string // 已写入日志的累计计费字节（内容字节加每块固定开销），达到上限后不再写入
@@ -68,6 +70,8 @@ var jobExecutionAttemptColumns = JobExecutionAttemptColumns{
 	Retryable:       "retryable",
 	Result:          "result",
 	ErrorMessage:    "error_message",
+	AgentVersion:    "agent_version",
+	ScriptDigest:    "script_digest",
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
 	LogBytes:        "log_bytes",

@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "編輯任務",
   "menu.seed.JobCenterJobList": "檢視任務",
   "menu.seed.JobCenterJobScript": "管理指令碼任務",
-  "menu.seed.JobCenterJobScript_remark": "允許在可信執行環境的 Task Agent 中執行命令與指令碼，屬於高風險權限",
+  "menu.seed.JobCenterJobScript_remark": "允許管理和觸發執行 Agent 內建腳本（Python、Go）的任務，屬於高風險權限",
   "menu.seed.JobCenterJobTrigger": "觸發任務",
   "menu.seed.JobCenterJobs": "任務管理",
   "menu.seed.JobCenterOverview": "任務總覽",

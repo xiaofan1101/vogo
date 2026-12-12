@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 export CI_PG_CALLS="$fixture/calls"
@@ -20,7 +20,7 @@ export PATH="$fixture/bin:$PATH"
 export VOGO_PG_INTEGRATION_RESET=1
 export VOGO_PG_INTEGRATION_DSN='postgres://test:test@localhost/vogo_deleted_test_runner'
 export VOGO_REDIS_INTEGRATION_ADDR='127.0.0.1:16379'
-bash "$REPO_ROOT/scripts/ci/test-postgres.sh"
+bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh"
 python3 - <<'PY'
 import os
 from pathlib import Path
@@ -31,17 +31,17 @@ assert calls == [
 ], calls
 PY
 : > "$CI_PG_CALLS"
-if CI_PG_FAIL_INIT=1 bash "$REPO_ROOT/scripts/ci/test-postgres.sh"; then exit 1; fi
+if CI_PG_FAIL_INIT=1 bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh"; then exit 1; fi
 [[ "$(wc -l < "$CI_PG_CALLS" | tr -d ' ')" == 1 ]]
 for dsn in '' 'postgres://test:test@localhost/vogo' 'postgres://test:test@localhost/%76ogo' 'invalid'; do
   : > "$CI_PG_CALLS"
-  if VOGO_PG_INTEGRATION_DSN="$dsn" bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+  if VOGO_PG_INTEGRATION_DSN="$dsn" bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
   [[ ! -s "$CI_PG_CALLS" ]]
 done
-if VOGO_PG_INTEGRATION_RESET=0 bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+if VOGO_PG_INTEGRATION_RESET=0 bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
 for address in '' 'localhost' 'localhost:0' 'localhost:65536'; do
   : > "$CI_PG_CALLS"
-  if VOGO_REDIS_INTEGRATION_ADDR="$address" bash "$REPO_ROOT/scripts/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
+  if VOGO_REDIS_INTEGRATION_ADDR="$address" bash "$REPO_ROOT/scripts/vogo/ci/test-postgres.sh" 2>/dev/null; then exit 1; fi
   [[ ! -s "$CI_PG_CALLS" ]]
 done
 echo 'PostgreSQL CI runner tests passed.'

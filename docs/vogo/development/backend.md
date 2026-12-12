@@ -57,7 +57,7 @@ apps/server/
   - 只有一个使用方的代码放进使用方的包。
   - 多个使用方共用的项目组件平铺放 `internal/library/<名称>`，不再分组。包括：对接外部系统、只管“怎么连、怎么发、怎么写”的包；进程启动时就确定的运行环境（版本、运行模式、数据目录、环境变量里的配置）；安全能力；middleware、controller 和多个 service 共用的项目约定（请求上下文、租户、报错编码与翻译、操作日志、字段权限、列表筛选、数据引用关系、PostgreSQL 查询辅助、回收站资源目录这类共用元数据）。
   - 对接云厂商的按能力分包、包内一家一个文件（如 `kms`、`objectstore`、`sms`），不按厂商分包。
-  - 只有常量的（例如内容类型、Agent 敏感配置的保留键、实际生效角色的固定 SQL）放 `internal/consts`。
+  - 只有常量的（例如内容类型、实际生效角色的固定 SQL）放 `internal/consts`。
   - 业务编排一律在 `service`；`library` 不依赖 `service`。
 - 通用工具放 `utility/<名称>`（与 `internal` 同级）：不含业务规则，不读配置，不连数据库和 Redis；除标准库和第三方库外只依赖 `internal/library/inputerror`、`internal/consts`。`utility` 根目录不放代码，只放子包。
 - 测试辅助（测试库入口、业务夹具等）和会重建数据库的集成测试放 `internal/test/<名称>`；不属于某一个包的仓库规则检查（初始化 SQL、配置文件、全仓源码约束、需要链接全部 service 的注册表核对）放 `internal/test/repocheck`，各包只测自己的代码。

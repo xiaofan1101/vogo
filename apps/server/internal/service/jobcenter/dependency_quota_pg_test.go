@@ -30,7 +30,7 @@ func insertJobDependencyTx(ctx context.Context, tx gdb.TX, parentJobID, childJob
 // triggerParentWithOverQuotaChildTx 创建带依赖的父子任务并触发父任务，再把租户未结束执行数填到父执行结束后仍满额，
 // 返回父执行 ID 和子任务 ID。
 func triggerParentWithOverQuotaChildTx(ctx context.Context, tx gdb.TX, f bizfixture.Fixture, condition string) (int64, int64, error) {
-	environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+	environment, err := insertTaskEnvironmentTx(ctx, tx)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -160,7 +160,7 @@ func TestCancellingParentSkipsOverQuotaDependentJobPostgres(t *testing.T) {
 // 结果旧执行已取消、新执行没有创建。
 func TestCoverEarlyScheduledTriggerIgnoresOverQuotaDependentJobPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
-		environment, err := insertTaskEnvironmentTx(ctx, tx, false)
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
 		if err != nil {
 			return err
 		}

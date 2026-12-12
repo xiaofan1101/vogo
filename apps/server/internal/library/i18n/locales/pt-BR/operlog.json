@@ -243,5 +243,6 @@
   "operlog.actions.remove_history": "Excluir chave mestra histórica",
   "operlog.actions.sync_local_key": "Sincronizar chave mestra local",
   "operlog.modules.server-center": "Central de Server",
-  "operlog.actions.sync-master-key": "Sincronizar chave mestra local"
+  "operlog.actions.sync-master-key": "Sincronizar chave mestra local",
+  "operlog.actions.scripts": "Scripts integrados"
 }

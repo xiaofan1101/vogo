@@ -122,7 +122,6 @@
     "lastTriggeredAt": "Время последнего запуска",
     "maxConcurrency": "Максимум параллельных выполнений",
     "revision": "Версия конфигурации",
-    "trustedExecution": "Доверенное выполнение",
     "leaderUserName": "Руководитель",
     "component": "Путь компонента",
     "icon": "Значок",
@@ -141,10 +140,7 @@
     "httpMaxResponseBytes": "Лимит ответа HTTP (байт)",
     "runtimeMaxExecutionSeconds": "Максимальное время выполнения (с)",
     "runtimeMaxPayloadBytes": "Лимит полезной нагрузки (байт)",
-    "runtimeMaxArguments": "Максимум аргументов",
-    "runtimeMaxEnvironmentVariables": "Максимум переменных окружения",
     "allowedHandlers": "Включённые обработчики",
-    "allowedCommands": "Разрешённые команды",
     "allowedCidrs": "Разрешённые CIDR"
   },
   "groups": {

@@ -29,7 +29,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 
-import { statusColor, statusText } from '../shared';
+import { isScriptHandler, statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
 import JobEditorDrawer from './editor-drawer.vue';
 
@@ -52,7 +52,6 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
-const scriptHandlerTypes = new Set(['command', 'nodejs', 'php', 'powershell', 'python', 'shell']);
 
 const loading = ref(false);
 const errorMessage = ref('');
@@ -224,7 +223,7 @@ function scheduleText(record: JobCenterApi.Job) {
 }
 
 function isScriptJob(record: JobCenterApi.Job) {
-  return scriptHandlerTypes.has(record.handlerType);
+  return isScriptHandler(record.handlerType);
 }
 
 onMounted(async () => {

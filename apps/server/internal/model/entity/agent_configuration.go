@@ -18,7 +18,6 @@ type AgentConfiguration struct {
 	RouteStrategy        string      `json:"route_strategy"         orm:"route_strategy"         description:""`
 	BlockStrategy        string      `json:"block_strategy"         orm:"block_strategy"         description:""`
 	MaxConcurrency       int         `json:"max_concurrency"        orm:"max_concurrency"        description:""`
-	TrustedExecution     bool        `json:"trusted_execution"      orm:"trusted_execution"      description:""`
 	Settings             *gjson.Json `json:"settings"               orm:"settings"               description:""`
 	Revision             int64       `json:"revision"               orm:"revision"               description:""`
 	Status               string      `json:"status"                 orm:"status"                 description:""`

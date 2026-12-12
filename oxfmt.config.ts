@@ -14,8 +14,6 @@ const VOGO_OWN_PATHS = [
   'apps/server/**',
   'apps/web-antd-vogo/**',
   'docs/vogo/**',
-  'scripts/ci/**',
-  'scripts/tests/**',
   'scripts/vogo/**',
 ];
 

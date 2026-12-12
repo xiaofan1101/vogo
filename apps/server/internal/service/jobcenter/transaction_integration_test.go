@@ -13,7 +13,6 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 
-	"vogo/internal/library/envelope"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/test/pgtest"
 )
@@ -154,10 +153,7 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 		fmt.Sprintf("trigger-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
-	handlerParams, err := envelope.EncryptJSONObject(ctx, "default", jobID, PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	handlerParams := map[string]any{"url": "https://example.com"}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_definition
 		(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_params,agent_selector,
 		 route_strategy,block_strategy,shard_count,max_concurrency,status)
@@ -168,7 +164,7 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 
 	service := &Service{}
 	var output *jobmodel.JobTriggerOutput
-	err = service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
+	err := service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
 		var triggerErr error
 		output, triggerErr = service.triggerJobTx(txCtx, tx, "default", jobID, "manual", fmt.Sprintf("request-%d", jobID), nil, 0, 0, nil, true)
 		return triggerErr

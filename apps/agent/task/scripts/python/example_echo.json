@@ -1,0 +1,28 @@
+{
+  "name": "example_echo",
+  "description": "示例：把收到的参数原样打印出来，用来测试整条执行流程；参数 fail 为 true 时按失败退出",
+  "timeoutSeconds": 60,
+  "params": [
+    {
+      "name": "message",
+      "type": "string",
+      "required": true,
+      "maxLength": 200,
+      "description": "要打印的文字"
+    },
+    {
+      "name": "repeat",
+      "type": "integer",
+      "min": 1,
+      "max": 10,
+      "description": "重复打印的次数，默认 1"
+    },
+    {
+      "name": "password",
+      "type": "string",
+      "maxLength": 200,
+      "description": "演示加密参数：输出里会被遮成 ******"
+    },
+    { "name": "fail", "type": "boolean", "description": "为 true 时按失败退出" }
+  ]
+}

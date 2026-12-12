@@ -129,9 +129,8 @@ beforeEach(() => {
         id: 'env-prod',
         isDefault: true,
         name: 'Production',
-        trustedExecution: false,
       },
-      { code: 'edge', id: 'env-edge', isDefault: false, name: 'Edge', trustedExecution: false },
+      { code: 'edge', id: 'env-edge', isDefault: false, name: 'Edge' },
     ],
   });
   api.options.mockResolvedValue({ items: [] });

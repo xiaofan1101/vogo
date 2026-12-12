@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "แฮชการผูกเบราว์เซอร์ของขั้นตอนการเข้าสู่ระบบ",
   "backup.export_stripped_identity_ticket_payload": "ข้อมูลชั่วคราวของขั้นตอนการเข้าสู่ระบบ",
   "backup.export_stripped_identity_ticket_state_hash": "แฮชป้องกันการปลอมแปลงของขั้นตอนการเข้าสู่ระบบ",
-  "backup.export_stripped_job_definition_snapshot": "สแนปช็อตคำจำกัดความงาน รวมถึงพารามิเตอร์ที่เข้ารหัส",
-  "backup.export_stripped_job_handler_params": "พารามิเตอร์งานที่เข้ารหัส",
   "backup.export_stripped_job_trigger_params": "พารามิเตอร์ทริกเกอร์ที่เข้ารหัส",
   "backup.export_stripped_login_device_hash": "แฮชรหัสอุปกรณ์ที่ใช้เข้าสู่ระบบ",
   "backup.export_stripped_member_grant_proof_hash": "แฮชหลักฐานการอนุญาตการดำเนินการที่ละเอียดอ่อนของสมาชิก",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "ผู้เช่าในข้อมูลสำรองไม่ตรงกับผู้เช่าต้นทาง",
   "backup.tenant_purging": "ผู้เช่ากำลังถูกล้างข้อมูลเนื่องจากหมดอายุ จึงไม่สามารถกู้คืนพร้อมกันได้",
   "backup.type_too_long": "ประเภทข้อมูลสำรองต้องไม่เกิน 16 อักขระ",
-  "backup.export_stripped_log_forward_secret": "รหัสผ่าน โทเค็น หรือ API Key ของปลายทางการส่งต่อบันทึก"
+  "backup.export_stripped_log_forward_secret": "รหัสผ่าน โทเค็น หรือ API Key ของปลายทางการส่งต่อบันทึก",
+  "backup.export_stripped_job_secret_params": "ข้อความเข้ารหัสของพารามิเตอร์ที่เข้ารหัสของงาน"
 }

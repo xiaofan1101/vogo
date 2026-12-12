@@ -35,7 +35,7 @@ func TestConcurrentDependencySavesCannotFormACyclePostgres(t *testing.T) {
 	var environment, a, b, c, d int64
 	if err := withDefaultTenantTx(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		var err error
-		if environment, err = insertTaskEnvironmentTx(txCtx, tx, false); err != nil {
+		if environment, err = insertTaskEnvironmentTx(txCtx, tx); err != nil {
 			return err
 		}
 		for _, id := range []*int64{&a, &b, &c, &d} {

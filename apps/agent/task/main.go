@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	_ "vogo-task-agent/internal/packed"
@@ -79,6 +78,10 @@ func runAgent(ctx context.Context, parser *gcmd.Parser) error {
 	if err != nil {
 		return gerror.Wrap(err, "create scheduler client")
 	}
+	// 上次异常退出时没来得及删的执行目录，在接任务之前删掉。
+	if err := executor.CleanWorkspace(cfg.Paths.Workspace); err != nil {
+		return gerror.Wrap(err, "clean Agent workspace")
+	}
 	registry, err := buildRegistry(cfg)
 	if err != nil {
 		return gerror.Wrap(err, "create handler registry")
@@ -92,8 +95,7 @@ func runAgent(ctx context.Context, parser *gcmd.Parser) error {
 		Labels: cfg.Agent.Labels, Slots: cfg.Agent.Slots, Capabilities: capabilities,
 		HeartbeatInterval: cfg.Agent.HeartbeatInterval, LeaseRenewInterval: cfg.Agent.LeaseRenewInterval,
 		LongPollTimeout: cfg.Agent.PollTimeout, ShutdownTimeout: cfg.Agent.ShutdownTimeout,
-		LogChunkBytes: cfg.Agent.LogChunkBytes, SpoolDir: filepath.Join(cfg.Agent.DataDir, "spool"),
-		CompletionDir: filepath.Join(cfg.Agent.DataDir, "completions"),
+		LogChunkBytes: cfg.Agent.LogChunkBytes, SpoolDir: cfg.Paths.Spool, CompletionDir: cfg.Paths.Completions,
 		SpoolMaxBytes: cfg.Agent.SpoolMaxBytes, CompletionMaxBytes: cfg.Agent.CompletionMaxBytes,
 		DeadLetterMaxBytes: cfg.Agent.DeadLetterMaxBytes, API: api, Registry: registry, Logger: logger,
 	})
@@ -108,13 +110,14 @@ func runAgent(ctx context.Context, parser *gcmd.Parser) error {
 
 func buildRegistry(cfg config.Config) (*executor.Registry, error) {
 	return executor.NewRegistry(executor.RegistryOptions{
-		Enabled: cfg.Handlers.Enabled, AllowedCommands: cfg.Handlers.AllowedCommands,
-		WorkspaceRoot: cfg.EffectiveWorkspaceRoot(), MaxOutputBytes: cfg.Handlers.MaxOutputBytes,
-		KillGrace: cfg.Handlers.KillGrace,
+		Enabled: cfg.Handlers.Enabled,
+		Scripts: executor.ScriptOptions{
+			Scripts: cfg.Scripts.Enabled, PythonInterpreter: cfg.Scripts.Python.Interpreter,
+			WorkspaceRoot: cfg.Paths.Workspace, StateRoot: cfg.Paths.State,
+			MaxOutputBytes: cfg.Handlers.MaxOutputBytes, KillGrace: cfg.Handlers.KillGrace,
+		},
 		Runtime: executor.RuntimeLimits{
-			MaxExecutionSeconds: cfg.Runtime.MaxExecutionSeconds,
-			MaxPayloadBytes:     cfg.Runtime.MaxPayloadBytes, MaxArguments: cfg.Runtime.MaxArguments,
-			MaxEnvironmentVariables: cfg.Runtime.MaxEnvironmentVariables,
+			MaxExecutionSeconds: cfg.Runtime.MaxExecutionSeconds, MaxPayloadBytes: cfg.Runtime.MaxPayloadBytes,
 		},
 		HTTP: executor.HTTPOptions{
 			Timeout: cfg.HTTP.Timeout, MaxResponseBytes: cfg.HTTP.MaxResponseBytes,
@@ -140,7 +143,7 @@ func healthCheck(cfg config.Config) error {
 	if _, err := buildRegistry(cfg); err != nil {
 		return err
 	}
-	for _, directory := range []string{cfg.Agent.DataDir, cfg.EffectiveWorkspaceRoot()} {
+	for _, directory := range []string{cfg.Paths.TaskDir, cfg.Paths.Workspace, cfg.Paths.State} {
 		if err := os.MkdirAll(directory, 0o700); err != nil {
 			return err
 		}

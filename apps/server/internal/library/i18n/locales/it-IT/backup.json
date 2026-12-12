@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hash del collegamento al browser del flusso di accesso",
   "backup.export_stripped_identity_ticket_payload": "Dati temporanei del flusso di accesso",
   "backup.export_stripped_identity_ticket_state_hash": "Hash anti-falsificazione del flusso di accesso",
-  "backup.export_stripped_job_definition_snapshot": "Snapshot della definizione dell'attività, inclusi i parametri crittografati",
-  "backup.export_stripped_job_handler_params": "Parametri dell'attività (valore crittografato)",
   "backup.export_stripped_job_trigger_params": "Parametri di attivazione (valore crittografato)",
   "backup.export_stripped_login_device_hash": "Hash dell'identificativo del dispositivo di accesso",
   "backup.export_stripped_member_grant_proof_hash": "Hash della prova di autorizzazione per operazioni sensibili dei membri",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Il tenant del backup non corrisponde al tenant di origine.",
   "backup.tenant_purging": "È in corso la pulizia del tenant scaduto, quindi non è possibile ripristinarlo contemporaneamente.",
   "backup.type_too_long": "Il tipo di backup non può superare 16 caratteri.",
-  "backup.export_stripped_log_forward_secret": "Password, token o chiavi API delle destinazioni di inoltro log"
+  "backup.export_stripped_log_forward_secret": "Password, token o chiavi API delle destinazioni di inoltro log",
+  "backup.export_stripped_job_secret_params": "Testo cifrato dei parametri cifrati del job"
 }

@@ -52,8 +52,6 @@
   "backup.export_stripped_identity_ticket_browser_hash": "Hachage de liaison au navigateur du processus de connexion",
   "backup.export_stripped_identity_ticket_payload": "Données temporaires du processus de connexion",
   "backup.export_stripped_identity_ticket_state_hash": "Hachage anti-falsification du processus de connexion",
-  "backup.export_stripped_job_definition_snapshot": "Instantané de la définition de tâche, y compris les paramètres chiffrés",
-  "backup.export_stripped_job_handler_params": "Paramètres de tâche chiffrés",
   "backup.export_stripped_job_trigger_params": "Paramètres de déclenchement chiffrés",
   "backup.export_stripped_login_device_hash": "Hachage de l'identifiant de l'appareil de connexion",
   "backup.export_stripped_member_grant_proof_hash": "Hachage de la preuve d'autorisation des opérations sensibles des membres",
@@ -127,5 +125,6 @@
   "backup.tenant_mismatch": "Le locataire de la sauvegarde ne correspond pas au locataire source.",
   "backup.tenant_purging": "Le locataire est en cours de nettoyage après expiration et ne peut pas être restauré en même temps.",
   "backup.type_too_long": "Le type de sauvegarde ne peut pas dépasser 16 caractères.",
-  "backup.export_stripped_log_forward_secret": "Mots de passe, jetons ou clés API des destinations de transfert des journaux"
+  "backup.export_stripped_log_forward_secret": "Mots de passe, jetons ou clés API des destinations de transfert des journaux",
+  "backup.export_stripped_job_secret_params": "Texte chiffré des paramètres chiffrés de la tâche"
 }

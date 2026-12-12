@@ -28,22 +28,17 @@
   "configuration": {
     "block": "Strategia di blocco predefinita",
     "concurrency": "Concorrenza massima",
-    "description": "Gestire per ambiente di runtime le strategie predefinite riservate all'esecuzione delle attività, l'esecuzione attendibile e la configurazione remota del Task Agent",
+    "description": "Gestisci per ambiente di esecuzione i criteri predefiniti dei job e la configurazione remota del Task Agent",
     "edit": "Modifica configurazione Task Agent",
     "environment": "Ambiente di runtime",
     "invalidSettings": "La configurazione remota deve essere un oggetto JSON valido",
-    "no": "No",
     "reservedSettings": "La configurazione remota non può usare campi riservati del Server che iniziano con __vogo",
     "revision": "Versione della configurazione",
     "route": "Strategia di instradamento predefinita",
     "saved": "Configurazione Task Agent salvata",
     "settings": "Configurazione remota (JSON)",
     "settingsHint": "Il Server la distribuisce per revision tramite la connessione persistente config. Al primo livello sono supportati solo diagnosticIntervalSeconds (5–3600), diagnosticRetentionDays (1–365, usato solo dal Server), handlers, http e runtime; maxConcurrency va configurato con il campo qui sopra e l'Agent verifica comunque i limiti di sicurezza integrati nel binario.",
-    "title": "Configurazione Task Agent",
-    "trusted": "Esecuzione attendibile",
-    "trustedHint": "Se attiva, consente a questo ambiente di runtime di eseguire attività con comandi e script; assicurarsi che il Task Agent giri in un ambiente isolato.",
-    "trustedPermissionRequired": "Per abilitare l'esecuzione attendibile serve l'autorizzazione per le attività con script; senza di essa è comunque possibile disattivare una configurazione attendibile esistente.",
-    "yes": "Sì"
+    "title": "Configurazione Task Agent"
   },
   "jobs": {
     "addDependency": "Aggiungi dipendenza da attività padre",
@@ -82,14 +77,13 @@
     "misfirePolicy": "Criterio per le pianificazioni mancate",
     "name": "Nome attività",
     "nextTriggerAt": "Prossima pianificazione",
-    "parameters": "Parametri dell'attività",
     "retryCount": "Tentativi in caso di errore",
     "retryInterval": "Intervallo tra i tentativi (secondi)",
     "removeDependency": "Rimuovi",
     "routeStrategy": "Strategia di instradamento",
     "schedule": "Pianificazione",
     "scheduleType": "Tipo di pianificazione",
-    "scriptExecutionWarning": "Le attività con comandi e script eseguono codice remoto sul Task Agent e possono usare solo ambienti di runtime attendibili e isolati.",
+    "scriptExecutionWarning": "I job Python e Go eseguono solo script integrati compilati nell’agent; il server invia solo nome dello script e parametri. Per gestirli serve il permesso dei job script.",
     "scriptPermissionWarning": "Non si dispone dell'autorizzazione per le attività con script. La configurazione attuale è mostrata solo a titolo informativo; per salvare, passare all'HTTP Handler o chiedere l'autorizzazione all'amministratore.",
     "shardCount": "Numero di shard",
     "shardCountHelp": "Al massimo 1000 shard per esecuzione (inclusi gli Agent risultanti dalla trasmissione a shard)",
@@ -101,7 +95,24 @@
     "triggerConfirm": "Eseguire ora l'attività \"{name}\"?",
     "triggerParams": "Parametri di avvio (JSON)",
     "triggered": "Creata l'esecuzione {id}",
-    "untrustedEnvironment": "{name} (esecuzione attendibile non abilitata)"
+    "script": "Script integrato",
+    "scriptPlaceholder": "Scegli uno script integrato fornito dagli agent di questo ambiente",
+    "noScripts": "Nessun agent di questo ambiente ha ancora segnalato script integrati di questo tipo",
+    "scriptAgents": "{count} agent forniscono questo script",
+    "noScriptParams": "Questo script non ha parametri",
+    "encrypt": "Cifra",
+    "encryptHint": "I valori contrassegnati come Cifra sono salvati cifrati, non restano mai nei registri di esecuzione e dopo il salvataggio appaiono solo come Impostato",
+    "secretSaved": "Impostato",
+    "secretReplace": "Sostituisci",
+    "httpUrl": "URL della richiesta",
+    "httpMethod": "Metodo",
+    "httpHeaders": "Intestazioni",
+    "httpHeaderName": "Nome",
+    "httpHeaderValue": "Valore",
+    "addHeader": "Aggiungi intestazione",
+    "removeHeader": "Rimuovi",
+    "httpBody": "Corpo",
+    "secretReenter": "Ambiente, script, parametri dello script o host sono cambiati: i valori cifrati salvati non saranno riutilizzati, reinseriscili"
   },
   "editor": {
     "alert": "Affidabilità e dipendenze",
@@ -202,13 +213,9 @@
       "success": "In caso di successo dell'attività padre"
     },
     "handler": {
-      "command": "Comando generico",
       "http": "HTTP",
-      "nodejs": "Node.js",
-      "php": "PHP",
-      "powershell": "PowerShell",
       "python": "Python",
-      "shell": "Shell"
+      "go": "Go"
     },
     "misfire": {
       "catch_up": "Recupero limitato",
@@ -284,10 +291,13 @@
     "agentSelector": "Il selettore di etichette Agent deve essere un oggetto JSON con valori stringa",
     "environment": "Selezionare l'ambiente di runtime",
     "handler": "Inserire il nome dell'handler",
-    "handlerParams": "I parametri dell'attività devono essere un oggetto JSON",
     "interval": "L'intervallo in secondi non può essere inferiore a 10",
     "name": "Inserire il nome dell'attività",
     "scriptPermission": "L'account corrente non dispone dell'autorizzazione per le attività con script",
-    "trustedExecution": "Le attività con script richiedono un'autorizzazione dedicata e possono usare solo ambienti di runtime con esecuzione attendibile abilitata"
+    "script": "Scegli uno script integrato",
+    "scriptParamRequired": "Compila il parametro {name}",
+    "secretValue": "Inserisci un valore per il parametro cifrato {name}",
+    "secretLimit": "Al massimo {max} parametri cifrati",
+    "httpUrl": "Inserisci l’URL della richiesta"
   }
 }

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { HandlerConfigResult } from '../shared';
+
 import type { HandlerType, JobCenterApi, ScheduleType } from '#/api/job-center';
 
 import { computed, ref, watch } from 'vue';
@@ -11,6 +13,7 @@ import { getJobDetailApi, saveJobApi } from '#/api/job-center';
 import { $t } from '#/locales';
 
 import {
+  isScriptHandler,
   MAX_AGENT_LABEL_KEY_BYTES,
   MAX_AGENT_LABEL_VALUE_BYTES,
   MAX_JOB_AGENT_SELECTOR_PAIRS,
@@ -22,7 +25,9 @@ import {
   MAX_JOB_SHARD_COUNT,
   MAX_JOB_TIMEZONE_LENGTH,
   MIN_SCHEDULE_INTERVAL_SECONDS,
+  SCRIPT_HANDLER_TYPES,
 } from '../shared';
+import HandlerConfig from './handler-config.vue';
 
 defineOptions({ name: 'TaskJobEditorDrawer' });
 
@@ -36,14 +41,6 @@ const emit = defineEmits<{ success: [] }>();
 const open = defineModel<boolean>('open', { default: false });
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
-const scriptHandlerTypes: HandlerType[] = [
-  'command',
-  'shell',
-  'python',
-  'nodejs',
-  'php',
-  'powershell',
-];
 
 const activeTab = ref('basic');
 const formRef = ref();
@@ -51,8 +48,22 @@ const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
 const dependencies = ref<JobCenterApi.JobDependency[]>([]);
-const handlerParamsText = ref('{}');
 const agentSelectorText = ref('{}');
+const handlerConfigRef = ref<{ collect: () => HandlerConfigResult | { error: string } }>();
+/** 已保存的执行配置，交给执行配置表单回填；切换任务类型后不再沿用。 */
+const savedHandler = ref<{ params: Record<string, unknown>; secrets: string[]; type: HandlerType }>(
+  {
+    params: {},
+    secrets: [],
+    type: 'http',
+  },
+);
+const handlerInitialParams = computed(() =>
+  savedHandler.value.type === formState.value.handlerType ? savedHandler.value.params : {},
+);
+const handlerSavedSecrets = computed(() =>
+  savedHandler.value.type === formState.value.handlerType ? savedHandler.value.secrets : [],
+);
 
 function defaultForm(): JobCenterApi.JobSaveParams {
   return {
@@ -74,6 +85,7 @@ function defaultForm(): JobCenterApi.JobSaveParams {
     retryCount: 0,
     retryIntervalSeconds: 60,
     routeStrategy: 'round_robin',
+    secretParams: [],
     shardCount: 1,
     timeoutSeconds: 300,
     triggerType: 'cron',
@@ -140,61 +152,56 @@ const scheduleOptions = computed(() =>
   })),
 );
 
-const scriptHandlerSelected = computed(() =>
-  scriptHandlerTypes.includes(formState.value.handlerType),
-);
+const scriptHandlerSelected = computed(() => isScriptHandler(formState.value.handlerType));
 const scriptPermissionMissing = computed(
   () => scriptHandlerSelected.value && !canManageScripts.value,
 );
 const handlerOptions = computed(() => {
   const handlers: HandlerType[] = canManageScripts.value
-    ? ['http', ...scriptHandlerTypes]
+    ? ['http', ...SCRIPT_HANDLER_TYPES]
     : ['http'];
   if (scriptHandlerSelected.value && !handlers.includes(formState.value.handlerType)) {
     handlers.push(formState.value.handlerType);
   }
   return handlers.map((value) => ({
-    disabled: !canManageScripts.value && scriptHandlerTypes.includes(value),
+    disabled: !canManageScripts.value && isScriptHandler(value),
     label: $t(`task-center.options.handler.${value}`),
     value,
   }));
 });
 const environmentOptions = computed(() =>
-  props.environments
-    .filter(
-      (item) =>
-        !scriptHandlerSelected.value ||
-        item.trustedExecution ||
-        item.id === formState.value.environmentId,
-    )
-    .map((item) => ({
-      disabled: scriptHandlerSelected.value && !item.trustedExecution,
-      label:
-        scriptHandlerSelected.value && !item.trustedExecution
-          ? $t('task-center.jobs.untrustedEnvironment', { name: item.name })
-          : `${item.name} (${item.code})`,
-      value: item.id,
-    })),
+  props.environments.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
 );
 
 async function loadDetail() {
   activeTab.value = 'basic';
   errorMessage.value = '';
   dependencies.value = [];
-  handlerParamsText.value = '{}';
   agentSelectorText.value = '{}';
   formState.value = defaultForm();
+  savedHandler.value = { params: {}, secrets: [], type: formState.value.handlerType };
   if (!props.job) return;
   loading.value = true;
   try {
     const detail = await getJobDetailApi(props.job.id);
-    const { createdAt: _createdAt, status, updatedAt: _updatedAt, ...editable } = detail;
+    const {
+      createdAt: _createdAt,
+      secretParams,
+      status,
+      updatedAt: _updatedAt,
+      ...editable
+    } = detail;
     formState.value = {
       ...editable,
       enabled: status === 'enabled',
+      secretParams: [],
+    };
+    savedHandler.value = {
+      params: detail.handlerParams || {},
+      secrets: secretParams || [],
+      type: detail.handlerType,
     };
     dependencies.value = detail.dependencies.map((item) => ({ ...item }));
-    handlerParamsText.value = JSON.stringify(detail.handlerParams || {}, null, 2);
     agentSelectorText.value = JSON.stringify(detail.agentSelector || {}, null, 2);
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
@@ -229,34 +236,18 @@ async function submit() {
       activeTab.value = 'schedule';
       return;
     }
-    if (scriptHandlerSelected.value) {
-      const environment = props.environments.find(
-        (item) => item.id === formState.value.environmentId,
-      );
-      if (scriptPermissionMissing.value) {
-        message.warning($t('task-center.validation.scriptPermission'));
-        activeTab.value = 'execution';
-        return;
-      }
-      if (!environment?.trustedExecution) {
-        message.warning($t('task-center.validation.trustedExecution'));
-        activeTab.value = 'execution';
-        return;
-      }
-    }
-    let handlerParams: Record<string, unknown>;
-    let agentSelector: Record<string, string>;
-    try {
-      const parsed = JSON.parse(handlerParamsText.value || '{}');
-      if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-        throw new Error('handler params must be a JSON object');
-      }
-      handlerParams = parsed;
-    } catch {
-      message.warning($t('task-center.validation.handlerParams'));
+    if (scriptPermissionMissing.value) {
+      message.warning($t('task-center.validation.scriptPermission'));
       activeTab.value = 'execution';
       return;
     }
+    const handler = handlerConfigRef.value?.collect();
+    if (!handler || 'error' in handler) {
+      message.warning(handler?.error ?? $t('task-center.validation.script'));
+      activeTab.value = 'execution';
+      return;
+    }
+    let agentSelector: Record<string, string>;
     try {
       const parsed = JSON.parse(agentSelectorText.value || '{}');
       if (
@@ -306,8 +297,9 @@ async function submit() {
       ...formState.value,
       agentSelector,
       dependencies: dependencies.value.map((dependency) => ({ ...dependency })),
-      handlerParams,
+      handlerParams: handler.handlerParams,
       id: props.job?.id,
+      secretParams: handler.secretParams,
     });
     message.success($t('task-center.editor.saved'));
     open.value = false;
@@ -424,7 +416,8 @@ async function submit() {
             </a-form-item>
           </a-tab-pane>
 
-          <a-tab-pane key="execution" :tab="$t('task-center.editor.execution')">
+          <!-- 执行配置表单在保存时取值，没打开过这一页也要渲染。 -->
+          <a-tab-pane key="execution" force-render :tab="$t('task-center.editor.execution')">
             <a-form-item :label="$t('task-center.jobs.handlerType')" data-field="handlerType">
               <a-select v-model:value="formState.handlerType" :options="handlerOptions" />
             </a-form-item>
@@ -442,9 +435,14 @@ async function submit() {
               show-icon
               type="warning"
             />
-            <a-form-item :label="$t('task-center.jobs.parameters')" data-field="handlerParams">
-              <a-textarea v-model:value="handlerParamsText" :rows="4" placeholder="{}" />
-            </a-form-item>
+            <HandlerConfig
+              v-if="open"
+              ref="handlerConfigRef"
+              :environment-id="formState.environmentId"
+              :handler-type="formState.handlerType"
+              :initial-params="handlerInitialParams"
+              :saved-secrets="handlerSavedSecrets"
+            />
             <a-form-item :label="$t('task-center.jobs.agentSelector')" data-field="agentSelector">
               <a-textarea v-model:value="agentSelectorText" :rows="3" placeholder="{}" />
               <div class="text-xs text-muted-foreground">

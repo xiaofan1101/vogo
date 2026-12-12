@@ -4,31 +4,32 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
-
-	"vogo-task-agent/internal/protocol"
 )
 
+func shellCommand(script string, killGrace time.Duration) *exec.Cmd {
+	cmd := exec.Command("/bin/sh", "-c", script)
+	cmd.WaitDelay = killGrace
+	prepareProcess(cmd)
+	return cmd
+}
+
 // 修复前主进程退出后，留在后台、继承了输出管道的子进程让 Wait 一直等到管道关闭：这个执行槽位被占住，
-// 结果迟迟不上报（脚本用 setsid 脱离进程组时，超时和取消也杀不到它，槽位永久泄漏）。
-// 现在等管道最多 KillGrace，主进程退出后再清理整个进程组。
+// 结果迟迟不上报。现在等管道最多 KillGrace，主进程退出后再清理整个进程组。
 func TestBackgroundChildDoesNotHoldTheSlotAfterTheScriptExits(t *testing.T) {
-	workspace := t.TempDir()
-	pidFile := filepath.Join(workspace, "child.pid")
-	handler := NewScriptHandler("shell", CommandOptions{MaxOutputBytes: 1024, KillGrace: 100 * time.Millisecond, WorkspaceRoot: workspace})
-	payload, _ := json.Marshal(ScriptPayload{Script: "sleep 30 & echo $! > " + pidFile + "; exit 0"})
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	cmd := shellCommand("sleep 30 & echo $! > "+pidFile+"; exit 0", 100*time.Millisecond)
+	cmd.Stdout = &strings.Builder{}
 	done := make(chan Result, 1)
-	go func() {
-		done <- handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
-	}()
+	go func() { done <- runProcess(context.Background(), cmd, 100*time.Millisecond) }()
 	var result Result
 	select {
 	case result = <-done:
@@ -56,5 +57,19 @@ func TestBackgroundChildDoesNotHoldTheSlotAfterTheScriptExits(t *testing.T) {
 			t.Fatal("the leftover background child must be killed with the task's process group")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestTimeoutKillsTheWholeProcessGroup(t *testing.T) {
+	cmd := shellCommand("trap '' TERM; sleep 10 & wait", 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	result := runProcess(ctx, cmd, 50*time.Millisecond)
+	if time.Since(started) > 2*time.Second {
+		t.Fatalf("process group was not terminated promptly: %s", time.Since(started))
+	}
+	if result.Error == "" || !result.Retryable {
+		t.Fatalf("expected a cancelled, retryable result: %#v", result)
 	}
 }

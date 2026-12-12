@@ -192,7 +192,7 @@
   "menu.seed.JobCenterJobEdit": "Aufgabe bearbeiten",
   "menu.seed.JobCenterJobList": "Aufgaben anzeigen",
   "menu.seed.JobCenterJobScript": "Skriptaufgaben verwalten",
-  "menu.seed.JobCenterJobScript_remark": "Erlaubt das Ausführen von Befehlen und Skripten in Task Agents vertrauenswürdiger Laufzeitumgebungen. Dies ist eine Berechtigung mit hohem Risiko.",
+  "menu.seed.JobCenterJobScript_remark": "Erlaubt das Verwalten und Auslösen von Jobs, die integrierte Agent-Skripte (Python, Go) ausführen; eine Berechtigung mit hohem Risiko",
   "menu.seed.JobCenterJobTrigger": "Aufgabe auslösen",
   "menu.seed.JobCenterJobs": "Aufgaben",
   "menu.seed.JobCenterOverview": "Aufgabenübersicht",

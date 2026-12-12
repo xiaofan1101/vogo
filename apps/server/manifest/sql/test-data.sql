@@ -214,7 +214,7 @@ BEGIN
     PERFORM set_config('app.tenant_id', 'default', true);
 
     CREATE TEMP TABLE IF NOT EXISTS vt_recycle_resource (resource text PRIMARY KEY, seed_code text NOT NULL);
-    DELETE FROM vt_recycle_resource;
+    DELETE FROM vt_recycle_resource WHERE true;
     INSERT INTO vt_recycle_resource SELECT r->>0, r->>1 FROM jsonb_array_elements(recycle) r;
 
     CREATE TEMP TABLE IF NOT EXISTS vt_menu_template (
@@ -223,7 +223,7 @@ BEGIN
         redirect varchar(255), hide_in_menu boolean, affix_tab boolean, keep_alive boolean, link varchar(512),
         iframe_src varchar(512), status smallint, sort integer, remark text,
         is_protected boolean, is_baseline boolean, is_recycle boolean);
-    DELETE FROM vt_menu_template;
+    DELETE FROM vt_menu_template WHERE true;
 
     -- getDefaultMenuSeedRows：平台租户未删除的菜单（GoFrame 自动加 deleted_at IS NULL）。
     WITH RECURSIVE tpl AS (
@@ -1934,7 +1934,7 @@ VALUES (9000000000317500001, 'default', 0, '平台测试-全局失败告警', '[
 CREATE TEMP TABLE IF NOT EXISTS vt_job_exec_plan (
     tenant_id varchar(32), n bigint, job_n bigint, status text, trigger_type text, requested_by bigint, parent_n bigint,
     hours_ago numeric, total_shards int, fail_shard int, fail_attempts int, agent_n bigint, err text, with_logs boolean);
-DELETE FROM vt_job_exec_plan;
+DELETE FROM vt_job_exec_plan WHERE true;
 
 INSERT INTO vt_job_exec_plan VALUES
   ('vogo_test',  1,   1, 'succeeded', 'api',            NULL,                 NULL, 1.5,  1, -1, 1, 1, '', true),
@@ -2865,11 +2865,11 @@ CREATE TEMP TABLE IF NOT EXISTS vt_cfg_release_plan (
     title varchar(128), comment text, release_type varchar(16), status varchar(16), base_release_id bigint,
     requested_by bigint, reviewed_by bigint, review_comment text, requested_at timestamptz, reviewed_at timestamptz,
     published_at timestamptz, gray_rule jsonb, snapshot_text text);
-DELETE FROM vt_cfg_release_plan;
+DELETE FROM vt_cfg_release_plan WHERE true;
 
 -- 命名空间当前有效配置项（启用、未删除）组成的快照条目
 CREATE TEMP TABLE IF NOT EXISTS vt_cfg_ns_items (namespace_id bigint PRIMARY KEY, items jsonb);
-DELETE FROM vt_cfg_ns_items;
+DELETE FROM vt_cfg_ns_items WHERE true;
 INSERT INTO vt_cfg_ns_items
 SELECT namespace_id, jsonb_agg(jsonb_build_array(key, value, value_type, is_secret, remark) ORDER BY key)
   FROM shared.config_item

@@ -229,6 +229,11 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 		if node.Status == "disabled" || node.Status == "revoked" || node.Status == "pending" {
 			return adminBusinessError("agent.node_drain_not_allowed")
 		}
+		// 管理员要求排空的状态没变就不动节点：字段权限按它比对，只读用户提交与库里相同的值能通过，
+		// 这时再写状态会把 Agent 自己停机时的排空改成离线，随后给正在停机的进程下发恢复。
+		if node.DrainRequested == input.Draining {
+			return nil
+		}
 		status := "offline"
 		if input.Draining {
 			status = "draining"

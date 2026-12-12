@@ -172,3 +172,20 @@ func TestLateDrainAcknowledgementDoesNotUndoAnAdminResumePostgres(t *testing.T) 
 		t.Fatalf("the Server must keep resuming the Agent, got commands %v", commands)
 	}
 }
+
+// 排空接口只在管理员要求排空的状态真的变化时才动节点：字段权限按 drain_requested 比对，只读用户提交与库里相同的值
+// 能通过；修复前这样的请求照样重写状态，Agent 自己停机排空时会被改成离线，Server 随后给正在停机的进程下发恢复。
+func TestDrainRequestThatChangesNothingLeavesTheNodeAlonePostgres(t *testing.T) {
+	agent := newAgentFixture(t).enrolledAgent(t, "unchanged-drain-agent")
+	agent.start(t)
+	agent.heartbeat(t, true)
+
+	agent.drain(t, false)
+
+	if status := agent.status(t); status != "draining" {
+		t.Fatalf("an unchanged drain request must leave the node as it was, got %s", status)
+	}
+	if commands := agent.commandTypes(t); slices.Contains(commands, "resume") {
+		t.Fatalf("an unchanged drain request must not resume an Agent that is stopping, got commands %v", commands)
+	}
+}

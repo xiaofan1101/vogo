@@ -67,9 +67,13 @@ func startHeartbeat(ctx context.Context) {
 	})
 }
 
-// report 把本节点主密钥目录里的本地主密钥（不含密钥内容）和同步用的临时公钥写进 Server 节点表。
+// report 把本节点主密钥目录里的本地主密钥（不含密钥内容）、同步用的临时公钥和它的签名写进 Server 节点表。
 func report(ctx context.Context) {
-	if err := servernode.ReportMasterKeys(ctx, nodeMasterKeys(envelope.LocalKeys(ctx)), syncPublicKey()); err != nil {
+	publicKey, signature := syncPublicKey(), ""
+	if identity, ok := servernode.Current(); ok && publicKey != "" {
+		signature = signNodeSyncKey(ctx, identity.NodeID, identity.InstanceID, publicKey)
+	}
+	if err := servernode.ReportMasterKeys(ctx, nodeMasterKeys(envelope.LocalKeys(ctx)), publicKey, signature); err != nil {
 		g.Log().Warningf(ctx, "上报本节点本地主密钥失败 error=%s", safelog.DiagnosticError(err))
 	}
 }

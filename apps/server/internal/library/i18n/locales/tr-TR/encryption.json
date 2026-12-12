@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Bu düğüm aldığı ana anahtarı çözemedi; yeni yeniden başlatılmış olabilir. Yeniden deneyin",
   "encryption.sync_failed_fingerprint_mismatch": "Alınan ana anahtar parmak iziyle eşleşmediği için reddedildi",
   "encryption.sync_failed_write": "Bu düğüm ana anahtar dosyasını yazamadı. Ana anahtar dizininin izinlerini kontrol edin",
-  "encryption.sync_failed_check": "Bu düğüm ana anahtarı doğrulayamadı. Yeniden deneyin"
+  "encryption.sync_failed_check": "Bu düğüm ana anahtarı doğrulayamadı. Yeniden deneyin",
+  "encryption.sync_failed_untrusted": "Bu düğümün eşitleme açık anahtarının imzası geçersiz, anahtar gönderilmedi (tüm Server düğümlerinin yapılandırma dosyasındaki jwt.accessSecret aynı olmalıdır)"
 }

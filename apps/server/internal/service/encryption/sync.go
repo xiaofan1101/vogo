@@ -51,6 +51,7 @@ const (
 	syncReasonMismatch      = "fingerprint_mismatch"
 	syncReasonWriteFailed   = "write_failed"
 	syncReasonCheckFailed   = "check_failed"
+	syncReasonUntrusted     = "untrusted_node"
 )
 
 // syncMessageKeys 把结果和失败原因编码对到提示文案（写成字面量，文案检查才认得出用到了哪些键）。
@@ -66,6 +67,7 @@ var syncMessageKeys = map[string]string{
 	syncReasonMismatch:      "encryption.sync_failed_fingerprint_mismatch",
 	syncReasonWriteFailed:   "encryption.sync_failed_write",
 	syncReasonCheckFailed:   "encryption.sync_failed_check",
+	syncReasonUntrusted:     "encryption.sync_failed_untrusted",
 }
 
 // syncTarget 是一个目标 Server 进程（节点号加实例标识）。
@@ -81,7 +83,7 @@ type syncNodeResult struct {
 	Reason string     `json:"reason,omitempty"`
 }
 
-// syncMessage 是同步频道里的一条消息：
+// syncMessage 是同步频道里的一条消息（发送时整条签名，见 sync_auth.go）：
 //   - relay：处理请求的节点自己没有这把主密钥，请 SourceNodeID 那个节点代发给 Targets；
 //   - deliver：发给 Target 的那份加密主密钥；
 //   - result：一个目标进程的结果。
@@ -122,8 +124,12 @@ func startSyncListener(ctx context.Context) {
 }
 
 func handleSyncMessage(ctx context.Context, payload json.RawMessage) {
-	var message syncMessage
-	if json.Unmarshal(payload, &message) != nil || message.RequestID == "" {
+	message, err := openSyncMessage(ctx, payload)
+	if err != nil {
+		g.Log().Warningf(ctx, "丢弃签名不对的主密钥同步消息 error=%s", safelog.DiagnosticError(err))
+		return
+	}
+	if message.RequestID == "" {
 		return
 	}
 	identity, ok := servernode.Current()
@@ -190,7 +196,7 @@ func SyncLocalKey(ctx context.Context, in SyncInput) ([]SyncResult, error) {
 	}
 	if source.IsCurrent() {
 		deliverToTargets(ctx, requestID, fingerprint, refs)
-	} else if err := clusterevent.Publish(ctx, syncChannel, syncMessage{Kind: syncKindRelay, RequestID: requestID,
+	} else if err := publishSync(ctx, syncMessage{Kind: syncKindRelay, RequestID: requestID,
 		Fingerprint: fingerprint, SourceNodeID: source.NodeID, Targets: refs}); err != nil {
 		return nil, err
 	}
@@ -217,8 +223,15 @@ func planSync(ctx context.Context, nodes []servernode.Node, fingerprint string) 
 	return targets, source, hasSource
 }
 
-// deliverToTargets 由持有主密钥的节点执行：按 Server 节点表里每个目标进程的封装公钥加密主密钥后发出去。
+// deliverToTargets 由持有主密钥的节点执行：只发登记过的主密钥，按 Server 节点表里每个目标进程的封装公钥加密后发出去；
+// 公钥的签名不对（不是持有集群密钥的 Server 进程登记的）就不发。
 func deliverToTargets(ctx context.Context, requestID, fingerprint string, refs []syncTarget) {
+	if accepted, err := acceptedFingerprint(ctx, fingerprint); err != nil || !accepted {
+		for _, ref := range refs {
+			publishSyncResult(ctx, requestID, syncNodeResult{Target: ref, Status: SyncFailed, Reason: syncReasonNotRegistered})
+		}
+		return
+	}
 	key, local, ok := envelope.ExportLocalKey(ctx, fingerprint)
 	if !ok {
 		for _, ref := range refs {
@@ -245,6 +258,11 @@ func deliverToTargets(ctx context.Context, requestID, fingerprint string, refs [
 			publishSyncResult(ctx, requestID, syncNodeResult{Target: ref, Status: SyncFailed, Reason: syncReasonOffline})
 			continue
 		}
+		if !trustedSyncKey(ctx, node) {
+			g.Log().Warningf(ctx, "同步公钥签名不对，不发主密钥 node=%d instance=%s", node.NodeID, node.InstanceID)
+			publishSyncResult(ctx, requestID, syncNodeResult{Target: ref, Status: SyncFailed, Reason: syncReasonUntrusted})
+			continue
+		}
 		sealed, err := sealForNode(node.SyncPublicKey, key, syncBinding{RequestID: requestID, NodeID: node.NodeID,
 			InstanceID: node.InstanceID, Fingerprint: fingerprint})
 		if err != nil {
@@ -252,7 +270,7 @@ func deliverToTargets(ctx context.Context, requestID, fingerprint string, refs [
 			continue
 		}
 		target := ref
-		if err := clusterevent.Publish(ctx, syncChannel, syncMessage{Kind: syncKindDeliver, RequestID: requestID, Fingerprint: fingerprint,
+		if err := publishSync(ctx, syncMessage{Kind: syncKindDeliver, RequestID: requestID, Fingerprint: fingerprint,
 			Target: &target, GeneratedAt: generatedAt, Sealed: &sealed}); err != nil {
 			g.Log().Warningf(ctx, "发送同步的本地主密钥失败 node=%d error=%s", ref.NodeID, safelog.DiagnosticError(err))
 		}
@@ -340,7 +358,7 @@ func currentOrEmpty(settings envelope.Settings) []envelope.MasterKeyConfig {
 // publishSyncResult 把一个目标的结果交给本进程里等它的请求，并发给别的节点（订阅端跳过自己发的，所以本进程要先交一次）。
 func publishSyncResult(ctx context.Context, requestID string, result syncNodeResult) {
 	dispatchSyncResult(requestID, result)
-	if err := clusterevent.Publish(ctx, syncChannel, syncMessage{Kind: syncKindResult, RequestID: requestID, Result: &result}); err != nil {
+	if err := publishSync(ctx, syncMessage{Kind: syncKindResult, RequestID: requestID, Result: &result}); err != nil {
 		g.Log().Warningf(ctx, "发送主密钥同步结果失败 error=%s", safelog.DiagnosticError(err))
 	}
 }

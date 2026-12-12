@@ -25,6 +25,7 @@ type ServerNode struct {
 	StartedAt              *gtime.Time //
 	MasterKeys             *gjson.Json // 本节点主密钥目录里的本地主密钥：[{fingerprint, generatedAt}]，不含密钥内容
 	MasterKeySyncPublicKey any         // 本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里
+	MasterKeySyncSignature any         // 节点号、实例标识和封装公钥的 HMAC（由配置文件里的 jwt.accessSecret 派生的密钥），发送方核对后才发主密钥
 	MasterKeysReportedAt   *gtime.Time //
 	LeaseUntil             *gtime.Time //
 	LastRenewAt            *gtime.Time //

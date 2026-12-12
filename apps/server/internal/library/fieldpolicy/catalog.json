@@ -1712,6 +1712,7 @@
         "started_at",
         "master_keys",
         "master_key_sync_public_key",
+        "master_key_sync_signature",
         "master_keys_reported_at",
         "lease_until",
         "last_renew_at",

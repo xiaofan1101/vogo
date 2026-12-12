@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "This node could not decrypt the master key it received, possibly because it just restarted. Try again",
   "encryption.sync_failed_fingerprint_mismatch": "The received master key does not match its fingerprint and was refused",
   "encryption.sync_failed_write": "This node could not write the master key file. Check the permissions of its master key directory",
-  "encryption.sync_failed_check": "This node failed to verify the master key. Try again"
+  "encryption.sync_failed_check": "This node failed to verify the master key. Try again",
+  "encryption.sync_failed_untrusted": "This node's sync public key has an invalid signature, so the key was not sent (every Server node must use the same jwt.accessSecret in its config file)"
 }

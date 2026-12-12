@@ -22,7 +22,8 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 | 就绪检查（A3） | 本节点缺当前主密钥、而别的在线节点有它时，`/api/v1/health` 返回 503 | 我提，用户定要做 |
 | 节点登记放哪 | 把原来只分配雪花节点号的 `public.server_node_lease` 改名为 `public.server_node`，各项节点状态记在这一行；不再用 Redis 里的 30 秒上报 | 用户认可（「按这个做」） |
 | 传输加密 | 每个进程启动后在内存里生成一对 ML-KEM-1024 密钥（标准库 `crypto/mlkem`），公钥写进节点表；发送方封装出共享密钥，HKDF-SHA256 派生 AES-256-GCM 密钥加密主密钥 | 我拟的，你没有单独表态（最初方案写的是 X25519，安全提示建议用抗量子的 ML-KEM-1024，这把密钥是进程临时生成的、没有已有数据依赖它，就改了） |
-| 只接受登记过的主密钥 | 后台生成主密钥时把指纹登记在平台系统配置 `encryption.local_keys`；节点只接收登记过的、或当前、历史主密钥 | 我拟的，你没有单独表态 |
+| 只接受登记过的主密钥 | 后台生成主密钥时把指纹登记在平台系统配置 `encryption.local_keys`；发送方和接收方都只认登记过的、或当前、历史主密钥 | 我拟的，你没有单独表态 |
+| 同步消息和节点公钥签名 | 用从配置文件 `jwt.accessSecret` 派生的集群密钥（`token.ServerClusterSyncKey`）给每个节点的封装公钥（绑定节点号、实例标识）和每条同步消息签名；签名不对的节点不发、消息丢弃 | 我拟的，你没有单独表态（提交后的安全审查指出：能同时改数据库和 Redis 的人可以登记假节点并发代发请求，不用管理员点同步就能拿到主密钥） |
 | 页面等多久 | 最多等 10 秒，没回报的显示「未确认」 | 我拟的，你没有单独表态（与 KMS 单次调用超时一致） |
 
 ## 三、Server 节点表
@@ -30,7 +31,7 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 `public.server_node` 一个在运行的 Server 进程一行，主键是雪花节点号（0～1023）：
 
 - 原有：节点号、实例标识、主机名、Pod 名和 UID、IP、租约到期时间、最近续约时间。
-- 新增：版本、代码提交、构建时间（`built_at`，`go run`/`go build` 编的程序为空）、启动时间；本节点持有的本地主密钥（`master_keys`，只有指纹和生成时间）、同步用的封装公钥（`master_key_sync_public_key`）、最近一次上报时间。
+- 新增：版本、代码提交、构建时间（`built_at`，`go run`/`go build` 编的程序为空）、启动时间；本节点持有的本地主密钥（`master_keys`，只有指纹和生成时间）、同步用的封装公钥（`master_key_sync_public_key`）和它的签名（`master_key_sync_signature`）、最近一次上报时间。
 - 进程启动时领号（`internal/cmd/snowflake_lease.go`）：同一行写入版本和启动时间，并清掉上一个用这个号的进程上报的主密钥和公钥；每 15 秒续约，60 秒没续约算离线（这两个数沿用原租约设定）。正常停止的最后让自己的租约立即过期，节点马上显示离线，不再被算作在线节点；崩溃的进程要等 60 秒。已退出的进程在号被新进程复用前显示为离线。
 - 加密模块每 15 秒、以及生成或同步进来主密钥时，按节点号加实例标识更新自己那一行（`internal/library/servernode`），号被别的进程接手后不会改到别人那一行。
 
@@ -38,8 +39,8 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 
 1. 管理员在节点管理页的「本地主密钥」表里，对一把主密钥点「同步到缺少的节点」，输入当前账号密码（开了两步验证再填验证码）。
 2. 处理请求的节点核对操作人，确认这把主密钥可同步（登记过，或是当前、历史主密钥），从节点表取缺它的在线节点。
-3. 由持有它的节点发：处理请求的节点有就自己发；没有就经 Redis 发布订阅请一台持有的节点代发（`relay` 消息里只有目标的节点号和实例标识，发送方从节点表读目标公钥，不信消息里给的公钥）。
-4. 发送方对每个目标：用目标进程的 ML-KEM-1024 公钥封装共享密钥，HKDF-SHA256 派生 AES-256-GCM 密钥，附加数据是「请求编号、目标节点号、实例标识、指纹」，经 Redis 发布订阅发出（Redis 不保存消息）。
+3. 由持有它的节点发：处理请求的节点有就自己发；没有就经 Redis 发布订阅请一台持有的节点代发（`relay` 消息里只有目标的节点号和实例标识，发送方从节点表读目标公钥，不信消息里给的公钥）。所有同步消息都带集群密钥的签名，签名不对的直接丢弃。
+4. 发送方再核对一次主密钥已登记、目标公钥的签名对得上（签名不对的回报「公钥签名不对」，不发），然后对每个目标：用目标进程的 ML-KEM-1024 公钥封装共享密钥，HKDF-SHA256 派生 AES-256-GCM 密钥，附加数据是「请求编号、目标节点号、实例标识、指纹」，经 Redis 发布订阅发出（Redis 不保存消息）。
 5. 目标进程解开、核对指纹，写进自己的主密钥目录（文件名沿用原来的「指纹-生成时间」，权限 600），立即上报，回报结果。
 6. 页面最多等 10 秒，逐个显示已同步、已持有、失败（带原因）、未确认；记操作日志，给全部平台管理员发站内信。
 
@@ -52,7 +53,8 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 | 目标进程刚重启，公钥换了 | 发送方从节点表读到的可能是旧公钥，目标解不开，回报失败；重试即可 |
 | 目标那一刻没连上 Redis | 「未确认」，以节点下次上报为准 |
 | 没有在线节点持有这把主密钥 | 拒绝同步并提示 |
-| 只能改 Redis 的人伪造消息 | 伪造的 `relay` 只能让持有方把主密钥加密发给节点表里的真实节点；伪造的 `deliver` 要么解不开，要么主密钥和登记的指纹对不上，都被拒绝 |
+| 能改 Redis（或同时能改数据库）的人伪造消息 | 没有集群密钥签不出消息，伪造的代发请求、密文、结果都被丢弃；在节点表里登记的假节点公钥签名对不上，持有方不发 |
+| 各节点 `jwt.accessSecret` 不一致 | 同步失败（公钥签名不对、消息被丢弃）；这种情况下登录令牌在节点间本来也不通用 |
 | 切换主密钥时有在线节点缺它（A2） | 拒绝，列出缺的节点；处理请求的节点按本机目录判断，别的节点按上报判断 |
 | 单节点或全部节点都缺当前主密钥（A3） | 不拦，后台照常能进，页面标红 |
 | 大部分节点同时丢了主密钥文件（A3） | 这些节点都不就绪，流量压到剩下的节点上；尽快在节点管理页同步 |
@@ -61,7 +63,7 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 ## 六、已知弱点
 
 - 主密钥只在 Server 节点上：所有节点同时丢了主密钥文件，用它加密的数据就再也解不开。至少要有两台以上节点持有；节点数据盘的备份里也会有这个文件，那也是一个存放点。
-- 能改数据库的人可以在节点表里登记一个假节点、换上自己的公钥，等管理员点同步。缓解：同步要二次验证并通知全部平台管理员，页面显示每个节点的主机名、地址、启动时间。能改数据库的人本来就能把加密配置改成他自己的 KMS，信封加密设计已把这类风险列为已知弱点。
+- 同步的可信程度取决于配置文件里的 `jwt.accessSecret`：拿到它（通常意味着拿到了服务器）的人能登记被信任的假节点。只能改数据库、Redis 的人做不到。能改数据库的人本来就能把加密配置改成他自己的 KMS，信封加密设计已把这类风险列为已知弱点。
 - A3 要后台 HTTP 前的负载均衡用 `/api/v1/health` 做健康检查才起作用。Agent 网关用后台上传、存在数据库里的证书时，缺主密钥的节点解不开网关 TLS 私钥，网关端口开不起来，四层负载均衡按端口检查就能摘掉它；用部署文件里的证书时网关照常开，但这台节点上 Agent 接入和证书续期解不开 CA 私钥会失败。
 
 ## 七、实施记录
@@ -71,6 +73,7 @@ Server 多节点部署后，按节点看的状态和要做的事会越来越多�
 - Server 中心：`api/admin/servercenter`、`internal/controller/admin/servercenter`、`internal/service/servercenter`，路由 `/admin/server-center` 整组挂 `PlatformOnly`，权限码 `server-center:node:list`、`server-center:node:sync-master-key`（平台专属前缀 `server-center:`）。
 - 前端：`apps/web-antd-vogo/src/views/server-center/nodes`；「加密主密钥」页的各节点表换成在线节点汇总，生成弹窗不再显示主密钥内容。
 - 验收中补的：两节点重启时，旧进程的租约还要 60 秒才过期，这段时间它们被当成缺主密钥的在线节点，切换被拒、同步只能「未确认」。改为正常停止时立即让出租约（`TestStoppedProcessReleasesItsNodeNumberPostgres`）。同一台机器上几个进程主机名相同，提示和同步结果里的节点名带上节点号（`名称 #节点号`）。
+- 提交后补的：同步消息和节点公钥签名（`internal/service/encryption/sync_auth.go`），测试 `TestKeyIsNotSentToANodeWhoseSyncKeyIsNotSignedPostgres`、`TestUnsignedSyncMessagesAreIgnored`、`TestSyncKeySignatureOnlyTrustsItsOwnNodeRow`；两节点上代发和直发都同步成功，把一个节点的公钥签名改掉后持有方拒绝发送。
 - 自动化测试：同步加密（`TestSealedMasterKeyOpensOnlyForItsTarget`）、只收登记过的主密钥（`TestNodeStoresOnlyRegisteredMasterKeysPostgres`）、生成只写本节点（`TestGeneratedLocalKeyStaysOnThisNodePostgres`）、A2（`TestSwitchingLocalKeyRequiresEveryOnlineNodePostgres`）、A3（`TestReadinessFailsOnlyWhenOtherNodesHoldTheMissingKeyPostgres`、`TestReadinessFailsWhenThisNodeLacksTheCurrentMasterKey`）、领号清掉上一个进程的上报（`TestAcquiringANodeNumberClearsThePreviousProcessReportPostgres`）、页面（`server-nodes-page.test.ts`）。
 
 ### 本地两节点验收（2026-12-12）

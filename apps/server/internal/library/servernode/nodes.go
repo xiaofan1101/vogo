@@ -38,8 +38,10 @@ type Node struct {
 	// MasterKeys 是这个进程最近一次上报时持有的本地主密钥；MasterKeysReportedAt 为空表示还没上报过。
 	MasterKeys           []MasterKey
 	MasterKeysReportedAt *time.Time
-	// SyncPublicKey 是这个进程同步主密钥用的临时公钥（base64），还没上报时为空。
+	// SyncPublicKey 是这个进程同步主密钥用的临时公钥（base64），还没上报时为空；SyncSignature 是它的签名，
+	// 发送方用各节点配置文件里共有的密钥核对后才发主密钥。
 	SyncPublicKey string
+	SyncSignature string
 }
 
 // Name 是页面上显示的节点名：Pod 名、主机名、实例标识中第一个不为空的。
@@ -115,7 +117,7 @@ func fromEntity(row entity.ServerNode, online bool) Node {
 	node := Node{
 		NodeID: int64(row.NodeId), InstanceID: row.InstanceId, Hostname: row.Hostname, PodName: row.PodName, IP: row.Ip,
 		Version: row.Version, Commit: row.BuildCommit, Online: online,
-		SyncPublicKey: row.MasterKeySyncPublicKey,
+		SyncPublicKey: row.MasterKeySyncPublicKey, SyncSignature: row.MasterKeySyncSignature,
 	}
 	if row.BuiltAt != nil {
 		builtAt := row.BuiltAt.Time
@@ -137,9 +139,9 @@ func fromEntity(row entity.ServerNode, online bool) Node {
 	return node
 }
 
-// ReportMasterKeys 把本进程持有的本地主密钥和同步用的临时公钥写进本进程那一行；还没领到节点号时不写。
+// ReportMasterKeys 把本进程持有的本地主密钥、同步用的临时公钥和它的签名写进本进程那一行；还没领到节点号时不写。
 // 只按节点号加实例标识更新：节点号已被别的进程接手时不会改到别人那一行。
-func ReportMasterKeys(ctx context.Context, keys []MasterKey, syncPublicKey string) error {
+func ReportMasterKeys(ctx context.Context, keys []MasterKey, syncPublicKey, syncSignature string) error {
 	identity, ok := Current()
 	if !ok {
 		return nil
@@ -149,7 +151,8 @@ func ReportMasterKeys(ctx context.Context, keys []MasterKey, syncPublicKey strin
 	}
 	_, err := pgmodel.Public(ctx, dao.ServerNode).
 		Where(do.ServerNode{NodeId: identity.NodeID, InstanceId: identity.InstanceID}).
-		Data(do.ServerNode{MasterKeys: gjson.New(keys), MasterKeySyncPublicKey: syncPublicKey, MasterKeysReportedAt: gtime.Now()}).
+		Data(do.ServerNode{MasterKeys: gjson.New(keys), MasterKeySyncPublicKey: syncPublicKey, MasterKeySyncSignature: syncSignature,
+			MasterKeysReportedAt: gtime.Now()}).
 		Update()
 	return err
 }

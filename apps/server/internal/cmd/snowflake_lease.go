@@ -235,10 +235,10 @@ func buildAcquireSnowflakeNodeLeaseSQL() string {
 	return `
 		INSERT INTO public.server_node
 			(node_id, instance_id, hostname, pod_name, pod_uid, ip, version, build_commit, built_at, started_at,
-			 master_keys, master_key_sync_public_key, master_keys_reported_at, lease_until, last_renew_at, created_at, updated_at)
+			 master_keys, master_key_sync_public_key, master_key_sync_signature, master_keys_reported_at, lease_until, last_renew_at, created_at, updated_at)
 		VALUES
 			($1, $2, $3, $4, $5, $6, $8, $9, $10, NOW(),
-			 '[]'::jsonb, '', NULL, NOW() + ($7 * INTERVAL '1 second'), NOW(), NOW(), NOW())
+			 '[]'::jsonb, '', '', NULL, NOW() + ($7 * INTERVAL '1 second'), NOW(), NOW(), NOW())
 		ON CONFLICT (node_id)
 		DO UPDATE SET instance_id = EXCLUDED.instance_id,
 		              hostname = EXCLUDED.hostname,
@@ -251,6 +251,7 @@ func buildAcquireSnowflakeNodeLeaseSQL() string {
 		              started_at = NOW(),
 		              master_keys = '[]'::jsonb,
 		              master_key_sync_public_key = '',
+		              master_key_sync_signature = '',
 		              master_keys_reported_at = NULL,
 		              lease_until = EXCLUDED.lease_until,
 		              last_renew_at = NOW(),

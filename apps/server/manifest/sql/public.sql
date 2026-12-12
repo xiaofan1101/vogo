@@ -27,6 +27,7 @@ CREATE TABLE public.server_node (
     started_at timestamp with time zone DEFAULT now() NOT NULL,
     master_keys jsonb DEFAULT '[]'::jsonb NOT NULL,
     master_key_sync_public_key text DEFAULT ''::text NOT NULL,
+    master_key_sync_signature character varying(64) DEFAULT ''::character varying NOT NULL,
     master_keys_reported_at timestamp with time zone,
     lease_until timestamp with time zone NOT NULL,
     last_renew_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -355,6 +356,7 @@ CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btr
 COMMENT ON TABLE public.server_node IS 'Server 节点：每个运行中的 Server 进程按 Snowflake 节点号租约占一行，后台「Server 中心 → 节点管理」读取';
 COMMENT ON COLUMN public.server_node.master_keys IS '本节点主密钥目录里的本地主密钥：[{fingerprint, generatedAt}]，不含密钥内容';
 COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里';
+COMMENT ON COLUMN public.server_node.master_key_sync_signature IS '节点号、实例标识和封装公钥的 HMAC（由配置文件里的 jwt.accessSecret 派生的密钥），发送方核对后才发主密钥';
 COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
 COMMENT ON COLUMN public.monitor_host_sample.text_params IS 'message 的参数：采集说明存翻译编码，读出时按查看人的语言渲染';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';

@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Node ini tidak dapat mendekripsi kunci master yang diterima, mungkin karena baru dimulai ulang. Coba lagi",
   "encryption.sync_failed_fingerprint_mismatch": "Kunci master yang diterima tidak cocok dengan sidik jarinya dan ditolak",
   "encryption.sync_failed_write": "Node ini tidak dapat menulis file kunci master. Periksa izin direktori kunci masternya",
-  "encryption.sync_failed_check": "Node ini gagal memverifikasi kunci master. Coba lagi"
+  "encryption.sync_failed_check": "Node ini gagal memverifikasi kunci master. Coba lagi",
+  "encryption.sync_failed_untrusted": "Tanda tangan kunci publik sinkronisasi node ini tidak valid, jadi kunci tidak dikirim (semua node Server harus memakai jwt.accessSecret yang sama di file konfigurasi)"
 }

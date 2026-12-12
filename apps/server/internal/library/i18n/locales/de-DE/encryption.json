@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Dieser Knoten konnte den empfangenen Hauptschlüssel nicht entschlüsseln, vermutlich wurde er gerade neu gestartet. Versuchen Sie es erneut",
   "encryption.sync_failed_fingerprint_mismatch": "Der empfangene Hauptschlüssel passt nicht zu seinem Fingerabdruck und wurde abgelehnt",
   "encryption.sync_failed_write": "Dieser Knoten konnte die Hauptschlüsseldatei nicht schreiben. Prüfen Sie die Rechte seines Hauptschlüsselverzeichnisses",
-  "encryption.sync_failed_check": "Dieser Knoten konnte den Hauptschlüssel nicht prüfen. Versuchen Sie es erneut"
+  "encryption.sync_failed_check": "Dieser Knoten konnte den Hauptschlüssel nicht prüfen. Versuchen Sie es erneut",
+  "encryption.sync_failed_untrusted": "Die Signatur des Synchronisations-Schlüssels dieses Knotens ist ungültig, der Schlüssel wurde nicht gesendet (alle Server-Knoten müssen dasselbe jwt.accessSecret in ihrer Konfigurationsdatei haben)"
 }

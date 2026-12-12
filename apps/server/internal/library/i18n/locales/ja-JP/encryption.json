@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "このノードは受け取ったマスターキーを復号できませんでした。再起動直後の可能性があります。再試行してください",
   "encryption.sync_failed_fingerprint_mismatch": "受け取ったマスターキーがフィンガープリントと一致しないため拒否しました",
   "encryption.sync_failed_write": "このノードはマスターキーファイルを書き込めませんでした。マスターキーディレクトリの権限を確認してください",
-  "encryption.sync_failed_check": "このノードでマスターキーの確認に失敗しました。再試行してください"
+  "encryption.sync_failed_check": "このノードでマスターキーの確認に失敗しました。再試行してください",
+  "encryption.sync_failed_untrusted": "このノードの同期用公開鍵の署名が正しくないため送信しませんでした（各 Server ノードの設定ファイルの jwt.accessSecret を一致させてください）"
 }

@@ -26,6 +26,7 @@ const (
 	repositoryDefaultJWTAccessSecret       = "vogo-access-secret-key-change-in-production"
 	repositoryDefaultJWTMemberAccessSecret = "vogo-member-access-secret-key-change-in-production"
 	attachmentDownloadSigningKeyDomain     = "vogo/jwt-access-derived-key/attachment-download/v1"
+	serverClusterSyncKeyDomain             = "vogo/jwt-access-derived-key/server-cluster-sync/v1"
 )
 
 // startupSecrets 是启动时校验的签名密钥：两个 JWT 密钥（后台、会员）。
@@ -144,6 +145,19 @@ func AttachmentDownloadSigningKey(ctx context.Context) ([]byte, error) {
 	}
 	mac := hmac.New(sha256.New, masterKey)
 	_, _ = mac.Write([]byte(attachmentDownloadSigningKeyDomain))
+	return mac.Sum(nil), nil
+}
+
+// ServerClusterSyncKey 是 Server 节点之间同步本地主密钥用的签名密钥：从 JWT access secret 按专用用途派生。
+// 每台 Server 节点的配置文件里都有这把 secret（多节点必须一致，否则登录令牌在节点间也不通用），数据库和 Redis 里没有，
+// 只改得了数据库或 Redis 的人伪造不了节点公钥签名和同步消息。
+func ServerClusterSyncKey(ctx context.Context) ([]byte, error) {
+	masterKey, err := jwtSigningSecret(ctx, "jwt.accessSecret")
+	if err != nil {
+		return nil, err
+	}
+	mac := hmac.New(sha256.New, masterKey)
+	_, _ = mac.Write([]byte(serverClusterSyncKeyDomain))
 	return mac.Sum(nil), nil
 }
 

@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Este nodo no pudo descifrar la clave maestra recibida, quizá porque acaba de reiniciarse. Inténtalo de nuevo",
   "encryption.sync_failed_fingerprint_mismatch": "La clave maestra recibida no coincide con su huella y se rechazó",
   "encryption.sync_failed_write": "Este nodo no pudo escribir el archivo de la clave maestra. Revisa los permisos de su directorio de claves maestras",
-  "encryption.sync_failed_check": "Este nodo no pudo verificar la clave maestra. Inténtalo de nuevo"
+  "encryption.sync_failed_check": "Este nodo no pudo verificar la clave maestra. Inténtalo de nuevo",
+  "encryption.sync_failed_untrusted": "La firma de la clave pública de sincronización de este nodo no es válida, así que no se envió la clave (todos los nodos Server deben tener el mismo jwt.accessSecret en su archivo de configuración)"
 }

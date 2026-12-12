@@ -206,3 +206,97 @@ func TestReadinessFailsOnlyWhenOtherNodesHoldTheMissingKeyPostgres(t *testing.T)
 		t.Fatal("a node lacking the current key that another online node holds must not be ready")
 	}
 }
+
+// 修复前同步消息不带认证：能同时改数据库和 Redis 的人，在节点表里登记一个假节点、换上自己的公钥，
+// 再发一条代发请求，持有主密钥的节点就会把主密钥加密发给他。现在节点公钥要用各节点配置文件里共有的密钥签过，
+// 签名不对的节点不发。
+func TestKeyIsNotSentToANodeWhoseSyncKeyIsNotSignedPostgres(t *testing.T) {
+	configureDB(t)
+	ctx := platformRequest()
+	key, fingerprint, _ := envelope.GenerateLocalKey()
+	placeLocalKey(t, key)
+	if err := registerLocalKey(ctx, localKeyRecord{Fingerprint: fingerprint}, 1); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", localKeysKey)
+	})
+	_, forgedPublic := newSyncKey(t)
+	onlineServerNode(t, 1019, "forged-node")
+	if _, err := g.DB().Exec(ctx, "UPDATE public.server_node SET master_key_sync_public_key=$2 WHERE node_id=$1", 1019, forgedPublic); err != nil {
+		t.Fatal(err)
+	}
+	waiter := make(chan syncNodeResult, 2)
+	syncWaiters.Store("request-forged-node", waiter)
+	t.Cleanup(func() { syncWaiters.Delete("request-forged-node") })
+
+	deliverToTargets(ctx, "request-forged-node", fingerprint, []syncTarget{{NodeID: 1019, InstanceID: "forged-node"}})
+
+	select {
+	case result := <-waiter:
+		if result.Status != SyncFailed || result.Reason != syncReasonUntrusted {
+			t.Fatalf("a node whose sync key is not signed must be refused, got %+v", result)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the key was sent to a node whose sync key is not signed")
+	}
+}
+
+// 没有签名的同步消息（结果、代发请求、密文）一律丢弃：只能改 Redis 的人伪造不了「已同步」，也调不动持有方。
+func TestUnsignedSyncMessagesAreIgnored(t *testing.T) {
+	servernode.Set(servernode.Identity{NodeID: 7, InstanceID: "pod-7"})
+	waiter := make(chan syncNodeResult, 1)
+	syncWaiters.Store("request-unsigned", waiter)
+	t.Cleanup(func() { syncWaiters.Delete("request-unsigned") })
+	forged, _ := json.Marshal(syncMessage{Kind: syncKindResult, RequestID: "request-unsigned",
+		Result: &syncNodeResult{Target: syncTarget{NodeID: 2, InstanceID: "pod-2"}, Status: SyncSynced}})
+
+	handleSyncMessage(context.Background(), forged)
+
+	select {
+	case result := <-waiter:
+		t.Fatalf("an unsigned sync message must be ignored, got %+v", result)
+	default:
+	}
+
+	// 同一条消息签名后照常处理。
+	mac, err := clusterMAC(context.Background(), "message", string(forged))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, _ := json.Marshal(signedSyncMessage{Body: string(forged), MAC: mac})
+	handleSyncMessage(context.Background(), signed)
+	select {
+	case result := <-waiter:
+		if result.Status != SyncSynced {
+			t.Fatalf("a signed result must be delivered as sent, got %+v", result)
+		}
+	default:
+		t.Fatal("a signed sync message must be handled")
+	}
+}
+
+// 节点公钥的签名绑定节点号、实例标识和公钥本身：搬到别的节点行上、换了公钥都不认。
+func TestSyncKeySignatureOnlyTrustsItsOwnNodeRow(t *testing.T) {
+	ctx := context.Background()
+	_, publicKey := newSyncKey(t)
+	_, otherKey := newSyncKey(t)
+	signature := signNodeSyncKey(ctx, 5, "pod-5", publicKey)
+	if signature == "" {
+		t.Fatal("the node must be able to sign its sync key")
+	}
+	node := servernode.Node{NodeID: 5, InstanceID: "pod-5", SyncPublicKey: publicKey, SyncSignature: signature}
+	if !trustedSyncKey(ctx, node) {
+		t.Fatal("a sync key signed by this cluster must be trusted")
+	}
+	for _, moved := range []servernode.Node{
+		{NodeID: 6, InstanceID: "pod-5", SyncPublicKey: publicKey, SyncSignature: signature},
+		{NodeID: 5, InstanceID: "pod-6", SyncPublicKey: publicKey, SyncSignature: signature},
+		{NodeID: 5, InstanceID: "pod-5", SyncPublicKey: otherKey, SyncSignature: signature},
+		{NodeID: 5, InstanceID: "pod-5", SyncPublicKey: publicKey},
+	} {
+		if trustedSyncKey(ctx, moved) {
+			t.Fatalf("a signature must not be trusted on %+v", moved)
+		}
+	}
+}

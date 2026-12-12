@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Questo nodo non è riuscito a decifrare la chiave master ricevuta, forse perché è appena stato riavviato. Riprova",
   "encryption.sync_failed_fingerprint_mismatch": "La chiave master ricevuta non corrisponde alla sua impronta ed è stata rifiutata",
   "encryption.sync_failed_write": "Questo nodo non è riuscito a scrivere il file della chiave master. Controlla i permessi della directory delle chiavi master",
-  "encryption.sync_failed_check": "Questo nodo non è riuscito a verificare la chiave master. Riprova"
+  "encryption.sync_failed_check": "Questo nodo non è riuscito a verificare la chiave master. Riprova",
+  "encryption.sync_failed_untrusted": "La firma della chiave pubblica di sincronizzazione di questo nodo non è valida, quindi la chiave non è stata inviata (tutti i nodi Server devono avere lo stesso jwt.accessSecret nel file di configurazione)"
 }

@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Este nó não conseguiu descriptografar a chave mestra recebida, talvez porque acabou de reiniciar. Tente novamente",
   "encryption.sync_failed_fingerprint_mismatch": "A chave mestra recebida não corresponde à impressão digital e foi recusada",
   "encryption.sync_failed_write": "Este nó não conseguiu gravar o arquivo da chave mestra. Verifique as permissões do diretório de chaves mestras",
-  "encryption.sync_failed_check": "Este nó não conseguiu verificar a chave mestra. Tente novamente"
+  "encryption.sync_failed_check": "Este nó não conseguiu verificar a chave mestra. Tente novamente",
+  "encryption.sync_failed_untrusted": "A assinatura da chave pública de sincronização deste nó é inválida, então a chave não foi enviada (todos os nós Server precisam ter o mesmo jwt.accessSecret no arquivo de configuração)"
 }

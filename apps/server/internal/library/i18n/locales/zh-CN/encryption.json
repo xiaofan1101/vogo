@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "这台节点解不开收到的主密钥，可能刚重启过，请重试",
   "encryption.sync_failed_fingerprint_mismatch": "收到的主密钥和指纹对不上，已拒绝",
   "encryption.sync_failed_write": "这台节点没能写入主密钥文件，请检查主密钥目录的权限",
-  "encryption.sync_failed_check": "这台节点核对主密钥时出错，请重试"
+  "encryption.sync_failed_check": "这台节点核对主密钥时出错，请重试",
+  "encryption.sync_failed_untrusted": "这台节点的同步公钥签名不对，没有发给它（各 Server 节点配置文件里的 jwt.accessSecret 要一致）"
 }

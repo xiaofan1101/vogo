@@ -33,5 +33,6 @@
   "encryption.sync_failed_decrypt": "Ce nœud n'a pas pu déchiffrer la clé maîtresse reçue, peut-être parce qu'il vient de redémarrer. Réessayez",
   "encryption.sync_failed_fingerprint_mismatch": "La clé maîtresse reçue ne correspond pas à son empreinte et a été refusée",
   "encryption.sync_failed_write": "Ce nœud n'a pas pu écrire le fichier de clé maîtresse. Vérifiez les droits de son répertoire de clés maîtresses",
-  "encryption.sync_failed_check": "Ce nœud n'a pas pu vérifier la clé maîtresse. Réessayez"
+  "encryption.sync_failed_check": "Ce nœud n'a pas pu vérifier la clé maîtresse. Réessayez",
+  "encryption.sync_failed_untrusted": "La signature de la clé publique de synchronisation de ce nœud est invalide ; la clé n'a pas été envoyée (tous les nœuds Server doivent avoir le même jwt.accessSecret dans leur fichier de configuration)"
 }

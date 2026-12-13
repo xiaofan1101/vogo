@@ -4,7 +4,9 @@
 -- 用途: 删除 test-data.sql 装入的测试数据，以及测试期间在测试租户 vogo_test 里产生的全部数据。
 --       只删行：表结构、索引、RLS 策略和初始化种子（manifest/sql 里的数据）都不动；pgcrypto 扩展保留。
 -- 执行: psql -v ON_ERROR_STOP=1 -d <库名> -f apps/server/manifest/sql/test-data-cleanup.sql
---       用库属主或超级用户执行。整个文件是一个事务，任何一步失败整体回滚。
+--       用库属主或超级用户执行；也可以在 GoLand 等数据库工具里打开文件整份执行。
+--       整份文件只有一条语句（一个 DO 块），自动提交模式下就是一个事务：任何一步失败都整体回滚，
+--       控制台也不会停在出错的事务里；成功结束即已提交。不要在手动提交模式下执行，否则还要自己提交。
 -- 删除范围（依次执行）:
 --   a) 测试租户 vogo_test 不存在时报错退出（没有可清理的测试数据，或已经清理过）；
 --   b) public、shared 两个 schema 里所有带 tenant_id 列的表：删 tenant_id = 'vogo_test' 的行；
@@ -21,13 +23,6 @@
 -- 不会删除: 测试租户以外的租户（包括测试期间在后台新建的其他租户）的数据；Redis 里的会话和缓存；上传目录里的文件。
 -- ============================================================================
 
-\set ON_ERROR_STOP on
-
-BEGIN;
-
-SET LOCAL row_security = on;
-SET LOCAL client_min_messages = notice;
-
 DO $vt_cleanup$
 DECLARE
     rec record;
@@ -35,6 +30,9 @@ DECLARE
     total_rows bigint := 0;
     ctx text;
 BEGIN
+    SET LOCAL row_security = on;
+    SET LOCAL client_min_messages = notice;
+
     -- a) 测试租户必须存在
     IF NOT EXISTS (SELECT 1 FROM public.tenant WHERE id = 'vogo_test') THEN
         RAISE EXCEPTION '测试租户 vogo_test 不存在：没有要清理的测试数据（可能已经清理过）';
@@ -121,5 +119,3 @@ BEGIN
     RAISE NOTICE '测试数据清理完成，共删除 % 行', total_rows;
 END
 $vt_cleanup$;
-
-COMMIT;

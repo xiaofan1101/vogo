@@ -5,7 +5,9 @@
 --       能区分的平台侧测试数据；测完执行 test-data-cleanup.sql 全部清掉，表结构和初始化种子不动。
 -- 执行: psql -v ON_ERROR_STOP=1 -d <库名> -f apps/server/manifest/sql/test-data.sql
 --       用库属主或超级用户执行（要能 CREATE EXTENSION pgcrypto，并且是业务表属主，见下面「行级安全」）。
---       整个文件是一个事务：任何一句失败都会整体回滚，数据库保持原样。
+--       也可以在 GoLand 等数据库工具里打开文件整份执行。
+--       整份文件只有一条语句（一个 DO 块），自动提交模式下就是一个事务：任何一步失败都整体回滚，数据库保持原样，
+--       控制台也不会停在出错的事务里；成功结束即已提交。不要在手动提交模式下执行，否则还要自己提交。
 -- 重复执行: 测试租户已存在（或保留区间里已有测试数据）时直接报错退出，不覆盖；先执行清理 SQL 再装入。
 -- 密码: 不在文件里写固定密码。装入时用 pgcrypto 随机生成，bcrypt（cost 10，$2a$ 前缀，与 Go 的
 --       golang.org/x/crypto/bcrypt 兼容）后入库，明文只在执行时用 NOTICE 打印一次，请当场记下。
@@ -76,17 +78,15 @@
 --   其余部门、用户、角色、岗位的编号见「组织与权限」一节。
 -- ============================================================================
 
-\set ON_ERROR_STOP on
-
-BEGIN;
-
+DO $vt_load$
+BEGIN
+-- 以下各节原样放在这一个 DO 块里依次执行；原来的各个 DO 块成了带 DECLARE 的嵌套块，变量只在各自块里有效。
 SET LOCAL row_security = on;
 SET LOCAL client_min_messages = notice;
 
 -- ----------------------------------------------------------------------------
 -- 0. 重复执行保护：测试租户已存在，或保留区间里已有数据，都直接报错退出
 -- ----------------------------------------------------------------------------
-DO $vt_guard$
 DECLARE
     rec record;
     found_rows bigint;
@@ -120,8 +120,7 @@ BEGIN
             END IF;
         END LOOP;
     END LOOP;
-END
-$vt_guard$;
+END;
 
 -- ----------------------------------------------------------------------------
 -- 1. 随机密码：pgcrypto 生成随机串并 bcrypt，明文只打印一次
@@ -131,7 +130,6 @@ $vt_guard$;
 -- ----------------------------------------------------------------------------
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-DO $vt_password$
 DECLARE
     crypto_schema text;
     admin_password text;
@@ -153,10 +151,10 @@ BEGIN
     EXECUTE format('SELECT %1$I.crypt($1, %1$I.gen_salt(''bf'', 10))', crypto_schema) INTO user_hash USING user_password;
     PERFORM set_config('vogo_testdata.admin_password_hash', admin_hash, true);
     PERFORM set_config('vogo_testdata.user_password_hash', user_hash, true);
-    RAISE NOTICE '测试租户管理员：租户 vogo_test，账号 admin，密码 %', admin_password;
-    RAISE NOTICE '其余测试账号（vogo_test 和 default 里 vt_/vd_ 开头的后台账号、会员账号）共用密码 %', user_password;
-END
-$vt_password$;
+    -- 明文密码只放在本事务的会话设置里，等最后的完成提示和装入结果一起打印；事务结束后自动消失。
+    PERFORM set_config('vogo_testdata.admin_password', admin_password, true);
+    PERFORM set_config('vogo_testdata.user_password', user_password, true);
+END;
 
 -- ----------------------------------------------------------------------------
 -- 2. 测试套餐与测试租户 vogo_test
@@ -168,7 +166,6 @@ $vt_password$;
 --    menu_ids 取平台菜单模板里所有允许分给租户的菜单（不属于平台专属子树，见 platformmenu.ProtectedSet），
 --    不含回收站权限（回收站权限按对应列表权限自动带上，见下面的 BuildTenantSeedMenuAllowSet 复现）。
 -- ----------------------------------------------------------------------------
-DO $vt_tenant$
 DECLARE
     -- 平台菜单里「平台专属」的判断（platformmenu.authCodePrefixes / paths），自身或任一上级命中即为平台专属。
     protected_code_re constant text := '^(tenant:|dev:|platform:|server-center:|system:menu:|system:cron:|system:storage-config:|monitor:profiling:)';
@@ -213,8 +210,8 @@ BEGIN
     -- 2.1 在 default 上下文读平台菜单模板，算出套餐菜单和要复制的菜单
     PERFORM set_config('app.tenant_id', 'default', true);
 
-    CREATE TEMP TABLE IF NOT EXISTS vt_recycle_resource (resource text PRIMARY KEY, seed_code text NOT NULL);
-    DELETE FROM vt_recycle_resource WHERE true;
+    -- 临时表都加 ON COMMIT DROP：装入事务结束时自动丢掉，同一连接里清理后再装入也从空表开始，不用 DELETE 清空。
+    CREATE TEMP TABLE IF NOT EXISTS vt_recycle_resource (resource text PRIMARY KEY, seed_code text NOT NULL) ON COMMIT DROP;
     INSERT INTO vt_recycle_resource SELECT r->>0, r->>1 FROM jsonb_array_elements(recycle) r;
 
     CREATE TEMP TABLE IF NOT EXISTS vt_menu_template (
@@ -222,8 +219,7 @@ BEGIN
         path varchar(255), component varchar(255), icon varchar(128), type smallint, auth_code varchar(128),
         redirect varchar(255), hide_in_menu boolean, affix_tab boolean, keep_alive boolean, link varchar(512),
         iframe_src varchar(512), status smallint, sort integer, remark text,
-        is_protected boolean, is_baseline boolean, is_recycle boolean);
-    DELETE FROM vt_menu_template WHERE true;
+        is_protected boolean, is_baseline boolean, is_recycle boolean) ON COMMIT DROP;
 
     -- getDefaultMenuSeedRows：平台租户未删除的菜单（GoFrame 自动加 deleted_at IS NULL）。
     WITH RECURSIVE tpl AS (
@@ -348,8 +344,7 @@ BEGIN
      WHERE NOT p.is_recycle;
 
     RAISE NOTICE '测试租户 vogo_test 已建好：套餐菜单 % 个，复制菜单 % 个', jsonb_array_length(package_menus), jsonb_array_length(plan);
-END
-$vt_tenant$;
+END;
 
 -- ----------------------------------------------------------------------------
 -- 3. 组织与权限（系统管理：部门、岗位、用户、角色、菜单、数据权限）
@@ -1933,8 +1928,7 @@ VALUES (9000000000317500001, 'default', 0, '平台测试-全局失败告警', '[
 -- ----------------------------------------------------------------------------
 CREATE TEMP TABLE IF NOT EXISTS vt_job_exec_plan (
     tenant_id varchar(32), n bigint, job_n bigint, status text, trigger_type text, requested_by bigint, parent_n bigint,
-    hours_ago numeric, total_shards int, fail_shard int, fail_attempts int, agent_n bigint, err text, with_logs boolean);
-DELETE FROM vt_job_exec_plan WHERE true;
+    hours_ago numeric, total_shards int, fail_shard int, fail_attempts int, agent_n bigint, err text, with_logs boolean) ON COMMIT DROP;
 
 INSERT INTO vt_job_exec_plan VALUES
   ('vogo_test',  1,   1, 'succeeded', 'api',            NULL,                 NULL, 1.5,  1, -1, 1, 1, '', true),
@@ -1968,7 +1962,6 @@ SELECT 'vogo_test', 100 + g, 100 + g, (ARRAY['succeeded', 'failed', 'timed_out',
 
 -- 按计划生成四张表。这里用一个匿名块依次切换到两个租户上下文（set_config 第三个参数 true 只在本事务有效，
 -- 与 SET LOCAL app.tenant_id 相同），每个租户只写自己的行，满足 FORCE ROW LEVEL SECURITY。
-DO $vt_job_exec$
 DECLARE
     tenant_ctx text;
 BEGIN
@@ -2122,8 +2115,7 @@ BEGIN
                  WHERE tenant_id = tenant_ctx AND id >= 9000000000313000000 GROUP BY job_id) e
          WHERE j.tenant_id = tenant_ctx AND j.id = e.job_id;
     END LOOP;
-END
-$vt_job_exec$;
+END;
 
 -- ----------------------------------------------------------------------------
 -- 7. 系统监控、操作/登录日志、日志外发、定时任务、存储配置、代码生成
@@ -2864,12 +2856,10 @@ CREATE TEMP TABLE IF NOT EXISTS vt_cfg_release_plan (
     id bigint PRIMARY KEY, tenant_id varchar(32), namespace_id bigint, version bigint, source_draft_version bigint,
     title varchar(128), comment text, release_type varchar(16), status varchar(16), base_release_id bigint,
     requested_by bigint, reviewed_by bigint, review_comment text, requested_at timestamptz, reviewed_at timestamptz,
-    published_at timestamptz, gray_rule jsonb, snapshot_text text);
-DELETE FROM vt_cfg_release_plan WHERE true;
+    published_at timestamptz, gray_rule jsonb, snapshot_text text) ON COMMIT DROP;
 
 -- 命名空间当前有效配置项（启用、未删除）组成的快照条目
-CREATE TEMP TABLE IF NOT EXISTS vt_cfg_ns_items (namespace_id bigint PRIMARY KEY, items jsonb);
-DELETE FROM vt_cfg_ns_items WHERE true;
+CREATE TEMP TABLE IF NOT EXISTS vt_cfg_ns_items (namespace_id bigint PRIMARY KEY, items jsonb) ON COMMIT DROP;
 INSERT INTO vt_cfg_ns_items
 SELECT namespace_id, jsonb_agg(jsonb_build_array(key, value, value_type, is_secret, remark) ORDER BY key)
   FROM shared.config_item
@@ -3615,7 +3605,6 @@ VALUES (9000000000527500001, 'default', 9000000000106500002, 9000000000106500003
 -- 最后：按表打印装入的测试数据行数，然后提交。统计口径与清理 SQL 的删除范围一致：
 --   测试租户 vogo_test 的行（tenant_id 列）+ 保留区间编号的行（id 列）+ 没有 id 列的表里主键 bigint 列落在保留区间的行。
 -- ----------------------------------------------------------------------------
-DO $vt_summary$
 DECLARE
     rec record;
     tenant_rows bigint;
@@ -3667,8 +3656,10 @@ BEGIN
             total_rows := total_rows + tenant_rows + platform_rows;
         END IF;
     END LOOP;
-    RAISE NOTICE '测试数据装入完成，共 % 行。登录后台：租户 vogo_test，账号 admin（密码见上方 NOTICE）', total_rows;
+    RAISE NOTICE '测试数据装入完成，共 % 行。', total_rows;
+    RAISE NOTICE '登录后台：租户 vogo_test，账号 admin，密码 %', current_setting('vogo_testdata.admin_password');
+    RAISE NOTICE '其余测试账号（vogo_test 和 default 里 vt_/vd_ 开头的后台账号、会员账号）共用密码 %',
+        current_setting('vogo_testdata.user_password');
+END;
 END
-$vt_summary$;
-
-COMMIT;
+$vt_load$;

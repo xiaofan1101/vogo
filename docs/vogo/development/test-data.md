@@ -23,14 +23,15 @@ psql -v ON_ERROR_STOP=1 -d <库名> -f apps/server/manifest/sql/test-data-cleanu
 docker exec -i vogo-postgres psql -U <账号> -d <库名> -v ON_ERROR_STOP=1 < apps/server/manifest/sql/test-data.sql
 ```
 
-- **必须用 psql 执行。** 文件里有 psql 命令 `\set ON_ERROR_STOP on`，图形客户端不认这条命令。
-- **两个文件各是一个事务。** 中途任何一句出错都会整体回滚，库保持执行前的样子。装入大约 9000 行，在本机一秒左右完成。
+- **psql 和 GoLand 等数据库工具都能执行。** 在工具里打开文件整份执行即可，控制台要用自动提交模式（GoLand 的 Tx: Auto，默认就是）；手动提交模式下执行完还要自己提交。
+- **两个文件各只有一条语句（一个 DO 块）。** 自动提交模式下这条语句就是一个事务：中途任何一步出错都整体回滚，库保持执行前的样子，控制台也不会停在出错的事务里；看到最后的完成提示就已经提交了。装入大约 9000 行，在本机一秒左右完成。
+- **控制台报「current transaction is aborted」时先执行 `ROLLBACK;`。** 这说明这个控制台还停在之前一次出错的事务里，执行什么都会被忽略。
 - **库要先按当前初始化 SQL 建好表和种子。** 装入 SQL 会读平台菜单模板，按模板生成测试租户的菜单。
 - **重复执行会报错退出，不会覆盖。**
   - 测试租户已存在时，装入 SQL 报错退出：「测试租户 vogo_test 已存在」。
   - 保留编号区间里已有数据时，装入 SQL 也会报错退出。
   - 测试租户不存在时，清理 SQL 报错退出：「测试租户 vogo_test 不存在」。
-- **密码不写进文件。** 装入时用 pgcrypto 随机生成两个密码，打印在 NOTICE 里，只出现这一次，请当场记下：
+- **密码不写进文件。** 装入时用 pgcrypto 随机生成两个密码，装入成功后和「测试数据装入完成」一起打印在输出的最后几行 NOTICE 里，只出现这一次，请当场记下；装入失败回滚时不打印：
   - 一个给测试租户管理员 `admin`；
   - 一个给其余所有测试账号共用，包括 `vt_`、`vd_` 开头的后台账号和测试会员。
 
@@ -263,7 +264,7 @@ shared 下的租户表都开启了 `ENABLE` 和 `FORCE ROW LEVEL SECURITY`，策
 
 ### 清理 SQL 删什么，不删什么
 
-清理 SQL 在一个事务里依次执行：
+清理 SQL 在一条语句（一个事务）里依次执行：
 
 - a）测试租户不存在就报错退出。
 - b）`public`、`shared` 里所有带 `tenant_id` 列的表，删 `tenant_id = 'vogo_test'` 的行。表清单从 information_schema 动态读取，以后新增的租户表也自动覆盖。

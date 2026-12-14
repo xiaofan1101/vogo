@@ -269,3 +269,53 @@ func TestTenantPurgeDeletesOrdersAfterTheirPaymentsPostgres(t *testing.T) {
 	}
 	assertNoPublicOrphans("after the second batch")
 }
+
+// 租户归档清除每天只跑一次。以前每次每张表只删一批（tenantPurgeBatchSize 行），一张表里有 100 万行的租户要 1000 天才能清完；
+// 现在一次运行在时间上限内连续删多批，表里超过一批的数据当次就清完，租户标成已清除。
+func TestTenantPurgeCronDeletesManyBatchesInOneRunPostgres(t *testing.T) {
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	backupID := fmt.Sprint(snowflake.GenID())
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM shared.sys_log WHERE tenant_id=$1",
+			"DELETE FROM public.tenant_backup_record WHERE tenant_id=$1",
+		} {
+			if _, err := g.DB().Exec(context.Background(), query, tenantID); err != nil {
+				t.Errorf("cleanup purge fixture: %v", err)
+			}
+		}
+	})
+	rows := tenantPurgeBatchSize*2 + 1
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO shared.sys_log (id,tenant_id,title) SELECT $1::bigint*10000+n,$2,'purge' FROM generate_series(1,$3::int) n`,
+			[]any{snowflake.GenID() % 100000000, tenantID, rows}},
+		{`INSERT INTO public.tenant_backup_record (id,tenant_id,type,status) VALUES($1,$2,'archive','success')`, []any{backupID, tenantID}},
+		{`UPDATE public.tenant SET deleted_at=NOW(),archive_status='archived',archived_at=NOW(),purge_after=NOW()-INTERVAL '1 minute' WHERE id=$1`, []any{tenantID}},
+	} {
+		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := PurgeArchivedTenantsCron(ctx); err != nil {
+		t.Fatal(err)
+	}
+	left, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.sys_log WHERE tenant_id=$1", tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left.Int() != 0 {
+		t.Fatalf("one run must delete all %d rows across batches, %d left", rows, left.Int())
+	}
+	status, err := g.DB().GetValue(ctx, "SELECT archive_status FROM public.tenant WHERE id=$1", tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.String() != "purged" {
+		t.Errorf("the tenant must be marked purged in the same run, got %s", status.String())
+	}
+}

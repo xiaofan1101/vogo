@@ -18,7 +18,7 @@ import (
 func TestGenerationRejectsQueryModesTheColumnTypeCannotUse(t *testing.T) {
 	structure := append([][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"name", "character varying", int64(64), "varchar(64)", "", false, "名称", false, ""},
 		{"valid_from", "timestamp with time zone", int64(0), "timestamptz", "", true, "生效时间", false, ""},
 		{"extra", "jsonb", int64(0), "jsonb", "", true, "扩展", false, ""},

@@ -118,8 +118,8 @@ func inferColumn(col parser.Column, genType int, id int) map[string]interface{} 
 
 	// 按优先级匹配推断规则（首个匹配生效）
 	switch {
-	// 规则1: 主键或 id 字段
-	case name == "id" || col.IsPrimary:
+	// 规则1: 主键或 id 字段（tenant_id 也在主键里，按规则2处理）
+	case name == "id" || (col.IsPrimary && name != "tenant_id"):
 		m["formMode"] = consts.FormModeInputNumber
 		m["isEdit"] = false
 		m["isList"] = true

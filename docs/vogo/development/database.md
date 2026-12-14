@@ -56,11 +56,11 @@
 
 ## 标准建表模板
 
-新租户业务表照下面写（示例由 `shared.cms_category` 精简而来，RLS 策略按新表写法显式写出 `WITH CHECK`；租户索引按代码生成的列表写成 `(tenant_id, id)`，见「索引、约束与查询」）。每张表都写 `COMMENT ON TABLE`、`COMMENT ON COLUMN`。
+新租户业务表照下面写（示例由 `shared.cms_category` 精简而来，RLS 策略按新表写法显式写出 `WITH CHECK`）。每张表都写 `COMMENT ON TABLE`、`COMMENT ON COLUMN`。
 
 | 列 | 定义 | 说明 |
 | --- | --- | --- |
-| `id` | `bigint NOT NULL` | 主键；由 service 用 `snowflake.GenID()` 生成，数据库不设默认值；种子数据用固定的小整数 |
+| `id` | `bigint NOT NULL` | 和 `tenant_id` 组成主键 `(tenant_id, id)`；由 service 用 `snowflake.GenID()` 生成，数据库不设默认值；种子数据用固定的小整数 |
 | `tenant_id` | `character varying(32) DEFAULT 'default' NOT NULL` | 租户业务表必有 |
 | `status` | `smallint DEFAULT 1 NOT NULL` + `CHECK (status IN (1, 2))` | 1 启用、2 停用（`consts.StatusEnabled`），多状态按业务定义 |
 | `sort` | `integer DEFAULT 0 NOT NULL` | 有排序需求时加 |
@@ -85,17 +85,17 @@ CREATE TABLE shared.cms_category (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_category_pkey PRIMARY KEY (id),
+    CONSTRAINT cms_category_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
     CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
 );
-CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id, id);
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 ALTER TABLE shared.cms_category ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 ```
 
+- 主键写 `PRIMARY KEY (tenant_id, id)`，不另建只有 `tenant_id` 的索引：主键就是租户索引。主键只建在 `id` 上时，按 `id` 排序取数会顺着主键扫过别的租户的行（见「索引、约束与查询」）。`id` 只在租户内由数据库保证唯一，全局唯一靠雪花 ID：节点号由 `public.server_node` 的租约分配，同一时刻不会有两个实例用同一个节点号；租户表的查询都受 RLS 限制，只看得到当前租户的行。没有 `id` 的表（如 `auth_session_version`）主键也以 `tenant_id` 开头。
 - 命名：主键 `<表>_pkey`，普通索引 `idx_<表>_<列>`，唯一索引 `uk_<表>_<列>`（软删除表带 `WHERE deleted_at IS NULL`），检查约束 `chk_<表>_<含义>`，RLS 策略 `tenant_isolation_<表>`。
 - `CHECK` 写成表尾的命名约束，不写在列定义上。
 - 新租户表同时加进 `internal/library/tenancy` 的 `tenantScopedTables` 白名单（`repocheck/tenant_table_contract_test.go` 要求它与启用 RLS 的表一致）。代码生成的模块由生成的代码在 `init` 里登记，生成器在生成前按本节核对表（初始化 SQL 里的建表语句和 RLS、数据库里的 RLS、租户隔离策略、`tenant_id` 非空和索引、没有外键），不合规就拒绝生成；后台「可视化建表」按本节建表并把建表语句追加进 `shared.sql`，见[后端开发规范](backend.md)第 4 节「代码生成的模块」。
@@ -108,8 +108,8 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - 租户内唯一键、幂等键和关联键必须包含 `tenant_id`；多对多关系使用包含 `tenant_id` 与两端 ID 的唯一索引。
 - 租户表（shared 里启用 RLS 的表）的索引第一列必须是 `tenant_id`。租户表的每条查询只看一个租户，索引不以 `tenant_id` 开头时，按这个索引取数会把别的租户的行一起扫：大租户的数据越多，其他租户越慢（例如按 `created_at` 倒序取前 20 个文件，要先扫过所有比它新的别的租户的文件）。只有按全局唯一的值查、命中的只有本租户的行时才可以例外（如按对象编号查操作日志的 GIN 索引），例外登记在 `repocheck/tenant_index_contract_test.go` 的 `tenantIndexWithoutTenantPrefix` 并写明理由。
 - 关联表和子表按真实查询路径建立 `(tenant_id, parent_id)` 等组合索引；多对多关系表两端各建 `(tenant_id, 该端 ID)` 索引：唯一索引只能按排在前面的一端查，软删除表的唯一索引还只收未删除的行，而回收站恢复时要按任一端查已删除的关联。队列表优先评估 `(tenant_id, status, scheduled_at)`。
-- 按 `id` 排序取前 N 条的查询（列表分页、选择框、队列领取、按 `id` 游标分批）要有 `(tenant_id, 等值条件列…, id)` 索引，`WHERE` 固定条件可以写成部分索引（如 `(tenant_id, id) WHERE merged_into_id=0`）。租户索引不带 `id` 时，PostgreSQL 会顺着主键按 `id` 扫，边扫边丢别的租户的行：老租户按 `id` 倒序、新租户按 `id` 正序取数时，要先扫过别的租户全部更新或更早的行。代码生成的模块没有排序列时列表按 `id` 倒序分页，所以可视化建表建的租户索引是 `(tenant_id, id)`。
-- 已有以 `tenant_id` 开头、没有 `WHERE` 条件的 btree 组合索引时，不再建只有 `tenant_id` 一列的索引（`repocheck/tenant_index_contract_test.go` 检查）；组合索引都带 `WHERE` 条件时，单列索引留着给不满足条件的查询用。
+- 租户表的主键是 `(tenant_id, id)`（`repocheck/tenant_index_contract_test.go` 检查）：按 `id` 排序取前 N 条的查询（列表分页、选择框、队列领取、按 `id` 游标分批）走主键只读本租户的行。主键只建在 `id` 上时，PostgreSQL 会顺着主键按 `id` 扫，边扫边丢别的租户的行：老租户按 `id` 倒序、新租户按 `id` 正序取数时，要先扫过别的租户全部更新或更早的行；本租户占全表大半时规划器也会选这条路。条件里还有固定的等值列、而这一列能筛掉本租户大部分行时，再建 `(tenant_id, 等值列, id)` 或带 `WHERE` 的部分索引（如运行中的流程实例 `(tenant_id, id) WHERE status IN ('running','blocked')`）。
+- 非唯一、没有 `WHERE` 条件的 btree 索引，列是同表另一条这样的索引（含主键）的前缀时，是被覆盖的重复索引，不再建（`repocheck/tenant_index_contract_test.go` 检查）。
 - 组合索引字段顺序依据等值过滤、范围过滤、排序和选择性确定；修改前后使用目标数据库的执行计划验证。
 - 禁止为了“以后可能使用”批量添加索引；禁止保留完全被其他索引前缀覆盖且无独立用途的重复索引。
 - 禁止索引低选择性字段作为唯一前导列，除非查询计划和实际数据分布证明有效。

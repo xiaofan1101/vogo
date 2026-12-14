@@ -15,7 +15,7 @@ import (
 func TestGeneratedListItemAlwaysCarriesId(t *testing.T) {
 	contents := renderSampleArtifacts(t, "admin_sample", "system", [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"name", "character varying", int64(64), "varchar(64)", "''::character varying", false, "名称", false, ""},
 		{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""},
 	}, []generator.GenColumn{

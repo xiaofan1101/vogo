@@ -29,7 +29,27 @@ const (
 	smsRecoveryBatchSize          = 500
 	tenantPurgeBatchSize          = 1000
 	tenantPurgeTenantLimit        = 5
+	// tenantPurgeRunBudget 是一次租户归档清除最多连续删批的时间：定时任务执行超时 30 分钟（cron 的 cronRunTimeout），
+	// 留 10 分钟给正在删的一批和收尾；没删完的下次接着删。
+	tenantPurgeRunBudget = 20 * time.Minute
+	// tenantPurgeDeadlineMargin 是调用方给的截止时间之前停止开新批的余量。
+	tenantPurgeDeadlineMargin = time.Minute
 )
+
+// tenantPurgeKeyColumns 登记主键不是 (tenant_id, id) 的租户表，值是主键里 tenant_id 之后的列。租户清除按主键顺序取一批，
+// 走主键索引只读这个租户的行；按 ctid 排序要把这个租户剩下的行全部读出来排序，租户占比大时还会整表扫描、读到别的租户的数据页。
+var tenantPurgeKeyColumns = map[string]string{
+	"auth_session_version":     "principal_type,principal_id",
+	"diagnostic_capture_chunk": "capture_id,seq",
+	"log_forward_cursor":       "target_id,log_type",
+}
+
+func tenantPurgeOrder(table string) string {
+	if columns, ok := tenantPurgeKeyColumns[table]; ok {
+		return columns
+	}
+	return "id"
+}
 
 var maintenanceIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
@@ -335,7 +355,7 @@ var tenantPurgePublicTables = []string{
 }
 
 // tenantPurgePublicChildReferences 是清理平台表时要等子记录先删完的父表：键是父表，值是引用它的子表列（「子表.列」，
-// 列存父记录的 id，同租户）。租户清理每天每张表只删一批（tenantPurgeBatchSize），父记录先删完会让还没删到的子记录在
+// 列存父记录的 id，同租户）。租户清理分批删、每批每张表最多删 tenantPurgeBatchSize 行，父记录先删完会让还没删到的子记录在
 // 平台表孤儿巡检（publicOrphanRelationQueries）里报成孤儿，所以父记录只在没有子记录引用时删除。巡检里两端都在
 // tenantPurgePublicTables 的关系都要列在这里（单元测试核对）。
 var tenantPurgePublicChildReferences = map[string][]string{
@@ -366,13 +386,13 @@ func buildTenantPurgeDeleteSQL(table string) (string, error) {
 			          AND lifecycle.archive_status='purging'
 			          AND lifecycle.purge_after<=NOW()
 			   )
-			 ORDER BY ctid
+			 ORDER BY %s
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT $2
 		)
 		DELETE FROM %s target USING victims
 		 WHERE target.ctid=victims.ctid
-	`, qualified, qualified), nil
+	`, qualified, tenantPurgeOrder(table), qualified), nil
 }
 
 func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
@@ -403,7 +423,6 @@ func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
 			          AND lifecycle.archive_status='purging'
 			          AND lifecycle.purge_after<=NOW()
 			   )%s
-			 ORDER BY candidate.ctid
 			 FOR UPDATE OF candidate SKIP LOCKED
 			 LIMIT $2
 		)
@@ -427,24 +446,50 @@ func buildPublicTenantPurgeExistsSQL(table string) (string, error) {
 	return fmt.Sprintf("SELECT EXISTS(SELECT 1 FROM public.%s WHERE tenant_id=$1 LIMIT 1)", table), nil
 }
 
+// PurgeArchivedTenantsCron 认领到期的归档租户，在时间上限（tenantPurgeRunBudget）内轮流给每个租户删一批，
+// 直到删完、某个租户一批里删不动了（行被别的事务锁着，下次再删）或时间用完；没删完的下次接着删。
 func PurgeArchivedTenantsCron(ctx context.Context) error {
 	scopes, err := listTenantPurgeScopes(ctx)
 	if err != nil {
 		return err
 	}
+	pending := make([]tenancy.ScopeInfo, 0, len(scopes))
 	for _, scope := range scopes {
 		claimed, err := ClaimTenantPurge(ctx, scope.Id)
 		if err != nil {
 			return inputerror.Wrap(err, "maintenance.purge_claim_failed", i18n.Params{"tenant": scope.Id})
 		}
-		if !claimed {
-			continue
-		}
-		if _, err := PurgeTenantDataBatch(ctx, scope); err != nil {
-			return inputerror.Wrap(err, "maintenance.purge_failed", i18n.Params{"tenant": scope.Id})
+		if claimed {
+			pending = append(pending, scope)
 		}
 	}
+	stopAt := tenantPurgeStopAt(ctx, time.Now())
+	for len(pending) > 0 && time.Now().Before(stopAt) {
+		next := make([]tenancy.ScopeInfo, 0, len(pending))
+		for _, scope := range pending {
+			if !time.Now().Before(stopAt) {
+				break
+			}
+			completed, deleted, err := purgeTenantDataBatch(ctx, scope)
+			if err != nil {
+				return inputerror.Wrap(err, "maintenance.purge_failed", i18n.Params{"tenant": scope.Id})
+			}
+			if !completed && deleted > 0 {
+				next = append(next, scope)
+			}
+		}
+		pending = next
+	}
 	return nil
+}
+
+// tenantPurgeStopAt 是不再开新批的时间：从现在起 tenantPurgeRunBudget，调用方给了更早的截止时间时提前 tenantPurgeDeadlineMargin。
+func tenantPurgeStopAt(ctx context.Context, now time.Time) time.Time {
+	stopAt := now.Add(tenantPurgeRunBudget)
+	if deadline, ok := ctx.Deadline(); ok && deadline.Add(-tenantPurgeDeadlineMargin).Before(stopAt) {
+		return deadline.Add(-tenantPurgeDeadlineMargin)
+	}
+	return stopAt
 }
 
 func listTenantPurgeScopes(ctx context.Context) ([]tenancy.ScopeInfo, error) {
@@ -527,10 +572,18 @@ func ClaimTenantPurge(ctx context.Context, tenantId string) (bool, error) {
 	return claimed, err
 }
 
+// PurgeTenantDataBatch 给一个正在清除的租户删一批：每张表最多删 tenantPurgeBatchSize 行，删完时把租户标成已清除。
 func PurgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, error) {
+	completed, _, err := purgeTenantDataBatch(ctx, scope)
+	return completed, err
+}
+
+// purgeTenantDataBatch 同 PurgeTenantDataBatch，另外返回这一批删了多少行。
+func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, int64, error) {
 	// 租户归档当前是 JSON 数据快照，附件只保存对象定位元数据；这里仅清理数据库记录，
 	// 不删除归档恢复仍依赖的 local/S3/MinIO/OSS 对象。
 	completed := false
+	var deleted int64
 	err := tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var state struct {
 			ArchiveStatus string `json:"archive_status"`
@@ -549,18 +602,30 @@ func PurgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, e
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, query, scope.Id, tenantPurgeBatchSize); err != nil {
+			result, err := tx.ExecContext(ctx, query, scope.Id, tenantPurgeBatchSize)
+			if err != nil {
 				return err
 			}
+			rows, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			deleted += rows
 		}
 		for _, table := range tenantPurgePublicTables {
 			query, err := buildPublicTenantPurgeDeleteSQL(table)
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, query, scope.Id, tenantPurgeBatchSize); err != nil {
+			result, err := tx.ExecContext(ctx, query, scope.Id, tenantPurgeBatchSize)
+			if err != nil {
 				return err
 			}
+			rows, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			deleted += rows
 		}
 		remaining, err := tenantPurgeHasRemainingRowsTx(ctx, tx, scope.Id)
 		if err != nil || remaining {
@@ -580,7 +645,7 @@ func PurgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, e
 		completed = rowsAffected == 1
 		return nil
 	})
-	return completed, err
+	return completed, deleted, err
 }
 
 func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId string) (bool, error) {

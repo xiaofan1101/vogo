@@ -26,7 +26,7 @@ func TestGeneratedCodeKeepsIntegerColumnsNumeric(t *testing.T) {
 	db := sql.OpenDB(tableStructureConnector{columns: [][]driver.Value{
 		// 列名、data_type、长度、SQL 类型、默认值、可空、注释、是否主键、约束类型，与 ParseTableWithDB 的查询列一致。
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"status", "integer", int64(0), "integer", "1", false, "状态", false, ""},
 	}})
 	defer db.Close()

@@ -18,11 +18,14 @@ import (
 const primaryKeyTestOptions = `{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],` +
 	`"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}`
 
-// 生成的代码按雪花 ID 写主键（service 新增时 snowflake.GenID()），前后端把主键当 int64、字符串传：表的主键必须是名为 id 的 bigint，
-// 否则在预览和执行生成都经过的 buildGenerationData 里拒绝，报错带表名和实际主键，不产出可渲染的数据，也就不会写文件。
-// 防的是 integer 主键的表生成出插入必失败（雪花 ID 超出 integer 范围）、前端类型对不上的代码。
-func TestGenerationRequiresBigintIdPrimaryKey(t *testing.T) {
+// 生成的代码按雪花 ID 写主键（service 新增时 snowflake.GenID()），前后端把主键当 int64、字符串传；租户表的主键以 tenant_id 开头，
+// 按 id 排序取数才只扫本租户的行：表的主键必须是 (tenant_id, id)、id 是 bigint，否则在预览和执行生成都经过的 buildGenerationData
+// 里拒绝，报错带表名和实际主键，不产出可渲染的数据，也就不会写文件。
+// 防的是 integer 主键的表生成出插入必失败（雪花 ID 超出 integer 范围）、前端类型对不上的代码，以及主键只建在 id 上、
+// 列表按 id 倒序分页时扫过别的租户的行。
+func TestGenerationRequiresTenantAndBigintIdPrimaryKey(t *testing.T) {
 	tenant := []driver.Value{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""}
+	tenantKey := []driver.Value{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"}
 	name := []driver.Value{"name", "character varying", int64(64), "varchar(64)", "''::character varying", false, "名称", false, ""}
 	bigintID := []driver.Value{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"}
 	for _, tc := range []struct {
@@ -31,17 +34,19 @@ func TestGenerationRequiresBigintIdPrimaryKey(t *testing.T) {
 		wantKey        string
 		wantPrimaryKey string
 	}{
-		{"integer id", [][]driver.Value{{"id", "integer", int64(0), "integer", "nextval('admin_sample_id_seq'::regclass)", false, "ID", true, "PRIMARY KEY"}},
-			"devtool.primary_key_not_bigint_id", "id integer"},
-		{"bigint key not named id", [][]driver.Value{{"id", "bigint", int64(0), "bigint", "", false, "ID", false, ""}, {"sample_id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"}},
-			"devtool.primary_key_not_bigint_id", "sample_id bigint"},
-		{"composite key", [][]driver.Value{bigintID, {"code", "character varying", int64(32), "varchar(32)", "", false, "编码", true, "PRIMARY KEY"}},
-			"devtool.primary_key_not_bigint_id", "id bigint, code varchar(32)"},
-		{"no primary key", [][]driver.Value{{"id", "bigint", int64(0), "bigint", "", false, "ID", false, ""}},
+		{"id only", [][]driver.Value{bigintID, tenant},
+			"devtool.primary_key_not_tenant_and_id", "id bigint"},
+		{"integer id", [][]driver.Value{{"id", "integer", int64(0), "integer", "nextval('admin_sample_id_seq'::regclass)", false, "ID", true, "PRIMARY KEY"}, tenantKey},
+			"devtool.primary_key_not_tenant_and_id", "id integer, tenant_id varchar(32)"},
+		{"bigint key not named id", [][]driver.Value{{"id", "bigint", int64(0), "bigint", "", false, "ID", false, ""}, {"sample_id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"}, tenantKey},
+			"devtool.primary_key_not_tenant_and_id", "sample_id bigint, tenant_id varchar(32)"},
+		{"extra key column", [][]driver.Value{bigintID, tenantKey, {"code", "character varying", int64(32), "varchar(32)", "", false, "编码", true, "PRIMARY KEY"}},
+			"devtool.primary_key_not_tenant_and_id", "id bigint, tenant_id varchar(32), code varchar(32)"},
+		{"no primary key", [][]driver.Value{{"id", "bigint", int64(0), "bigint", "", false, "ID", false, ""}, tenant},
 			"devtool.primary_key_missing", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			columns := append(append([][]driver.Value{}, tc.keyColumns...), tenant, name)
+			columns := append(append([][]driver.Value{}, tc.keyColumns...), name)
 			data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, columns))
 			message, ok := inputerror.Message(err)
 			if !ok || message.Key != tc.wantKey {
@@ -56,9 +61,9 @@ func TestGenerationRequiresBigintIdPrimaryKey(t *testing.T) {
 		})
 	}
 
-	data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, append([][]driver.Value{bigintID, tenant, name}, auditColumnRows()...)))
+	data, err := buildGenerationData(context.Background(), primaryKeyTestConfig(), fakeTableReader(t, append([][]driver.Value{bigintID, tenantKey, name}, auditColumnRows()...)))
 	if err != nil {
-		t.Fatalf("a bigint id primary key must be generated: %v", err)
+		t.Fatalf("a (tenant_id, id) primary key with a bigint id must be generated: %v", err)
 	}
 	artifacts, err := renderGenerationArtifacts(data)
 	if err != nil {
@@ -109,7 +114,7 @@ func fakeTableReader(t *testing.T, columns [][]driver.Value) genTableReader {
 func TestGenerationRequiresStandardColumns(t *testing.T) {
 	columns := [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"name", "character varying", int64(64), "varchar(64)", "''::character varying", false, "名称", false, ""},
 	}
 	for _, row := range auditColumnRows() {

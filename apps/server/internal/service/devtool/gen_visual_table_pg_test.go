@@ -109,10 +109,9 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 	for _, want := range []string{
 		"CREATE TABLE shared." + table + " (\n    id bigint NOT NULL,\n    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,",
 		"    amount numeric(10,2) DEFAULT 0,",
-		"    CONSTRAINT " + table + "_pkey PRIMARY KEY (id)\n);",
+		"    CONSTRAINT " + table + "_pkey PRIMARY KEY (tenant_id, id)\n);",
 		"COMMENT ON TABLE shared." + table + " IS '可视化示例''表';",
 		"COMMENT ON COLUMN shared." + table + ".name IS '名称';",
-		"CREATE INDEX idx_" + table + "_tenant ON shared." + table + " USING btree (tenant_id, id);",
 		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
 		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table + " USING (",
 		"ALTER TABLE shared." + table + " FORCE ROW LEVEL SECURITY;",
@@ -120,6 +119,9 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 		if !strings.Contains(block, want) {
 			t.Errorf("the init SQL statements lack %q:\n%s", want, block)
 		}
+	}
+	if strings.Contains(block, "CREATE INDEX idx_"+table+"_tenant") {
+		t.Errorf("the (tenant_id, id) primary key already serves as the tenant index; no separate tenant index:\n%s", block)
 	}
 
 	if _, err := g.DB().Exec(ctx, "DROP TABLE shared."+table); err != nil {

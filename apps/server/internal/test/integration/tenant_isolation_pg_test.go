@@ -300,20 +300,23 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 	`)
 	execAsRoleExpectError(t, db, "vogo_app", `DROP TABLE shared.it_visual_order`)
 
-	// 按标准建表模板：tenant_id 默认 'default'，有 idx_<表>_tenant 索引。
-	var tenantDefault string
-	var tenantIndexed bool
+	// 按标准建表模板：tenant_id 默认 'default'，主键是 (tenant_id, id)，主键就是租户索引，不另建 idx_<表>_tenant。
+	var tenantDefault, primaryKey string
+	var tenantOnlyIndexed bool
 	if err := db.QueryRow(`
 		SELECT pg_catalog.pg_get_expr(def.adbin, def.adrelid),
+		       (SELECT pg_catalog.pg_get_constraintdef(con.oid) FROM pg_catalog.pg_constraint con
+		         WHERE con.conrelid = def.adrelid AND con.contype = 'p'),
 		       to_regclass('shared.idx_it_visual_order_tenant') IS NOT NULL
 		  FROM pg_catalog.pg_attrdef def
 		  JOIN pg_catalog.pg_attribute attribute ON attribute.attrelid = def.adrelid AND attribute.attnum = def.adnum
 		 WHERE def.adrelid = 'shared.it_visual_order'::regclass AND attribute.attname = 'tenant_id'
-	`).Scan(&tenantDefault, &tenantIndexed); err != nil {
+	`).Scan(&tenantDefault, &primaryKey, &tenantOnlyIndexed); err != nil {
 		t.Fatalf("inspect visual tenant column failed: %v", err)
 	}
-	if tenantDefault != "'default'::character varying" || !tenantIndexed {
-		t.Fatalf("visual table must follow the standard template, tenant default=%s index=%t", tenantDefault, tenantIndexed)
+	if tenantDefault != "'default'::character varying" || primaryKey != "PRIMARY KEY (tenant_id, id)" || tenantOnlyIndexed {
+		t.Fatalf("visual table must follow the standard template, tenant default=%s primary key=%s separate tenant index=%t",
+			tenantDefault, primaryKey, tenantOnlyIndexed)
 	}
 }
 

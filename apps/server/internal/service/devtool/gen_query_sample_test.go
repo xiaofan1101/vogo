@@ -15,7 +15,7 @@ func renderQuerySampleSpecs(t *testing.T, withFakeColumns bool) []renderedGenera
 	t.Helper()
 	structure := [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"name", "character varying", int64(64), "varchar(64)", "", false, "名称", false, ""},
 		{"code", "character varying", int64(64), "varchar(64)", "", false, "编码", false, ""},
 		{"data_scope", "smallint", int64(0), "smallint", "3", true, "数据范围", false, ""},

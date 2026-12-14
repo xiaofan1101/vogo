@@ -137,12 +137,23 @@ func TestTenantPurgeDeleteSQLIsBoundedAndWhitelisted(t *testing.T) {
 	}
 	lower := strings.ToLower(sql)
 	for _, expected := range []string{
-		"shared.tenant_member", "tenant_id=$1", "limit $2", "for update skip locked", "ctid",
+		"shared.tenant_member", "tenant_id=$1", "limit $2", "for update skip locked", "order by id",
 		"archive_status='purging'", "purge_after<=now()",
 	} {
 		if !strings.Contains(lower, expected) {
 			t.Fatalf("tenant purge SQL missing %q", expected)
 		}
+	}
+	// 按 ctid 排序要把这个租户剩下的行全部读出来排序，租户占比大时整表扫描、读到别的租户的数据页；按主键顺序走主键索引。
+	if strings.Contains(lower, "order by ctid") {
+		t.Fatal("tenant purge must take a batch in primary-key order, not ctid order")
+	}
+	sessionSQL, err := buildTenantPurgeDeleteSQL("auth_session_version")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToLower(sessionSQL), "order by principal_type,principal_id") {
+		t.Fatalf("a table keyed by (tenant_id, ...) without id must follow its own primary key:\n%s", sessionSQL)
 	}
 	if _, err = buildTenantPurgeDeleteSQL("unknown_table"); err == nil {
 		t.Fatal("tenant purge must reject a non-tenant table")
@@ -153,6 +164,9 @@ func TestTenantPurgeDeleteSQLIsBoundedAndWhitelisted(t *testing.T) {
 	}
 	if lower = strings.ToLower(publicSQL); !strings.Contains(lower, "public.tenant_order") || !strings.Contains(lower, "limit $2") {
 		t.Fatal("public tenant purge SQL must stay bounded and schema-qualified")
+	}
+	if strings.Contains(lower, "order by") {
+		t.Fatal("public tenant purge must stop at the batch size through the tenant index instead of sorting every remaining row")
 	}
 	if _, err = buildPublicTenantPurgeDeleteSQL("tenant_backup_record"); err == nil {
 		t.Fatal("archive backup records must be retained after tenant data purge")

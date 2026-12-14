@@ -70,6 +70,7 @@ DECLARE
     tenant_column_count integer := 0;
     column_nullable boolean;
     column_primary boolean;
+    primary_column text;
     policy_name text;
     sequence_info record;
 BEGIN
@@ -160,7 +161,8 @@ BEGIN
             column_definition := format('%I %s', column_name, column_type);
         END IF;
         IF column_primary THEN
-            column_definition := column_definition || ' PRIMARY KEY';
+            column_definition := column_definition || ' NOT NULL';
+            primary_column := column_name;
         ELSIF NOT column_nullable THEN
             column_definition := column_definition || ' NOT NULL';
         END IF;
@@ -192,6 +194,10 @@ BEGIN
     IF tenant_column_count <> 1 THEN
         RAISE EXCEPTION 'visual tenant table requires exactly one tenant_id column' USING ERRCODE = '22023';
     END IF;
+    -- 主键以 tenant_id 开头：主键只建在 id 上时，按 id 排序取数会顺着主键扫过别的租户的行。
+    IF primary_column IS NOT NULL THEN
+        column_definitions := array_append(column_definitions, format('PRIMARY KEY (tenant_id, %I)', primary_column));
+    END IF;
 
     EXECUTE format(
         'CREATE TABLE %I.%I (%s)',
@@ -220,8 +226,10 @@ BEGIN
         target_schema,
         target_table
     );
-    -- 代码生成的列表没有排序列时按 id 倒序分页，索引带上 id，取数只扫本租户的行。
-    EXECUTE format('CREATE INDEX %I ON %I.%I USING btree (tenant_id, id)', 'idx_' || target_table || '_tenant', target_schema, target_table);
+    -- 有主键时主键 (tenant_id, ...) 就是租户索引；没有主键时另建一条。
+    IF primary_column IS NULL THEN
+        EXECUTE format('CREATE INDEX %I ON %I.%I USING btree (tenant_id)', 'idx_' || target_table || '_tenant', target_schema, target_table);
+    END IF;
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %I.%I TO vogo_app', target_schema, target_table);
 
     FOR sequence_info IN

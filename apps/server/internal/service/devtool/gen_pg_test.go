@@ -86,8 +86,7 @@ func standardTenantTableSQL(table string) []string {
 		"CREATE TABLE shared." + table + " (\n    id bigint NOT NULL,\n    tenant_id character varying(32) DEFAULT 'default' NOT NULL,\n" +
 			"    name character varying(64) DEFAULT '' NOT NULL,\n    created_by bigint,\n    updated_by bigint,\n    deleted_by bigint,\n" +
 			"    created_at timestamp with time zone DEFAULT now(),\n    updated_at timestamp with time zone DEFAULT now(),\n" +
-			"    deleted_at timestamp with time zone,\n    CONSTRAINT " + table + "_pkey PRIMARY KEY (id)\n);",
-		"CREATE INDEX idx_" + table + "_tenant ON shared." + table + " USING btree (tenant_id, id);",
+			"    deleted_at timestamp with time zone,\n    CONSTRAINT " + table + "_pkey PRIMARY KEY (tenant_id, id)\n);",
 		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
 		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table +
 			" USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));",

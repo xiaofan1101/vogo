@@ -32,8 +32,8 @@ func TestGenerationRequiresAStandardTenantTablePostgres(t *testing.T) {
 			t.Errorf("drop %s: %v", bare, err)
 		}
 	})
-	if _, err := g.DB().Exec(ctx, "CREATE TABLE shared."+bare+" (id bigint PRIMARY KEY, tenant_id varchar(32),"+
-		" parent_id bigint CONSTRAINT fk_"+bare+"_parent REFERENCES shared."+standard+" (id))"); err != nil {
+	if _, err := g.DB().Exec(ctx, "CREATE TABLE shared."+bare+" (id bigint PRIMARY KEY, tenant_id varchar(32), parent_id bigint,"+
+		" CONSTRAINT fk_"+bare+"_parent FOREIGN KEY (tenant_id, parent_id) REFERENCES shared."+standard+" (tenant_id, id))"); err != nil {
 		t.Fatal(err)
 	}
 	err := validateGenTableSetup(ctx, "shared", bare)

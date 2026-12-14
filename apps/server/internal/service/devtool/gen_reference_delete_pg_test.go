@@ -16,7 +16,7 @@ func renderAttachmentReferenceSpecs(t *testing.T, parent string) []renderedGener
 	t.Helper()
 	return renderSample(t, "sys_attachment", "gencheck", [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"name", "character varying", int64(255), "varchar(255)", "", false, "名称", false, ""},
 		{"url", "character varying", int64(512), "varchar(512)", "", false, "地址", false, ""},
 		{"storage_config_id", "bigint", int64(0), "bigint", "0", false, "引用的记录", false, ""},

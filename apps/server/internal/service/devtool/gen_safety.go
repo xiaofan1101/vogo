@@ -135,13 +135,14 @@ func reconcileGenColumns(configured []generator.GenColumn, actual []parser.Colum
 	return result, nil
 }
 
-// genPrimaryKeyName 和 genPrimaryKeyTypes 是生成代码要求的主键：模板新增时用 snowflake.GenID() 写主键，前后端按 int64、
+// genPrimaryKeyName 和 genPrimaryKeyTypes 是生成代码要求的记录主键列：模板新增时用 snowflake.GenID() 写主键，前后端按 int64、
 // 字符串传递，只有名为 id 的 bigint 列能用；integer 放不下雪花 ID，插入会失败。
 const genPrimaryKeyName = generator.PrimaryKeyName
 
 var genPrimaryKeyTypes = map[string]bool{"bigint": true, "int8": true, "bigserial": true}
 
-// validateGenPrimaryKey 在生成前按真实表结构检查主键：必须只有一列、名为 id、类型是 bigint，否则拒绝，报错带表名和实际主键。
+// validateGenPrimaryKey 在生成前按真实表结构检查主键：必须是 (tenant_id, id)、id 是 bigint，否则拒绝，报错带表名和实际主键。
+// 主键以 tenant_id 开头，生成的列表按 id 倒序分页时只扫本租户的行。
 func validateGenPrimaryKey(tableName string, columns []parser.Column) error {
 	var primary []parser.Column
 	seen := make(map[string]bool, len(columns))
@@ -155,15 +156,31 @@ func validateGenPrimaryKey(tableName string, columns []parser.Column) error {
 	if len(primary) == 0 {
 		return newGenParamError("devtool.primary_key_missing", i18n.Params{"table": tableName})
 	}
-	if len(primary) == 1 && primary[0].Name == genPrimaryKeyName && genPrimaryKeyTypes[strings.ToLower(primary[0].Type)] {
+	if isTenantAndBigintIDKey(primary) {
 		return nil
 	}
 	described := make([]string, 0, len(primary))
 	for _, column := range primary {
 		described = append(described, column.Name+" "+column.SqlType)
 	}
-	return newGenParamError("devtool.primary_key_not_bigint_id",
+	return newGenParamError("devtool.primary_key_not_tenant_and_id",
 		i18n.Params{"table": tableName, "primaryKey": strings.Join(described, ", ")})
+}
+
+func isTenantAndBigintIDKey(primary []parser.Column) bool {
+	if len(primary) != 2 {
+		return false
+	}
+	hasTenant, hasID := false, false
+	for _, column := range primary {
+		switch {
+		case column.Name == "tenant_id":
+			hasTenant = true
+		case column.Name == genPrimaryKeyName && genPrimaryKeyTypes[strings.ToLower(column.Type)]:
+			hasID = true
+		}
+	}
+	return hasTenant && hasID
 }
 
 // genStandardColumns 是生成的模块要求表里有的标准列（数据库规范的标准建表模板）：租户条件用 tenant_id；新增、编辑、删除

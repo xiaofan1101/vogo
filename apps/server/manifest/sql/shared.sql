@@ -32,7 +32,7 @@ CREATE TABLE shared.admin_dept (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT admin_dept_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_dept_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.admin_menu
 CREATE TABLE shared.admin_menu (
@@ -64,7 +64,7 @@ CREATE TABLE shared.admin_menu (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT admin_menu_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_menu_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.admin_notice
 CREATE TABLE shared.admin_notice (
@@ -89,7 +89,7 @@ CREATE TABLE shared.admin_notice (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT admin_notice_pkey PRIMARY KEY (id),
+    CONSTRAINT admin_notice_pkey PRIMARY KEY (tenant_id, id),
     delete_batch_id bigint
 );
 COMMENT ON COLUMN shared.admin_notice.delete_batch_id IS '所属主记录删除批次；独立删除为空';
@@ -106,7 +106,7 @@ CREATE TABLE shared.admin_notice_recipient (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT admin_notice_recipient_pkey PRIMARY KEY (id),
+    CONSTRAINT admin_notice_recipient_pkey PRIMARY KEY (tenant_id, id),
     deleted_by bigint,
     delete_batch_id bigint
 );
@@ -127,7 +127,7 @@ CREATE TABLE shared.admin_post (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT admin_post_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_post_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.admin_role
 CREATE TABLE shared.admin_role (
@@ -152,7 +152,7 @@ CREATE TABLE shared.admin_role (
     deleted_at timestamp with time zone,
     is_builtin boolean DEFAULT false NOT NULL,
     delete_batch_id bigint,
-    CONSTRAINT admin_role_pkey PRIMARY KEY (id),
+    CONSTRAINT admin_role_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_admin_role_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
     CONSTRAINT chk_admin_role_builtin_scope CHECK (
       (is_builtin = FALSE AND code NOT IN ('superadmin', 'admin', 'tenant_admin')) OR
@@ -174,7 +174,7 @@ CREATE TABLE shared.admin_role_menu (
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT admin_role_menu_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_role_menu_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.admin_role_dept
 CREATE TABLE shared.admin_role_dept (
@@ -187,7 +187,7 @@ CREATE TABLE shared.admin_role_dept (
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT admin_role_dept_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_role_dept_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.admin_user
 CREATE TABLE shared.admin_user (
@@ -229,7 +229,7 @@ CREATE TABLE shared.admin_user (
     mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
     password_changed_at timestamp with time zone DEFAULT now() NOT NULL,
     password_history jsonb DEFAULT '[]'::jsonb NOT NULL,
-    CONSTRAINT admin_user_pkey PRIMARY KEY (id),
+    CONSTRAINT admin_user_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
     CONSTRAINT chk_admin_user_mfa_enabled CHECK (mfa_enabled_at IS NULL OR mfa_secret IS NOT NULL),
@@ -259,7 +259,7 @@ CREATE TABLE shared.admin_user_role (
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT admin_user_role_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_user_role_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.admin_user_data_scope
 CREATE TABLE shared.admin_user_data_scope (
@@ -272,7 +272,7 @@ CREATE TABLE shared.admin_user_data_scope (
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT admin_user_data_scope_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_user_data_scope_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.cms_article
 CREATE TABLE shared.cms_article (
@@ -298,7 +298,7 @@ CREATE TABLE shared.cms_article (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_article_pkey PRIMARY KEY (id),
+    CONSTRAINT cms_article_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_cms_article_category CHECK (category_id >= 0),
     CONSTRAINT chk_cms_article_status CHECK (status IN (0, 1, 2))
 );
@@ -319,7 +319,7 @@ CREATE TABLE shared.cms_category (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_category_pkey PRIMARY KEY (id),
+    CONSTRAINT cms_category_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
     CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
 );
@@ -347,7 +347,7 @@ CREATE TABLE shared.gen_codes (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT gen_codes_pkey PRIMARY KEY (id),
+    CONSTRAINT gen_codes_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_gen_codes_options CHECK (
         jsonb_typeof(options) = 'object'
         AND options ?& ARRAY['tree', 'headOps', 'columnOps', 'autoOps', 'menu', 'presetStep']
@@ -382,7 +382,7 @@ CREATE TABLE shared.sys_attachment (
     deleted_by bigint,
     updated_at timestamp with time zone,
     deleted_at timestamp with time zone,
-    CONSTRAINT sys_attachment_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_attachment_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.sys_attachment_delete_queue
 CREATE TABLE shared.sys_attachment_delete_queue (
@@ -400,7 +400,7 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     queued_at timestamp with time zone DEFAULT now() NOT NULL,
     processed_at timestamp with time zone,
     purge_requested boolean DEFAULT false NOT NULL,
-    CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_attachment_delete_queue_locator CHECK (btrim(url) <> '')
 );
 COMMENT ON COLUMN shared.sys_attachment_delete_queue.queued_at IS '开始等待处理的时间；人工重试或重新申请清理时更新，用于计算积压时长';
@@ -431,7 +431,7 @@ CREATE TABLE shared.sys_attachment_chunk_upload (
     oper_log_id bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone,
-    CONSTRAINT sys_attachment_chunk_upload_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_attachment_chunk_upload_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_attachment_chunk_upload_status CHECK (status IN ('uploading', 'merging', 'done', 'failed')),
     CONSTRAINT chk_sys_attachment_chunk_upload_size CHECK (file_size > 0 AND chunk_size > 0 AND chunk_count BETWEEN 1 AND 10000),
     CONSTRAINT chk_sys_attachment_chunk_upload_head CHECK (char_length(head_sha256) = 64),
@@ -448,7 +448,7 @@ CREATE TABLE shared.sys_attachment_chunk_part (
     etag character varying(256) DEFAULT ''::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone,
-    CONSTRAINT sys_attachment_chunk_part_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_attachment_chunk_part_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_attachment_chunk_part_chunk CHECK (chunk_index >= 0 AND size > 0)
 );
 -- shared.sys_export_task
@@ -474,7 +474,7 @@ CREATE TABLE shared.sys_export_task (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT sys_export_task_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_export_task_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_export_task_status CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired')),
     CONSTRAINT chk_sys_export_task_progress CHECK (progress BETWEEN 0 AND 100),
     CONSTRAINT chk_sys_export_task_row_count CHECK (row_count >= 0),
@@ -499,7 +499,7 @@ CREATE TABLE shared.sys_config (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT sys_config_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_config_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.sys_config_change
 CREATE TABLE shared.sys_config_change (
@@ -510,7 +510,7 @@ CREATE TABLE shared.sys_config_change (
     new_value text,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT sys_config_change_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_config_change_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_app
 CREATE TABLE shared.config_app (
@@ -527,7 +527,7 @@ CREATE TABLE shared.config_app (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT config_app_pkey PRIMARY KEY (id)
+    CONSTRAINT config_app_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_environment
 CREATE TABLE shared.config_environment (
@@ -545,7 +545,7 @@ CREATE TABLE shared.config_environment (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT config_environment_pkey PRIMARY KEY (id)
+    CONSTRAINT config_environment_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_cluster
 CREATE TABLE shared.config_cluster (
@@ -563,7 +563,7 @@ CREATE TABLE shared.config_cluster (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT config_cluster_pkey PRIMARY KEY (id)
+    CONSTRAINT config_cluster_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_namespace
 CREATE TABLE shared.config_namespace (
@@ -586,7 +586,7 @@ CREATE TABLE shared.config_namespace (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT config_namespace_pkey PRIMARY KEY (id)
+    CONSTRAINT config_namespace_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_namespace_link
 CREATE TABLE shared.config_namespace_link (
@@ -602,7 +602,7 @@ CREATE TABLE shared.config_namespace_link (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT config_namespace_link_pkey PRIMARY KEY (id)
+    CONSTRAINT config_namespace_link_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_item
 CREATE TABLE shared.config_item (
@@ -622,7 +622,7 @@ CREATE TABLE shared.config_item (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT config_item_pkey PRIMARY KEY (id)
+    CONSTRAINT config_item_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_release
 CREATE TABLE shared.config_release (
@@ -648,7 +648,7 @@ CREATE TABLE shared.config_release (
     published_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT config_release_pkey PRIMARY KEY (id)
+    CONSTRAINT config_release_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.config_instance
 CREATE TABLE shared.config_instance (
@@ -666,7 +666,7 @@ CREATE TABLE shared.config_instance (
     last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT config_instance_pkey PRIMARY KEY (id)
+    CONSTRAINT config_instance_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.sys_cron
 CREATE TABLE shared.sys_cron (
@@ -689,7 +689,7 @@ CREATE TABLE shared.sys_cron (
     deleted_at timestamp with time zone,
     definition_version bigint DEFAULT 1 NOT NULL,
     next_trigger_at timestamp with time zone,
-    CONSTRAINT sys_cron_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_cron_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sys_cron_version CHECK (definition_version > 0),
     CONSTRAINT chk_sys_cron_misfire CHECK (misfire_policy IN (0, 1)),
     CONSTRAINT chk_sys_cron_status CHECK (status IN (1, 2))
@@ -720,7 +720,7 @@ CREATE TABLE shared.sys_cron_log (
     confirmed_by bigint DEFAULT 0 NOT NULL,
     confirmed_at timestamp with time zone,
     confirm_remark character varying(255) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT sys_cron_log_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_cron_log_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT uk_sys_cron_log_request UNIQUE (tenant_id, request_id),
     CONSTRAINT chk_sys_cron_log_version CHECK (definition_version > 0),
     CONSTRAINT chk_sys_cron_log_trigger CHECK (trigger_kind IN ('scheduled', 'manual', 'retry')),
@@ -748,7 +748,7 @@ CREATE TABLE shared.sys_dict_data (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     delete_parent_id bigint,
-    CONSTRAINT sys_dict_data_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_dict_data_pkey PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON COLUMN shared.sys_dict_data.delete_parent_id IS '软删除时的原父记录 ID，防止同名父记录重建后关联错位';
 CREATE INDEX idx_sys_dict_data_deleted_parent ON shared.sys_dict_data (tenant_id,delete_parent_id) WHERE deleted_at IS NOT NULL;
@@ -768,7 +768,7 @@ CREATE TABLE shared.sys_dict_type (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT sys_dict_type_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_dict_type_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.log_forward_target
 CREATE TABLE shared.log_forward_target (
@@ -793,7 +793,7 @@ CREATE TABLE shared.log_forward_target (
     updated_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT log_forward_target_pkey PRIMARY KEY (id),
+    CONSTRAINT log_forward_target_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_log_forward_target_kind CHECK (kind IN ('kafka', 'elasticsearch', 'splunk', 'http')),
     CONSTRAINT chk_log_forward_target_scope CHECK (tenant_scope IN ('own', 'platform', 'all', 'include', 'exclude')),
     CONSTRAINT chk_log_forward_target_json CHECK (jsonb_typeof(log_types) = 'array' AND jsonb_typeof(scope_tenant_ids) = 'array' AND jsonb_typeof(settings) = 'object' AND jsonb_typeof(last_error_params) = 'object')
@@ -806,7 +806,7 @@ CREATE TABLE shared.log_forward_cursor (
     last_time timestamp with time zone NOT NULL,
     last_id bigint DEFAULT 0 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT log_forward_cursor_pkey PRIMARY KEY (target_id, tenant_id, log_type),
+    CONSTRAINT log_forward_cursor_pkey PRIMARY KEY (tenant_id, target_id, log_type),
     CONSTRAINT chk_log_forward_cursor_type CHECK (log_type IN ('operation', 'admin_login', 'member_login', 'cron', 'sms', 'job'))
 );
 -- shared.sys_log
@@ -831,7 +831,7 @@ CREATE TABLE shared.sys_log (
     user_id bigint DEFAULT 0,
     username character varying(64) DEFAULT ''::character varying,
     created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT sys_log_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_log_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.sys_login_log
 CREATE TABLE shared.sys_login_log (
@@ -847,7 +847,7 @@ CREATE TABLE shared.sys_login_log (
     msg character varying(255) DEFAULT ''::character varying,
     login_time timestamp with time zone DEFAULT now(),
     device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT sys_login_log_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_login_log_pkey PRIMARY KEY (tenant_id, id)
 );
 
 -- shared.monitor_request_bucket
@@ -866,7 +866,7 @@ CREATE TABLE shared.monitor_request_bucket (
     duration_buckets jsonb DEFAULT '[]'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT monitor_request_bucket_pkey PRIMARY KEY (id),
+    CONSTRAINT monitor_request_bucket_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_monitor_request_bucket_status_class CHECK (status_class IN ('2xx', '3xx', '4xx', '5xx')),
     CONSTRAINT chk_monitor_request_bucket_counts CHECK (request_count >= 0 AND error_count >= 0 AND slow_count >= 0 AND duration_sum_ms >= 0 AND duration_max_ms >= 0),
     CONSTRAINT chk_monitor_request_bucket_histogram CHECK (jsonb_typeof(duration_buckets) = 'array')
@@ -897,7 +897,7 @@ CREATE TABLE shared.monitor_alert_rule (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT monitor_alert_rule_pkey PRIMARY KEY (id),
+    CONSTRAINT monitor_alert_rule_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped', 'cron.failed_count', 'queue.backlog_seconds')),
     CONSTRAINT chk_monitor_alert_rule_comparator CHECK (comparator IN ('>', '>=', '<', '<=', '=', '!=')),
     CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 60 AND current_hits >= 0),
@@ -926,7 +926,7 @@ CREATE TABLE shared.monitor_alert_incident (
     detail jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT monitor_alert_incident_pkey PRIMARY KEY (id),
+    CONSTRAINT monitor_alert_incident_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_monitor_alert_incident_status CHECK (status IN ('firing', 'acknowledged', 'resolved')),
     CONSTRAINT chk_monitor_alert_incident_occurrence CHECK (occurrence_count > 0),
     CONSTRAINT chk_monitor_alert_incident_detail CHECK (jsonb_typeof(detail) = 'object')
@@ -947,7 +947,7 @@ CREATE TABLE shared.monitor_alert_delivery (
     text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT monitor_alert_delivery_pkey PRIMARY KEY (id),
+    CONSTRAINT monitor_alert_delivery_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_monitor_alert_delivery_channel CHECK (channel IN ('inbox', 'email', 'webhook')),
     CONSTRAINT chk_monitor_alert_delivery_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
     CONSTRAINT chk_monitor_alert_delivery_retry CHECK (retry_count >= 0)
@@ -993,7 +993,7 @@ CREATE TABLE shared.tenant_member (
     mfa_enabled_at timestamp with time zone,
     mfa_last_used_step bigint DEFAULT 0 NOT NULL,
     mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
-    CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
     CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
     CONSTRAINT chk_tenant_member_points_nonnegative CHECK (points >= 0),
@@ -1025,7 +1025,7 @@ CREATE TABLE shared.tenant_member_level (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_level_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_level_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_level_values CHECK (points_min >= 0 AND discount >= 0 AND discount <= 1),
     CONSTRAINT chk_tenant_member_level_status CHECK (status IN (1, 2))
 );
@@ -1042,7 +1042,7 @@ CREATE TABLE shared.tenant_member_login_log (
     created_at timestamp with time zone DEFAULT now(),
     location character varying(128) DEFAULT ''::character varying NOT NULL,
     device_hash character varying(64) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_member_login_log_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_member_login_log_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.tenant_member_points_log
 CREATE TABLE shared.tenant_member_points_log (
@@ -1056,7 +1056,7 @@ CREATE TABLE shared.tenant_member_points_log (
     created_by bigint,
     request_id character varying(64),
     created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_points_log_balance CHECK (balance >= 0),
     CONSTRAINT chk_member_points_request CHECK ((change_type <> 'adjust' OR request_id IS NOT NULL) AND (request_id IS NULL OR request_id ~ '^[A-Za-z0-9_-]{16,64}$'))
 );
@@ -1075,7 +1075,7 @@ CREATE TABLE shared.tenant_member_group (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_group_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_group_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_group_status CHECK (status IN (1, 2))
 );
 -- shared.tenant_member_menu
@@ -1098,7 +1098,7 @@ CREATE TABLE shared.tenant_member_menu (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT tenant_member_menu_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_menu_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_menu_type CHECK (menu_type IN ('menu', 'link')),
     CONSTRAINT chk_tenant_member_menu_status CHECK (status IN (1, 2))
 );
@@ -1112,7 +1112,7 @@ CREATE TABLE shared.tenant_member_group_menu (
     deleted_by bigint,
     deleted_at timestamp with time zone,
     delete_batch_id bigint,
-    CONSTRAINT tenant_member_group_menu_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_member_group_menu_pkey PRIMARY KEY (tenant_id, id)
 );
 -- shared.tenant_member_balance_log
 CREATE TABLE shared.tenant_member_balance_log (
@@ -1127,7 +1127,7 @@ CREATE TABLE shared.tenant_member_balance_log (
     reason character varying(255) DEFAULT ''::character varying NOT NULL,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_member_balance_log_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_balance_log_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_balance_values CHECK (before_balance >= 0 AND after_balance >= 0)
 );
 -- shared.tenant_member_checkin
@@ -1138,7 +1138,7 @@ CREATE TABLE shared.tenant_member_checkin (
     checkin_date date NOT NULL,
     reward_points bigint DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_member_checkin_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_checkin_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_checkin_reward CHECK (reward_points >= 0)
 );
 -- shared.tenant_member_notice
@@ -1161,7 +1161,7 @@ CREATE TABLE shared.tenant_member_notice (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_notice_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_notice_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_tenant_member_notice_target CHECK (target_type IN ('all', 'groups', 'members')),
     CONSTRAINT chk_tenant_member_notice_status CHECK (status IN (0, 1, 2)),
     CONSTRAINT chk_tenant_member_notice_targets CHECK (jsonb_typeof(target_ids) = 'array'),
@@ -1180,7 +1180,7 @@ CREATE TABLE shared.tenant_member_notice_recipient (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_notice_recipient_pkey PRIMARY KEY (id),
+    CONSTRAINT tenant_member_notice_recipient_pkey PRIMARY KEY (tenant_id, id),
     delete_batch_id bigint
 );
 COMMENT ON COLUMN shared.tenant_member_notice_recipient.delete_batch_id IS '所属主记录删除批次；独立删除为空';
@@ -1201,7 +1201,7 @@ CREATE TABLE shared.sms_template (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT sms_template_pkey PRIMARY KEY (id),
+    CONSTRAINT sms_template_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sms_template_status CHECK (status IN (1, 2))
 );
 -- shared.sms_send_log
@@ -1224,7 +1224,7 @@ CREATE TABLE shared.sms_send_log (
     finished_at timestamp with time zone,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT sms_send_log_pkey PRIMARY KEY (id),
+    CONSTRAINT sms_send_log_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_sms_send_log_request_id CHECK (request_id ~ '^([A-Za-z0-9_-]{16,64}|sys:[a-z]+(:[0-9]+)+)$'),
     CONSTRAINT chk_sms_send_log_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'unknown')),
     CONSTRAINT chk_sms_send_log_variables CHECK (jsonb_typeof(variables) = 'object')
@@ -1244,7 +1244,7 @@ CREATE TABLE shared.agent_runtime_environment (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT agent_runtime_environment_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_runtime_environment_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_runtime_environment_status CHECK (status IN ('disabled', 'enabled')),
     delete_batch_id bigint
 );
@@ -1267,7 +1267,7 @@ CREATE TABLE shared.agent_configuration (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT agent_configuration_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_configuration_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_configuration_type CHECK (agent_type ~ '^[a-z][a-z0-9_-]{0,31}$'),
     CONSTRAINT chk_agent_configuration_route CHECK (route_strategy IN ('first', 'last', 'round_robin', 'random', 'consistent_hash', 'lfu', 'lru', 'failover', 'busyover', 'sharding_broadcast')),
     CONSTRAINT chk_agent_configuration_block CHECK (block_strategy IN ('serial', 'discard_later', 'cover_early')),
@@ -1295,7 +1295,7 @@ CREATE TABLE shared.agent_enrollment_ticket (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT agent_enrollment_ticket_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_enrollment_ticket_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_enrollment_ticket_hash CHECK (token_hash ~ '^[0-9a-f]{64}$'),
     -- 用过的票据在节点删除时作废（revoked），保留使用记录便于追溯。
     CONSTRAINT chk_agent_enrollment_ticket_usage CHECK (
@@ -1340,7 +1340,7 @@ CREATE TABLE shared.agent_node (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT agent_node_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_node_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_node_machine_id CHECK (machine_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
     CONSTRAINT chk_agent_node_type CHECK (agent_type ~ '^[a-z][a-z0-9_-]{0,31}$'),
     CONSTRAINT chk_agent_node_agent_id CHECK (agent_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
@@ -1369,7 +1369,7 @@ CREATE TABLE shared.agent_certificate_authority (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT agent_certificate_authority_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_certificate_authority_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_certificate_authority_ciphertext CHECK (jsonb_typeof(private_key_ciphertext) = 'object'),
     CONSTRAINT chk_agent_certificate_authority_validity CHECK (not_after > not_before),
     CONSTRAINT chk_agent_certificate_authority_status CHECK (status IN ('disabled', 'enabled', 'revoked'))
@@ -1394,7 +1394,7 @@ CREATE TABLE shared.agent_node_certificate (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT agent_node_certificate_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_node_certificate_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_node_certificate_validity CHECK (not_after > not_before),
     CONSTRAINT chk_agent_node_certificate_status CHECK (status IN ('disabled', 'enabled', 'revoked'))
 );
@@ -1422,7 +1422,7 @@ CREATE TABLE shared.agent_diagnostic_sample (
     websocket_rtt_ms bigint DEFAULT 0 NOT NULL,
     handler_metrics jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT agent_diagnostic_sample_pkey PRIMARY KEY (id),
+    CONSTRAINT agent_diagnostic_sample_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_agent_diagnostic_sample_values CHECK (cpu_percent >= 0 AND memory_bytes >= 0 AND heap_bytes >= 0 AND disk_free_bytes >= 0 AND goroutines >= 0 AND gc_pause_ns >= 0 AND open_fds >= 0 AND running_tasks >= 0 AND queue_depth >= 0 AND spool_bytes >= 0 AND outbox_items >= 0 AND dead_letter_items >= 0 AND reconnect_count >= 0 AND websocket_rtt_ms >= 0),
     CONSTRAINT chk_agent_diagnostic_sample_json CHECK (jsonb_typeof(handler_metrics) = 'object')
 );
@@ -1449,7 +1449,7 @@ CREATE TABLE shared.diagnostic_capture (
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT diagnostic_capture_pkey PRIMARY KEY (id),
+    CONSTRAINT diagnostic_capture_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_diagnostic_capture_target_type CHECK (target_type IN ('server', 'agent')),
     CONSTRAINT chk_diagnostic_capture_status CHECK (status IN ('pending', 'collecting', 'done', 'failed')),
     CONSTRAINT chk_diagnostic_capture_json CHECK (jsonb_typeof(profile_types) = 'array' AND jsonb_typeof(error_params) = 'object'),
@@ -1502,7 +1502,7 @@ CREATE TABLE shared.job_definition (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT job_definition_pkey PRIMARY KEY (id),
+    CONSTRAINT job_definition_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_definition_schedule CHECK (schedule_type IN ('cron', 'fixed_interval', 'fixed_delay', 'none')),
     CONSTRAINT chk_job_definition_schedule_value CHECK ((schedule_type = 'cron' AND cron_expression <> '') OR (schedule_type IN ('fixed_interval', 'fixed_delay') AND interval_seconds >= 10) OR schedule_type = 'none'),
     CONSTRAINT chk_job_definition_misfire CHECK (misfire_policy IN ('ignore', 'fire_once', 'catch_up')),
@@ -1532,7 +1532,7 @@ CREATE TABLE shared.job_dependency (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT job_dependency_pkey PRIMARY KEY (id),
+    CONSTRAINT job_dependency_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_dependency_cycle CHECK (parent_job_id <> child_job_id),
     CONSTRAINT chk_job_dependency_condition CHECK (condition IN ('success', 'failure', 'completed')),
     CONSTRAINT chk_job_dependency_status CHECK (status IN ('disabled', 'enabled')),
@@ -1570,7 +1570,7 @@ CREATE TABLE shared.job_execution (
     trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_execution_pkey PRIMARY KEY (id),
+    CONSTRAINT job_execution_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_execution_trigger CHECK (trigger_type IN ('cron', 'fixed_interval', 'fixed_delay', 'manual', 'api', 'parent', 'retry')),
     CONSTRAINT chk_job_execution_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped')),
     CONSTRAINT chk_job_execution_progress CHECK (progress BETWEEN 0 AND 100),
@@ -1595,7 +1595,7 @@ CREATE TABLE shared.job_execution_shard (
     finished_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_execution_shard_pkey PRIMARY KEY (id),
+    CONSTRAINT job_execution_shard_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_execution_shard_index CHECK (shard_index >= 0 AND shard_index < shard_total),
     CONSTRAINT chk_job_execution_shard_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped'))
 );
@@ -1625,7 +1625,7 @@ CREATE TABLE shared.job_execution_attempt (
     script_digest character varying(64) DEFAULT ''::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_execution_attempt_pkey PRIMARY KEY (id),
+    CONSTRAINT job_execution_attempt_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_execution_attempt_no CHECK (attempt_no > 0),
     CONSTRAINT chk_job_execution_attempt_lease CHECK (lease_token >= 0),
     CONSTRAINT chk_job_execution_attempt_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped')),
@@ -1645,7 +1645,7 @@ CREATE TABLE shared.job_log_chunk (
     content text NOT NULL,
     logged_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_log_chunk_pkey PRIMARY KEY (id),
+    CONSTRAINT job_log_chunk_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_log_chunk_seq CHECK (seq >= 0),
     CONSTRAINT chk_job_log_chunk_stream CHECK (stream IN ('stdout', 'stderr', 'system')),
     CONSTRAINT chk_job_log_chunk_level CHECK (level IN ('debug', 'info', 'warn', 'error'))
@@ -1667,7 +1667,7 @@ CREATE TABLE shared.job_alert_rule (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT job_alert_rule_pkey PRIMARY KEY (id),
+    CONSTRAINT job_alert_rule_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_alert_rule_status CHECK (status IN ('disabled', 'enabled')),
     CONSTRAINT chk_job_alert_rule_channel CHECK (channel IN ('inbox', 'email', 'webhook')),
     CONSTRAINT chk_job_alert_rule_cooldown CHECK (cooldown_seconds >= 60),
@@ -1693,7 +1693,7 @@ CREATE TABLE shared.job_alert_event (
     text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_alert_event_pkey PRIMARY KEY (id),
+    CONSTRAINT job_alert_event_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_job_alert_event_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
     CONSTRAINT chk_job_alert_event_retry CHECK (retry_count >= 0),
     CONSTRAINT chk_job_alert_event_json CHECK (jsonb_typeof(payload) = 'object')
@@ -1787,13 +1787,11 @@ CREATE INDEX idx_admin_menu_pid ON shared.admin_menu USING btree (tenant_id, pid
 CREATE UNIQUE INDEX uk_admin_menu_name ON shared.admin_menu USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_admin_menu_button_auth_code ON shared.admin_menu USING btree (tenant_id, auth_code) WHERE (type = 3 AND deleted_at IS NULL);
 -- shared.admin_notice indexes
-CREATE INDEX idx_admin_notice_tenant_id ON shared.admin_notice USING btree (tenant_id);
 -- shared.admin_notice_recipient indexes
 CREATE INDEX idx_admin_notice_recipient_user ON shared.admin_notice_recipient USING btree (tenant_id, user_id, is_read);
 CREATE INDEX idx_admin_notice_recipient_notice ON shared.admin_notice_recipient USING btree (tenant_id, notice_id);
 CREATE UNIQUE INDEX uk_admin_notice_recipient ON shared.admin_notice_recipient USING btree (tenant_id, notice_id, user_id) WHERE (deleted_at IS NULL);
 -- shared.admin_post indexes
-CREATE INDEX idx_admin_post_tenant_id ON shared.admin_post USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_admin_post_code ON shared.admin_post USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.admin_role indexes
 CREATE INDEX idx_admin_role_valid_from ON shared.admin_role USING btree (tenant_id, valid_from);
@@ -1809,7 +1807,6 @@ CREATE INDEX idx_admin_role_dept_role_id ON shared.admin_role_dept USING btree (
 CREATE UNIQUE INDEX uk_admin_role_dept ON shared.admin_role_dept USING btree (tenant_id, role_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.admin_user indexes
 CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (tenant_id, dept_id);
-CREATE INDEX idx_admin_user_tenant ON shared.admin_user USING btree (tenant_id, id);
 CREATE INDEX idx_admin_user_valid_from ON shared.admin_user USING btree (tenant_id, valid_from);
 CREATE INDEX idx_admin_user_valid_until ON shared.admin_user USING btree (tenant_id, valid_until);
 CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) WHERE (deleted_at IS NULL);
@@ -1822,14 +1819,11 @@ CREATE INDEX idx_admin_user_data_scope_dept_id ON shared.admin_user_data_scope U
 CREATE INDEX idx_admin_user_data_scope_user_id ON shared.admin_user_data_scope USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USING btree (tenant_id, user_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.cms_article indexes
-CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
 CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, type, slug) WHERE (deleted_at IS NULL);
 -- shared.cms_category indexes
-CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 -- shared.gen_codes indexes
-CREATE INDEX idx_gen_codes_tenant ON shared.gen_codes USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment indexes
 CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (tenant_id, created_at);
@@ -1849,11 +1843,9 @@ CREATE INDEX idx_sys_export_task_status ON shared.sys_export_task USING btree (t
 CREATE INDEX idx_sys_export_task_expires ON shared.sys_export_task USING btree (tenant_id, status, expires_at, id) WHERE (deleted_at IS NULL AND (status = 'succeeded' OR (status = 'expired' AND attachment_id > 0)));
 CREATE INDEX idx_sys_export_task_attachment ON shared.sys_export_task USING btree (tenant_id, attachment_id) WHERE (attachment_id > 0);
 -- shared.sys_config indexes
-CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_config_change_tenant_time ON shared.sys_config_change USING btree (tenant_id, created_at DESC, id DESC);
 -- shared.config_app indexes
-CREATE INDEX idx_config_app_tenant_id ON shared.config_app USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_config_app_id ON shared.config_app USING btree (tenant_id, app_id) WHERE (deleted_at IS NULL);
 -- shared.config_environment indexes
 CREATE INDEX idx_config_environment_app ON shared.config_environment USING btree (tenant_id, app_id);
@@ -1882,7 +1874,6 @@ CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (ten
 CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
 -- shared.sys_cron indexes
 CREATE INDEX idx_sys_cron_due ON shared.sys_cron (tenant_id, next_trigger_at, id) WHERE status = 1 AND deleted_at IS NULL;
-CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
 -- shared.sys_cron_log indexes
 CREATE INDEX idx_sys_cron_log_queue ON shared.sys_cron_log (tenant_id, status, created_at, id) WHERE status IN (0, 3);
 CREATE INDEX idx_sys_cron_log_task_status ON shared.sys_cron_log (tenant_id, task_id, status);
@@ -1890,15 +1881,12 @@ CREATE INDEX idx_sys_cron_log_lease ON shared.sys_cron_log (tenant_id, lease_unt
 CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_cron_log_finished ON shared.sys_cron_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 -- shared.sys_dict_data indexes
-CREATE INDEX idx_sys_dict_data_tenant_id ON shared.sys_dict_data USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_dict_data_value ON shared.sys_dict_data USING btree (tenant_id, dict_type, value) WHERE (deleted_at IS NULL);
 -- shared.sys_dict_type indexes
-CREATE INDEX idx_sys_dict_type_tenant_id ON shared.sys_dict_type USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_dict_type ON shared.sys_dict_type USING btree (tenant_id, type) WHERE (deleted_at IS NULL);
 -- shared.log_forward_target indexes
 CREATE UNIQUE INDEX uk_log_forward_target_name ON shared.log_forward_target USING btree (tenant_id, name);
 -- shared.log_forward_cursor indexes
-CREATE INDEX idx_log_forward_cursor_tenant ON shared.log_forward_cursor USING btree (tenant_id, target_id);
 -- shared.sys_log indexes
 CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);
@@ -1917,7 +1905,6 @@ CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text));
 -- shared.tenant_member_level indexes
-CREATE INDEX idx_tenant_member_level_tenant ON shared.tenant_member_level USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
 CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
@@ -3135,7 +3122,7 @@ COMMENT ON COLUMN shared.admin_user.identity_source_id IS '后台账号身份源
 COMMENT ON COLUMN shared.admin_dept.identity_source_id IS '组织同步来源；0 为手工部门，来源部门禁止手工修改组织归属';
 
 CREATE TABLE shared.admin_identity_source (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  name varchar(128) NOT NULL,
 kind varchar(16) NOT NULL CHECK(kind IN ('ldap','wecom','lark','feishu','dingtalk','okta','authing','entra','google_workspace','keycloak','moka','beisen','oauth2','oidc','saml')),
@@ -3151,7 +3138,8 @@ next_sync_at timestamptz,
 last_sync_at timestamptz,
 last_error varchar(256) NOT NULL DEFAULT '',
 created_by bigint, updated_by bigint,
-created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_source IS '后台企业身份源连接、同步策略及乐观配置版本';
 COMMENT ON COLUMN shared.admin_identity_source.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3160,7 +3148,7 @@ ALTER TABLE shared.admin_identity_source FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_identity_source ON shared.admin_identity_source USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_external_identity (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
  employee_id bigint NOT NULL DEFAULT 0,
@@ -3177,7 +3165,8 @@ snapshot jsonb NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(snapshot)='object'),
 reason varchar(256) NOT NULL DEFAULT '',
 delete_batch_id bigint,
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,source_id,external_id)
+UNIQUE(tenant_id,source_id,external_id),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_external_identity IS '后台账号的稳定企业身份绑定；撤销记录防止自动重建';
 COMMENT ON COLUMN shared.admin_external_identity.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3186,7 +3175,7 @@ ALTER TABLE shared.admin_external_identity FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_external_identity ON shared.admin_external_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_org_unit (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
 external_id varchar(512) NOT NULL,
@@ -3195,7 +3184,8 @@ parent_external_id varchar(512) NOT NULL DEFAULT '',
 dept_id bigint NOT NULL,
 status varchar(16) NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled','missing','revoked','unresolved')),
 updated_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,source_id,external_id)
+UNIQUE(tenant_id,source_id,external_id),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_org_unit IS '企业组织单位与本地部门的稳定映射';
 COMMENT ON COLUMN shared.admin_identity_org_unit.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3204,13 +3194,14 @@ ALTER TABLE shared.admin_identity_org_unit FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_identity_org_unit ON shared.admin_identity_org_unit USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_mapping (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
 external_group varchar(512) NOT NULL,
 role_id bigint NOT NULL,
 created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,source_id,external_group,role_id)
+UNIQUE(tenant_id,source_id,external_group,role_id),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_mapping IS '企业准入组到本地非内置角色的显式映射';
 COMMENT ON COLUMN shared.admin_identity_mapping.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3219,7 +3210,7 @@ ALTER TABLE shared.admin_identity_mapping FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_identity_mapping ON shared.admin_identity_mapping USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_role_grant (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
 identity_id bigint NOT NULL,
@@ -3227,7 +3218,8 @@ mapping_id bigint NOT NULL,
 user_id bigint NOT NULL,
 role_id bigint NOT NULL,
 created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,identity_id,mapping_id)
+UNIQUE(tenant_id,identity_id,mapping_id),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_role_grant IS '企业目录派生角色授权，与手工角色授权分开保存';
 COMMENT ON COLUMN shared.admin_identity_role_grant.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3236,7 +3228,7 @@ ALTER TABLE shared.admin_identity_role_grant FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_identity_role_grant ON shared.admin_identity_role_grant USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_sync_run (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
 source_version bigint NOT NULL,
@@ -3247,7 +3239,8 @@ lease_until timestamptz,
 snapshot jsonb NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(snapshot)='object'),
 summary jsonb NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(summary)='object'),
 error_message varchar(256) NOT NULL DEFAULT '',
-created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz
+created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_sync_run IS '组织同步租约、预览和执行汇总；终态保留 30 天';
 COMMENT ON COLUMN shared.admin_identity_sync_run.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3256,7 +3249,7 @@ ALTER TABLE shared.admin_identity_sync_run FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_identity_sync_run ON shared.admin_identity_sync_run USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_sync_item (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  run_id bigint NOT NULL,
 object_type varchar(16) NOT NULL CHECK(object_type IN ('user','department')),
@@ -3266,7 +3259,8 @@ action varchar(16) NOT NULL CHECK(action IN ('create','update','revoke','conflic
 reason varchar(256) NOT NULL DEFAULT '',
 text_params jsonb NOT NULL DEFAULT '{}'::jsonb,
 created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,run_id,object_type,external_id)
+UNIQUE(tenant_id,run_id,object_type,external_id),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_sync_item IS '组织同步逐项变更及冲突，随批次清理';
 COMMENT ON COLUMN shared.admin_identity_sync_item.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3275,7 +3269,7 @@ ALTER TABLE shared.admin_identity_sync_item FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_identity_sync_item ON shared.admin_identity_sync_item USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_identity_ticket (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
 source_version bigint NOT NULL,
@@ -3284,7 +3278,8 @@ browser_hash varchar(64) NOT NULL,
 payload jsonb NOT NULL DEFAULT '{}'::jsonb CHECK(jsonb_typeof(payload)='object'),
 expires_at timestamptz NOT NULL,
 created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,state_hash)
+UNIQUE(tenant_id,state_hash),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_identity_ticket IS '五分钟有效的浏览器绑定登录票据；state 仅摘要，SAML 验证结果加密，消费即删除';
 COMMENT ON COLUMN shared.admin_identity_ticket.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3386,7 +3381,7 @@ COMMENT ON COLUMN shared.tenant_member.legal_accepted_at IS '注册时同意用�
 COMMENT ON COLUMN shared.tenant_member.email_verified_at IS '会员在会员中心用邮箱验证码验证当前邮箱的时间；为空表示未验证，后台或导入修改邮箱时清空';
 
 CREATE TABLE shared.tenant_member_oauth_provider (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 provider varchar(24) NOT NULL CHECK(provider IN ('wechat_open','wechat_mp','qq','douyin','alipay','github','google','apple')),
 mode varchar(16) NOT NULL DEFAULT 'disabled' CHECK(mode IN ('disabled','platform','custom')),
 platform_app_id bigint NOT NULL DEFAULT 0 CHECK(platform_app_id>=0),
@@ -3400,7 +3395,8 @@ allow_registration boolean NOT NULL DEFAULT false,
 is_primary boolean NOT NULL DEFAULT true,
 migration_until timestamptz,
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-CHECK(mode<>'platform' OR platform_app_id>0)
+CHECK(mode<>'platform' OR platform_app_id>0),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_oauth_provider IS '租户会员第三方配置；平台应用为强关联，自有凭据按租户与记录加密';
 
@@ -3410,7 +3406,7 @@ ALTER TABLE shared.tenant_member_oauth_provider FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_oauth_provider ON shared.tenant_member_oauth_provider USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_identity (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL,
 provider varchar(24) NOT NULL CHECK(provider IN ('wechat_open','wechat_mp','qq','douyin','alipay','github','google','apple')),
 identity_namespace varchar(512) NOT NULL,
@@ -3423,7 +3419,8 @@ security_version bigint NOT NULL DEFAULT 1 CHECK(security_version>0),
 display_name varchar(100) NOT NULL DEFAULT '',
 credential_cipher text NOT NULL DEFAULT '',
 last_authenticated_at timestamptz,
-created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_identity IS '外部身份到本租户会员的强关系；封禁与删除保留拒绝复用标记';
 
@@ -3433,7 +3430,7 @@ ALTER TABLE shared.tenant_member_identity FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_identity ON shared.tenant_member_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_oauth_flow (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 provider_id bigint NOT NULL,
 config_version bigint NOT NULL, platform_app_version bigint NOT NULL DEFAULT 0,
 state_hash varchar(64) NOT NULL,
@@ -3447,7 +3444,8 @@ status varchar(40) NOT NULL DEFAULT 'created' CHECK(status IN ('created','starte
 private_cipher text NOT NULL,
 expires_at timestamptz NOT NULL, result_expires_at timestamptz,
 created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,state_hash), UNIQUE(tenant_id,entry_hash)
+UNIQUE(tenant_id,state_hash), UNIQUE(tenant_id,entry_hash),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_oauth_flow IS '短期会员授权状态机；浏览器证明与应用版本绑定；结果及私有状态加密';
 
@@ -3457,10 +3455,11 @@ ALTER TABLE shared.tenant_member_oauth_flow FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_oauth_flow ON shared.tenant_member_oauth_flow USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_identity_event (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL DEFAULT 0, identity_id bigint NOT NULL DEFAULT 0,
 provider varchar(24) NOT NULL DEFAULT '', action varchar(40) NOT NULL, result_code varchar(64) NOT NULL DEFAULT '',
-trace_id varchar(128) NOT NULL DEFAULT '', event_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+trace_id varchar(128) NOT NULL DEFAULT '', event_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON COLUMN shared.tenant_member_identity_event.event_at IS '经供应商签名验证的事件时间；撤销时间水位使用，普通审计允许为空';
 COMMENT ON TABLE shared.tenant_member_identity_event IS '会员认证审计历史快照；身份和会员允许后续失联，禁止凭据与完整号码';
@@ -3471,7 +3470,7 @@ ALTER TABLE shared.tenant_member_identity_event FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_identity_event ON shared.tenant_member_identity_event USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_oauth_revoke_task (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 identity_id bigint NOT NULL DEFAULT 0, grant_id bigint NOT NULL DEFAULT 0,
 provider_id bigint NOT NULL, generation bigint NOT NULL DEFAULT 1,
 idempotency_key varchar(128) NOT NULL,
@@ -3480,7 +3479,8 @@ credential_cipher text NOT NULL, attempts integer NOT NULL DEFAULT 0 CHECK(attem
 next_attempt_at timestamptz NOT NULL DEFAULT now(), lease_until timestamptz,
 last_error_code varchar(64) NOT NULL DEFAULT '',
 created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,idempotency_key)
+UNIQUE(tenant_id,idempotency_key),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_oauth_revoke_task IS '上游撤销队列；本地解绑先提交；共享授权强关联以世代协调';
 
@@ -3490,14 +3490,15 @@ ALTER TABLE shared.tenant_member_oauth_revoke_task FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_oauth_revoke_task ON shared.tenant_member_oauth_revoke_task USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_qr_session (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 provider_id bigint NOT NULL, config_version bigint NOT NULL,
 scan_ticket_hash varchar(64) NOT NULL, poll_proof_hash varchar(64) NOT NULL, completion_challenge varchar(64) NOT NULL,
 approved_flow_id bigint NOT NULL DEFAULT 0,
 origin varchar(512) NOT NULL, device_hint varchar(200) NOT NULL DEFAULT '', display_code varchar(8) NOT NULL,
 status varchar(16) NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','completed','cancelled','expired','registering')),
 expires_at timestamptz NOT NULL, consumed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,scan_ticket_hash)
+UNIQUE(tenant_id,scan_ticket_hash),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_qr_session IS '电脑扫码父会话；手机独立授权，只允许批准一次，目标电脑一次性消费';
 
@@ -3507,12 +3508,13 @@ ALTER TABLE shared.tenant_member_qr_session FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_qr_session ON shared.tenant_member_qr_session USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_phone_identity (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL, phone_cipher text NOT NULL, phone_hash varchar(64) NOT NULL,
 hash_key_version varchar(64) NOT NULL, phone_masked varchar(32) NOT NULL,
 status varchar(20) NOT NULL DEFAULT 'active' CHECK(status IN ('active','unlinked','blocked','member_deleted')),
 verified_at timestamptz NOT NULL, security_version bigint NOT NULL DEFAULT 1 CHECK(security_version>0),
-created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_phone_identity IS '已验证登录手机号强关联；联系资料修改不能改变本表';
 
@@ -3522,7 +3524,7 @@ ALTER TABLE shared.tenant_member_phone_identity FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_phone_identity ON shared.tenant_member_phone_identity USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_sms_challenge (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 phone_hash varchar(64) NOT NULL, key_version varchar(64) NOT NULL,
 phone_cipher text NOT NULL, purpose varchar(24) NOT NULL CHECK(purpose IN ('login','bind_phone','change_phone','reauth')),
 generation bigint NOT NULL CHECK(generation>0), code_mac varchar(64) NOT NULL,
@@ -3535,7 +3537,8 @@ delivery_status varchar(16) NOT NULL DEFAULT 'sending' CHECK(delivery_status IN 
 status varchar(20) NOT NULL DEFAULT 'active' CHECK(status IN ('active','verified','completed','expired','failed')),
 operation_hash varchar(64) NOT NULL DEFAULT '',
 expires_at timestamptz NOT NULL, consumed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,request_id)
+UNIQUE(tenant_id,request_id),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_sms_challenge IS '一次性验证码挑战；MAC 不可枚举，错误计数必须提交，明文码永不保存';
 
@@ -3545,12 +3548,13 @@ ALTER TABLE shared.tenant_member_sms_challenge FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_sms_challenge ON shared.tenant_member_sms_challenge USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.tenant_member_operation_grant (
-id bigint PRIMARY KEY, tenant_id varchar(32) NOT NULL,
+id bigint NOT NULL, tenant_id varchar(32) NOT NULL,
 member_id bigint NOT NULL, session_version bigint NOT NULL, session_hash varchar(64) NOT NULL,
 proof_hash varchar(64) NOT NULL, action varchar(32) NOT NULL, source_kind varchar(16) NOT NULL,
 source_id bigint NOT NULL DEFAULT 0, target_hash varchar(64) NOT NULL DEFAULT '',
 expires_at timestamptz NOT NULL, consumed_at timestamptz,
-UNIQUE(tenant_id,proof_hash)
+UNIQUE(tenant_id,proof_hash),
+PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.tenant_member_operation_grant IS '一次性凭据变更许可；绑定当前会员和会话，验证入口仅可用于指定操作';
 
@@ -3594,7 +3598,7 @@ INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELE
 
 -- APIs remain closed until explicitly registered and enabled in the admin UI.
 CREATE TABLE shared.open_api_registration (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(64) NOT NULL,
     code varchar(128) NOT NULL,
     name varchar(100) NOT NULL,
@@ -3612,10 +3616,11 @@ CREATE TABLE shared.open_api_registration (
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (tenant_id, code),
-    UNIQUE (tenant_id, public_key)
+    UNIQUE (tenant_id, public_key),
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE TABLE shared.open_api_token (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(64) NOT NULL,
     name varchar(100) NOT NULL,
     token_key varchar(64) NOT NULL,
@@ -3633,7 +3638,8 @@ CREATE TABLE shared.open_api_token (
     updated_by bigint NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (tenant_id, token_key)
+    UNIQUE (tenant_id, token_key),
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE INDEX idx_open_api_token_list ON shared.open_api_token (tenant_id, created_at DESC, id DESC);
 CREATE INDEX idx_open_api_token_role ON shared.open_api_token (tenant_id, role_id);
@@ -3686,7 +3692,7 @@ COMMENT ON COLUMN shared.admin_notice.delivery_settings IS '首次发布的渠�
 CREATE UNIQUE INDEX admin_notice_source_once_idx ON shared.admin_notice(tenant_id,source_kind,source_key) WHERE source_key<>'';
 CREATE INDEX admin_notice_inbox_category_idx ON shared.admin_notice(tenant_id,source_kind,published_at DESC,id DESC) WHERE deleted_at IS NULL AND status=1;
 CREATE TABLE shared.notification_channel (
-    id bigint NOT NULL PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id character varying(32) NOT NULL,
     channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','lark','wecom','dingtalk','webhook')),
     status smallint DEFAULT 2 NOT NULL CHECK (status IN (1,2)),
@@ -3695,10 +3701,11 @@ CREATE TABLE shared.notification_channel (
     updated_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notification_channel_tenant_kind_key UNIQUE (tenant_id,channel)
+    CONSTRAINT notification_channel_tenant_kind_key UNIQUE (tenant_id,channel),
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE TABLE shared.notification_delivery (
-    id bigint NOT NULL PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id character varying(32) NOT NULL,
     notice_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -3715,7 +3722,8 @@ CREATE TABLE shared.notification_delivery (
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notification_delivery_once_key UNIQUE (tenant_id,notice_id,user_id,channel)
+    CONSTRAINT notification_delivery_once_key UNIQUE (tenant_id,notice_id,user_id,channel),
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE INDEX notification_delivery_claim_idx ON shared.notification_delivery(tenant_id,status,id);
 CREATE INDEX notification_delivery_retention_idx ON shared.notification_delivery(tenant_id,created_at,id) WHERE status IN ('sent','failed','unknown','cancelled');
@@ -3750,7 +3758,7 @@ INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SEL
 
 -- Current tenant schema initialization. No startup DDL.
 CREATE TABLE shared.flow_definition (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     code varchar(80) NOT NULL,
     name varchar(128) NOT NULL,
@@ -3764,7 +3772,8 @@ CREATE TABLE shared.flow_definition (
     updated_by bigint NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
     updated_at timestamptz DEFAULT now() NOT NULL,
-    UNIQUE(tenant_id,code)
+    UNIQUE(tenant_id,code),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_definition IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_definition.published_version_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -3774,7 +3783,7 @@ ALTER TABLE shared.flow_definition ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_definition FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_definition ON shared.flow_definition USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE TABLE shared.flow_version (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     definition_id bigint NOT NULL,
     version integer NOT NULL CHECK(version>0),
@@ -3783,7 +3792,8 @@ CREATE TABLE shared.flow_version (
     config jsonb NOT NULL CHECK(jsonb_typeof(config)='object'),
     created_by bigint NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
-    UNIQUE(tenant_id,definition_id,version)
+    UNIQUE(tenant_id,definition_id,version),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_version IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_version.definition_id IS '同租户强关系，写入时验证，随父记录清理';
@@ -3792,11 +3802,12 @@ ALTER TABLE shared.flow_version ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_version FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_version ON shared.flow_version USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE TABLE shared.flow_definition_role (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     definition_id bigint NOT NULL,
     role_id bigint NOT NULL,
-    UNIQUE(tenant_id,definition_id,role_id)
+    UNIQUE(tenant_id,definition_id,role_id),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_definition_role IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_definition_role.definition_id IS '同租户强关系，写入时验证，随父记录清理';
@@ -3805,7 +3816,7 @@ ALTER TABLE shared.flow_definition_role ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_definition_role FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_definition_role ON shared.flow_definition_role USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE TABLE shared.flow_instance (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     definition_id bigint NOT NULL,
     version_id bigint NOT NULL,
@@ -3831,7 +3842,8 @@ CREATE TABLE shared.flow_instance (
     ended_at timestamptz,
     UNIQUE(tenant_id,number),
     UNIQUE(tenant_id,request_key),
-    CHECK ((status IN ('approved','rejected','cancelled')) = (ended_at IS NOT NULL))
+    CHECK ((status IN ('approved','rejected','cancelled')) = (ended_at IS NOT NULL)),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_instance IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_instance.definition_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -3842,7 +3854,7 @@ ALTER TABLE shared.flow_instance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_instance FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_instance ON shared.flow_instance USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE TABLE shared.flow_task (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     instance_id bigint NOT NULL,
     step_index integer NOT NULL CHECK(step_index>=0),
@@ -3857,7 +3869,8 @@ CREATE TABLE shared.flow_task (
     reminded_at timestamptz,
     created_at timestamptz DEFAULT now() NOT NULL,
     completed_at timestamptz,
-    UNIQUE(tenant_id,instance_id,round,step_index,assignee_id,kind)
+    UNIQUE(tenant_id,instance_id,round,step_index,assignee_id,kind),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_task IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_task.instance_id IS '同租户强关系，写入时验证，随父记录清理';
@@ -3867,7 +3880,7 @@ ALTER TABLE shared.flow_task ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_task FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_task ON shared.flow_task USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE TABLE shared.flow_event (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     instance_id bigint NOT NULL,
     task_id bigint DEFAULT 0 NOT NULL,
@@ -3879,7 +3892,8 @@ CREATE TABLE shared.flow_event (
     request_key varchar(80) NOT NULL,
     request_hash varchar(64) DEFAULT '' NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL,
-    UNIQUE(tenant_id,instance_id,request_key)
+    UNIQUE(tenant_id,instance_id,request_key),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_event IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_event.instance_id IS '同租户强关系，写入时验证，随父记录清理';
@@ -3890,7 +3904,7 @@ ALTER TABLE shared.flow_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.flow_event FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_event ON shared.flow_event USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE TABLE shared.flow_delegation (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     user_id bigint NOT NULL,
     delegate_id bigint NOT NULL,
@@ -3901,7 +3915,8 @@ CREATE TABLE shared.flow_delegation (
     updated_at timestamptz DEFAULT now() NOT NULL,
     CHECK(user_id<>delegate_id),
     CHECK(ends_at>starts_at),
-    UNIQUE(tenant_id,user_id)
+    UNIQUE(tenant_id,user_id),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.flow_delegation IS '流程中心；关系及保留规则见 docs/vogo/features/system/flow-center.md';
 COMMENT ON COLUMN shared.flow_delegation.user_id IS '同租户身份或历史快照引用；配置写入时校验，历史允许原对象失联';
@@ -3941,7 +3956,7 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,20010,20011,20020,20030,20031,20040,20041,20042,20050);
 
 CREATE TABLE shared.notification_message_template (
-    id bigint PRIMARY KEY,
+    id bigint NOT NULL,
     tenant_id varchar(32) NOT NULL,
     code varchar(80) NOT NULL,
     name varchar(100) NOT NULL,
@@ -3954,7 +3969,8 @@ CREATE TABLE shared.notification_message_template (
     updated_by bigint,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    UNIQUE(tenant_id,code)
+    UNIQUE(tenant_id,code),
+    PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.notification_message_template IS '多渠道通知内容模板，停用保留历史配置，通过专用权限管理';
 COMMENT ON COLUMN shared.notification_message_template.created_by IS '创建人弱引用，可为系统0';
@@ -4017,7 +4033,7 @@ CREATE INDEX IF NOT EXISTS idx_identity_employee ON shared.admin_external_identi
 CREATE INDEX IF NOT EXISTS idx_identity_org_dept ON shared.admin_identity_org_unit(tenant_id,dept_id);
 
 CREATE TABLE shared.admin_employee (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  primary_identity_id bigint,
  user_id bigint,
@@ -4031,17 +4047,17 @@ CREATE TABLE shared.admin_employee (
  UNIQUE(tenant_id,user_id),
  CHECK (primary_identity_id IS NULL OR primary_identity_id > 0),
  CHECK (user_id IS NULL OR user_id > 0),
- CHECK (primary_identity_id IS NOT NULL OR user_id IS NOT NULL OR merged_into_id > 0)
+ CHECK (primary_identity_id IS NOT NULL OR user_id IS NOT NULL OR merged_into_id > 0),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_employee IS '本地与外部来源的统一人员记录；组织任职不授予后台权限';
 CREATE INDEX IF NOT EXISTS idx_employee_dept ON shared.admin_employee(tenant_id,primary_dept_id) WHERE merged_into_id=0;
-CREATE INDEX IF NOT EXISTS idx_employee_list ON shared.admin_employee(tenant_id,id) WHERE merged_into_id=0;
 ALTER TABLE shared.admin_employee ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_employee FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_employee ON shared.admin_employee USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
 
 CREATE TABLE shared.admin_employee_department (
- id bigint PRIMARY KEY,
+ id bigint NOT NULL,
  tenant_id varchar(32) NOT NULL,
  employee_id bigint NOT NULL,
  identity_id bigint NOT NULL,
@@ -4049,7 +4065,8 @@ CREATE TABLE shared.admin_employee_department (
  dept_id bigint NOT NULL DEFAULT 0,
  status varchar(16) NOT NULL CHECK(status IN ('active','unresolved','missing')),
  updated_at timestamptz NOT NULL DEFAULT now(),
- UNIQUE(tenant_id,identity_id,external_dept_id)
+ UNIQUE(tenant_id,identity_id,external_dept_id),
+ PRIMARY KEY (tenant_id, id)
 );
 COMMENT ON TABLE shared.admin_employee_department IS '按外部身份保存的多部门任职；dept_id=0 的关系等待映射';
 CREATE INDEX IF NOT EXISTS idx_employee_department_employee ON shared.admin_employee_department(tenant_id,employee_id);
@@ -4106,7 +4123,7 @@ CREATE TABLE shared.sys_gallery_image (
     updated_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT sys_gallery_image_pkey PRIMARY KEY (id),
+    CONSTRAINT sys_gallery_image_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT ck_sys_gallery_image_status CHECK (status IN (1, 2))
 );
 CREATE INDEX idx_sys_gallery_image_tenant_sort ON shared.sys_gallery_image USING btree (tenant_id, sort, id);

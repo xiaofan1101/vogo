@@ -8,7 +8,7 @@ import (
 )
 
 // tenantIndexWithoutTenantPrefix 登记租户表里第一列不是 tenant_id 的索引和理由。
-// 租户表的每条查询都限定一个租户，不以 tenant_id 开头的索引会把别的租户的行一起扫，
+// 租户表的每条查询都限定一个租户，不以 tenant_id 开头的索引（包括主键）会把别的租户的行一起扫，
 // 只有按全局唯一的值查、命中的只有本租户的行时才可以例外。
 var tenantIndexWithoutTenantPrefix = map[string]string{
 	"idx_sys_log_target_ids": "GIN 索引按全局唯一的对象编号查操作日志，命中的只有本租户的行；btree 列要放进 GIN 索引得装 btree_gin 扩展",
@@ -20,20 +20,29 @@ type sharedIndex struct {
 	method    string
 	columns   []string
 	isPartial bool
+	isUnique  bool
+	isPrimary bool
+}
+
+type sharedTable struct {
+	name    string
+	columns map[string]bool
 }
 
 var (
 	rlsTablePattern    = regexp.MustCompile(`ALTER TABLE shared\.([a-z0-9_]+) ENABLE ROW LEVEL SECURITY;`)
-	createIndexPattern = regexp.MustCompile(`(?m)^CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?([a-z0-9_]+) ON shared\.([a-z0-9_]+)\s*(?:USING ([a-z]+) )?\(`)
+	createIndexPattern = regexp.MustCompile(`(?m)^CREATE (UNIQUE )?INDEX (?:IF NOT EXISTS )?([a-z0-9_]+) ON shared\.([a-z0-9_]+)\s*(?:USING ([a-z]+) )?\(`)
 	createTablePattern = regexp.MustCompile(`CREATE TABLE shared\.([a-z0-9_]+) \(`)
-	uniqueKeyPattern   = regexp.MustCompile(`(?:CONSTRAINT ([a-z0-9_]+) )?UNIQUE ?\(([^)]*)\)`)
+	tableKeyPattern    = regexp.MustCompile(`(?:CONSTRAINT ([a-z0-9_]+) )?(UNIQUE|PRIMARY KEY) ?\(([^)]*)\)`)
+	inlineKeyPattern   = regexp.MustCompile(`(?m)^\s*([a-z0-9_]+) [^,\n]*?\b(UNIQUE|PRIMARY KEY)\b`)
+	columnNamePattern  = regexp.MustCompile(`(?m)^\s*([a-z0-9_]+) [a-z]`)
 )
 
 func TestTenantTableIndexesStartWithTenantID(t *testing.T) {
 	tables, indexes := readSharedTenantIndexes(t)
 	used := map[string]bool{}
 	for _, index := range indexes {
-		if !tables[index.table] || index.columns[0] == "tenant_id" {
+		if tables[index.table] == nil || index.columns[0] == "tenant_id" {
 			continue
 		}
 		if _, ok := tenantIndexWithoutTenantPrefix[index.name]; ok {
@@ -50,21 +59,39 @@ func TestTenantTableIndexesStartWithTenantID(t *testing.T) {
 	}
 }
 
-// 已有以 tenant_id 开头的完整 btree 索引时，只建在 tenant_id 上的单列索引是被前缀覆盖的重复索引。
-func TestTenantTableHasNoRedundantTenantOnlyIndex(t *testing.T) {
+// 有 id 列的租户表主键是 (tenant_id, id)：主键只建在 id 上时，按 id 排序取数会顺着主键扫过别的租户的行。
+func TestTenantTablePrimaryKeyIsTenantAndID(t *testing.T) {
 	tables, indexes := readSharedTenantIndexes(t)
-	covering := map[string]string{}
+	primary := map[string]sharedIndex{}
 	for _, index := range indexes {
-		if tables[index.table] && isFullBtree(index) && index.columns[0] == "tenant_id" && len(index.columns) > 1 {
-			covering[index.table] = index.name
+		if index.isPrimary {
+			primary[index.table] = index
 		}
 	}
+	for name, table := range tables {
+		key, ok := primary[name]
+		switch {
+		case !ok:
+			t.Errorf("租户表 %s 没有主键", name)
+		case table.columns["id"] && strings.Join(key.columns, ",") != "tenant_id,id":
+			t.Errorf("租户表 %s 的主键是 (%s)，要写成 PRIMARY KEY (tenant_id, id)", name, strings.Join(key.columns, ", "))
+		}
+	}
+}
+
+// 非唯一的完整 btree 索引，列是同表另一条完整 btree 索引（含主键）的前缀时，是被覆盖的重复索引。
+func TestTenantTableHasNoPrefixCoveredIndex(t *testing.T) {
+	tables, indexes := readSharedTenantIndexes(t)
 	for _, index := range indexes {
-		if !tables[index.table] || !isFullBtree(index) || len(index.columns) != 1 || index.columns[0] != "tenant_id" {
+		if tables[index.table] == nil || !isFullBtree(index) || index.isUnique {
 			continue
 		}
-		if cover, ok := covering[index.table]; ok {
-			t.Errorf("租户表 %s 的单列索引 %s 已被 %s 的前缀覆盖，删掉它", index.table, index.name, cover)
+		for _, other := range indexes {
+			if other.name != index.name && other.table == index.table && isFullBtree(other) && hasColumnPrefix(other.columns, index.columns) {
+				t.Errorf("租户表 %s 的索引 %s (%s) 已被 %s 的前缀覆盖，删掉它",
+					index.table, index.name, strings.Join(index.columns, ", "), other.name)
+				break
+			}
 		}
 	}
 }
@@ -73,42 +100,83 @@ func isFullBtree(index sharedIndex) bool {
 	return index.method == "btree" && !index.isPartial
 }
 
-func readSharedTenantIndexes(t *testing.T) (map[string]bool, []sharedIndex) {
+func hasColumnPrefix(columns, prefix []string) bool {
+	if len(prefix) > len(columns) {
+		return false
+	}
+	for i := range prefix {
+		if columns[i] != prefix[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func readSharedTenantIndexes(t *testing.T) (map[string]*sharedTable, []sharedIndex) {
 	t.Helper()
 	content, err := os.ReadFile("../../../manifest/sql/shared.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	sql := string(content)
-	tables := map[string]bool{}
+	rls := map[string]bool{}
 	for _, match := range rlsTablePattern.FindAllStringSubmatch(sql, -1) {
-		tables[match[1]] = true
+		rls[match[1]] = true
 	}
-	if len(tables) == 0 {
+	if len(rls) == 0 {
 		t.Fatal("shared.sql 里没有找到启用 RLS 的租户表")
 	}
-	return tables, append(parseCreateIndexes(t, sql), parseUniqueConstraints(t, sql)...)
-}
-
-// parseUniqueConstraints 取建表语句里的 UNIQUE 约束，它们也会建唯一索引；没写名字的用表名和列表示。
-func parseUniqueConstraints(t *testing.T, sql string) []sharedIndex {
-	t.Helper()
-	var indexes []sharedIndex
-	for _, loc := range createTablePattern.FindAllStringSubmatchIndex(sql, -1) {
-		table := sql[loc[2]:loc[3]]
-		closing := matchingParen(sql, loc[1]-1)
-		if closing < 0 {
-			t.Fatalf("shared.sql 里 %s 的建表语句括号不配对", table)
-		}
-		for _, unique := range uniqueKeyPattern.FindAllStringSubmatch(sql[loc[1]:closing], -1) {
-			name := unique[1]
-			if name == "" {
-				name = table + " UNIQUE(" + unique[2] + ")"
-			}
-			indexes = append(indexes, sharedIndex{name: name, table: table, method: "btree", columns: splitIndexColumns(unique[2])})
+	tables, keys := parseSharedTables(t, sql)
+	for name := range tables {
+		if !rls[name] {
+			delete(tables, name)
 		}
 	}
-	return indexes
+	for name := range rls {
+		if tables[name] == nil {
+			t.Fatalf("启用 RLS 的 %s 在 shared.sql 里找不到建表语句", name)
+		}
+	}
+	return tables, append(parseCreateIndexes(t, sql), keys...)
+}
+
+// parseSharedTables 取每张表的列，以及建表语句里的主键和 UNIQUE 约束（它们也会建索引）；没写名字的用表名和列表示。
+func parseSharedTables(t *testing.T, sql string) (map[string]*sharedTable, []sharedIndex) {
+	t.Helper()
+	tables := map[string]*sharedTable{}
+	var keys []sharedIndex
+	for _, loc := range createTablePattern.FindAllStringSubmatchIndex(sql, -1) {
+		name := sql[loc[2]:loc[3]]
+		closing := matchingParen(sql, loc[1]-1)
+		if closing < 0 {
+			t.Fatalf("shared.sql 里 %s 的建表语句括号不配对", name)
+		}
+		body := sql[loc[1]:closing]
+		table := &sharedTable{name: name, columns: map[string]bool{}}
+		for _, column := range columnNamePattern.FindAllStringSubmatch(body, -1) {
+			if column[1] != "constraint" && column[1] != "primary" && column[1] != "unique" {
+				table.columns[column[1]] = true
+			}
+		}
+		tables[name] = table
+		for _, key := range tableKeyPattern.FindAllStringSubmatch(body, -1) {
+			keys = append(keys, newTableKey(name, key[1], key[2], splitIndexColumns(key[3])))
+		}
+		for _, key := range inlineKeyPattern.FindAllStringSubmatch(body, -1) {
+			if key[1] != "constraint" {
+				keys = append(keys, newTableKey(name, "", key[2], []string{key[1]}))
+			}
+		}
+	}
+	return tables, keys
+}
+
+func newTableKey(table, name, kind string, columns []string) sharedIndex {
+	isPrimary := kind == "PRIMARY KEY"
+	if name == "" {
+		name = table + " " + kind + "(" + strings.Join(columns, ",") + ")"
+	}
+	return sharedIndex{name: name, table: table, method: "btree", columns: columns, isUnique: true, isPrimary: isPrimary}
 }
 
 func parseCreateIndexes(t *testing.T, sql string) []sharedIndex {
@@ -125,13 +193,14 @@ func parseCreateIndexes(t *testing.T, sql string) []sharedIndex {
 			t.Fatalf("shared.sql 的索引语句没有分号结尾：%s", sql[loc[0]:loc[1]])
 		}
 		method := "btree"
-		if loc[6] >= 0 {
-			method = sql[loc[6]:loc[7]]
+		if loc[8] >= 0 {
+			method = sql[loc[8]:loc[9]]
 		}
 		tail := strings.TrimSpace(sql[closing+1 : closing+end])
 		indexes = append(indexes, sharedIndex{
-			name: sql[loc[2]:loc[3]], table: sql[loc[4]:loc[5]], method: method,
+			name: sql[loc[4]:loc[5]], table: sql[loc[6]:loc[7]], method: method,
 			columns: splitIndexColumns(sql[open+1 : closing]), isPartial: strings.HasPrefix(tail, "WHERE"),
+			isUnique: loc[2] >= 0,
 		})
 	}
 	if len(indexes) == 0 {

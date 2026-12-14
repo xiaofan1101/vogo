@@ -21,7 +21,7 @@ func renderReferenceSampleSpecs(t *testing.T) []renderedGenerationArtifact {
 	t.Helper()
 	return renderSample(t, "config_namespace", "gencheck", [][]driver.Value{
 		{"id", "bigint", int64(0), "bigint", "", false, "ID", true, "PRIMARY KEY"},
-		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", false, ""},
+		{"tenant_id", "character varying", int64(32), "varchar(32)", "'default'::character varying", false, "租户", true, "PRIMARY KEY"},
 		{"app_id", "bigint", int64(0), "bigint", "", false, "应用", false, ""},
 		{"cluster_id", "bigint", int64(0), "bigint", "", false, "集群", false, ""},
 		{"name", "character varying", int64(128), "varchar(128)", "", false, "名称", false, ""},

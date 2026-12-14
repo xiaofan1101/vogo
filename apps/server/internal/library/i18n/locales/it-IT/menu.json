@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Archiviazione",
   "menu.seed.StorageConfigMigrate": "Migra file archiviati",
   "menu.seed.StorageConfigTest": "Testa connettività dell'archiviazione",
+  "menu.seed.Organization": "Organizzazione",
   "menu.seed.System": "Gestione di sistema",
   "menu.seed.Tenant": "Gestione tenant",
   "menu.seed.TenantAdminPasswordReset": "Reimposta password amministratore",

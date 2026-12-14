@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Хранилища",
   "menu.seed.StorageConfigMigrate": "Миграция хранимых файлов",
   "menu.seed.StorageConfigTest": "Проверка подключения к хранилищу",
+  "menu.seed.Organization": "Организация",
   "menu.seed.System": "Управление системой",
   "menu.seed.Tenant": "Управление арендаторами",
   "menu.seed.TenantAdminPasswordReset": "Сброс пароля администратора арендатора",

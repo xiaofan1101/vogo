@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Depolama yapılandırması",
   "menu.seed.StorageConfigMigrate": "Depolanan dosyaları taşı",
   "menu.seed.StorageConfigTest": "Depolama bağlantısını test et",
+  "menu.seed.Organization": "Organizasyon",
   "menu.seed.System": "Sistem yönetimi",
   "menu.seed.Tenant": "Kiracı yönetimi",
   "menu.seed.TenantAdminPasswordReset": "Yönetici parolasını sıfırla",

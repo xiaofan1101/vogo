@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "存储配置",
   "menu.seed.StorageConfigMigrate": "迁移存储文件",
   "menu.seed.StorageConfigTest": "测试存储连通性",
+  "menu.seed.Organization": "组织架构",
   "menu.seed.System": "系统管理",
   "menu.seed.Tenant": "租户管理",
   "menu.seed.TenantAdminPasswordReset": "重置管理员密码",

@@ -20,7 +20,7 @@
     {
       "id": "201",
       "name": "用户管理",
-      "module": "系统管理",
+      "module": "组织架构",
       "path": "/system/user",
       "actions": [
         {
@@ -209,7 +209,7 @@
     {
       "id": "204",
       "name": "部门管理",
-      "module": "系统管理",
+      "module": "组织架构",
       "path": "/system/dept",
       "actions": [
         {
@@ -260,7 +260,7 @@
     {
       "id": "205",
       "name": "岗位管理",
-      "module": "系统管理",
+      "module": "组织架构",
       "path": "/system/post",
       "actions": [
         {

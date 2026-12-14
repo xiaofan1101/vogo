@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Konfigurasi penyimpanan",
   "menu.seed.StorageConfigMigrate": "Migrasikan File Tersimpan",
   "menu.seed.StorageConfigTest": "Uji Penyimpanan",
+  "menu.seed.Organization": "Struktur organisasi",
   "menu.seed.System": "Manajemen sistem",
   "menu.seed.Tenant": "Manajemen tenant",
   "menu.seed.TenantAdminPasswordReset": "Atur Ulang Kata Sandi Administrator Tenant",

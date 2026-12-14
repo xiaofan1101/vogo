@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "إعدادات التخزين",
   "menu.seed.StorageConfigMigrate": "ترحيل الملفات المخزّنة",
   "menu.seed.StorageConfigTest": "اختبار الاتصال بالتخزين",
+  "menu.seed.Organization": "الهيكل التنظيمي",
   "menu.seed.System": "إدارة النظام",
   "menu.seed.Tenant": "إدارة المستأجرين",
   "menu.seed.TenantAdminPasswordReset": "إعادة تعيين كلمة مرور المسؤول",

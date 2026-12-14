@@ -2506,12 +2506,13 @@ INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title
 VALUES
   (100, 'default', 0, 1, '0/', 'Dashboard', 'menu.seed.Dashboard', '/dashboard', '', 'lucide:layout-dashboard', 1, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (101, 'default', 100, 2, '0/100/', 'Analytics', 'menu.seed.Analytics', '/analytics', '#/views/dashboard/analytics/index.vue', 'lucide:area-chart', 2, '', '', FALSE, TRUE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (150, 'default', 0, 1, '0/', 'Organization', 'menu.seed.Organization', '/organization', '', 'lucide:contact-round', 1, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (200, 'default', 0, 1, '0/', 'System', 'menu.seed.System', '/system', '', 'lucide:settings', 1, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (201, 'default', 200, 2, '0/200/', 'UserManagement', 'menu.seed.UserManagement', '/system/user', '#/views/system/user/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (201, 'default', 150, 2, '0/150/', 'UserManagement', 'menu.seed.UserManagement', '/system/user', '#/views/system/user/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (202, 'default', 200, 2, '0/200/', 'RoleManagement', 'menu.seed.RoleManagement', '/system/role', '#/views/system/role/index.vue', 'lucide:shield', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (203, 'default', 200, 2, '0/200/', 'MenuManagement', 'menu.seed.MenuManagement', '/system/menu', '#/views/system/menu/index.vue', 'lucide:list-tree', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (204, 'default', 200, 2, '0/200/', 'DeptManagement', 'menu.seed.DeptManagement', '/system/dept', '#/views/system/dept/index.vue', 'lucide:building-2', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (205, 'default', 200, 2, '0/200/', 'PostManagement', 'menu.seed.PostManagement', '/system/post', '#/views/system/post/index.vue', 'lucide:briefcase', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (204, 'default', 150, 2, '0/150/', 'DeptManagement', 'menu.seed.DeptManagement', '/system/dept', '#/views/system/dept/index.vue', 'lucide:building-2', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (205, 'default', 150, 2, '0/150/', 'PostManagement', 'menu.seed.PostManagement', '/system/post', '#/views/system/post/index.vue', 'lucide:briefcase', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (206, 'default', 200, 2, '0/200/', 'DictManagement', 'menu.seed.DictManagement', '/system/dict', '#/views/system/dict/index.vue', 'lucide:book-open', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (207, 'default', 200, 2, '0/200/', 'ConfigManagement', 'menu.seed.ConfigManagement', '/system/config', '#/views/system/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', 'menu.seed.AttachmentManagement', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2575,16 +2576,16 @@ VALUES
   (704, 'default', 700, 2, '0/700/', 'CmsDocument', 'menu.seed.CmsDocument', '/cms/docs', '#/views/cms/docs/index.vue', 'lucide:notebook-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (706, 'default', 700, 2, '0/700/', 'CmsSite', 'menu.seed.CmsSite', '/cms/site', '#/views/cms/site/index.vue', 'lucide:globe', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', 'menu.seed.DashboardStatsView', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2010, 'default', 201, 3, '0/200/201/', 'UserList', 'menu.seed.UserList', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2011, 'default', 201, 3, '0/200/201/', 'UserAdd', 'menu.seed.UserAdd', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2012, 'default', 201, 3, '0/200/201/', 'UserEdit', 'menu.seed.UserEdit', '', '', '', 3, 'system:user:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2013, 'default', 201, 3, '0/200/201/', 'UserDelete', 'menu.seed.UserDelete', '', '', '', 3, 'system:user:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2014, 'default', 201, 3, '0/200/201/', 'UserResetPwd', 'menu.seed.UserResetPwd', '', '', '', 3, 'system:user:resetPwd', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2015, 'default', 201, 3, '0/200/201/', 'UserImport', 'menu.seed.UserImport', '', '', '', 3, 'system:user:import', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2016, 'default', 201, 3, '0/200/201/', 'UserExport', 'menu.seed.UserExport', '', '', '', 3, 'system:user:export', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2017, 'default', 201, 3, '0/200/201/', 'UserUnlock', 'menu.seed.UserUnlock', '', '', '', 3, 'system:user:unlock', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2018, 'default', 201, 3, '0/200/201/', 'UserLock', 'menu.seed.UserLock', '', '', '', 3, 'system:user:lock', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2019, 'default', 201, 3, '0/200/201/', 'UserResetMfa', 'menu.seed.UserResetMfa', '', '', '', 3, 'system:user:resetMfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2010, 'default', 201, 3, '0/150/201/', 'UserList', 'menu.seed.UserList', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2011, 'default', 201, 3, '0/150/201/', 'UserAdd', 'menu.seed.UserAdd', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2012, 'default', 201, 3, '0/150/201/', 'UserEdit', 'menu.seed.UserEdit', '', '', '', 3, 'system:user:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2013, 'default', 201, 3, '0/150/201/', 'UserDelete', 'menu.seed.UserDelete', '', '', '', 3, 'system:user:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2014, 'default', 201, 3, '0/150/201/', 'UserResetPwd', 'menu.seed.UserResetPwd', '', '', '', 3, 'system:user:resetPwd', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2015, 'default', 201, 3, '0/150/201/', 'UserImport', 'menu.seed.UserImport', '', '', '', 3, 'system:user:import', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2016, 'default', 201, 3, '0/150/201/', 'UserExport', 'menu.seed.UserExport', '', '', '', 3, 'system:user:export', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2017, 'default', 201, 3, '0/150/201/', 'UserUnlock', 'menu.seed.UserUnlock', '', '', '', 3, 'system:user:unlock', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2018, 'default', 201, 3, '0/150/201/', 'UserLock', 'menu.seed.UserLock', '', '', '', 3, 'system:user:lock', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2019, 'default', 201, 3, '0/150/201/', 'UserResetMfa', 'menu.seed.UserResetMfa', '', '', '', 3, 'system:user:resetMfa', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2020, 'default', 202, 3, '0/200/202/', 'RoleList', 'menu.seed.RoleList', '', '', '', 3, 'system:role:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2021, 'default', 202, 3, '0/200/202/', 'RoleAdd', 'menu.seed.RoleAdd', '', '', '', 3, 'system:role:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2022, 'default', 202, 3, '0/200/202/', 'RoleEdit', 'menu.seed.RoleEdit', '', '', '', 3, 'system:role:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2593,14 +2594,14 @@ VALUES
   (2031, 'default', 203, 3, '0/200/203/', 'MenuAdd', 'menu.seed.MenuAdd', '', '', '', 3, 'system:menu:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2032, 'default', 203, 3, '0/200/203/', 'MenuEdit', 'menu.seed.MenuEdit', '', '', '', 3, 'system:menu:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2033, 'default', 203, 3, '0/200/203/', 'MenuDelete', 'menu.seed.MenuDelete', '', '', '', 3, 'system:menu:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2040, 'default', 204, 3, '0/200/204/', 'DeptList', 'menu.seed.DeptList', '', '', '', 3, 'system:dept:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2041, 'default', 204, 3, '0/200/204/', 'DeptAdd', 'menu.seed.DeptAdd', '', '', '', 3, 'system:dept:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2042, 'default', 204, 3, '0/200/204/', 'DeptEdit', 'menu.seed.DeptEdit', '', '', '', 3, 'system:dept:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2043, 'default', 204, 3, '0/200/204/', 'DeptDelete', 'menu.seed.DeptDelete', '', '', '', 3, 'system:dept:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2050, 'default', 205, 3, '0/200/205/', 'PostList', 'menu.seed.PostList', '', '', '', 3, 'system:post:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2051, 'default', 205, 3, '0/200/205/', 'PostAdd', 'menu.seed.PostAdd', '', '', '', 3, 'system:post:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2052, 'default', 205, 3, '0/200/205/', 'PostEdit', 'menu.seed.PostEdit', '', '', '', 3, 'system:post:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2053, 'default', 205, 3, '0/200/205/', 'PostDelete', 'menu.seed.PostDelete', '', '', '', 3, 'system:post:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2040, 'default', 204, 3, '0/150/204/', 'DeptList', 'menu.seed.DeptList', '', '', '', 3, 'system:dept:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2041, 'default', 204, 3, '0/150/204/', 'DeptAdd', 'menu.seed.DeptAdd', '', '', '', 3, 'system:dept:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2042, 'default', 204, 3, '0/150/204/', 'DeptEdit', 'menu.seed.DeptEdit', '', '', '', 3, 'system:dept:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2043, 'default', 204, 3, '0/150/204/', 'DeptDelete', 'menu.seed.DeptDelete', '', '', '', 3, 'system:dept:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2050, 'default', 205, 3, '0/150/205/', 'PostList', 'menu.seed.PostList', '', '', '', 3, 'system:post:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2051, 'default', 205, 3, '0/150/205/', 'PostAdd', 'menu.seed.PostAdd', '', '', '', 3, 'system:post:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2052, 'default', 205, 3, '0/150/205/', 'PostEdit', 'menu.seed.PostEdit', '', '', '', 3, 'system:post:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2053, 'default', 205, 3, '0/150/205/', 'PostDelete', 'menu.seed.PostDelete', '', '', '', 3, 'system:post:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2060, 'default', 206, 3, '0/200/206/', 'DictTypeList', 'menu.seed.DictTypeList', '', '', '', 3, 'system:dict-type:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2061, 'default', 206, 3, '0/200/206/', 'DictTypeAdd', 'menu.seed.DictTypeAdd', '', '', '', 3, 'system:dict-type:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2062, 'default', 206, 3, '0/200/206/', 'DictTypeEdit', 'menu.seed.DictTypeEdit', '', '', '', 3, 'system:dict-type:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2824,6 +2825,7 @@ INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 VALUES
   (10001, 'default', 1, 100, NOW()),
   (10002, 'default', 1, 101, NOW()),
+  (10003, 'default', 1, 150, NOW()),
   (10004, 'default', 1, 200, NOW()),
   (10005, 'default', 1, 201, NOW()),
   (10006, 'default', 1, 2011, NOW()),
@@ -4005,15 +4007,15 @@ FROM ancestors a WHERE a.menu_id IN (1900,1906,1907)
 AND NOT EXISTS (SELECT 1 FROM shared.admin_role_menu r WHERE r.tenant_id='default' AND r.role_id=a.role_id AND r.menu_id=a.menu_id AND r.deleted_at IS NULL);
 
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort)
-SELECT 2200,'default',200,2,'0/200/','IdentitySourceManagement','menu.seed.IdentitySourceManagement','/system/identity-source','#/views/system/identity-source/index.vue','lucide:network',2,'',1,16
-WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=200 AND deleted_at IS NULL)
+SELECT 2200,'default',150,2,'0/150/','IdentitySourceManagement','menu.seed.IdentitySourceManagement','/system/identity-source','#/views/system/identity-source/index.vue','lucide:network',2,'',1,4
+WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=150 AND deleted_at IS NULL)
 AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND name='IdentitySourceManagement' AND deleted_at IS NULL);
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22001,'default',2200,3,'0/200/2200/','IdentitySourceList','menu.seed.IdentitySourceList',3,'system:identity-source:list',1,1 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:list' AND deleted_at IS NULL);
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22002,'default',2200,3,'0/200/2200/','IdentitySourceManage','menu.seed.IdentitySourceManage',3,'system:identity-source:manage',1,2 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:manage' AND deleted_at IS NULL);
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22003,'default',2200,3,'0/200/2200/','IdentitySourceMapping','menu.seed.IdentitySourceMapping',3,'system:identity-source:mapping',1,3 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:mapping' AND deleted_at IS NULL);
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22004,'default',2200,3,'0/200/2200/','IdentitySourceTest','menu.seed.IdentitySourceTest',3,'system:identity-source:test',1,4 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:test' AND deleted_at IS NULL);
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22005,'default',2200,3,'0/200/2200/','IdentitySourceSync','menu.seed.IdentitySourceSync',3,'system:identity-source:sync',1,5 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:sync' AND deleted_at IS NULL);
-INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22006,'default',2200,3,'0/200/2200/','IdentitySourceBind','menu.seed.IdentitySourceBind',3,'system:identity-source:bind',1,6 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:bind' AND deleted_at IS NULL);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22001,'default',2200,3,'0/150/2200/','IdentitySourceList','menu.seed.IdentitySourceList',3,'system:identity-source:list',1,1 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:list' AND deleted_at IS NULL);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22002,'default',2200,3,'0/150/2200/','IdentitySourceManage','menu.seed.IdentitySourceManage',3,'system:identity-source:manage',1,2 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:manage' AND deleted_at IS NULL);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22003,'default',2200,3,'0/150/2200/','IdentitySourceMapping','menu.seed.IdentitySourceMapping',3,'system:identity-source:mapping',1,3 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:mapping' AND deleted_at IS NULL);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22004,'default',2200,3,'0/150/2200/','IdentitySourceTest','menu.seed.IdentitySourceTest',3,'system:identity-source:test',1,4 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:test' AND deleted_at IS NULL);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22005,'default',2200,3,'0/150/2200/','IdentitySourceSync','menu.seed.IdentitySourceSync',3,'system:identity-source:sync',1,5 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:sync' AND deleted_at IS NULL);
+INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22006,'default',2200,3,'0/150/2200/','IdentitySourceBind','menu.seed.IdentitySourceBind',3,'system:identity-source:bind',1,6 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:bind' AND deleted_at IS NULL);
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 22000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND (m.id=2200 OR m.auth_code LIKE 'system:identity-source:%') AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL);
 
 -- Server中心只属于平台：节点管理（在运行的 Server 进程 public.server_node 和本地主密钥同步）、加密主密钥。
@@ -4098,8 +4100,8 @@ COMMENT ON COLUMN shared.admin_employee_department.updated_at IS '更新时间';
 
 -- 部门成员使用独立权限，不授予后台账号管理或身份源配置权限。
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort)
-VALUES (2044,'default',204,3,'0/200/204/','DeptMembers','menu.seed.DeptMembers',3,'system:dept:members',1,4),
-       (2045,'default',204,3,'0/200/204/','DeptMemberEdit','menu.seed.DeptMemberEdit',3,'system:dept:member-edit',1,5);
+VALUES (2044,'default',204,3,'0/150/204/','DeptMembers','menu.seed.DeptMembers',3,'system:dept:members',1,4),
+       (2045,'default',204,3,'0/150/204/','DeptMemberEdit','menu.seed.DeptMemberEdit',3,'system:dept:member-edit',1,5);
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
 SELECT 2044000+r.id*10+m.id,'default',r.id,m.id,NOW()
 FROM shared.admin_role r CROSS JOIN shared.admin_menu m

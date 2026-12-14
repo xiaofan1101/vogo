@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Lưu trữ",
   "menu.seed.StorageConfigMigrate": "Di chuyển tệp đã lưu trữ",
   "menu.seed.StorageConfigTest": "Kiểm tra kết nối lưu trữ",
+  "menu.seed.Organization": "Cơ cấu tổ chức",
   "menu.seed.System": "Quản lý hệ thống",
   "menu.seed.Tenant": "Quản lý tenant",
   "menu.seed.TenantAdminPasswordReset": "Đặt lại mật khẩu quản trị viên",

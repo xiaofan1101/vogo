@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "ストレージ設定",
   "menu.seed.StorageConfigMigrate": "ストレージファイルを移行",
   "menu.seed.StorageConfigTest": "ストレージの接続をテスト",
+  "menu.seed.Organization": "組織",
   "menu.seed.System": "システム管理",
   "menu.seed.Tenant": "テナント管理",
   "menu.seed.TenantAdminPasswordReset": "管理者パスワードをリセット",

@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "스토리지 설정",
   "menu.seed.StorageConfigMigrate": "스토리지 파일 마이그레이션",
   "menu.seed.StorageConfigTest": "스토리지 연결 테스트",
+  "menu.seed.Organization": "조직",
   "menu.seed.System": "시스템 관리",
   "menu.seed.Tenant": "테넌트 관리",
   "menu.seed.TenantAdminPasswordReset": "관리자 비밀번호 재설정",

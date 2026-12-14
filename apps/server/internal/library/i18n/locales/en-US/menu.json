@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Storage",
   "menu.seed.StorageConfigMigrate": "Migrate Stored Files",
   "menu.seed.StorageConfigTest": "Test Storage",
+  "menu.seed.Organization": "Organization",
   "menu.seed.System": "System Management",
   "menu.seed.Tenant": "Tenant Management",
   "menu.seed.TenantAdminPasswordReset": "Reset Tenant Admin Password",

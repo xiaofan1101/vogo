@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "儲存設定",
   "menu.seed.StorageConfigMigrate": "遷移儲存檔案",
   "menu.seed.StorageConfigTest": "測試儲存連通性",
+  "menu.seed.Organization": "組織架構",
   "menu.seed.System": "系統管理",
   "menu.seed.Tenant": "租戶管理",
   "menu.seed.TenantAdminPasswordReset": "重設管理員密碼",

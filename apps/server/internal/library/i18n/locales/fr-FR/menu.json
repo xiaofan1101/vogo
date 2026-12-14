@@ -294,6 +294,7 @@
   "menu.seed.StorageConfigManagement": "Stockage",
   "menu.seed.StorageConfigMigrate": "Migrer les fichiers stockés",
   "menu.seed.StorageConfigTest": "Tester la connectivité du stockage",
+  "menu.seed.Organization": "Organisation",
   "menu.seed.System": "Gestion du système",
   "menu.seed.Tenant": "Gestion des locataires",
   "menu.seed.TenantAdminPasswordReset": "Réinitialiser le mot de passe administrateur",

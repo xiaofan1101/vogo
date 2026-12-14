@@ -11,18 +11,6 @@ const routes: RouteRecordRaw[] = [
     path: '/system',
     children: [
       {
-        name: 'IdentitySourceManagement',
-        path: '/system/identity-source',
-        component: () => import('#/views/system/identity-source/index.vue'),
-        meta: { icon: 'lucide:network', title: 'navigation.IdentitySourceManagement' },
-      },
-      {
-        name: 'UserManagement',
-        path: '/system/user',
-        component: () => import('#/views/system/user/index.vue'),
-        meta: { icon: 'lucide:users', title: 'navigation.UserManagement' },
-      },
-      {
         name: 'RoleManagement',
         path: '/system/role',
         component: () => import('#/views/system/role/index.vue'),
@@ -33,18 +21,6 @@ const routes: RouteRecordRaw[] = [
         path: '/system/menu',
         component: () => import('#/views/system/menu/index.vue'),
         meta: { icon: 'lucide:list-tree', title: 'navigation.MenuManagement' },
-      },
-      {
-        name: 'DeptManagement',
-        path: '/system/dept',
-        component: () => import('#/views/system/dept/index.vue'),
-        meta: { icon: 'lucide:building-2', title: 'navigation.DeptManagement' },
-      },
-      {
-        name: 'PostManagement',
-        path: '/system/post',
-        component: () => import('#/views/system/post/index.vue'),
-        meta: { icon: 'lucide:briefcase', title: 'navigation.PostManagement' },
       },
       {
         name: 'DictManagement',

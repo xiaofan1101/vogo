@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "테넌트 유예 기간 상태를 업데이트하지 못했습니다: {error}",
   "tenant.host_too_long": "도메인은 255자를 초과할 수 없습니다.",
   "tenant.id_taken": "이 번호는 이미 다른 테넌트에서 사용 중입니다. 다른 번호를 사용하세요.",
+  "tenant.id_unavailable": "이 테넌트 번호는 사용할 수 없습니다. 다른 번호를 사용하세요.",
+  "tenant.partition_busy": "다른 테넌트를 생성하거나 복원하는 중입니다. 잠시 후 다시 시도하세요.",
   "tenant.id_used_by_deleted_tenant": "이 번호는 삭제된 테넌트의 번호이므로 다시 사용할 수 없습니다. 다른 번호를 사용하세요.",
   "tenant.inbox_expiry_reminder_content": "테넌트 '{tenant}'이(가) {expireAt}에 만료됩니다. 정상적인 사용에 지장이 없도록 제때 갱신하세요.",
   "tenant.inbox_expiry_reminder_title": "테넌트 만료 예정 알림",

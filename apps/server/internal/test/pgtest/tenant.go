@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/utility/snowflake"
@@ -24,18 +25,107 @@ func NewTenant(t *testing.T) string {
 	}
 	t.Cleanup(func() {
 		ctx := context.Background()
-		for _, query := range []string{
-			"DELETE FROM shared.sys_cron_log WHERE tenant_id=$1",
-			"DELETE FROM shared.sys_attachment_chunk_part WHERE tenant_id=$1",
-			"DELETE FROM shared.sys_attachment_chunk_upload WHERE tenant_id=$1",
-			"DELETE FROM shared.sys_attachment_delete_queue WHERE tenant_id=$1",
-			"DELETE FROM shared.sys_attachment WHERE tenant_id=$1",
-			"DELETE FROM public.tenant WHERE id=$1",
-		} {
-			if _, err := g.DB().Exec(ctx, query, tenantID); err != nil {
-				t.Errorf("cleanup empty-result fixture: %v", err)
-			}
+		if err := DropTenantPartitions(ctx, tenantID); err != nil {
+			t.Errorf("cleanup tenant partitions: %v", err)
+		}
+		if _, err := g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenantID); err != nil {
+			t.Errorf("cleanup empty-result fixture: %v", err)
 		}
 	})
+	if err := CreateTenantPartitions(ctx, tenantID); err != nil {
+		t.Fatal(err)
+	}
 	return tenantID
+}
+
+// CreateTenantPartitions 给测试里直接插入 public.tenant 的租户建好每张租户业务表的分区（Server 建租户时由
+// tenancy.EnsureTenantPartitionsTx 在同一事务里建）。没有分区的租户写不进任何租户业务表。
+func CreateTenantPartitions(ctx context.Context, tenantID string) error {
+	_, err := g.DB().Exec(ctx, "SELECT public.vogo_create_tenant_partitions($1)", tenantID)
+	return err
+}
+
+// DropTenantPartitions 删掉测试租户的分区和它的 schema（测试库连接账号是超级用户，直接删；Server 清除租户时
+// 只能经 vogo_drop_tenant_partition 逐张表删）。分区的数据跟着删掉。每张分区一条语句、一个事务：一次删光要同时锁住
+// 这个租户的全部分区、索引和父表，锁表是整个实例共用的，和别的连接叠加时会报 out of shared memory。
+func DropTenantPartitions(ctx context.Context, tenantID string) error {
+	schema, err := g.DB().GetValue(ctx, "SELECT 't_' || left(encode(sha256(convert_to($1, 'UTF8')), 'hex'), 16)", tenantID)
+	if err != nil {
+		return err
+	}
+	return dropTenantSchema(ctx, schema.String())
+}
+
+func dropTenantSchema(ctx context.Context, schema string) error {
+	tables, err := g.DB().GetArray(ctx, `SELECT relname FROM pg_class
+		WHERE relnamespace = to_regnamespace($1) AND relkind = 'r' ORDER BY relname`, schema)
+	if err != nil {
+		return err
+	}
+	for _, table := range tables {
+		if _, err = g.DB().Exec(ctx, `DROP TABLE IF EXISTS "`+schema+`"."`+table.String()+`"`); err != nil {
+			return err
+		}
+	}
+	_, err = g.DB().Exec(ctx, `DROP SCHEMA IF EXISTS "`+schema+`" CASCADE`)
+	return err
+}
+
+// dropOrphanTenantPartitions 删掉租户行已被测试删掉、分区还留着的租户 schema：很多测试清理时只删 public.tenant 的行。
+// pgtest.Main 在每个测试包跑完后调用，测试库里不会越积越多的分区（每个租户 104 张表）。
+func dropOrphanTenantPartitions(ctx context.Context) error {
+	schemas, err := g.DB().GetArray(ctx, `SELECT n.nspname FROM pg_namespace n
+		WHERE n.nspname ~ '^t_[0-9a-f]{16}$'
+		  AND NOT EXISTS (SELECT 1 FROM public.tenant t WHERE 'vogo tenant ' || t.id = obj_description(n.oid, 'pg_namespace'))
+		ORDER BY n.nspname`)
+	if err != nil {
+		return err
+	}
+	for _, schema := range schemas {
+		if err = dropTenantSchema(ctx, schema.String()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// UseTenant 给测试里临时起名的租户号插入 public.tenant 的行（已有就不插）并建分区，测试结束时删掉。
+// 租户号要符合格式：小写字母、数字、下划线，最长 32 个字符。没有租户行和分区的租户号写不进任何租户业务表。
+func UseTenant(t testing.TB, tenantID string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant (id, name, status) SELECT $1::text, $1::text, 1
+		WHERE NOT EXISTS (SELECT 1 FROM public.tenant WHERE id = $1::text)`, tenantID); err != nil {
+		t.Fatalf("create test tenant: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant WHERE id = $1", tenantID); err != nil {
+			t.Errorf("cleanup test tenant: %v", err)
+		}
+	})
+	UseTenantPartitions(t, tenantID)
+}
+
+// UseTenantPartitions 给测试里直接插入 public.tenant 的租户建分区，测试结束时删掉。
+func UseTenantPartitions(t testing.TB, tenantID string) {
+	t.Helper()
+	if err := CreateTenantPartitions(context.Background(), tenantID); err != nil {
+		t.Fatalf("create tenant partitions: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := DropTenantPartitions(context.Background(), tenantID); err != nil {
+			t.Errorf("cleanup tenant partitions: %v", err)
+		}
+	})
+}
+
+// CreateTenantTx 在测试事务里插入一个租户（已有就不插）并给它建分区，跟着事务一起回滚。测试里临时造一个「别的租户」
+// 写数据时用：没有租户行和分区的租户号写不进任何租户业务表。租户号要符合格式：小写字母、数字、下划线，最长 32 个字符。
+func CreateTenantTx(ctx context.Context, tx gdb.TX, tenantID string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.tenant (id, name, status) SELECT $1::text, $1::text, 1
+		WHERE NOT EXISTS (SELECT 1 FROM public.tenant WHERE id = $1::text)`, tenantID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "SELECT public.vogo_create_tenant_partitions($1)", tenantID)
+	return err
 }

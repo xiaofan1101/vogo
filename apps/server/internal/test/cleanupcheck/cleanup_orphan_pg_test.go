@@ -112,6 +112,7 @@ func newOrphanFixture(t *testing.T) *orphanFixture {
 		tenant: "orphan_" + strconv.FormatInt(snowflake.GenID(), 10), purging: "orphan_purge_" + strconv.FormatInt(snowflake.GenID(), 10)}
 	t.Cleanup(f.cleanup)
 	f.exec(`INSERT INTO public.tenant (id,name,status) VALUES($1,'cleanup orphan check',1)`, f.tenant)
+	pgtest.UseTenantPartitions(t, f.tenant)
 	f.environment, f.node, f.job, f.user = f.id("environment"), f.id("node"), f.id("job"), f.id("user")
 	f.exec(`INSERT INTO shared.agent_runtime_environment (id,tenant_id,code,name,status) VALUES($1,$2,'orphan-'||$1::bigint::text,'orphan check','enabled')`,
 		f.environment, f.tenant)

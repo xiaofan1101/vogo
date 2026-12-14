@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Der Kulanzfriststatus der Mandanten konnte nicht aktualisiert werden: {error}",
   "tenant.host_too_long": "Die Domain darf höchstens 255 Zeichen lang sein.",
   "tenant.id_taken": "Diese ID wird bereits von einem anderen Mandanten verwendet. Bitte verwenden Sie eine andere ID.",
+  "tenant.id_unavailable": "Diese Mandanten-ID kann nicht verwendet werden. Bitte verwenden Sie eine andere ID.",
+  "tenant.partition_busy": "Ein anderer Mandant wird gerade erstellt oder wiederhergestellt. Bitte versuchen Sie es später erneut.",
   "tenant.id_used_by_deleted_tenant": "Diese ID gehört zu einem gelöschten Mandanten und kann nicht wiederverwendet werden. Bitte verwenden Sie eine andere ID.",
   "tenant.inbox_expiry_reminder_content": "Ihr Mandant „{tenant}“ läuft am {expireAt} ab. Bitte verlängern Sie ihn rechtzeitig, um Unterbrechungen zu vermeiden.",
   "tenant.inbox_expiry_reminder_title": "Ihr Mandant läuft bald ab",

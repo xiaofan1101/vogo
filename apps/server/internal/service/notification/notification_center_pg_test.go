@@ -25,6 +25,7 @@ import (
 	"vogo/internal/model/entity"
 	notificationinbox "vogo/internal/service/notification/inbox"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -195,10 +196,15 @@ func TestNotificationQueueRLSAndConcurrentClaimPostgres(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("requires PostgreSQL")
 	}
-	tenant := fmt.Sprintf("nt-%d", snowflake.GenID())
+	tenant := fmt.Sprintf("nt_%d", snowflake.GenID())
 	ids := []int64{snowflake.GenID(), snowflake.GenID()}
-	// A private fixture tenant scope is deliberately not registered: live workers
-	// cannot discover these history rows, and no outbound transport is invoked.
+	// The fixture tenant needs a row and partitions to hold rows, but it is marked
+	// deleted right away: live workers only list existing tenants, so they cannot
+	// discover these history rows, and no outbound transport is invoked.
+	pgtest.UseTenant(t, tenant)
+	if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant SET deleted_at = NOW() WHERE id = $1", tenant); err != nil {
+		t.Fatal(err)
+	}
 	setup := func(ctx context.Context, tx gdb.TX) error {
 		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {
 			return err

@@ -63,8 +63,8 @@ func (s *sGen) GetTableList(ctx context.Context, in model.GenTableListInput) ([]
 	query := `
 		SELECT t.table_name, COALESCE(obj_description(c.oid), '') AS table_comment
 		FROM information_schema.tables t
-		LEFT JOIN pg_class c ON c.relname = t.table_name
-		LEFT JOIN pg_namespace n ON c.relnamespace = n.oid AND n.nspname = t.table_schema
+		JOIN pg_namespace n ON n.nspname = t.table_schema
+		JOIN pg_class c ON c.relnamespace = n.oid AND c.relname = t.table_name
 		WHERE t.table_schema = 'shared' AND t.table_type = 'BASE TABLE'
 		ORDER BY t.table_name
 	`

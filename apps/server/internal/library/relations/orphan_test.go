@@ -15,7 +15,7 @@ func TestOrphanSoftDeleteMetadataMatchesSharedSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, table := range tenancy.TenantScopedTableNames() {
-		pattern := regexp.MustCompile(`(?s)CREATE TABLE shared\.` + regexp.QuoteMeta(table) + `\s*\((.*?)\n\);`)
+		pattern := regexp.MustCompile(`(?s)CREATE TABLE shared\.` + regexp.QuoteMeta(table) + `\s*\((.*?)\n\) PARTITION BY LIST \(tenant_id\);`)
 		match := pattern.FindSubmatch(sql)
 		if len(match) != 2 {
 			t.Fatalf("shared table %s not found", table)

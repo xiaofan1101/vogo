@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Falha ao atualizar o status do período de carência dos locatários: {error}",
   "tenant.host_too_long": "O domínio não pode exceder 255 caracteres.",
   "tenant.id_taken": "Este ID já é usado por outro locatário. Use um ID diferente.",
+  "tenant.id_unavailable": "Este ID de locatário não pode ser usado. Use um ID diferente.",
+  "tenant.partition_busy": "Outro locatário está sendo criado ou restaurado. Tente novamente mais tarde.",
   "tenant.id_used_by_deleted_tenant": "Este ID pertence a um locatário excluído e não pode ser reutilizado. Use um ID diferente.",
   "tenant.inbox_expiry_reminder_content": "Seu locatário “{tenant}” expira em {expireAt}. Renove a tempo para evitar interrupções.",
   "tenant.inbox_expiry_reminder_title": "Lembrete: o locatário está prestes a expirar",

@@ -25,17 +25,30 @@ func TestInitSQLDoesNotDestroyExistingDatabaseObjects(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, path := range []string{
 			"../../../manifest/sql/public.sql",
+			"../../../manifest/sql/tenant_partitions.sql",
 			"../../../manifest/sql/shared.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/devtool.sql",
 		} {
-			sql := strings.ToUpper(readInitSQL(t, path))
+			sql := readInitSQL(t, path)
+			if strings.HasSuffix(path, "tenant_partitions.sql") {
+				// 清除租户的函数在运行时删到期租户的分区和空 schema；初始化本身不删任何东西，删表只能写在这个函数里。
+				sql = dollarQuotedBody.ReplaceAllStringFunc(sql, func(body string) string {
+					if strings.Contains(body, "'tenant % is not ready for purge'") {
+						return ""
+					}
+					return body
+				})
+			}
 			for _, destructive := range []string{"DROP SCHEMA", "DROP TABLE", "TRUNCATE"} {
-				t.Assert(strings.Contains(sql, destructive), false)
+				t.Assert(strings.Contains(strings.ToUpper(sql), destructive), false)
 			}
 		}
 	})
 }
+
+// dollarQuotedBody 匹配 tenant_partitions.sql 里一个函数的 $$ ... $$ 函数体。
+var dollarQuotedBody = regexp.MustCompile(`(?s)\$\$.*?\$\$`)
 
 func readInitSQL(t *gtest.T, path string) string {
 	raw, err := os.ReadFile(path)
@@ -73,12 +86,13 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 		})
 		t.AssertNil(err)
 		// 除初始化 SQL 外，只有手工测试数据的装入和清理两个文件（见 docs/vogo/development/test-data.md）；
-		// 它们不属于初始化，建库、集成测试和打包都按文件名只执行四个初始化文件。
+		// 它们不属于初始化，建库、集成测试和打包都按文件名只执行五个初始化文件。
 		t.Assert(sqlFiles, []string{
 			"../../../manifest/sql/devtool.sql",
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/shared.sql",
+			"../../../manifest/sql/tenant_partitions.sql",
 			"../../../manifest/sql/test-data-cleanup.sql",
 			"../../../manifest/sql/test-data.sql",
 		})
@@ -90,6 +104,7 @@ func TestSQLContainsOnlyCurrentInitialization(t *testing.T) {
 			"../../../manifest/sql/public.sql",
 			"../../../manifest/sql/roles.sql",
 			"../../../manifest/sql/shared.sql",
+			"../../../manifest/sql/tenant_partitions.sql",
 			"../../../manifest/sql/test-data-cleanup.sql",
 			"../../../manifest/sql/test-data.sql",
 		})
@@ -128,6 +143,29 @@ func TestInitSQLSeparatesSchemaFromAccounts(t *testing.T) {
 		for _, devOnly := range []string{"VOGO_DDL", "VOGO_SCHEMA_OWNER", "VOGO_CREATE_VISUAL_TABLE"} {
 			if strings.Contains(roles, devOnly) {
 				t.Fatalf("roles.sql runs in production and must not set up the development-only %q", devOnly)
+			}
+		}
+		for _, statement := range []string{
+			"GRANT EXECUTE ON FUNCTION PUBLIC.VOGO_CREATE_TENANT_PARTITIONS(TEXT), PUBLIC.VOGO_DROP_TENANT_PARTITION(TEXT, TEXT) TO VOGO_APP",
+			"SELECT PUBLIC.VOGO_CREATE_TENANT_PARTITIONS(ID) FROM PUBLIC.TENANT",
+		} {
+			if !strings.Contains(roles, statement) {
+				t.Fatalf("roles.sql must contain %q", statement)
+			}
+		}
+		// tenant_partitions.sql 由建表账号执行：只建分区函数，不出现账号名，授权只有把函数的默认执行权限从 PUBLIC 收回。
+		partitions := readInitSQL(t, "../../../manifest/sql/tenant_partitions.sql")
+		partitionAccount := regexp.MustCompile(`(?im)^\s*(?:CREATE ROLE|ALTER ROLE|GRANT|ALTER DEFAULT PRIVILEGES)\b|OWNER TO|\bON DATABASE\b|vogo_(?:app|ddl|schema_owner)\b`)
+		if found := partitionAccount.FindString(dollarQuotedBody.ReplaceAllString(partitions, "")); found != "" {
+			t.Fatalf("tenant_partitions.sql must not set up accounts or grants, but contains %q", found)
+		}
+		for _, routine := range []string{
+			"FUNCTION public.vogo_sync_tenant_partition(regclass, regclass)", "FUNCTION public.vogo_ensure_tenant_partitions(text)",
+			"FUNCTION public.vogo_create_tenant_partitions(text)",
+			"FUNCTION public.vogo_drop_tenant_partition(text, text)", "PROCEDURE public.vogo_sync_tenant_partitions()",
+		} {
+			if !strings.Contains(partitions, "REVOKE ALL ON "+routine+" FROM PUBLIC;") {
+				t.Fatalf("tenant_partitions.sql must revoke the default execute privilege of %s from PUBLIC", routine)
 			}
 		}
 		devtool := strings.ToUpper(readInitSQL(t, "../../../manifest/sql/devtool.sql"))

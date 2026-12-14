@@ -24,6 +24,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -211,6 +212,9 @@ func TestDeletedDataPurgeRemovesBindingsButPreservesRolesPostgres(t *testing.T) 
 func TestDeletedDataRejectsForeignTenantAndActiveRowsPostgres(t *testing.T) {
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		otherID := snowflake.GenID()
+		if err := pgtest.CreateTenantTx(ctx, tx, "deleted_foreign_fixture"); err != nil {
+			return err
+		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, "deleted_foreign_fixture"); err != nil {
 			return err
 		}

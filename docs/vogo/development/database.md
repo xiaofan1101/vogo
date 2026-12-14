@@ -88,7 +88,7 @@ CREATE TABLE shared.cms_category (
     CONSTRAINT cms_category_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
     CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
-);
+) PARTITION BY LIST (tenant_id);
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 ALTER TABLE shared.cms_category ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
@@ -98,15 +98,28 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - 主键写 `PRIMARY KEY (tenant_id, id)`，不另建只有 `tenant_id` 的索引：主键就是租户索引。主键只建在 `id` 上时，按 `id` 排序取数会顺着主键扫过别的租户的行（见「索引、约束与查询」）。`id` 只在租户内由数据库保证唯一，全局唯一靠雪花 ID：节点号由 `public.server_node` 的租约分配，同一时刻不会有两个实例用同一个节点号；租户表的查询都受 RLS 限制，只看得到当前租户的行。没有 `id` 的表（如 `auth_session_version`）主键也以 `tenant_id` 开头。
 - 命名：主键 `<表>_pkey`，普通索引 `idx_<表>_<列>`，唯一索引 `uk_<表>_<列>`（软删除表带 `WHERE deleted_at IS NULL`），检查约束 `chk_<表>_<含义>`，RLS 策略 `tenant_isolation_<表>`。
 - `CHECK` 写成表尾的命名约束，不写在列定义上。
+- 租户表都按 `tenant_id` 列表分区（`) PARTITION BY LIST (tenant_id);`，见下节「租户分区」）；在 `shared.sql` 里建表之后、写它的种子之前要调用过一次 `SELECT public.vogo_create_tenant_partitions('default');` 给平台租户建分区，最后一张表之后也要有一次（`repocheck/tenant_partition_contract_test.go` 检查）。
 - 新租户表同时加进 `internal/library/tenancy` 的 `tenantScopedTables` 白名单（`repocheck/tenant_table_contract_test.go` 要求它与启用 RLS 的表一致）。代码生成的模块由生成的代码在 `init` 里登记，生成器在生成前按本节核对表（初始化 SQL 里的建表语句和 RLS、数据库里的 RLS、租户隔离策略、`tenant_id` 非空和索引、没有外键），不合规就拒绝生成；后台「可视化建表」按本节建表并把建表语句追加进 `shared.sql`，见[后端开发规范](backend.md)第 4 节「代码生成的模块」。
 - 树表加 `pid bigint DEFAULT 0 NOT NULL`；需要级联删除恢复的表加 `delete_batch_id`。
 - public 平台表（如 `tenant`）不带 RLS，经 `pgmodel.Public` 访问。
+
+## 租户分区
+
+- shared 下的租户业务表都是按 `tenant_id` 列表分区的父表，每个租户一个分区。租户的分区放在它自己的 schema `t_<租户号 sha256 的前 16 位>` 里（`tenancy.TenantSchema`，schema 注释是 `vogo tenant <租户号>`），表名、索引名和父表相同。父表不存数据；表结构、索引、约束只写在父表上，数据库自动带到每个分区，数据库也不允许分区单独改列。
+- 租户事务（`tenancy.SetTenantScopeTx`）的 `search_path` 是 `t_<本租户>, shared, public, pg_temp`（`pg_temp` 写在最后：不写时 PostgreSQL 最先找临时表，连接池里一条连接上建的同名临时表会遮住之后所有请求的业务表）：不写 schema 的租户表名直接落到本租户的分区，查询不经父表，规划和加锁只涉及这一张表。写了 `shared.` 的语句经过父表，必须带 `tenant_id = 值`（绑定参数也可以）的条件，连表、子查询的连接条件也带 `tenant_id`：只靠行级安全过滤时，数据库规划查询要把所有租户的分区都过一遍并全部加锁，租户一多会把锁表撑满（2000 个租户实测：规划从 0.03 毫秒涨到 40 毫秒、持有 8021 个锁，10 个这样的查询同时跑全部报 `out of shared memory`）。
+- 分区由 `manifest/sql/tenant_partitions.sql` 的数据库函数以建表账号的身份建和删，运行账号只能调用这两个函数：
+  - `vogo_create_tenant_partitions(租户号)`：建租户（`service/tenant`）、恢复租户（`service/tenant/backup`）时在写入租户数据之前、同一事务里经 `tenancy.EnsureTenantPartitionsTx` 调用。给每张父表建好这个租户的分区，并让分区的行级安全、策略、增删改查授权和索引名与父表一致；已建好的只做同步。挂分区先建独立表再 `ATTACH`，只对父表加 `SHARE UPDATE EXCLUSIVE` 锁，不挡其他租户读写；不用 `CREATE TABLE ... PARTITION OF`，它要独占父表。这把锁持有到建租户、恢复租户的事务提交，同时在建或恢复的别的租户要等它，等满 5 秒报 `tenant.partition_busy`（请稍后重试）。租户号哈希前缀与已有租户相撞时报 `tenant.id_unavailable`，换一个租户号即可。
+  - `vogo_drop_tenant_partition(租户号, 表名)`：租户归档清除（`service/system/maintenance`）按数据库目录里这个租户实际有的分区（`tenancy.TenantPartitionTables`，含代码里还没登记、经 Archery 新加的表）经 `tenancy.DropTenantPartition` 逐张表调用，每张表一个短事务（删分区要独占父表）；只删已删除、已归档备份、清除时间已到的租户，平台租户 `default` 永远不删，删完最后一张时把它的空 schema 一起删掉。删表那一下（毫秒级）所有租户往这张表插入都要等（插入分区要锁父表核对分区范围），读、改、删和别的表不受影响；等锁期间排在它后面的这些语句也跟着等，所以拿不到锁 0.5 秒就放弃，下一批再删；还剩分区（含跳过的空分区）时租户不标已清除。这些前置条件记在 `public.tenant`、`public.tenant_backup_record` 里，运行账号能改这两张表，所以这道检查防的是程序走错流程，拦不住拿到运行账号的人（那样的人本来就能按任意租户号删光数据）。
+  - `CALL public.vogo_sync_tenant_partitions();`：新增业务表、索引、行级安全策略或改了父表的授权（如换了运行账号名）后，由建表账号执行，给在用的和已删除还没开始清除的租户补分区并同步；每处理完一个租户提交一次，不能放在事务块里执行（存储过程因此不能带 `SET` 子句）。
+- 分区的行级安全、策略和全部表权限不会随父表自动变化，由上面的函数照抄父表；租户 schema 的权限照抄 shared。函数以建表账号的身份运行，线上的建表账号不要用超级用户。直接查别的租户的 schema 读不到行（策略按 `app.tenant_id` 过滤），写入别的租户号违反分区约束。
+- 按 `ctid` 删行（保留期清理）只用在不写 schema 的表名上：落到本租户的分区，`ctid` 只在一张表里唯一；经父表时不同分区会有相同的 `ctid`。
+- 数据库参数：在父表上改结构要同时锁住它的全部分区（每个租户一张），`max_locks_per_transaction` 要留足：锁表容量约等于 `max_locks_per_transaction × (max_connections + max_prepared_transactions)`，几千个租户时建议设到 512（改了要重启）。整库 `pg_dump` 要同时锁住约 104 × 租户数张表，用它时按这个数设（3000 个租户、max_connections 为 100 时至少 3120）。AWS RDS 的自动备份是存储卷快照加事务日志，不受表数量影响。
 
 ## 索引、约束与查询
 
 - 数据唯一性必须由数据库唯一约束或唯一索引兜底；前端和后端预检查只用于改善提示。
 - 租户内唯一键、幂等键和关联键必须包含 `tenant_id`；多对多关系使用包含 `tenant_id` 与两端 ID 的唯一索引。
-- 租户表（shared 里启用 RLS 的表）的索引第一列必须是 `tenant_id`。租户表的每条查询只看一个租户，索引不以 `tenant_id` 开头时，按这个索引取数会把别的租户的行一起扫：大租户的数据越多，其他租户越慢（例如按 `created_at` 倒序取前 20 个文件，要先扫过所有比它新的别的租户的文件）。只有按全局唯一的值查、命中的只有本租户的行时才可以例外（如按对象编号查操作日志的 GIN 索引），例外登记在 `repocheck/tenant_index_contract_test.go` 的 `tenantIndexWithoutTenantPrefix` 并写明理由。
+- 租户表（shared 里启用 RLS 的表）的索引第一列必须是 `tenant_id`。租户表的每条查询只看一个租户，索引不以 `tenant_id` 开头时，按这个索引取数会把别的租户的行一起扫：大租户的数据越多，其他租户越慢（例如按 `created_at` 倒序取前 20 个文件，要先扫过所有比它新的别的租户的文件）。只有按全局唯一的值查、命中的只有本租户的行时才可以例外（如按对象编号查操作日志的 GIN 索引），例外登记在 `repocheck/tenant_index_contract_test.go` 的 `tenantIndexWithoutTenantPrefix` 并写明理由。 租户表按租户分区后，每个分区只装一个租户的行，这条规则仍保留：分区表的主键和唯一索引必须包含分区键 `tenant_id`，经 `shared.` 父表的查询也按它只读一个分区。
 - 关联表和子表按真实查询路径建立 `(tenant_id, parent_id)` 等组合索引；多对多关系表两端各建 `(tenant_id, 该端 ID)` 索引：唯一索引只能按排在前面的一端查，软删除表的唯一索引还只收未删除的行，而回收站恢复时要按任一端查已删除的关联。队列表优先评估 `(tenant_id, status, scheduled_at)`。
 - 租户表的主键是 `(tenant_id, id)`（`repocheck/tenant_index_contract_test.go` 检查）：按 `id` 排序取前 N 条的查询（列表分页、选择框、队列领取、按 `id` 游标分批）走主键只读本租户的行。主键只建在 `id` 上时，PostgreSQL 会顺着主键按 `id` 扫，边扫边丢别的租户的行：老租户按 `id` 倒序、新租户按 `id` 正序取数时，要先扫过别的租户全部更新或更早的行；本租户占全表大半时规划器也会选这条路。条件里还有固定的等值列、而这一列能筛掉本租户大部分行时，再建 `(tenant_id, 等值列, id)` 或带 `WHERE` 的部分索引（如运行中的流程实例 `(tenant_id, id) WHERE status IN ('running','blocked')`）。
 - 非唯一、没有 `WHERE` 条件的 btree 索引，列是同表另一条这样的索引（含主键）的前缀时，是被覆盖的重复索引，不再建（`repocheck/tenant_index_contract_test.go` 检查）。
@@ -126,7 +139,7 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - `jsonb` 只在需要结构查询、包含判断或局部更新时使用；GIN/GiST 索引必须由实际查询证明，禁止默认给所有 JSON 字段建 GIN 索引。
 - UPSERT 使用参数化 `INSERT ... ON CONFLICT`，冲突目标必须对应明确的唯一约束或唯一索引。
 - 禁止使用 `Raw(...).Value()` 执行 `INSERT/UPDATE/DELETE ... RETURNING`；需要返回值时使用 `Scan` 或 `Query`，不需要返回值时使用 `Exec + RowsAffected`。
-- 禁止生产请求链路执行 DDL、`VACUUM FULL`、无界大批量删除或长时间持锁操作；大表清理必须分批执行。
+- 禁止生产请求链路执行 DDL、`VACUUM FULL`、无界大批量删除或长时间持锁操作；大表清理必须分批执行。例外：建租户、恢复租户、清除租户经 `tenant_partitions.sql` 的函数建删租户分区（见「租户分区」），锁和范围由函数限定。
 - 生产新增大表索引必须评估普通 `CREATE INDEX` 的锁影响；需要并发创建时使用独立、不可包在事务中的 `CREATE INDEX CONCURRENTLY` 流程。
 
 ## MySQL 专项规范
@@ -164,20 +177,20 @@ Raw SQL 必须满足：
 
 ## 初始化 SQL、结构变更与验证
 
-- `apps/server/manifest/sql/` 只维护 PostgreSQL 当前初始化，分三类，执行人不同（`repocheck` 的 `TestInitSQLSeparatesSchemaFromAccounts` 检查）：
-  - `public.sql`、`shared.sql`：表、索引、约束、RLS 策略和种子数据。由建表账号（线上是 Archery 等平台用的账号）依次执行，不出现任何数据库账号名、`GRANT`/`REVOKE`、`ALTER DEFAULT PRIVILEGES` 或 `DO` 语句块。`shared.sql` 开头的 `set_config('app.tenant_id', 'default', false)` 要和后面的种子数据在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 `default`。
-  - `roles.sql`：线上唯一的运行账号 `vogo_app` 和它的授权。建完表后由运维用超级用户执行一次；账号名可以换成运维的命名，换名时一并改 `database.default.user`。PostgreSQL 的 `GRANT ... ON ALL TABLES` 只管执行时已有的表，所以它还对现有表的属主设了默认权限（`ALTER DEFAULT PRIVILEGES FOR ROLE`），以后建的表自动授权；换了建表账号时，对新账号也执行一次这两句。
+- `apps/server/manifest/sql/` 只维护 PostgreSQL 当前初始化，分四类，执行人不同（`repocheck` 的 `TestInitSQLSeparatesSchemaFromAccounts` 检查）：
+  - `public.sql`、`tenant_partitions.sql`、`shared.sql`：表、索引、约束、RLS 策略、租户分区函数和种子数据。由建表账号（线上是 Archery 等平台用的账号）依次执行，不出现任何数据库账号名、`GRANT`、`ALTER DEFAULT PRIVILEGES` 或 `DO` 语句块；`public.sql`、`shared.sql` 也不出现 `REVOKE`，`tenant_partitions.sql` 只把函数默认的执行权限从 `PUBLIC` 收回。`tenant_partitions.sql` 的函数以建表账号的身份建删分区，所以建表账号要一直保留本库的 `CREATE` 权限（每个租户建一个 schema），shared 下的父表也都要归它所有（挂分区、摘分区要求父表属主）；开发库和测试库的建表账号是超级用户，可视化建表建出的、归 `vogo_schema_owner` 所有的表也能挂分区。`shared.sql` 开头的 `set_config('app.tenant_id', 'default', false)` 要和后面的种子数据在同一个连接里执行：租户表强制启用 RLS，连表的属主写入也要求当前租户是 `default`。
+  - `roles.sql`：线上唯一的运行账号 `vogo_app` 和它的授权（含两个分区函数的执行权限）。建完表后由运维用超级用户执行一次；账号名可以换成运维的命名，换名时一并改 `database.default.user`。PostgreSQL 的 `GRANT ... ON ALL TABLES` 只管执行时已有的表，所以它还对现有表的属主设了默认权限（`ALTER DEFAULT PRIVILEGES FOR ROLE`），以后建的表自动授权；换了建表账号时，对新账号也执行一次这两句。
   - `devtool.sql`：开发环境的可视化建表账号 `vogo_ddl`、`vogo_schema_owner` 和受控建表函数。代码生成在生产模式禁用，线上不执行；开发库和测试库在 `roles.sql` 之后执行。
 - 同目录的 `test-data.sql`、`test-data-cleanup.sql` 不属于初始化：是后台手工测试用的全系统测试数据和它的清理，只在开发库、测试库按需手工执行，建库、集成测试和打包都不执行它们。用法、账号和覆盖范围见[手工测试数据](test-data.md)；表结构或种子变化时同步更新这两个文件。
-- 禁止在初始化 SQL 中加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理语句；数据库清理由人工执行。
+- 禁止在初始化 SQL 中加入 `DROP SCHEMA`、`DROP TABLE`、`TRUNCATE` 等破坏性清理语句；数据库清理由人工执行。唯一的例外是 `tenant_partitions.sql` 里清除租户的函数体（运行时删到期租户的分区和空 schema），初始化本身不删任何东西（`TestInitSQLDoesNotDestroyExistingDatabaseObjects` 检查）。
 - 禁止在同一 SQL 文件混写 PostgreSQL 与 MySQL 方言；未来引入 MySQL 时必须使用独立目录和独立结构契约测试。
 - 禁止只修改运行中的本地数据库；表结构变化必须同步初始化 SQL、主键、租户字段、RLS、索引、唯一约束、`CHECK`、字段注释、种子及测试。
 - 禁止在生产请求链路自动执行未经审查的结构迁移；生产 DDL 必须先评估锁、表重写、WAL/binlog、复制延迟、磁盘和回滚方案。
 - 表结构确定并应用到本地数据库后才能执行 `gf gen dao`；禁止手工修改 `dao/do/entity` 生成代码。
-- 开发库（`vogo`）由维护人自己删库重建；代码代理不对它执行写操作，也不写开发库同步脚本。测试、验证和 `gf gen dao` 连按当前 `public.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。
+- 开发库（`vogo`）由维护人自己删库重建；代码代理不对它执行写操作，也不写开发库同步脚本。测试、验证和 `gf gen dao` 连按当前 `public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的一次性库（命名 `vogo_deleted_test_<用途>`），用完删除。
 - 生成代码的列顺序和字段注释取自所连的库，本地库必须与初始化 SQL 完全一致，否则别人对新建的库重新生成时会出现无关改动：
   - 新增列写在 `CREATE TABLE` 的末尾，与本地执行 `ALTER TABLE ... ADD COLUMN` 后的位置一致；
   - 修改字段注释时，本地库同步执行同样的 `COMMENT ON COLUMN`；
-  - 无法确认本地库与初始化 SQL 一致时，连接按当前 `public.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的库执行 `gf gen dao`。
+  - 无法确认本地库与初始化 SQL 一致时，连接按当前 `public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建的库执行 `gf gen dao`。`gf gen dao` 只列父表、跳过分区，生成的代码与分区无关。
 - 结构变更至少验证：非破坏性初始化、当前结构一致、租户隔离、唯一/幂等约束、事务回滚、并发行为、执行计划和强关系孤儿检查。
 - 涉及 PostgreSQL/MySQL 兼容时必须分别在真实目标引擎运行集成测试；禁止以 SQLite、Mock 或单一方言测试代替兼容性验证。

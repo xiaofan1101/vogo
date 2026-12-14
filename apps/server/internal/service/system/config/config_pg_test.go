@@ -64,6 +64,11 @@ func TestRuntimeConfigReadsTheTenantsEnabledKeyInTheCallerTransactionPostgres(t 
 
 	suffix := snowflake.GenID()
 	tenant, otherTenant := fmt.Sprintf("cfg_read_%d", suffix), fmt.Sprintf("cfg_other_%d", suffix)
+	for _, id := range []string{tenant, otherTenant} {
+		if err := pgtest.CreateTenantTx(ctx, tx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// 这些键都没有定义，读不到配置行时返回「没有」，不会落到定义的默认值或平台值上。
 	enabledKey := fmt.Sprintf("test.runtime.enabled_%d", suffix)
 	otherTenantKey := fmt.Sprintf("test.runtime.other_tenant_%d", suffix)

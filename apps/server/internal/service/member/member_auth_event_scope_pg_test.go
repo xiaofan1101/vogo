@@ -25,6 +25,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -107,7 +108,7 @@ func TestTenantAlipayNotificationCannotRevokeAnotherTenantsIdentityPostgres(t *t
 			return err
 		}
 		attacker := fmt.Sprintf("alipay_attacker_%d", snowflake.GenID()%1_000_000_000)
-		if _, err = tx.ExecContext(ctx, "INSERT INTO public.tenant (id,name,status) VALUES($1,$1,1)", attacker); err != nil {
+		if err = pgtest.CreateTenantTx(ctx, tx, attacker); err != nil {
 			return err
 		}
 		if err = tenancy.SetTenantScopeTx(ctx, tx, attacker); err != nil {

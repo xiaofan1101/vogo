@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -72,6 +73,9 @@ func TestUserListFiltersRetainTenantIsolationPostgres(t *testing.T) {
 		foreignUser, foreignRole := snowflake.GenID(), snowflake.GenID()
 		phone := fmt.Sprint(f.User)
 		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where("id", f.User).Data(do.AdminUser{Phone: phone}).Update(); err != nil {
+			return err
+		}
+		if err := pgtest.CreateTenantTx(ctx, tx, "filter_foreign_fixture"); err != nil {
 			return err
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, "filter_foreign_fixture"); err != nil {

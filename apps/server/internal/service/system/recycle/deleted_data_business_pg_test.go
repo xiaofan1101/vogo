@@ -19,6 +19,7 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	systemdict "vogo/internal/service/system/dict"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -26,7 +27,7 @@ func TestDeletedPlatformEnvironmentUsesExplicitTargetTenantPostgres(t *testing.T
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 		tenantID := fmt.Sprintf("dd_target_%d", snowflake.GenID())
 		id := snowflake.GenID()
-		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: tenantID, Name: "deleted target test", Status: 1}).Insert(); err != nil {
+		if err := pgtest.CreateTenantTx(ctx, tx, tenantID); err != nil {
 			return err
 		}
 		if err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {

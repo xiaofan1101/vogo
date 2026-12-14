@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Cập nhật trạng thái thời gian ân hạn của tenant thất bại: {error}",
   "tenant.host_too_long": "Tên miền không được vượt quá 255 ký tự.",
   "tenant.id_taken": "Mã này đã được tenant khác sử dụng. Vui lòng dùng mã khác.",
+  "tenant.id_unavailable": "Không thể dùng mã tenant này. Vui lòng dùng mã khác.",
+  "tenant.partition_busy": "Đang tạo hoặc khôi phục một tenant khác. Vui lòng thử lại sau.",
   "tenant.id_used_by_deleted_tenant": "Mã này thuộc về một tenant đã bị xóa nên không thể dùng lại. Vui lòng dùng mã khác.",
   "tenant.inbox_expiry_reminder_content": "Tenant “{tenant}” của bạn sẽ hết hạn vào {expireAt}. Vui lòng gia hạn kịp thời để tránh ảnh hưởng đến việc sử dụng.",
   "tenant.inbox_expiry_reminder_title": "Nhắc nhở tenant sắp hết hạn",

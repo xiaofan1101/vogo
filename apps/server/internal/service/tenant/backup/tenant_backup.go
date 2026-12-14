@@ -669,6 +669,10 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		if err := restoreTenantMetadataTx(ctx, tx, sourceTenantId, targetTenantId, metadata.Raw); err != nil {
 			return err
 		}
+		// 恢复成新租户、恢复已清除的租户时它还没有分区；已有的分区只做同步。恢复的数据都写进这些分区。
+		if err := tenancy.EnsureTenantPartitionsTx(ctx, tx, targetTenantId); err != nil {
+			return err
+		}
 
 		for _, table := range tenantBackupPublicArrayTables {
 			rawRows, ok := publicTables[table]

@@ -171,6 +171,10 @@ func TestMemberExportTaskStagesTheMembersAsTheActorPostgres(t *testing.T) {
 		if err := exporttask.ExportTask().ProcessQueued(ctx); err != nil {
 			return err
 		}
+		// ProcessQueued 逐个租户进入它的数据范围，并进了这个测试事务，跑完停在最后一个租户上；回到平台租户再读任务。
+		if err := tenancy.SetTenantScopeTx(ctx, tx, consts.DefaultTenantId); err != nil {
+			return err
+		}
 		var task entity.SysExportTask
 		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: consts.DefaultTenantId}).Scan(&task); err != nil {
 			return err

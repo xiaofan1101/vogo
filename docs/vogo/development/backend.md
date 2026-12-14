@@ -33,7 +33,7 @@ apps/server/
 │   ├── consts/                 只有常量的定义
 │   └── test/                   测试辅助（pgtest、bizfixture 等）和仓库规则检查 repocheck
 ├── utility/<名称>/              通用工具：不含业务规则、不读配置、不连数据库和 Redis
-├── manifest/sql/               public.sql、shared.sql：表结构和种子；roles.sql：运行账号授权；devtool.sql：开发用可视化建表
+├── manifest/sql/               public.sql、shared.sql：表结构和种子；tenant_partitions.sql：租户分区函数；roles.sql：运行账号授权；devtool.sql：开发用可视化建表
 ├── manifest/config/            只放启动强依赖的配置
 └── hack/                       hack.mk、gf 的配置、tools/（gen-api-contract、field-catalog）
 ```
@@ -342,7 +342,7 @@ return err
 
 ## 5. 租户、事务与权限
 
-- **请求事务**：已登录的后台请求由中间件 `TenantResolver` 开一个请求事务，设置 `app.tenant_id`、`search_path` 和语句超时。`WithTenantContext` 的传播方式是 `PropagationRequired`，会并入请求事务。
+- **请求事务**：已登录的后台请求由中间件 `TenantResolver` 开一个请求事务，设置 `app.tenant_id`、`search_path`（先找本租户 schema 里的分区，再找 shared 和 public，见数据库规范「租户分区」）和语句超时。`WithTenantContext` 的传播方式是 `PropagationRequired`，会并入请求事务。
 - **租户条件**：租户业务表的查询、更新、删除一律显式带 `tenant_id`，即使有 RLS 也不省略；取租户 ID 用 `bizctx.TenantIDOrDefault(ctx)`，变量命名 `tenantID`。
 - **`transaction:"service"`**：写在 `g.Meta` 上表示跳过请求事务，由 service 自己开短事务（例如要调外部服务的接口）。这类 service：
   - 先拒绝外层已有的事务：`if gdb.TXFromCtx(ctx, g.DB().GetGroup()) != nil { ... }`；
@@ -535,7 +535,7 @@ return err
 - 业务测试用 `bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {...})`：在默认租户建好操作人、用户、角色，结束后一定回滚，service 的 `WithTenantContext` 会并入它的事务。
 - 需要已提交数据时用 `bizfixture.NewCommittedTenant` 或 `pgtest.NewTenant`；这类测试失败时可能留下数据，遇到「领到别人的记录」这类怪失败先重建测试库。不经这两者、直接连库的测试开头先调用 `pgtest.RequireDB(t)`。并发场景用 `pgtest.ContendWithHeldLocks` 复现。
 - 连库测试只连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：没开 `VOGO_RUN_DB_TESTS` 时 `pgtest.Main` 把配置里的数据库换成连不上的地址。需要 Redis 的设置 `VOGO_REDIS_INTEGRATION_ADDR`。
-- 测试库按顺序用 `manifest/sql/public.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
+- 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。测试库的连接账号是超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
 
 ### 15.3 仓库规则检查
 
@@ -552,7 +552,7 @@ return err
 
 ## 17. 新增后台模块检查清单
 
-1. `shared.sql`：建表（标准列见数据库规范）、索引、唯一约束、RLS、`COMMENT`；租户表加进 `tenantScopedTables`。
+1. `shared.sql`：建表（标准列见数据库规范，写成按 `tenant_id` 分区的父表）、索引、唯一约束、RLS、`COMMENT`，并在种子之前给平台租户建分区；租户表加进 `tenantScopedTables`。线上新增表后由建表账号执行 `CALL public.vogo_sync_tenant_partitions();` 给已有租户补分区（见数据库规范「租户分区」）。
 2. 用一次性库运行 `gf gen dao`。
 3. `api/admin/<模块>/<资源>.go`：Req/Res、校验标签写编码、上限。
 4. `internal/model`：Input/Output。

@@ -23,6 +23,7 @@ import (
 	systemconfig "vogo/internal/service/system/config"
 	systemcredential "vogo/internal/service/system/credential"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -30,7 +31,7 @@ import (
 // 返回租户 ID 和用户 ID（第一个是管理员候选，第二个是普通用户）。
 func resetTargetTenant(ctx context.Context, tx gdb.TX, withAdmin bool) (string, []int64, error) {
 	tenantID := fmt.Sprintf("pwreset_%d", snowflake.GenID()%1_000_000_000)
-	if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, tenantID, "重置管理员密码回归"); err != nil {
+	if err := pgtest.CreateTenantTx(ctx, tx, tenantID); err != nil {
 		return "", nil, err
 	}
 	users := []int64{snowflake.GenID(), snowflake.GenID()}

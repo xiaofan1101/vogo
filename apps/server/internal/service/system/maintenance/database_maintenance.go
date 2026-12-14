@@ -2,6 +2,7 @@ package maintenance
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -35,21 +36,6 @@ const (
 	// tenantPurgeDeadlineMargin 是调用方给的截止时间之前停止开新批的余量。
 	tenantPurgeDeadlineMargin = time.Minute
 )
-
-// tenantPurgeKeyColumns 登记主键不是 (tenant_id, id) 的租户表，值是主键里 tenant_id 之后的列。租户清除按主键顺序取一批，
-// 走主键索引只读这个租户的行；按 ctid 排序要把这个租户剩下的行全部读出来排序，租户占比大时还会整表扫描、读到别的租户的数据页。
-var tenantPurgeKeyColumns = map[string]string{
-	"auth_session_version":     "principal_type,principal_id",
-	"diagnostic_capture_chunk": "capture_id,seq",
-	"log_forward_cursor":       "target_id,log_type",
-}
-
-func tenantPurgeOrder(table string) string {
-	if columns, ok := tenantPurgeKeyColumns[table]; ok {
-		return columns
-	}
-	return "id"
-}
 
 var maintenanceIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
@@ -370,31 +356,6 @@ var tenantPurgePublicTableSet = func() map[string]struct{} {
 	return result
 }()
 
-func buildTenantPurgeDeleteSQL(table string) (string, error) {
-	qualified, err := tenancy.TenantQualifiedTable(table)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf(`
-		WITH victims AS (
-			SELECT ctid FROM %s
-			 WHERE tenant_id=$1
-			   AND EXISTS (
-			       SELECT 1 FROM public.tenant lifecycle
-			        WHERE lifecycle.id=$1
-			          AND lifecycle.deleted_at IS NOT NULL
-			          AND lifecycle.archive_status='purging'
-			          AND lifecycle.purge_after<=NOW()
-			   )
-			 ORDER BY %s
-			 FOR UPDATE SKIP LOCKED
-			 LIMIT $2
-		)
-		DELETE FROM %s target USING victims
-		 WHERE target.ctid=victims.ctid
-	`, qualified, tenantPurgeOrder(table), qualified), nil
-}
-
 func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
 	if _, ok := tenantPurgePublicTableSet[table]; !ok || !maintenanceIdentifierPattern.MatchString(table) {
 		return "", inputerror.Internal("maintenance.purge_target_invalid")
@@ -429,14 +390,6 @@ func buildPublicTenantPurgeDeleteSQL(table string) (string, error) {
 		DELETE FROM %s target USING victims
 		 WHERE target.ctid=victims.ctid
 	`, qualified, childGuard, qualified), nil
-}
-
-func buildTenantPurgeExistsSQL(table string) (string, error) {
-	qualified, err := tenancy.TenantQualifiedTable(table)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("SELECT EXISTS(SELECT 1 FROM %s WHERE tenant_id=$1 LIMIT 1)", qualified), nil
 }
 
 func buildPublicTenantPurgeExistsSQL(table string) (string, error) {
@@ -572,19 +525,27 @@ func ClaimTenantPurge(ctx context.Context, tenantId string) (bool, error) {
 	return claimed, err
 }
 
-// PurgeTenantDataBatch 给一个正在清除的租户删一批：每张表最多删 tenantPurgeBatchSize 行，删完时把租户标成已清除。
+// PurgeTenantDataBatch 给一个正在清除的租户删一批：删掉它在租户业务表上的分区，平台表每张最多删 tenantPurgeBatchSize 行，
+// 删完时把租户标成已清除。
 func PurgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, error) {
 	completed, _, err := purgeTenantDataBatch(ctx, scope)
 	return completed, err
 }
 
-// purgeTenantDataBatch 同 PurgeTenantDataBatch，另外返回这一批删了多少行。
+// purgeTenantDataBatch 同 PurgeTenantDataBatch，另外返回这一批删了多少：删掉的分区数加上平台表删掉的行数。
 func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, int64, error) {
 	// 租户归档当前是 JSON 数据快照，附件只保存对象定位元数据；这里仅清理数据库记录，
 	// 不删除归档恢复仍依赖的 local/S3/MinIO/OSS 对象。
+	purging, err := tenantIsPurging(ctx, scope.Id)
+	if err != nil || !purging {
+		return false, 0, err
+	}
+	deleted, err := dropPurgingTenantPartitions(ctx, scope.Id)
+	if err != nil {
+		return false, 0, err
+	}
 	completed := false
-	var deleted int64
-	err := tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+	err = tenancy.Service().WithResolvedTenantContext(ctx, scope, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
 		var state struct {
 			ArchiveStatus string `json:"archive_status"`
 		}
@@ -596,21 +557,6 @@ func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, i
 		}
 		if state.ArchiveStatus != "purging" {
 			return nil
-		}
-		for _, table := range tenancy.TenantScopedTableNames() {
-			query, err := buildTenantPurgeDeleteSQL(table)
-			if err != nil {
-				return err
-			}
-			result, err := tx.ExecContext(ctx, query, scope.Id, tenantPurgeBatchSize)
-			if err != nil {
-				return err
-			}
-			rows, err := result.RowsAffected()
-			if err != nil {
-				return err
-			}
-			deleted += rows
 		}
 		for _, table := range tenantPurgePublicTables {
 			query, err := buildPublicTenantPurgeDeleteSQL(table)
@@ -648,19 +594,45 @@ func purgeTenantDataBatch(ctx context.Context, scope tenancy.ScopeInfo) (bool, i
 	return completed, deleted, err
 }
 
+func tenantIsPurging(ctx context.Context, tenantId string) (bool, error) {
+	value, err := g.DB().Ctx(ctx).Raw(`
+		SELECT archive_status FROM public.tenant WHERE id=$1 AND deleted_at IS NOT NULL
+	`, tenantId).Value()
+	if err != nil && !pgmodel.IsNoRows(err) {
+		return false, err
+	}
+	return value.String() == "purging", nil
+}
+
+// dropPurgingTenantPartitions 删掉正在清除的租户的全部分区，返回删掉的分区数。分区整张删掉，不用分批删行；要删哪些按
+// 数据库目录里这个租户实际有的分区（含代码里还没登记、经 Archery 新加的表）。每张表一个短事务（删分区要独占父表），
+// 有长查询正占着这张表、拿不到锁时跳过，下一批或下次运行再删；没删完时租户不会标成已清除。
+func dropPurgingTenantPartitions(ctx context.Context, tenantId string) (int64, error) {
+	tables, err := tenancy.TenantPartitionTables(ctx, tenantId)
+	if err != nil {
+		return 0, err
+	}
+	var dropped int64
+	for _, table := range tables {
+		ok, err := tenancy.DropTenantPartition(ctx, tenantId, table)
+		if errors.Is(err, tenancy.ErrTenantPartitionBusy) {
+			continue
+		}
+		if err != nil {
+			return dropped, err
+		}
+		if ok {
+			dropped++
+		}
+	}
+	return dropped, nil
+}
+
+// tenantPurgeHasRemainingRowsTx 报告租户还有没有没清掉的数据：还剩分区（拿不到锁跳过的、空的也算），或平台表里还有行。
 func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId string) (bool, error) {
-	for _, table := range tenancy.TenantScopedTableNames() {
-		query, err := buildTenantPurgeExistsSQL(table)
-		if err != nil {
-			return false, err
-		}
-		value, err := tx.Ctx(ctx).Raw(query, tenantId).Value()
-		if err != nil {
-			return false, err
-		}
-		if value.Bool() {
-			return true, nil
-		}
+	tables, err := tenancy.TenantPartitionTables(ctx, tenantId)
+	if err != nil || len(tables) > 0 {
+		return len(tables) > 0, err
 	}
 	for _, table := range tenantPurgePublicTables {
 		query, err := buildPublicTenantPurgeExistsSQL(table)

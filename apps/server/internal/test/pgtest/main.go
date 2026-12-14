@@ -1,6 +1,7 @@
 package pgtest
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -36,6 +37,12 @@ func Main(m *testing.M) {
 		os.Exit(1)
 	}
 	code := m.Run()
+	// 只是收拾测试库，不算测试结果：有的测试在子进程里故意把数据库换成连不上的地址，那时这里连不上库。
+	if os.Getenv(RunDBTestsEnv) == "1" {
+		if err = dropOrphanTenantPartitions(context.Background()); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: drop orphan tenant partitions: %v\n", err)
+		}
+	}
 	restoreRedis()
 	if err = restore(); err != nil {
 		fmt.Fprintf(os.Stderr, "restore PostgreSQL integration database configuration: %v\n", err)

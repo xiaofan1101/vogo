@@ -61,7 +61,7 @@ func seedTwoTenantAdmins(t *testing.T) adminTenantSeed {
 	seed := adminTenantSeed{tenant: fmt.Sprintf("adm_%d", snowflake.GenID()%1e9), role: snowflake.GenID(), first: snowflake.GenID(), second: snowflake.GenID()}
 	t.Cleanup(func() { deleteTenantRows(t, seed.tenant) })
 	err := g.DB().Transaction(context.Background(), func(ctx context.Context, tx gdb.TX) error {
-		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, seed.tenant, "管理员互删回归"); err != nil {
+		if err := pgtest.CreateTenantTx(ctx, tx, seed.tenant); err != nil {
 			return err
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, seed.tenant); err != nil {

@@ -40,6 +40,7 @@ func newReleaseRetentionTenant(t *testing.T) tenancy.ScopeInfo {
 	if _, err := g.DB().Exec(context.Background(), `INSERT INTO public.tenant (id, name) VALUES ($1, $2)`, tenantID, "config release retention"); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, tenantID)
 	scope, err := tenancy.Service().GetTenantScope(context.Background(), tenantID)
 	if err != nil {
 		t.Fatal(err)

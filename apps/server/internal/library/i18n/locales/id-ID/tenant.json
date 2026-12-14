@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Gagal menonaktifkan tenant yang masa tenggangnya telah berakhir: {error}",
   "tenant.host_too_long": "Domain tidak boleh lebih dari 255 karakter.",
   "tenant.id_taken": "ID ini sudah digunakan oleh tenant lain. Gunakan ID lain.",
+  "tenant.id_unavailable": "ID tenant ini tidak dapat digunakan. Gunakan ID lain.",
+  "tenant.partition_busy": "Tenant lain sedang dibuat atau dipulihkan. Coba lagi nanti.",
   "tenant.id_used_by_deleted_tenant": "ID ini milik tenant yang telah dihapus dan tidak dapat digunakan ulang. Gunakan ID lain.",
   "tenant.inbox_expiry_reminder_content": "Tenant Anda “{tenant}” akan kedaluwarsa pada {expireAt}. Perpanjang tepat waktu agar layanan tidak terputus.",
   "tenant.inbox_expiry_reminder_title": "Tenant Anda akan segera kedaluwarsa",

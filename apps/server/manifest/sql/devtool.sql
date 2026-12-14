@@ -199,8 +199,9 @@ BEGIN
         column_definitions := array_append(column_definitions, format('PRIMARY KEY (tenant_id, %I)', primary_column));
     END IF;
 
+    -- 租户业务表都按 tenant_id 列表分区（每个租户一个分区，见 tenant_partitions.sql）。
     EXECUTE format(
-        'CREATE TABLE %I.%I (%s)',
+        'CREATE TABLE %I.%I (%s) PARTITION BY LIST (tenant_id)',
         target_schema,
         target_table,
         array_to_string(column_definitions, ', ')
@@ -248,11 +249,18 @@ BEGIN
     LOOP
         EXECUTE format('GRANT USAGE, SELECT, UPDATE ON SEQUENCE %I.%I TO vogo_app', sequence_info.schema_name, sequence_info.sequence_name);
     END LOOP;
+
+    -- 给所有没删除的租户建好这张表的分区。分区函数以建表账号的身份执行；开发环境的建表账号是超级用户，
+    -- 能把分区挂到归 vogo_schema_owner 所有的父表上。
+    PERFORM public.vogo_create_tenant_partitions(tenant.id) FROM public.tenant tenant WHERE tenant.deleted_at IS NULL;
 END
 $vogo_create_visual_table$;
 ALTER FUNCTION public.vogo_create_visual_table(text, jsonb, text) OWNER TO vogo_schema_owner;
 REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, jsonb, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, jsonb, text) FROM vogo_app;
 GRANT EXECUTE ON FUNCTION public.vogo_create_visual_table(text, jsonb, text) TO vogo_ddl;
+-- 受控建表函数建完表后给每个租户建分区：要能读租户列表、调用分区函数。
+GRANT SELECT (id, deleted_at) ON public.tenant TO vogo_schema_owner;
+GRANT EXECUTE ON FUNCTION public.vogo_create_tenant_partitions(text) TO vogo_schema_owner;
 
 COMMIT;

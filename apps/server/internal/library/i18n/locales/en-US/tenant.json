@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Failed to disable tenants whose grace period has ended: {error}",
   "tenant.host_too_long": "The domain cannot exceed 255 characters.",
   "tenant.id_taken": "This ID is already used by another tenant. Use a different ID.",
+  "tenant.id_unavailable": "This tenant ID cannot be used. Use a different ID.",
+  "tenant.partition_busy": "Another tenant is being created or restored. Try again later.",
   "tenant.id_used_by_deleted_tenant": "This ID belongs to a deleted tenant and cannot be reused. Use a different ID.",
   "tenant.inbox_expiry_reminder_content": "Your tenant \"{tenant}\" expires at {expireAt}. Renew it in time to avoid interruption.",
   "tenant.inbox_expiry_reminder_title": "Your tenant is about to expire",

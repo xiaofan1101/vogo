@@ -307,6 +307,10 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		if err != nil {
 			return err
 		}
+		// 先给新租户建好每张租户业务表的分区，下面写入的租户数据都落在这些分区里。
+		if err = tenancy.EnsureTenantPartitionsTx(ctx, tx, tenantId); err != nil {
+			return err
+		}
 
 		if err = tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
 			return err

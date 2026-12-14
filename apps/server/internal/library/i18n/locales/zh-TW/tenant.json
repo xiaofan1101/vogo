@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "更新租戶寬限期狀態失敗：{error}",
   "tenant.host_too_long": "網域不能超過255個字元",
   "tenant.id_taken": "該編號已被其他租戶使用，請換一個編號",
+  "tenant.id_unavailable": "這個租戶編號不可用，請換一個編號",
+  "tenant.partition_busy": "其他租戶正在建立或還原，請稍後重試",
   "tenant.id_used_by_deleted_tenant": "該編號屬於已刪除的租戶，不能再用，請換一個編號",
   "tenant.inbox_expiry_reminder_content": "您的租戶「{tenant}」將於 {expireAt} 到期，請及時續費以免影響正常使用。",
   "tenant.inbox_expiry_reminder_title": "租戶即將到期提醒",

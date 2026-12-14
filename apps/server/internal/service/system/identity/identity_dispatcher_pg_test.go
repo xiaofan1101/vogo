@@ -19,6 +19,7 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -32,6 +33,7 @@ func TestIdentityAdmissionAcrossWorkersPostgres(t *testing.T) {
 		if _, err := pgmodel.Public(context.Background(), dao.Tenant).Data(do.Tenant{Id: id, Name: "身份调度测试", Status: 1}).Insert(); err != nil {
 			t.Fatal(err)
 		}
+		pgtest.UseTenantPartitions(t, id)
 	}
 	t.Cleanup(func() {
 		for _, id := range []string{tenant, other} {

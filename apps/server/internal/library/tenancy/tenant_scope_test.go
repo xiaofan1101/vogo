@@ -6,9 +6,12 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestTenantSearchPathUsesTransactionLocalSharedSchema(t *testing.T) {
+// 租户事务先找本租户 schema 里的分区，再找 shared 下的父表和 public 的平台表；schema 名由租户号算出，与数据库函数的算法相同。
+func TestTenantSearchPathPutsTheTenantPartitionsFirst(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(tenantSearchPathSQL, "SET LOCAL search_path TO shared, public")
+		t.Assert(TenantSchema("acme"), "t_822b33ad87c148a0")
+		t.Assert(TenantSchema("default"), "t_37a8eec1ce19687d")
+		t.Assert(tenantSearchPathSQL("acme"), `SET LOCAL search_path TO "t_822b33ad87c148a0", shared, public, pg_temp`)
 	})
 }
 

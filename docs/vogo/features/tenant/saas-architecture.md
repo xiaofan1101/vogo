@@ -33,13 +33,13 @@
 ### 数据库
 
 - `public.tenant` 记录租户元数据。
-- 只支持共享模式：所有租户业务表都在 `shared` schema，表级 RLS 通过 `tenant_id = current_setting('app.tenant_id', true)` 隔离；不再为租户创建独立 schema。
+- 租户业务表的父表都在 `shared` schema，按 `tenant_id` 列表分区，每个租户一个分区：租户的分区放在它自己的 schema `t_<租户号 sha256 的前 16 位>` 里，表名与父表相同。租户事务的 `search_path` 先找本租户的 schema，不写 schema 的表名直接落到本租户的分区；父表和每个分区都启用并强制 RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离。分区由 `tenant_partitions.sql` 的数据库函数建删，细则见[数据库开发规范](../../development/database.md)「租户分区」。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
 - 单租户配额覆盖存在 `public.tenant` 的三列上：`quota_max_users`、`quota_max_storage`（0 表示不限，为空用套餐的值），以及后台限流倍率 `quota_rate_limit_scale`。全站请求限流（`internal/library/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
 - `database.ddl` 只给开发环境的可视化建表用（代码生成在生产模式禁用），使用 `vogo_ddl` 专用登录角色，由 `devtool.sql` 准备，线上不需要。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
 - Server 配置里没有数据库超级用户连接；初始化数据库由运维用超级用户手工执行，不经过 Server。
-- `public.sql`、`shared.sql` 由建表账号执行，`roles.sql` 由运维建完表后执行，都不经过 Server；`vogo_app` 只有 public/shared 数据权限，没有数据库或 schema `CREATE`。生产启动只连运行账号，并校验它的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
+- `public.sql`、`tenant_partitions.sql`、`shared.sql` 由建表账号执行，`roles.sql` 由运维建完表后执行，都不经过 Server；`vogo_app` 只有 public/shared 和各租户分区的数据权限，没有数据库或 schema `CREATE`，建租户、清除租户时只能调用分区函数，由函数以建表账号的身份建删分区。生产启动只连运行账号，并校验它的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
 - 生产启动还会拒绝空的或仓库默认的 `database.default.pass`；GoFrame `link` 配置先由框架解析为连接节点后检查 `Pass`，错误信息只标识配置键，不回显密码或原始连接串。
 - `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）只拥有可视化建表的 `SECURITY DEFINER` 函数和它新建的表：没有数据库 `CREATE`，也没有既有业务表的读写权限。函数固定安全 `search_path` 并撤销 `PUBLIC EXECUTE`。
 - 可视化建表函数固定在 `shared` schema 建表，独立校验标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。请求事务的 search_path 是 `shared, public`，所以可视化建表拒绝与 public、pg_catalog 中任何关系同名的表名（建表函数与服务端各检查一次），public 表的读写一律经 `pgmodel.Public/PublicTX` 写明 schema，契约测试禁止直接用 public 表的 DAO。
@@ -50,8 +50,8 @@
 
 | 租户 | 作用 | 数据位置 | 权限定位 |
 | --- | --- | --- | --- |
-| `default` | 平台运营方 | shared schema 中 `tenant_id='default'` + public 全局表 | 可管理租户、套餐、代码生成、平台统计 |
-| 普通租户 shared | 标准 SaaS 租户 | shared schema + RLS | 管理自己租户内用户、角色、菜单、系统配置和业务数据 |
+| `default` | 平台运营方 | 自己的分区（`t_37a8eec1ce19687d`）+ public 全局表 | 可管理租户、套餐、代码生成、平台统计 |
+| 普通租户 | 标准 SaaS 租户 | 自己的分区（`t_<哈希>` schema）+ RLS | 管理自己租户内用户、角色、菜单、系统配置和业务数据 |
 | private 模式 | 私有化部署 | 默认租户 | 单租户部署，忽略外部租户选择 |
 
 ### 创建租户流程
@@ -60,10 +60,11 @@
 
 1. 平台管理员提交租户信息和套餐。
 2. 后端写入 `public.tenant`。
-3. 切换到新租户上下文（`shared` schema + `app.tenant_id`）。
-4. 创建租户管理员账号。
-5. 按套餐菜单初始化租户菜单、角色和角色菜单关系；内置租户管理员角色对员工邮箱、手机号（字段目录里默认隐藏）可见可编辑，没有隐藏字段。
-6. 返回初始管理员密码。
+3. 在同一事务里给新租户建好每张租户业务表的分区（`tenancy.EnsureTenantPartitionsTx`）。
+4. 切换到新租户上下文（本租户 schema、`shared` 和 `public` 的 `search_path` + `app.tenant_id`）。
+5. 创建租户管理员账号。
+6. 按套餐菜单初始化租户菜单、角色和角色菜单关系；内置租户管理员角色对员工邮箱、手机号（字段目录里默认隐藏）可见可编辑，没有隐藏字段。
+7. 返回初始管理员密码。
 
 ### 平台租户与租户生命周期约束
 

@@ -179,6 +179,9 @@ func TestEmployeeRejectsForeignPeopleAndDepartmentsPostgres(t *testing.T) {
 		tenant, foreign := bizctx.TenantID(ctx), "employee_foreign_fixture"
 		userID, deptID := snowflake.GenID(), snowflake.GenID()
 		name := fmt.Sprintf("foreign_person_%d", userID)
+		if err := pgtest.CreateTenantTx(ctx, tx, foreign); err != nil {
+			return err
+		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign); err != nil {
 			return err
 		}

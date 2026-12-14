@@ -441,7 +441,8 @@ func initSQLTableColumns(t *gtest.T, path string, table string) map[string]bool 
 	content, err := os.ReadFile(path)
 	t.AssertNil(err)
 
-	pattern := regexp.MustCompile(`(?s)CREATE TABLE ` + regexp.QuoteMeta(table) + ` \((.*?)\n\);`)
+	// shared 下的租户业务表是按 tenant_id 分区的父表，建表语句以 ") PARTITION BY LIST (tenant_id);" 结尾。
+	pattern := regexp.MustCompile(`(?s)CREATE TABLE ` + regexp.QuoteMeta(table) + ` \((.*?)\n\)(?: PARTITION BY LIST \(tenant_id\))?;`)
 	matches := pattern.FindStringSubmatch(string(content))
 	t.Assert(len(matches), 2)
 

@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Kiracıların ek süre durumu güncellenemedi: {error}",
   "tenant.host_too_long": "Alan adı en fazla 255 karakter olabilir.",
   "tenant.id_taken": "Bu kimlik başka bir kiracı tarafından kullanılıyor. Farklı bir kimlik kullanın.",
+  "tenant.id_unavailable": "Bu kiracı kimliği kullanılamaz. Farklı bir kimlik kullanın.",
+  "tenant.partition_busy": "Başka bir kiracı oluşturuluyor veya geri yükleniyor. Daha sonra tekrar deneyin.",
   "tenant.id_used_by_deleted_tenant": "Bu kimlik silinmiş bir kiracıya ait ve yeniden kullanılamaz. Farklı bir kimlik kullanın.",
   "tenant.inbox_expiry_reminder_content": "“{tenant}” adlı kiracınızın süresi {expireAt} tarihinde doluyor. Kesinti yaşamamak için zamanında yenileyin.",
   "tenant.inbox_expiry_reminder_title": "Kiracınızın süresi dolmak üzere",

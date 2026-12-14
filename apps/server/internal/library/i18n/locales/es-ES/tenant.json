@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "No se pudo actualizar el estado del periodo de gracia de los inquilinos: {error}",
   "tenant.host_too_long": "El dominio no puede superar los 255 caracteres.",
   "tenant.id_taken": "Este ID ya lo usa otro inquilino. Use otro ID.",
+  "tenant.id_unavailable": "Este ID de inquilino no se puede usar. Use otro ID.",
+  "tenant.partition_busy": "Se está creando o restaurando otro inquilino. Inténtelo de nuevo más tarde.",
   "tenant.id_used_by_deleted_tenant": "Este ID pertenece a un inquilino eliminado y no se puede reutilizar. Use otro ID.",
   "tenant.inbox_expiry_reminder_content": "Su inquilino «{tenant}» vencerá el {expireAt}. Renuévelo a tiempo para no interrumpir su uso normal.",
   "tenant.inbox_expiry_reminder_title": "Su inquilino está a punto de vencer",

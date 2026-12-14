@@ -17,12 +17,12 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
-	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemaccess "vogo/internal/service/system/access"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -37,7 +37,7 @@ func withManagedAPIFixture(t *testing.T, run func(context.Context, gdb.TX, *mana
 	t.Helper()
 	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, _ bizfixture.Fixture) error {
 		f := &managedAPIFixture{tenant: fmt.Sprintf("api_test_%d", snowflake.GenID()), actor: snowflake.GenID(), role: snowflake.GenID(), app: snowflake.GenID(), env: snowflake.GenID()}
-		if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{Id: f.tenant, Name: "API test", Status: 1}).Insert(); err != nil {
+		if err := pgtest.CreateTenantTx(ctx, tx, f.tenant); err != nil {
 			return err
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, f.tenant); err != nil {

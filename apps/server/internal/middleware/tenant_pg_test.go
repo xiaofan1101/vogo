@@ -103,8 +103,9 @@ func TestRequestTransactionSetsStatementTimeoutPostgres(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if searchPath.String() != "shared, public" {
-				return fmt.Errorf("tenant search_path = %q, want shared, public", searchPath.String())
+			// 先找平台租户自己的分区，再找 shared 下的父表和 public 的平台表。
+			if want := tenancy.TenantSchema("default") + ", shared, public, pg_temp"; searchPath.String() != want {
+				return fmt.Errorf("tenant search_path = %q, want %q", searchPath.String(), want)
 			}
 			value, err := tx.GetValue("SHOW statement_timeout")
 			timeout = value.String()
@@ -247,6 +248,7 @@ func TestSMSSendCommitsIntentBeforeHTTPAndPreservesOutcomePostgres(t *testing.T)
 			if _, err := dao.Tenant.Ctx(context.Background()).Data(do.Tenant{Id: tenant, Name: "SMS transaction regression", Status: 1}).Insert(); err != nil {
 				t.Fatal(err)
 			}
+			pgtest.UseTenantPartitions(t, tenant)
 			t.Cleanup(func() {
 				for _, query := range []string{
 					"DELETE FROM shared.sms_send_log WHERE tenant_id=$1",

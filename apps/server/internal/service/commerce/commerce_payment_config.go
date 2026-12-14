@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/operlog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/utility/snowflake"
 )
@@ -309,11 +310,8 @@ func loadPaymentProviderConfigOverrides(ctx context.Context, cfg *paymentProvide
 	return nil
 }
 
+// withPlatformPaymentConfigScope 在独立的平台租户事务里读支付配置。不能并进调用方的请求事务：只改 app.tenant_id 会让
+// 请求事务剩下的部分停在平台租户上，而 search_path 还指向请求租户的分区，两者对不上。
 func withPlatformPaymentConfigScope(ctx context.Context, fn func(ctx context.Context, tx gdb.TX) error) error {
-	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', 'default', true)"); err != nil {
-			return err
-		}
-		return fn(ctx, tx)
-	})
+	return tenancy.Service().WithNewTenantContext(ctx, consts.DefaultTenantId, fn)
 }

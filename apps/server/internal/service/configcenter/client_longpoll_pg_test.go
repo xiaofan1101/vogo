@@ -67,6 +67,7 @@ func newClientSubscriptionFixture(t *testing.T) clientSubscriptionFixture {
 	if _, err := g.DB().Exec(fx.ctx, `INSERT INTO public.tenant (id, name) VALUES ($1, $2)`, fx.tenantID, "config long poll regression"); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, fx.tenantID)
 	t.Cleanup(func() {
 		cleanupErr := tenancy.Service().WithTenantContext(context.Background(), fx.tenantID, func(ctx context.Context, tx gdb.TX) error {
 			for _, table := range clientSubscriptionTables {

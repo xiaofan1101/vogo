@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "テナントの猶予期間ステータスの更新に失敗しました：{error}",
   "tenant.host_too_long": "ドメインは255文字以内で入力してください",
   "tenant.id_taken": "この ID は既に別のテナントで使用されています。別の ID を指定してください",
+  "tenant.id_unavailable": "このテナント ID は使用できません。別の ID を指定してください",
+  "tenant.partition_busy": "別のテナントを作成または復元中です。しばらくしてから再試行してください",
   "tenant.id_used_by_deleted_tenant": "この ID は削除済みのテナントのものであるため、再利用できません。別の ID を指定してください",
   "tenant.inbox_expiry_reminder_content": "お使いのテナント「{tenant}」は {expireAt} に有効期限を迎えます。ご利用に支障が出ないよう、早めに更新してください。",
   "tenant.inbox_expiry_reminder_title": "テナントの有効期限が近づいています",

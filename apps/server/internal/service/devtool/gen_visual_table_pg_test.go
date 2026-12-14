@@ -109,12 +109,13 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 	for _, want := range []string{
 		"CREATE TABLE shared." + table + " (\n    id bigint NOT NULL,\n    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,",
 		"    amount numeric(10,2) DEFAULT 0,",
-		"    CONSTRAINT " + table + "_pkey PRIMARY KEY (tenant_id, id)\n);",
+		"    CONSTRAINT " + table + "_pkey PRIMARY KEY (tenant_id, id)\n) PARTITION BY LIST (tenant_id);",
 		"COMMENT ON TABLE shared." + table + " IS '可视化示例''表';",
 		"COMMENT ON COLUMN shared." + table + ".name IS '名称';",
 		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
 		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table + " USING (",
 		"ALTER TABLE shared." + table + " FORCE ROW LEVEL SECURITY;",
+		"SELECT public.vogo_create_tenant_partitions('default');",
 	} {
 		if !strings.Contains(block, want) {
 			t.Errorf("the init SQL statements lack %q:\n%s", want, block)

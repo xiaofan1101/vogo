@@ -19,6 +19,7 @@ import (
 	systemrole "vogo/internal/service/system/role"
 	systemuser "vogo/internal/service/system/user"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -100,7 +101,7 @@ func TestAdministratorsCannotLockThemselvesOutPostgres(t *testing.T) {
 
 		// 租户管理员角色只存在于普通租户。
 		tenant, tenantActor, tenantAdmin, menu := fmt.Sprintf("lock_%d", snowflake.GenID()%1e9), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
-		if _, err := tx.Exec(`INSERT INTO public.tenant (id, name, status) VALUES ($1, $2, 1)`, tenant, "自锁回归"); err != nil {
+		if err := pgtest.CreateTenantTx(ctx, tx, tenant); err != nil {
 			return err
 		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, tenant); err != nil {

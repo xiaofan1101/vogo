@@ -46,6 +46,7 @@ func TestMissingRecordsFailClosedWithBusinessCodesPostgres(t *testing.T) {
 	if _, err := g.DB().Exec(context.Background(), "INSERT INTO public.tenant (id, name) VALUES ($1, $2)", tenantID, "empty result regression"); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, tenantID)
 	t.Cleanup(func() {
 		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant WHERE id=$1", tenantID); err != nil {
 			t.Error(err)

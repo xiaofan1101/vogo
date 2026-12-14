@@ -130,39 +130,14 @@ func TestSmsRecoverySQLIsBoundedAndNeverResends(t *testing.T) {
 	}
 }
 
-func TestTenantPurgeDeleteSQLIsBoundedAndWhitelisted(t *testing.T) {
-	sql, err := buildTenantPurgeDeleteSQL("tenant_member")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lower := strings.ToLower(sql)
-	for _, expected := range []string{
-		"shared.tenant_member", "tenant_id=$1", "limit $2", "for update skip locked", "order by id",
-		"archive_status='purging'", "purge_after<=now()",
-	} {
-		if !strings.Contains(lower, expected) {
-			t.Fatalf("tenant purge SQL missing %q", expected)
-		}
-	}
-	// 按 ctid 排序要把这个租户剩下的行全部读出来排序，租户占比大时整表扫描、读到别的租户的数据页；按主键顺序走主键索引。
-	if strings.Contains(lower, "order by ctid") {
-		t.Fatal("tenant purge must take a batch in primary-key order, not ctid order")
-	}
-	sessionSQL, err := buildTenantPurgeDeleteSQL("auth_session_version")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(strings.ToLower(sessionSQL), "order by principal_type,principal_id") {
-		t.Fatalf("a table keyed by (tenant_id, ...) without id must follow its own primary key:\n%s", sessionSQL)
-	}
-	if _, err = buildTenantPurgeDeleteSQL("unknown_table"); err == nil {
-		t.Fatal("tenant purge must reject a non-tenant table")
-	}
+// 租户业务表的数据随分区整张删掉（tenancy.DropTenantPartition），平台表按租户分批删：每批有上限、表名走白名单。
+func TestPublicTenantPurgeDeleteSQLIsBoundedAndWhitelisted(t *testing.T) {
 	publicSQL, err := buildPublicTenantPurgeDeleteSQL("tenant_order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lower = strings.ToLower(publicSQL); !strings.Contains(lower, "public.tenant_order") || !strings.Contains(lower, "limit $2") {
+	lower := strings.ToLower(publicSQL)
+	if !strings.Contains(lower, "public.tenant_order") || !strings.Contains(lower, "limit $2") {
 		t.Fatal("public tenant purge SQL must stay bounded and schema-qualified")
 	}
 	if strings.Contains(lower, "order by") {

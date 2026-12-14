@@ -164,7 +164,7 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 		var rows gdb.Result
 		// 已删除的租户也要扫，直接按编号进入它的数据范围（不经「租户存在」检查）。
 		err := tenancy.Service().WithResolvedTenantContext(ctx, tenancy.ScopeInfo{Id: tenant}, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-			query := tx.Model(field.Table).Ctx(ctx).Unscoped().Fields(field.Key, field.Column)
+			query := tenantFieldModel(ctx, tx, field, tenant).Fields(field.Key, field.Column)
 			if field.JSON {
 				query = query.Where(field.Column+"::text LIKE ?", "%"+envelope.Prefix+"%")
 			} else {
@@ -179,7 +179,7 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 				return err
 			}
 			for _, row := range rows {
-				if err := rewrapRow(ctx, tx, rewrapper, field, row, status); err != nil {
+				if err := rewrapRow(ctx, tx, rewrapper, field, tenant, row, status); err != nil {
 					return err
 				}
 			}
@@ -197,7 +197,17 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 	}
 }
 
-func rewrapRow(ctx context.Context, tx gdb.TX, rewrapper *envelope.Rewrapper, field envelope.Field, row gdb.Record, status *RewrapStatus) error {
+// tenantFieldModel 返回一个字段所在表的查询：租户业务表带上租户条件。shared 下的表是按 tenant_id 分区的父表，
+// 只靠行级安全过滤时数据库规划查询要把所有租户的分区都过一遍、全部加锁；带上租户条件只读这个租户的分区。
+func tenantFieldModel(ctx context.Context, tx gdb.TX, field envelope.Field, tenant string) *gdb.Model {
+	query := tx.Model(field.Table).Ctx(ctx).Unscoped()
+	if !field.Platform {
+		query = query.Where("tenant_id", tenant)
+	}
+	return query
+}
+
+func rewrapRow(ctx context.Context, tx gdb.TX, rewrapper *envelope.Rewrapper, field envelope.Field, tenant string, row gdb.Record, status *RewrapStatus) error {
 	status.Rows++
 	original := row[field.Column].String()
 	updated, changed := original, false
@@ -226,7 +236,7 @@ func rewrapRow(ctx context.Context, tx gdb.TX, rewrapper *envelope.Rewrapper, fi
 		return nil
 	}
 	// 登记的字段分布在各模块的表里，没有对应的 do 结构体，按「列名, 值」单列更新。
-	_, err := tx.Model(field.Table).Ctx(ctx).Unscoped().Data(field.Column, updated).
+	_, err := tenantFieldModel(ctx, tx, field, tenant).Data(field.Column, updated).
 		Where(field.Key, row[field.Key].Val()).Update()
 	return err
 }

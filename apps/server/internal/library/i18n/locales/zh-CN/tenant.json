@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "更新租户宽限期状态失败：{error}",
   "tenant.host_too_long": "域名不能超过255个字符",
   "tenant.id_taken": "该编号已被其他租户使用，请换一个编号",
+  "tenant.id_unavailable": "这个租户编号不可用，请换一个编号",
+  "tenant.partition_busy": "其他租户正在创建或恢复，请稍后重试",
   "tenant.id_used_by_deleted_tenant": "该编号属于已删除的租户，不能再用，请换一个编号",
   "tenant.inbox_expiry_reminder_content": "您的租户「{tenant}」将于 {expireAt} 到期，请及时续费以免影响正常使用。",
   "tenant.inbox_expiry_reminder_title": "租户即将到期提醒",

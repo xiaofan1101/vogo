@@ -19,11 +19,8 @@ type ScopeInfo struct {
 	Id string `json:"id"`
 }
 
-// sharedSchema 是所有租户业务表所在的 schema，租户之间按 tenant_id + RLS 隔离。
+// sharedSchema 是租户业务表的父表所在的 schema：父表按 tenant_id 分区，每个租户的分区在租户自己的 schema 里（见 tenant_partition.go），租户之间另按 RLS 隔离。
 const sharedSchema = "shared"
-
-// tenantSearchPathSQL 把请求事务的表解析固定到共享 schema，平台表仍从 public 解析。
-const tenantSearchPathSQL = "SET LOCAL search_path TO " + sharedSchema + ", public"
 
 var tenantScopedTables = []string{
 	"admin_identity_source",
@@ -180,12 +177,12 @@ func TenantQualifiedTable(table string) (string, error) {
 	return sharedSchema + "." + table, nil
 }
 
-// SetTenantScopeTx 在事务内设置可信租户上下文：RLS 使用的 app.tenant_id、共享 schema 的 search_path 和语句超时。
+// SetTenantScopeTx 在事务内设置可信租户上下文：RLS 使用的 app.tenant_id、指向本租户分区的 search_path 和语句超时。
 func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId string) error {
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, tenantSearchPathSQL); err != nil {
+	if _, err := tx.ExecContext(ctx, tenantSearchPathSQL(tenantId)); err != nil {
 		return err
 	}
 	return ApplyStatementTimeoutTx(ctx, tx)

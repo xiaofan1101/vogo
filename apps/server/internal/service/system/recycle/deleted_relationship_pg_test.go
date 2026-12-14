@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
@@ -27,7 +28,10 @@ func TestDeletedRoleBindingRemainsStoredAndCanBeReassignedPostgres(t *testing.T)
 		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO shared, public"); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", "deleted_binding_test"); err != nil {
+		if err := pgtest.CreateTenantTx(ctx, tx, "deleted_binding_test"); err != nil {
+			return err
+		}
+		if err := tenancy.SetTenantScopeTx(ctx, tx, "deleted_binding_test"); err != nil {
 			return err
 		}
 		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{

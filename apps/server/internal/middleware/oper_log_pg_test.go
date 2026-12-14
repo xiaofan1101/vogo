@@ -37,6 +37,7 @@ func TestOperationAuditFinalOutcomePostgres(t *testing.T) {
 	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,status) VALUES ($1,$1,1)", tenant); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, tenant)
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_log WHERE tenant_id=$1", tenant)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenant)
@@ -191,6 +192,7 @@ func TestOperationAuditDoesNotStoreReadResponsesPostgres(t *testing.T) {
 	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,status) VALUES ($1,$1,1)", tenant); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, tenant)
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_log WHERE tenant_id=$1", tenant)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenant)
@@ -294,6 +296,7 @@ func TestOperationLogWritesTheRequestChangesWhenItEndsPostgres(t *testing.T) {
 	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,status) VALUES ($1,$1,1)", tenant); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, tenant)
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_log WHERE tenant_id=$1", tenant)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenant)
@@ -434,6 +437,7 @@ func TestOperationLogRecordsTheBoundParametersPostgres(t *testing.T) {
 	if _, err = g.DB().Exec(ctx, "INSERT INTO public.tenant (id,name,status) VALUES ($1,$1,1)", tenant); err != nil {
 		t.Fatal(err)
 	}
+	pgtest.UseTenantPartitions(t, tenant)
 	t.Cleanup(func() {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_log WHERE tenant_id=$1", tenant)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant WHERE id=$1", tenant)

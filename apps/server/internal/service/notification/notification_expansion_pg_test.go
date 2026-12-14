@@ -20,6 +20,7 @@ import (
 	"vogo/internal/model/entity"
 	notificationchannel "vogo/internal/service/notification/channel"
 	"vogo/internal/test/bizfixture"
+	"vogo/internal/test/pgtest"
 )
 
 func TestNotificationSharedChannelPublicationPostgres(t *testing.T) {
@@ -165,7 +166,10 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 			return fmt.Errorf("template read permission bypass")
 		}
 
-		foreign := fmt.Sprintf("template-%d", f.User)
+		foreign := fmt.Sprintf("template_%d", f.User)
+		if err := pgtest.CreateTenantTx(ctx, tx, foreign); err != nil {
+			return err
+		}
 		if err := tenancy.SetTenantScopeTx(ctx, tx, foreign); err != nil {
 			return err
 		}

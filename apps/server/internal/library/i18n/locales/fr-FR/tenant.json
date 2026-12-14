@@ -19,6 +19,8 @@
   "tenant.grace_status_update_failed": "Échec de la désactivation des locataires dont la période de grâce est terminée : {error}",
   "tenant.host_too_long": "Le domaine ne peut pas dépasser 255 caractères.",
   "tenant.id_taken": "Cet ID est déjà utilisé par un autre locataire. Utilisez un autre ID.",
+  "tenant.id_unavailable": "Cet ID de locataire ne peut pas être utilisé. Utilisez un autre ID.",
+  "tenant.partition_busy": "Un autre locataire est en cours de création ou de restauration. Réessayez plus tard.",
   "tenant.id_used_by_deleted_tenant": "Cet ID appartient à un locataire supprimé et ne peut pas être réutilisé. Utilisez un autre ID.",
   "tenant.inbox_expiry_reminder_content": "Votre locataire « {tenant} » expire le {expireAt}. Renouvelez-le à temps pour éviter toute interruption.",
   "tenant.inbox_expiry_reminder_title": "Votre locataire est sur le point d'expirer",

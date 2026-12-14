@@ -28,6 +28,7 @@ func TestPostgresSharedRLSIsolation(t *testing.T) {
 			('tenant_it_a', 'Tenant A', 1),
 			('tenant_it_b', 'Tenant B', 1)
 		ON CONFLICT (id) DO NOTHING;
+		SELECT public.vogo_create_tenant_partitions(id) FROM public.tenant WHERE id IN ('tenant_it_a', 'tenant_it_b');
 	`)
 	insertTenantUser(t, db, "tenant_it_a", 900001, "alice")
 	insertTenantUser(t, db, "tenant_it_b", 900002, "bob")
@@ -59,10 +60,11 @@ func TestPostgresSharedTablesForceRLS(t *testing.T) {
 		SELECT n.nspname || '.' || c.relname
 		  FROM pg_class c
 		  JOIN pg_namespace n ON n.oid = c.relnamespace
-		 WHERE n.nspname = 'shared'
-		   AND c.relkind = 'r'
-		   AND c.relrowsecurity = true
-		   AND c.relforcerowsecurity = false
+		 WHERE (n.nspname = 'shared' AND c.relkind = 'p'
+		        OR c.relkind = 'r' AND c.relispartition AND EXISTS (
+		            SELECT 1 FROM pg_inherits i JOIN pg_class parent ON parent.oid = i.inhparent
+		             WHERE i.inhrelid = c.oid AND parent.relnamespace = 'shared'::regnamespace))
+		   AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
 		 ORDER BY 1
 	`)
 	if err != nil {
@@ -79,7 +81,7 @@ func TestPostgresSharedTablesForceRLS(t *testing.T) {
 		notForced = append(notForced, table)
 	}
 	if len(notForced) > 0 {
-		t.Fatalf("expected all shared RLS tables to FORCE ROW LEVEL SECURITY, not forced: %s", strings.Join(notForced, ", "))
+		t.Fatalf("expected every shared parent table and tenant partition to ENABLE and FORCE ROW LEVEL SECURITY, not forced: %s", strings.Join(notForced, ", "))
 	}
 }
 
@@ -157,6 +159,7 @@ func TestPostgresVisualTableUsesNoLoginOwnerAndTenantRLS(t *testing.T) {
 		VALUES
 			('tenant_visual_a', 'Visual A', 1),
 			('tenant_visual_b', 'Visual B', 1);
+		SELECT public.vogo_create_tenant_partitions(id) FROM public.tenant WHERE id IN ('tenant_visual_a', 'tenant_visual_b');
 	`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `CREATE TABLE shared.it_direct_ddl_denied (id bigint)`)
 	execAsRoleExpectError(t, db, "vogo_ddl", `
@@ -420,6 +423,7 @@ func TestPostgresConfigCenterTenantIsolationAndInstanceIdentity(t *testing.T) {
 		VALUES
 			('tenant_cfg_a', 'Config Tenant A', 1),
 			('tenant_cfg_b', 'Config Tenant B', 1);
+		SELECT public.vogo_create_tenant_partitions(id) FROM public.tenant WHERE id IN ('tenant_cfg_a', 'tenant_cfg_b');
 	`)
 	execInTenantScope(t, db, "tenant_cfg_a", `
 		INSERT INTO config_app (id, tenant_id, app_id, name, status)
@@ -563,12 +567,30 @@ func assertRestrictedLoginRole(t *testing.T, role string) {
 
 func resetAndMigrate(t *testing.T, db *sql.DB) {
 	t.Helper()
+	// 租户分区在各租户自己的 schema（t_<哈希>）里。先逐个删租户 schema（每个一条语句、一个事务），再删 shared 和 public：
+	// 一次删光要同时锁住所有分区和它们的索引，锁表是整个实例共用的，租户多了会报 out of shared memory。
+	rows, err := db.Query(`SELECT nspname FROM pg_namespace WHERE nspname ~ '^t_[0-9a-f]{16}$'`)
+	if err != nil {
+		t.Fatalf("list tenant schemas failed: %v", err)
+	}
+	var tenantSchemas []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan tenant schema failed: %v", err)
+		}
+		tenantSchemas = append(tenantSchemas, name)
+	}
+	rows.Close()
+	for _, name := range tenantSchemas {
+		execSQL(t, db, `DROP SCHEMA IF EXISTS "`+name+`" CASCADE`)
+	}
 	execSQL(t, db, `
 		DROP SCHEMA IF EXISTS shared CASCADE;
 		DROP SCHEMA IF EXISTS public CASCADE;
 	`)
 
-	for _, filename := range []string{"public.sql", "shared.sql", "roles.sql", "devtool.sql"} {
+	for _, filename := range []string{"public.sql", "tenant_partitions.sql", "shared.sql", "roles.sql", "devtool.sql"} {
 		initPath := filepath.Join("..", "..", "..", "manifest", "sql", filename)
 		content, err := os.ReadFile(initPath)
 		if err != nil {

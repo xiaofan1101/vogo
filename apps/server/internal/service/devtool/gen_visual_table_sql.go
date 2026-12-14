@@ -98,7 +98,7 @@ func visualTableInitSQL(ctx context.Context, tx gdb.TX, table string) (string, e
 	relation, err := tx.GetOne(`SELECT c.oid, pg_catalog.quote_ident(c.relname) AS name, c.relrowsecurity, c.relforcerowsecurity,
 		COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), '') AS comment
 		FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = 'shared' AND c.relname = $1 AND c.relkind = 'r'`, table)
+		WHERE n.nspname = 'shared' AND c.relname = $1 AND c.relkind = 'p'`, table)
 	if err != nil {
 		return "", err
 	}
@@ -156,7 +156,7 @@ func visualTableInitSQL(ctx context.Context, tx gdb.TX, table string) (string, e
 	for _, constraint := range constraints {
 		lines = append(lines, "    CONSTRAINT "+constraint["name"].String()+" "+constraint["definition"].String())
 	}
-	out.WriteString(strings.Join(lines, ",\n") + "\n);\n")
+	out.WriteString(strings.Join(lines, ",\n") + "\n) PARTITION BY LIST (tenant_id);\n")
 	if comment := relation["comment"].String(); comment != "" {
 		out.WriteString("COMMENT ON TABLE " + qualified + " IS " + quotePgLiteral(comment) + ";\n")
 	}
@@ -166,7 +166,9 @@ func visualTableInitSQL(ctx context.Context, tx gdb.TX, table string) (string, e
 		}
 	}
 	for _, index := range indexes {
-		out.WriteString(index["definition"].String() + ";\n")
+		// 分区父表上的索引读出来是 CREATE INDEX ... ON ONLY shared.x：ONLY 表示只建在父表上、不给已有分区建。
+		// 初始化时父表还没有分区，写成普通的 ON，之后挂上的分区自动建同样的索引。
+		out.WriteString(strings.Replace(index["definition"].String(), " ON ONLY ", " ON ", 1) + ";\n")
 	}
 	if relation["relrowsecurity"].Bool() {
 		out.WriteString("ALTER TABLE " + qualified + " ENABLE ROW LEVEL SECURITY;\n")
@@ -190,6 +192,8 @@ func visualTableInitSQL(ctx context.Context, tx gdb.TX, table string) (string, e
 	if relation["relforcerowsecurity"].Bool() {
 		out.WriteString("ALTER TABLE " + qualified + " FORCE ROW LEVEL SECURITY;\n")
 	}
+	// 追加的表在 shared.sql 里给平台租户 default 建分区的语句之后，自己再给 default 建一次（已有的分区只同步）。
+	out.WriteString("SELECT public.vogo_create_tenant_partitions('default');\n")
 	return out.String(), nil
 }
 

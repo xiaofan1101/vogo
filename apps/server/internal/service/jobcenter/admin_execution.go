@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/utility/viewtime"
@@ -38,6 +39,11 @@ var executionItemFields = fmt.Sprintf(`e.id,e.job_id,e.job_code,e.job_name,e.def
 		e.scheduled_at,e.started_at,e.finished_at,CASE WHEN e.started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(e.finished_at,NOW())-e.started_at))*1000)::bigint END AS duration_ms,LEFT(e.error_message,%d) AS error`, maxListedErrorRunes)
 
 func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionListInput) (*jobmodel.ExecutionListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId)
 	var err error
@@ -60,7 +66,7 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	if input.StartedTo != "" {
 		model = model.Where("e.created_at <= ?", input.StartedTo)
 	}
-	total, err := model.Clone().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, model)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +76,7 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	for index := range items {
 		items[index].Error = executionErrorText(ctx, items[index].Error)
 	}
-	return &jobmodel.ExecutionListOutput{Items: items, Total: total}, err
+	return &jobmodel.ExecutionListOutput{Items: items, Total: total, TotalCapped: totalCapped}, err
 }
 
 // executionErrorText 按查看人的语言显示执行、分片和尝试的 error_message：系统写的原因存编码（见 scheduler.go），

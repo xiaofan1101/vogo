@@ -17,8 +17,9 @@ type OperLogListReq struct {
 
 // OperLogListRes 操作日志列表响应
 type OperLogListRes struct {
-	Items []OperLogItem `json:"items"`
-	Total int           `json:"total"`
+	Items       []OperLogItem `json:"items"`
+	Total       int           `json:"total"`
+	TotalCapped bool          `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 // OperLogItem 操作日志项

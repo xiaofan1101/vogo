@@ -32,8 +32,9 @@ type ExecutionListReq struct {
 }
 
 type ExecutionListRes struct {
-	Items []ExecutionItem `json:"items"`
-	Total int             `json:"total"`
+	Items       []ExecutionItem `json:"items"`
+	Total       int             `json:"total"`
+	TotalCapped bool            `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type ExecutionDetailReq struct {

@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -64,7 +65,9 @@ func canAccessInstance(ctx context.Context, tx gdb.TX, id int64, manage bool) (b
 	n, e := m.Count()
 	return n == 1, e
 }
-func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instance, total int, err error) {
+
+// totalCapped 表示总数到了上限（页面列表只数到 pgmodel.ListTotalCap 条）。
+func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instance, total int, totalCapped bool, err error) {
 	items = []fm.Instance{}
 	if err = require(ctx, "flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"); err != nil {
 		return
@@ -96,7 +99,7 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 			m = related(m, ctx)
 		}
 		if q.Keyword != "" {
-			m = m.Where("(i.title ILIKE ? OR i.number ILIKE ? OR i.business_key ILIKE ?)", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+			m = m.Where("(i.title ILIKE ? OR i.number ILIKE ? OR i.business_key ILIKE ?)", pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword))
 		}
 		if q.Status != "" {
 			m = m.Where("i.status", q.Status)
@@ -126,11 +129,14 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 		if q.Overdue {
 			m = m.Where(overdue)
 		}
-		total, e = m.Count()
+		total, totalCapped, e = pgmodel.ListTotal(ctx, m)
 		if e != nil {
 			return e
 		}
 		p, n := bounds(q)
+		if e = pgmodel.CheckListPage(ctx, p, n); e != nil {
+			return e
+		}
 		var rows []struct {
 			entity.FlowInstance
 			Overdue bool `json:"overdue"`

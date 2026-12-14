@@ -24,7 +24,7 @@ func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes
 			TermsVersion: item.TermsVersion, PrivacyVersion: item.PrivacyVersion, LegalAcceptedAt: viewtime.Format(item.LegalAcceptedAt),
 		})
 	}
-	return &v1.TenantMemberListRes{Items: items, Total: output.Total, SearchableFields: output.SearchableFields}
+	return &v1.TenantMemberListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped, SearchableFields: output.SearchableFields}
 }
 
 func mapMemberEditInput(req *v1.TenantMemberEditReq) *model.MemberEditInput {
@@ -72,7 +72,7 @@ func mapMemberPointsLogListOutput(output *model.MemberPointsLogListOutput) *v1.T
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberPointsLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username, ChangeType: item.ChangeType, Points: item.Points, Balance: item.Balance, Reason: item.Reason, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
-	return &v1.TenantMemberPointsLogListRes{Items: items, Total: output.Total}
+	return &v1.TenantMemberPointsLogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}
 }
 
 func mapMemberLoginLogListInput(req *v1.TenantMemberLoginLogListReq) *model.MemberLoginLogListInput {
@@ -84,5 +84,5 @@ func mapMemberLoginLogListOutput(output *model.MemberLoginLogListOutput) *v1.Ten
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberLoginLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username, Ip: item.Ip, UserAgent: item.UserAgent, Success: item.Success, Message: item.Message, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
-	return &v1.TenantMemberLoginLogListRes{Items: items, Total: output.Total}
+	return &v1.TenantMemberLoginLogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}
 }

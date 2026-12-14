@@ -16,6 +16,7 @@
   "common.non_canonical_path": "Jalur permintaan tidak dalam bentuk kanonis.",
   "common.page_invalid": "Nomor halaman minimal 1.",
   "common.page_size_max_100": "Ukuran halaman tidak boleh lebih dari 100.",
+  "common.list_page_beyond_cap": "Hanya {cap} catatan pertama yang dapat dijelajahi. Persempit hasil dengan rentang waktu atau filter lain.",
   "common.page_size_max_1000": "Ukuran halaman tidak boleh lebih dari 1000.",
   "common.page_size_max_200": "Ukuran halaman tidak boleh lebih dari 200.",
   "common.page_size_max_50": "Ukuran halaman tidak boleh lebih dari 50.",

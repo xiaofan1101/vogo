@@ -16,6 +16,7 @@
   "common.non_canonical_path": "Le chemin de la requête n'est pas sous forme canonique.",
   "common.page_invalid": "Le numéro de page doit être supérieur ou égal à 1.",
   "common.page_size_max_100": "La taille de page ne peut pas dépasser 100.",
+  "common.list_page_beyond_cap": "Seuls les {cap} premiers enregistrements peuvent être parcourus. Affinez avec une période ou d'autres filtres.",
   "common.page_size_max_1000": "La taille de page ne peut pas dépasser 1000.",
   "common.page_size_max_200": "La taille de page ne peut pas dépasser 200.",
   "common.page_size_max_50": "La taille de page ne peut pas dépasser 50.",

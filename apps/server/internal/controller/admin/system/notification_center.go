@@ -36,11 +36,11 @@ func (c *cNotificationCenter) Deliveries(ctx context.Context, req *api.Notificat
 	if err := gconv.Scan(req, &input); err != nil {
 		return nil, err
 	}
-	items, total, err := notificationservice.NotificationCenter().Deliveries(ctx, input)
+	items, total, totalCapped, err := notificationservice.NotificationCenter().Deliveries(ctx, input)
 	if err != nil {
 		return nil, err
 	}
-	return &api.NotificationDeliveriesRes{Items: mapNotificationDeliveries(items), Total: total}, nil
+	return &api.NotificationDeliveriesRes{Items: mapNotificationDeliveries(items), Total: total, TotalCapped: totalCapped}, nil
 }
 
 // mapNotificationDeliveries 逐项转换投递记录；时间转成 UTC 的 RFC 3339（gconv 会转成不带时区的文字）。

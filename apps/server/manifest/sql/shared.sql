@@ -1830,6 +1830,8 @@ CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_i
 CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_attachment_storage ON shared.sys_attachment USING btree (tenant_id, storage_config_id, id);
 CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (tenant_id, deleted_at) WHERE (deleted_at IS NOT NULL);
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_sys_attachment_name_trgm ON shared.sys_attachment USING gin (name gin_trgm_ops);
 -- shared.sys_attachment_delete_queue indexes
 CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
 CREATE INDEX idx_sys_attachment_delete_queue_attachment ON shared.sys_attachment_delete_queue USING btree (tenant_id, attachment_id, id);
@@ -1893,11 +1895,16 @@ CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id
 CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);
 CREATE INDEX idx_sys_log_target_ids ON shared.sys_log USING gin (target_ids);
 CREATE INDEX idx_sys_log_finished ON shared.sys_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_sys_log_username_trgm ON shared.sys_log USING gin (username gin_trgm_ops);
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
 CREATE INDEX idx_sys_login_log_failure_ip_window ON shared.sys_login_log USING btree (tenant_id, ip, login_time DESC) WHERE (status = 2);
 CREATE INDEX idx_sys_login_log_tenant_user_time ON shared.sys_login_log USING btree (tenant_id, user_id, login_time DESC);
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_sys_login_log_username_trgm ON shared.sys_login_log USING gin (username gin_trgm_ops);
+CREATE INDEX idx_sys_login_log_ip_trgm ON shared.sys_login_log USING gin (ip gin_trgm_ops);
 
 -- shared.tenant_member indexes
 CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id) WHERE (deleted_at IS NULL);
@@ -1905,6 +1912,13 @@ CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((phone)::text <> ''::text);
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text));
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：会员关键字搜索按编号、账号、昵称、姓名、手机号、邮箱一起查（OR），每一列都要有，否则只能全扫；普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_tenant_member_user_id_trgm ON shared.tenant_member USING gin (user_id gin_trgm_ops);
+CREATE INDEX idx_tenant_member_username_trgm ON shared.tenant_member USING gin (username gin_trgm_ops);
+CREATE INDEX idx_tenant_member_nickname_trgm ON shared.tenant_member USING gin (nickname gin_trgm_ops);
+CREATE INDEX idx_tenant_member_real_name_trgm ON shared.tenant_member USING gin (real_name gin_trgm_ops);
+CREATE INDEX idx_tenant_member_phone_trgm ON shared.tenant_member USING gin (phone gin_trgm_ops);
+CREATE INDEX idx_tenant_member_email_trgm ON shared.tenant_member USING gin (email gin_trgm_ops);
 -- shared.tenant_member_level indexes
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
@@ -1912,6 +1926,9 @@ CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login
 CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_login_log USING btree (tenant_id, username, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_member_success ON shared.tenant_member_login_log USING btree (tenant_id, member_id, created_at DESC) WHERE success;
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_tenant_member_login_log_username_trgm ON shared.tenant_member_login_log USING gin (username gin_trgm_ops);
+CREATE INDEX idx_tenant_member_login_log_ip_trgm ON shared.tenant_member_login_log USING gin (ip gin_trgm_ops);
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (tenant_id, member_id);
 CREATE UNIQUE INDEX uk_member_points_request ON shared.tenant_member_points_log (tenant_id, request_id) WHERE request_id IS NOT NULL;
@@ -3731,6 +3748,9 @@ CREATE TABLE shared.notification_delivery (
 CREATE INDEX notification_delivery_claim_idx ON shared.notification_delivery(tenant_id,status,id);
 CREATE INDEX notification_delivery_retention_idx ON shared.notification_delivery(tenant_id,created_at,id) WHERE status IN ('sent','failed','unknown','cancelled');
 CREATE INDEX notification_delivery_lease_idx ON shared.notification_delivery(tenant_id,lease_until,id) WHERE status='sending';
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_notification_delivery_title_trgm ON shared.notification_delivery USING gin (title gin_trgm_ops);
+CREATE INDEX idx_notification_delivery_user_name_trgm ON shared.notification_delivery USING gin (user_name gin_trgm_ops);
 COMMENT ON TABLE shared.notification_channel IS '租户通知渠道配置，配置整体加密；通过专用功能权限管理';
 COMMENT ON TABLE shared.notification_delivery IS '通知外部投递历史及持久化队列；终态默认保留90天，按租户分批清理';
 COMMENT ON COLUMN shared.notification_channel.settings IS '加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显';
@@ -3933,6 +3953,10 @@ CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tena
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS flow_instance_business_active_idx ON shared.flow_instance(tenant_id,definition_id,business_key) WHERE business_key<>'' AND status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(tenant_id,ended_at,id) WHERE ended_at IS NOT NULL;
+-- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
+CREATE INDEX idx_flow_instance_title_trgm ON shared.flow_instance USING gin (title gin_trgm_ops);
+CREATE INDEX idx_flow_instance_number_trgm ON shared.flow_instance USING gin (number gin_trgm_ops);
+CREATE INDEX idx_flow_instance_business_key_trgm ON shared.flow_instance USING gin (business_key gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS flow_task_inbox_idx ON shared.flow_task(tenant_id,assignee_id,kind,status,id DESC);
 CREATE INDEX IF NOT EXISTS flow_task_due_idx ON shared.flow_task(tenant_id,due_at,id) WHERE status='pending' AND kind='approval';
 CREATE INDEX IF NOT EXISTS flow_event_history_idx ON shared.flow_event(tenant_id,instance_id,created_at,id);

@@ -17,7 +17,7 @@ func mapLoginLogListOutput(output *model.LoginLogListOutput) *v1.LoginLogListRes
 	for _, item := range output.Items {
 		items = append(items, v1.LoginLogItem{Id: item.Id, Username: item.Username, Ip: item.Ip, Location: item.Location, Browser: item.Browser, Os: item.Os, Status: item.Status, Msg: item.Msg, LoginTime: viewtime.Format(item.LoginTime)})
 	}
-	return &v1.LoginLogListRes{Items: items, Total: output.Total}
+	return &v1.LoginLogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}
 }
 
 func mapOperLogListInput(req *v1.OperLogListReq) *model.OperLogListInput {
@@ -29,7 +29,7 @@ func mapOperLogListOutput(output *model.OperLogListOutput) *v1.OperLogListRes {
 	for _, item := range output.Items {
 		items = append(items, v1.OperLogItem{Id: item.Id, Title: item.Title, Method: item.Method, Url: item.Url, Ip: item.Ip, UserAgent: item.UserAgent, RequestBody: item.RequestBody, ResponseBody: item.ResponseBody, ChangeDetail: item.ChangeDetail, TargetType: item.TargetType, TargetIds: item.TargetIds, TraceId: item.TraceId, Status: item.Status, Duration: item.Duration, UserId: item.UserId, Username: item.Username, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
-	return &v1.OperLogListRes{Items: items, Total: output.Total}
+	return &v1.OperLogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}
 }
 
 func mapCronListInput(req *v1.CronListReq) *model.CronListInput {
@@ -90,5 +90,5 @@ func mapCronLogListOutput(output *model.CronLogListOutput) *v1.CronLogListRes {
 	for _, item := range output.Items {
 		items = append(items, mapCronLogItem(item))
 	}
-	return &v1.CronLogListRes{Items: items, Total: output.Total}
+	return &v1.CronLogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}
 }

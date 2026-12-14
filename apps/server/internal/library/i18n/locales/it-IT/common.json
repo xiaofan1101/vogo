@@ -16,6 +16,7 @@
   "common.non_canonical_path": "Il percorso della richiesta non è in forma canonica.",
   "common.page_invalid": "Il numero di pagina deve essere almeno 1.",
   "common.page_size_max_100": "Il numero di elementi per pagina non può superare 100.",
+  "common.list_page_beyond_cap": "È possibile scorrere solo i primi {cap} record. Restringere i risultati con un intervallo di tempo o altri filtri.",
   "common.page_size_max_1000": "Il numero di elementi per pagina non può superare 1000.",
   "common.page_size_max_200": "Il numero di elementi per pagina non può superare 200.",
   "common.page_size_max_50": "Il numero di elementi per pagina non può superare 50.",

@@ -22,6 +22,7 @@ type TenantMemberListRes struct {
 	SearchableFields []string           `json:"searchableFields"`
 	Items            []TenantMemberItem `json:"items"`
 	Total            int                `json:"total"`
+	TotalCapped      bool               `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 // TenantMemberItem 会员列表项。
@@ -219,8 +220,9 @@ type TenantMemberPointsLogListReq struct {
 }
 
 type TenantMemberPointsLogListRes struct {
-	Items []TenantMemberPointsLogItem `json:"items"`
-	Total int                         `json:"total"`
+	Items       []TenantMemberPointsLogItem `json:"items"`
+	Total       int                         `json:"total"`
+	TotalCapped bool                        `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type TenantMemberPointsLogItem struct {
@@ -248,8 +250,9 @@ type TenantMemberLoginLogListReq struct {
 }
 
 type TenantMemberLoginLogListRes struct {
-	Items []TenantMemberLoginLogItem `json:"items"`
-	Total int                        `json:"total"`
+	Items       []TenantMemberLoginLogItem `json:"items"`
+	Total       int                        `json:"total"`
+	TotalCapped bool                       `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type TenantMemberLoginLogItem struct {

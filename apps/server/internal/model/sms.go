@@ -93,6 +93,7 @@ type SmsLogItem struct {
 }
 
 type SmsLogListOutput struct {
-	Items []SmsLogItem
-	Total int
+	Items       []SmsLogItem
+	Total       int
+	TotalCapped bool
 }

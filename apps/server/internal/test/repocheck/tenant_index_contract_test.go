@@ -11,8 +11,29 @@ import (
 // 租户表的每条查询都限定一个租户，不以 tenant_id 开头的索引（包括主键）会把别的租户的行一起扫，
 // 只有按全局唯一的值查、命中的只有本租户的行时才可以例外。
 var tenantIndexWithoutTenantPrefix = map[string]string{
-	"idx_sys_log_target_ids": "GIN 索引按全局唯一的对象编号查操作日志，命中的只有本租户的行；btree 列要放进 GIN 索引得装 btree_gin 扩展",
+	"idx_sys_log_target_ids":                    "GIN 索引按全局唯一的对象编号查操作日志，命中的只有本租户的行；btree 列要放进 GIN 索引得装 btree_gin 扩展",
+	"idx_sys_attachment_name_trgm":              trigramIndexReason,
+	"idx_sys_log_username_trgm":                 trigramIndexReason,
+	"idx_sys_login_log_username_trgm":           trigramIndexReason,
+	"idx_sys_login_log_ip_trgm":                 trigramIndexReason,
+	"idx_tenant_member_user_id_trgm":            trigramIndexReason,
+	"idx_tenant_member_username_trgm":           trigramIndexReason,
+	"idx_tenant_member_nickname_trgm":           trigramIndexReason,
+	"idx_tenant_member_real_name_trgm":          trigramIndexReason,
+	"idx_tenant_member_phone_trgm":              trigramIndexReason,
+	"idx_tenant_member_email_trgm":              trigramIndexReason,
+	"idx_tenant_member_login_log_username_trgm": trigramIndexReason,
+	"idx_tenant_member_login_log_ip_trgm":       trigramIndexReason,
+	"idx_notification_delivery_title_trgm":      trigramIndexReason,
+	"idx_notification_delivery_user_name_trgm":  trigramIndexReason,
+	"idx_flow_instance_title_trgm":              trigramIndexReason,
+	"idx_flow_instance_number_trgm":             trigramIndexReason,
+	"idx_flow_instance_business_key_trgm":       trigramIndexReason,
 }
+
+// trigramIndexReason 是模糊搜索用的 trigram 索引的例外理由。
+const trigramIndexReason = "模糊搜索（ILIKE '%关键字%'）用的 trigram 索引；租户表按租户分区，每个分区只装一个租户的行，" +
+	"索引里不必带 tenant_id（要带得装 btree_gin 扩展）"
 
 type sharedIndex struct {
 	name      string

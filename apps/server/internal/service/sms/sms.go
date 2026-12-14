@@ -579,6 +579,11 @@ func smsSendPayloadMatches(existing *entity.SmsSendLog, templateID int64, phoneH
 }
 
 func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*model.SmsLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -606,11 +611,11 @@ func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*mode
 			return err
 		}
 		query = filters.Apply(query)
-		total, err := query.Count()
+		total, totalCapped, err := pgmodel.ListTotal(ctx, query)
 		if err != nil {
 			return err
 		}
-		output.Total = total
+		output.Total, output.TotalCapped = total, totalCapped
 		var rows []entity.SmsSendLog
 		if err = query.Order("created_at DESC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err

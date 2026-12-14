@@ -16,8 +16,9 @@ type LoginLogListReq struct {
 
 // LoginLogListRes 登录日志列表响应
 type LoginLogListRes struct {
-	Items []LoginLogItem `json:"items"`
-	Total int            `json:"total"`
+	Items       []LoginLogItem `json:"items"`
+	Total       int            `json:"total"`
+	TotalCapped bool           `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 // LoginLogItem 登录日志项

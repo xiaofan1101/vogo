@@ -47,8 +47,9 @@ type FlowInstancesReq struct {
 	Query
 }
 type FlowInstancesRes struct {
-	Items []Instance `json:"items"`
-	Total int        `json:"total"`
+	Items       []Instance `json:"items"`
+	Total       int        `json:"total"`
+	TotalCapped bool       `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 type FlowDetailReq struct {
 	DetailPages

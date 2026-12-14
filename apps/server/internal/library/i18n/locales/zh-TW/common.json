@@ -16,6 +16,7 @@
   "common.non_canonical_path": "請求路徑不規範",
   "common.page_invalid": "頁碼必須大於等於 1",
   "common.page_size_max_100": "每頁筆數不能超過 100",
+  "common.list_page_beyond_cap": "只能翻看前 {cap} 筆，請用時間等條件縮小範圍",
   "common.page_size_max_1000": "每頁筆數不能超過 1000",
   "common.page_size_max_200": "每頁筆數不能超過 200",
   "common.page_size_max_50": "每頁筆數不能超過 50",

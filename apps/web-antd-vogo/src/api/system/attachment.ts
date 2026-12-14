@@ -68,7 +68,7 @@ export namespace AttachmentApi {
 
 /** 获取文件列表 */
 export async function getAttachmentListApi(params: AttachmentApi.ListParams) {
-  return requestClient.get<{ items: AttachmentApi.Item[]; total: number }>(
+  return requestClient.get<{ items: AttachmentApi.Item[]; total: number; totalCapped?: boolean }>(
     '/admin/attachment/list',
     {
       params,

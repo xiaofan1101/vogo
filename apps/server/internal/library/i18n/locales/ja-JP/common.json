@@ -16,6 +16,7 @@
   "common.non_canonical_path": "リクエストパスが正規化されていません",
   "common.page_invalid": "ページ番号は 1 以上にしてください",
   "common.page_size_max_100": "1 ページあたりの件数は 100 以下にしてください",
+  "common.list_page_beyond_cap": "閲覧できるのは先頭の {cap} 件までです。期間などの条件で絞り込んでください",
   "common.page_size_max_1000": "1 ページあたりの件数は 1000 以下にしてください",
   "common.page_size_max_200": "1 ページあたりの件数は 200 以下にしてください",
   "common.page_size_max_50": "1 ページあたりの件数は 50 以下にしてください",

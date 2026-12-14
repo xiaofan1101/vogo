@@ -16,6 +16,7 @@
   "common.non_canonical_path": "The request path is not in canonical form.",
   "common.page_invalid": "The page number must be at least 1.",
   "common.page_size_max_100": "The page size cannot exceed 100.",
+  "common.list_page_beyond_cap": "Only the first {cap} records can be browsed. Narrow the results with a time range or other filters.",
   "common.page_size_max_1000": "The page size cannot exceed 1000.",
   "common.page_size_max_200": "The page size cannot exceed 200.",
   "common.page_size_max_50": "The page size cannot exceed 50.",

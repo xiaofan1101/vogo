@@ -165,7 +165,7 @@ func (c *cJobCenter) ExecutionList(ctx context.Context, req *v1.ExecutionListReq
 	for _, item := range data.Items {
 		items = append(items, toAPIExecutionItem(item))
 	}
-	return &v1.ExecutionListRes{Items: items, Total: data.Total}, nil
+	return &v1.ExecutionListRes{Items: items, Total: data.Total, TotalCapped: data.TotalCapped}, nil
 }
 
 func (c *cJobCenter) ExecutionDetail(ctx context.Context, req *v1.ExecutionDetailReq) (*v1.ExecutionDetailRes, error) {

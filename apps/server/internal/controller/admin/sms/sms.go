@@ -72,5 +72,5 @@ func (c *cSMS) LogList(ctx context.Context, req *v1.LogListReq) (*v1.LogListRes,
 			Provider: item.Provider, ProviderMessageId: item.ProviderMessageId, Status: item.Status, Error: item.Error,
 			SentAt: item.SentAt, CreatedAt: item.CreatedAt})
 	}
-	return &v1.LogListRes{Items: items, Total: output.Total}, nil
+	return &v1.LogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }

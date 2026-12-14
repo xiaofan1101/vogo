@@ -16,6 +16,7 @@
   "common.non_canonical_path": "La ruta de la solicitud no tiene un formato canónico.",
   "common.page_invalid": "El número de página debe ser como mínimo 1.",
   "common.page_size_max_100": "El tamaño de página no puede superar 100.",
+  "common.list_page_beyond_cap": "Solo se pueden consultar los primeros {cap} registros. Acote los resultados con un intervalo de tiempo u otros filtros.",
   "common.page_size_max_1000": "El tamaño de página no puede superar 1000.",
   "common.page_size_max_200": "El tamaño de página no puede superar 200.",
   "common.page_size_max_50": "El tamaño de página no puede superar 50.",

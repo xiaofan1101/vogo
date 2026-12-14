@@ -148,8 +148,9 @@ type TenantMemberBalanceLogListReq struct {
 }
 
 type TenantMemberBalanceLogListRes struct {
-	Items []TenantMemberBalanceLogItem `json:"items"`
-	Total int                          `json:"total"`
+	Items       []TenantMemberBalanceLogItem `json:"items"`
+	Total       int                          `json:"total"`
+	TotalCapped bool                         `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type TenantMemberBalanceLogItem struct {
@@ -179,8 +180,9 @@ type TenantMemberCheckinListReq struct {
 }
 
 type TenantMemberCheckinListRes struct {
-	Items []TenantMemberCheckinItem `json:"items"`
-	Total int                       `json:"total"`
+	Items       []TenantMemberCheckinItem `json:"items"`
+	Total       int                       `json:"total"`
+	TotalCapped bool                      `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type TenantMemberCheckinItem struct {

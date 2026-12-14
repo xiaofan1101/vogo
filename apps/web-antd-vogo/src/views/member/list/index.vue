@@ -31,6 +31,7 @@ import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { listTotalText } from '#/utils/list-total';
 
 import BalanceDialog from './components/balance-dialog.vue';
 import GroupDialog from './components/group-dialog.vue';
@@ -66,6 +67,8 @@ const levelList = ref<MemberApi.LevelItem[]>([]);
 const groupList = ref<MemberApi.GroupItem[]>([]);
 
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const searchForm = reactive({
   groupId: undefined as string | undefined,
   keyword: '',
@@ -117,6 +120,7 @@ async function loadData() {
     dataSource.value = data.items;
     searchableFields.value = data.searchableFields ?? [];
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } finally {
     loading.value = false;
   }
@@ -347,6 +351,7 @@ async function reloadAfterGroup() {
         current: pagination.current,
         pageSize: pagination.pageSize,
         total: pagination.total,
+        showTotal: (total: number) => listTotalText(total, totalCapped),
         showSizeChanger: true,
       }"
       :row-selection="batchRowSelection"

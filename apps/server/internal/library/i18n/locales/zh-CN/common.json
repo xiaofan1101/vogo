@@ -16,6 +16,7 @@
   "common.non_canonical_path": "请求路径不规范",
   "common.page_invalid": "页码必须大于等于 1",
   "common.page_size_max_100": "每页条数不能超过 100",
+  "common.list_page_beyond_cap": "只能翻看前 {cap} 条，请用时间等条件缩小范围",
   "common.page_size_max_1000": "每页条数不能超过 1000",
   "common.page_size_max_200": "每页条数不能超过 200",
   "common.page_size_max_50": "每页条数不能超过 50",

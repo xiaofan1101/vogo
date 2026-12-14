@@ -12,6 +12,7 @@ import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters, setFilterDateRange } from '#/utils/list-filters';
+import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'TenantMemberCheckin' });
 
@@ -23,7 +24,14 @@ const completeFilterFields = computed(() =>
 );
 const loading = ref(false);
 const rows = ref<MemberApi.CheckinItem[]>([]);
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const pagination = reactive({
+  current: 1,
+  pageSize: 20,
+  total: 0,
+  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+});
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const search = reactive({ memberId: '' });
 const dateRange = ref<[string, string]>();
 const columns = computed(() => [
@@ -52,6 +60,7 @@ async function loadData() {
     });
     rows.value = data.items;
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } finally {
     loading.value = false;
   }

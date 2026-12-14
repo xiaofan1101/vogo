@@ -21,5 +21,8 @@
     "todayActiveTotal": "Jumlah aktif hari ini",
     "registerTrend": "Tren pendaftaran",
     "activeTrend": "Tren aktivitas"
+  },
+  "list": {
+    "totalCapped": "{total}+ catatan; hanya {total} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil."
   }
 }

@@ -16,6 +16,7 @@
   "common.non_canonical_path": "Đường dẫn yêu cầu không đúng chuẩn.",
   "common.page_invalid": "Số trang phải lớn hơn hoặc bằng 1.",
   "common.page_size_max_100": "Số bản ghi mỗi trang không được vượt quá 100.",
+  "common.list_page_beyond_cap": "Chỉ có thể xem {cap} bản ghi đầu tiên. Hãy thu hẹp kết quả bằng khoảng thời gian hoặc điều kiện khác.",
   "common.page_size_max_1000": "Số bản ghi mỗi trang không được vượt quá 1000.",
   "common.page_size_max_200": "Số bản ghi mỗi trang không được vượt quá 200.",
   "common.page_size_max_50": "Số bản ghi mỗi trang không được vượt quá 50.",

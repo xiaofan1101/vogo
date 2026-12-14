@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 )
 
 // Catalog is shared with the frontend so every displayed additional field has a
@@ -115,7 +116,7 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 					return query.Where("(" + column + " = 0 OR " + column + " IS NULL)")
 				}
 				actors := bind(dao.AdminUser.Ctx(ctx)).Unscoped().Fields("id").Where("tenant_id", tenantID).
-					Where("(COALESCE(real_name,'') || ' (' || username || ')') ILIKE ?", "%"+escapeLike(keyword)+"%")
+					Where("(COALESCE(real_name,'') || ' (' || username || ')') ILIKE ?", pgmodel.LikeContains(keyword))
 				return query.WhereIn(column, actors)
 			}}
 		}
@@ -252,8 +253,4 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 		})
 	}
 	return schema, nil
-}
-
-func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
 }

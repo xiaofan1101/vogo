@@ -16,6 +16,7 @@
   "common.non_canonical_path": "Der Anfragepfad ist nicht in kanonischer Form.",
   "common.page_invalid": "Die Seitenzahl muss mindestens 1 sein.",
   "common.page_size_max_100": "Die Anzahl der Einträge pro Seite darf höchstens 100 betragen.",
+  "common.list_page_beyond_cap": "Es können nur die ersten {cap} Einträge durchgeblättert werden. Grenzen Sie das Ergebnis mit einem Zeitraum oder anderen Filtern ein.",
   "common.page_size_max_1000": "Die Anzahl der Einträge pro Seite darf höchstens 1000 betragen.",
   "common.page_size_max_200": "Die Anzahl der Einträge pro Seite darf höchstens 200 betragen.",
   "common.page_size_max_50": "Die Anzahl der Einträge pro Seite darf höchstens 50 betragen.",

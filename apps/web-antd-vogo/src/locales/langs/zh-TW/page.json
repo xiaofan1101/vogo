@@ -21,5 +21,8 @@
     "todayActiveTotal": "今日活躍量",
     "registerTrend": "註冊趨勢",
     "activeTrend": "活躍趨勢"
+  },
+  "list": {
+    "totalCapped": "{total}+ 筆，只能翻看前 {total} 筆，請用篩選條件縮小範圍"
   }
 }

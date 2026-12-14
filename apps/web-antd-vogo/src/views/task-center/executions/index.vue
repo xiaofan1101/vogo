@@ -19,6 +19,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
+import { listTotalText } from '#/utils/list-total';
 
 import { formatDuration, statusColor, statusText } from '../shared';
 import ExecutionDetailDrawer from './detail-drawer.vue';
@@ -35,6 +36,8 @@ const currentExecution = ref<JobCenterApi.Execution>();
 const detailOpen = ref(false);
 const startedRange = ref<[string, string]>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const filters = reactive({
   jobId: undefined as string | undefined,
   status: undefined as ExecutionStatus | undefined,
@@ -68,6 +71,7 @@ async function loadData() {
     });
     executions.value = data.items;
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
@@ -238,7 +242,10 @@ useFieldAccess('job-center:execution');
         current: pagination.current,
         pageSize: pagination.pageSize,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('task-center.common.total', { total }),
+        showTotal: (total: number) =>
+          listTotalText(total, totalCapped, (count) =>
+            $t('task-center.common.total', { total: count }),
+          ),
         total: pagination.total,
       }"
       :scroll="{ x: 1350 }"

@@ -152,6 +152,7 @@ type MemberListOutput struct {
 	SearchableFields []string
 	Items            []MemberItem
 	Total            int
+	TotalCapped      bool
 }
 
 type MemberItem struct {
@@ -266,8 +267,9 @@ type MemberPointsLogListInput struct {
 }
 
 type MemberPointsLogListOutput struct {
-	Items []MemberPointsLogItem
-	Total int
+	Items       []MemberPointsLogItem
+	Total       int
+	TotalCapped bool
 }
 
 type MemberPointsLogItem struct {
@@ -294,8 +296,9 @@ type MemberLoginLogListInput struct {
 }
 
 type MemberLoginLogListOutput struct {
-	Items []MemberLoginLogItem
-	Total int
+	Items       []MemberLoginLogItem
+	Total       int
+	TotalCapped bool
 }
 
 type MemberLoginLogItem struct {

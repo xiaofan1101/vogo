@@ -78,8 +78,9 @@ type NotificationDeliveryItem struct {
 	SentAt         string `json:"sentAt"`
 }
 type NotificationDeliveriesRes struct {
-	Items []NotificationDeliveryItem `json:"items"`
-	Total int                        `json:"total"`
+	Items       []NotificationDeliveryItem `json:"items"`
+	Total       int                        `json:"total"`
+	TotalCapped bool                       `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 type NotificationRetryReq struct {
 	g.Meta `path:"/deliveries/retry" method:"post" tags:"通知中心" summary:"重试明确失败的通知投递"`

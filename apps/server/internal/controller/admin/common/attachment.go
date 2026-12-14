@@ -70,7 +70,7 @@ func (c *cAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (res 
 			StorageConfigName: item.StorageConfigName,
 		})
 	}
-	return &v1.AttachmentListRes{Items: items, Total: output.Total}, nil
+	return &v1.AttachmentListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 // SignUrl 获取附件临时访问地址

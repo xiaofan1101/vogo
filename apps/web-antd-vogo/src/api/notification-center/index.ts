@@ -84,7 +84,7 @@ export async function getNotificationDeliveriesApi(params: {
   pageSize: number;
   status?: DeliveryStatus;
 }) {
-  return requestClient.get<{ items: DeliveryRecord[]; total: number }>(
+  return requestClient.get<{ items: DeliveryRecord[]; total: number; totalCapped?: boolean }>(
     '/admin/notification-center/deliveries',
     { params },
   );

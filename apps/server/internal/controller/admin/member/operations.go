@@ -95,7 +95,7 @@ func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanc
 			ChangeType: item.ChangeType, Amount: item.Amount, BeforeBalance: item.BeforeBalance, AfterBalance: item.AfterBalance,
 			BizNo: item.BizNo, Reason: item.Reason, CreatedBy: item.CreatedBy, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
-	return &v1.TenantMemberBalanceLogListRes{Items: items, Total: output.Total}, nil
+	return &v1.TenantMemberBalanceLogListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinListReq) (*v1.TenantMemberCheckinListRes, error) {
@@ -109,7 +109,7 @@ func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinLi
 		items = append(items, v1.TenantMemberCheckinItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username,
 			CheckinDate: item.CheckinDate, RewardPoints: item.RewardPoints, CreatedAt: viewtime.Format(item.CreatedAt)})
 	}
-	return &v1.TenantMemberCheckinListRes{Items: items, Total: output.Total}, nil
+	return &v1.TenantMemberCheckinListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeListReq) (*v1.TenantMemberNoticeListRes, error) {

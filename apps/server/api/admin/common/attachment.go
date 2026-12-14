@@ -21,8 +21,9 @@ type AttachmentListReq struct {
 
 // AttachmentListRes 附件列表响应
 type AttachmentListRes struct {
-	Items []AttachmentItem `json:"items"`
-	Total int              `json:"total"`
+	Items       []AttachmentItem `json:"items"`
+	Total       int              `json:"total"`
+	TotalCapped bool             `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 // AttachmentUsageReq 当前租户附件用量请求

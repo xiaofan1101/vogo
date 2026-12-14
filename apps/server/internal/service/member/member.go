@@ -308,6 +308,11 @@ func (s *sMember) UploadAvatar(ctx context.Context, input *model.MemberAvatarUpl
 
 // List 获取租户会员列表。
 func (s *sMember) List(ctx context.Context, req *model.MemberListInput) (*model.MemberListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 listTx，不带这个标记）。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	result, err := s.listSnapshot(ctx, req)
 	if err != nil {
@@ -371,7 +376,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			LeftJoin("admin_user creator", "creator.id = m.created_by AND creator.tenant_id = m.tenant_id AND creator.deleted_at IS NULL").
 			Where("m.tenant_id", tenantId)
 		if req.Keyword != "" {
-			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			keyword := pgmodel.LikeContains(strings.TrimSpace(req.Keyword))
 			clauses := []string{"m.user_id ILIKE ?", "m.username ILIKE ?", "m.nickname ILIKE ?"}
 			args := []any{keyword, keyword, keyword}
 			for _, field := range []struct{ key, column string }{{"realName", "m.real_name"}, {"phone", "m.phone"}, {"email", "m.email"}} {
@@ -399,7 +404,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	}
 
 	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -458,7 +463,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			searchable = append(searchable, field)
 		}
 	}
-	return &model.MemberListOutput{Items: items, Total: total, SearchableFields: searchable}, nil
+	return &model.MemberListOutput{Items: items, Total: total, TotalCapped: totalCapped, SearchableFields: searchable}, nil
 }
 
 func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*systemcsvio.CSVDownload, int64, error) {
@@ -1141,6 +1146,11 @@ func memberAdjustPointsUpdateSQL() string {
 }
 
 func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -1165,7 +1175,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		}
 		model = createdRange.Apply(model, "l.created_at")
 		if req.Username != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), "%"+strings.TrimSpace(req.Username)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Username)))
 		}
 		if req.ChangeType != "" {
 			model = model.Where("l.change_type", strings.TrimSpace(req.ChangeType))
@@ -1173,7 +1183,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		return applyMemberPointsReasonKeyword(ctx, model, req.Reason)
 	}
 	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -1186,10 +1196,15 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	return &model.MemberPointsLogListOutput{Items: localizeMemberPointsLogItems(ctx, items), Total: total}, nil
+	return &model.MemberPointsLogListOutput{Items: localizeMemberPointsLogItems(ctx, items), Total: total, TotalCapped: totalCapped}, nil
 }
 
 func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
 	createdRange, err := listfilter.ParseListCreatedRange(req.CreatedFrom, req.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -1207,19 +1222,19 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
 		model = applyMemberRowScope(ctx, model, tenantId, "member_id", dataScope)
 		if req.Keyword != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "username ILIKE ?"), "%"+strings.TrimSpace(req.Keyword)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "username ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Keyword)))
 		}
 		if req.Success != "" {
 			model = model.Where("success", req.Success == "true" || req.Success == "1")
 		}
 		model = createdRange.Apply(model, "created_at")
 		if req.Ip != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "ip ILIKE ?"), "%"+strings.TrimSpace(req.Ip)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "ip ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Ip)))
 		}
 		return model
 	}
 	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -1232,7 +1247,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	return &model.MemberLoginLogListOutput{Items: localizeMemberLoginLogItems(ctx, items), Total: total}, nil
+	return &model.MemberLoginLogListOutput{Items: localizeMemberLoginLogItems(ctx, items), Total: total, TotalCapped: totalCapped}, nil
 }
 
 // portalRegisterIPLimit 会员门户注册按 IP 限流：同一 IP 每分钟允许的注册请求次数。注册不需要登录，每次都要做 bcrypt。

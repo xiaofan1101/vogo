@@ -197,8 +197,9 @@ type ExecutionItem struct {
 }
 
 type ExecutionListOutput struct {
-	Items []ExecutionItem
-	Total int
+	Items       []ExecutionItem
+	Total       int
+	TotalCapped bool
 }
 
 type ExecutionShardItem struct {

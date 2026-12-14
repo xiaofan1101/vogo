@@ -25,7 +25,10 @@ export namespace LoginLogApi {
 
 /** 获取登录日志列表 */
 export async function getLoginLogListApi(params: LoginLogApi.ListParams) {
-  return requestClient.get<{ items: LoginLogApi.Item[]; total: number }>('/admin/login-log/list', {
-    params,
-  });
+  return requestClient.get<{ items: LoginLogApi.Item[]; total: number; totalCapped?: boolean }>(
+    '/admin/login-log/list',
+    {
+      params,
+    },
+  );
 }

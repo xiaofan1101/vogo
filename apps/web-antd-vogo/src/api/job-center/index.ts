@@ -54,6 +54,8 @@ export namespace JobCenterApi {
   export interface PageResult<T> {
     items: T[];
     total: number;
+    /** 执行记录等大表列表：总数超过 10000 条时为 true，total 停在 10000。 */
+    totalCapped?: boolean;
   }
 
   export interface IdResult {

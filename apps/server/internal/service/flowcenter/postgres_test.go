@@ -154,7 +154,7 @@ func TestFlowVotingSnapshotIdempotencyPostgres(t *testing.T) {
 				if _, e = FlowCenter().Detail(outside, first); e == nil {
 					return errors.New("unauthorized detail allowed")
 				}
-				records, total, e := FlowCenter().Instances(ctx, fm.Query{View: "mine", Keyword: "申请", Page: 1, PageSize: 20})
+				records, total, _, e := FlowCenter().Instances(ctx, fm.Query{View: "mine", Keyword: "申请", Page: 1, PageSize: 20})
 				if e != nil {
 					return e
 				}
@@ -570,7 +570,7 @@ func TestFlowManagementScopeAndHistoryPaginationPostgres(t *testing.T) {
 		if _, e = FlowCenter().Detail(viewer, id); e == nil {
 			return errors.New("cross-department detail exposed")
 		}
-		_, total, e := FlowCenter().Instances(viewer, fm.Query{View: "manage", DefinitionID: definition})
+		_, total, _, e := FlowCenter().Instances(viewer, fm.Query{View: "manage", DefinitionID: definition})
 		if e != nil {
 			return e
 		}

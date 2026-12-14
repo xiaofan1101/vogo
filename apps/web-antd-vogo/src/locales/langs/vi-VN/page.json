@@ -21,5 +21,8 @@
     "todayActiveTotal": "Người dùng hoạt động hôm nay",
     "registerTrend": "Xu hướng đăng ký",
     "activeTrend": "Xu hướng hoạt động"
+  },
+  "list": {
+    "totalCapped": "{total}+ bản ghi; chỉ có thể xem {total} bản ghi đầu tiên. Hãy dùng bộ lọc để thu hẹp kết quả."
   }
 }

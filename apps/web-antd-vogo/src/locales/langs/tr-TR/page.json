@@ -21,5 +21,8 @@
     "todayActiveTotal": "Bugünkü aktif kullanıcı sayısı",
     "registerTrend": "Kayıt eğilimi",
     "activeTrend": "Aktiflik eğilimi"
+  },
+  "list": {
+    "totalCapped": "{total}+ kayıt; yalnızca ilk {total} kayıt görüntülenebilir. Sonuçları filtrelerle daraltın."
   }
 }

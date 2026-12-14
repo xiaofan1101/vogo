@@ -16,6 +16,7 @@
   "common.non_canonical_path": "요청 경로가 표준 형식이 아닙니다.",
   "common.page_invalid": "페이지 번호는 1 이상이어야 합니다.",
   "common.page_size_max_100": "페이지당 항목 수는 100을 초과할 수 없습니다.",
+  "common.list_page_beyond_cap": "처음 {cap}건까지만 볼 수 있습니다. 기간 등의 조건으로 범위를 좁혀 주세요.",
   "common.page_size_max_1000": "페이지당 항목 수는 1000을 초과할 수 없습니다.",
   "common.page_size_max_200": "페이지당 항목 수는 200을 초과할 수 없습니다.",
   "common.page_size_max_50": "페이지당 항목 수는 50을 초과할 수 없습니다.",

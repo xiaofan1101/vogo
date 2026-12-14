@@ -16,6 +16,7 @@
   "common.non_canonical_path": "O caminho da requisição não está na forma canônica.",
   "common.page_invalid": "O número da página deve ser maior ou igual a 1.",
   "common.page_size_max_100": "O número de itens por página não pode exceder 100.",
+  "common.list_page_beyond_cap": "Só é possível navegar pelos primeiros {cap} registros. Restrinja os resultados com um período ou outros filtros.",
   "common.page_size_max_1000": "O número de itens por página não pode exceder 1000.",
   "common.page_size_max_200": "O número de itens por página não pode exceder 200.",
   "common.page_size_max_50": "O número de itens por página não pode exceder 50.",

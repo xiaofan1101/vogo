@@ -21,5 +21,8 @@
     "todayActiveTotal": "عدد النشطين اليوم",
     "registerTrend": "اتجاه التسجيل",
     "activeTrend": "اتجاه النشاط"
+  },
+  "list": {
+    "totalCapped": "{total}+ سجل؛ يمكن تصفح أول {total} فقط. استخدم عوامل التصفية لتضييق النتائج."
   }
 }

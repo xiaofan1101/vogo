@@ -3041,6 +3041,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -7451,6 +7455,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -8552,6 +8560,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -10493,6 +10505,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -10608,6 +10624,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -11293,6 +11313,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -11380,6 +11404,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -11993,6 +12021,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -12840,6 +12872,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -13530,6 +13566,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -14121,6 +14161,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -15178,6 +15222,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -19859,6 +19907,10 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          },
+          "totalCapped": {
+            "description": "总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条",
+            "type": "boolean"
           }
         },
         "type": "object"

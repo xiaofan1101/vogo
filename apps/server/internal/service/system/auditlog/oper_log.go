@@ -8,6 +8,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemaccess "vogo/internal/service/system/access"
@@ -29,6 +30,11 @@ func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*mode
 	ctx, policyErr := systemaccess.PrepareExportReadContext(ctx, "monitor:oper-log", req)
 	if policyErr != nil {
 		return nil, policyErr
+	}
+	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 ListTx，不带这个标记）。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
 	}
 
 	tenantId := bizctx.TenantID(ctx)
@@ -52,7 +58,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 		model = applyOperationLogModuleFilter(ctx, model, req.Module)
 		model = applyOperationLogTargetFilter(model, req.Target)
 		if req.Username != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), "%"+req.Username+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), pgmodel.LikeContains(req.Username))
 		}
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)
@@ -69,7 +75,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 		}, dataScope)
 	}
 
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -88,5 +94,5 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	}
 	localizeOperationLogItems(ctx, result)
 
-	return &model.OperLogListOutput{Items: result, Total: total}, nil
+	return &model.OperLogListOutput{Items: result, Total: total, TotalCapped: totalCapped}, nil
 }

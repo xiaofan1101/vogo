@@ -11,6 +11,7 @@ import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
+import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'TenantMemberPointsLog' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -32,6 +33,8 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 const loading = ref(false);
 const dataSource = ref<MemberApi.PointsLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const searchForm = reactive({ memberId: undefined as string | undefined });
 
 const columns = computed(() => [
@@ -59,6 +62,7 @@ async function loadData() {
     });
     dataSource.value = data.items;
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } finally {
     loading.value = false;
   }
@@ -115,6 +119,7 @@ function handleListReset() {
         current: pagination.current,
         pageSize: pagination.pageSize,
         total: pagination.total,
+        showTotal: (total: number) => listTotalText(total, totalCapped),
       }"
       row-key="id"
       size="middle"

@@ -505,6 +505,11 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 }
 
 func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalanceLogListInput) (*model.MemberBalanceLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -526,7 +531,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 		}
 		query = createdRange.Apply(query, "b.created_at")
 		if input.Username != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), "%"+strings.TrimSpace(input.Username)+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(input.Username)))
 		}
 		if input.BizNo != "" {
 			query = query.Where("b.biz_no", strings.TrimSpace(input.BizNo))
@@ -536,11 +541,11 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 			return err
 		}
 		query = filters.Apply(query)
-		total, err := query.Count()
+		total, totalCapped, err := pgmodel.ListTotal(ctx, query)
 		if err != nil {
 			return err
 		}
-		output.Total = total
+		output.Total, output.TotalCapped = total, totalCapped
 		if err = query.Fields("b.id,b.member_id,COALESCE(m.username,'') AS username,b.change_type,b.amount,b.before_balance,b.after_balance,b.biz_no,b.reason,b.created_by,b.created_at").
 			Order("b.created_at DESC,b.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
 			return err
@@ -551,6 +556,11 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 }
 
 func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinListInput) (*model.MemberCheckinListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
 		return nil, err
@@ -579,11 +589,11 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 			return err
 		}
 		query = filters.Apply(query)
-		total, err := query.Count()
+		total, totalCapped, err := pgmodel.ListTotal(ctx, query)
 		if err != nil {
 			return err
 		}
-		output.Total = total
+		output.Total, output.TotalCapped = total, totalCapped
 		if err = query.Fields("c.id,c.member_id,COALESCE(m.username,'') AS username,TO_CHAR(c.checkin_date,'YYYY-MM-DD') AS checkin_date,c.reward_points,c.created_at").
 			Order("c.checkin_date DESC,c.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
 			return err

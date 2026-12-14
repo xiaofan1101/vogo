@@ -16,6 +16,7 @@
   "common.non_canonical_path": "İstek yolu standart biçimde değil.",
   "common.page_invalid": "Sayfa numarası en az 1 olmalıdır.",
   "common.page_size_max_100": "Sayfa başına kayıt sayısı 100'ü aşamaz.",
+  "common.list_page_beyond_cap": "Yalnızca ilk {cap} kayıt görüntülenebilir. Sonuçları zaman aralığı veya diğer filtrelerle daraltın.",
   "common.page_size_max_1000": "Sayfa başına kayıt sayısı 1000'i aşamaz.",
   "common.page_size_max_200": "Sayfa başına kayıt sayısı 200'ü aşamaz.",
   "common.page_size_max_50": "Sayfa başına kayıt sayısı 50'yi aşamaz.",

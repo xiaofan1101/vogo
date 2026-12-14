@@ -44,8 +44,9 @@ type AttachmentReference struct {
 }
 
 type AttachmentListOutput struct {
-	Items []AttachmentItem
-	Total int
+	Items       []AttachmentItem
+	Total       int
+	TotalCapped bool
 }
 
 type AttachmentUploadInput struct {

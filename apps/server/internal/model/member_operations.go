@@ -101,8 +101,9 @@ type MemberBalanceLogItem struct {
 }
 
 type MemberBalanceLogListOutput struct {
-	Items []MemberBalanceLogItem
-	Total int
+	Items       []MemberBalanceLogItem
+	Total       int
+	TotalCapped bool
 }
 
 type MemberCheckinListInput struct {
@@ -126,8 +127,9 @@ type MemberCheckinItem struct {
 }
 
 type MemberCheckinListOutput struct {
-	Items []MemberCheckinItem
-	Total int
+	Items       []MemberCheckinItem
+	Total       int
+	TotalCapped bool
 }
 
 type MemberNoticeListInput struct {

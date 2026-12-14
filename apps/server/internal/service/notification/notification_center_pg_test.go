@@ -63,7 +63,7 @@ func TestNotificationPublicationIsolationAndCancellationPostgres(t *testing.T) {
 			return err
 		}
 		input.Id = notice.Int64()
-		deliveries, total, err := NotificationCenter().Deliveries(ctx, model.NotificationDeliveryInput{Page: 1, PageSize: 20, NoticeId: input.Id})
+		deliveries, total, _, err := NotificationCenter().Deliveries(ctx, model.NotificationDeliveryInput{Page: 1, PageSize: 20, NoticeId: input.Id})
 		if err != nil {
 			return err
 		}
@@ -146,7 +146,7 @@ func TestNotificationTaskSourceDedupeAndPermissionPostgres(t *testing.T) {
 		if _, err := NotificationCenter().Channels(userCtx); err == nil {
 			return errors.New("unprivileged user accessed channel configuration")
 		}
-		if _, _, err := NotificationCenter().Deliveries(userCtx, model.NotificationDeliveryInput{}); err == nil {
+		if _, _, _, err := NotificationCenter().Deliveries(userCtx, model.NotificationDeliveryInput{}); err == nil {
 			return errors.New("unprivileged user accessed tenant delivery history")
 		}
 		return nil

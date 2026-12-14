@@ -21,5 +21,8 @@
     "todayActiveTotal": "Usuarios activos hoy",
     "registerTrend": "Tendencia de registros",
     "activeTrend": "Tendencia de actividad"
+  },
+  "list": {
+    "totalCapped": "{total}+ registros; solo se pueden consultar los primeros {total}. Acote con filtros."
   }
 }

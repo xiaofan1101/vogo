@@ -21,6 +21,7 @@ import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { setFilterDateRange } from '#/utils/list-filters';
+import { listTotalText } from '#/utils/list-total';
 defineOptions({ name: 'NotificationDeliveries' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const { hasAccessByCodes } = useAccess();
@@ -32,7 +33,15 @@ const filters = reactive<{
   status?: DeliveryStatus;
 }>({ keyword: '' });
 const range = ref<[string, string]>();
-const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
+const pagination = reactive({
+  current: 1,
+  pageSize: 20,
+  total: 0,
+  showSizeChanger: true,
+  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+});
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const statuses: DeliveryStatus[] = ['queued', 'sending', 'sent', 'failed', 'unknown', 'cancelled'];
 const columns = computed(() => [
   { title: t('subject'), dataIndex: 'title', key: 'title', width: 240 },
@@ -66,6 +75,7 @@ async function load() {
     });
     items.value = data.items;
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } finally {
     loading.value = false;
   }

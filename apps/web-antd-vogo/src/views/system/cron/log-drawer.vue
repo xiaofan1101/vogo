@@ -18,6 +18,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { withNote } from '#/utils/list-text';
+import { listTotalText } from '#/utils/list-total';
 
 import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
 
@@ -33,6 +34,8 @@ const dataSource = ref<CronApi.LogItem[]>([]);
 const detailOpen = ref(false);
 const detail = ref<CronApi.LogItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const searchForm = reactive({
   invokeTarget: undefined as string | undefined,
   status: undefined as number | undefined,
@@ -140,6 +143,7 @@ async function loadData() {
     if (current !== loadSequence) return;
     dataSource.value = data.items;
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } finally {
     if (current === loadSequence) loading.value = false;
   }
@@ -256,7 +260,10 @@ watch(
         pageSize: pagination.pageSize,
         total: pagination.total,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+        showTotal: (total: number) =>
+          listTotalText(total, totalCapped, (count) =>
+            $t('system.texts.arg0Items', { arg0: count }),
+          ),
       }"
       row-key="id"
       size="middle"

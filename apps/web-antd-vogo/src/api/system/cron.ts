@@ -107,9 +107,12 @@ export async function runCronApi(id: string) {
 
 /** 获取指定定时任务的执行日志 */
 export async function getCronLogApi(params: CronApi.LogListParams) {
-  return requestClient.get<{ items: CronApi.LogItem[]; total: number }>('/admin/cron/log/list', {
-    params,
-  });
+  return requestClient.get<{ items: CronApi.LogItem[]; total: number; totalCapped?: boolean }>(
+    '/admin/cron/log/list',
+    {
+      params,
+    },
+  );
 }
 
 /** 获取定时任务日志详情 */

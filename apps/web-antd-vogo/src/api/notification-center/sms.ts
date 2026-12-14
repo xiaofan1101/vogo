@@ -87,7 +87,10 @@ export function sendSmsApi(
 }
 
 export function getSmsLogListApi(params: SmsApi.LogListParams) {
-  return requestClient.get<{ items: SmsApi.LogItem[]; total: number }>('/admin/sms/log/list', {
-    params,
-  });
+  return requestClient.get<{ items: SmsApi.LogItem[]; total: number; totalCapped?: boolean }>(
+    '/admin/sms/log/list',
+    {
+      params,
+    },
+  );
 }

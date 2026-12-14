@@ -224,6 +224,7 @@ export async function getMemberListApi(params: Record<string, any>) {
     items: MemberApi.MemberItem[];
     searchableFields: string[];
     total: number;
+    totalCapped?: boolean;
   }>('/admin/member/list', {
     params,
   });
@@ -300,17 +301,19 @@ export async function setMemberLevelStatusApi(ids: string[], status: number) {
 }
 
 export async function getMemberPointsLogApi(params: MemberApi.PointsLogListParams) {
-  return requestClient.get<{ items: MemberApi.PointsLogItem[]; total: number }>(
-    '/admin/member/points-log/list',
-    { params },
-  );
+  return requestClient.get<{
+    items: MemberApi.PointsLogItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/member/points-log/list', { params });
 }
 
 export async function getMemberLoginLogApi(params: MemberApi.LoginLogListParams) {
-  return requestClient.get<{ items: MemberApi.LoginLogItem[]; total: number }>(
-    '/admin/member/login-log/list',
-    { params },
-  );
+  return requestClient.get<{
+    items: MemberApi.LoginLogItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/member/login-log/list', { params });
 }
 
 export function getMemberGroupListApi(params: MemberApi.GroupListParams) {
@@ -365,17 +368,19 @@ export function adjustMemberBalanceApi(
 }
 
 export function getMemberBalanceLogApi(params: MemberApi.BalanceLogListParams) {
-  return requestClient.get<{ items: MemberApi.BalanceLogItem[]; total: number }>(
-    '/admin/member/balance-log/list',
-    { params },
-  );
+  return requestClient.get<{
+    items: MemberApi.BalanceLogItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/member/balance-log/list', { params });
 }
 
 export function getMemberCheckinListApi(params: MemberApi.CheckinListParams) {
-  return requestClient.get<{ items: MemberApi.CheckinItem[]; total: number }>(
-    '/admin/member/checkin/list',
-    { params },
-  );
+  return requestClient.get<{
+    items: MemberApi.CheckinItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/member/checkin/list', { params });
 }
 
 export function getMemberNoticeListApi(params: MemberApi.NoticeListParams) {

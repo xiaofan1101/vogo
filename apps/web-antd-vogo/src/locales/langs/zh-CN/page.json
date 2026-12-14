@@ -21,5 +21,8 @@
     "todayActiveTotal": "今日活跃量",
     "registerTrend": "注册趋势",
     "activeTrend": "活跃趋势"
+  },
+  "list": {
+    "totalCapped": "{total}+ 条，只能翻看前 {total} 条，请用筛选条件缩小范围"
   }
 }

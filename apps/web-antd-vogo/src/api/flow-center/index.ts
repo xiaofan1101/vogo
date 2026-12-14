@@ -125,7 +125,10 @@ export const publishFlowDefinitionApi = (id: string, revision: number) =>
 export const getFlowOptionsApi = (kind: string, keyword = '') =>
   requestClient.get<{ items: FlowOption[] }>(`${base}/options`, { params: { kind, keyword } });
 export const getFlowInstancesApi = (params: FlowQuery) =>
-  requestClient.get<{ items: FlowInstance[]; total: number }>(`${base}/instances`, { params });
+  requestClient.get<{ items: FlowInstance[]; total: number; totalCapped?: boolean }>(
+    `${base}/instances`,
+    { params },
+  );
 export const getFlowDetailApi = (id: string, pages?: { eventPage: number; taskPage: number }) =>
   requestClient.get<FlowDetail>(`${base}/instances/detail`, { params: { id, ...pages } });
 export const startFlowApi = (data: {

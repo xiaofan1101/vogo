@@ -155,6 +155,11 @@ func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*mo
 	if policyErr != nil {
 		return nil, policyErr
 	}
+	// 页面列表：总数只数到上限，只能翻看前面这些（导出复用 ListTx，不带这个标记）。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
 
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.LoginLogListOutput
@@ -175,10 +180,10 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 	buildModel := func() *gdb.Model {
 		model := dao.SysLoginLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
 		if req.Username != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), "%"+req.Username+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), pgmodel.LikeContains(req.Username))
 		}
 		if req.Ip != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.ip ILIKE ?"), "%"+req.Ip+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.ip ILIKE ?"), pgmodel.LikeContains(req.Ip))
 		}
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)
@@ -192,7 +197,7 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 		return systemaccess.ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
 	}
 
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +211,7 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 		Scan(&result); err != nil {
 		return nil, err
 	}
-	return &model.LoginLogListOutput{Items: localizeLoginLogItems(ctx, result), Total: total}, nil
+	return &model.LoginLogListOutput{Items: localizeLoginLogItems(ctx, result), Total: total, TotalCapped: totalCapped}, nil
 }
 
 // localizeLoginLogItems 按查看人的语言翻译登录日志里的说明和「内网」标记；地名和旧记录里的文字原样显示。

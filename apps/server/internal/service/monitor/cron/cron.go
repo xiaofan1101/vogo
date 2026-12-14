@@ -52,6 +52,11 @@ func (row cronLogRow) item(ctx context.Context) model.CronLogItem {
 }
 
 func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, req.Page, req.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 
 	buildModel := func() *gdb.Model {
@@ -73,7 +78,7 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 		return model
 	}
 
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +95,7 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 	for _, row := range rows {
 		items = append(items, row.item(ctx))
 	}
-	return &model.CronLogListOutput{Items: items, Total: total}, nil
+	return &model.CronLogListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
 }
 
 func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {

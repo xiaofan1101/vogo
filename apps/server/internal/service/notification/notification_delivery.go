@@ -230,9 +230,11 @@ func cancelNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, ids
 	_, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).WhereIn("notice_id", ids).WhereIn("status", []string{"queued", "failed"}).Data(do.NotificationDelivery{Status: "cancelled", Error: deliveryReasonNoticeWithdrawn}).Update()
 	return err
 }
-func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.NotificationDeliveryInput) ([]model.NotificationDeliveryItem, int, error) {
+
+// 返回投递记录、总数和总数是否到了上限（页面列表只数到 pgmodel.ListTotalCap 条）。
+func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.NotificationDeliveryInput) ([]model.NotificationDeliveryItem, int, bool, error) {
 	if err := requireNotificationPermission(ctx, "notification:delivery:list"); err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 	if input.Page < 1 {
 		input.Page = 1
@@ -242,14 +244,19 @@ func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.Notifi
 	}
 	span, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
+	}
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err = pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, 0, false, err
 	}
 	result := []model.NotificationDeliveryItem{}
-	total := 0
+	total, totalCapped := 0, false
 	err = tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		q := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: bizctx.TenantIDOrDefault(ctx)})
 		if input.Keyword != "" {
-			q = q.Where("(title ILIKE ? OR user_name ILIKE ?)", "%"+input.Keyword+"%", "%"+input.Keyword+"%")
+			q = q.Where("(title ILIKE ? OR user_name ILIKE ?)", pgmodel.LikeContains(input.Keyword), pgmodel.LikeContains(input.Keyword))
 		}
 		if input.Channel != "" {
 			q = q.Where("channel", input.Channel)
@@ -262,7 +269,7 @@ func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.Notifi
 		}
 		q = span.Apply(q, "created_at")
 		var err error
-		total, err = q.Clone().Count()
+		total, totalCapped, err = pgmodel.ListTotal(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -271,7 +278,7 @@ func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.Notifi
 	for index := range result {
 		result[index].Error = deliveryErrorText(ctx, result[index].Error)
 	}
-	return result, total, err
+	return result, total, totalCapped, err
 }
 func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 	if err := requireNotificationPermission(ctx, "notification:delivery:retry"); err != nil {

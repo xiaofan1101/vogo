@@ -21,5 +21,8 @@
     "todayActiveTotal": "本日のアクティブ数",
     "registerTrend": "登録の推移",
     "activeTrend": "アクティブの推移"
+  },
+  "list": {
+    "totalCapped": "{total}+ 件。閲覧できるのは先頭の {total} 件までです。条件で絞り込んでください"
   }
 }

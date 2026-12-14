@@ -18,6 +18,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 )
 
 type Kind string
@@ -238,8 +239,7 @@ func (f Filter) Apply(query *gdb.Model) *gdb.Model {
 			continue
 		}
 		if rule.Kind == Text {
-			value := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(condition.value.(string))
-			query = query.Where(rule.Column+" ILIKE ?", "%"+value+"%")
+			query = query.Where(rule.Column+" ILIKE ?", pgmodel.LikeContains(condition.value.(string)))
 			continue
 		}
 		switch condition.operator {

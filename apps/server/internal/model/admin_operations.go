@@ -26,8 +26,9 @@ type LoginLogItem struct {
 }
 
 type LoginLogListOutput struct {
-	Items []LoginLogItem
-	Total int
+	Items       []LoginLogItem
+	Total       int
+	TotalCapped bool
 }
 
 type OperLogListInput struct {
@@ -73,8 +74,9 @@ type OperLogItem struct {
 }
 
 type OperLogListOutput struct {
-	Items []OperLogItem
-	Total int
+	Items       []OperLogItem
+	Total       int
+	TotalCapped bool
 }
 
 type DeptItem struct {
@@ -784,8 +786,9 @@ type CronLogItem struct {
 }
 
 type CronLogListOutput struct {
-	Items []CronLogItem
-	Total int
+	Items       []CronLogItem
+	Total       int
+	TotalCapped bool
 }
 
 // TenantActivityItem 是租户详情「最近操作」里的一条：对这个租户做了什么、谁做的、什么时候。不带变更前后的数据。

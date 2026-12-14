@@ -10,6 +10,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
+import { listTotalText } from '#/utils/list-total';
 
 import { statusColor, t, timeText } from '../helpers';
 import Delegation from './delegation.vue';
@@ -30,7 +31,15 @@ const filters = reactive({
   overdue: false,
 });
 const range = ref<[string, string]>();
-const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
+const pagination = reactive({
+  current: 1,
+  pageSize: 20,
+  total: 0,
+  showSizeChanger: true,
+  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+});
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const detailOpen = ref(false);
 const selected = ref('');
 const delegationOpen = ref(false);
@@ -53,6 +62,7 @@ async function load() {
     });
     items.value = d.items;
     pagination.total = d.total;
+    totalCapped.value = d.totalCapped ?? false;
   } finally {
     loading.value = false;
   }

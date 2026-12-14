@@ -17,6 +17,7 @@ import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 import { labelValue } from '#/utils/list-text';
+import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'OperLogManagement' });
 
@@ -29,6 +30,8 @@ const pagination = reactive({
   pageSize: 10,
   total: 0,
 });
+/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
+const totalCapped = ref(false);
 const moduleOptions = ref<OperLogApi.ModuleOption[]>([]);
 const searchForm = reactive({
   module: undefined as string | undefined,
@@ -97,6 +100,7 @@ async function loadData() {
     });
     dataSource.value = data.items;
     pagination.total = data.total;
+    totalCapped.value = data.totalCapped ?? false;
   } finally {
     loading.value = false;
   }
@@ -220,7 +224,10 @@ onMounted(() => {
         pageSize: pagination.pageSize,
         total: pagination.total,
         showSizeChanger: true,
-        showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+        showTotal: (total: number) =>
+          listTotalText(total, totalCapped, (count) =>
+            $t('system.texts.arg0Items', { arg0: count }),
+          ),
       }"
       row-key="id"
       size="middle"

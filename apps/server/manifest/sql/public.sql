@@ -11,6 +11,10 @@ BEGIN;
 -- 新建的数据库自带 public；被删过时按 PostgreSQL 默认的属主 pg_database_owner 建回。需要建表账号在库上有 CREATE 权限，数据库属主默认就有。
 CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION pg_database_owner;
 
+-- 模糊搜索（列 ILIKE '%关键字%'）用的 trigram 索引（shared.sql 里 gin_trgm_ops 的索引）要 pg_trgm 扩展。
+-- 它是 PostgreSQL 的可信扩展，在库上有 CREATE 权限的建表账号就能装，AWS RDS 也支持。
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+
 SELECT set_config('app.tenant_id', 'default', false);
 
 -- public.server_node

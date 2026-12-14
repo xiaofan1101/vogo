@@ -304,14 +304,20 @@ func (s *sAttachment) Usage(ctx context.Context) (*model.AttachmentUsageOutput, 
 // List 获取附件分页列表；后缀筛选不区分大小写、可带点，图片附带短期预览链接。
 // 列表在短事务内读出，预览签名可能访问云凭据服务，放在事务结束后进行。
 func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput) (*model.AttachmentListOutput, error) {
+	// 页面列表：总数只数到上限，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := bizctx.TenantID(ctx)
 	var (
-		result []model.AttachmentItem
-		total  int
+		result      []model.AttachmentItem
+		total       int
+		totalCapped bool
 	)
 	if err := WithAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequired, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		result, total, err = s.listAttachmentsTx(ctx, tx, tenantId, input)
+		result, total, totalCapped, err = s.listAttachmentsTx(ctx, tx, tenantId, input)
 		return err
 	}); err != nil {
 		return nil, err
@@ -327,17 +333,17 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 		result[index].ThumbnailUrl = previews[result[index].Id]
 	}
 
-	return &model.AttachmentListOutput{Items: result, Total: total}, nil
+	return &model.AttachmentListOutput{Items: result, Total: total, TotalCapped: totalCapped}, nil
 }
 
-func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, error) {
+func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, input *model.AttachmentListInput) ([]model.AttachmentItem, int, bool, error) {
 	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 	createdRange, err := listfilter.ParseListCreatedRange(input.CreatedFrom, input.CreatedTo)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 	// 存储配置是平台的部署信息，只在平台租户显示文件所在的配置。
 	platform := tenantId == consts.DefaultTenantId
@@ -349,7 +355,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 			Where("a.tenant_id", tenantId).
 			Where(systemGeneratedAttachmentExcludedSQL, SystemAttachmentDeleterID)
 		if input.Name != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), "%"+input.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), pgmodel.LikeContains(input.Name))
 		}
 		if ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(input.Ext), ".")); ext != "" {
 			model = model.Where("a.ext", ext)
@@ -358,7 +364,7 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 			model = model.Where("a.driver", input.Driver)
 		}
 		if uploader := strings.TrimSpace(input.Uploader); uploader != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(creator.username ILIKE ? OR creator.real_name ILIKE ?)"), "%"+uploader+"%", "%"+uploader+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(creator.username ILIKE ? OR creator.real_name ILIKE ?)"), pgmodel.LikeContains(uploader), pgmodel.LikeContains(uploader))
 		}
 		model = createdRange.Apply(model, "a.created_at")
 		if platform {
@@ -367,9 +373,9 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 		return systemaccess.ApplyDataScopeModelCondition(model, attachmentCreatorScope, dataScope)
 	}
 
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 
 	offset := (input.Page - 1) * input.PageSize
@@ -380,12 +386,12 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 		Order("a.created_at DESC, a.id DESC").
 		Limit(offset, input.PageSize).
 		Scan(&result); err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 	if result == nil {
 		result = []model.AttachmentItem{}
 	}
-	return result, total, nil
+	return result, total, totalCapped, nil
 }
 
 // signAttachmentPreviews 为列表中的图片生成预览链接；签名失败只影响缩略图，不影响列表。

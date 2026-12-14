@@ -21,5 +21,8 @@
     "todayActiveTotal": "Today's Active Users",
     "registerTrend": "Registration Trend",
     "activeTrend": "Activity Trend"
+  },
+  "list": {
+    "totalCapped": "{total}+ records; only the first {total} can be browsed. Use filters to narrow the results."
   }
 }

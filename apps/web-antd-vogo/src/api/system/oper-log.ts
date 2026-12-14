@@ -52,9 +52,12 @@ export namespace OperLogApi {
 
 /** 获取操作日志列表 */
 export async function getOperLogListApi(params: OperLogApi.ListParams) {
-  return requestClient.get<{ items: OperLogApi.Item[]; total: number }>('/admin/oper-log/list', {
-    params,
-  });
+  return requestClient.get<{ items: OperLogApi.Item[]; total: number; totalCapped?: boolean }>(
+    '/admin/oper-log/list',
+    {
+      params,
+    },
+  );
 }
 
 /** 获取操作日志的全部模块，供按模块筛选 */

@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/util/gconv"
 
 	api "vogo/api/admin/flowcenter"
+	"vogo/internal/library/pgmodel"
 	fm "vogo/internal/model/flowcenter"
 	service "vogo/internal/service/flowcenter"
 )
@@ -52,11 +53,12 @@ func (c *Controller) Options(ctx context.Context, r *api.FlowOptionsReq) (*api.F
 	return reply[api.FlowOptionsRes](struct{ Items []fm.Option }{items}, e)
 }
 func (c *Controller) Instances(ctx context.Context, r *api.FlowInstancesReq) (*api.FlowInstancesRes, error) {
-	items, total, e := service.FlowCenter().Instances(ctx, fm.Query(r.Query))
+	items, total, totalCapped, e := service.FlowCenter().Instances(pgmodel.WithCappedListTotal(ctx), fm.Query(r.Query))
 	return reply[api.FlowInstancesRes](struct {
-		Items []fm.Instance
-		Total int
-	}{items, total}, e)
+		Items       []fm.Instance
+		Total       int
+		TotalCapped bool
+	}{items, total, totalCapped}, e)
 }
 func (c *Controller) Detail(ctx context.Context, r *api.FlowDetailReq) (*api.FlowDetailRes, error) {
 	d, e := service.FlowCenter().Detail(ctx, r.ID, fm.DetailPages(r.DetailPages))

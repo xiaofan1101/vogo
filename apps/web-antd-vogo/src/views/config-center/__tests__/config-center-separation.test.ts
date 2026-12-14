@@ -41,7 +41,7 @@ describe('config menu separation', () => {
     expect(sharedSql).toContain('CREATE TABLE shared.config_app');
     expect(sharedSql).toContain('CREATE TABLE shared.config_namespace');
     expect(sharedSql).toContain('CREATE TABLE shared.config_release');
-    expect(sharedSql).toContain('idx_config_app_tenant_id');
+    expect(sharedSql).toContain('CONSTRAINT config_app_pkey PRIMARY KEY (tenant_id, id)');
     expect(sharedSql).toContain('tenant_isolation_config_app');
     expect(sharedSql).toContain("'ConfigCenter', 'menu.seed.ConfigCenter', '/config-center'");
     expect(sharedSql).toContain("'/config-center/config'");

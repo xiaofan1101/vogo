@@ -18,6 +18,7 @@ function handleClick(index: number, path?: string) {
 }
 </script>
 <template>
+  <!-- 菜单名可能很长：每一项最多 15rem，超出省略、悬停看全文；顶栏放不下时各项再一起缩短。 -->
   <ul class="flex">
     <TransitionGroup name="breadcrumb-transition">
       <template
@@ -29,7 +30,7 @@ function handleClick(index: number, path?: string) {
             href="javascript:void 0"
             @click.stop="handleClick(index, item.path)"
           >
-            <span class="flex-center z-10 h-full">
+            <span class="z-10 flex h-full min-w-0 items-center">
               <VbenIcon
                 v-if="showIcon"
                 :icon="item.icon"
@@ -40,6 +41,8 @@ function handleClick(index: number, path?: string) {
                   'text-foreground font-normal':
                     index === breadcrumbs.length - 1,
                 }"
+                :title="item.title"
+                class="max-w-60 truncate"
                 >{{ item.title }}
               </span>
             </span>
@@ -53,7 +56,7 @@ function handleClick(index: number, path?: string) {
 @reference "@vben/tailwind-config/theme";
 
 li {
-  @apply h-7;
+  @apply h-7 min-w-0;
 }
 
 li a {

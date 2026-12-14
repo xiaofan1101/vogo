@@ -253,7 +253,8 @@ function clearPreferencesAndLogout() {
       </template>
     </slot>
   </template>
-  <div class="flex-center hidden lg:block">
+  <!-- 面包屑可以缩短（各项省略），不把右侧按钮挤出屏幕。 -->
+  <div class="flex-center hidden min-w-0 lg:block">
     <slot name="breadcrumb"></slot>
   </div>
   <template

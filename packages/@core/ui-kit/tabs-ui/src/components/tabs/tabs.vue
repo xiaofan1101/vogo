@@ -138,7 +138,8 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
                 fallback
               />
 
-              <span class="flex-1 overflow-hidden text-sm whitespace-nowrap">
+              <!-- 菜单名可能很长：标签标题最多 15rem，超出省略、悬停看全文。 -->
+              <span :title="tab.title" class="max-w-60 flex-1 truncate text-sm">
                 {{ tab.title }}
               </span>
             </div>

@@ -13,10 +13,19 @@ const { visible } = useEncryptionNotice();
 </script>
 
 <template>
-  <div v-if="visible" class="me-2 flex items-center" data-test="encryption-notice">
+  <!--
+    顶栏右侧按钮很多，1280 以下的屏幕放不下整句提示，会把用户头像挤出屏幕：
+    窄屏只留图标和「去配置」，悬停看全文；宽屏显示提示，过长的译文省略。
+  -->
+  <div
+    v-if="visible"
+    :title="$t('system.encryption.notConfiguredNotice')"
+    class="me-2 flex items-center"
+    data-test="encryption-notice"
+  >
     <a-alert banner class="!py-1" show-icon type="warning">
       <template #message>
-        <span class="hidden whitespace-nowrap md:inline">
+        <span class="hidden max-w-80 truncate align-bottom xl:inline-block">
           {{ $t('system.encryption.notConfiguredNotice') }}
         </span>
         <a-button

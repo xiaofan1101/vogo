@@ -125,7 +125,11 @@ const logoSrc = computed(() => {
             />
           </template>
           <SloganIcon v-else :alt="appName" class="h-64 w-2/5 animate-float" />
-          <div class="text-1xl mt-6 font-sans text-foreground lg:text-2xl">
+          <!-- 标语可由租户设置（最长 255 字）：限宽居中，最多三行，完整内容悬停查看。 -->
+          <div
+            class="text-1xl mt-6 line-clamp-3 w-4/5 text-center font-sans break-words text-foreground lg:text-2xl"
+            :title="pageTitle"
+          >
             {{ pageTitle }}
           </div>
           <div class="mt-2 dark:text-muted-foreground">

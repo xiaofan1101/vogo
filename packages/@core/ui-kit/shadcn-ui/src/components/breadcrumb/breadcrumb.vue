@@ -34,20 +34,27 @@ function handleClick(path?: string) {
 }
 </script>
 <template>
+  <!-- 菜单名可能很长：面包屑不换行，每一项最多 15rem，超出省略、悬停看全文；顶栏放不下时各项再一起缩短。 -->
   <Breadcrumb>
-    <BreadcrumbList>
+    <BreadcrumbList class="flex-nowrap">
       <TransitionGroup name="breadcrumb-transition">
         <template
           v-for="(item, index) in breadcrumbs"
           :key="`${item.path}-${item.title}-${index}`"
         >
-          <BreadcrumbItem>
-            <div v-if="item.items?.length ?? 0 > 0">
+          <BreadcrumbItem class="min-w-0">
+            <div v-if="item.items?.length ?? 0 > 0" class="min-w-0">
               <DropdownMenu>
-                <DropdownMenuTrigger class="flex items-center gap-1">
-                  <VbenIcon v-if="showIcon" :icon="item.icon" class="size-5" />
-                  {{ item.title }}
-                  <ChevronDown class="size-4" />
+                <DropdownMenuTrigger class="flex min-w-0 items-center gap-1">
+                  <VbenIcon
+                    v-if="showIcon"
+                    :icon="item.icon"
+                    class="size-5 shrink-0"
+                  />
+                  <span :title="item.title" class="max-w-60 truncate">
+                    {{ item.title }}
+                  </span>
+                  <ChevronDown class="size-4 shrink-0" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   <template
@@ -63,32 +70,38 @@ function handleClick(path?: string) {
             </div>
             <BreadcrumbLink
               v-else-if="index !== breadcrumbs.length - 1"
+              class="min-w-0"
               href="javascript:void 0"
               @click.stop="handleClick(item.path)"
             >
-              <div class="flex-center">
+              <div class="flex min-w-0 items-center">
                 <VbenIcon
                   v-if="showIcon"
                   :class="{ 'size-5': item.isHome }"
                   :icon="item.icon"
-                  class="mr-1 size-4"
+                  class="mr-1 size-4 shrink-0"
                 />
-                {{ item.title }}
+                <span :title="item.title" class="max-w-60 truncate">
+                  {{ item.title }}
+                </span>
               </div>
             </BreadcrumbLink>
-            <BreadcrumbPage v-else>
-              <div class="flex-center">
+            <BreadcrumbPage v-else class="min-w-0">
+              <div class="flex min-w-0 items-center">
                 <VbenIcon
                   v-if="showIcon"
                   :class="{ 'size-5': item.isHome }"
                   :icon="item.icon"
-                  class="mr-1 size-4"
+                  class="mr-1 size-4 shrink-0"
                 />
-                {{ item.title }}
+                <span :title="item.title" class="max-w-60 truncate">
+                  {{ item.title }}
+                </span>
               </div>
             </BreadcrumbPage>
             <BreadcrumbSeparator
               v-if="index < breadcrumbs.length - 1 && !item.isHome"
+              class="shrink-0"
             />
           </BreadcrumbItem>
         </template>

@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "ศูนย์ Server",
   "menu.seed.ServerNodes": "จัดการโหนด",
   "menu.seed.ServerNodeList": "ดูโหนด Server",
-  "menu.seed.ServerNodeSyncMasterKey": "ซิงค์คีย์หลักภายในเครื่อง"
+  "menu.seed.ServerNodeSyncMasterKey": "ซิงค์คีย์หลักภายในเครื่อง",
+  "menu.seed.ServerEncryption": "คีย์หลักสำหรับการเข้ารหัส"
 }

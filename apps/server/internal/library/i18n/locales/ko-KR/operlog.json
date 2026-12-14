@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "테넌트 백업",
   "operlog.targets.tenant_package": "요금제",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "암호화 마스터 키",
   "operlog.actions.local-key": "로컬 마스터 키 생성",
   "operlog.actions.generate_local_key": "로컬 마스터 키 생성",
   "operlog.targets.encryption_settings": "암호화 마스터 키 설정",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "이전 마스터 키 삭제",
   "operlog.actions.sync_local_key": "로컬 마스터 키 동기화",
   "operlog.modules.server-center": "Server 센터",
-  "operlog.actions.sync-master-key": "로컬 마스터 키 동기화",
+  "operlog.actions.sync-master-keys": "로컬 마스터 키 동기화",
   "operlog.actions.scripts": "내장 스크립트"
 }

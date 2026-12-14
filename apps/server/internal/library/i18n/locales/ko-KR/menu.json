@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Server 센터",
   "menu.seed.ServerNodes": "노드 관리",
   "menu.seed.ServerNodeList": "Server 노드 보기",
-  "menu.seed.ServerNodeSyncMasterKey": "로컬 마스터 키 동기화"
+  "menu.seed.ServerNodeSyncMasterKey": "로컬 마스터 키 동기화",
+  "menu.seed.ServerEncryption": "암호화 마스터 키"
 }

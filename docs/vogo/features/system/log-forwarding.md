@@ -32,7 +32,7 @@
 | Splunk | HEC 地址（如 `https://splunk:8088/services/collector/event`）、HEC 令牌、index、sourcetype | 一批事件一次请求 |
 | 通用 HTTP | 接收地址、可选的认证请求头 | 一批一次 POST，每行一条 JSON（`application/x-ndjson`） |
 
-密码、令牌、API Key 用信封加密保存，页面只显示「已设置」。加密主密钥在后台「系统管理 → 系统配置 → 加密主密钥」配置；没配置时，带密码、令牌或 API Key 的目标保存不了。
+密码、令牌、API Key 用信封加密保存，页面只显示「已设置」。加密主密钥在后台「Server中心 → 加密主密钥」配置；没配置时，带密码、令牌或 API Key 的目标保存不了。
 
 ## 每条日志的格式
 

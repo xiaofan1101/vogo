@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Centre Server",
   "menu.seed.ServerNodes": "Gestion des nœuds",
   "menu.seed.ServerNodeList": "Voir les nœuds Server",
-  "menu.seed.ServerNodeSyncMasterKey": "Synchroniser la clé maîtresse locale"
+  "menu.seed.ServerNodeSyncMasterKey": "Synchroniser la clé maîtresse locale",
+  "menu.seed.ServerEncryption": "Clé principale de chiffrement"
 }

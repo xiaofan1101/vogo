@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Central de Server",
   "menu.seed.ServerNodes": "Gestão de nós",
   "menu.seed.ServerNodeList": "Ver nós Server",
-  "menu.seed.ServerNodeSyncMasterKey": "Sincronizar chave mestra local"
+  "menu.seed.ServerNodeSyncMasterKey": "Sincronizar chave mestra local",
+  "menu.seed.ServerEncryption": "Chave mestra de criptografia"
 }

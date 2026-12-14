@@ -430,18 +430,6 @@
           "name": "编辑系统配置",
           "read": false,
           "sensitive": false
-        },
-        {
-          "code": "system:encryption:list",
-          "name": "查看加密主密钥",
-          "read": true,
-          "sensitive": false
-        },
-        {
-          "code": "system:encryption:manage",
-          "name": "管理加密主密钥",
-          "read": false,
-          "sensitive": false
         }
       ],
       "platformOnly": false
@@ -1237,7 +1225,7 @@
     },
     {
       "id": "1502",
-      "name": "Agent管理",
+      "name": "节点管理",
       "module": "Agent中心",
       "path": "/agent-manager/nodes",
       "actions": [
@@ -1300,7 +1288,7 @@
     },
     {
       "id": "1503",
-      "name": "Agent 配置",
+      "name": "节点配置",
       "module": "Agent中心",
       "path": "/agent-manager/configuration",
       "actions": [

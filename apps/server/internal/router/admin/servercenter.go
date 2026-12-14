@@ -7,11 +7,16 @@ import (
 	"vogo/internal/middleware"
 )
 
-// serverCenterRoutes 注册「Server中心」：只属于平台，整组挂 PlatformOnly。
+// serverCenterRoutes 注册「Server中心」（节点管理、加密主密钥）：只属于平台，整组挂 PlatformOnly。
 func serverCenterRoutes(group *ghttp.RouterGroup) {
 	group.Group("/server-center", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)
 		group.Bind(servercenter.ServerCenter.ServerNodeList)
-		group.Bind(servercenter.ServerCenter.ServerNodeSyncMasterKey)
+		group.Bind(servercenter.ServerCenter.ServerNodeSyncMasterKeys)
+		group.Bind(servercenter.Encryption.Status)
+		group.Bind(servercenter.Encryption.Save)
+		group.Bind(servercenter.Encryption.GenerateLocalKey)
+		group.Bind(servercenter.Encryption.Rewrap)
+		group.Bind(servercenter.Encryption.HistoryRemove)
 	})
 }

@@ -3,7 +3,7 @@ import type { FormInstance } from 'ant-design-vue';
 
 import type { VerifyRequest } from '../options';
 
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { reactive, ref } from 'vue';
 

@@ -1,10 +1,10 @@
-package system
+package servercenter
 
 import (
 	"context"
 	"time"
 
-	v1 "vogo/api/admin/system"
+	v1 "vogo/api/admin/servercenter"
 	"vogo/internal/library/envelope"
 	encryptionservice "vogo/internal/service/encryption"
 )
@@ -25,9 +25,12 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 		CacheInitialSeconds: settings.CacheInitialSeconds, CacheExtendSeconds: settings.CacheExtendSeconds,
 		CacheMaxAgeSeconds: settings.CacheMaxAgeSeconds, CacheMaxEntries: settings.CacheMaxEntries,
 		History: make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)),
-		Nodes: v1.EncryptionNodeSummary{Online: status.Nodes.Online, MissingCurrent: status.Nodes.MissingCurrent,
-			MissingHistory: status.Nodes.MissingHistory},
+		OnlineNodes: status.OnlineNodes, MasterKeys: make([]v1.EncryptionLocalKeyHoldingItem, 0, len(status.MasterKeys)),
 		LocalKeys: make([]v1.EncryptionLocalKeyItem, 0, len(status.LocalKeys)), LocalKeyDir: status.LocalKeyDir,
+	}
+	for _, key := range status.MasterKeys {
+		res.MasterKeys = append(res.MasterKeys, v1.EncryptionLocalKeyHoldingItem{Fingerprint: key.Fingerprint, GeneratedAt: key.GeneratedAt,
+			Role: key.Role, Held: key.Held, MissingNodes: key.Missing})
 	}
 	if settings.Current != nil {
 		item := masterKeyItem(*settings.Current)

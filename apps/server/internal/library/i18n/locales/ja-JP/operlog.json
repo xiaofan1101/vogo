@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "テナントのバックアップ",
   "operlog.targets.tenant_package": "プラン",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "暗号化マスターキー",
   "operlog.actions.local-key": "ローカルマスターキーの生成",
   "operlog.actions.generate_local_key": "ローカルマスターキーの生成",
   "operlog.targets.encryption_settings": "暗号化マスターキーの設定",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "履歴マスターキーの削除",
   "operlog.actions.sync_local_key": "ローカルマスターキーを同期",
   "operlog.modules.server-center": "Server センター",
-  "operlog.actions.sync-master-key": "ローカルマスターキーを同期",
+  "operlog.actions.sync-master-keys": "ローカルマスターキーを同期",
   "operlog.actions.scripts": "組み込みスクリプト"
 }

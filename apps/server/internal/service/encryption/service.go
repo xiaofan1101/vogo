@@ -41,21 +41,22 @@ var fingerprintPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
 func Start(ctx context.Context) {
 	envelope.SetLoader(loadSettings)
 	if !envelope.Configured(ctx) {
-		g.Log().Warning(ctx, "未配置加密主密钥：需要加密的功能（短信、存储、支付、身份源等的密钥保存、二次验证、手机号登录、找回密码、开放接口凭据签发等）不可用，请在后台「系统管理 → 系统配置 → 加密主密钥」配置")
+		g.Log().Warning(ctx, "未配置加密主密钥：需要加密的功能（短信、存储、支付、身份源等的密钥保存、二次验证、手机号登录、找回密码、开放接口凭据签发等）不可用，请在后台「Server中心 → 加密主密钥」配置")
 	}
 	startHeartbeat(ctx)
 	startSyncListener(ctx)
 }
 
-// Status 是「加密主密钥」页显示的状态。
+// Status 是「Server中心 → 加密主密钥」页显示的状态。
 type Status struct {
 	Settings   envelope.Settings
 	Configured bool
 	// SigningKeyState 是签名密钥状态，见 SigningKeyMissing 等。
 	SigningKeyState string
-	// Nodes 是在线 Server 节点的主密钥持有汇总，明细在「Server中心 → 节点管理」。
-	Nodes     NodeSummary
-	LocalKeys []envelope.LocalKey
+	// OnlineNodes 是在线 Server 节点数；MasterKeys 是每把本地主密钥在在线节点上的持有情况，缺的在「Server中心 → 节点管理」同步。
+	OnlineNodes int
+	MasterKeys  []LocalKeyHolding
+	LocalKeys   []envelope.LocalKey
 	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径），页面提示运维把主密钥文件放在哪里。
 	LocalKeyDir string
 }
@@ -73,8 +74,13 @@ func GetStatus(ctx context.Context) (Status, error) {
 	if err != nil {
 		g.Log().Warningf(ctx, "读取 Server 节点失败 error=%s", safelog.DiagnosticError(err))
 	}
+	_, known, err := MasterKeyOverview(ctx, nodes)
+	if err != nil {
+		return Status{}, err
+	}
+	online, holdings := localKeyHoldings(known, nodes)
 	return Status{Settings: settings, Configured: settings.Current != nil, SigningKeyState: signingKeyState(ctx, settings),
-		Nodes: summarizeNodes(settings, nodes), LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
+		OnlineNodes: online, MasterKeys: holdings, LocalKeys: localKeys, LocalKeyDir: envelope.LocalKeyDir()}, nil
 }
 
 // SaveInput 是保存加密配置的输入；Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。

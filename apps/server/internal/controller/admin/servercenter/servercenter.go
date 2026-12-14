@@ -1,4 +1,4 @@
-// Package servercenter 是后台「Server中心」的控制器，只给平台用（路由组挂 PlatformOnly）。
+// Package servercenter 是后台「Server中心」的控制器（节点管理、加密主密钥），只给平台用（路由组挂 PlatformOnly）。
 package servercenter
 
 import (
@@ -43,15 +43,16 @@ func (c *cServerCenter) ServerNodeList(ctx context.Context, _ *v1.ServerNodeList
 	return res, nil
 }
 
-// ServerNodeSyncMasterKey 同步本地主密钥到其他 Server 节点
-func (c *cServerCenter) ServerNodeSyncMasterKey(ctx context.Context, req *v1.ServerNodeSyncMasterKeyReq) (*v1.ServerNodeSyncMasterKeyRes, error) {
-	results, err := servercenterservice.SyncMasterKey(ctx, req.Fingerprint, req.Password, req.Code)
+// ServerNodeSyncMasterKeys 同步本地主密钥到缺少的 Server 节点
+func (c *cServerCenter) ServerNodeSyncMasterKeys(ctx context.Context, req *v1.ServerNodeSyncMasterKeysReq) (*v1.ServerNodeSyncMasterKeysRes, error) {
+	results, err := servercenterservice.SyncMasterKeys(ctx, req.NodeId, req.All, req.Password, req.Code)
 	if err != nil {
 		return nil, err
 	}
-	res := &v1.ServerNodeSyncMasterKeyRes{Results: make([]v1.ServerNodeSyncResultItem, 0, len(results))}
+	res := &v1.ServerNodeSyncMasterKeysRes{Results: make([]v1.ServerNodeSyncResultItem, 0, len(results))}
 	for _, result := range results {
-		res.Results = append(res.Results, v1.ServerNodeSyncResultItem{NodeId: result.NodeID, Name: result.Name, Status: result.Status, Message: result.Message})
+		res.Results = append(res.Results, v1.ServerNodeSyncResultItem{NodeId: result.NodeID, Name: result.Name,
+			Fingerprint: result.Fingerprint, Status: result.Status, Message: result.Message})
 	}
 	return res, nil
 }

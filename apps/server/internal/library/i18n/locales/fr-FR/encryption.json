@@ -11,7 +11,7 @@
   "encryption.history_not_found": "Cette ancienne clé principale est introuvable",
   "encryption.kms_config_invalid": "Les paramètres KMS sont invalides : {reason}",
   "encryption.local_key_missing_on_node": "Le nœud Server qui traite cette requête ne détient pas la clé maîtresse locale d'empreinte {fingerprint}. Synchronisez-la d'abord vers ce nœud dans Centre Server → Gestion des nœuds",
-  "encryption.master_key_missing": "Aucune clé principale de chiffrement n'est configurée. Un administrateur de la plateforme doit en configurer une dans « Gestion du système → Paramètres système → Clé principale de chiffrement » avant de pouvoir utiliser cette fonctionnalité.",
+  "encryption.master_key_missing": "Aucune clé principale de chiffrement n'est configurée. Un administrateur de la plateforme doit en configurer une dans « Centre Server → Clé principale de chiffrement » avant de pouvoir utiliser cette fonctionnalité.",
   "encryption.mode_invalid": "La source de la clé principale doit être un KMS externe ou une clé principale locale",
   "encryption.number_out_of_range": "{name} doit être compris entre {min} et {max}",
   "encryption.provider_invalid": "Le fournisseur KMS doit être AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure ou Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "La clé de signature ne peut pas être déchiffrée avec l'ancienne clé principale : celle-ci est peut-être perdue, ou le serveur qui traite cette requête ne dispose pas du fichier de clé principale. Si l'ancienne clé principale peut être récupérée, restaurez-la d'abord (replacez le fichier de clé principale locale sur chaque serveur, ou rétablissez l'accès au KMS) et enregistrez à nouveau ; si elle ne pourra jamais être récupérée, choisissez « Réinitialiser la clé de signature » et enregistrez",
   "encryption.local_key_missing_on_nodes": "Ces nœuds Server en ligne ne détiennent pas la clé maîtresse locale d'empreinte {fingerprint} : {nodes}. Synchronisez-la vers eux dans Centre Server → Gestion des nœuds avant de basculer",
   "encryption.local_key_save_failed": "Impossible d'écrire la clé maîtresse locale dans le répertoire des clés maîtresses de ce nœud Server. Vérifiez les droits du répertoire et réessayez",
-  "encryption.local_key_not_registered": "La clé maîtresse locale d'empreinte {fingerprint} n'a pas été générée dans la console d'administration et n'est ni la clé actuelle ni une ancienne clé : elle ne peut pas être synchronisée",
-  "encryption.local_key_no_holder": "Aucun nœud Server en ligne ne détient la clé maîtresse locale d'empreinte {fingerprint} : synchronisation impossible",
   "encryption.sync_result_synced": "Synchronisée",
   "encryption.sync_result_already": "Ce nœud détient déjà cette clé maîtresse",
   "encryption.sync_result_unconfirmed": "Aucune réponse de ce nœud en 10 secondes. Actualisez plus tard pour vérifier s'il détient la clé",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "La clé maîtresse reçue ne correspond pas à son empreinte et a été refusée",
   "encryption.sync_failed_write": "Ce nœud n'a pas pu écrire le fichier de clé maîtresse. Vérifiez les droits de son répertoire de clés maîtresses",
   "encryption.sync_failed_check": "Ce nœud n'a pas pu vérifier la clé maîtresse. Réessayez",
-  "encryption.sync_failed_untrusted": "La signature de la clé publique de synchronisation de ce nœud est invalide ; la clé n'a pas été envoyée (tous les nœuds Server doivent avoir le même jwt.accessSecret dans leur fichier de configuration)"
+  "encryption.sync_failed_untrusted": "La signature de la clé publique de synchronisation de ce nœud est invalide ; la clé n'a pas été envoyée (tous les nœuds Server doivent avoir le même jwt.accessSecret dans leur fichier de configuration)",
+  "encryption.sync_failed_no_holder": "Aucun nœud Server en ligne ne détient cette clé maîtresse : synchronisation impossible",
+  "encryption.sync_node_offline": "Le nœud {node} n'est pas en ligne : synchronisation impossible"
 }

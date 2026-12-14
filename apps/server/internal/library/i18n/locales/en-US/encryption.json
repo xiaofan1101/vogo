@@ -11,7 +11,7 @@
   "encryption.history_not_found": "This history master key was not found",
   "encryption.kms_config_invalid": "The KMS settings are invalid: {reason}",
   "encryption.local_key_missing_on_node": "The Server node handling this request does not hold the local master key with fingerprint {fingerprint}. Sync it to this node in Server Center → Node Management first",
-  "encryption.master_key_missing": "No encryption master key is configured. A platform administrator must configure one under System → System Config → Encryption Master Key before this feature can be used.",
+  "encryption.master_key_missing": "No encryption master key is configured. A platform administrator must configure one under Server Center → Encryption Master Key before this feature can be used.",
   "encryption.mode_invalid": "The master key source must be an external KMS or a local master key",
   "encryption.number_out_of_range": "{name} must be between {min} and {max}",
   "encryption.provider_invalid": "The KMS provider must be AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure or Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "The signing key cannot be decrypted with the previous master key: it may be lost, or the server handling this request lacks the master key file. If the previous master key can be recovered, restore it first (put the local master key file back on every server, or restore KMS access) and save again; if it can never be recovered, choose Reset signing key and save",
   "encryption.local_key_missing_on_nodes": "These online Server nodes do not hold the local master key with fingerprint {fingerprint}: {nodes}. Sync it to them in Server Center → Node Management before switching",
   "encryption.local_key_save_failed": "The local master key could not be written to this Server node's master key directory. Check the directory permissions and try again",
-  "encryption.local_key_not_registered": "The local master key with fingerprint {fingerprint} was not generated in the admin console and is neither the current nor a previous master key, so it cannot be synced",
-  "encryption.local_key_no_holder": "No online Server node holds the local master key with fingerprint {fingerprint}, so it cannot be synced",
   "encryption.sync_result_synced": "Synced",
   "encryption.sync_result_already": "This node already holds this master key",
   "encryption.sync_result_unconfirmed": "No reply from this node within 10 seconds. Refresh later to see whether it holds the key",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "The received master key does not match its fingerprint and was refused",
   "encryption.sync_failed_write": "This node could not write the master key file. Check the permissions of its master key directory",
   "encryption.sync_failed_check": "This node failed to verify the master key. Try again",
-  "encryption.sync_failed_untrusted": "This node's sync public key has an invalid signature, so the key was not sent (every Server node must use the same jwt.accessSecret in its config file)"
+  "encryption.sync_failed_untrusted": "This node's sync public key has an invalid signature, so the key was not sent (every Server node must use the same jwt.accessSecret in its config file)",
+  "encryption.sync_failed_no_holder": "No online Server node holds this master key, so it cannot be synced",
+  "encryption.sync_node_offline": "Node {node} is not online, so it cannot be synced"
 }

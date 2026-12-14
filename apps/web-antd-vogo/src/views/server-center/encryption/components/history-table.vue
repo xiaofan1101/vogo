@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { computed, ref } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { removeEncryptionHistoryApi } from '#/api/system/encryption';
+import { removeEncryptionHistoryApi } from '#/api/server-center/encryption';
 import { $t } from '#/locales';
 
 import { formatTime, historyRemaining, masterKeySummary, t } from '../options';

@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('#/api/server-center', () => ({
   getServerNodesApi: mocks.nodes,
-  syncServerMasterKeyApi: mocks.sync,
+  syncServerMasterKeysApi: mocks.sync,
 }));
 vi.mock('#/api/request', () => ({ requestClient: {} }));
 vi.mock('#/locales', () => ({
@@ -37,6 +37,7 @@ vi.mock('#/components/business-data-view.vue', () => ({
 const CURRENT = '1111111111111111';
 const UNUSED = '2222222222222222';
 const STRAY = '3333333333333333';
+const PREVIOUS = '4444444444444444';
 
 function node(overrides: Record<string, unknown>) {
   return {
@@ -98,6 +99,27 @@ async function mountPage() {
   await flush();
 }
 
+function keysCell(nodeId: number) {
+  return query(`[data-test="server-node-keys-${nodeId}"]`)!;
+}
+
+function syncButton(nodeId: number) {
+  return query(`[data-test="server-node-sync-${nodeId}"]`) as HTMLButtonElement | null;
+}
+
+async function syncWithPassword(button: HTMLElement, password: string) {
+  button.click();
+  await flush();
+  await typeInto(
+    openModal().querySelector<HTMLInputElement>(
+      'input[data-test="encryption-verify-password"], [data-test="encryption-verify-password"] input',
+    )!,
+    password,
+  );
+  openModal().querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+  await flush();
+}
+
 function query(selector: string) {
   return document.querySelector<HTMLElement>(selector);
 }
@@ -125,67 +147,113 @@ afterEach(() => {
 });
 
 describe('server nodes page', () => {
-  it('marks only the online nodes that lack the current master key', async () => {
+  it('shows per node which local master keys it lacks, judged only on online nodes', async () => {
     await mountPage();
 
-    expect(query(`[data-test="server-node-key-1-${CURRENT}"]`)!.classList).toContain(
-      'ant-tag-green',
+    expect(keysCell(1).textContent?.trim()).toBe(
+      'server-center.nodes.keyStates.missingUnused:{"count":1}',
     );
-    expect(query(`[data-test="server-node-key-2-${CURRENT}"]`)!.classList).toContain('ant-tag-red');
-    expect(query('[data-test="server-master-key-missing"]')!.textContent).toContain('server-b #2');
-    // 已离线的进程不算：不标红，也不算在缺的节点里。
-    expect(query(`[data-test="server-node-key-3-${CURRENT}"]`)!.classList).not.toContain(
-      'ant-tag-red',
-    );
-    expect(query('[data-test="server-master-key-missing"]')!.textContent).not.toContain(
-      'stopped-node',
-    );
+    expect(keysCell(2).textContent?.trim()).toBe('server-center.nodes.keyStates.missingCurrent');
+    expect(keysCell(3).textContent?.trim()).toBe('server-center.nodes.keyStates.offline');
+    // 节点上有但没登记的主密钥不能同步，别的节点缺它不算缺。
+    expect(document.body.textContent).not.toContain(STRAY);
   });
 
-  // 主密钥内容不经过浏览器：页面只提交指纹和当前账号的密码，由持有它的 Server 节点加密后发给缺的节点。
-  it('syncs a key to the missing nodes after the password check and shows each result', async () => {
+  it('counts the previous keys a node lacks and says when it holds every key', async () => {
+    mocks.nodes.mockResolvedValue(
+      nodeList({
+        items: [
+          node({ masterKeys: [CURRENT, PREVIOUS, UNUSED] }),
+          node({ instanceId: 'pod-b', masterKeys: [CURRENT, UNUSED], name: 'server-b', nodeId: 2 }),
+        ],
+        masterKeys: [
+          { fingerprint: CURRENT, generatedAt: '', role: 'current' },
+          { fingerprint: PREVIOUS, generatedAt: '', role: 'history' },
+          { fingerprint: UNUSED, generatedAt: '', role: 'unused' },
+        ],
+      }),
+    );
+
+    await mountPage();
+
+    expect(keysCell(1).textContent?.trim()).toBe('server-center.nodes.keyStates.complete');
+    expect(keysCell(2).textContent?.trim()).toBe(
+      'server-center.nodes.keyStates.missingHistory:{"count":1}',
+    );
+    expect(syncButton(1)!.disabled).toBe(true);
+    expect(syncButton(2)!.disabled).toBe(false);
+  });
+
+  it('syncs every key one node lacks after the password check and shows each result', async () => {
     mocks.sync.mockResolvedValue({
-      results: [{ message: 'done', name: 'server-b', nodeId: 2, status: 'synced' }],
+      results: [
+        { fingerprint: CURRENT, message: 'ok', name: 'server-b #2', nodeId: 2, status: 'synced' },
+        {
+          fingerprint: UNUSED,
+          message: 'late',
+          name: 'server-b #2',
+          nodeId: 2,
+          status: 'unconfirmed',
+        },
+      ],
     });
     await mountPage();
 
-    query(`[data-test="server-master-key-sync-${CURRENT}"]`)!.click();
-    await flush();
-    await typeInto(
-      openModal().querySelector<HTMLInputElement>(
-        '[data-test="encryption-verify-password"] input, input[data-test="encryption-verify-password"]',
-      )!,
-      'secret',
-    );
-    openModal().querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
-    await flush();
+    await syncWithPassword(syncButton(2)!, 'current-secret');
 
-    expect(mocks.sync).toHaveBeenCalledWith({ code: '', fingerprint: CURRENT, password: 'secret' });
-    const results = query('[data-test="server-sync-results"]')!;
-    expect(results.textContent).toContain('server-center.nodes.syncStatus.synced');
-    expect(results.textContent).toContain('server-b');
+    expect(mocks.sync).toHaveBeenCalledWith({
+      all: false,
+      code: '',
+      nodeId: 2,
+      password: 'current-secret',
+    });
+    const results = query('[data-test="server-sync-results"]')!.textContent;
+    expect(results).toContain('server-center.nodes.syncStatus.synced');
+    expect(results).toContain(UNUSED);
     expect(mocks.nodes).toHaveBeenCalledTimes(2);
   });
 
-  it('cannot sync a key that was not generated in the admin console', async () => {
+  it('syncs every online node that lacks a key in one go', async () => {
+    mocks.sync.mockResolvedValue({ results: [] });
     await mountPage();
 
-    expect(query(`[data-test="server-master-key-sync-${STRAY}"]`)).toBeNull();
-    expect(document.body.textContent).toContain('server-center.nodes.roles.unregistered');
+    await syncWithPassword(query('[data-test="server-nodes-sync-all"]')!, 'current-secret');
+
+    expect(mocks.sync).toHaveBeenCalledWith({
+      all: true,
+      code: '',
+      nodeId: 0,
+      password: 'current-secret',
+    });
+    expect(query('[data-test="server-sync-nothing"]')).not.toBeNull();
+  });
+
+  it('cannot sync to an offline node', async () => {
+    await mountPage();
+
+    expect(syncButton(3)!.disabled).toBe(true);
   });
 
   it('offers no sync without the sync permission', async () => {
     mocks.codes = ['server-center:node:list'];
     await mountPage();
 
-    expect(query(`[data-test="server-master-key-sync-${CURRENT}"]`)).toBeNull();
+    expect(syncButton(2)).toBeNull();
+    expect(query('[data-test="server-nodes-sync-all"]')).toBeNull();
   });
 
   it('does not ask nodes for local key files when the master key is a KMS', async () => {
-    mocks.nodes.mockResolvedValue(nodeList({ masterKeyMode: 'kms', masterKeys: [] }));
+    mocks.nodes.mockResolvedValue(
+      nodeList({
+        masterKeyMode: 'kms',
+        masterKeys: [{ fingerprint: STRAY, generatedAt: '', role: 'unregistered' }],
+      }),
+    );
+
     await mountPage();
 
-    expect(document.body.textContent).toContain('server-center.nodes.kmsMode');
-    expect(query(`[data-test="server-node-key-2-${CURRENT}"]`)).toBeNull();
+    expect(keysCell(2).textContent?.trim()).toBe('server-center.nodes.keyStates.notNeeded');
+    expect(syncButton(2)!.disabled).toBe(true);
+    expect((query('[data-test="server-nodes-sync-all"]') as HTMLButtonElement).disabled).toBe(true);
   });
 });

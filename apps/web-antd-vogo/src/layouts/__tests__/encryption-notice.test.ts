@@ -7,7 +7,7 @@ import { setEncryptionConfigured } from '../encryption-notice';
 import EncryptionNotice from '../encryption-notice.vue';
 
 const mocks = vi.hoisted(() => ({
-  codes: ['system:encryption:list'],
+  codes: ['server-center:encryption:list'],
   push: vi.fn(),
   status: vi.fn(),
   tenantId: 'default',
@@ -24,7 +24,7 @@ vi.mock('@vben/access', () => ({
 vi.mock('@vben/stores', () => ({
   useUserStore: () => ({ userInfo: { tenantId: mocks.tenantId } }),
 }));
-vi.mock('#/api/system/encryption', () => ({ getEncryptionStatusApi: mocks.status }));
+vi.mock('#/api/server-center/encryption', () => ({ getEncryptionStatusApi: mocks.status }));
 
 const cleanup: (() => void)[] = [];
 
@@ -53,7 +53,7 @@ function notice() {
 }
 
 beforeEach(() => {
-  mocks.codes = ['system:encryption:list'];
+  mocks.codes = ['server-center:encryption:list'];
   mocks.tenantId = 'default';
   mocks.status.mockResolvedValue({ configured: false });
 });
@@ -63,16 +63,13 @@ afterEach(() => {
 });
 
 describe('missing encryption master key notice', () => {
-  it('tells platform users who can view the master key and links to its group in the system config page', async () => {
+  it('tells platform users who can view the master key and links to its page in Server Center', async () => {
     await mountNotice();
 
-    expect(notice()?.textContent).toContain('system.encryption.notConfiguredNotice');
+    expect(notice()?.textContent).toContain('server-center.encryption.notConfiguredNotice');
 
     document.querySelector<HTMLButtonElement>('[data-test="encryption-notice-link"]')!.click();
-    expect(mocks.push).toHaveBeenCalledWith({
-      path: '/system/config',
-      query: { group: 'encryption', pageKey: '/system/config' },
-    });
+    expect(mocks.push).toHaveBeenCalledWith('/server-center/encryption');
   });
 
   it('stays hidden once the master key is configured', async () => {

@@ -48,23 +48,26 @@ type ServerNodeListRes struct {
 	MasterKeys []ServerNodeMasterKeyItem `json:"masterKeys"`
 }
 
-// ServerNodeSyncMasterKeyReq 把一把本地主密钥同步到缺它的在线 Server 节点；password、code 是当前账号的密码和两步验证码。
-type ServerNodeSyncMasterKeyReq struct {
-	g.Meta      `path:"/nodes/sync-master-key" method:"post" tags:"Server中心" summary:"同步本地主密钥到其他 Server 节点"`
-	Fingerprint string `json:"fingerprint" v:"required|max-length:16#encryption.fingerprint_invalid|encryption.fingerprint_invalid"`
-	Password    string `json:"password" v:"required|max-length:128#user.current_password_required|auth.password_input_too_long"`
-	Code        string `json:"code" v:"max-length:16#auth.mfa_code_format_invalid"`
+// ServerNodeSyncMasterKeysReq 把本地主密钥同步到缺少的在线 Server 节点：all 为 true 时补齐每台在线节点，否则只补 nodeId 这一台；
+// 补的是这台节点缺的当前、历史和后台生成过的主密钥。password、code 是当前账号的密码和两步验证码。
+type ServerNodeSyncMasterKeysReq struct {
+	g.Meta   `path:"/nodes/sync-master-keys" method:"post" tags:"Server中心" summary:"同步本地主密钥到缺少的 Server 节点"`
+	NodeId   int64  `json:"nodeId"`
+	All      bool   `json:"all"`
+	Password string `json:"password" v:"required|max-length:128#user.current_password_required|auth.password_input_too_long"`
+	Code     string `json:"code" v:"max-length:16#auth.mfa_code_format_invalid"`
 }
 
-// ServerNodeSyncResultItem 是一个目标节点的同步结果：status 是 synced、already、failed、unconfirmed，message 是对应提示。
+// ServerNodeSyncResultItem 是一台目标节点上一把主密钥的同步结果：status 是 synced、already、failed、unconfirmed，message 是对应提示。
 type ServerNodeSyncResultItem struct {
-	NodeId  int64  `json:"nodeId"`
-	Name    string `json:"name"`
-	Status  string `json:"status"`
-	Message string `json:"message"`
+	NodeId      int64  `json:"nodeId"`
+	Name        string `json:"name"`
+	Fingerprint string `json:"fingerprint"`
+	Status      string `json:"status"`
+	Message     string `json:"message"`
 }
 
-// ServerNodeSyncMasterKeyRes 同步结果；缺这把主密钥的在线节点为空时 results 为空。
-type ServerNodeSyncMasterKeyRes struct {
+// ServerNodeSyncMasterKeysRes 同步结果；目标节点什么都不缺时 results 为空。
+type ServerNodeSyncMasterKeysRes struct {
 	Results []ServerNodeSyncResultItem `json:"results"`
 }

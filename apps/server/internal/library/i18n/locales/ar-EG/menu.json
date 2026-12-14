@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "مركز Server",
   "menu.seed.ServerNodes": "إدارة العقد",
   "menu.seed.ServerNodeList": "عرض عقد Server",
-  "menu.seed.ServerNodeSyncMasterKey": "مزامنة المفتاح الرئيسي المحلي"
+  "menu.seed.ServerNodeSyncMasterKey": "مزامنة المفتاح الرئيسي المحلي",
+  "menu.seed.ServerEncryption": "المفتاح الرئيسي للتشفير"
 }

@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Server Merkezi",
   "menu.seed.ServerNodes": "Düğüm yönetimi",
   "menu.seed.ServerNodeList": "Server düğümlerini görüntüle",
-  "menu.seed.ServerNodeSyncMasterKey": "Yerel ana anahtarı eşitle"
+  "menu.seed.ServerNodeSyncMasterKey": "Yerel ana anahtarı eşitle",
+  "menu.seed.ServerEncryption": "Şifreleme ana anahtarı"
 }

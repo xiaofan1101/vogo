@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { computed, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { startEncryptionRewrapApi } from '#/api/system/encryption';
+import { startEncryptionRewrapApi } from '#/api/server-center/encryption';
 import { $t } from '#/locales';
 
 import { formatTime, t } from '../options';

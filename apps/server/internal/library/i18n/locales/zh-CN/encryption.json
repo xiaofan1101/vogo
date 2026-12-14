@@ -11,7 +11,7 @@
   "encryption.history_not_found": "没有找到这把历史主密钥",
   "encryption.kms_config_invalid": "KMS 配置不正确：{reason}",
   "encryption.local_key_missing_on_node": "处理本次请求的 Server 节点没有指纹为 {fingerprint} 的本地主密钥，请先在「Server中心 → 节点管理」把它同步到这台节点",
-  "encryption.master_key_missing": "未配置加密主密钥，请平台管理员在「系统管理 → 系统配置 → 加密主密钥」中配置后再使用此功能",
+  "encryption.master_key_missing": "未配置加密主密钥，请平台管理员在「Server中心 → 加密主密钥」中配置后再使用此功能",
   "encryption.mode_invalid": "主密钥来源只能是外部 KMS 或本地主密钥",
   "encryption.number_out_of_range": "{name}应在 {min} 到 {max} 之间",
   "encryption.provider_invalid": "KMS 服务商只能是 AWS、阿里云、腾讯云、华为云、Azure 或 Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "签名密钥用原来的主密钥解不开：原主密钥可能已经丢失，或处理请求的服务器缺少主密钥文件。能找回原主密钥时，先把它放回去（本地主密钥文件放回各服务器；KMS 恢复访问权限）再保存；确认再也找不回来时，选择「重置签名密钥」后保存",
   "encryption.local_key_missing_on_nodes": "以下在线 Server 节点没有指纹为 {fingerprint} 的本地主密钥：{nodes}。请先在「Server中心 → 节点管理」把它同步过去，再切换",
   "encryption.local_key_save_failed": "本地主密钥没能写进这台 Server 节点的主密钥目录，请检查目录权限后重试",
-  "encryption.local_key_not_registered": "指纹为 {fingerprint} 的本地主密钥不是在后台生成的，也不是当前或历史主密钥，不能同步",
-  "encryption.local_key_no_holder": "没有在线的 Server 节点持有指纹为 {fingerprint} 的本地主密钥，无法同步",
   "encryption.sync_result_synced": "已同步",
   "encryption.sync_result_already": "这台节点已经有这把主密钥",
   "encryption.sync_result_unconfirmed": "10 秒内没有收到这台节点的回报，稍后刷新查看是否已持有",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "收到的主密钥和指纹对不上，已拒绝",
   "encryption.sync_failed_write": "这台节点没能写入主密钥文件，请检查主密钥目录的权限",
   "encryption.sync_failed_check": "这台节点核对主密钥时出错，请重试",
-  "encryption.sync_failed_untrusted": "这台节点的同步公钥签名不对，没有发给它（各 Server 节点配置文件里的 jwt.accessSecret 要一致）"
+  "encryption.sync_failed_untrusted": "这台节点的同步公钥签名不对，没有发给它（各 Server 节点配置文件里的 jwt.accessSecret 要一致）",
+  "encryption.sync_failed_no_holder": "没有在线的 Server 节点持有这把主密钥，无法同步",
+  "encryption.sync_node_offline": "节点 {node} 不在线，无法同步"
 }

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { formatTime, providerLabel, t } from '../options';
 

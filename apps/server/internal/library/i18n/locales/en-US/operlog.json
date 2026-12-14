@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Tenant backup",
   "operlog.targets.tenant_package": "Package",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Encryption Master Key",
   "operlog.actions.local-key": "Generate Local Master Key",
   "operlog.actions.generate_local_key": "Generate Local Master Key",
   "operlog.targets.encryption_settings": "Encryption Settings",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Remove History Master Key",
   "operlog.actions.sync_local_key": "Sync local master key",
   "operlog.modules.server-center": "Server Center",
-  "operlog.actions.sync-master-key": "Sync local master key",
+  "operlog.actions.sync-master-keys": "Sync local master key",
   "operlog.actions.scripts": "Built-in scripts"
 }

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { useRouter } from 'vue-router';
 
@@ -57,7 +57,7 @@ function openServerNodes() {
         data-test="encryption-generated-sync"
         @click="openServerNodes"
       >
-        {{ t('nodesOpenServerCenter') }}
+        {{ t('openServerNodes') }}
       </a-button>
       <a-button data-test="encryption-generated-later" @click="emit('close')">
         {{ t('generatedLater') }}

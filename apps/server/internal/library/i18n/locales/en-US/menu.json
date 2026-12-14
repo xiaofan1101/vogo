@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Server Center",
   "menu.seed.ServerNodes": "Node Management",
   "menu.seed.ServerNodeList": "View Server Nodes",
-  "menu.seed.ServerNodeSyncMasterKey": "Sync Local Master Key"
+  "menu.seed.ServerNodeSyncMasterKey": "Sync Local Master Key",
+  "menu.seed.ServerEncryption": "Encryption Master Key"
 }

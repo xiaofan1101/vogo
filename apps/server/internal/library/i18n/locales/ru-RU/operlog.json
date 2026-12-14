@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Резервная копия арендатора",
   "operlog.targets.tenant_package": "Тариф",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Мастер-ключ шифрования",
   "operlog.actions.local-key": "Создание локального мастер-ключа",
   "operlog.actions.generate_local_key": "Создание локального мастер-ключа",
   "operlog.targets.encryption_settings": "Настройки мастер-ключа шифрования",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Удаление исторического мастер-ключа",
   "operlog.actions.sync_local_key": "Синхронизировать локальный мастер-ключ",
   "operlog.modules.server-center": "Центр Server",
-  "operlog.actions.sync-master-key": "Синхронизировать локальный мастер-ключ",
+  "operlog.actions.sync-master-keys": "Синхронизировать локальный мастер-ключ",
   "operlog.actions.scripts": "Встроенные скрипты"
 }

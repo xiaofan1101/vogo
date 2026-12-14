@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Pusat Server",
   "menu.seed.ServerNodes": "Manajemen node",
   "menu.seed.ServerNodeList": "Lihat node Server",
-  "menu.seed.ServerNodeSyncMasterKey": "Sinkronkan kunci master lokal"
+  "menu.seed.ServerNodeSyncMasterKey": "Sinkronkan kunci master lokal",
+  "menu.seed.ServerEncryption": "Kunci master enkripsi"
 }

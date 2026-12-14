@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Cadangan tenant",
   "operlog.targets.tenant_package": "Paket",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Kunci Master Enkripsi",
   "operlog.actions.local-key": "Buat Kunci Master Lokal",
   "operlog.actions.generate_local_key": "Buat Kunci Master Lokal",
   "operlog.targets.encryption_settings": "Pengaturan Enkripsi",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Hapus Kunci Master Riwayat",
   "operlog.actions.sync_local_key": "Sinkronkan kunci master lokal",
   "operlog.modules.server-center": "Pusat Server",
-  "operlog.actions.sync-master-key": "Sinkronkan kunci master lokal",
+  "operlog.actions.sync-master-keys": "Sinkronkan kunci master lokal",
   "operlog.actions.scripts": "Skrip bawaan"
 }

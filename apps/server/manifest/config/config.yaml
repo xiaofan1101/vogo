@@ -61,7 +61,7 @@ agentManager:
     # 预编译、已内嵌统一 SaaS 地址和 Server 根 CA 的 Agent 模板目录。
     # 生产环境建议改成只读目录的绝对路径。
     templateDir: ./agents
-  # 数据库里的 CA 私钥和任务的加密参数用平台的加密主密钥（后台「系统管理 → 系统配置 → 加密主密钥」）加密。
+  # 数据库里的 CA 私钥和任务的加密参数用平台的加密主密钥（后台「Server中心 → 加密主密钥」）加密。
 
 tenant:
   mode: saas

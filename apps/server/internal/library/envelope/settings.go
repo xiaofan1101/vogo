@@ -17,7 +17,7 @@ const (
 	ModeLocal = "local"
 )
 
-// MasterKeyConfig 是后台「加密主密钥」里的一把主密钥。KMS 的访问凭据不在这里，走云厂商角色等默认凭据链。
+// MasterKeyConfig 是后台「Server中心 → 加密主密钥」里的一把主密钥。KMS 的访问凭据不在这里，走云厂商角色等默认凭据链。
 type MasterKeyConfig struct {
 	Mode     string `json:"mode"`
 	Provider string `json:"provider,omitempty"`
@@ -174,7 +174,7 @@ var (
 	settingsAt     time.Time
 )
 
-// SetLoader 设置读取加密配置的函数（由后台「加密主密钥」服务在启动时注册）。
+// SetLoader 设置读取加密配置的函数（由后台「Server中心 → 加密主密钥」的服务在启动时注册）。
 func SetLoader(loader func(context.Context) (Settings, error)) {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()

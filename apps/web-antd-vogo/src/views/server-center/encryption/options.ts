@@ -1,4 +1,5 @@
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { ServerCenterApi } from '#/api/server-center';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { preferences } from '@vben/preferences';
 import { formatDateTime } from '@vben/utils';
@@ -7,23 +8,13 @@ import { $t } from '#/locales';
 
 /** 平台租户的编号：加密主密钥只有平台租户能看到和配置。 */
 export const PLATFORM_TENANT_ID = 'default';
-export const ENCRYPTION_LIST_CODE = 'system:encryption:list';
-export const ENCRYPTION_MANAGE_CODE = 'system:encryption:manage';
-/** 加密主密钥是系统配置页的一个分组，由前端追加，不来自后端的配置项分组。 */
-export const ENCRYPTION_CONFIG_GROUP = 'encryption';
-/**
- * 系统配置页的路径。带 ?group= 跳转时同时带 pageKey=这个路径：标签页默认按完整地址区分，带上 pageKey 后
- * 不同分组的地址都落在同一个「系统配置」标签里，不会另开。
- */
-export const SYSTEM_CONFIG_PATH = '/system/config';
-/** Server中心的节点管理页：各节点持有哪些本地主密钥、把主密钥同步到缺它的节点。 */
+export const ENCRYPTION_LIST_CODE = 'server-center:encryption:list';
+export const ENCRYPTION_MANAGE_CODE = 'server-center:encryption:manage';
+/** 「Server中心 → 加密主密钥」页的路径，顶栏未配置提示的「去配置」跳到这里。 */
+export const ENCRYPTION_PAGE_PATH = '/server-center/encryption';
+/** 「Server中心 → 节点管理」页：各节点持有哪些本地主密钥、把主密钥同步到缺少的节点。 */
 export const SERVER_NODES_PATH = '/server-center/nodes';
 export const SERVER_NODE_LIST_CODE = 'server-center:node:list';
-/** 直接打开系统配置页「加密主密钥」分组，顶栏未配置提示的「去配置」跳到这里。 */
-export const ENCRYPTION_CONFIG_LOCATION = {
-  path: SYSTEM_CONFIG_PATH,
-  query: { group: ENCRYPTION_CONFIG_GROUP, pageKey: SYSTEM_CONFIG_PATH },
-} as const;
 
 export const KMS_PROVIDERS: readonly EncryptionApi.Provider[] = [
   'aws',
@@ -58,7 +49,9 @@ const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
 const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 
 export function t(key: string, params?: Record<string, unknown>): string {
-  return params ? $t(`system.encryption.${key}`, params) : $t(`system.encryption.${key}`);
+  return params
+    ? $t(`server-center.encryption.${key}`, params)
+    : $t(`server-center.encryption.${key}`);
 }
 
 export function providerLabel(provider: string): string {
@@ -96,13 +89,19 @@ export function masterKeySummary(key: EncryptionApi.MasterKey): string {
   return [providerLabel(key.provider), key.region, key.keyId].filter(Boolean).join(' · ');
 }
 
-/** 本地主密钥在配置里的身份：当前、历史（还用来解开旧密文）、未使用（从没当过当前主密钥）。 */
-export type LocalKeyRole = 'current' | 'history' | 'unused';
+/** 本地主密钥在配置里的身份：当前、历史（还用来解开旧密文）、未启用（从没当过当前主密钥）。 */
+export type LocalKeyRole = Exclude<ServerCenterApi.MasterKeyRole, 'unregistered'>;
 
-/** 各身份的标签颜色；未使用的不加颜色。 */
-export const LOCAL_KEY_ROLE_COLORS: Record<LocalKeyRole, string | undefined> = {
+/** 本地主密钥身份的名称，「Server中心」两个页面共用。 */
+export function masterKeyRoleText(role: ServerCenterApi.MasterKeyRole): string {
+  return $t(`server-center.masterKeyRoles.${role}`);
+}
+
+/** 各身份的标签颜色；未启用的不加颜色，未登记的用灰色。 */
+export const MASTER_KEY_ROLE_COLORS: Record<ServerCenterApi.MasterKeyRole, string | undefined> = {
   current: 'blue',
   history: 'purple',
+  unregistered: 'default',
   unused: undefined,
 };
 
@@ -126,7 +125,7 @@ export function localKeyRole(fingerprint: string, config: KeyConfig): LocalKeyRo
 }
 
 /**
- * 给本地主密钥标上身份并排序：当前在前，其次未使用（生成时间新的在前），最后历史（按「历史主密钥」表的顺序，
+ * 给本地主密钥标上身份并排序：当前在前，其次未启用（生成时间新的在前），最后历史（按「历史主密钥」表的顺序，
  * 最近换下的在前）。没有生成时间的排在同一身份的最后。
  */
 export function describeLocalKeys(

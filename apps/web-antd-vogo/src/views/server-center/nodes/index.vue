@@ -5,20 +5,25 @@ import { computed, onMounted, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 
-import { getServerNodesApi, syncServerMasterKeyApi } from '#/api/server-center';
+import { getServerNodesApi, syncServerMasterKeysApi } from '#/api/server-center';
 import BusinessDataView from '#/components/business-data-view.vue';
-import VerifyDialog from '#/views/system/config/encryption/components/verify-dialog.vue';
 
+import VerifyDialog from '../encryption/components/verify-dialog.vue';
+import { masterKeyRoleText } from '../encryption/options';
 import {
   formatTime,
-  isRequired,
-  MASTER_KEY_ROLE_COLORS,
-  missingNodes,
+  NODE_KEY_STATE_COLORS,
+  nodeKeyStateText,
+  nodeKeyStatus,
   SERVER_NODE_SYNC_CODE,
   SYNC_STATUS_COLORS,
   t,
 } from './options';
 
+/**
+ * 「Server中心 → 节点管理」：列出 Server 节点，主密钥一列标出每台缺哪些本地主密钥，
+ * 「同步」把这台缺的全部补上，「同步到所有缺少的节点」一次补齐每台在线节点。
+ */
 defineOptions({ name: 'ServerNodes' });
 
 const { hasAccessByCodes } = useAccess();
@@ -28,32 +33,20 @@ const loading = ref(false);
 const data = ref<ServerCenterApi.NodeList>();
 const verifyDialog = ref<InstanceType<typeof VerifyDialog>>();
 const syncResults = ref<ServerCenterApi.SyncResult[]>();
-const syncedFingerprint = ref('');
 
 const nodes = computed(() => data.value?.items ?? []);
-const onlineCount = computed(() => nodes.value.filter((node) => node.online).length);
-const usesLocalKey = computed(() => data.value?.masterKeyMode !== 'kms');
-const requiredKeys = computed(() =>
-  (data.value?.masterKeys ?? []).filter((key) => isRequired(key.role)),
-);
+const anyMissing = computed(() => nodes.value.some((node) => missingCount(node) > 0));
 
-const nodeColumns = computed(() => [
+const columns = computed(() => [
   { dataIndex: 'nodeId', key: 'nodeId', title: t('nodeId'), width: 90 },
   { key: 'name', title: t('name'), width: 220 },
   { dataIndex: 'ip', key: 'ip', title: t('ip'), width: 140 },
   { key: 'version', title: t('version'), width: 200 },
   { key: 'startedAt', title: t('startedAt'), width: 170 },
   { key: 'lastRenewAt', title: t('lastRenewAt'), width: 170 },
-  { key: 'masterKeys', title: t('masterKeys'), width: 260 },
+  { key: 'masterKeys', title: t('masterKeys'), width: 200 },
   { key: 'status', title: t('status'), width: 100 },
-]);
-
-const keyColumns = computed(() => [
-  { dataIndex: 'fingerprint', key: 'fingerprint', title: t('fingerprint'), width: 180 },
-  { key: 'role', title: t('role'), width: 110 },
-  { key: 'generatedAt', title: t('generatedAt'), width: 170 },
-  { key: 'holders', title: t('holders'), width: 280 },
-  { key: 'action', title: t('action'), width: 180 },
+  ...(canSync.value ? [{ key: 'action', title: t('action'), width: 100 }] : []),
 ]);
 
 async function load() {
@@ -65,24 +58,38 @@ async function load() {
   }
 }
 
-function holdsKey(node: ServerCenterApi.ServerNode, fingerprint: string) {
-  return node.masterKeys.includes(fingerprint);
+function keyStatus(node: ServerCenterApi.ServerNode) {
+  return data.value ? nodeKeyStatus(node, data.value) : { missing: [], state: 'none' as const };
 }
 
-function openSync(key: ServerCenterApi.MasterKey) {
+// 离线、还没上报的节点不算缺（状态里 missing 为空），不能同步。
+function missingCount(node: ServerCenterApi.ServerNode): number {
+  return keyStatus(node).missing.length;
+}
+
+function missingText(node: ServerCenterApi.ServerNode): string {
+  const keys = keyStatus(node).missing.map(
+    (key) => `${key.fingerprint} (${masterKeyRoleText(key.role)})`,
+  );
+  return t('missingKeys', { keys: keys.join(', ') });
+}
+
+function openSync(target?: ServerCenterApi.ServerNode) {
   verifyDialog.value?.open({
     notice: t('syncNotice'),
     submit: async (verification) => {
-      const result = await syncServerMasterKeyApi({
+      const result = await syncServerMasterKeysApi({
+        all: !target,
         code: verification.code,
-        fingerprint: key.fingerprint,
+        nodeId: target?.nodeId ?? 0,
         password: verification.password,
       });
-      syncedFingerprint.value = key.fingerprint;
       syncResults.value = result.results;
       await load();
     },
-    title: t('syncTitle', { fingerprint: key.fingerprint }),
+    title: target
+      ? t('syncTitle', { node: `${target.name} #${target.nodeId}` })
+      : t('syncAllTitle'),
   });
 }
 
@@ -92,174 +99,114 @@ onMounted(load);
 <template>
   <BusinessDataView :description="t('description')" :title="t('title')">
     <template #actions>
-      <a-button :loading="loading" data-test="server-nodes-refresh" @click="load">
-        {{ t('refresh') }}
-      </a-button>
+      <a-space>
+        <a-button :loading="loading" data-test="server-nodes-refresh" @click="load">
+          {{ t('refresh') }}
+        </a-button>
+        <a-button
+          v-if="canSync"
+          data-test="server-nodes-sync-all"
+          :disabled="!anyMissing"
+          type="primary"
+          @click="openSync()"
+        >
+          {{ t('syncAll') }}
+        </a-button>
+      </a-space>
     </template>
     <a-spin :spinning="loading && !data">
-      <section v-if="data" data-test="server-master-keys">
-        <h3 class="mb-1 mt-0 text-base font-semibold">{{ t('masterKeysTitle') }}</h3>
-        <p class="mb-3 mt-0 text-sm text-muted-foreground">{{ t('masterKeysDescription') }}</p>
-        <a-alert
-          v-if="data.masterKeyMode === 'kms'"
-          class="mb-4"
-          :message="t('kmsMode')"
-          show-icon
-          type="info"
-        />
-        <a-alert
-          v-else-if="data.masterKeyMode === ''"
-          class="mb-4"
-          :message="t('notConfigured')"
-          show-icon
-          type="info"
-        />
-        <a-table
-          v-if="usesLocalKey"
-          :columns="keyColumns"
-          :data-source="data.masterKeys"
-          :locale="{ emptyText: t('noMasterKeys') }"
-          :pagination="false"
-          row-key="fingerprint"
-          :scroll="{ x: 'max-content' }"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'role'">
-              <a-tag :color="MASTER_KEY_ROLE_COLORS[record.role as ServerCenterApi.MasterKeyRole]">
-                {{ t(`roles.${record.role}`) }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.key === 'generatedAt'">
-              {{ formatTime(record.generatedAt) }}
-            </template>
-            <template v-else-if="column.key === 'holders'">
-              <span>
-                {{
-                  t('holderCount', {
-                    held:
-                      onlineCount - missingNodes(record as ServerCenterApi.MasterKey, nodes).length,
-                    online: onlineCount,
-                  })
-                }}
-              </span>
-              <div
-                v-if="missingNodes(record as ServerCenterApi.MasterKey, nodes).length > 0"
-                :class="isRequired(record.role) ? 'text-red-500' : 'text-muted-foreground'"
-                class="text-xs"
-                data-test="server-master-key-missing"
-              >
-                {{
-                  t('missingOn', {
-                    nodes: missingNodes(record as ServerCenterApi.MasterKey, nodes).join(', '),
-                  })
-                }}
-              </div>
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-tooltip v-if="record.role === 'unregistered'" :title="t('unregisteredHint')">
-                <a-button disabled size="small" type="link">{{ t('sync') }}</a-button>
-              </a-tooltip>
-              <a-button
-                v-else-if="canSync"
-                :data-test="`server-master-key-sync-${record.fingerprint}`"
-                :disabled="missingNodes(record as ServerCenterApi.MasterKey, nodes).length === 0"
-                size="small"
-                type="link"
-                @click="openSync(record as ServerCenterApi.MasterKey)"
-              >
-                {{ t('sync') }}
-              </a-button>
-            </template>
+      <a-table
+        :columns="columns"
+        :data-source="nodes"
+        :locale="{ emptyText: t('noNodes') }"
+        :pagination="false"
+        :row-key="(node: ServerCenterApi.ServerNode) => `${node.nodeId}-${node.instanceId}`"
+        :scroll="{ x: 'max-content' }"
+        size="small"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'name'">
+            <span>{{ record.name }}</span>
+            <a-tag v-if="record.current" class="ms-2" color="blue">{{ t('currentNode') }}</a-tag>
           </template>
-        </a-table>
-      </section>
-
-      <section v-if="data" class="mt-6">
-        <h3 class="mb-3 mt-0 text-base font-semibold">{{ t('nodesTitle') }}</h3>
-        <a-table
-          :columns="nodeColumns"
-          :data-source="nodes"
-          :locale="{ emptyText: t('noNodes') }"
-          :pagination="false"
-          :row-key="(node: ServerCenterApi.ServerNode) => `${node.nodeId}-${node.instanceId}`"
-          :scroll="{ x: 'max-content' }"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'name'">
-              <span>{{ record.name }}</span>
-              <a-tag v-if="record.current" class="ms-2" color="blue">{{ t('currentNode') }}</a-tag>
-            </template>
-            <template v-else-if="column.key === 'version'">
-              <div>{{ record.version || '—' }}</div>
-              <div class="text-xs text-muted-foreground">
-                {{ record.commit && record.commit !== 'dev' ? record.commit.slice(0, 12) : '' }}
-                {{ record.builtAt ? formatTime(record.builtAt) : '' }}
-              </div>
-            </template>
-            <template v-else-if="column.key === 'startedAt'">
-              {{ formatTime(record.startedAt) }}
-            </template>
-            <template v-else-if="column.key === 'lastRenewAt'">
-              {{ formatTime(record.lastRenewAt) }}
-            </template>
-            <template v-else-if="column.key === 'status'">
-              <a-tag :color="record.online ? 'green' : 'default'">
-                {{ record.online ? t('online') : t('offline') }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.key === 'masterKeys'">
-              <span v-if="!usesLocalKey" class="text-muted-foreground">—</span>
-              <span v-else-if="!record.masterKeysReportedAt" class="text-muted-foreground">
-                {{ t('notReported') }}
-              </span>
-              <template v-else>
+          <template v-else-if="column.key === 'version'">
+            <div>{{ record.version || '—' }}</div>
+            <div class="text-xs text-muted-foreground">
+              {{ record.commit && record.commit !== 'dev' ? record.commit.slice(0, 12) : '' }}
+              {{ record.builtAt ? formatTime(record.builtAt) : '' }}
+            </div>
+          </template>
+          <template v-else-if="column.key === 'startedAt'">
+            {{ formatTime(record.startedAt) }}
+          </template>
+          <template v-else-if="column.key === 'lastRenewAt'">
+            {{ formatTime(record.lastRenewAt) }}
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="record.online ? 'green' : 'default'">
+              {{ record.online ? t('online') : t('offline') }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'masterKeys'">
+            <span :data-test="`server-node-keys-${record.nodeId}`">
+              <a-tooltip
+                v-if="missingCount(record as ServerCenterApi.ServerNode) > 0"
+                :title="missingText(record as ServerCenterApi.ServerNode)"
+              >
                 <a-tag
-                  v-for="key in requiredKeys"
-                  :key="key.fingerprint"
                   :color="
-                    holdsKey(record as ServerCenterApi.ServerNode, key.fingerprint)
-                      ? 'green'
-                      : record.online
-                        ? 'red'
-                        : 'default'
+                    NODE_KEY_STATE_COLORS[keyStatus(record as ServerCenterApi.ServerNode).state]
                   "
-                  class="mb-1 font-mono"
-                  :data-test="`server-node-key-${record.nodeId}-${key.fingerprint}`"
                 >
-                  {{ key.fingerprint }}
-                  {{
-                    holdsKey(record as ServerCenterApi.ServerNode, key.fingerprint)
-                      ? ''
-                      : t('missing')
-                  }}
+                  {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
                 </a-tag>
-                <span v-if="requiredKeys.length === 0" class="text-muted-foreground">
-                  {{ t('keyCount', { count: record.masterKeys.length }) }}
-                </span>
-              </template>
-            </template>
+              </a-tooltip>
+              <a-tag
+                v-else-if="keyStatus(record as ServerCenterApi.ServerNode).state === 'complete'"
+                :color="NODE_KEY_STATE_COLORS.complete"
+              >
+                {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
+              </a-tag>
+              <span v-else class="text-muted-foreground">
+                {{ nodeKeyStateText(keyStatus(record as ServerCenterApi.ServerNode)) }}
+              </span>
+            </span>
           </template>
-        </a-table>
-      </section>
+          <template v-else-if="column.key === 'action'">
+            <a-button
+              :data-test="`server-node-sync-${record.nodeId}`"
+              :disabled="missingCount(record as ServerCenterApi.ServerNode) === 0"
+              size="small"
+              type="link"
+              @click="openSync(record as ServerCenterApi.ServerNode)"
+            >
+              {{ t('sync') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
     </a-spin>
 
     <VerifyDialog ref="verifyDialog" />
     <a-modal
       :footer="null"
       :open="Boolean(syncResults)"
-      :title="t('syncResultTitle', { fingerprint: syncedFingerprint })"
+      :title="t('syncResultTitle')"
       @cancel="syncResults = undefined"
     >
       <p v-if="syncResults?.length === 0" data-test="server-sync-nothing">{{ t('syncNothing') }}</p>
       <ul v-else class="mb-0 space-y-2 ps-0" data-test="server-sync-results">
-        <li v-for="result in syncResults" :key="result.nodeId" class="list-none">
-          <a-tag :color="SYNC_STATUS_COLORS[result.status]">{{
-            t(`syncStatus.${result.status}`)
-          }}</a-tag>
+        <li
+          v-for="result in syncResults"
+          :key="`${result.nodeId}-${result.fingerprint}`"
+          class="list-none"
+        >
+          <a-tag :color="SYNC_STATUS_COLORS[result.status]">
+            {{ t(`syncStatus.${result.status}`) }}
+          </a-tag>
           <span class="font-medium">{{ result.name }}</span>
-          <span class="ms-2 text-sm text-muted-foreground">{{ result.message }}</span>
+          <span class="ms-2 font-mono text-sm">{{ result.fingerprint }}</span>
+          <div class="text-sm text-muted-foreground">{{ result.message }}</div>
         </li>
       </ul>
     </a-modal>

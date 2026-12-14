@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Bản sao lưu tenant",
   "operlog.targets.tenant_package": "Gói",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Khóa chính mã hóa",
   "operlog.actions.local-key": "Tạo khóa chính cục bộ",
   "operlog.actions.generate_local_key": "Tạo khóa chính cục bộ",
   "operlog.targets.encryption_settings": "Cấu hình khóa chính mã hóa",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Xóa khóa chính cũ",
   "operlog.actions.sync_local_key": "Đồng bộ khóa chính cục bộ",
   "operlog.modules.server-center": "Trung tâm Server",
-  "operlog.actions.sync-master-key": "Đồng bộ khóa chính cục bộ",
+  "operlog.actions.sync-master-keys": "Đồng bộ khóa chính cục bộ",
   "operlog.actions.scripts": "Script tích hợp"
 }

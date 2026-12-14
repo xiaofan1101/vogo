@@ -2,7 +2,7 @@
 import { useRouter } from 'vue-router';
 
 import { $t } from '#/locales';
-import { ENCRYPTION_CONFIG_LOCATION } from '#/views/system/config/encryption/options';
+import { ENCRYPTION_PAGE_PATH } from '#/views/server-center/encryption/options';
 
 import { useEncryptionNotice } from './encryption-notice';
 
@@ -19,23 +19,23 @@ const { visible } = useEncryptionNotice();
   -->
   <div
     v-if="visible"
-    :title="$t('system.encryption.notConfiguredNotice')"
+    :title="$t('server-center.encryption.notConfiguredNotice')"
     class="me-2 flex items-center"
     data-test="encryption-notice"
   >
     <a-alert banner class="!py-1" show-icon type="warning">
       <template #message>
         <span class="hidden max-w-80 truncate align-bottom xl:inline-block">
-          {{ $t('system.encryption.notConfiguredNotice') }}
+          {{ $t('server-center.encryption.notConfiguredNotice') }}
         </span>
         <a-button
           class="!h-auto !px-1 !py-0"
           data-test="encryption-notice-link"
           size="small"
           type="link"
-          @click="router.push(ENCRYPTION_CONFIG_LOCATION)"
+          @click="router.push(ENCRYPTION_PAGE_PATH)"
         >
-          {{ $t('system.encryption.goConfigure') }}
+          {{ $t('server-center.encryption.goConfigure') }}
         </a-button>
       </template>
     </a-alert>

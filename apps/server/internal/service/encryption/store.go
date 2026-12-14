@@ -1,4 +1,4 @@
-// Package encryption 是后台「加密主密钥」：保存主密钥配置、自检、给各节点提供配置，以及换主密钥后的重新加密任务。
+// Package encryption 是后台「Server中心 → 加密主密钥」：保存主密钥配置、自检、给各节点提供配置，以及换主密钥后的重新加密任务。
 // 加解密本身在 internal/library/envelope。
 package encryption
 
@@ -18,7 +18,7 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// settingsKey 是平台系统配置里存加密配置的键（不在系统配置页显示，由「加密主密钥」页维护）。
+// settingsKey 是平台系统配置里存加密配置的键（不在系统配置页显示，由「Server中心 → 加密主密钥」页维护）。
 const settingsKey = "encryption.settings"
 
 // localKeysKey 是平台系统配置里登记后台生成过的本地主密钥的键：只存指纹和生成时间，不存密钥内容。

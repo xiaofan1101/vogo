@@ -11,7 +11,7 @@
   "encryption.history_not_found": "이 이전 마스터 키를 찾을 수 없습니다.",
   "encryption.kms_config_invalid": "KMS 설정이 올바르지 않습니다: {reason}",
   "encryption.local_key_missing_on_node": "이 요청을 처리한 Server 노드에 지문이 {fingerprint}인 로컬 마스터 키가 없습니다. 먼저 「Server 센터 → 노드 관리」에서 이 노드로 동기화하세요",
-  "encryption.master_key_missing": "암호화 마스터 키가 설정되지 않았습니다. 플랫폼 관리자가 '시스템 관리 → 시스템 설정 → 암호화 마스터 키'에서 설정한 후 이 기능을 사용하세요.",
+  "encryption.master_key_missing": "암호화 마스터 키가 설정되지 않았습니다. 플랫폼 관리자가 'Server 센터 → 암호화 마스터 키'에서 설정한 후 이 기능을 사용하세요.",
   "encryption.mode_invalid": "마스터 키 소스는 외부 KMS 또는 로컬 마스터 키만 가능합니다.",
   "encryption.number_out_of_range": "{name}은(는) {min}~{max} 사이여야 합니다.",
   "encryption.provider_invalid": "KMS 서비스 제공자는 AWS, 알리바바 클라우드, 텐센트 클라우드, 화웨이 클라우드, Azure 또는 Google Cloud만 가능합니다.",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "이전 마스터 키로 서명 키를 복호화할 수 없습니다. 이전 마스터 키가 유실되었거나 요청을 처리한 서버에 마스터 키 파일이 없을 수 있습니다. 이전 마스터 키를 되찾을 수 있으면 먼저 원래대로 되돌린 후(로컬 마스터 키 파일은 각 서버에 다시 넣고, KMS는 접근 권한을 복구) 저장하세요. 다시는 찾을 수 없다고 확인되면 '서명 키 재설정'을 선택한 후 저장하세요.",
   "encryption.local_key_missing_on_nodes": "다음 온라인 Server 노드에 지문이 {fingerprint}인 로컬 마스터 키가 없습니다: {nodes}. 전환하기 전에 「Server 센터 → 노드 관리」에서 동기화하세요",
   "encryption.local_key_save_failed": "로컬 마스터 키를 이 Server 노드의 마스터 키 디렉터리에 쓰지 못했습니다. 디렉터리 권한을 확인한 후 다시 시도하세요",
-  "encryption.local_key_not_registered": "지문이 {fingerprint}인 로컬 마스터 키는 관리 콘솔에서 생성한 키가 아니며 현재 또는 이전 마스터 키도 아니므로 동기화할 수 없습니다",
-  "encryption.local_key_no_holder": "지문이 {fingerprint}인 로컬 마스터 키를 가진 온라인 Server 노드가 없어 동기화할 수 없습니다",
   "encryption.sync_result_synced": "동기화됨",
   "encryption.sync_result_already": "이 노드에는 이미 이 마스터 키가 있습니다",
   "encryption.sync_result_unconfirmed": "10초 안에 이 노드의 응답을 받지 못했습니다. 잠시 후 새로 고쳐 보유 여부를 확인하세요",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "받은 마스터 키가 지문과 일치하지 않아 거부했습니다",
   "encryption.sync_failed_write": "이 노드가 마스터 키 파일을 쓰지 못했습니다. 마스터 키 디렉터리 권한을 확인하세요",
   "encryption.sync_failed_check": "이 노드에서 마스터 키를 확인하는 중 오류가 발생했습니다. 다시 시도하세요",
-  "encryption.sync_failed_untrusted": "이 노드의 동기화 공개 키 서명이 올바르지 않아 보내지 않았습니다(모든 Server 노드의 설정 파일에 있는 jwt.accessSecret이 같아야 합니다)"
+  "encryption.sync_failed_untrusted": "이 노드의 동기화 공개 키 서명이 올바르지 않아 보내지 않았습니다(모든 Server 노드의 설정 파일에 있는 jwt.accessSecret이 같아야 합니다)",
+  "encryption.sync_failed_no_holder": "이 마스터 키를 가진 온라인 Server 노드가 없어 동기화할 수 없습니다",
+  "encryption.sync_node_offline": "노드 {node}이(가) 온라인 상태가 아니어서 동기화할 수 없습니다"
 }

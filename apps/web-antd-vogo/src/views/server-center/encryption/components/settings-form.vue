@@ -3,21 +3,22 @@ import type { FormInstance } from 'ant-design-vue';
 
 import type { LocalKeyRole, VerifyResult } from '../options';
 
-import type { EncryptionApi } from '#/api/system/encryption';
+import type { EncryptionApi } from '#/api/server-center/encryption';
 
 import { computed, reactive, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
-import { generateLocalMasterKeyApi, saveEncryptionApi } from '#/api/system/encryption';
+import { generateLocalMasterKeyApi, saveEncryptionApi } from '#/api/server-center/encryption';
 
 import {
   describeLocalKeys,
   formatCount,
   formatDuration,
   KMS_PROVIDERS,
-  LOCAL_KEY_ROLE_COLORS,
   localKeyGeneratedText,
+  MASTER_KEY_ROLE_COLORS,
+  masterKeyRoleText,
   masterKeySummary,
   MAX_ENTRIES_LIMIT,
   MAX_USES_LIMIT,
@@ -62,7 +63,7 @@ const isKms = computed(() => form.mode === 'kms');
 const providerOptions = computed(() =>
   KMS_PROVIDERS.map((value) => ({ label: providerLabel(value), value })),
 );
-// 每把本地主密钥标出身份（当前、历史、未使用）和生成时间，当前的排在最前。
+// 每把本地主密钥标出身份（当前、历史、未启用）和生成时间，当前的排在最前。
 const fingerprintOptions = computed(() =>
   describeLocalKeys(props.status.localKeys, props.status).map((key) => ({
     generatedAt: key.generatedAt,
@@ -327,8 +328,8 @@ defineExpose({ save });
               <template #option="{ generatedAt, role, value }">
                 <div class="flex items-center gap-2" data-test="encryption-fingerprint-option">
                   <span class="font-mono">{{ value }}</span>
-                  <a-tag class="m-0" :color="LOCAL_KEY_ROLE_COLORS[role as LocalKeyRole]">
-                    {{ t(`keyRoles.${role}`) }}
+                  <a-tag class="m-0" :color="MASTER_KEY_ROLE_COLORS[role as LocalKeyRole]">
+                    {{ masterKeyRoleText(role as LocalKeyRole) }}
                   </a-tag>
                   <span class="ms-auto text-xs text-muted-foreground">
                     {{ localKeyGeneratedText(generatedAt) }}

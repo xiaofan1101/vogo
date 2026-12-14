@@ -11,7 +11,7 @@
   "encryption.history_not_found": "Bu geçmiş ana anahtar bulunamadı.",
   "encryption.kms_config_invalid": "KMS ayarları geçersiz: {reason}",
   "encryption.local_key_missing_on_node": "Bu isteği işleyen Server düğümünde {fingerprint} parmak izli yerel ana anahtar yok. Önce Server Merkezi → Düğüm yönetimi bölümünden bu düğüme eşitleyin",
-  "encryption.master_key_missing": "Şifreleme ana anahtarı yapılandırılmamış. Bu özelliği kullanabilmek için bir platform yöneticisinin önce “Sistem yönetimi → Sistem ayarları → Şifreleme ana anahtarı” bölümünden ana anahtarı yapılandırması gerekir.",
+  "encryption.master_key_missing": "Şifreleme ana anahtarı yapılandırılmamış. Bu özelliği kullanabilmek için bir platform yöneticisinin önce “Server Merkezi → Şifreleme ana anahtarı” bölümünden ana anahtarı yapılandırması gerekir.",
   "encryption.mode_invalid": "Ana anahtar kaynağı yalnızca harici KMS veya yerel ana anahtar olabilir.",
   "encryption.number_out_of_range": "{name}: değer {min} ile {max} arasında olmalıdır.",
   "encryption.provider_invalid": "KMS sağlayıcısı yalnızca AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure veya Google Cloud olabilir.",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "İmzalama anahtarı önceki ana anahtarla çözülemiyor: önceki ana anahtar kaybolmuş olabilir veya isteği işleyen sunucuda ana anahtar dosyası eksik olabilir. Önceki ana anahtar kurtarılabiliyorsa önce onu geri koyun (yerel ana anahtar dosyasını her sunucuya geri koyun veya KMS erişimini geri getirin) ve yeniden kaydedin. Kesinlikle kurtarılamıyorsa “İmzalama anahtarını sıfırla” seçeneğini işaretleyip kaydedin.",
   "encryption.local_key_missing_on_nodes": "Şu çevrimiçi Server düğümlerinde {fingerprint} parmak izli yerel ana anahtar yok: {nodes}. Geçiş yapmadan önce Server Merkezi → Düğüm yönetimi bölümünden onlara eşitleyin",
   "encryption.local_key_save_failed": "Yerel ana anahtar bu Server düğümünün ana anahtar dizinine yazılamadı. Dizin izinlerini kontrol edip yeniden deneyin",
-  "encryption.local_key_not_registered": "{fingerprint} parmak izli yerel ana anahtar yönetim panelinde oluşturulmadı; geçerli ya da önceki ana anahtar da değil, bu yüzden eşitlenemez",
-  "encryption.local_key_no_holder": "Hiçbir çevrimiçi Server düğümünde {fingerprint} parmak izli yerel ana anahtar yok; eşitleme yapılamıyor",
   "encryption.sync_result_synced": "Eşitlendi",
   "encryption.sync_result_already": "Bu düğümde bu ana anahtar zaten var",
   "encryption.sync_result_unconfirmed": "Bu düğümden 10 saniye içinde yanıt gelmedi. Anahtara sahip olup olmadığını görmek için daha sonra yenileyin",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "Alınan ana anahtar parmak iziyle eşleşmediği için reddedildi",
   "encryption.sync_failed_write": "Bu düğüm ana anahtar dosyasını yazamadı. Ana anahtar dizininin izinlerini kontrol edin",
   "encryption.sync_failed_check": "Bu düğüm ana anahtarı doğrulayamadı. Yeniden deneyin",
-  "encryption.sync_failed_untrusted": "Bu düğümün eşitleme açık anahtarının imzası geçersiz, anahtar gönderilmedi (tüm Server düğümlerinin yapılandırma dosyasındaki jwt.accessSecret aynı olmalıdır)"
+  "encryption.sync_failed_untrusted": "Bu düğümün eşitleme açık anahtarının imzası geçersiz, anahtar gönderilmedi (tüm Server düğümlerinin yapılandırma dosyasındaki jwt.accessSecret aynı olmalıdır)",
+  "encryption.sync_failed_no_holder": "Hiçbir çevrimiçi Server düğümünde bu ana anahtar yok; eşitleme yapılamıyor",
+  "encryption.sync_node_offline": "{node} düğümü çevrimiçi değil; eşitleme yapılamıyor"
 }

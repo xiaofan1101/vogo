@@ -11,7 +11,7 @@
   "encryption.history_not_found": "Dieser frühere Hauptschlüssel wurde nicht gefunden",
   "encryption.kms_config_invalid": "Die KMS-Konfiguration ist ungültig: {reason}",
   "encryption.local_key_missing_on_node": "Der Server-Knoten, der diese Anfrage bearbeitet, besitzt den lokalen Hauptschlüssel mit dem Fingerabdruck {fingerprint} nicht. Synchronisieren Sie ihn zuerst unter Server-Center → Knotenverwaltung auf diesen Knoten",
-  "encryption.master_key_missing": "Es ist kein Verschlüsselungs-Hauptschlüssel konfiguriert. Ein Plattformadministrator muss ihn unter „Systemverwaltung → Systemeinstellungen → Verschlüsselungs-Hauptschlüssel“ konfigurieren, bevor diese Funktion verwendet werden kann.",
+  "encryption.master_key_missing": "Es ist kein Verschlüsselungs-Hauptschlüssel konfiguriert. Ein Plattformadministrator muss ihn unter „Server-Center → Verschlüsselungs-Hauptschlüssel“ konfigurieren, bevor diese Funktion verwendet werden kann.",
   "encryption.mode_invalid": "Die Quelle des Hauptschlüssels muss ein externer KMS oder ein lokaler Hauptschlüssel sein",
   "encryption.number_out_of_range": "{name} muss zwischen {min} und {max} liegen",
   "encryption.provider_invalid": "Der KMS-Anbieter muss AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure oder Google Cloud sein",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "Der Signaturschlüssel kann mit dem bisherigen Hauptschlüssel nicht entschlüsselt werden: Der bisherige Hauptschlüssel ist möglicherweise verloren, oder dem Server, der die Anfrage verarbeitet, fehlt die Hauptschlüsseldatei. Wenn sich der bisherige Hauptschlüssel wiederherstellen lässt, stellen Sie ihn zuerst wieder bereit (lokale Hauptschlüsseldatei zurück auf jeden Server legen bzw. KMS-Zugriff wiederherstellen) und speichern Sie dann erneut; wenn er endgültig nicht wiederherstellbar ist, wählen Sie „Signaturschlüssel zurücksetzen“ und speichern Sie",
   "encryption.local_key_missing_on_nodes": "Diese Online-Server-Knoten besitzen den lokalen Hauptschlüssel mit dem Fingerabdruck {fingerprint} nicht: {nodes}. Synchronisieren Sie ihn vor dem Wechsel unter Server-Center → Knotenverwaltung dorthin",
   "encryption.local_key_save_failed": "Der lokale Hauptschlüssel konnte nicht in das Hauptschlüsselverzeichnis dieses Server-Knotens geschrieben werden. Prüfen Sie die Verzeichnisrechte und versuchen Sie es erneut",
-  "encryption.local_key_not_registered": "Der lokale Hauptschlüssel mit dem Fingerabdruck {fingerprint} wurde nicht in der Verwaltung erzeugt und ist weder der aktuelle noch ein früherer Hauptschlüssel; er kann nicht synchronisiert werden",
-  "encryption.local_key_no_holder": "Kein Online-Server-Knoten besitzt den lokalen Hauptschlüssel mit dem Fingerabdruck {fingerprint}; Synchronisieren nicht möglich",
   "encryption.sync_result_synced": "Synchronisiert",
   "encryption.sync_result_already": "Dieser Knoten besitzt diesen Hauptschlüssel bereits",
   "encryption.sync_result_unconfirmed": "Keine Antwort dieses Knotens innerhalb von 10 Sekunden. Aktualisieren Sie später, um zu sehen, ob er den Schlüssel besitzt",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "Der empfangene Hauptschlüssel passt nicht zu seinem Fingerabdruck und wurde abgelehnt",
   "encryption.sync_failed_write": "Dieser Knoten konnte die Hauptschlüsseldatei nicht schreiben. Prüfen Sie die Rechte seines Hauptschlüsselverzeichnisses",
   "encryption.sync_failed_check": "Dieser Knoten konnte den Hauptschlüssel nicht prüfen. Versuchen Sie es erneut",
-  "encryption.sync_failed_untrusted": "Die Signatur des Synchronisations-Schlüssels dieses Knotens ist ungültig, der Schlüssel wurde nicht gesendet (alle Server-Knoten müssen dasselbe jwt.accessSecret in ihrer Konfigurationsdatei haben)"
+  "encryption.sync_failed_untrusted": "Die Signatur des Synchronisations-Schlüssels dieses Knotens ist ungültig, der Schlüssel wurde nicht gesendet (alle Server-Knoten müssen dasselbe jwt.accessSecret in ihrer Konfigurationsdatei haben)",
+  "encryption.sync_failed_no_holder": "Kein Online-Server-Knoten besitzt diesen Hauptschlüssel; Synchronisieren nicht möglich",
+  "encryption.sync_node_offline": "Knoten {node} ist nicht online; Synchronisieren nicht möglich"
 }

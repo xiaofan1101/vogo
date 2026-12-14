@@ -19,7 +19,7 @@ import (
 )
 
 // reportInterval 是本节点把持有的本地主密钥写进 Server 节点表的间隔，与节点表的续约间隔（15 秒）一致；
-// 生成、同步进来主密钥和打开「加密主密钥」页时另外立即上报。
+// 生成、同步进来主密钥和打开「Server中心 → 加密主密钥」页时另外立即上报。
 const reportInterval = 15 * time.Second
 
 var (
@@ -90,32 +90,35 @@ func nodeMasterKeys(keys []envelope.LocalKey) []servernode.MasterKey {
 	return result
 }
 
-// NodeSummary 是「加密主密钥」页的节点汇总：在线 Server 节点数，以及缺当前主密钥、缺任一历史主密钥的在线节点数。
-// 只在本地主密钥模式下统计；节点明细和同步在「Server中心 → 节点管理」。
-type NodeSummary struct {
-	Online         int
-	MissingCurrent int
-	MissingHistory int
+// LocalKeyHolding 是一把本地主密钥在在线 Server 节点上的持有情况：Held 是持有它的在线节点数，
+// Missing 是缺它的在线节点（节点名加节点号）。
+type LocalKeyHolding struct {
+	KnownLocalKey
+	Held    int
+	Missing []string
 }
 
-func summarizeNodes(settings envelope.Settings, nodes []servernode.Node) NodeSummary {
-	summary := NodeSummary{}
+// localKeyHoldings 统计在线 Server 节点数和每把本地主密钥的持有情况；离线节点不算。
+func localKeyHoldings(known []KnownLocalKey, nodes []servernode.Node) (int, []LocalKeyHolding) {
+	online := make([]servernode.Node, 0, len(nodes))
 	for _, node := range nodes {
-		if !node.Online {
-			continue
-		}
-		summary.Online++
-		if current := settings.Current; current != nil && current.Mode == envelope.ModeLocal && !node.HoldsMasterKey(current.Fingerprint) {
-			summary.MissingCurrent++
-		}
-		for _, history := range settings.History {
-			if history.Mode == envelope.ModeLocal && !node.HoldsMasterKey(history.Fingerprint) {
-				summary.MissingHistory++
-				break
-			}
+		if node.Online {
+			online = append(online, node)
 		}
 	}
-	return summary
+	holdings := make([]LocalKeyHolding, 0, len(known))
+	for _, key := range known {
+		holding := LocalKeyHolding{KnownLocalKey: key, Missing: make([]string, 0)}
+		for _, node := range online {
+			if node.HoldsMasterKey(key.Fingerprint) {
+				holding.Held++
+			} else {
+				holding.Missing = append(holding.Missing, node.Label())
+			}
+		}
+		holdings = append(holdings, holding)
+	}
+	return len(online), holdings
 }
 
 // 本地主密钥在 Server中心里的身份。
@@ -126,14 +129,14 @@ const (
 	KeyRoleUnregistered = "unregistered"
 )
 
-// KnownLocalKey 是 Server中心列出的一把本地主密钥（不含密钥内容）。
+// KnownLocalKey 是「Server中心 → 加密主密钥」和「Server中心 → 节点管理」列出的一把本地主密钥（不含密钥内容）。
 type KnownLocalKey struct {
 	Fingerprint string
 	GeneratedAt string
 	Role        string
 }
 
-// MasterKeyOverview 返回主密钥来源（local、kms，没配置为空）和 Server中心要列出的本地主密钥：当前、历史、
+// MasterKeyOverview 返回主密钥来源（local、kms，没配置为空）和要列出的本地主密钥：当前、历史、
 // 后台生成过的，以及 nodes 上报了但没登记的（不能同步）。当前在前，其余按生成时间排。
 func MasterKeyOverview(ctx context.Context, nodes []servernode.Node) (string, []KnownLocalKey, error) {
 	settings, err := loadSettings(ctx)

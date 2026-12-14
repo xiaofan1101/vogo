@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Sauvegarde du locataire",
   "operlog.targets.tenant_package": "Forfait",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Clé principale de chiffrement",
   "operlog.actions.local-key": "Générer une clé principale locale",
   "operlog.actions.generate_local_key": "Générer une clé principale locale",
   "operlog.targets.encryption_settings": "Configuration de la clé principale de chiffrement",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Supprimer une ancienne clé principale",
   "operlog.actions.sync_local_key": "Synchroniser la clé maîtresse locale",
   "operlog.modules.server-center": "Centre Server",
-  "operlog.actions.sync-master-key": "Synchroniser la clé maîtresse locale",
+  "operlog.actions.sync-master-keys": "Synchroniser la clé maîtresse locale",
   "operlog.actions.scripts": "Scripts intégrés"
 }

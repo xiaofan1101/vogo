@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Trung tâm Server",
   "menu.seed.ServerNodes": "Quản lý nút",
   "menu.seed.ServerNodeList": "Xem nút Server",
-  "menu.seed.ServerNodeSyncMasterKey": "Đồng bộ khóa chính cục bộ"
+  "menu.seed.ServerNodeSyncMasterKey": "Đồng bộ khóa chính cục bộ",
+  "menu.seed.ServerEncryption": "Khóa chính mã hóa"
 }

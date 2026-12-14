@@ -43,15 +43,19 @@ export namespace ServerCenterApi {
     masterKeys: MasterKey[];
   }
 
+  /** 同步本地主密钥：all 为 true 时补齐每台在线节点，否则只补 nodeId 这一台 */
   export interface SyncParams {
-    fingerprint: string;
+    nodeId: number;
+    all: boolean;
     password: string;
     code: string;
   }
 
+  /** 一台目标节点上一把主密钥的同步结果 */
   export interface SyncResult {
     nodeId: number;
     name: string;
+    fingerprint: string;
     status: SyncStatus;
     message: string;
   }
@@ -62,10 +66,10 @@ export async function getServerNodesApi() {
   return requestClient.get<ServerCenterApi.NodeList>('/admin/server-center/nodes');
 }
 
-/** 把一把本地主密钥同步到缺它的在线 Server 节点 */
-export async function syncServerMasterKeyApi(data: ServerCenterApi.SyncParams) {
+/** 把节点缺的当前、历史和后台生成过的本地主密钥同步过去 */
+export async function syncServerMasterKeysApi(data: ServerCenterApi.SyncParams) {
   return requestClient.post<{ results: ServerCenterApi.SyncResult[] }>(
-    '/admin/server-center/nodes/sync-master-key',
+    '/admin/server-center/nodes/sync-master-keys',
     data,
   );
 }

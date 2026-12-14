@@ -1,4 +1,4 @@
-package system
+package servercenter
 
 import "github.com/gogf/gf/v2/frame/g"
 
@@ -32,11 +32,14 @@ type EncryptionRewrapItem struct {
 	Remaining  map[string]int64 `json:"remaining"`
 }
 
-// EncryptionNodeSummary 是在线 Server 节点的本地主密钥持有汇总，明细和同步在「Server中心 → 节点管理」。
-type EncryptionNodeSummary struct {
-	Online         int `json:"online"`
-	MissingCurrent int `json:"missingCurrent"`
-	MissingHistory int `json:"missingHistory"`
+// EncryptionLocalKeyHoldingItem 是一把本地主密钥在在线 Server 节点上的持有情况：role 同 ServerNodeMasterKeyItem；
+// held 是持有它的在线节点数，missingNodes 是缺它的在线节点（节点名加节点号），缺的在「Server中心 → 节点管理」同步。
+type EncryptionLocalKeyHoldingItem struct {
+	Fingerprint  string   `json:"fingerprint"`
+	GeneratedAt  string   `json:"generatedAt"`
+	Role         string   `json:"role"`
+	Held         int      `json:"held"`
+	MissingNodes []string `json:"missingNodes"`
 }
 
 // EncryptionLocalKeyItem 是处理本次请求的节点持有的一把本地主密钥。
@@ -48,7 +51,7 @@ type EncryptionLocalKeyItem struct {
 
 // EncryptionStatusReq 加密主密钥状态
 type EncryptionStatusReq struct {
-	g.Meta `path:"/status" method:"get" tags:"加密主密钥" summary:"获取加密主密钥状态"`
+	g.Meta `path:"/encryption/status" method:"get" tags:"Server中心" summary:"获取加密主密钥状态"`
 }
 
 // EncryptionStatusRes 加密主密钥状态响应
@@ -64,8 +67,9 @@ type EncryptionStatusRes struct {
 	CacheExtendSeconds  int64                     `json:"cacheExtendSeconds"`
 	CacheMaxAgeSeconds  int64                     `json:"cacheMaxAgeSeconds"`
 	CacheMaxEntries     int                       `json:"cacheMaxEntries"`
-	// Nodes 是在线 Server 节点数，以及缺当前主密钥、缺任一历史主密钥的在线节点数（只在本地主密钥模式下统计）。
-	Nodes EncryptionNodeSummary `json:"nodes"`
+	// OnlineNodes 是在线 Server 节点数；MasterKeys 是当前、历史、后台生成过的和节点上有但没登记的本地主密钥的持有情况。
+	OnlineNodes int                             `json:"onlineNodes"`
+	MasterKeys  []EncryptionLocalKeyHoldingItem `json:"masterKeys"`
 	// LocalKeys 是处理本次请求的节点持有的本地主密钥。
 	LocalKeys []EncryptionLocalKeyItem `json:"localKeys"`
 	// LocalKeyDir 是处理本次请求的节点的本地主密钥目录（绝对路径）。
@@ -76,7 +80,7 @@ type EncryptionStatusRes struct {
 
 // EncryptionSaveReq 保存加密主密钥；password、code 是当前账号的密码和两步验证码（开了两步验证才填）。
 type EncryptionSaveReq struct {
-	g.Meta              `path:"/save" method:"post" tags:"加密主密钥" summary:"保存加密主密钥" transaction:"service"`
+	g.Meta              `path:"/encryption/save" method:"post" tags:"Server中心" summary:"保存加密主密钥" transaction:"service"`
 	Mode                string `json:"mode" v:"required|in:kms,local#encryption.mode_invalid|encryption.mode_invalid"`
 	Provider            string `json:"provider" v:"max-length:16#encryption.provider_invalid"`
 	Region              string `json:"region" v:"max-length:256#encryption.field_too_long"`
@@ -101,7 +105,7 @@ type EncryptionSaveRes struct{}
 
 // EncryptionGenerateKeyReq 生成本地主密钥
 type EncryptionGenerateKeyReq struct {
-	g.Meta `path:"/local-key" method:"post" tags:"加密主密钥" summary:"生成本地主密钥" transaction:"service"`
+	g.Meta `path:"/encryption/local-key" method:"post" tags:"Server中心" summary:"生成本地主密钥" transaction:"service"`
 }
 
 // EncryptionGenerateKeyRes 生成的本地主密钥已写进处理请求的 Server 节点的主密钥目录；主密钥内容不返回，
@@ -116,7 +120,7 @@ type EncryptionGenerateKeyRes struct {
 
 // EncryptionRewrapReq 启动重新加密：把全部密文改用当前主密钥，并统计各主密钥还剩多少密文
 type EncryptionRewrapReq struct {
-	g.Meta `path:"/rewrap" method:"post" tags:"加密主密钥" summary:"启动重新加密" transaction:"service"`
+	g.Meta `path:"/encryption/rewrap" method:"post" tags:"Server中心" summary:"启动重新加密" transaction:"service"`
 }
 
 // EncryptionRewrapRes 启动重新加密响应
@@ -124,7 +128,7 @@ type EncryptionRewrapRes struct{}
 
 // EncryptionHistoryRemoveReq 删除历史主密钥；password、code 是当前账号的密码和两步验证码。
 type EncryptionHistoryRemoveReq struct {
-	g.Meta   `path:"/history-remove" method:"post" tags:"加密主密钥" summary:"删除历史主密钥" transaction:"service"`
+	g.Meta   `path:"/encryption/history-remove" method:"post" tags:"Server中心" summary:"删除历史主密钥" transaction:"service"`
 	Ref      string `json:"ref" v:"required|max-length:1024#encryption.history_not_found|encryption.history_not_found"`
 	Password string `json:"password" v:"required|max-length:128#user.current_password_required|auth.password_input_too_long"`
 	Code     string `json:"code" v:"max-length:16#auth.mfa_code_format_invalid"`

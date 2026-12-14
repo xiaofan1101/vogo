@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Mandantensicherung",
   "operlog.targets.tenant_package": "Tarif",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Verschlüsselungs-Hauptschlüssel",
   "operlog.actions.local-key": "Lokalen Hauptschlüssel generieren",
   "operlog.actions.generate_local_key": "Lokalen Hauptschlüssel generieren",
   "operlog.targets.encryption_settings": "Konfiguration des Verschlüsselungs-Hauptschlüssels",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Historischen Hauptschlüssel löschen",
   "operlog.actions.sync_local_key": "Lokalen Hauptschlüssel synchronisieren",
   "operlog.modules.server-center": "Server-Center",
-  "operlog.actions.sync-master-key": "Lokalen Hauptschlüssel synchronisieren",
+  "operlog.actions.sync-master-keys": "Lokalen Hauptschlüssel synchronisieren",
   "operlog.actions.scripts": "Integrierte Skripte"
 }

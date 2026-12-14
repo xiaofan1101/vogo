@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Server センター",
   "menu.seed.ServerNodes": "ノード管理",
   "menu.seed.ServerNodeList": "Server ノードを表示",
-  "menu.seed.ServerNodeSyncMasterKey": "ローカルマスターキーを同期"
+  "menu.seed.ServerNodeSyncMasterKey": "ローカルマスターキーを同期",
+  "menu.seed.ServerEncryption": "暗号化マスターキー"
 }

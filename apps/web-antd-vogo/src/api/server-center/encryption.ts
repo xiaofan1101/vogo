@@ -1,3 +1,5 @@
+import type { ServerCenterApi } from '#/api/server-center';
+
 import { requestClient } from '#/api/request';
 
 export namespace EncryptionApi {
@@ -38,13 +40,12 @@ export namespace EncryptionApi {
     cacheMaxEntries: number;
   }
 
-  /** 在线 Server 节点的本地主密钥持有汇总（只在本地主密钥模式下统计），明细在「Server中心 → 节点管理」 */
-  export interface NodeSummary {
-    online: number;
-    /** 缺当前主密钥的在线节点数 */
-    missingCurrent: number;
-    /** 缺任一历史主密钥的在线节点数 */
-    missingHistory: number;
+  /** 一把本地主密钥在在线 Server 节点上的持有情况；缺的在「Server中心 → 节点管理」同步 */
+  export interface LocalKeyHolding extends ServerCenterApi.MasterKey {
+    /** 持有它的在线节点数 */
+    held: number;
+    /** 缺它的在线节点：节点名加节点号 */
+    missingNodes: string[];
   }
 
   /** 最近一次重新加密任务 */
@@ -82,7 +83,10 @@ export namespace EncryptionApi {
     signingKeyState: SigningKeyState;
     current: MasterKey | null;
     history: MasterKey[];
-    nodes: NodeSummary;
+    /** 在线 Server 节点数 */
+    onlineNodes: number;
+    /** 当前、历史、后台生成过的和节点上有但没登记的本地主密钥的持有情况 */
+    masterKeys: LocalKeyHolding[];
     /** 处理本次请求的节点持有的本地主密钥 */
     localKeys: LocalKey[];
     /** 处理本次请求的节点的本地主密钥目录（绝对路径） */
@@ -123,27 +127,29 @@ export namespace EncryptionApi {
   }
 }
 
-/** 加密主密钥状态、Server 节点的主密钥持有汇总和最近一次重新加密任务 */
+/** 加密主密钥状态、各本地主密钥在 Server 节点上的持有情况和最近一次重新加密任务 */
 export async function getEncryptionStatusApi() {
-  return requestClient.get<EncryptionApi.Status>('/admin/encryption/status');
+  return requestClient.get<EncryptionApi.Status>('/admin/server-center/encryption/status');
 }
 
 /** 保存加密主密钥和数值设置 */
 export async function saveEncryptionApi(data: EncryptionApi.SaveParams) {
-  return requestClient.post('/admin/encryption/save', data);
+  return requestClient.post('/admin/server-center/encryption/save', data);
 }
 
-/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在 Server中心同步 */
+/** 生成一把本地主密钥：写进处理本次请求的 Server 节点，别的节点在「Server中心 → 节点管理」同步 */
 export async function generateLocalMasterKeyApi() {
-  return requestClient.post<EncryptionApi.GeneratedKey>('/admin/encryption/local-key');
+  return requestClient.post<EncryptionApi.GeneratedKey>(
+    '/admin/server-center/encryption/local-key',
+  );
 }
 
 /** 启动重新加密：把全部密文改用当前主密钥，并统计各主密钥还剩多少密文 */
 export async function startEncryptionRewrapApi() {
-  return requestClient.post('/admin/encryption/rewrap');
+  return requestClient.post('/admin/server-center/encryption/rewrap');
 }
 
 /** 删除历史主密钥 */
 export async function removeEncryptionHistoryApi(data: EncryptionApi.RemoveHistoryParams) {
-  return requestClient.post('/admin/encryption/history-remove', data);
+  return requestClient.post('/admin/server-center/encryption/history-remove', data);
 }

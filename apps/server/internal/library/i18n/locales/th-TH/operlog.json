@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "ข้อมูลสำรองของผู้เช่า",
   "operlog.targets.tenant_package": "แพ็กเกจ",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "คีย์หลักการเข้ารหัส",
   "operlog.actions.local-key": "สร้างคีย์หลักภายในเครื่อง",
   "operlog.actions.generate_local_key": "สร้างคีย์หลักภายในเครื่อง",
   "operlog.targets.encryption_settings": "การตั้งค่าคีย์หลักการเข้ารหัส",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "ลบคีย์หลักเก่า",
   "operlog.actions.sync_local_key": "ซิงค์คีย์หลักภายในเครื่อง",
   "operlog.modules.server-center": "ศูนย์ Server",
-  "operlog.actions.sync-master-key": "ซิงค์คีย์หลักภายในเครื่อง",
+  "operlog.actions.sync-master-keys": "ซิงค์คีย์หลักภายในเครื่อง",
   "operlog.actions.scripts": "สคริปต์ในตัว"
 }

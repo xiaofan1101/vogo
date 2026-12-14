@@ -11,7 +11,7 @@
   "encryption.history_not_found": "Kunci master riwayat ini tidak ditemukan",
   "encryption.kms_config_invalid": "Pengaturan KMS tidak valid: {reason}",
   "encryption.local_key_missing_on_node": "Node Server yang menangani permintaan ini tidak memiliki kunci master lokal dengan sidik jari {fingerprint}. Sinkronkan dulu ke node ini di Pusat Server → Manajemen node",
-  "encryption.master_key_missing": "Kunci master enkripsi belum dikonfigurasi. Administrator platform harus mengonfigurasinya di “Manajemen sistem → Konfigurasi sistem → Kunci Master Enkripsi” sebelum fitur ini dapat digunakan.",
+  "encryption.master_key_missing": "Kunci master enkripsi belum dikonfigurasi. Administrator platform harus mengonfigurasinya di “Pusat Server → Kunci master enkripsi” sebelum fitur ini dapat digunakan.",
   "encryption.mode_invalid": "Sumber kunci master harus berupa KMS eksternal atau kunci master lokal",
   "encryption.number_out_of_range": "{name} harus antara {min} dan {max}",
   "encryption.provider_invalid": "Penyedia KMS harus AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure, atau Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "Kunci penandatanganan tidak dapat didekripsi dengan kunci master sebelumnya: kunci tersebut mungkin hilang, atau server yang menangani permintaan ini tidak memiliki file kunci master. Jika kunci master sebelumnya dapat dipulihkan, pulihkan terlebih dahulu (letakkan kembali file kunci master lokal di setiap server, atau pulihkan akses KMS) lalu simpan lagi; jika tidak akan pernah dapat dipulihkan, pilih “Atur ulang kunci penandatanganan” lalu simpan",
   "encryption.local_key_missing_on_nodes": "Node Server online berikut tidak memiliki kunci master lokal dengan sidik jari {fingerprint}: {nodes}. Sinkronkan ke node tersebut di Pusat Server → Manajemen node sebelum beralih",
   "encryption.local_key_save_failed": "Kunci master lokal tidak dapat ditulis ke direktori kunci master node Server ini. Periksa izin direktori lalu coba lagi",
-  "encryption.local_key_not_registered": "Kunci master lokal dengan sidik jari {fingerprint} tidak dibuat di konsol admin dan bukan kunci master saat ini maupun sebelumnya, sehingga tidak dapat disinkronkan",
-  "encryption.local_key_no_holder": "Tidak ada node Server online yang memiliki kunci master lokal dengan sidik jari {fingerprint}; sinkronisasi tidak dapat dilakukan",
   "encryption.sync_result_synced": "Tersinkron",
   "encryption.sync_result_already": "Node ini sudah memiliki kunci master ini",
   "encryption.sync_result_unconfirmed": "Tidak ada balasan dari node ini dalam 10 detik. Muat ulang nanti untuk melihat apakah kuncinya sudah ada",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "Kunci master yang diterima tidak cocok dengan sidik jarinya dan ditolak",
   "encryption.sync_failed_write": "Node ini tidak dapat menulis file kunci master. Periksa izin direktori kunci masternya",
   "encryption.sync_failed_check": "Node ini gagal memverifikasi kunci master. Coba lagi",
-  "encryption.sync_failed_untrusted": "Tanda tangan kunci publik sinkronisasi node ini tidak valid, jadi kunci tidak dikirim (semua node Server harus memakai jwt.accessSecret yang sama di file konfigurasi)"
+  "encryption.sync_failed_untrusted": "Tanda tangan kunci publik sinkronisasi node ini tidak valid, jadi kunci tidak dikirim (semua node Server harus memakai jwt.accessSecret yang sama di file konfigurasi)",
+  "encryption.sync_failed_no_holder": "Tidak ada node Server online yang memiliki kunci master ini; sinkronisasi tidak dapat dilakukan",
+  "encryption.sync_node_offline": "Node {node} tidak online; sinkronisasi tidak dapat dilakukan"
 }

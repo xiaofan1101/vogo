@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Kiracı yedeği",
   "operlog.targets.tenant_package": "Plan",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Şifreleme ana anahtarı",
   "operlog.actions.local-key": "Yerel ana anahtar oluştur",
   "operlog.actions.generate_local_key": "Yerel ana anahtar oluştur",
   "operlog.targets.encryption_settings": "Şifreleme ana anahtarı yapılandırması",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Geçmiş ana anahtarı sil",
   "operlog.actions.sync_local_key": "Yerel ana anahtarı eşitle",
   "operlog.modules.server-center": "Server Merkezi",
-  "operlog.actions.sync-master-key": "Yerel ana anahtarı eşitle",
+  "operlog.actions.sync-master-keys": "Yerel ana anahtarı eşitle",
   "operlog.actions.scripts": "Yerleşik betikler"
 }

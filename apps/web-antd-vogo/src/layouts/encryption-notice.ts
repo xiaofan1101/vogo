@@ -2,13 +2,13 @@ import type { ComputedRef } from 'vue';
 
 import { computed, ref, watch } from 'vue';
 
-import { getEncryptionStatusApi } from '#/api/system/encryption';
-import { useCanViewEncryption } from '#/views/system/config/encryption/access';
+import { getEncryptionStatusApi } from '#/api/server-center/encryption';
+import { useCanViewEncryption } from '#/views/server-center/encryption/access';
 
-/** 加密主密钥是否已配置；undefined 表示还没查到。进入后台时查一次，系统配置页的加密主密钥分组读到新状态时更新。 */
+/** 加密主密钥是否已配置；undefined 表示还没查到。进入后台时查一次，「Server中心 → 加密主密钥」页读到新状态时更新。 */
 const configured = ref<boolean>();
 
-/** 加密主密钥分组读到（或保存后重新读到）状态时调用，顶部提示随之出现或消失。 */
+/** 「Server中心 → 加密主密钥」页读到（或保存后重新读到）状态时调用，顶部提示随之出现或消失。 */
 export function setEncryptionConfigured(value: boolean): void {
   configured.value = value;
 }

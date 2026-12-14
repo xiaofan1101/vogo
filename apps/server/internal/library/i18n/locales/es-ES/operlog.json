@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "Copia de seguridad del inquilino",
   "operlog.targets.tenant_package": "Plan",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "Clave maestra de cifrado",
   "operlog.actions.local-key": "Generar clave maestra local",
   "operlog.actions.generate_local_key": "Generar clave maestra local",
   "operlog.targets.encryption_settings": "Configuración de la clave maestra de cifrado",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "Eliminar clave maestra histórica",
   "operlog.actions.sync_local_key": "Sincronizar clave maestra local",
   "operlog.modules.server-center": "Centro de Server",
-  "operlog.actions.sync-master-key": "Sincronizar clave maestra local",
+  "operlog.actions.sync-master-keys": "Sincronizar clave maestra local",
   "operlog.actions.scripts": "Scripts integrados"
 }

@@ -11,7 +11,7 @@
   "encryption.history_not_found": "لم يُعثر على هذا المفتاح الرئيسي السابق",
   "encryption.kms_config_invalid": "إعدادات KMS غير صحيحة: {reason}",
   "encryption.local_key_missing_on_node": "لا تملك عقدة Server التي عالجت هذا الطلب المفتاح الرئيسي المحلي ذا البصمة {fingerprint}. زامنه أولًا إلى هذه العقدة من «مركز Server ← إدارة العقد»",
-  "encryption.master_key_missing": "لم يُعدّ المفتاح الرئيسي للتشفير، يرجى من مسؤول المنصة إعداده في «إدارة النظام ← إعدادات النظام ← المفتاح الرئيسي للتشفير» قبل استخدام هذه الوظيفة",
+  "encryption.master_key_missing": "لم يُعدّ المفتاح الرئيسي للتشفير، يرجى من مسؤول المنصة إعداده في «مركز Server ← المفتاح الرئيسي للتشفير» قبل استخدام هذه الوظيفة",
   "encryption.mode_invalid": "لا يمكن أن يكون مصدر المفتاح الرئيسي إلا KMS خارجية أو مفتاحًا رئيسيًا محليًا",
   "encryption.number_out_of_range": "يجب أن تكون قيمة {name} بين {min} و{max}",
   "encryption.provider_invalid": "لا يمكن أن يكون مزوّد KMS إلا AWS أو Alibaba Cloud أو Tencent Cloud أو Huawei Cloud أو Azure أو Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "تعذّر فك تشفير مفتاح التوقيع بالمفتاح الرئيسي السابق: ربما فُقد المفتاح الرئيسي السابق، أو أن الخادم الذي يعالج الطلب يفتقد ملف المفتاح الرئيسي. إذا أمكن استرداد المفتاح الرئيسي السابق، فأعده أولًا (أعد ملف المفتاح الرئيسي المحلي إلى كل خادم؛ أو استعد صلاحية الوصول إلى KMS) ثم احفظ؛ وإذا تأكدت من تعذّر استرداده نهائيًا، فاختر «إعادة تعيين مفتاح التوقيع» ثم احفظ",
   "encryption.local_key_missing_on_nodes": "عقد Server المتصلة التالية لا تملك المفتاح الرئيسي المحلي ذا البصمة {fingerprint}: {nodes}. زامنه إليها من «مركز Server ← إدارة العقد» قبل التبديل",
   "encryption.local_key_save_failed": "تعذّرت كتابة المفتاح الرئيسي المحلي في دليل المفاتيح الرئيسية لعقدة Server هذه. تحقّق من أذونات الدليل ثم أعد المحاولة",
-  "encryption.local_key_not_registered": "المفتاح الرئيسي المحلي ذو البصمة {fingerprint} لم يُنشأ من لوحة الإدارة وليس المفتاح الحالي ولا مفتاحًا سابقًا، لذا لا يمكن مزامنته",
-  "encryption.local_key_no_holder": "لا توجد عقدة Server متصلة تملك المفتاح الرئيسي المحلي ذا البصمة {fingerprint}، لذا تتعذّر المزامنة",
   "encryption.sync_result_synced": "تمت المزامنة",
   "encryption.sync_result_already": "هذه العقدة تملك هذا المفتاح الرئيسي بالفعل",
   "encryption.sync_result_unconfirmed": "لم يصل رد من هذه العقدة خلال 10 ثوانٍ. حدّث الصفحة لاحقًا للتحقق مما إذا كانت تملكه",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "المفتاح الرئيسي المستلم لا يطابق بصمته وتم رفضه",
   "encryption.sync_failed_write": "تعذّر على هذه العقدة كتابة ملف المفتاح الرئيسي. تحقّق من أذونات دليل المفاتيح الرئيسية",
   "encryption.sync_failed_check": "حدث خطأ أثناء تحقّق هذه العقدة من المفتاح الرئيسي. أعد المحاولة",
-  "encryption.sync_failed_untrusted": "توقيع مفتاح المزامنة العام لهذه العقدة غير صالح، لذا لم يُرسل المفتاح (يجب أن يكون jwt.accessSecret متطابقًا في ملف إعدادات كل عقد Server)"
+  "encryption.sync_failed_untrusted": "توقيع مفتاح المزامنة العام لهذه العقدة غير صالح، لذا لم يُرسل المفتاح (يجب أن يكون jwt.accessSecret متطابقًا في ملف إعدادات كل عقد Server)",
+  "encryption.sync_failed_no_holder": "لا توجد عقدة Server متصلة تملك هذا المفتاح الرئيسي، لذا تتعذّر المزامنة",
+  "encryption.sync_node_offline": "العقدة {node} غير متصلة، لذا تتعذّر المزامنة"
 }

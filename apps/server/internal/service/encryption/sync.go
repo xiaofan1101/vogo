@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +53,7 @@ const (
 	syncReasonWriteFailed   = "write_failed"
 	syncReasonCheckFailed   = "check_failed"
 	syncReasonUntrusted     = "untrusted_node"
+	syncReasonNoHolder      = "no_holder"
 )
 
 // syncMessageKeys 把结果和失败原因编码对到提示文案（写成字面量，文案检查才认得出用到了哪些键）。
@@ -68,6 +70,7 @@ var syncMessageKeys = map[string]string{
 	syncReasonWriteFailed:   "encryption.sync_failed_write",
 	syncReasonCheckFailed:   "encryption.sync_failed_check",
 	syncReasonUntrusted:     "encryption.sync_failed_untrusted",
+	syncReasonNoHolder:      "encryption.sync_failed_no_holder",
 }
 
 // syncTarget 是一个目标 Server 进程（节点号加实例标识）。
@@ -101,19 +104,37 @@ type syncMessage struct {
 	Result       *syncNodeResult `json:"result,omitempty"`
 }
 
-// SyncInput 是手动同步一把本地主密钥：Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。
+// SyncInput 是手动把本地主密钥同步到缺少的 Server 节点：All 为 true 时补齐每台在线节点，否则只补 NodeID 这一台。
+// Password、Code 是当前账号的密码和两步验证码（开了两步验证才需要）。
 type SyncInput struct {
-	Fingerprint string
-	Password    string
-	Code        string
+	NodeID   int64
+	All      bool
+	Password string
+	Code     string
 }
 
-// SyncResult 是一个目标节点的同步结果：Name 是节点名加节点号，Message 已按请求的语言翻译。
+// SyncResult 是一台目标节点上一把主密钥的同步结果：Name 是节点名加节点号，Message 已按请求的语言翻译。
 type SyncResult struct {
-	NodeID  int64
-	Name    string
-	Status  string
-	Message string
+	NodeID      int64
+	Name        string
+	Fingerprint string
+	Status      string
+	Message     string
+}
+
+// keySync 是一把主密钥的同步计划：缺它的目标节点，以及由谁来发（HasSource 为 false 表示没有在线节点持有它）。
+type keySync struct {
+	Fingerprint string
+	Targets     []servernode.Node
+	Source      servernode.Node
+	HasSource   bool
+}
+
+// pendingSync 是已经发出、正在等目标回报的一把主密钥。
+type pendingSync struct {
+	plan      keySync
+	requestID string
+	waiter    chan syncNodeResult
 }
 
 // syncWaiters 是本进程正在等结果的同步请求：请求编号 → 结果通道。
@@ -152,57 +173,99 @@ func handleSyncMessage(ctx context.Context, payload json.RawMessage) {
 	}
 }
 
-// SyncLocalKey 把一把本地主密钥同步到缺它的在线 Server 节点：核对操作人后，由持有它的节点用每个目标进程的封装公钥
-// 加密发送，目标进程解开、核对指纹后写进自己的主密钥目录。最多等 syncWaitTimeout，返回每个目标节点的结果。
-func SyncLocalKey(ctx context.Context, in SyncInput) ([]SyncResult, error) {
+// SyncLocalKeys 把本地主密钥同步到缺少的在线 Server 节点：核对操作人后，对每台目标节点缺的每一把可同步的主密钥
+// （当前、历史、后台生成过的），由持有它的节点用目标进程的封装公钥加密发送，目标进程解开、核对指纹后写进自己的主密钥目录。
+// 最多等 syncWaitTimeout，返回每台目标节点上每把主密钥的结果；什么都不缺时返回空列表。
+func SyncLocalKeys(ctx context.Context, in SyncInput) ([]SyncResult, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
 	}
 	if err := VerifyOperator(ctx, in.Password, in.Code); err != nil {
 		return nil, err
 	}
-	fingerprint := strings.ToLower(strings.TrimSpace(in.Fingerprint))
-	if !fingerprintPattern.MatchString(fingerprint) {
-		return nil, inputerror.Invalid("encryption.fingerprint_invalid")
-	}
-	accepted, err := acceptedFingerprint(ctx, fingerprint)
-	if err != nil {
-		return nil, err
-	}
-	if !accepted {
-		return nil, inputerror.Invalid("encryption.local_key_not_registered", i18n.Params{"fingerprint": fingerprint})
-	}
 	nodes, err := servernode.OnlineNodes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	targets, source, hasSource := planSync(ctx, nodes, fingerprint)
-	if len(targets) == 0 {
-		return []SyncResult{}, nil
+	if !in.All && !slices.ContainsFunc(nodes, func(node servernode.Node) bool { return node.NodeID == in.NodeID }) {
+		return nil, inputerror.Invalid("encryption.sync_node_offline", i18n.Params{"node": in.NodeID})
 	}
-	if !hasSource {
-		return nil, inputerror.Invalid("encryption.local_key_no_holder", i18n.Params{"fingerprint": fingerprint})
-	}
-	requestID, err := newSyncRequestID()
+	fingerprints, err := syncableFingerprints(ctx)
 	if err != nil {
 		return nil, err
 	}
-	waiter := make(chan syncNodeResult, len(targets)*2)
+	results := make([]SyncResult, 0)
+	pending := make([]pendingSync, 0)
+	defer func() {
+		for _, item := range pending {
+			syncWaiters.Delete(item.requestID)
+		}
+	}()
+	for _, plan := range planNodeSync(ctx, nodes, fingerprints, in) {
+		if !plan.HasSource {
+			results = append(results, failAll(ctx, plan, syncReasonNoHolder)...)
+			continue
+		}
+		item, err := startKeySync(ctx, plan)
+		if err != nil {
+			return nil, err
+		}
+		pending = append(pending, item)
+	}
+	deadline := time.Now().Add(syncWaitTimeout)
+	for _, item := range pending {
+		keyResults := collectSyncResults(ctx, item.waiter, item.plan, deadline)
+		recordSync(ctx, item.plan.Fingerprint, item.requestID, keyResults)
+		results = append(results, keyResults...)
+	}
+	return results, nil
+}
+
+// planNodeSync 对每把可同步的主密钥找出缺它的目标节点（All 时是全部在线节点，否则只看 NodeID 那一台）和发送方，
+// 只留有目标的。
+func planNodeSync(ctx context.Context, nodes []servernode.Node, fingerprints []string, in SyncInput) []keySync {
+	plans := make([]keySync, 0, len(fingerprints))
+	for _, fingerprint := range fingerprints {
+		targets, source, hasSource := planSync(ctx, nodes, fingerprint)
+		if !in.All {
+			targets = slices.DeleteFunc(targets, func(node servernode.Node) bool { return node.NodeID != in.NodeID })
+		}
+		if len(targets) > 0 {
+			plans = append(plans, keySync{Fingerprint: fingerprint, Targets: targets, Source: source, HasSource: hasSource})
+		}
+	}
+	return plans
+}
+
+// startKeySync 把一把主密钥发给它的目标：发送方是本节点就自己发，否则请发送方代发。
+func startKeySync(ctx context.Context, plan keySync) (pendingSync, error) {
+	requestID, err := newSyncRequestID()
+	if err != nil {
+		return pendingSync{}, err
+	}
+	waiter := make(chan syncNodeResult, len(plan.Targets)*2)
 	syncWaiters.Store(requestID, waiter)
-	defer syncWaiters.Delete(requestID)
-	refs := make([]syncTarget, 0, len(targets))
-	for _, node := range targets {
+	item := pendingSync{plan: plan, requestID: requestID, waiter: waiter}
+	refs := make([]syncTarget, 0, len(plan.Targets))
+	for _, node := range plan.Targets {
 		refs = append(refs, syncTarget{NodeID: node.NodeID, InstanceID: node.InstanceID})
 	}
-	if source.IsCurrent() {
-		deliverToTargets(ctx, requestID, fingerprint, refs)
-	} else if err := publishSync(ctx, syncMessage{Kind: syncKindRelay, RequestID: requestID,
-		Fingerprint: fingerprint, SourceNodeID: source.NodeID, Targets: refs}); err != nil {
-		return nil, err
+	if plan.Source.IsCurrent() {
+		deliverToTargets(ctx, requestID, plan.Fingerprint, refs)
+		return item, nil
 	}
-	results := collectSyncResults(ctx, waiter, targets)
-	recordSync(ctx, fingerprint, requestID, results)
-	return results, nil
+	err = publishSync(ctx, syncMessage{Kind: syncKindRelay, RequestID: requestID, Fingerprint: plan.Fingerprint,
+		SourceNodeID: plan.Source.NodeID, Targets: refs})
+	return item, err
+}
+
+// failAll 把一把主密钥在全部目标上记为失败。
+func failAll(ctx context.Context, plan keySync, reason string) []SyncResult {
+	results := make([]SyncResult, 0, len(plan.Targets))
+	for _, node := range plan.Targets {
+		results = append(results, syncResult(ctx, node, plan.Fingerprint, syncNodeResult{Status: SyncFailed, Reason: reason}))
+	}
+	return results
 }
 
 // planSync 找出缺这把主密钥的在线节点，以及由谁来发：本节点有就自己发，否则找一个持有它的在线节点代发。
@@ -327,32 +390,41 @@ func storeSyncedKey(ctx context.Context, message syncMessage, self syncTarget) (
 
 // acceptedFingerprint 判断一把本地主密钥能不能同步：后台生成时登记过，或是当前、历史主密钥。
 func acceptedFingerprint(ctx context.Context, fingerprint string) (bool, error) {
-	settings, err := loadSettings(ctx)
+	fingerprints, err := syncableFingerprints(ctx)
 	if err != nil {
 		return false, err
 	}
-	for _, config := range append(settings.History, currentOrEmpty(settings)...) {
-		if config.Mode == envelope.ModeLocal && config.Fingerprint == fingerprint {
-			return true, nil
-		}
+	return slices.Contains(fingerprints, fingerprint), nil
+}
+
+// syncableFingerprints 是可以同步的本地主密钥：当前、历史，以及后台生成时登记过的；按这个顺序，不重复。
+func syncableFingerprints(ctx context.Context) ([]string, error) {
+	settings, err := loadSettings(ctx)
+	if err != nil {
+		return nil, err
 	}
 	records, err := loadLocalKeyRecords(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	for _, record := range records {
-		if record.Fingerprint == fingerprint {
-			return true, nil
+	fingerprints := make([]string, 0, len(settings.History)+len(records)+1)
+	add := func(fingerprint string) {
+		if !slices.Contains(fingerprints, fingerprint) {
+			fingerprints = append(fingerprints, fingerprint)
 		}
 	}
-	return false, nil
-}
-
-func currentOrEmpty(settings envelope.Settings) []envelope.MasterKeyConfig {
-	if settings.Current == nil {
-		return nil
+	if current := settings.Current; current != nil && current.Mode == envelope.ModeLocal {
+		add(current.Fingerprint)
 	}
-	return []envelope.MasterKeyConfig{*settings.Current}
+	for _, config := range settings.History {
+		if config.Mode == envelope.ModeLocal {
+			add(config.Fingerprint)
+		}
+	}
+	for _, record := range records {
+		add(record.Fingerprint)
+	}
+	return fingerprints, nil
 }
 
 // publishSyncResult 把一个目标的结果交给本进程里等它的请求，并发给别的节点（订阅端跳过自己发的，所以本进程要先交一次）。
@@ -372,14 +444,15 @@ func dispatchSyncResult(requestID string, result syncNodeResult) {
 	}
 }
 
-// collectSyncResults 等各目标的结果，最多 syncWaitTimeout；没回报的记为未确认。
-func collectSyncResults(ctx context.Context, waiter chan syncNodeResult, targets []servernode.Node) []SyncResult {
+// collectSyncResults 等一把主密钥各目标的结果，最多等到 deadline；没回报的记为未确认。
+func collectSyncResults(ctx context.Context, waiter chan syncNodeResult, plan keySync, deadline time.Time) []SyncResult {
+	targets := plan.Targets
 	pending := make(map[int64]servernode.Node, len(targets))
 	for _, node := range targets {
 		pending[node.NodeID] = node
 	}
 	received := make(map[int64]syncNodeResult, len(targets))
-	timer := time.NewTimer(syncWaitTimeout)
+	timer := time.NewTimer(max(time.Until(deadline), 0))
 	defer timer.Stop()
 	for len(pending) > 0 {
 		select {
@@ -400,10 +473,14 @@ func collectSyncResults(ctx context.Context, waiter chan syncNodeResult, targets
 		if !ok {
 			result = syncNodeResult{Status: SyncUnconfirmed}
 		}
-		results = append(results, SyncResult{NodeID: node.NodeID, Name: node.Label(), Status: result.Status,
-			Message: i18n.T(ctx, syncMessageKey(result), nil)})
+		results = append(results, syncResult(ctx, node, plan.Fingerprint, result))
 	}
 	return results
+}
+
+func syncResult(ctx context.Context, node servernode.Node, fingerprint string, result syncNodeResult) SyncResult {
+	return SyncResult{NodeID: node.NodeID, Name: node.Label(), Fingerprint: fingerprint, Status: result.Status,
+		Message: i18n.T(ctx, syncMessageKey(result), nil)}
 }
 
 func syncMessageKey(result syncNodeResult) string {

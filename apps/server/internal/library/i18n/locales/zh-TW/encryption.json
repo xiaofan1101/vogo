@@ -11,7 +11,7 @@
   "encryption.history_not_found": "沒有找到這把歷史主金鑰",
   "encryption.kms_config_invalid": "KMS 設定不正確：{reason}",
   "encryption.local_key_missing_on_node": "處理本次請求的 Server 節點沒有指紋為 {fingerprint} 的本機主金鑰，請先在「Server中心 → 節點管理」把它同步到這台節點",
-  "encryption.master_key_missing": "未設定加密主金鑰，請平台管理員在「系統管理 → 系統設定 → 加密主金鑰」中設定後再使用此功能",
+  "encryption.master_key_missing": "未設定加密主金鑰，請平台管理員在「Server中心 → 加密主金鑰」中設定後再使用此功能",
   "encryption.mode_invalid": "主金鑰來源只能是外部 KMS 或本機主金鑰",
   "encryption.number_out_of_range": "{name}應在 {min} 到 {max} 之間",
   "encryption.provider_invalid": "KMS 服務供應商只能是 AWS、阿里雲、騰訊雲、華為雲、Azure 或 Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "簽章金鑰用原來的主金鑰解不開：原主金鑰可能已經遺失，或處理請求的伺服器缺少主金鑰檔案。能找回原主金鑰時，先把它放回去（本機主金鑰檔案放回各伺服器；KMS 恢復存取權限）再儲存；確認再也找不回來時，選擇「重設簽章金鑰」後儲存",
   "encryption.local_key_missing_on_nodes": "以下線上 Server 節點沒有指紋為 {fingerprint} 的本機主金鑰：{nodes}。請先在「Server中心 → 節點管理」把它同步過去，再切換",
   "encryption.local_key_save_failed": "本機主金鑰沒能寫入這台 Server 節點的主金鑰目錄，請檢查目錄權限後重試",
-  "encryption.local_key_not_registered": "指紋為 {fingerprint} 的本機主金鑰不是在後台產生的，也不是目前或歷史主金鑰，不能同步",
-  "encryption.local_key_no_holder": "沒有線上的 Server 節點持有指紋為 {fingerprint} 的本機主金鑰，無法同步",
   "encryption.sync_result_synced": "已同步",
   "encryption.sync_result_already": "這台節點已經有這把主金鑰",
   "encryption.sync_result_unconfirmed": "10 秒內沒有收到這台節點的回報，稍後重新整理查看是否已持有",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "收到的主金鑰和指紋對不上，已拒絕",
   "encryption.sync_failed_write": "這台節點沒能寫入主金鑰檔案，請檢查主金鑰目錄的權限",
   "encryption.sync_failed_check": "這台節點核對主金鑰時出錯，請重試",
-  "encryption.sync_failed_untrusted": "這台節點的同步公鑰簽章不對，沒有傳給它（各 Server 節點設定檔裡的 jwt.accessSecret 要一致）"
+  "encryption.sync_failed_untrusted": "這台節點的同步公鑰簽章不對，沒有傳給它（各 Server 節點設定檔裡的 jwt.accessSecret 要一致）",
+  "encryption.sync_failed_no_holder": "沒有線上的 Server 節點持有這把主金鑰，無法同步",
+  "encryption.sync_node_offline": "節點 {node} 不在線上，無法同步"
 }

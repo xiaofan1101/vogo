@@ -11,7 +11,7 @@
   "encryption.history_not_found": "Không tìm thấy khóa chính cũ này",
   "encryption.kms_config_invalid": "Cấu hình KMS không đúng: {reason}",
   "encryption.local_key_missing_on_node": "Nút Server xử lý yêu cầu này không có khóa chính cục bộ có dấu vân tay {fingerprint}. Hãy đồng bộ nó sang nút này trước tại Trung tâm Server → Quản lý nút",
-  "encryption.master_key_missing": "Chưa cấu hình khóa chính mã hóa. Vui lòng nhờ quản trị viên nền tảng cấu hình tại “Quản lý hệ thống → Cài đặt hệ thống → Khóa chính mã hóa” rồi mới dùng chức năng này.",
+  "encryption.master_key_missing": "Chưa cấu hình khóa chính mã hóa. Vui lòng nhờ quản trị viên nền tảng cấu hình tại “Trung tâm Server → Khóa chính mã hóa” rồi mới dùng chức năng này.",
   "encryption.mode_invalid": "Nguồn khóa chính chỉ có thể là KMS bên ngoài hoặc khóa chính cục bộ",
   "encryption.number_out_of_range": "{name} phải nằm trong khoảng {min} đến {max}",
   "encryption.provider_invalid": "Nhà cung cấp KMS chỉ có thể là AWS, Alibaba Cloud, Tencent Cloud, Huawei Cloud, Azure hoặc Google Cloud",
@@ -21,8 +21,6 @@
   "encryption.signing_key_unavailable": "Không thể giải mã khóa ký bằng khóa chính ban đầu: khóa chính ban đầu có thể đã bị mất, hoặc máy chủ xử lý yêu cầu thiếu tệp khóa chính. Nếu lấy lại được khóa chính ban đầu, hãy đặt nó trở lại trước (đặt lại tệp khóa chính cục bộ lên từng máy chủ; khôi phục quyền truy cập KMS) rồi lưu; nếu chắc chắn không thể lấy lại, hãy chọn “Đặt lại khóa ký” rồi lưu",
   "encryption.local_key_missing_on_nodes": "Các nút Server đang trực tuyến sau không có khóa chính cục bộ có dấu vân tay {fingerprint}: {nodes}. Hãy đồng bộ sang các nút đó tại Trung tâm Server → Quản lý nút trước khi chuyển",
   "encryption.local_key_save_failed": "Không ghi được khóa chính cục bộ vào thư mục khóa chính của nút Server này. Hãy kiểm tra quyền của thư mục rồi thử lại",
-  "encryption.local_key_not_registered": "Khóa chính cục bộ có dấu vân tay {fingerprint} không được tạo trong trang quản trị, cũng không phải khóa chính hiện tại hay trước đây nên không thể đồng bộ",
-  "encryption.local_key_no_holder": "Không có nút Server trực tuyến nào giữ khóa chính cục bộ có dấu vân tay {fingerprint}, không thể đồng bộ",
   "encryption.sync_result_synced": "Đã đồng bộ",
   "encryption.sync_result_already": "Nút này đã có khóa chính này",
   "encryption.sync_result_unconfirmed": "Không nhận được phản hồi từ nút này trong 10 giây. Hãy làm mới sau để xem nút đã có khóa chưa",
@@ -34,5 +32,7 @@
   "encryption.sync_failed_fingerprint_mismatch": "Khóa chính nhận được không khớp với dấu vân tay nên đã bị từ chối",
   "encryption.sync_failed_write": "Nút này không ghi được tệp khóa chính. Hãy kiểm tra quyền của thư mục khóa chính",
   "encryption.sync_failed_check": "Nút này kiểm tra khóa chính bị lỗi. Hãy thử lại",
-  "encryption.sync_failed_untrusted": "Chữ ký khóa công khai đồng bộ của nút này không hợp lệ nên không gửi khóa (mọi nút Server phải có cùng jwt.accessSecret trong tệp cấu hình)"
+  "encryption.sync_failed_untrusted": "Chữ ký khóa công khai đồng bộ của nút này không hợp lệ nên không gửi khóa (mọi nút Server phải có cùng jwt.accessSecret trong tệp cấu hình)",
+  "encryption.sync_failed_no_holder": "Không có nút Server trực tuyến nào giữ khóa chính này, không thể đồng bộ",
+  "encryption.sync_node_offline": "Nút {node} không trực tuyến, không thể đồng bộ"
 }

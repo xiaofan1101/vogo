@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Server-Center",
   "menu.seed.ServerNodes": "Knotenverwaltung",
   "menu.seed.ServerNodeList": "Server-Knoten anzeigen",
-  "menu.seed.ServerNodeSyncMasterKey": "Lokalen Hauptschlüssel synchronisieren"
+  "menu.seed.ServerNodeSyncMasterKey": "Lokalen Hauptschlüssel synchronisieren",
+  "menu.seed.ServerEncryption": "Verschlüsselungs-Hauptschlüssel"
 }

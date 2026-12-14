@@ -185,16 +185,6 @@ func systemRoutes(group *ghttp.RouterGroup) {
 		group.Bind(system.LockScreen.SavePreferences)
 	})
 
-	// 加密主密钥只属于平台。
-	group.Group("/encryption", func(group *ghttp.RouterGroup) {
-		group.Middleware(middleware.PlatformOnly)
-		group.Bind(system.Encryption.Status)
-		group.Bind(system.Encryption.Save)
-		group.Bind(system.Encryption.GenerateLocalKey)
-		group.Bind(system.Encryption.Rewrap)
-		group.Bind(system.Encryption.HistoryRemove)
-	})
-
 	// 存储配置只属于平台。
 	group.Group("/storage-config", func(group *ghttp.RouterGroup) {
 		group.Middleware(middleware.PlatformOnly)

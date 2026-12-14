@@ -1,14 +1,14 @@
-import type { Slots } from 'vue';
+import type { Component, FunctionalComponent, Slots } from 'vue';
 
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 
 import Antd, { Modal } from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import ConfigPage from '../index.vue';
+import EncryptionPage from '../index.vue';
 
 const mocks = vi.hoisted(() => ({
-  codes: ['system:encryption:list', 'system:encryption:manage'],
+  codes: ['server-center:encryption:list', 'server-center:encryption:manage'],
   generate: vi.fn(),
   push: vi.fn(),
   leaveGuard: undefined as
@@ -17,32 +17,15 @@ const mocks = vi.hoisted(() => ({
   removeHistory: vi.fn(),
   rewrap: vi.fn(),
   save: vi.fn(),
-  saveSettings: vi.fn(),
-  settings: vi.fn(),
   status: vi.fn(),
   tenantId: 'default',
 }));
-// 地址要能在挂载后改变（顶栏「去配置」在系统配置页上点击），用响应式对象模拟当前路由。
-const router = vi.hoisted(() => ({
-  route: undefined as unknown as { name: string; query: Record<string, unknown> },
+vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: (guard: typeof mocks.leaveGuard) => {
+    mocks.leaveGuard = guard;
+  },
+  useRouter: () => ({ push: mocks.push }),
 }));
-vi.mock('vue-router', async () => {
-  const { reactive } = await import('vue');
-  router.route = reactive({ name: 'ConfigManagement', query: {} });
-  return {
-    onBeforeRouteLeave: (guard: typeof mocks.leaveGuard) => {
-      mocks.leaveGuard = guard;
-    },
-    useRoute: () => router.route,
-    // 点左侧分组时页面用 replace 把分组写进地址；这里直接改模拟的当前路由。
-    useRouter: () => ({
-      push: mocks.push,
-      replace: async (to: { query: Record<string, unknown> }) => {
-        router.route.query = to.query;
-      },
-    }),
-  };
-});
 vi.mock('#/locales', () => ({
   $t: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
@@ -56,24 +39,16 @@ vi.mock('@vben/access', () => ({
   }),
 }));
 vi.mock('@vben/stores', () => ({
-  useAccessStore: () => ({ accessToken: '' }),
   useUserStore: () => ({ userInfo: { tenantId: mocks.tenantId } }),
 }));
 vi.mock('#/components/business-data-view.vue', () => ({
   default: {
     setup(_: unknown, { slots }: { slots: Slots }) {
-      return () => h('main', [slots.extra?.(), slots.default?.()]);
+      return () => h('main', [slots.actions?.(), slots.default?.()]);
     },
   },
 }));
-vi.mock('#/composables/use-field-access', () => ({ useFieldAccess: vi.fn() }));
-vi.mock('#/api/core/lock-screen', () => ({ getLockScreenImagesApi: vi.fn(async () => []) }));
-vi.mock('#/api/system/storage-config', () => ({ getStorageConfigListApi: vi.fn() }));
-vi.mock('#/api/system/config', () => ({
-  getConfigSettingsApi: mocks.settings,
-  saveConfigSettingsApi: mocks.saveSettings,
-}));
-vi.mock('#/api/system/encryption', () => ({
+vi.mock('#/api/server-center/encryption', () => ({
   generateLocalMasterKeyApi: mocks.generate,
   getEncryptionStatusApi: mocks.status,
   removeEncryptionHistoryApi: mocks.removeHistory,
@@ -85,51 +60,7 @@ const LOCAL_A = 'aaaaaaaaaaaaaaaa';
 const LOCAL_B = 'bbbbbbbbbbbbbbbb';
 const LOCAL_C = 'cccccccccccccccc';
 const LOCAL_B_FILE = `${LOCAL_B}-20261207T002159Z.key`;
-const ENCRYPTION_TITLE = 'system.encryption.title';
-const BRAND_TITLE = '品牌';
-const AUTH_TITLE = '登录授权';
 const cleanup: (() => void)[] = [];
-
-/** 系统配置页的配置项：「品牌」「登录授权」两个分组，用来和加密主密钥分组来回切换。 */
-function configSettings() {
-  return {
-    clientIp: '',
-    groups: [
-      { key: 'brand', title: BRAND_TITLE },
-      { key: 'auth', title: AUTH_TITLE },
-    ],
-    items: [
-      {
-        defaultValue: 'Vogo SaaS',
-        group: 'brand',
-        inherit: true,
-        key: 'brand.systemName',
-        kind: 'string',
-        max: 0,
-        min: 0,
-        name: '系统名称',
-        options: [],
-        remark: '',
-        source: 'platform',
-        value: 'Vogo SaaS',
-      },
-      {
-        defaultValue: '120',
-        group: 'auth',
-        inherit: true,
-        key: 'auth.accessTokenExpireMinutes',
-        kind: 'number',
-        max: 1440,
-        min: 5,
-        name: '访问令牌有效分钟数',
-        options: [],
-        remark: '',
-        source: 'platform',
-        value: '120',
-      },
-    ],
-  };
-}
 
 function masterKey(overrides: Record<string, unknown> = {}) {
   return {
@@ -185,7 +116,8 @@ function status(overrides: Record<string, unknown> = {}) {
     localKeys: [{ fingerprint: LOCAL_A, generatedAt: '2026-12-01T07:00:00Z' }],
     localKeyDir: '/srv/vogo/master-keys',
     maxUses: 100_000_000,
-    nodes: { missingCurrent: 0, missingHistory: 0, online: 1 },
+    masterKeys: [],
+    onlineNodes: 1,
     reuseSeconds: 86_400,
     rewrap: null,
     signingKeyState: 'ok',
@@ -209,21 +141,19 @@ async function flushFakeTimers() {
 }
 
 interface MountOptions {
-  group?: string;
   settle?: () => Promise<void>;
 }
 
-/** 不传参数时直接打开加密主密钥分组；传 {} 表示地址里不带分组。 */
-const DEFAULT_MOUNT_OPTIONS: MountOptions = { group: 'encryption' };
+/** 打开「Server中心 → 加密主密钥」页，返回离开页面（卸载）的函数。 */
+async function mountPage(options: MountOptions = {}) {
+  return mountComponent(EncryptionPage, options);
+}
 
-/** 打开系统配置页；group 是地址里的 ?group=，默认直接打开加密主密钥分组。 */
-async function mountPage(options: MountOptions = DEFAULT_MOUNT_OPTIONS) {
-  router.route.query = options.group ? { group: options.group } : {};
+async function mountComponent(component: Component, options: MountOptions = {}) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(ConfigPage) });
+  const app = createApp({ render: () => h(component) });
   app.use(Antd);
-  app.directive('access', {});
   app.mount(host);
   let mounted = true;
   const dispose = () => {
@@ -237,31 +167,13 @@ async function mountPage(options: MountOptions = DEFAULT_MOUNT_OPTIONS) {
   return dispose;
 }
 
+/** 标签页切换：页面由 KeepAlive 保留，shown 为 false 时切到别的页面。 */
+const shown = ref(true);
+const TabbedPages: FunctionalComponent = () =>
+  h(KeepAlive, null, [shown.value ? h(EncryptionPage) : h('section', 'another page')]);
+
 function query(selector: string) {
   return document.querySelector<HTMLElement>(selector);
-}
-
-function settingInput() {
-  return document.querySelector<HTMLInputElement>('.system-config-form input')!;
-}
-
-function groupTabs() {
-  return [...document.querySelectorAll<HTMLButtonElement>('.system-config-tab')];
-}
-
-function groupTitles() {
-  return groupTabs().map((tab) => tab.textContent?.trim());
-}
-
-async function openGroup(title: string) {
-  groupTabs()
-    .find((tab) => tab.textContent?.trim() === title)!
-    .click();
-  await flush();
-}
-
-function activeGroupTitle() {
-  return query('.system-config-group-title')?.textContent?.trim();
 }
 
 function buttonByText(text: string) {
@@ -302,10 +214,10 @@ async function saveWithPassword(password: string, code = '') {
 }
 
 beforeEach(() => {
-  mocks.codes = ['system:encryption:list', 'system:encryption:manage'];
+  mocks.codes = ['server-center:encryption:list', 'server-center:encryption:manage'];
   mocks.tenantId = 'default';
   mocks.leaveGuard = undefined;
-  mocks.settings.mockImplementation(async () => configSettings());
+  shown.value = true;
   mocks.status.mockResolvedValue(status());
   mocks.save.mockResolvedValue({});
   mocks.removeHistory.mockResolvedValue({});
@@ -318,156 +230,41 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('encryption master key group in the system config page', () => {
-  it('appends the group last for platform users who can view the master key', async () => {
-    await mountPage({});
-
-    expect(groupTitles()).toEqual([BRAND_TITLE, AUTH_TITLE, ENCRYPTION_TITLE]);
-    expect(activeGroupTitle()).toBe(BRAND_TITLE);
-    expect(query('[data-test="encryption-panel"]')).toBeNull();
-    expect(mocks.status).not.toHaveBeenCalled();
-  });
-
-  it('is not offered to tenant users', async () => {
-    mocks.tenantId = 'acme';
-
-    await mountPage();
-
-    expect(groupTitles()).toEqual([BRAND_TITLE, AUTH_TITLE]);
-    expect(activeGroupTitle()).toBe(BRAND_TITLE);
-    expect(query('[data-test="encryption-panel"]')).toBeNull();
-    expect(mocks.status).not.toHaveBeenCalled();
-  });
-
-  it('is not offered to platform users without the view permission', async () => {
-    mocks.codes = [];
-
-    await mountPage();
-
-    expect(groupTitles()).toEqual([BRAND_TITLE, AUTH_TITLE]);
-    expect(activeGroupTitle()).toBe(BRAND_TITLE);
-    expect(mocks.status).not.toHaveBeenCalled();
-  });
-
-  it('opens the group from ?group=encryption in the address', async () => {
-    await mountPage({ group: 'encryption' });
-
-    expect(activeGroupTitle()).toBe(ENCRYPTION_TITLE);
-    expect(
-      groupTabs()
-        .find((tab) => tab.textContent?.trim() === ENCRYPTION_TITLE)!
-        .getAttribute('aria-current'),
-    ).toBe('true');
-    expect(query('[data-test="encryption-panel"]')).not.toBeNull();
-    expect(mocks.status).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens a settings group named in the address too', async () => {
-    await mountPage({ group: 'auth' });
-
-    expect(activeGroupTitle()).toBe(AUTH_TITLE);
-    expect(query('[data-test="encryption-panel"]')).toBeNull();
-  });
-
-  it('switches to the group when the address changes while the page is open', async () => {
-    await mountPage({});
-    expect(activeGroupTitle()).toBe(BRAND_TITLE);
-
-    router.route.query = { group: 'encryption' };
-    await flush();
-
-    expect(activeGroupTitle()).toBe(ENCRYPTION_TITLE);
-    expect(query('[data-test="encryption-panel"]')).not.toBeNull();
-  });
-
-  it('writes the clicked group into the address so 去配置 switches back from another group', async () => {
-    await mountPage({ group: 'encryption' });
-
-    await openGroup(AUTH_TITLE);
-    expect(router.route.query).toEqual({ group: 'auth', pageKey: '/system/config' });
-    expect(activeGroupTitle()).toBe(AUTH_TITLE);
-
-    // 顶栏「去配置」跳到 ?group=encryption。
-    router.route.query = { group: 'encryption' };
-    await flush();
-
-    expect(activeGroupTitle()).toBe(ENCRYPTION_TITLE);
-  });
-
-  it('keeps unsaved master key edits when switching to another group and back', async () => {
-    await mountPage();
-    await typeInto(testInput('encryption-key-id'), 'edited-key');
-
-    await openGroup(AUTH_TITLE);
-    await openGroup(ENCRYPTION_TITLE);
-
-    expect(testInput('encryption-key-id').value).toBe('edited-key');
-    // 切回时重新读取状态（各节点主密钥、重新加密进度），但不覆盖正在编辑的表单。
-    expect(mocks.status).toHaveBeenCalledTimes(2);
-  });
-
-  it('shows the master key save instead of the settings save in this group', async () => {
-    await mountPage();
-
-    expect(buttonByText('system.texts.save')).toBeUndefined();
-    expect(buttonByText('system.texts.configChanges')).toBeUndefined();
-    expect(buttonByText('system.encryption.save')).not.toBeUndefined();
-    expect(query('.system-config-form')).toBeNull();
-
-    await openGroup(AUTH_TITLE);
-
-    expect(buttonByText('system.texts.save')).not.toBeUndefined();
-    expect(query('[data-test="encryption-save"]')).toBeNull();
-    expect(query('[data-test="encryption-panel"]')).toBeNull();
-  });
-
+describe('encryption master key page in Server Center', () => {
   it('reloads the master key status from the toolbar refresh button', async () => {
     await mountPage();
     expect(mocks.status).toHaveBeenCalledTimes(1);
 
-    buttonByText('system.texts.refresh')!.click();
+    query('[data-test="encryption-reload"]')!.click();
     await flush();
 
     expect(mocks.status).toHaveBeenCalledTimes(2);
-    expect(mocks.settings).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps unsaved settings while visiting the group and still asks before leaving', async () => {
-    const confirm = vi
-      .spyOn(Modal, 'confirm')
-      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
-    await mountPage({});
-    await typeInto(settingInput(), 'Vogo Cloud');
-
-    await openGroup(ENCRYPTION_TITLE);
-    const next = vi.fn();
-    mocks.leaveGuard!({}, {}, next);
-
-    expect(next).not.toHaveBeenCalled();
-    expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'system.texts.thereAreUnsavedChanges' }),
-    );
-
-    await openGroup(BRAND_TITLE);
-    expect(settingInput().value).toBe('Vogo Cloud');
-    expect(query('.system-config-dirty')).not.toBeNull();
-  });
-
-  it('asks before leaving the page with unsaved master key edits, even from another group', async () => {
+  it('leaves without asking when nothing was edited', async () => {
     const confirm = vi
       .spyOn(Modal, 'confirm')
       .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
     await mountPage();
     const next = vi.fn();
+
     mocks.leaveGuard!({}, {}, next);
+
     expect(next).toHaveBeenCalledTimes(1);
     expect(confirm).not.toHaveBeenCalled();
+  });
 
+  it('asks before leaving the page or closing the browser with unsaved master key edits', async () => {
+    const confirm = vi
+      .spyOn(Modal, 'confirm')
+      .mockReturnValue({ destroy: vi.fn(), update: vi.fn() });
+    await mountPage();
     await typeInto(testInput('encryption-key-id'), 'edited-key');
-    await openGroup(AUTH_TITLE);
+    const next = vi.fn();
+
     mocks.leaveGuard!({}, {}, next);
 
-    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'system.texts.thereAreUnsavedChanges' }),
     );
@@ -515,7 +312,7 @@ describe('encryption master key group in the system config page', () => {
     await mountPage();
     await typeInto(testInput('encryption-key-id'), 'edited-key');
 
-    buttonByText('system.texts.refresh')!.click();
+    query('[data-test="encryption-reload"]')!.click();
     await flush();
 
     expect(confirm).toHaveBeenCalledWith(
@@ -523,6 +320,20 @@ describe('encryption master key group in the system config page', () => {
     );
     expect(mocks.status).toHaveBeenCalledTimes(1);
     expect(testInput('encryption-key-id').value).toBe('edited-key');
+  });
+
+  it('keeps unsaved edits when switching to another tab and back', async () => {
+    await mountComponent(TabbedPages);
+    await typeInto(testInput('encryption-key-id'), 'edited-key');
+
+    shown.value = false;
+    await flush();
+    shown.value = true;
+    await flush();
+
+    expect(testInput('encryption-key-id').value).toBe('edited-key');
+    // 切回时重新读取状态（主密钥持有情况、重新加密进度），但不覆盖正在编辑的表单。
+    expect(mocks.status).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -533,10 +344,10 @@ describe('encryption master key status', () => {
     await mountPage();
 
     expect(query('[data-test="encryption-not-configured"]')?.textContent).toContain(
-      'system.encryption.notConfiguredDescription',
+      'server-center.encryption.notConfiguredDescription',
     );
     expect(query('[data-test="encryption-configured"]')?.textContent?.trim()).toBe(
-      'system.encryption.configuredNo',
+      'server-center.encryption.configuredNo',
     );
   });
 
@@ -584,8 +395,8 @@ describe('encryption master key form', () => {
     const labels = [...document.querySelectorAll('[data-test="encryption-kms-fields"] label')].map(
       (label) => label.textContent?.trim(),
     );
-    expect(labels).toContain('system.encryption.vaultUrl');
-    expect(labels).toContain('system.encryption.keyName');
+    expect(labels).toContain('server-center.encryption.vaultUrl');
+    expect(labels).toContain('server-center.encryption.keyName');
     expect(testInput('encryption-key-version').value).toBe('v1');
   });
 
@@ -613,7 +424,6 @@ describe('encryption master key form', () => {
       reuseSeconds: 86_400,
     });
     expect(mocks.status).toHaveBeenCalledTimes(2);
-    expect(mocks.saveSettings).not.toHaveBeenCalled();
   });
 
   it('sends only the fingerprint for a local master key', async () => {
@@ -640,7 +450,7 @@ describe('encryption master key form', () => {
     await mountPage();
 
     expect(document.body.textContent).toContain(
-      'system.encryption.fingerprintHint:{"dir":"/srv/vogo/master-keys"}',
+      'server-center.encryption.fingerprintHint:{"dir":"/srv/vogo/master-keys"}',
     );
   });
 
@@ -651,11 +461,11 @@ describe('encryption master key form', () => {
     mocks.generate.mockResolvedValue(savedGeneratedKey());
     await mountPage();
 
-    buttonByText('system.encryption.generateKey')!.click();
+    buttonByText('server-center.encryption.generateKey')!.click();
     await flush();
 
     expect(openModal().querySelector('input')).toBeNull();
-    expect(openModal().textContent).toContain('system.encryption.generatedStepSync');
+    expect(openModal().textContent).toContain('server-center.encryption.generatedStepSync');
     openModal().querySelector<HTMLElement>('[data-test="encryption-generated-sync"]')!.click();
     await flush();
     expect(mocks.push).toHaveBeenCalledWith('/server-center/nodes');
@@ -668,11 +478,11 @@ describe('encryption master key form', () => {
     mocks.generate.mockResolvedValue(savedGeneratedKey());
     await mountPage();
 
-    buttonByText('system.encryption.generateKey')!.click();
+    buttonByText('server-center.encryption.generateKey')!.click();
     await flush();
 
     expect(openModal().textContent).toContain(
-      `system.encryption.generatedSavedNotice:{"dir":"/dev/server/vogo/master-keys","file":"${LOCAL_B_FILE}"}`,
+      `server-center.encryption.generatedSavedNotice:{"dir":"/dev/server/vogo/master-keys","file":"${LOCAL_B_FILE}"}`,
     );
     expect(openModal().querySelectorAll('ol.list-decimal li')).toHaveLength(2);
     expect(mocks.status).toHaveBeenCalledTimes(2);
@@ -687,7 +497,7 @@ describe('encryption master key form', () => {
       .mockResolvedValue(status({ current: localKey(LOCAL_A), localKeys: heldKeys() }));
     mocks.generate.mockResolvedValue(savedGeneratedKey());
     await mountPage();
-    buttonByText('system.encryption.generateKey')!.click();
+    buttonByText('server-center.encryption.generateKey')!.click();
     await flush();
 
     query('[data-test="encryption-generated-adopt"]')!.click();
@@ -710,17 +520,17 @@ describe('encryption master key form', () => {
       .mockResolvedValue(status({ current: localKey(LOCAL_A), localKeys: heldKeys() }));
     mocks.generate.mockResolvedValue(savedGeneratedKey());
     await mountPage();
-    buttonByText('system.encryption.generateKey')!.click();
+    buttonByText('server-center.encryption.generateKey')!.click();
     await flush();
 
     query('[data-test="encryption-generated-later"]')!.click();
     await flush();
 
     expect(mocks.save).not.toHaveBeenCalled();
-    const current = `system.encryption.localKeySummary:${JSON.stringify({ fingerprint: LOCAL_A })}`;
+    const current = `server-center.encryption.localKeySummary:${JSON.stringify({ fingerprint: LOCAL_A })}`;
     expect(query('[data-test="encryption-pending-switch"]')?.textContent?.trim()).toBe(
-      `system.encryption.pendingSwitch:${JSON.stringify({
-        button: 'system.encryption.save',
+      `server-center.encryption.pendingSwitch:${JSON.stringify({
+        button: 'server-center.encryption.save',
         selected: LOCAL_B,
         current,
       })}`,
@@ -750,9 +560,9 @@ describe('encryption master key form', () => {
       ...document.querySelectorAll<HTMLElement>('[data-test="encryption-fingerprint-option"]'),
     ].map((option) => [...option.children].map((part) => part.textContent?.trim()).join(' '));
     expect(options).toEqual([
-      `${LOCAL_A} system.encryption.keyRoles.current system.encryption.keyGeneratedAt:{"time":"2026-12-01 15:00:00"}`,
-      `${LOCAL_B} system.encryption.keyRoles.unused system.encryption.keyGeneratedAt:{"time":"2026-12-07 08:21:59"}`,
-      `${LOCAL_C} system.encryption.keyRoles.history system.encryption.keyGeneratedAtUnknown`,
+      `${LOCAL_A} server-center.masterKeyRoles.current server-center.encryption.keyGeneratedAt:{"time":"2026-12-01 15:00:00"}`,
+      `${LOCAL_B} server-center.masterKeyRoles.unused server-center.encryption.keyGeneratedAt:{"time":"2026-12-07 08:21:59"}`,
+      `${LOCAL_C} server-center.masterKeyRoles.history server-center.encryption.keyGeneratedAtUnknown`,
     ]);
   });
 
@@ -799,7 +609,7 @@ describe('encryption master key form', () => {
     await confirmModal();
 
     expect(mocks.save).not.toHaveBeenCalled();
-    expect(openModal().textContent).toContain('system.encryption.passwordRequired');
+    expect(openModal().textContent).toContain('server-center.encryption.passwordRequired');
   });
 
   it('shows the durations in days, hours and minutes', async () => {
@@ -808,13 +618,13 @@ describe('encryption master key form', () => {
     const extras = [...document.querySelectorAll('.ant-form-item-extra')].map((extra) =>
       extra.textContent?.trim(),
     );
-    expect(extras).toContain('system.encryption.units.days:{"count":1}');
-    expect(extras).toContain('system.encryption.units.minutes:{"count":10}');
-    expect(extras).toContain('system.encryption.units.days:{"count":3}');
+    expect(extras).toContain('server-center.encryption.units.days:{"count":1}');
+    expect(extras).toContain('server-center.encryption.units.minutes:{"count":10}');
+    expect(extras).toContain('server-center.encryption.units.days:{"count":3}');
   });
 
   it('hides editing from users who can only view', async () => {
-    mocks.codes = ['system:encryption:list'];
+    mocks.codes = ['server-center:encryption:list'];
 
     await mountPage();
 
@@ -824,45 +634,85 @@ describe('encryption master key form', () => {
   });
 });
 
-describe('server nodes holding the local master keys', () => {
-  it('counts the online nodes missing the current or a previous key', async () => {
+describe('local master keys held by the server nodes', () => {
+  function holding(fingerprint: string, role: string, held: number, missingNodes: string[] = []) {
+    return { fingerprint, generatedAt: '', held, missingNodes, role };
+  }
+
+  function rows() {
+    return [
+      ...document.querySelectorAll('[data-test="encryption-local-keys"] tr.ant-table-row'),
+    ].map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim()));
+  }
+
+  it('lists how many online nodes hold each key and where it is missing', async () => {
+    mocks.codes.push('server-center:node:list');
     mocks.status.mockResolvedValue(
       status({
         current: localKey(LOCAL_A),
         history: [localKey(LOCAL_C)],
-        nodes: { missingCurrent: 1, missingHistory: 2, online: 3 },
+        masterKeys: [
+          holding(LOCAL_A, 'current', 2, ['node-b #1']),
+          holding(LOCAL_C, 'history', 3),
+          holding(LOCAL_B, 'unused', 1, ['node-b #1', 'node-c #2']),
+        ],
+        onlineNodes: 3,
       }),
     );
 
     await mountPage();
 
-    const summary = query('[data-test="encryption-node-summary"]')!;
-    expect(summary.textContent).toContain('system.encryption.nodesOnline:{"count":3}');
-    expect(summary.textContent).toContain('system.encryption.nodesMissingCurrent:{"count":1}');
-    expect(summary.textContent).toContain('system.encryption.nodesMissingHistory:{"count":2}');
-    expect(summary.textContent).not.toContain('system.encryption.nodesAllHold');
-  });
-
-  it('says every node holds the keys when none is missing', async () => {
-    mocks.status.mockResolvedValue(status({ current: localKey(LOCAL_A) }));
-
-    await mountPage();
-
-    expect(query('[data-test="encryption-node-summary"]')!.textContent).toContain(
-      'system.encryption.nodesAllHold',
+    const [current, previous, unused] = rows();
+    expect(current).toContain(
+      'server-center.encryption.localKeys.holderCount:{"held":2,"online":3}server-center.encryption.localKeys.missingOn:{"nodes":"node-b #1"}',
     );
+    expect(previous?.at(-1)).toBe(
+      'server-center.encryption.localKeys.holderCount:{"held":3,"online":3}',
+    );
+    expect(unused?.[1]).toBe('server-center.masterKeyRoles.unused');
+    const missing = [
+      ...document.querySelectorAll<HTMLElement>('[data-test="encryption-local-key-missing"]'),
+    ];
+    expect(missing.map((cell) => cell.className.includes('text-red-500'))).toEqual([true, false]);
+
+    query('[data-test="encryption-open-server-nodes"]')!.click();
+    expect(mocks.push).toHaveBeenCalledWith('/server-center/nodes');
   });
 
-  it('does not judge nodes by local keys when KMS is used', async () => {
+  it('says an unregistered key cannot be synced instead of listing where it is missing', async () => {
     mocks.status.mockResolvedValue(
-      status({ nodes: { missingCurrent: 0, missingHistory: 0, online: 2 } }),
+      status({
+        current: localKey(LOCAL_A),
+        masterKeys: [holding(LOCAL_A, 'current', 2), holding(LOCAL_B, 'unregistered', 1, ['b #1'])],
+        onlineNodes: 2,
+      }),
     );
 
     await mountPage();
 
-    const summary = query('[data-test="encryption-node-summary"]')!;
-    expect(summary.textContent).not.toContain('system.encryption.nodesAllHold');
-    expect(summary.textContent).not.toContain('system.encryption.nodesMissingCurrent');
+    expect(query('[data-test="encryption-local-key-unregistered"]')).not.toBeNull();
+    expect(query('[data-test="encryption-local-key-missing"]')).toBeNull();
+    expect(query('[data-test="encryption-open-server-nodes"]')).toBeNull();
+  });
+
+  it('hides the list when KMS is used and no previous key is local', async () => {
+    mocks.status.mockResolvedValue(
+      status({ masterKeys: [holding(LOCAL_B, 'unused', 1)], onlineNodes: 1 }),
+    );
+
+    await mountPage();
+
+    expect(query('[data-test="encryption-local-keys"]')).toBeNull();
+  });
+
+  it('still lists the keys while a previous key is local, since old data needs it', async () => {
+    mocks.status.mockResolvedValue(
+      status({ history: [localKey(LOCAL_C)], masterKeys: [holding(LOCAL_C, 'history', 1)] }),
+    );
+
+    await mountPage();
+
+    expect(query('[data-test="encryption-local-keys"]')).not.toBeNull();
   });
 });
 
@@ -899,10 +749,10 @@ describe('previous master keys', () => {
     await mountPage();
 
     expect(remainingTexts()).toEqual([
-      ['system.encryption.remainingCount:{"count":0}'],
+      ['server-center.encryption.remainingCount:{"count":0}'],
       [
-        'system.encryption.remainingCount:{"count":5}',
-        'system.encryption.remainingStates.beforeRetired',
+        'server-center.encryption.remainingCount:{"count":5}',
+        'server-center.encryption.remainingStates.beforeRetired',
       ],
     ]);
   });
@@ -912,7 +762,7 @@ describe('previous master keys', () => {
 
     await mountPage();
 
-    expect(remainingTexts()).toEqual([['system.encryption.remainingStates.notCounted']]);
+    expect(remainingTexts()).toEqual([['server-center.encryption.remainingStates.notCounted']]);
   });
 
   it('deletes a previous key with the current password', async () => {
@@ -950,10 +800,10 @@ describe('re-encryption progress', () => {
   it('refreshes every three seconds while running and stops after leaving the page', async () => {
     mocks.status.mockResolvedValue(status({ rewrap: running }));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const leave = await mountPage({ group: 'encryption', settle: flushFakeTimers });
+    const leave = await mountPage({ settle: flushFakeTimers });
 
     expect(query('[data-test="encryption-rewrap-progress"]')?.textContent?.trim()).toBe(
-      'system.encryption.rewrapProgressText:{"done":3,"failed":1,"fields":12,"rewrapped":20,"rows":100}',
+      'server-center.encryption.rewrapProgressText:{"done":3,"failed":1,"fields":12,"rewrapped":20,"rows":100}',
     );
     expect(query('[data-test="encryption-rewrap-error"]')?.textContent?.trim()).toBe(
       'decrypt failed',
@@ -968,37 +818,20 @@ describe('re-encryption progress', () => {
     expect(mocks.status).toHaveBeenCalledTimes(2);
   });
 
-  it('stops refreshing after switching to another group', async () => {
+  it('stops refreshing after switching to another tab and resumes when back', async () => {
     mocks.status.mockResolvedValue(status({ rewrap: running }));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    await mountPage({ group: 'encryption', settle: flushFakeTimers });
+    await mountComponent(TabbedPages, { settle: flushFakeTimers });
     expect(mocks.status).toHaveBeenCalledTimes(1);
 
-    groupTabs()
-      .find((tab) => tab.textContent?.trim() === AUTH_TITLE)!
-      .click();
+    shown.value = false;
     await flushFakeTimers();
     await vi.advanceTimersByTimeAsync(9000);
-
-    expect(query('[data-test="encryption-panel"]')).toBeNull();
     expect(mocks.status).toHaveBeenCalledTimes(1);
-  });
 
-  it('resumes refreshing after switching back to the group', async () => {
-    mocks.status.mockResolvedValue(status({ rewrap: running }));
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    await mountPage({ group: 'encryption', settle: flushFakeTimers });
-
-    groupTabs()
-      .find((tab) => tab.textContent?.trim() === AUTH_TITLE)!
-      .click();
-    await flushFakeTimers();
-    groupTabs()
-      .find((tab) => tab.textContent?.trim() === ENCRYPTION_TITLE)!
-      .click();
+    shown.value = true;
     await flushFakeTimers();
     expect(mocks.status).toHaveBeenCalledTimes(2);
-
     await vi.advanceTimersByTimeAsync(3000);
     expect(mocks.status).toHaveBeenCalledTimes(3);
   });

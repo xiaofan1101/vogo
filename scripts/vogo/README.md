@@ -138,7 +138,7 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 - `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的本地配置目录。本地启动时脚本把它复制到 `.dev/runtime/server-config/config.yaml`，
   只改 `agentManager.enabled/address/tls.certFile/tls.keyFile/packaging.templateDir` 指向本地网关和 `.dev` 的证书、模板，
   再用命令行参数 `--gf.gcfg.path` 让 Server 读这份配置；运行模式照原配置的 `system.mode`（本地是 develop）。
-  线上 Server 在该环境的配置文件里启用 `agentManager.enabled`，并在后台「系统管理 → 系统配置 → 加密主密钥」配置好主密钥。
+  线上 Server 在该环境的配置文件里启用 `agentManager.enabled`，并在后台「Server中心 → 加密主密钥」配置好主密钥。
   管理 Server 可以在没有 Gateway 证书时先启动；平台管理员随后在 Agent中心 UI 上传服务端
   Fullchain 和私钥并核对根指纹，客户端 CA 则按运行环境保存。文件证书仅作为启动回退。
 - 线上 Server 从该环境配置文件的 `agentManager.packaging.templateDir` 读取 Agent 基础模板（默认 `./agents`）。管理员在 UI 选择 Agent 配置、OS、架构和接入方式后，Server 在模板末尾追加

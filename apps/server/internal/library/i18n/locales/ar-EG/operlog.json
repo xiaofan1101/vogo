@@ -234,7 +234,6 @@
   "operlog.targets.tenant_backup": "النسخة الاحتياطية للمستأجر",
   "operlog.targets.tenant_package": "الباقة",
   "operlog.title": "{module} - {action}",
-  "operlog.modules.encryption": "المفتاح الرئيسي للتشفير",
   "operlog.actions.local-key": "إنشاء مفتاح رئيسي محلي",
   "operlog.actions.generate_local_key": "إنشاء مفتاح رئيسي محلي",
   "operlog.targets.encryption_settings": "إعدادات المفتاح الرئيسي للتشفير",
@@ -243,6 +242,6 @@
   "operlog.actions.remove_history": "حذف المفتاح الرئيسي السابق",
   "operlog.actions.sync_local_key": "مزامنة المفتاح الرئيسي المحلي",
   "operlog.modules.server-center": "مركز Server",
-  "operlog.actions.sync-master-key": "مزامنة المفتاح الرئيسي المحلي",
+  "operlog.actions.sync-master-keys": "مزامنة المفتاح الرئيسي المحلي",
   "operlog.actions.scripts": "البرامج النصية المدمجة"
 }

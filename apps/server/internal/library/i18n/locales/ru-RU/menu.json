@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Центр Server",
   "menu.seed.ServerNodes": "Управление узлами",
   "menu.seed.ServerNodeList": "Просмотр узлов Server",
-  "menu.seed.ServerNodeSyncMasterKey": "Синхронизировать локальный мастер-ключ"
+  "menu.seed.ServerNodeSyncMasterKey": "Синхронизировать локальный мастер-ключ",
+  "menu.seed.ServerEncryption": "Мастер-ключ шифрования"
 }

@@ -515,5 +515,6 @@
   "menu.seed.ServerCenter": "Server中心",
   "menu.seed.ServerNodes": "节点管理",
   "menu.seed.ServerNodeList": "查看 Server 节点",
-  "menu.seed.ServerNodeSyncMasterKey": "同步本地主密钥"
+  "menu.seed.ServerNodeSyncMasterKey": "同步本地主密钥",
+  "menu.seed.ServerEncryption": "加密主密钥"
 }

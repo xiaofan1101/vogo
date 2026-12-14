@@ -68,7 +68,7 @@ for filename in ['public.sql','shared.sql']:
  sql=(SERVER/'manifest/sql'/filename).read_text()
  comments=dict(re.findall(r"COMMENT ON COLUMN (?:public|shared)\.([a-z_]+\.[a-z_]+) IS '((?:[^']|'')*)';",sql))
  names=dict(re.findall(r"COMMENT ON TABLE (?:public|shared)\.([a-z_]+) IS '((?:[^']|'')*)';",sql))
- for match in re.finditer(r'CREATE TABLE (public|shared)\.([a-z_]+) \((.*?)\n\);',sql,re.S):
+ for match in re.finditer(r'CREATE TABLE (public|shared)\.([a-z_]+) \((.*?)\n\)(?: PARTITION BY LIST \(tenant_id\))?;',sql,re.S):
   schema,table,body=match.groups();columns={}
   for line in body.splitlines():
    col=re.match(r'    ([a-z_][a-z_0-9]*) (.+?)(?:,)?$',line)

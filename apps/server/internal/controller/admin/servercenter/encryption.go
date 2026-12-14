@@ -24,7 +24,7 @@ func (c *cEncryption) Status(ctx context.Context, _ *v1.EncryptionStatusReq) (*v
 		Configured: status.Configured, SigningKeyState: status.SigningKeyState, ReuseSeconds: settings.ReuseSeconds, MaxUses: settings.MaxUses,
 		CacheInitialSeconds: settings.CacheInitialSeconds, CacheExtendSeconds: settings.CacheExtendSeconds,
 		CacheMaxAgeSeconds: settings.CacheMaxAgeSeconds, CacheMaxEntries: settings.CacheMaxEntries,
-		History: make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)),
+		History:     make([]v1.EncryptionMasterKeyItem, 0, len(settings.History)),
 		OnlineNodes: status.OnlineNodes, MasterKeys: make([]v1.EncryptionLocalKeyHoldingItem, 0, len(status.MasterKeys)),
 		LocalKeys: make([]v1.EncryptionLocalKeyItem, 0, len(status.LocalKeys)), LocalKeyDir: status.LocalKeyDir,
 	}

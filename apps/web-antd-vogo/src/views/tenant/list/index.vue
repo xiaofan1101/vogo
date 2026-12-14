@@ -65,8 +65,10 @@ const statusMap = computed<Record<number, { color: string; text: string }>>(() =
 }));
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('tenant.list.name'), width: 240 },
-  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 120 },
+  { dataIndex: 'name', ellipsis: true, title: $t('tenant.list.name'), width: 180 },
+  { dataIndex: 'id', ellipsis: true, title: $t('tenant.common.tenantId'), width: 160 },
+  { dataIndex: 'domain', ellipsis: true, title: $t('tenant.list.domain'), width: 200 },
+  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 160 },
   { dataIndex: 'contactName', title: $t('tenant.list.contactName'), width: 150 },
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 160 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
@@ -112,16 +114,6 @@ function getExpireColor(expireAt: string): string {
   if (days < 0) return 'red';
   if (days <= 7) return 'orange';
   return '';
-}
-
-/** Copy a tenant ID. */
-async function handleCopyId(id: string) {
-  try {
-    await navigator.clipboard.writeText(id);
-    message.success($t('tenant.list.copiedTenantId'));
-  } catch {
-    message.error($t('tenant.list.copyFailed'));
-  }
 }
 
 async function loadPackageOptions() {
@@ -335,25 +327,19 @@ useFieldAccess('tenant');
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <!-- Tenant name with secondary ID -->
-        <template v-if="column.dataIndex === 'name'">
-          <div>
-            <div class="font-medium">{{ record.name }}</div>
-            <div class="text-xs text-gray-400">
-              {{ record.domain || '\u2014' }}
-            </div>
-            <div class="flex items-center gap-1 text-xs text-gray-400">
-              <span class="font-mono">{{ record.id }}</span>
-              <a-button size="small" type="link" @click.stop="handleCopyId(record.id)">
-                {{ $t('tenant.list.copy') }}
-              </a-button>
-            </div>
-          </div>
+        <!-- 租户ID：等宽字体，要复制时直接选中文字 -->
+        <template v-if="column.dataIndex === 'id'">
+          <span class="font-mono" :title="record.id">{{ record.id }}</span>
+        </template>
+
+        <!-- 域名：没绑定时显示破折号 -->
+        <template v-if="column.dataIndex === 'domain'">
+          <span :title="record.domain">{{ record.domain || '\u2014' }}</span>
         </template>
 
         <!-- Package -->
         <template v-if="column.dataIndex === 'packageName'">
-          <a-tag class="max-w-48 truncate align-middle" color="blue" :title="record.packageName">
+          <a-tag class="max-w-full truncate align-middle" color="blue" :title="record.packageName">
             {{ record.packageName }}
           </a-tag>
         </template>

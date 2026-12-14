@@ -206,8 +206,6 @@
     "contactEmail": "連絡先メールアドレス",
     "contactName": "担当者",
     "contactPhone": "連絡先電話番号",
-    "copiedTenantId": "テナント ID をコピーしました",
-    "copy": "コピー",
     "copyFailed": "コピーに失敗しました",
     "create": "テナントを追加",
     "createSuccess": "テナントを作成しました",

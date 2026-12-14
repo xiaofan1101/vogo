@@ -206,8 +206,6 @@
     "contactEmail": "联系邮箱",
     "contactName": "联系人",
     "contactPhone": "联系电话",
-    "copiedTenantId": "已复制租户ID",
-    "copy": "复制",
     "copyFailed": "复制失败",
     "create": "新增租户",
     "createSuccess": "租户创建成功",

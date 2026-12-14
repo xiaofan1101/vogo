@@ -206,8 +206,6 @@
     "contactEmail": "연락처 이메일",
     "contactName": "담당자",
     "contactPhone": "연락처 전화번호",
-    "copiedTenantId": "테넌트 ID를 복사했습니다",
-    "copy": "복사",
     "copyFailed": "복사하지 못했습니다",
     "create": "테넌트 추가",
     "createSuccess": "테넌트를 생성했습니다",

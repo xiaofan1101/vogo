@@ -112,7 +112,7 @@ func TestVisualTablesPassTheGenerationTableCheckPostgres(t *testing.T) {
 		"    CONSTRAINT " + table + "_pkey PRIMARY KEY (id)\n);",
 		"COMMENT ON TABLE shared." + table + " IS '可视化示例''表';",
 		"COMMENT ON COLUMN shared." + table + ".name IS '名称';",
-		"CREATE INDEX idx_" + table + "_tenant ON shared." + table + " USING btree (tenant_id);",
+		"CREATE INDEX idx_" + table + "_tenant ON shared." + table + " USING btree (tenant_id, id);",
 		"ALTER TABLE shared." + table + " ENABLE ROW LEVEL SECURITY;",
 		"CREATE POLICY tenant_isolation_" + table + " ON shared." + table + " USING (",
 		"ALTER TABLE shared." + table + " FORCE ROW LEVEL SECURITY;",

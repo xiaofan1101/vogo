@@ -56,7 +56,7 @@
 
 ## 标准建表模板
 
-新租户业务表照下面写（示例由 `shared.cms_category` 精简而来，RLS 策略按新表写法显式写出 `WITH CHECK`）。每张表都写 `COMMENT ON TABLE`、`COMMENT ON COLUMN`。
+新租户业务表照下面写（示例由 `shared.cms_category` 精简而来，RLS 策略按新表写法显式写出 `WITH CHECK`；租户索引按代码生成的列表写成 `(tenant_id, id)`，见「索引、约束与查询」）。每张表都写 `COMMENT ON TABLE`、`COMMENT ON COLUMN`。
 
 | 列 | 定义 | 说明 |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ CREATE TABLE shared.cms_category (
     CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
     CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
 );
-CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id);
+CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id, id);
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 ALTER TABLE shared.cms_category ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (tenant_id = current_setting('app.tenant_id', true)) WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
@@ -106,7 +106,10 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 
 - 数据唯一性必须由数据库唯一约束或唯一索引兜底；前端和后端预检查只用于改善提示。
 - 租户内唯一键、幂等键和关联键必须包含 `tenant_id`；多对多关系使用包含 `tenant_id` 与两端 ID 的唯一索引。
-- 关联表和子表按真实查询路径建立 `(tenant_id, parent_id)` 等组合索引；队列表优先评估 `(tenant_id, status, scheduled_at)`。
+- 租户表（shared 里启用 RLS 的表）的索引第一列必须是 `tenant_id`。租户表的每条查询只看一个租户，索引不以 `tenant_id` 开头时，按这个索引取数会把别的租户的行一起扫：大租户的数据越多，其他租户越慢（例如按 `created_at` 倒序取前 20 个文件，要先扫过所有比它新的别的租户的文件）。只有按全局唯一的值查、命中的只有本租户的行时才可以例外（如按对象编号查操作日志的 GIN 索引），例外登记在 `repocheck/tenant_index_contract_test.go` 的 `tenantIndexWithoutTenantPrefix` 并写明理由。
+- 关联表和子表按真实查询路径建立 `(tenant_id, parent_id)` 等组合索引；多对多关系表两端各建 `(tenant_id, 该端 ID)` 索引：唯一索引只能按排在前面的一端查，软删除表的唯一索引还只收未删除的行，而回收站恢复时要按任一端查已删除的关联。队列表优先评估 `(tenant_id, status, scheduled_at)`。
+- 按 `id` 排序取前 N 条的查询（列表分页、选择框、队列领取、按 `id` 游标分批）要有 `(tenant_id, 等值条件列…, id)` 索引，`WHERE` 固定条件可以写成部分索引（如 `(tenant_id, id) WHERE merged_into_id=0`）。租户索引不带 `id` 时，PostgreSQL 会顺着主键按 `id` 扫，边扫边丢别的租户的行：老租户按 `id` 倒序、新租户按 `id` 正序取数时，要先扫过别的租户全部更新或更早的行。代码生成的模块没有排序列时列表按 `id` 倒序分页，所以可视化建表建的租户索引是 `(tenant_id, id)`。
+- 已有以 `tenant_id` 开头、没有 `WHERE` 条件的 btree 组合索引时，不再建只有 `tenant_id` 一列的索引（`repocheck/tenant_index_contract_test.go` 检查）；组合索引都带 `WHERE` 条件时，单列索引留着给不满足条件的查询用。
 - 组合索引字段顺序依据等值过滤、范围过滤、排序和选择性确定；修改前后使用目标数据库的执行计划验证。
 - 禁止为了“以后可能使用”批量添加索引；禁止保留完全被其他索引前缀覆盖且无独立用途的重复索引。
 - 禁止索引低选择性字段作为唯一前导列，除非查询计划和实际数据分布证明有效。

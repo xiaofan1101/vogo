@@ -220,7 +220,8 @@ BEGIN
         target_schema,
         target_table
     );
-    EXECUTE format('CREATE INDEX %I ON %I.%I USING btree (tenant_id)', 'idx_' || target_table || '_tenant', target_schema, target_table);
+    -- 代码生成的列表没有排序列时按 id 倒序分页，索引带上 id，取数只扫本租户的行。
+    EXECUTE format('CREATE INDEX %I ON %I.%I USING btree (tenant_id, id)', 'idx_' || target_table || '_tenant', target_schema, target_table);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %I.%I TO vogo_app', target_schema, target_table);
 
     FOR sequence_info IN

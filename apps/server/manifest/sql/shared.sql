@@ -1706,7 +1706,7 @@ CREATE INDEX idx_agent_runtime_environment_status ON shared.agent_runtime_enviro
 CREATE UNIQUE INDEX uk_agent_configuration_scope ON shared.agent_configuration USING btree (tenant_id, runtime_environment_id, agent_type) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_configuration_status ON shared.agent_configuration USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
 -- shared.agent_enrollment_ticket indexes
-CREATE UNIQUE INDEX uk_agent_enrollment_ticket_token_hash ON shared.agent_enrollment_ticket USING btree (token_hash) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_agent_enrollment_ticket_token_hash ON shared.agent_enrollment_ticket USING btree (tenant_id, token_hash) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_enrollment_ticket_configuration ON shared.agent_enrollment_ticket USING btree (tenant_id, configuration_id, status, expires_at) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_enrollment_ticket_expiry ON shared.agent_enrollment_ticket USING btree (tenant_id, status, expires_at) WHERE (status = 'issued' AND deleted_at IS NULL);
 -- shared.agent_node indexes
@@ -1781,60 +1781,47 @@ CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_deliver
 CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);
 CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled') OR (status = 'failed' AND retry_count >= 5));
 -- shared.admin_dept indexes
-CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (pid);
-CREATE INDEX idx_admin_dept_status ON shared.admin_dept USING btree (status);
-CREATE INDEX idx_admin_dept_tenant_id ON shared.admin_dept USING btree (tenant_id);
+CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (tenant_id, pid);
 -- shared.admin_menu indexes
-CREATE INDEX idx_admin_menu_pid ON shared.admin_menu USING btree (pid);
-CREATE INDEX idx_admin_menu_status ON shared.admin_menu USING btree (status);
-CREATE INDEX idx_admin_menu_tenant_id ON shared.admin_menu USING btree (tenant_id);
+CREATE INDEX idx_admin_menu_pid ON shared.admin_menu USING btree (tenant_id, pid);
 CREATE UNIQUE INDEX uk_admin_menu_name ON shared.admin_menu USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_admin_menu_button_auth_code ON shared.admin_menu USING btree (tenant_id, auth_code) WHERE (type = 3 AND deleted_at IS NULL);
 -- shared.admin_notice indexes
-CREATE INDEX idx_admin_notice_status ON shared.admin_notice USING btree (status);
 CREATE INDEX idx_admin_notice_tenant_id ON shared.admin_notice USING btree (tenant_id);
 -- shared.admin_notice_recipient indexes
 CREATE INDEX idx_admin_notice_recipient_user ON shared.admin_notice_recipient USING btree (tenant_id, user_id, is_read);
 CREATE INDEX idx_admin_notice_recipient_notice ON shared.admin_notice_recipient USING btree (tenant_id, notice_id);
 CREATE UNIQUE INDEX uk_admin_notice_recipient ON shared.admin_notice_recipient USING btree (tenant_id, notice_id, user_id) WHERE (deleted_at IS NULL);
 -- shared.admin_post indexes
-CREATE INDEX idx_admin_post_status ON shared.admin_post USING btree (status);
 CREATE INDEX idx_admin_post_tenant_id ON shared.admin_post USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_admin_post_code ON shared.admin_post USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.admin_role indexes
-CREATE INDEX idx_admin_role_status ON shared.admin_role USING btree (status);
-CREATE INDEX idx_admin_role_tenant_id ON shared.admin_role USING btree (tenant_id);
 CREATE INDEX idx_admin_role_valid_from ON shared.admin_role USING btree (tenant_id, valid_from);
 CREATE INDEX idx_admin_role_valid_until ON shared.admin_role USING btree (tenant_id, valid_until);
 CREATE UNIQUE INDEX uk_admin_role_code ON shared.admin_role USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.admin_role_menu indexes
-CREATE INDEX idx_admin_role_menu_role_id ON shared.admin_role_menu USING btree (role_id);
-CREATE INDEX idx_admin_role_menu_tenant_id ON shared.admin_role_menu USING btree (tenant_id);
+CREATE INDEX idx_admin_role_menu_menu_id ON shared.admin_role_menu USING btree (tenant_id, menu_id);
+CREATE INDEX idx_admin_role_menu_role_id ON shared.admin_role_menu USING btree (tenant_id, role_id);
 CREATE UNIQUE INDEX uk_admin_role_menu ON shared.admin_role_menu USING btree (tenant_id, role_id, menu_id) WHERE (deleted_at IS NULL);
 -- shared.admin_role_dept indexes
-CREATE INDEX idx_admin_role_dept_dept_id ON shared.admin_role_dept USING btree (dept_id);
-CREATE INDEX idx_admin_role_dept_role_id ON shared.admin_role_dept USING btree (role_id);
-CREATE INDEX idx_admin_role_dept_tenant_id ON shared.admin_role_dept USING btree (tenant_id);
+CREATE INDEX idx_admin_role_dept_dept_id ON shared.admin_role_dept USING btree (tenant_id, dept_id);
+CREATE INDEX idx_admin_role_dept_role_id ON shared.admin_role_dept USING btree (tenant_id, role_id);
 CREATE UNIQUE INDEX uk_admin_role_dept ON shared.admin_role_dept USING btree (tenant_id, role_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.admin_user indexes
-CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (dept_id);
-CREATE INDEX idx_admin_user_status ON shared.admin_user USING btree (status);
-CREATE INDEX idx_admin_user_tenant_id ON shared.admin_user USING btree (tenant_id);
+CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (tenant_id, dept_id);
+CREATE INDEX idx_admin_user_tenant ON shared.admin_user USING btree (tenant_id, id);
 CREATE INDEX idx_admin_user_valid_from ON shared.admin_user USING btree (tenant_id, valid_from);
 CREATE INDEX idx_admin_user_valid_until ON shared.admin_user USING btree (tenant_id, valid_until);
 CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) WHERE (deleted_at IS NULL);
 -- shared.admin_user_role indexes
-CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (role_id);
-CREATE INDEX idx_admin_user_role_tenant_id ON shared.admin_user_role USING btree (tenant_id);
-CREATE INDEX idx_admin_user_role_user_id ON shared.admin_user_role USING btree (user_id);
+CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (tenant_id, role_id);
+CREATE INDEX idx_admin_user_role_user_id ON shared.admin_user_role USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_admin_user_role ON shared.admin_user_role USING btree (tenant_id, user_id, role_id) WHERE (deleted_at IS NULL);
 -- shared.admin_user_data_scope indexes
-CREATE INDEX idx_admin_user_data_scope_dept_id ON shared.admin_user_data_scope USING btree (dept_id);
-CREATE INDEX idx_admin_user_data_scope_tenant_id ON shared.admin_user_data_scope USING btree (tenant_id);
-CREATE INDEX idx_admin_user_data_scope_user_id ON shared.admin_user_data_scope USING btree (user_id);
+CREATE INDEX idx_admin_user_data_scope_dept_id ON shared.admin_user_data_scope USING btree (tenant_id, dept_id);
+CREATE INDEX idx_admin_user_data_scope_user_id ON shared.admin_user_data_scope USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USING btree (tenant_id, user_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.cms_article indexes
-CREATE INDEX idx_cms_article_status ON shared.cms_article USING btree (status);
 CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
 CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, type, slug) WHERE (deleted_at IS NULL);
@@ -1845,13 +1832,12 @@ CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (ten
 CREATE INDEX idx_gen_codes_tenant ON shared.gen_codes USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment indexes
-CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (created_at);
-CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (deleted_at);
-CREATE INDEX idx_sys_attachment_tenant_id ON shared.sys_attachment USING btree (tenant_id);
+CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (tenant_id, created_at);
+CREATE INDEX idx_sys_attachment_storage ON shared.sys_attachment USING btree (tenant_id, storage_config_id, id);
+CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (tenant_id, deleted_at) WHERE (deleted_at IS NOT NULL);
 -- shared.sys_attachment_delete_queue indexes
-CREATE INDEX idx_sys_attachment_delete_queue_status ON shared.sys_attachment_delete_queue USING btree (status);
 CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
-CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_delete_queue USING btree (tenant_id);
+CREATE INDEX idx_sys_attachment_delete_queue_attachment ON shared.sys_attachment_delete_queue USING btree (tenant_id, attachment_id, id);
 CREATE INDEX idx_sys_attachment_delete_queue_retention ON shared.sys_attachment_delete_queue USING btree (tenant_id, processed_at, id) WHERE (status IN ('done', 'cancelled') AND processed_at IS NOT NULL);
 -- shared.sys_attachment_chunk_upload indexes
 CREATE UNIQUE INDEX uk_sys_attachment_chunk_upload_active_file ON shared.sys_attachment_chunk_upload USING btree (tenant_id, created_by, file_name, file_size, last_modified, head_sha256) WHERE (status IN ('uploading', 'merging'));
@@ -1863,7 +1849,6 @@ CREATE INDEX idx_sys_export_task_status ON shared.sys_export_task USING btree (t
 CREATE INDEX idx_sys_export_task_expires ON shared.sys_export_task USING btree (tenant_id, status, expires_at, id) WHERE (deleted_at IS NULL AND (status = 'succeeded' OR (status = 'expired' AND attachment_id > 0)));
 CREATE INDEX idx_sys_export_task_attachment ON shared.sys_export_task USING btree (tenant_id, attachment_id) WHERE (attachment_id > 0);
 -- shared.sys_config indexes
-CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
 CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_config_change_tenant_time ON shared.sys_config_change USING btree (tenant_id, created_at DESC, id DESC);
@@ -1904,9 +1889,7 @@ CREATE INDEX idx_sys_cron_log_task_status ON shared.sys_cron_log (tenant_id, tas
 CREATE INDEX idx_sys_cron_log_lease ON shared.sys_cron_log (tenant_id, lease_until, id) WHERE status = 0;
 CREATE INDEX idx_sys_cron_log_tenant_created ON shared.sys_cron_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_cron_log_finished ON shared.sys_cron_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
-CREATE INDEX idx_sys_cron_log_retry_of ON shared.sys_cron_log USING btree (retry_of);
 -- shared.sys_dict_data indexes
-CREATE INDEX idx_sys_dict_data_dict_type ON shared.sys_dict_data USING btree (dict_type);
 CREATE INDEX idx_sys_dict_data_tenant_id ON shared.sys_dict_data USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_dict_data_value ON shared.sys_dict_data USING btree (tenant_id, dict_type, value) WHERE (deleted_at IS NULL);
 -- shared.sys_dict_type indexes
@@ -1928,8 +1911,6 @@ CREATE INDEX idx_sys_login_log_failure_ip_window ON shared.sys_login_log USING b
 CREATE INDEX idx_sys_login_log_tenant_user_time ON shared.sys_login_log USING btree (tenant_id, user_id, login_time DESC);
 
 -- shared.tenant_member indexes
-CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (status);
-CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
 CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id) WHERE (level_id IS NOT NULL AND deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((phone)::text <> ''::text);
@@ -1944,8 +1925,7 @@ CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_
 CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_member_success ON shared.tenant_member_login_log USING btree (tenant_id, member_id, created_at DESC) WHERE success;
 -- shared.tenant_member_points_log indexes
-CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
-CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
+CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (tenant_id, member_id);
 CREATE UNIQUE INDEX uk_member_points_request ON shared.tenant_member_points_log (tenant_id, request_id) WHERE request_id IS NOT NULL;
 -- shared.tenant_member_group indexes
 CREATE UNIQUE INDEX uk_tenant_member_group_code ON shared.tenant_member_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
@@ -3314,8 +3294,10 @@ CREATE POLICY tenant_isolation_admin_identity_ticket ON shared.admin_identity_ti
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_identity_active_binding ON shared.admin_external_identity(tenant_id,user_id) WHERE user_id IS NOT NULL AND status <> 'revoked';
 CREATE INDEX IF NOT EXISTS idx_identity_freshness ON shared.admin_external_identity(tenant_id,source_id,status,valid_until);
+CREATE INDEX IF NOT EXISTS idx_identity_source_list ON shared.admin_external_identity(tenant_id,source_id,id);
 CREATE INDEX IF NOT EXISTS idx_identity_grants_user ON shared.admin_identity_role_grant(tenant_id,user_id,role_id);
 CREATE INDEX IF NOT EXISTS idx_identity_run_status ON shared.admin_identity_sync_run(tenant_id,status,created_at,id);
+CREATE INDEX IF NOT EXISTS idx_identity_run_source_list ON shared.admin_identity_sync_run(tenant_id,source_id,id);
 CREATE INDEX IF NOT EXISTS idx_identity_ticket_expiry ON shared.admin_identity_ticket(tenant_id,expires_at,id);
 CREATE INDEX IF NOT EXISTS idx_identity_source_due ON shared.admin_identity_source(tenant_id,status,next_sync_at);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_identity_collecting ON shared.admin_identity_sync_run(tenant_id,source_id) WHERE status IN ('queued','running');
@@ -3929,6 +3911,7 @@ ALTER TABLE shared.flow_delegation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_flow_delegation ON shared.flow_delegation USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
 CREATE INDEX IF NOT EXISTS flow_definition_list_idx ON shared.flow_definition(tenant_id,updated_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS flow_instance_list_idx ON shared.flow_instance(tenant_id,created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS flow_instance_active_idx ON shared.flow_instance(tenant_id,id) WHERE status IN ('running','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_creator_idx ON shared.flow_instance(tenant_id,initiator_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS flow_instance_business_active_idx ON shared.flow_instance(tenant_id,definition_id,business_key) WHERE business_key<>'' AND status IN ('running','returned','blocked');
 CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(tenant_id,ended_at,id) WHERE ended_at IS NOT NULL;
@@ -4052,6 +4035,7 @@ CREATE TABLE shared.admin_employee (
 );
 COMMENT ON TABLE shared.admin_employee IS '本地与外部来源的统一人员记录；组织任职不授予后台权限';
 CREATE INDEX IF NOT EXISTS idx_employee_dept ON shared.admin_employee(tenant_id,primary_dept_id) WHERE merged_into_id=0;
+CREATE INDEX IF NOT EXISTS idx_employee_list ON shared.admin_employee(tenant_id,id) WHERE merged_into_id=0;
 ALTER TABLE shared.admin_employee ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_employee FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_employee ON shared.admin_employee USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));

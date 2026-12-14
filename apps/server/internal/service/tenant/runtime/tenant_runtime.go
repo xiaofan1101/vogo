@@ -310,10 +310,10 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 	where := "deleted_at IS NULL"
 	args := []interface{}{}
 	if req.TenantId != "" {
-		where += " AND id = $1"
+		where += " AND id = ?"
 		args = append(args, req.TenantId)
 	} else if host != "" {
-		where += " AND LOWER(domain) = $1"
+		where += " AND " + consts.TenantDomainCondition
 		args = append(args, host)
 	} else {
 		where += " AND id = 'default'"

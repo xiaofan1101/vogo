@@ -119,6 +119,7 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - 租户业务表按项目当前模式启用并强制 RLS；租户上下文必须在事务内通过受控的 `set_config`/`SET LOCAL` 设置。
 - 禁止把用户输入直接写入 `search_path`、schema、表名或排序表达式；所有动态标识符必须来自服务端白名单。
 - 软删除表的业务唯一性优先使用 `WHERE deleted_at IS NULL` 的部分唯一索引。
+- 按部分索引查数据时，查询条件要包含索引 `WHERE` 里的每一项。PostgreSQL 从查询条件推不出索引条件，就不会用这个索引，只能扫全表。例如 `uk_tenant_domain` 只收非空域名，按域名查租户要带上 `domain <> ''`，见 `consts.TenantDomainCondition`。
 - `jsonb` 只在需要结构查询、包含判断或局部更新时使用；GIN/GiST 索引必须由实际查询证明，禁止默认给所有 JSON 字段建 GIN 索引。
 - UPSERT 使用参数化 `INSERT ... ON CONFLICT`，冲突目标必须对应明确的唯一约束或唯一索引。
 - 禁止使用 `Raw(...).Value()` 执行 `INSERT/UPDATE/DELETE ... RETURNING`；需要返回值时使用 `Scan` 或 `Query`，不需要返回值时使用 `Exec + RowsAffected`。

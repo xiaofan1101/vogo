@@ -14,6 +14,10 @@ const (
 	TenantStatusGrace    = 4 // 宽限期
 )
 
+// TenantDomainCondition 按访问域名找租户的查询条件，参数是小写、去掉端口的域名。唯一索引 uk_tenant_domain
+// 只收非空域名，条件里也要排除空域名，PostgreSQL 才会用这个索引，否则每次都扫全表。
+const TenantDomainCondition = "domain <> '' AND LOWER(domain) = ?"
+
 // 租户订单状态
 const (
 	TenantOrderStatusPending = 1 // 待支付

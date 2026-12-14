@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "تنزيل ملفات تصدير البيانات",
   "menu.seed.TenantDataExportList": "عرض عمليات تصدير البيانات",
   "menu.seed.TenantDelete": "حذف المستأجر",
-  "menu.seed.TenantDetail": "تفاصيل المستأجر",
   "menu.seed.TenantDetailView": "عرض تفاصيل المستأجر",
   "menu.seed.TenantEdit": "تعديل المستأجر",
   "menu.seed.TenantList": "قائمة المستأجرين",

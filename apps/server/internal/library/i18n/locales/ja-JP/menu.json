@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "データエクスポートファイルをダウンロード",
   "menu.seed.TenantDataExportList": "データエクスポートを表示",
   "menu.seed.TenantDelete": "テナントを削除",
-  "menu.seed.TenantDetail": "テナント詳細",
   "menu.seed.TenantDetailView": "テナント詳細を表示",
   "menu.seed.TenantEdit": "テナントを編集",
   "menu.seed.TenantList": "テナント一覧",

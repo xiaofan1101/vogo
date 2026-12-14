@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Download Data Export Files",
   "menu.seed.TenantDataExportList": "View Data Exports",
   "menu.seed.TenantDelete": "Delete Tenant",
-  "menu.seed.TenantDetail": "Tenant Details",
   "menu.seed.TenantDetailView": "View Tenant Details",
   "menu.seed.TenantEdit": "Edit Tenant",
   "menu.seed.TenantList": "Tenants",

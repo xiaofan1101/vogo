@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Veri dışa aktarma dosyalarını indir",
   "menu.seed.TenantDataExportList": "Veri dışa aktarmalarını görüntüle",
   "menu.seed.TenantDelete": "Kiracı sil",
-  "menu.seed.TenantDetail": "Kiracı ayrıntıları",
   "menu.seed.TenantDetailView": "Kiracı ayrıntılarını görüntüle",
   "menu.seed.TenantEdit": "Kiracı düzenle",
   "menu.seed.TenantList": "Kiracılar",

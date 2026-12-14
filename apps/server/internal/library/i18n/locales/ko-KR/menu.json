@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "데이터 내보내기 파일 다운로드",
   "menu.seed.TenantDataExportList": "데이터 내보내기 조회",
   "menu.seed.TenantDelete": "테넌트 삭제",
-  "menu.seed.TenantDetail": "테넌트 상세",
   "menu.seed.TenantDetailView": "테넌트 상세 조회",
   "menu.seed.TenantEdit": "테넌트 편집",
   "menu.seed.TenantList": "테넌트 목록",

@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Скачивание файлов экспорта данных",
   "menu.seed.TenantDataExportList": "Просмотр экспортов данных",
   "menu.seed.TenantDelete": "Удаление арендатора",
-  "menu.seed.TenantDetail": "Сведения об арендаторе",
   "menu.seed.TenantDetailView": "Просмотр сведений об арендаторе",
   "menu.seed.TenantEdit": "Изменение арендатора",
   "menu.seed.TenantList": "Арендаторы",

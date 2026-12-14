@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Tải xuống tệp xuất dữ liệu",
   "menu.seed.TenantDataExportList": "Xem xuất dữ liệu",
   "menu.seed.TenantDelete": "Xóa tenant",
-  "menu.seed.TenantDetail": "Chi tiết tenant",
   "menu.seed.TenantDetailView": "Xem chi tiết tenant",
   "menu.seed.TenantEdit": "Sửa tenant",
   "menu.seed.TenantList": "Danh sách tenant",

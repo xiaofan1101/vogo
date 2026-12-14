@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Descargar archivos de exportación de datos",
   "menu.seed.TenantDataExportList": "Ver exportaciones de datos",
   "menu.seed.TenantDelete": "Eliminar inquilino",
-  "menu.seed.TenantDetail": "Detalles del inquilino",
   "menu.seed.TenantDetailView": "Ver detalles del inquilino",
   "menu.seed.TenantEdit": "Editar inquilino",
   "menu.seed.TenantList": "Inquilinos",

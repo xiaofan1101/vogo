@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Unduh File Ekspor Data",
   "menu.seed.TenantDataExportList": "Lihat Ekspor Data",
   "menu.seed.TenantDelete": "Hapus Tenant",
-  "menu.seed.TenantDetail": "Detail Tenant",
   "menu.seed.TenantDetailView": "Lihat Detail Tenant",
   "menu.seed.TenantEdit": "Edit Tenant",
   "menu.seed.TenantList": "Daftar tenant",

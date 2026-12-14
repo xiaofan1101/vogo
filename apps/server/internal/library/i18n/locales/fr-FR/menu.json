@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "Télécharger les fichiers d'exportation des données",
   "menu.seed.TenantDataExportList": "Consulter les exportations de données",
   "menu.seed.TenantDelete": "Supprimer un locataire",
-  "menu.seed.TenantDetail": "Détails du locataire",
   "menu.seed.TenantDetailView": "Consulter les détails du locataire",
   "menu.seed.TenantEdit": "Modifier un locataire",
   "menu.seed.TenantList": "Locataires",

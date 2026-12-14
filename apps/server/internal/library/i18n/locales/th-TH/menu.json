@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "ดาวน์โหลดไฟล์การส่งออกข้อมูล",
   "menu.seed.TenantDataExportList": "ดูการส่งออกข้อมูล",
   "menu.seed.TenantDelete": "ลบผู้เช่า",
-  "menu.seed.TenantDetail": "รายละเอียดผู้เช่า",
   "menu.seed.TenantDetailView": "ดูรายละเอียดผู้เช่า",
   "menu.seed.TenantEdit": "แก้ไขผู้เช่า",
   "menu.seed.TenantList": "รายชื่อผู้เช่า",

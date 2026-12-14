@@ -1863,14 +1863,6 @@
       "platformOnly": true
     },
     {
-      "id": "403",
-      "name": "租户详情",
-      "module": "租户管理",
-      "path": "/tenant/detail/:id",
-      "actions": [],
-      "platformOnly": true
-    },
-    {
       "id": "405",
       "name": "订阅订单",
       "module": "租户管理",

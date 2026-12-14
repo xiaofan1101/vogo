@@ -314,7 +314,6 @@
   "menu.seed.TenantDataExportDownload": "下载数据导出文件",
   "menu.seed.TenantDataExportList": "查看数据导出",
   "menu.seed.TenantDelete": "删除租户",
-  "menu.seed.TenantDetail": "租户详情",
   "menu.seed.TenantDetailView": "查看租户详情",
   "menu.seed.TenantEdit": "编辑租户",
   "menu.seed.TenantList": "租户列表",

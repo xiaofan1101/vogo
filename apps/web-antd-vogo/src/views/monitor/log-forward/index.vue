@@ -52,7 +52,7 @@ const backlogDialog = ref<InstanceType<typeof BacklogDialog>>();
 const noticesDialog = ref<InstanceType<typeof NoticesDialog>>();
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: t('name'), width: 150 },
+  { dataIndex: 'name', ellipsis: true, title: t('name'), width: 150 },
   { dataIndex: 'kind', title: t('kind'), width: 130 },
   { dataIndex: 'logTypes', title: t('logTypesLabel'), width: 250 },
   ...(isPlatformTenant.value

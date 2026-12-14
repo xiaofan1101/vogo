@@ -62,12 +62,13 @@ const form = reactive({
 const sendForm = reactive({ phone: '', requestId: '', templateId: '', variablesText: '{}' });
 const preview = ref('');
 const columns = computed(() => [
-  { dataIndex: 'code', title: $t('operations.common.code'), width: 180 },
-  { dataIndex: 'name', title: $t('operations.sms.templateName'), width: 200 },
-  { dataIndex: 'content', title: $t('operations.sms.content'), width: 320 },
-  { dataIndex: 'signature', title: $t('operations.sms.signature'), width: 160 },
+  { dataIndex: 'code', ellipsis: true, title: $t('operations.common.code'), width: 180 },
+  { dataIndex: 'name', ellipsis: true, title: $t('operations.sms.templateName'), width: 200 },
+  { dataIndex: 'content', ellipsis: true, title: $t('operations.sms.content'), width: 320 },
+  { dataIndex: 'signature', ellipsis: true, title: $t('operations.sms.signature'), width: 160 },
   {
     dataIndex: 'providerTemplateId',
+    ellipsis: true,
     title: $t('operations.sms.providerTemplateId'),
     width: 200,
   },

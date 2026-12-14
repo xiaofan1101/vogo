@@ -157,12 +157,17 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('system.texts.username'), width: 120 },
-  { dataIndex: 'realName', title: $t('system.texts.name'), width: 120 },
-  { dataIndex: 'deptName', title: $t('identity.employees.accountDepartment'), width: 120 },
+  { dataIndex: 'username', ellipsis: true, title: $t('system.texts.username'), width: 120 },
+  { dataIndex: 'realName', ellipsis: true, title: $t('system.texts.name'), width: 120 },
+  {
+    dataIndex: 'deptName',
+    ellipsis: true,
+    title: $t('identity.employees.accountDepartment'),
+    width: 120,
+  },
   { key: 'roleNames', title: $t('system.texts.role'), width: 200 },
   { key: 'postNames', title: $t('system.texts.post'), width: 140 },
-  { dataIndex: 'email', title: $t('system.texts.email'), width: 180 },
+  { dataIndex: 'email', ellipsis: true, title: $t('system.texts.email'), width: 180 },
   { key: 'lastLoginAt', title: $t('system.texts.lastLoginAt'), width: 170 },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
@@ -618,12 +623,12 @@ onMounted(loadSearchOptions);
           />
         </template>
         <template v-if="column.dataIndex === 'username'">
-          <a-space>
-            <span>{{ record.username }}</span>
-            <a-tag v-if="record.isPlatformSuperAdmin" color="red">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="min-w-0 truncate" :title="record.username">{{ record.username }}</span>
+            <a-tag v-if="record.isPlatformSuperAdmin" class="shrink-0" color="red">
               {{ $t('system.texts.platformSuperAdministrator') }}
             </a-tag>
-          </a-space>
+          </div>
         </template>
         <template v-if="column.dataIndex === 'lockedUntil'">
           <a-space v-if="record.isLocked" direction="vertical" :size="0">

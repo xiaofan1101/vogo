@@ -75,7 +75,7 @@ const typeMap = computed<Record<number, { color: string; label: string }>>(() =>
 }));
 
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('system.texts.title'), width: 280 },
+  { dataIndex: 'title', ellipsis: true, title: $t('system.texts.title'), width: 280 },
   { dataIndex: 'type', title: $t('system.texts.type'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },

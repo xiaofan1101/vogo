@@ -77,9 +77,19 @@ const {
 const keyword = ref('');
 
 const appColumns = computed(() => [
-  { dataIndex: 'name', title: $t('config-center.config.applicationName'), width: 220 },
-  { dataIndex: 'appId', title: $t('config-center.config.applicationCode'), width: 210 },
-  { dataIndex: 'owner', title: $t('config-center.config.owner'), width: 150 },
+  {
+    dataIndex: 'name',
+    ellipsis: true,
+    title: $t('config-center.config.applicationName'),
+    width: 220,
+  },
+  {
+    dataIndex: 'appId',
+    ellipsis: true,
+    title: $t('config-center.config.applicationCode'),
+    width: 210,
+  },
+  { dataIndex: 'owner', ellipsis: true, title: $t('config-center.config.owner'), width: 150 },
   {
     dataIndex: 'description',
     ellipsis: true,
@@ -91,7 +101,7 @@ const appColumns = computed(() => [
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
 const itemColumns = computed(() => [
-  { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 250 },
+  { dataIndex: 'key', ellipsis: true, title: $t('config-center.config.configKey'), width: 250 },
   {
     dataIndex: 'value',
     ellipsis: true,
@@ -314,10 +324,10 @@ async function appSaved(id: string, creating: boolean) {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'name'">
-              <strong>{{ record.name }}</strong>
+              <strong :title="record.name">{{ record.name }}</strong>
             </template>
             <template v-else-if="column.dataIndex === 'appId'">
-              <span class="font-mono">{{ record.appId }}</span>
+              <span class="font-mono" :title="record.appId">{{ record.appId }}</span>
             </template>
             <template v-else-if="column.dataIndex === 'status'">
               <TableStatusSwitch
@@ -363,8 +373,10 @@ async function appSaved(id: string, creating: boolean) {
             </a-button>
             <div>
               <div class="app-title">
-                <h2>{{ selectedApp.name }}</h2>
-                <a-tag color="blue">{{ selectedApp.appId }}</a-tag>
+                <h2 :title="selectedApp.name">{{ selectedApp.name }}</h2>
+                <a-tag class="app-code" color="blue" :title="selectedApp.appId">
+                  {{ selectedApp.appId }}
+                </a-tag>
               </div>
               <span>{{ selectedApp.owner || $t('config-center.config.ownerNotSet') }}</span>
             </div>
@@ -638,7 +650,7 @@ async function appSaved(id: string, creating: boolean) {
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.dataIndex === 'key'">
-                    <span class="font-mono">{{ record.key }}</span>
+                    <span class="font-mono" :title="record.key">{{ record.key }}</span>
                     <IconifyIcon
                       v-if="record.isSecret"
                       class="ms-2 text-orange-500"

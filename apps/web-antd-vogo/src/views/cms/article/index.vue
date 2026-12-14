@@ -51,7 +51,7 @@ const form = reactive<CmsApi.ArticleEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('cms.common.title'), width: 260 },
+  { dataIndex: 'title', ellipsis: true, title: $t('cms.common.title'), width: 260 },
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
   {
     customRender: renderDateTimeCell,

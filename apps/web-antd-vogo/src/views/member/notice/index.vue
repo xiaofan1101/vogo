@@ -80,7 +80,12 @@ const targetOptions = computed(() =>
     : members.value.map((item) => ({ label: `${item.username} (${item.userId})`, value: item.id })),
 );
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('operations.member.noticeTitleField'), width: 260 },
+  {
+    dataIndex: 'title',
+    ellipsis: true,
+    title: $t('operations.member.noticeTitleField'),
+    width: 260,
+  },
   { dataIndex: 'targetType', title: $t('operations.member.targetType'), width: 120 },
   { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount'), width: 120 },
   { dataIndex: 'readCount', title: $t('operations.member.readCount'), width: 100 },
@@ -106,7 +111,7 @@ const {
   onSuccess: loadData,
 });
 const recipientColumns = computed(() => [
-  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
+  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
   {
     customRender: renderDateTimeCell,
@@ -471,8 +476,8 @@ useFieldAccess('member:notice');
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'memberInfo'">
-              <div>{{ record.username || '—' }}</div>
-              <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+              <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
+              <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
             </template>
             <template v-else-if="column.dataIndex === 'isRead'">
               <a-tag :color="record.isRead ? 'green' : 'default'">

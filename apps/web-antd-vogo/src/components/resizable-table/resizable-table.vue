@@ -77,6 +77,14 @@ function onResizeColumn(width: number, column: ResizableTableColumn) {
   emit('resizeColumn', width, column);
 }
 
+/**
+ * Ant Design 偶尔调用 bodyCell 时不带列定义（column 为空），页面模板直接读 column.dataIndex 会报错。
+ * 这种调用不交给页面，单元格显示 Ant Design 的默认内容；其他插槽照常转交。
+ */
+function forwardsSlot(name: number | string, slotProps: unknown): boolean {
+  return name !== 'bodyCell' || Boolean((slotProps as undefined | { column?: unknown })?.column);
+}
+
 function tableAttrs() {
   return Object.fromEntries(
     Object.entries(attrs).filter(([key]) => key !== 'class' && key !== 'style'),
@@ -154,7 +162,7 @@ async function exportPage() {
       @resize-column="onResizeColumn"
     >
       <template v-for="(_, name) in $slots" #[name]="slotProps">
-        <slot :name="name" v-bind="slotProps ?? {}"></slot>
+        <slot v-if="forwardsSlot(name, slotProps)" :name="name" v-bind="slotProps ?? {}"></slot>
       </template>
     </Table>
     <TableExportButton

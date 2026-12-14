@@ -340,6 +340,16 @@ useFieldAccess('system:dept');
   color: var(--ant-color-text-secondary);
 }
 
+/* 树节点标题默认按内容撑开，长部门名会把树撑出横向滚动；让标题能收窄，节点里的名称才能省略。 */
+.organization-tree :deep(.ant-tree-node-content-wrapper),
+.organization-tree :deep(.ant-tree-title) {
+  min-width: 0;
+}
+
+.organization-tree :deep(.ant-tree-title) {
+  display: block;
+}
+
 .organization-node {
   display: flex;
   align-items: center;

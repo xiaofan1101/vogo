@@ -37,9 +37,9 @@ const form = ref<StorageConfigApi.EditParams>(emptyForm());
 const formRef = ref();
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.storageConfigName'), width: 200 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.storageConfigName'), width: 200 },
   { dataIndex: 'driver', title: $t('system.texts.storageDriver'), width: 100 },
-  { key: 'location', title: $t('system.texts.storageLocation'), width: 320 },
+  { ellipsis: true, key: 'location', title: $t('system.texts.storageLocation'), width: 320 },
   { key: 'usage', title: $t('system.texts.storedFiles'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 360 },
@@ -232,19 +232,23 @@ onMounted(loadData);
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'name'">
-          <a-space>
-            <span>{{ record.name }}</span>
-            <a-tag v-if="record.isDefault" color="blue">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
+            <a-tag v-if="record.isDefault" class="shrink-0" color="blue">
               {{ $t('system.texts.defaultStorage') }}
             </a-tag>
-            <a-tag v-if="record.inUse">{{ $t('system.texts.storageInUse') }}</a-tag>
-          </a-space>
+            <a-tag v-if="record.inUse" class="shrink-0">{{
+              $t('system.texts.storageInUse')
+            }}</a-tag>
+          </div>
         </template>
         <template v-if="column.dataIndex === 'driver'">
           {{ storageDriverLabel(record.driver) }}
         </template>
         <template v-if="column.key === 'location'">
-          {{ location(record as StorageConfigApi.Item) }}
+          <span :title="location(record as StorageConfigApi.Item)">
+            {{ location(record as StorageConfigApi.Item) }}
+          </span>
         </template>
         <template v-if="column.key === 'usage'">
           {{

@@ -8,6 +8,7 @@ export interface ResizableTableColumn {
   children?: ResizableTableColumn[];
   customHeaderCell?: unknown;
   dataIndex?: unknown;
+  ellipsis?: unknown;
   key?: unknown;
   minWidth?: number;
   resizable?: boolean;
@@ -65,7 +66,9 @@ export function withResizableColumns<T extends ResizableTableColumn>(
 
 /**
  * 页面没设横向滚动宽度时，按各列宽之和滚动：表格至少占满容器，列拖宽到放不下时才出现横向滚动。
- * 页面设了的照用；有列不是像素宽度时算不出总宽，也不改。
+ * 页面设了 max-content 但有列要省略长文字（ellipsis）时也按列宽之和滚动：max-content 下 Ant Design 按内容排版，
+ * 单行省略的列会按全文撑开，省略不生效；按列宽滚动时表格用固定布局，省略才生效。
+ * 页面设了具体宽度的照用；有列不是像素宽度时算不出总宽，也不改。
  */
 export function scrollWithColumnWidths<
   S extends undefined | { scrollToFirstRowOnChange?: boolean; x?: unknown; y?: unknown },
@@ -73,8 +76,11 @@ export function scrollWithColumnWidths<
   scroll: S,
   columns: readonly ResizableTableColumn[] | undefined,
 ): (NonNullable<S> & { x: number }) | S {
-  if (scroll?.x !== undefined || !columns?.length) return scroll;
-  const widths = leafColumns(columns).map((column) => column.width);
+  if (!columns?.length) return scroll;
+  const leaves = leafColumns(columns);
+  const truncates = scroll?.x === 'max-content' && leaves.some((column) => column.ellipsis);
+  if (scroll?.x !== undefined && !truncates) return scroll;
+  const widths = leaves.map((column) => column.width);
   if (!widths.every((width): width is number => typeof width === 'number')) return scroll;
   const x = widths.reduce((sum, width) => sum + width, 0);
   return { ...scroll, x };

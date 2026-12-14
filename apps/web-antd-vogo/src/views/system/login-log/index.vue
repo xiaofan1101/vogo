@@ -33,11 +33,11 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('system.texts.userName'), width: 140 },
+  { dataIndex: 'username', ellipsis: true, title: $t('system.texts.userName'), width: 140 },
   { dataIndex: 'ip', title: $t('system.texts.loginIp'), width: 140 },
-  { dataIndex: 'location', title: $t('system.texts.loginLocation'), width: 160 },
-  { dataIndex: 'browser', title: $t('system.texts.browser'), width: 140 },
-  { dataIndex: 'os', title: $t('system.texts.operatingSystem'), width: 140 },
+  { dataIndex: 'location', ellipsis: true, title: $t('system.texts.loginLocation'), width: 160 },
+  { dataIndex: 'browser', ellipsis: true, title: $t('system.texts.browser'), width: 140 },
+  { dataIndex: 'os', ellipsis: true, title: $t('system.texts.operatingSystem'), width: 140 },
   { dataIndex: 'msg', title: $t('system.texts.message'), ellipsis: true, width: 260 },
   {
     customRender: renderDateTimeCell,

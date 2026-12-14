@@ -80,7 +80,7 @@ const PREVIEW_TYPES = new Set([
 const showStorageConfig = computed(() => dataSource.value.some((item) => item.storageConfigName));
 const columns = computed(() => [
   { key: 'preview', title: $t('system.texts.preview'), width: 80 },
-  { dataIndex: 'name', title: $t('system.texts.fileName'), width: 280 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.fileName'), width: 280 },
   { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
   { dataIndex: 'size', title: $t('system.texts.fileSize'), width: 120 },
   { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
@@ -93,7 +93,7 @@ const columns = computed(() => [
         },
       ]
     : []),
-  { dataIndex: 'mimeType', title: $t('system.texts.mimeType'), width: 180 },
+  { dataIndex: 'mimeType', ellipsis: true, title: $t('system.texts.mimeType'), width: 180 },
   { dataIndex: 'createdByName', title: $t('system.texts.uploadedBy'), width: 140 },
   {
     customRender: renderDateTimeCell,

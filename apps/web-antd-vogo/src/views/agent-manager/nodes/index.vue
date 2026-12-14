@@ -56,10 +56,20 @@ const connectionMap = computed(() => {
   return result;
 });
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('agent-manager.nodes.name'), width: 230 },
-  { dataIndex: 'machineId', title: $t('agent-manager.nodes.machineId'), width: 220 },
-  { dataIndex: 'agentId', title: $t('agent-manager.nodes.agentId'), width: 220 },
-  { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 190 },
+  { dataIndex: 'name', ellipsis: true, title: $t('agent-manager.nodes.name'), width: 230 },
+  {
+    dataIndex: 'machineId',
+    ellipsis: true,
+    title: $t('agent-manager.nodes.machineId'),
+    width: 220,
+  },
+  { dataIndex: 'agentId', ellipsis: true, title: $t('agent-manager.nodes.agentId'), width: 220 },
+  {
+    dataIndex: 'environmentName',
+    ellipsis: true,
+    title: $t('agent-manager.common.environment'),
+    width: 190,
+  },
   { dataIndex: 'runtime', title: $t('agent-manager.nodes.runtime'), width: 210 },
   { dataIndex: 'labels', title: $t('agent-manager.nodes.labels'), width: 260 },
   { dataIndex: 'slots', title: $t('agent-manager.nodes.slots'), width: 130 },
@@ -317,18 +327,23 @@ useFieldAccess('agent-manager:node');
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'name'">
-            <div class="font-medium">{{ record.name || record.agentId }}</div>
+            <div class="truncate font-medium" :title="record.name || record.agentId">
+              {{ record.name || record.agentId }}
+            </div>
             <div class="text-xs text-muted-foreground">{{ record.agentType }}</div>
           </template>
           <template v-else-if="column.dataIndex === 'machineId'">
-            <span class="font-mono text-xs">{{ record.machineId }}</span>
+            <span class="font-mono text-xs" :title="record.machineId">{{ record.machineId }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'agentId'">
-            <span class="font-mono text-xs">{{ record.agentId }}</span>
+            <span class="font-mono text-xs" :title="record.agentId">{{ record.agentId }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'environmentName'">
-            <div>{{ record.environmentName }}</div>
-            <div class="font-mono text-xs text-muted-foreground">
+            <div class="truncate" :title="record.environmentName">{{ record.environmentName }}</div>
+            <div
+              class="truncate font-mono text-xs text-muted-foreground"
+              :title="record.environmentCode"
+            >
               {{ record.environmentCode }}
             </div>
           </template>

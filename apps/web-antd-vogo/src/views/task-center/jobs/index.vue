@@ -73,7 +73,7 @@ const filters = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('task-center.jobs.name'), width: 220 },
+  { dataIndex: 'name', ellipsis: true, title: $t('task-center.jobs.name'), width: 220 },
   { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 170 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
@@ -349,8 +349,10 @@ useFieldAccess('job-center:job');
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'name'">
-          <div class="font-medium">{{ record.name }}</div>
-          <div class="font-mono text-xs text-muted-foreground">{{ record.code }}</div>
+          <div class="truncate font-medium" :title="record.name">{{ record.name }}</div>
+          <div class="truncate font-mono text-xs text-muted-foreground" :title="record.code">
+            {{ record.code }}
+          </div>
         </template>
         <template v-else-if="column.dataIndex === 'triggerType'">
           {{ $t(`task-center.options.schedule.${record.triggerType}`) }}

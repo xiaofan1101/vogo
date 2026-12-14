@@ -249,7 +249,10 @@ onMounted(reload);
             <a-col :lg="8" :span="24">
               <a-card class="h-full" size="small">
                 <div class="text-xs text-gray-400">{{ $t('system.subscription.package') }}</div>
-                <div class="mt-1 text-lg font-medium">
+                <div
+                  class="mt-1 line-clamp-2 text-lg font-medium break-words"
+                  :title="overview.packageName"
+                >
                   {{ overview.packageName || $t('system.subscription.noPackage') }}
                 </div>
                 <div class="mt-2 text-xs text-gray-400">

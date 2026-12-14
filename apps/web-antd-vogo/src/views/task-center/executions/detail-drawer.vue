@@ -367,14 +367,19 @@ onUnmounted(() => {
             :scroll="{ x: 'max-content' }"
             :columns="[
               { dataIndex: 'shardIndex', title: '#', width: 65 },
-              { dataIndex: 'agentName', title: 'Agent' },
+              { dataIndex: 'agentName', ellipsis: true, title: 'Agent', width: 160 },
               {
                 dataIndex: 'currentAttempt',
                 title: $t('task-center.executions.attempt'),
                 width: 100,
               },
               { key: 'attempts', title: $t('task-center.executions.attempts'), width: 130 },
-              { dataIndex: 'error', title: $t('task-center.executions.error') },
+              {
+                dataIndex: 'error',
+                ellipsis: true,
+                title: $t('task-center.executions.error'),
+                width: 260,
+              },
               { key: 'shardResult', title: $t('task-center.executions.shardResult'), width: 110 },
               { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
             ]"

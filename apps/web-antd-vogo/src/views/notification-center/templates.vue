@@ -30,8 +30,8 @@ const loading = ref(false);
 const filters = reactive({ keyword: '', status: undefined as number | undefined });
 const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
 const columns = computed(() => [
-  { title: t('templateName'), key: 'name', width: 220 },
-  { title: t('subject'), dataIndex: 'title', width: 300 },
+  { title: t('templateName'), ellipsis: true, key: 'name', width: 220 },
+  { title: t('subject'), dataIndex: 'title', ellipsis: true, width: 300 },
   { title: t('channel'), key: 'channels', width: 240 },
   { title: t('status'), key: 'status', width: 100 },
   { customRender: renderDateTimeCell, title: t('updatedAt'), dataIndex: 'updatedAt', width: 180 },
@@ -153,8 +153,10 @@ onMounted(load);
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <div class="font-medium">{{ record.name }}</div>
-          <code class="text-xs text-muted-foreground">{{ record.code }}</code>
+          <div class="truncate font-medium" :title="record.name">{{ record.name }}</div>
+          <code class="block truncate text-xs text-muted-foreground" :title="record.code">
+            {{ record.code }}
+          </code>
         </template>
         <template v-else-if="column.key === 'channels'">
           <a-tag v-for="channel in record.channels" :key="channel" class="!my-1">

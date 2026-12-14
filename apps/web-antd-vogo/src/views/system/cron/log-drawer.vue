@@ -97,8 +97,13 @@ const columns = computed(() => [
   ...(props.task
     ? []
     : [
-        { dataIndex: 'taskName', title: $t('system.texts.taskName'), width: 180 },
-        { dataIndex: 'invokeTarget', title: $t('system.texts.invocationTarget'), width: 200 },
+        { dataIndex: 'taskName', ellipsis: true, title: $t('system.texts.taskName'), width: 180 },
+        {
+          dataIndex: 'invokeTarget',
+          ellipsis: true,
+          title: $t('system.texts.invocationTarget'),
+          width: 200,
+        },
       ]),
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 110 },

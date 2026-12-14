@@ -50,11 +50,11 @@ const searchForm = reactive<GenApi.ListParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'id', title: 'ID', width: 60 },
+  { dataIndex: 'id', title: 'ID', width: 170 },
   { dataIndex: 'genType', title: $t('dev.texts.generationType'), width: 100 },
-  { dataIndex: 'tableName', title: $t('dev.texts.databaseTable2'), width: 160 },
-  { dataIndex: 'varName', title: $t('dev.texts.entityName'), width: 140 },
-  { dataIndex: 'businessName', title: $t('dev.texts.generationName'), width: 140 },
+  { dataIndex: 'tableName', ellipsis: true, title: $t('dev.texts.databaseTable2'), width: 160 },
+  { dataIndex: 'varName', ellipsis: true, title: $t('dev.texts.entityName'), width: 140 },
+  { dataIndex: 'businessName', ellipsis: true, title: $t('dev.texts.generationName'), width: 140 },
   { dataIndex: 'genStatus', title: $t('dev.texts.generationStatus'), width: 100 },
   {
     customRender: renderDateTimeCell,

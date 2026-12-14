@@ -45,8 +45,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('tenant.package.name'), width: 220 },
-  { dataIndex: 'code', title: $t('tenant.package.code'), width: 180 },
+  { dataIndex: 'name', ellipsis: true, title: $t('tenant.package.name'), width: 220 },
+  { dataIndex: 'code', ellipsis: true, title: $t('tenant.package.code'), width: 180 },
   { dataIndex: 'maxUsers', title: $t('tenant.package.maxUsers'), width: 110 },
   { dataIndex: 'maxStorage', title: $t('tenant.package.maxStorage'), width: 120 },
   { dataIndex: 'monthlyPriceCents', title: $t('tenant.package.monthlyPrice'), width: 110 },

@@ -90,6 +90,7 @@ export async function setPostStatusApi(ids: string[], status: number) {
 - 外框用 `BusinessDataView`（标题、`#search`、`#actions` 插槽，自动提供「导出」按钮；传 `resource` 后出现回收站入口）。
 - 搜索栏写在 `#search` 插槽的 `<a-form layout="inline">` 里，查询项带 `data-field="<字段>" data-field-query`（字段权限按它隐藏）；其余条件放进 `ListMoreFilters`（`completeListFilterFields('<资源>', ...)` + `buildListFilterParams`）。
 - 列定义写在 `index.vue` 的 `const columns = computed(() => [...])`，切换语言时标题会更新；每列写像素 `width`，末尾接 `...createAuditColumns()` 和操作列。
+- 名称、编码、标题、标识这类用户填写、可能很长的文字列加 `ellipsis: true`：单行显示，超出省略，悬停看全文。用 `bodyCell` 自定义的单元格里，文字元素加 `truncate` 和 `:title`；同一格里还有标签时，外层用 `flex min-w-0`，文字用 `min-w-0 truncate`，标签用 `shrink-0`。表格里有省略列时，表格封装会把 `max-content` 改成按各列宽之和滚动（固定布局），省略才生效；不写省略的列在固定布局下按列宽换行。
 - 表格是 `<a-table :scroll="{ x: 'max-content' }" :row-selection row-key="id">`，分页用 `reactive({ current, pageSize, total })`。
 - 批量操作用 `useTableBatchSelection` + `<TableBatchActions>`；状态列用 `<TableStatusSwitch>`。
 - 单条删除用 `Modal.confirm`，`onOk` 里依次调接口、`clearBatchSelection()`、`message.success`、重新加载。

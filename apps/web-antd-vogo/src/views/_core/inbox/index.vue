@@ -239,7 +239,13 @@ onBeforeUnmount(() => {
             class="!h-auto max-w-full !whitespace-normal !px-0 !text-start"
             @click="openDetail(record.id)"
           >
-            <span :class="{ 'font-semibold': !record.isRead }">{{ record.title }}</span>
+            <span
+              class="line-clamp-2 break-words"
+              :class="{ 'font-semibold': !record.isRead }"
+              :title="record.title"
+            >
+              {{ record.title }}
+            </span>
           </a-button>
         </template>
         <template v-else-if="column.key === 'sourceKind'">

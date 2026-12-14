@@ -165,9 +165,9 @@ const orderColumns = computed(() => [
 ]);
 
 const invoiceColumns = computed(() => [
-  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 150 },
+  { dataIndex: 'tenantName', ellipsis: true, title: $t('tenant.common.tenant'), width: 150 },
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
-  { dataIndex: 'title', title: $t('tenant.commerce.invoiceTitle'), width: 180 },
+  { dataIndex: 'title', ellipsis: true, title: $t('tenant.commerce.invoiceTitle'), width: 180 },
   { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: 150 },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
   { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 100 },
@@ -182,9 +182,9 @@ const invoiceColumns = computed(() => [
 ]);
 
 const contractColumns = computed(() => [
-  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 150 },
+  { dataIndex: 'tenantName', ellipsis: true, title: $t('tenant.common.tenant'), width: 150 },
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
-  { dataIndex: 'name', title: $t('tenant.commerce.contractName'), width: 220 },
+  { dataIndex: 'name', ellipsis: true, title: $t('tenant.commerce.contractName'), width: 220 },
   { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 100 },
   {
     customRender: renderDateTimeCell,
@@ -630,6 +630,14 @@ useFieldAccess('tenant:order');
           "
         >
           <template #bodyCell="{ column, record }">
+            <!-- 租户名、套餐名最长 100 字：最多显示两行，完整内容悬停查看。 -->
+            <template
+              v-if="column.dataIndex === 'tenantName' || column.dataIndex === 'packageName'"
+            >
+              <span class="line-clamp-2 break-words" :title="record[column.dataIndex]">
+                {{ record[column.dataIndex] }}
+              </span>
+            </template>
             <template v-if="column.dataIndex === 'amountCents'">
               {{ money(record.amountCents) }}
             </template>

@@ -82,7 +82,19 @@ describe('table column widths', () => {
       const script = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
         .map((match) => match[1])
         .join('\n');
-      const ast = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      // 模板里直接写在 :columns="[...]" 上的列定义也要检查：漏写宽度的列会占满整行。
+      const templateColumns = tableOpeningTags(source)
+        .map((table) => /:columns="(\[[^"]*\])"/.exec(table.source)?.[1])
+        .filter((value): value is string => Boolean(value))
+        .map((value, index) => `const templateColumns${index} = ${value};`)
+        .join('\n');
+      const ast = ts.createSourceFile(
+        file,
+        `${script}\n${templateColumns}`,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+      );
 
       function visit(node: ts.Node) {
         if (ts.isObjectLiteralExpression(node)) {

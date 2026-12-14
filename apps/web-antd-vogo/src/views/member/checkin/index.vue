@@ -27,7 +27,7 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ memberId: '' });
 const dateRange = ref<[string, string]>();
 const columns = computed(() => [
-  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
+  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
   { dataIndex: 'rewardPoints', title: $t('operations.member.rewardPoints'), width: 120 },
   {
@@ -122,8 +122,8 @@ onMounted(loadData);
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'memberInfo'">
-            <div>{{ record.username || '—' }}</div>
-            <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+            <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
+            <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
           </template>
         </template>
       </a-table>

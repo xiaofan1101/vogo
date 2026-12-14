@@ -52,8 +52,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.postName'), width: 220 },
-  { dataIndex: 'code', title: $t('system.texts.postCode'), width: 180 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.postName'), width: 220 },
+  { dataIndex: 'code', ellipsis: true, title: $t('system.texts.postCode'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),

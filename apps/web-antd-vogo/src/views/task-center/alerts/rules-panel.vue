@@ -249,7 +249,7 @@ useFieldAccess('job-center:alert');
     <a-table
       :scroll="{ x: 'max-content' }"
       :columns="[
-        { dataIndex: 'name', title: $t('task-center.alertRules.name') },
+        { dataIndex: 'name', ellipsis: true, title: $t('task-center.alertRules.name'), width: 240 },
         { dataIndex: 'jobId', title: $t('task-center.executions.job'), width: 180 },
         { dataIndex: 'channel', title: $t('task-center.alertRules.channel'), width: 140 },
         { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },

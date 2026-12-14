@@ -99,7 +99,7 @@ const rows = computed(() => {
 // 接口分类和接口名称由服务端按界面语言翻译或选好；没有服务名时显示服务编码。
 const serviceName = (api: APIRegistration) => api.serviceName || api.service;
 const apiColumns = computed(() => [
-  { title: t('api'), key: 'name', width: 240 },
+  { title: t('api'), ellipsis: true, key: 'name', width: 240 },
   { title: t('route'), key: 'route', width: 360 },
   { title: t('service'), key: 'service', width: 140 },
   { title: t('accessMode'), key: 'authMode', width: 130 },
@@ -107,7 +107,7 @@ const apiColumns = computed(() => [
   { title: t('actions'), key: 'action', fixed: 'right' as const, width: 155 },
 ]);
 const tokenColumns = computed(() => [
-  { title: t('tokenName'), dataIndex: 'name', width: 220 },
+  { title: t('tokenName'), dataIndex: 'name', ellipsis: true, width: 220 },
   { title: t('tokenId'), dataIndex: 'tokenKey', width: 275 },
   { title: t('role'), dataIndex: 'roleName', width: 155 },
   { title: t('expiresAt'), key: 'expiresAt', width: 190 },
@@ -344,8 +344,8 @@ onMounted(load);
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <strong>{{ record.name }}</strong
-          ><small class="api-subtext">{{ record.code }}</small>
+          <strong class="block truncate" :title="record.name">{{ record.name }}</strong
+          ><small class="api-subtext truncate" :title="record.code">{{ record.code }}</small>
         </template>
         <template v-else-if="column.key === 'service'">
           {{ serviceName(record) }}

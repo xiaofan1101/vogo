@@ -63,8 +63,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.dictionaryName'), width: 220 },
-  { dataIndex: 'type', title: $t('system.texts.dictionaryType'), width: 220 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.dictionaryName'), width: 220 },
+  { dataIndex: 'type', ellipsis: true, title: $t('system.texts.dictionaryType'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
@@ -319,13 +319,15 @@ useFieldAccess('system:dict-type');
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'name'">
-          {{ record.name }}
-          <a-tag v-if="record.isBuiltin" class="ms-1">
-            {{ $t('system.texts.builtinDictionary') }}
-          </a-tag>
-          <a-tag v-if="record.inherited" class="ms-1" color="blue">
-            {{ $t('system.texts.platformDictionary') }}
-          </a-tag>
+          <div class="flex min-w-0 items-center gap-1">
+            <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
+            <a-tag v-if="record.isBuiltin" class="shrink-0">
+              {{ $t('system.texts.builtinDictionary') }}
+            </a-tag>
+            <a-tag v-if="record.inherited" class="shrink-0" color="blue">
+              {{ $t('system.texts.platformDictionary') }}
+            </a-tag>
+          </div>
         </template>
         <template v-if="column.dataIndex === 'status'">
           <TableStatusSwitch

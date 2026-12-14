@@ -65,7 +65,13 @@ watch(() => [props.deptId, props.sourceId, props.unassigned, canView.value], sea
   immediate: true,
 });
 const columns = computed(() => [
-  { key: 'displayName', dataIndex: 'displayName', title: t('displayName'), width: 150 },
+  {
+    key: 'displayName',
+    dataIndex: 'displayName',
+    ellipsis: true,
+    title: t('displayName'),
+    width: 150,
+  },
   { key: 'sourceName', dataIndex: 'sourceName', title: t('sourceName'), width: 150 },
   { key: 'primaryDept', dataIndex: 'primaryDept', title: t('primaryDept'), width: 200 },
   {
@@ -208,7 +214,9 @@ async function saveAssociation() {
           <span v-else>{{ record.sourceName }}</span>
         </template>
         <template v-else-if="column.key === 'displayName'">
-          <span>{{ record.displayName || record.username }}</span>
+          <span :title="record.displayName || record.username">
+            {{ record.displayName || record.username }}
+          </span>
         </template>
         <template v-else-if="column.key === 'primaryDept'">
           <span>{{

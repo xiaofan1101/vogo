@@ -70,17 +70,17 @@ const { hasAccessByCodes } = useAccess();
 // 发布、下线和修改已发布的文档都要求“发布文档”权限：没有权限时状态不可改，已发布的文档不能编辑。
 const canPublish = computed(() => hasAccessByCodes(['cms:doc:publish']));
 const categoryColumns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.docs.categoryName'), width: 220 },
-  { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
+  { dataIndex: 'name', ellipsis: true, title: $t('operations.docs.categoryName'), width: 220 },
+  { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 const documentColumns = computed(() => [
-  { dataIndex: 'title', title: $t('operations.docs.documentTitle'), width: 260 },
-  { dataIndex: 'categoryName', title: $t('operations.docs.category'), width: 180 },
-  { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
+  { dataIndex: 'title', ellipsis: true, title: $t('operations.docs.documentTitle'), width: 260 },
+  { dataIndex: 'categoryName', ellipsis: true, title: $t('operations.docs.category'), width: 180 },
+  { dataIndex: 'slug', ellipsis: true, title: $t('operations.docs.slug'), width: 180 },
   {
     customRender: renderDateTimeCell,
     dataIndex: 'publishedAt',

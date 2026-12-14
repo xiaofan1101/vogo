@@ -59,8 +59,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.taskName'), width: 220 },
-  { dataIndex: 'groupName', title: $t('system.texts.taskGroup'), width: 120 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.taskName'), width: 220 },
+  { dataIndex: 'groupName', ellipsis: true, title: $t('system.texts.taskGroup'), width: 120 },
   {
     dataIndex: 'invokeTarget',
     title: $t('system.texts.invocationTarget'),

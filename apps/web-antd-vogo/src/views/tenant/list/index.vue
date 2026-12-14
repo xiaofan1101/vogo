@@ -353,7 +353,9 @@ useFieldAccess('tenant');
 
         <!-- Package -->
         <template v-if="column.dataIndex === 'packageName'">
-          <a-tag color="blue">{{ record.packageName }}</a-tag>
+          <a-tag class="max-w-48 truncate align-middle" color="blue" :title="record.packageName">
+            {{ record.packageName }}
+          </a-tag>
         </template>
 
         <!-- Contact -->

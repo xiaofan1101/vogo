@@ -131,6 +131,21 @@ describe('table column resizing', () => {
     ).toBeUndefined();
   });
 
+  // max-content 时 Ant Design 按内容排版，单行省略的列会按全文撑开，省略不生效；有省略列时改按列宽之和滚动。
+  it('scrolls by the column widths instead of max-content when a column truncates its text', () => {
+    const columns = withResizableColumns(
+      [{ dataIndex: 'name', ellipsis: true, width: 200 }, ...COLUMNS.slice(1)],
+      {},
+    )!;
+
+    expect(scrollWithColumnWidths({ x: 'max-content' }, columns)).toEqual({ x: 570 });
+    expect(scrollWithColumnWidths({ x: 'max-content', y: 300 }, columns)).toEqual({
+      x: 570,
+      y: 300,
+    });
+    expect(scrollWithColumnWidths({ x: 1200 }, columns)).toEqual({ x: 1200 });
+  });
+
   it('freezes every column at its displayed width on the first drag so the others do not jump', () => {
     const root = renderedHeader({ action: 100, name: 230, 'owner.name': 180, status: 130 });
 

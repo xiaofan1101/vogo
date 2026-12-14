@@ -52,8 +52,8 @@ const formState = reactive<AgentManagerApi.RuntimeEnvironmentSaveParams & { tena
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('agent-manager.environments.name'), width: 240 },
-  { dataIndex: 'code', title: $t('agent-manager.environments.code'), width: 180 },
+  { dataIndex: 'name', ellipsis: true, title: $t('agent-manager.environments.name'), width: 240 },
+  { dataIndex: 'code', ellipsis: true, title: $t('agent-manager.environments.code'), width: 180 },
   { dataIndex: 'nodes', title: $t('agent-manager.environments.nodes'), width: 150 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   ...createAuditColumns(),
@@ -332,18 +332,18 @@ useFieldAccess('agent-manager:environment');
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'name'">
-            <div class="font-medium">
-              {{ record.name }}
-              <a-tag v-if="record.isDefault" color="blue">
+            <div class="flex min-w-0 items-center gap-1 font-medium">
+              <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
+              <a-tag v-if="record.isDefault" class="shrink-0" color="blue">
                 {{ $t('agent-manager.environments.default') }}
               </a-tag>
             </div>
-            <div class="truncate text-xs text-muted-foreground">
+            <div class="truncate text-xs text-muted-foreground" :title="record.description">
               {{ record.description || '-' }}
             </div>
           </template>
           <template v-else-if="column.dataIndex === 'code'">
-            <span class="font-mono text-xs">{{ record.code }}</span>
+            <span class="font-mono text-xs" :title="record.code">{{ record.code }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'nodes'">
             {{ record.onlineCount }} / {{ record.nodeCount }}

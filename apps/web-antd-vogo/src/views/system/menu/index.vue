@@ -46,13 +46,18 @@ const menuTypeMap = computed<Record<number, string>>(() => ({
 }));
 
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('system.texts.menuTitle'), width: 200 },
-  { dataIndex: 'name', title: $t('system.texts.menuName'), width: 160 },
-  { dataIndex: 'icon', title: $t('system.texts.icon'), width: 160 },
+  { dataIndex: 'title', ellipsis: true, title: $t('system.texts.menuTitle'), width: 200 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.menuName'), width: 160 },
+  { dataIndex: 'icon', ellipsis: true, title: $t('system.texts.icon'), width: 160 },
   { dataIndex: 'type', title: $t('system.texts.type'), width: 80 },
-  { dataIndex: 'path', title: $t('system.texts.routePath'), width: 180 },
-  { dataIndex: 'component', title: $t('system.texts.componentPath'), width: 200 },
-  { dataIndex: 'authCode', title: $t('system.texts.permissionIdentifier'), width: 160 },
+  { dataIndex: 'path', ellipsis: true, title: $t('system.texts.routePath'), width: 180 },
+  { dataIndex: 'component', ellipsis: true, title: $t('system.texts.componentPath'), width: 200 },
+  {
+    dataIndex: 'authCode',
+    ellipsis: true,
+    title: $t('system.texts.permissionIdentifier'),
+    width: 160,
+  },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   ...createAuditColumns(),
@@ -298,7 +303,7 @@ function handleListReset() {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'title'">
-          {{ record.title }}
+          <span :title="record.title">{{ record.title }}</span>
         </template>
         <template v-else-if="column.dataIndex === 'type'">
           <a-tag

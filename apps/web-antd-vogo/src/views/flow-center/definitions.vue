@@ -117,8 +117,10 @@ const columns = computed(() => [
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <strong>{{ record.name }}</strong>
-          <div class="text-xs text-muted-foreground">{{ record.code }}</div>
+          <strong class="block truncate" :title="record.name">{{ record.name }}</strong>
+          <div class="truncate text-xs text-muted-foreground" :title="record.code">
+            {{ record.code }}
+          </div>
         </template>
         <template v-else-if="column.key === 'status'">
           <a-tag :color="record.enabled ? 'green' : 'default'">

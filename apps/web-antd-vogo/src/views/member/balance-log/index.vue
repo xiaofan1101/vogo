@@ -33,7 +33,7 @@ const rows = ref<MemberApi.BalanceLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ changeType: '', memberId: '' });
 const columns = computed(() => [
-  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
+  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'changeType', title: $t('operations.member.changeType'), width: 120 },
   { dataIndex: 'amount', title: $t('operations.member.amount'), width: 120 },
   { dataIndex: 'beforeBalance', title: $t('operations.member.beforeBalance'), width: 130 },
@@ -130,8 +130,8 @@ function handleListReset() {
       >
         <template #bodyCell="{ column, record, text }">
           <template v-if="column.key === 'memberInfo'">
-            <div>{{ record.username || '—' }}</div>
-            <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+            <div class="truncate" :title="record.username">{{ record.username || '—' }}</div>
+            <div class="truncate font-mono text-xs text-gray-500">{{ record.memberId }}</div>
           </template>
           <template
             v-else-if="

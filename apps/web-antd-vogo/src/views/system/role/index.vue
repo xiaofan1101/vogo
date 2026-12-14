@@ -61,8 +61,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.roleName'), width: 200 },
-  { dataIndex: 'code', title: $t('system.texts.roleCode'), width: 180 },
+  { dataIndex: 'name', ellipsis: true, title: $t('system.texts.roleName'), width: 200 },
+  { dataIndex: 'code', ellipsis: true, title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
@@ -303,12 +303,12 @@ useFieldAccess('system:role');
           />
         </template>
         <template v-if="column.dataIndex === 'name'">
-          <a-space>
-            <span>{{ record.name }}</span>
-            <a-tag v-if="record.isBuiltin" color="blue">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="min-w-0 truncate" :title="record.name">{{ record.name }}</span>
+            <a-tag v-if="record.isBuiltin" class="shrink-0" color="blue">
               {{ $t('system.texts.builtInRole') }}
             </a-tag>
-          </a-space>
+          </div>
         </template>
         <template v-if="column.dataIndex === 'dataScope'">
           <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>

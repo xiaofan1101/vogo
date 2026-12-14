@@ -73,8 +73,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 250 },
-  { key: 'contactInfo', title: $t('member.list.contactInfo'), width: 220 },
+  { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 250 },
+  { ellipsis: true, key: 'contactInfo', title: $t('member.list.contactInfo'), width: 220 },
   { dataIndex: 'levelName', title: $t('member.list.level'), width: 120 },
   { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
   { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
@@ -357,20 +357,23 @@ async function reloadAfterGroup() {
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'memberInfo'">
-          <div class="font-medium">{{ record.username }}</div>
-          <div class="text-xs text-gray-500">
+          <div class="truncate font-medium" :title="record.username">{{ record.username }}</div>
+          <div
+            class="truncate text-xs text-gray-500"
+            :title="[record.nickname, record.realName].filter(Boolean).join(' · ')"
+          >
             {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
           </div>
-          <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
+          <div class="truncate font-mono text-xs text-gray-400">{{ record.userId }}</div>
         </template>
         <template v-else-if="column.key === 'contactInfo'">
-          <div>{{ record.phone || '—' }}</div>
-          <div class="text-xs text-gray-500">
-            {{ record.email || '—' }}
+          <div class="truncate">{{ record.phone || '—' }}</div>
+          <div class="flex min-w-0 items-center gap-1 text-xs text-gray-500">
+            <span class="min-w-0 truncate" :title="record.email">{{ record.email || '—' }}</span>
             <a-tag
               v-if="record.email"
               :color="record.emailVerified ? 'green' : 'default'"
-              class="ms-1"
+              class="shrink-0"
             >
               {{
                 record.emailVerified

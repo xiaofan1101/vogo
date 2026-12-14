@@ -50,8 +50,8 @@ const form = reactive({
 });
 const parentOptions = computed(() => rows.value.filter((item) => item.id !== form.id));
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.member.menuName'), width: 220 },
-  { dataIndex: 'path', title: $t('operations.member.path'), width: 220 },
+  { dataIndex: 'name', ellipsis: true, title: $t('operations.member.menuName'), width: 220 },
+  { dataIndex: 'path', ellipsis: true, title: $t('operations.member.path'), width: 220 },
   { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 100 },
   { dataIndex: 'external', title: $t('operations.member.external'), width: 100 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },

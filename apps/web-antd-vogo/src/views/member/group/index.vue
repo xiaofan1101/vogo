@@ -56,8 +56,8 @@ const form = reactive({
   status: 1,
 });
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.member.groupName'), width: 200 },
-  { dataIndex: 'code', title: $t('operations.common.code'), width: 160 },
+  { dataIndex: 'name', ellipsis: true, title: $t('operations.member.groupName'), width: 200 },
+  { dataIndex: 'code', ellipsis: true, title: $t('operations.common.code'), width: 160 },
   { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions'), width: 260 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 90 },

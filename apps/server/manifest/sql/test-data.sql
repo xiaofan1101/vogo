@@ -10,7 +10,10 @@
 --       控制台也不会停在出错的事务里；成功结束即已提交。不要在手动提交模式下执行，否则还要自己提交。
 -- 重复执行: 测试租户已存在（或保留区间里已有测试数据）时直接报错退出，不覆盖；先执行清理 SQL 再装入。
 -- 密码: 不在文件里写固定密码。装入时用 pgcrypto 随机生成，bcrypt（cost 10，$2a$ 前缀，与 Go 的
---       golang.org/x/crypto/bcrypt 兼容）后入库，明文只在执行时用 NOTICE 打印一次，请当场记下。
+--       golang.org/x/crypto/bcrypt 兼容）后入库，明文只在执行成功时用 NOTICE 打印在输出最后，请当场记下。
+-- 登录: 后台登录页按访问的域名识别租户，没有租户编号输入框。测试租户绑定域名 vogo-test.localhost，后台地址
+--       http://vogo-test.localhost:8888/admin/；用 http://localhost:8888/admin/ 登录的是平台租户 default。
+--       执行成功后，输出最后逐行打印测试租户、域名、后台地址、管理员账号和密码，可直接复制。
 --
 -- 编号约定（清理 SQL 按这个约定删除，新增测试数据必须遵守）:
 --   测试数据的数字编号一律落在保留区间 [9000000000000000000, 9223372036854775807]（bigint 上限），运行时雪花编号约 2.1e18，
@@ -298,7 +301,7 @@ BEGIN
     INSERT INTO public.tenant (id, name, status, remark, package_id, contact_name, contact_phone, contact_email, domain,
                                expire_at, grace_days, sort, created_by, archive_status)
     VALUES ('vogo_test', '测试租户（vogo_test）', 1, '手工测试数据专用租户，执行 test-data-cleanup.sql 整体删除',
-            package_id, '测试联系人', '13800000000', 'vogo_test@example.com', '',
+            package_id, '测试联系人', '13800000000', 'vogo_test@example.com', 'vogo-test.localhost',
             date_trunc('second', now()) + interval '1 year', 7, 0, actor, 'active');
 
     -- 2.3 切到测试租户上下文（tenancy.SetTenantScopeTx），写租户内数据
@@ -1404,11 +1407,11 @@ VALUES (9000000000205500001, 'default', 9000000000203500001, 9000000000204500001
 INSERT INTO shared.tenant_member (id, tenant_id, user_id, username, phone, email, password, nickname, gender, level_id, group_id,
                                   points, balance, status, register_at, register_ip, remark, created_by, deleted_by, deleted_at)
 VALUES
-  (9000000000201500001, 'default', 'vd00500001', 'vd_member_vip', '13500000001', 'vd_member_vip@example.com', current_setting('vogo_testdata.user_password_hash'),
+  (9000000000201500001, 'default', 'vd00500001', 'vd_member_vip', '19900500001', 'vd_member_vip@example.com', current_setting('vogo_testdata.user_password_hash'),
    '平台测试-钻石会员', 1, 9000000000202500001, 9000000000203500001, 1, 50000, 1, now() - interval '50 days', '203.0.113.51', '', 1, NULL, NULL),
-  (9000000000201500002, 'default', 'vd00500002', 'vd_member_disabled', '13500000002', '', current_setting('vogo_testdata.user_password_hash'),
+  (9000000000201500002, 'default', 'vd00500002', 'vd_member_disabled', '19900500002', '', current_setting('vogo_testdata.user_password_hash'),
    '平台测试-停用会员', 0, 610001, NULL, 0, 0, 2, now() - interval '40 days', '203.0.113.52', '停用', 1, NULL, NULL),
-  (9000000000201500003, 'default', 'vd00500003', 'vd_member_deleted', '13500000003', '', current_setting('vogo_testdata.user_password_hash'),
+  (9000000000201500003, 'default', 'vd00500003', 'vd_member_deleted', '19900500003', '', current_setting('vogo_testdata.user_password_hash'),
    '平台测试-已删除会员', 0, 610001, NULL, 0, 0, 1, now() - interval '30 days', '203.0.113.53', '在回收站里', 1, 1, now() - interval '1 day');
 
 INSERT INTO shared.tenant_member_points_log (id, tenant_id, member_id, change_type, points, balance, reason, created_by, request_id, created_at)
@@ -1433,7 +1436,9 @@ INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type
 VALUES
   (9000000000123501001, 'default', 'member', '会员短信登录', 'member.smsLogin',
    '{"enabled":false,"allowRegistration":false,"templateId":0,"configVersion":1,"securityVersion":1,"allowedPrefixes":["+86"],"hourLimit":5,"dayLimit":10,"tenantDayLimit":1000,"codeExpireMinutes":5,"maxAttempts":5,"resendIntervalSeconds":60}',
-   'json', 1, 0, '会员认证页保存，系统配置页不显示', 1, 1);
+   'json', 1, 0, '会员认证页保存，系统配置页不显示', 1, 1)
+-- 平台已经在会员认证页保存过短信登录配置时跳过这条，保留真实配置（清理只删保留区间的编号，不会动它）。
+ON CONFLICT (tenant_id, key) WHERE deleted_at IS NULL DO NOTHING;
 
 INSERT INTO shared.cms_category (id, tenant_id, pid, name, slug, type, status, sort, remark, created_by)
 VALUES (9000000000231500001, 'default', 0, '平台测试-平台公告', 'vd-platform-notes', 'doc', 1, 10, '', 1);
@@ -2225,6 +2230,9 @@ SELECT 9000000000011500800 + g,
 -- 7.2 请求分析：一分钟聚合桶（两个租户各一份）
 --     直方图上限依次为 10、25、50、100、250、500、1000、2500、5000ms 和更长（telemetryDurationUpperBounds），
 --     慢请求是 >= 1000ms（后三档），错误是 5xx，与 monitor_telemetry.go 的聚合方式一致。
+--     运行中的 Server 也把平台租户的真实请求按分钟写进这张表，唯一键是（租户、分钟、方法、路由、状态类）。平台侧测试桶
+--     用 /admin/vd-test/ 开头的路由，Server 不会注册这样的接口，所以既不会和已有的真实桶撞键，装入后也不会被真实请求累加进去。
+--     测试租户是这次新建的，没有真实桶，用真实路由。
 -- ============================================================================
 SET LOCAL app.tenant_id = 'vogo_test';
 
@@ -2268,9 +2276,9 @@ SET LOCAL app.tenant_id = 'default';
 WITH points AS (
     SELECT g AS i, date_trunc('minute', now()) - (144 - g) * interval '10 minutes' AS at FROM generate_series(1, 144) g
 ), routes(k, method, route, status_class, every) AS (
-    VALUES (1, 'GET', '/admin/platform/tenant/list', '2xx', 1),
-           (2, 'GET', '/admin/monitor/overview', '2xx', 3),
-           (3, 'POST', '/admin/platform/tenant/edit', '5xx', 12)
+    VALUES (1, 'GET', '/admin/vd-test/tenant/list', '2xx', 1),
+           (2, 'GET', '/admin/vd-test/monitor/overview', '2xx', 3),
+           (3, 'POST', '/admin/vd-test/tenant/edit', '5xx', 12)
 ), hist AS (
     SELECT p.at, r.method, r.route, r.status_class, p.i, r.k,
            ARRAY[
@@ -2626,7 +2634,9 @@ VALUES
    'default', 'vd_test_deleted_table', '平台测试-已删除的配置', 'vdtest', 'deletedTable', 'shared', '[]', 0, 0, '在回收站里', 1, NULL, 1, now() - interval '1 day'),
   (9000000000410500005, 'default', 10, 0, 'VdTestBoundary',
    '{"tree": {"titleColumn": "", "styleType": 1}, "headOps": [], "columnOps": [], "autoOps": [], "menu": {"pid": "0", "icon": "", "name": "", "sort": 0}, "presetStep": {"formGridCols": 4}}',
-   'default', 'vd_' || repeat('b', 60), '平台测试-' || repeat('注', 250), 'vd' || repeat('m', 30), repeat('n', 64), 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL);
+   'default', 'vd_' || repeat('b', 60), '平台测试-' || repeat('注', 250), 'vd' || repeat('m', 30), repeat('n', 64), 'shared', '[]', 0, 0, NULL, 1, NULL, NULL, NULL)
+-- 一张表只能有一条代码生成配置。平台已经给 sms_template 或 cms_category 建过配置时跳过对应的测试配置，保留真实配置。
+ON CONFLICT (tenant_id, table_name) WHERE deleted_at IS NULL DO NOTHING;
 INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name,
                               business_name, schema_name, master_columns, gen_status, menu_id, remark, created_by)
 SELECT 9000000000410500100 + g, 'default', 10, 0, 'VdTestTable' || lpad(g::text, 2, '0'),
@@ -3657,8 +3667,13 @@ BEGIN
         END IF;
     END LOOP;
     RAISE NOTICE '测试数据装入完成，共 % 行。', total_rows;
-    RAISE NOTICE '登录后台：租户 vogo_test，账号 admin，密码 %', current_setting('vogo_testdata.admin_password');
-    RAISE NOTICE '其余测试账号（vogo_test 和 default 里 vt_/vd_ 开头的后台账号、会员账号）共用密码 %',
+    RAISE NOTICE '测试租户：vogo_test';
+    RAISE NOTICE '测试租户域名：vogo-test.localhost';
+    RAISE NOTICE '测试租户后台地址：http://vogo-test.localhost:8888/admin/';
+    RAISE NOTICE '测试租户管理员账号：admin';
+    RAISE NOTICE '测试租户管理员密码：%', current_setting('vogo_testdata.admin_password');
+    RAISE NOTICE '平台租户后台地址：http://localhost:8888/admin/';
+    RAISE NOTICE '其余测试账号密码（vt_ 开头的属于测试租户，vd_ 开头的属于平台租户，后台账号和会员共用）：%',
         current_setting('vogo_testdata.user_password');
 END;
 END

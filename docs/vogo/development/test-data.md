@@ -27,6 +27,11 @@ docker exec -i vogo-postgres psql -U <账号> -d <库名> -v ON_ERROR_STOP=1 < a
 - **两个文件各只有一条语句（一个 DO 块）。** 自动提交模式下这条语句就是一个事务：中途任何一步出错都整体回滚，库保持执行前的样子，控制台也不会停在出错的事务里；看到最后的完成提示就已经提交了。装入大约 9000 行，在本机一秒左右完成。
 - **控制台报「current transaction is aborted」时先执行 `ROLLBACK;`。** 这说明这个控制台还停在之前一次出错的事务里，执行什么都会被忽略。
 - **库要先按当前初始化 SQL 建好表和种子。** 装入 SQL 会读平台菜单模板，按模板生成测试租户的菜单。
+- **可以装进正在使用的开发库，Server 开着也行。** 平台租户里的测试数据不和你已有的真实数据共用唯一键：
+  - 账号、编码、名称用 `vd_` 或「平台测试-」开头，编号在保留区间里；
+  - 请求分析的聚合桶用 `/admin/vd-test/` 开头的路由，Server 不会注册这样的接口，所以真实请求既不会和它撞键，也不会累加进去；
+  - 平台会员的手机号用 `199005` 开头的号段；
+  - 平台的短信登录配置（`member.smsLogin`），以及指向 `sms_template`、`cms_category` 两张真实表的代码生成配置，你库里已经有同一键时跳过，保留你的数据。
 - **重复执行会报错退出，不会覆盖。**
   - 测试租户已存在时，装入 SQL 报错退出：「测试租户 vogo_test 已存在」。
   - 保留编号区间里已有数据时，装入 SQL 也会报错退出。
@@ -38,7 +43,10 @@ docker exec -i vogo-postgres psql -U <账号> -d <库名> -v ON_ERROR_STOP=1 < a
   密码用 bcrypt 加密（cost 10，`$2a$` 前缀，和 Server 用的 `golang.org/x/crypto/bcrypt` 兼容）后入库。
 
   文件开头执行 `CREATE EXTENSION IF NOT EXISTS pgcrypto`。PostgreSQL 13 起 pgcrypto 是受信任扩展，库属主就能创建。如果执行账号建不了扩展，请先让 DBA 在这个库里装好 pgcrypto。清理 SQL 不删这个扩展。
-- **登录方式**：在后台登录页的租户编号填 `vogo_test`，账号 `admin`，密码用 NOTICE 里打印的那个。
+- **登录方式**：后台登录页没有租户编号输入框，按访问的域名识别租户。装入成功后输出最后逐行打印下面这些，可直接复制：测试租户、测试租户域名、测试租户后台地址、管理员账号、管理员密码、平台租户后台地址、其余测试账号密码。
+  - 测试租户 `vogo_test`：域名 `vogo-test.localhost`，后台地址 `http://vogo-test.localhost:8888/admin/`（`./scripts/vogo/vogo.sh` 启动的 Server 地址；单独用 `pnpm dev:antd-vogo` 起前端开发服务时把端口换成 5666）。账号 `admin` 用管理员密码，`vt_` 开头的账号用共用密码。
+  - 平台租户 `default`：后台地址 `http://localhost:8888/admin/`。`vd_` 开头的账号用共用密码；`admin` 是初始化种子里的平台管理员，用它原来的密码，测试数据不改它。
+  - Chrome、Edge、Firefox 会把 `*.localhost` 自动解析到本机。其他浏览器打不开时，在 `/etc/hosts` 加一行 `127.0.0.1 vogo-test.localhost`。
 
 ### 行级安全（RLS）
 

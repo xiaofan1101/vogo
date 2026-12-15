@@ -541,10 +541,6 @@ func LoadUserDeptScopeIds(ctx context.Context, tenantId string, userId int64) ([
 	return deptIds, nil
 }
 
-func replaceRoleDeptIds(ctx context.Context, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
-	return replaceRoleDeptIdsModel(dao.AdminRoleDept.Ctx(ctx), tenantId, roleId, deptIds, createdBy)
-}
-
 func ReplaceRoleDeptIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
 	return replaceRoleDeptIdsModel(dao.AdminRoleDept.Ctx(ctx).TX(tx), tenantId, roleId, deptIds, createdBy)
 }
@@ -561,27 +557,6 @@ func replaceRoleDeptIdsModel(roleDeptModel *gdb.Model, tenantId string, roleId i
 			Id:        snowflake.GenID(),
 			TenantId:  tenantId,
 			RoleId:    roleId,
-			DeptId:    deptId,
-			CreatedBy: createdBy,
-		}).Insert(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func replaceUserDeptScopeIds(ctx context.Context, tenantId string, userId int64, deptIds []int64, createdBy int64) error {
-	if _, err := dao.AdminUserDataScope.Ctx(ctx).Where(do.AdminUserDataScope{UserId: userId, TenantId: tenantId}).Delete(); err != nil {
-		return err
-	}
-	for _, deptId := range batchids.UniqueInt64s(deptIds) {
-		if deptId <= 0 {
-			continue
-		}
-		if _, err := dao.AdminUserDataScope.Ctx(ctx).Data(do.AdminUserDataScope{
-			Id:        snowflake.GenID(),
-			TenantId:  tenantId,
-			UserId:    userId,
 			DeptId:    deptId,
 			CreatedBy: createdBy,
 		}).Insert(); err != nil {

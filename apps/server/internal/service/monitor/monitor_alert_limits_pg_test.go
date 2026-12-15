@@ -7,13 +7,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/alertmail"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -313,5 +316,34 @@ func TestStaleTestEmailIsCancelledNotRequeuedPostgres(t *testing.T) {
 	}
 	if status, reason := deliveryState(t, id); status != "cancelled" || !strings.Contains(reason, "测试邮件") {
 		t.Fatalf("a stale test email = %s %q, want cancelled", status, reason)
+	}
+}
+
+// 测试邮件先登记成「发送中」占住本小时的额度再发送。发送失败时（测试进程没有登记平台发件账户，发送在配置检查处失败）
+// 这条登记要改成已取消并写明原因：留在「发送中」会一直占着额度（直到 10 分钟后被当成中断取消），管理员也看不到失败原因。
+func TestFailedMonitorTestEmailIsCancelledAndReleasesTheBudgetPostgres(t *testing.T) {
+	tenant := newMonitorAlertTenant(t)
+	if _, err := Monitor().AlertChannelTest(tenant.ctx, "email", tenant.email); err == nil {
+		t.Fatal("a test email without a platform sender account must report the failure")
+	}
+	rows, err := g.DB().GetAll(context.Background(), "SELECT incident_id,channel,status,error FROM shared.monitor_alert_delivery WHERE tenant_id=$1", tenant.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0]["incident_id"].Int64() != monitorAlertTestIncidentID || rows[0]["channel"].String() != "email" {
+		t.Fatalf("the test email was recorded as %v, want one email delivery outside any incident", rows)
+	}
+	if status, reason := rows[0]["status"].String(), rows[0]["error"].String(); status != "cancelled" || reason != "notification.smtp_config_incomplete" {
+		t.Fatalf("the failed test email = %s %q, want cancelled with the sender configuration reason", status, reason)
+	}
+	err = tenancy.Service().WithTenantContext(context.Background(), tenant.id, func(ctx context.Context, tx gdb.TX) error {
+		used, err := alertmail.UsedTx(ctx, tx, tenant.id, time.Now())
+		if err == nil && used != 0 {
+			return fmt.Errorf("the failed test email still counts %d emails against the hourly budget, want 0", used)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

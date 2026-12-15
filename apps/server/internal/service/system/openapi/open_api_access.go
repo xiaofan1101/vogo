@@ -18,18 +18,26 @@ import (
 )
 
 func ActiveManagedAPITenantTx(ctx context.Context, tx gdb.TX, tenant string) error {
+	_, err := activeManagedAPITenantTx(ctx, tx, tenant)
+	return err
+}
+
+// activeManagedAPITenantTx 同 ActiveManagedAPITenantTx，另外返回租户是否在恢复数据（维护中，和租户状态在同一条查询里带出）。
+// 维护中的写请求在开租户事务时已被拒绝（tenancy.GetTenantScope），这里只用它让读请求不写附带的记录（见 AuthorizeManagedOpenAPI）。
+func activeManagedAPITenantTx(ctx context.Context, tx gdb.TX, tenant string) (bool, error) {
 	var row struct {
-		Id       string
-		Status   int
-		ExpireAt *gtime.Time
+		Id        string
+		Status    int
+		ExpireAt  *gtime.Time
+		Restoring bool
 	}
-	if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,status,expire_at").Where(do.Tenant{Id: tenant}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
-		return err
+	if err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id,status,expire_at," + tenancy.RestoringColumn("tenant.id")).Where(do.Tenant{Id: tenant}).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
+		return false, err
 	}
 	if row.Id == "" || row.Status != consts.TenantStatusEnabled || tenant != consts.DefaultTenantId && row.ExpireAt != nil && !row.ExpireAt.After(gtime.Now()) {
-		return managedAPIDenied()
+		return false, managedAPIDenied()
 	}
-	return nil
+	return row.Restoring, nil
 }
 
 // AuthorizeManagedOpenAPI resolves only random locators. Tenant headers and admin
@@ -80,7 +88,8 @@ func AuthorizeManagedOpenAPI(ctx context.Context, code, token, publicKey string)
 			return err
 		}
 		identity = current
-		if !identity.Public {
+		// 租户恢复数据期间不写令牌的最近使用时间：恢复事务锁着令牌表的行，写它要等恢复提交，读配置的请求也跟着卡住。
+		if !identity.Public && !identity.TenantRestoring {
 			_, err = dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: identity.TenantId, Id: identity.TokenId, TokenKey: key}).Data(do.OpenApiToken{LastUsedAt: gtime.Now()}).Update()
 		}
 		return err
@@ -94,9 +103,11 @@ func RefreshManagedOpenAPIAccessTx(ctx context.Context, tx gdb.TX, identity mode
 	if identity.TenantId == "" || identity.Key == "" || identity.Code != code {
 		return identity, managedAPIDenied()
 	}
-	if err := ActiveManagedAPITenantTx(ctx, tx, identity.TenantId); err != nil {
+	restoring, err := activeManagedAPITenantTx(ctx, tx, identity.TenantId)
+	if err != nil {
 		return identity, err
 	}
+	identity.TenantRestoring = restoring
 	var registration entity.OpenApiRegistration
 	q := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Fields(apiRegistrationFields).Where(do.OpenApiRegistration{TenantId: identity.TenantId, Code: code})
 	if identity.RegistrationId > 0 {

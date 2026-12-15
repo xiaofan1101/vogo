@@ -123,6 +123,9 @@ vi.mock('../avatar-refresh', () => ({ useAvatarRefresh: vi.fn() }));
 vi.mock('../encryption-notice.vue', () => ({
   default: defineComponent({ render: () => null }),
 }));
+vi.mock('../restore-notice.vue', () => ({
+  default: defineComponent({ render: () => null }),
+}));
 vi.mock('../lock-screen-background', () => ({ useLockScreenBackground: () => undefined }));
 vi.mock('../auto-lock', async () => {
   const { ref } = await import('vue');

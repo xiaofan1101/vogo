@@ -22,17 +22,6 @@ func ValidatePlatformSuperAdminMutationActor(ctx context.Context, tenantId strin
 	return validatePlatformSuperAdminMutationActorTx(ctx, nil, tenantId, actorUserId, superRoleId, protected)
 }
 
-func countEffectivePlatformSuperAdmins(ctx context.Context, tenantId string, superRoleId, excludeUserId int64) (int, error) {
-	if superRoleId == 0 {
-		return 0, nil
-	}
-	model := effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId)
-	if excludeUserId > 0 {
-		model = model.Where("u.id <> ?", excludeUserId)
-	}
-	return model.Count()
-}
-
 func CountPermanentPlatformSuperAdmins(ctx context.Context, tenantId string, superRoleId, excludeUserId int64) (int, error) {
 	if superRoleId == 0 {
 		return 0, nil
@@ -85,10 +74,6 @@ func platformSuperAdminUserModel(ctx context.Context, tenantId string, superRole
 		InnerJoin("admin_user_role ur", "ur.user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL").
 		Where("u.tenant_id", tenantId).
 		Where("ur.role_id", superRoleId)
-}
-
-func userIsEffectivePlatformSuperAdmin(ctx context.Context, tenantId string, userId, superRoleId int64) (bool, error) {
-	return userIsEffectivePlatformSuperAdminTx(ctx, nil, tenantId, userId, superRoleId)
 }
 
 func userIsEffectivePlatformSuperAdminTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {

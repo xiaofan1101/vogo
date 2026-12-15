@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/library/antivirus"
@@ -26,9 +27,40 @@ import (
 	notificationservice "vogo/internal/service/notification"
 	systemconfig "vogo/internal/service/system/config"
 	systemidentity "vogo/internal/service/system/identity"
+	tenantservice "vogo/internal/service/tenant"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/utility/runmode"
 )
+
+// prepareServer 创建 HTTP 服务并做完处理请求前的准备，最后注册路由（服务还没开始监听）。正式启动和测试入口
+// StartForTest 共用这一段。
+func prepareServer(ctx context.Context) (*ghttp.Server, error) {
+	// 可信代理、入口页 CSP、跨域白名单、外连内网地址和平台发件账户在后台「系统配置」里改（只有平台能改）。这里在处理请求前
+	// 登记，先按默认值应用；下面 ApplyRuntime 读到库里的值后再按它应用（平台发件账户的密码这时才能解密），之后值变化时
+	// （本机保存立即、其他服务器最迟一分钟）随之更新，不用重启。
+	middleware.ConfigureClientIP(ctx)
+	middleware.ConfigureSecurityHeaders(ctx)
+	registerPlatformRuntimeSettings(ctx)
+
+	s := router.NewServer()
+
+	// 所有落盘内容都在数据目录下（生产 /data/vogo，开发是运行目录下的 vogo/），没有就创建。
+	if err := datadir.Init(); err != nil {
+		g.Log().Errorf(ctx, "创建数据目录失败 error=%s", safelog.DiagnosticError(err))
+		return nil, err
+	}
+	// 加密主密钥在后台配置；先注册读取函数，后面的模块启动时就能加解密。没配置时只打警告，不阻止启动。
+	encryptionservice.Start(ctx)
+	if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
+		g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
+	}
+	// 上传病毒扫描只记录状态不阻止启动：clamd 不可用时上传会直接被拒绝。
+	antivirusConfig, antivirusErr := systemconfig.Config().AntivirusConfig(ctx)
+	antivirus.CheckAtStartup(ctx, antivirusConfig, antivirusErr, runmode.IsProduct(gmode.Mode()))
+
+	router.Bind(s)
+	return s, nil
+}
 
 // run 按顺序启动 Server：启动检查、指标与链路追踪、Snowflake 节点号租约、登记跟随后台配置的组件（客户端 IP、安全响应头、
 // 跨域白名单、外连内网地址、平台发件账户）、创建 HTTP 服务、数据目录与加密主密钥等运行初始化、注册路由、启动后台任务，
@@ -49,31 +81,29 @@ func run(ctx context.Context) error {
 		g.Log().Infof(ctx, "Snowflake nodeId 租约已获取: %d", nodeID)
 	}
 
-	// 可信代理、入口页 CSP、跨域白名单、外连内网地址和平台发件账户在后台「系统配置」里改（只有平台能改）。这里在处理请求前
-	// 登记，先按默认值应用；下面 ApplyRuntime 读到库里的值后再按它应用（平台发件账户的密码这时才能解密），之后值变化时
-	// （本机保存立即、其他服务器最迟一分钟）随之更新，不用重启。
-	middleware.ConfigureClientIP(ctx)
-	middleware.ConfigureSecurityHeaders(ctx)
-	registerPlatformRuntimeSettings(ctx)
-
-	s := router.NewServer()
-
-	// 所有落盘内容都在数据目录下（生产 /data/vogo，开发是运行目录下的 vogo/），没有就创建。
-	if err := datadir.Init(); err != nil {
-		g.Log().Errorf(ctx, "创建数据目录失败 error=%s", safelog.DiagnosticError(err))
+	s, err := prepareServer(ctx)
+	if err != nil {
 		return err
 	}
-	// 加密主密钥在后台配置；先注册读取函数，后面的模块启动时就能加解密。没配置时只打警告，不阻止启动。
-	encryptionservice.Start(ctx)
-	if err := systemconfig.Config().ApplyRuntime(ctx); err != nil {
-		g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
+
+	if err := startBackgroundServices(ctx); err != nil {
+		return err
 	}
-	// 上传病毒扫描只记录状态不阻止启动：clamd 不可用时上传会直接被拒绝。
-	antivirusConfig, antivirusErr := systemconfig.Config().AntivirusConfig(ctx)
-	antivirus.CheckAtStartup(ctx, antivirusConfig, antivirusErr, runmode.IsProduct(gmode.Mode()))
+	// 按需采集性能剖析：领取发给本实例的采集请求，定期清理过期的诊断文件。
+	diagnostics.StartServer(ctx)
 
-	router.Bind(s)
+	s.Run()
+	// 管理后台的 HTTP 服务已按停止信号关闭。进程退出前停止 Agent 网关：先停止接受新连接，再分批断开已有连接，
+	// 这些 Agent 陆续重连到其他 Server 节点（见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.7 节）。
+	agentmanagerService.AgentManager().Shutdown()
+	// 最后让本节点的租约立即过期，节点管理页马上显示离线（见 docs/vogo/design/2026-12-12-server-center.md 第三节）。
+	releaseSnowflakeNodeLease(context.WithoutCancel(ctx))
+	return nil
+}
 
+// startBackgroundServices 启动后台任务：运行配置刷新、监控、身份源同步、通知投递、会员身份 worker、退款对账、备份、
+// 建租户、流程、日志外发、定时任务引擎、任务中心和 Agent Manager。正式启动和测试入口 StartBackgroundForTest 共用。
+func startBackgroundServices(ctx context.Context) error {
 	systemconfig.Config().StartRuntimeRefresh(ctx)
 	monitorservice.MonitorTelemetry().Start(ctx)
 	systemidentity.IdentitySource().Start(ctx)
@@ -81,10 +111,9 @@ func run(ctx context.Context) error {
 	memberservice.MemberAuth().StartWorker(ctx)
 	commerceservice.Commerce().StartRefundReconciler(ctx)
 	tenantbackup.TenantBackup().Start(ctx)
+	tenantservice.Tenant().StartProvisioner(ctx)
 	flowService.FlowCenter().Start(ctx)
 	logforwardservice.Start(ctx)
-	// 按需采集性能剖析：领取发给本实例的采集请求，定期清理过期的诊断文件。
-	diagnostics.StartServer(ctx)
 
 	// 启动定时任务引擎
 	if err := cronservice.CronEngine().Start(ctx); err != nil {
@@ -99,12 +128,5 @@ func run(ctx context.Context) error {
 		g.Log().Errorf(ctx, "启动 Agent Manager 失败 error=%s", safelog.DiagnosticError(err))
 		return err
 	}
-
-	s.Run()
-	// 管理后台的 HTTP 服务已按停止信号关闭。进程退出前停止 Agent 网关：先停止接受新连接，再分批断开已有连接，
-	// 这些 Agent 陆续重连到其他 Server 节点（见 docs/vogo/design/2026-12-12-agent-gateway-multi-node.md 第 5.7 节）。
-	agentmanagerService.AgentManager().Shutdown()
-	// 最后让本节点的租约立即过期，节点管理页马上显示离线（见 docs/vogo/design/2026-12-12-server-center.md 第三节）。
-	releaseSnowflakeNodeLease(context.WithoutCancel(ctx))
 	return nil
 }

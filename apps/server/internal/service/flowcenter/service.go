@@ -15,6 +15,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -139,7 +140,7 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 			m = launchFilter(m.Where("d.enabled", true).WhereGT("d.published_version_id", 0), ctx)
 		}
 		if q.Keyword != "" {
-			m = m.Where("(d.name ILIKE ? OR d.code ILIKE ?)", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+			m = m.Where("(d.name ILIKE ? OR d.code ILIKE ?)", pgmodel.LikeContains(q.Keyword), pgmodel.LikeContains(q.Keyword))
 		}
 		if q.Category != "" {
 			m = m.Where("d.category", q.Category)
@@ -156,7 +157,7 @@ func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Defin
 		}
 		p, n := bounds(q)
 		var rows []entity.FlowDefinition
-		if e = m.Fields("d."+strings.ReplaceAll(definitionFields, ",", ",d.")).OrderDesc("d.updated_at,d.id").Page(p, n).Scan(&rows); e != nil {
+		if e = m.Fields("d."+strings.ReplaceAll(definitionFields, ",", ",d.")).OrderDesc("d.updated_at").OrderDesc("d.id").Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
@@ -415,9 +416,9 @@ func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm
 		}
 		if keyword != "" {
 			if kind == "roles" {
-				m = m.WhereLike("name", "%"+keyword+"%")
+				m = m.WhereLike("name", pgmodel.LikeContains(keyword))
 			} else {
-				m = m.Where("(username ILIKE ? OR real_name ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+				m = m.Where("(username ILIKE ? OR real_name ILIKE ?)", pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
 			}
 		}
 		return m.Order("id").Limit(100).Scan(&items)

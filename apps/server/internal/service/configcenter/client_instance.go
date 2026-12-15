@@ -46,8 +46,9 @@ type configCenterInstanceReport struct {
 
 // registerConfigCenterInstance 登记 Token 客户端的实例状态。公开接口凭地址里的 publicKey 就能调用，
 // 任何人换着地址读取都会新增一行，所以公开读取不登记实例；Token 客户端的写入受刷新间隔和每个 Token 的行数上限约束。
+// 租户恢复数据（维护中）时也不登记：恢复事务锁着实例表的行，登记要等恢复提交，读配置的请求也跟着卡住。
 func registerConfigCenterInstance(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, report configCenterInstanceReport) error {
-	if identity.ManagedAccess != nil && identity.ManagedAccess.Public {
+	if identity.ManagedAccess != nil && (identity.ManagedAccess.Public || identity.ManagedAccess.TenantRestoring) {
 		return nil
 	}
 	labels, err := json.Marshal(report.Labels)

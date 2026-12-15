@@ -11,7 +11,8 @@
 --       运行账号的执行权限在 roles.sql 里授予。
 -- 以后经 Archery 新增业务表、索引、行级安全策略或改了父表的授权后，由建表账号执行一次
 --       CALL public.vogo_sync_tenant_partitions();
---       给没清除的租户补分区并同步分区的行级安全、策略、授权和索引名。它每处理完一个租户提交一次，不能放在事务块里执行。
+--       给没清除的租户补分区并同步分区的授权和索引名（分区不启用行级安全，见 vogo_sync_tenant_partition）。
+--       它每处理完一个租户提交一次，不能放在事务块里执行。
 -- 函数只能: 给存在且没删除的租户建分区、同步分区；给已删除、已归档备份、清除时间已到的租户删分区和它的空 schema。
 --       不能建别的表、不能改数据、不能删平台租户 default。删分区的这些条件记在 public.tenant 和
 --       public.tenant_backup_record 里，运行账号对这两张表有读写权限，所以这道检查防的是程序走错流程，拦不住拿到运行账号的人；
@@ -20,8 +21,13 @@
 
 BEGIN;
 
--- 同步一个分区：启用并强制行级安全、策略与父表一致、授权与父表一致、索引名与父表一致。
--- Server 直接访问分区（不经父表），父表的行级安全和授权管不到分区，所以分区要有自己的一份。
+-- 同步一个分区：不启用行级安全、没有策略，授权与父表一致、索引名与父表一致。
+-- 分区不启用行级安全：分区约束保证一个分区里只有这个租户的行，Server 在租户事务里经 search_path 只访问本租户的分区，
+-- 分区上的行级安全过滤不掉任何行，却让 PostgreSQL 不肯把不是 leakproof 的条件（关键字搜索的 ILIKE、jsonb 的 @>、
+-- lower() 等）当索引条件，三元组索引、GIN 索引在运行账号下全都用不上，大租户的搜索只能全表扫。父表照旧启用并强制
+-- 行级安全：经 shared.<表> 的查询仍只看得到当前租户（app.tenant_id）的行。业务代码不直接写租户 schema 名
+-- （repocheck 的 TestBusinessCodeNeverNamesTenantSchemas 检查），所以运行账号只经 search_path 碰到本租户的分区。
+-- Server 直接访问分区（不经父表），父表的授权管不到分区，所以分区要有自己的一份授权。
 -- 只给本文件的函数和存储过程调用，不授权给任何账号。
 CREATE FUNCTION public.vogo_sync_tenant_partition(p_parent regclass, p_partition regclass)
 RETURNS void
@@ -32,49 +38,15 @@ DECLARE
     item record;
     qualified text := p_partition::text;
     partition_schema text := (SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = p_partition);
-    partition_name text := (SELECT relname FROM pg_class WHERE oid = p_partition);
-    parent_name text := (SELECT relname FROM pg_class WHERE oid = p_parent);
 BEGIN
-    IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = p_partition) THEN
-        EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', qualified);
+    IF (SELECT relforcerowsecurity FROM pg_class WHERE oid = p_partition) THEN
+        EXECUTE format('ALTER TABLE %s NO FORCE ROW LEVEL SECURITY', qualified);
     END IF;
-    IF NOT (SELECT relforcerowsecurity FROM pg_class WHERE oid = p_partition) THEN
-        EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', qualified);
+    IF (SELECT relrowsecurity FROM pg_class WHERE oid = p_partition) THEN
+        EXECUTE format('ALTER TABLE %s DISABLE ROW LEVEL SECURITY', qualified);
     END IF;
-
-    -- 策略：分区上多出来的、和父表不一样的先删掉，再按父表补齐。
-    FOR item IN
-        SELECT child.policyname
-          FROM pg_policies child
-         WHERE child.schemaname = partition_schema AND child.tablename = partition_name
-           AND NOT EXISTS (
-               SELECT 1 FROM pg_policies parent
-                WHERE parent.schemaname = 'shared' AND parent.tablename = parent_name
-                  AND parent.policyname = child.policyname
-                  AND parent.permissive = child.permissive
-                  AND parent.roles = child.roles
-                  AND parent.cmd = child.cmd
-                  AND parent.qual IS NOT DISTINCT FROM child.qual
-                  AND parent.with_check IS NOT DISTINCT FROM child.with_check
-           )
-    LOOP
-        EXECUTE format('DROP POLICY %I ON %s', item.policyname, qualified);
-    END LOOP;
-    FOR item IN
-        SELECT parent.*
-          FROM pg_policies parent
-         WHERE parent.schemaname = 'shared' AND parent.tablename = parent_name
-           AND NOT EXISTS (
-               SELECT 1 FROM pg_policy existing
-                WHERE existing.polrelid = p_partition AND existing.polname = parent.policyname
-           )
-    LOOP
-        EXECUTE format('CREATE POLICY %I ON %s AS %s FOR %s TO %s%s%s',
-            item.policyname, qualified, item.permissive, item.cmd,
-            (SELECT string_agg(CASE WHEN role_name = 'public' THEN 'PUBLIC' ELSE quote_ident(role_name) END, ', ')
-               FROM unnest(item.roles) AS role_name),
-            CASE WHEN item.qual IS NULL THEN '' ELSE ' USING (' || item.qual || ')' END,
-            CASE WHEN item.with_check IS NULL THEN '' ELSE ' WITH CHECK (' || item.with_check || ')' END);
+    FOR item IN SELECT polname FROM pg_policy WHERE polrelid = p_partition LOOP
+        EXECUTE format('DROP POLICY %I ON %s', item.polname, qualified);
     END LOOP;
 
     -- 授权：分区上的全部表权限（增删改查，以及清空表、外键引用、触发器、维护）与父表一致，父表的属主、分区的属主

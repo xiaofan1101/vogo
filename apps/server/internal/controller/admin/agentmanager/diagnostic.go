@@ -2,6 +2,7 @@ package agentmanager
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	adminapi "vogo/api/admin/agentmanager"
 	agentmodel "vogo/internal/model/agentmanager"
@@ -9,6 +10,7 @@ import (
 )
 
 func (c *cAgentManager) DiagnosticList(ctx context.Context, req *adminapi.DiagnosticListReq) (*adminapi.DiagnosticListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	data, err := agentmanagerService.AgentManager().DiagnosticList(ctx, agentmodel.DiagnosticListInput{
 		PageInput:            agentmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
 		RuntimeEnvironmentId: req.EnvironmentId, NodeId: req.NodeId, AgentType: req.AgentType,
@@ -31,5 +33,5 @@ func (c *cAgentManager) DiagnosticList(ctx context.Context, req *adminapi.Diagno
 			HandlerMetrics: item.HandlerMetrics,
 		})
 	}
-	return &adminapi.DiagnosticListRes{Items: items, Total: data.Total}, nil
+	return &adminapi.DiagnosticListRes{Items: items, Total: data.Total, TotalCapped: data.TotalCapped}, nil
 }

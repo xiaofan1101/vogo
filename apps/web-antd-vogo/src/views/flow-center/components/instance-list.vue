@@ -8,9 +8,9 @@ import { useAccess } from '@vben/access';
 import { getFlowInstancesApi } from '#/api/flow-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 import { statusColor, t, timeText } from '../helpers';
 import Delegation from './delegation.vue';
@@ -36,10 +36,9 @@ const pagination = reactive({
   pageSize: 20,
   total: 0,
   showSizeChanger: true,
-  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+  showTotal: (total: number) => listTotal.text(total),
 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const detailOpen = ref(false);
 const selected = ref('');
 const delegationOpen = ref(false);
@@ -52,17 +51,20 @@ async function load() {
   try {
     // 服务端上限含（<=），按带时区的 UTC 时间发送，补到所选最后一秒的末尾。
     const [createdFrom, createdTo] = getInclusiveFilterRange(range.value) || [];
-    const d = await getFlowInstancesApi({
+    const listParams = {
       view: view.value,
       ...filters,
       createdFrom,
       createdTo,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const d = await getFlowInstancesApi(listParams);
     items.value = d.items;
     pagination.total = d.total;
-    totalCapped.value = d.totalCapped ?? false;
+    listTotal.update(d, (options) =>
+      getFlowInstancesApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }

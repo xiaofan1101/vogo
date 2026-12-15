@@ -80,7 +80,6 @@
   "healthOk": "Nessun elemento da gestire",
   "failedRevocations": "Revoche dell'autorizzazione da riprovare",
   "attempts": "Tentativi",
-  "orphanCredentials": "Credenziali orfane da verificare",
-  "revokeHint": "La revoca dell'autorizzazione Apple viene ritentata automaticamente fino a 8 volte; dopo aver ripristinato la rete o la chiave di decifratura è possibile inviare di nuovo le attività non riuscite. Le attività conservano il materiale di firma originale e l'aggiornamento della configurazione dell'applicazione non modifica le attività passate. Le credenziali orfane richiedono una verifica manuale.",
+  "revokeHint": "La revoca dell'autorizzazione Apple viene ritentata automaticamente fino a 8 volte; dopo aver ripristinato la rete o la chiave di decifratura è possibile inviare di nuovo le attività non riuscite. Le attività conservano il materiale di firma originale e l'aggiornamento della configurazione dell'applicazione non modifica le attività passate.",
   "retry": "Invia di nuovo"
 }

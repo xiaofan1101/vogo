@@ -33,8 +33,9 @@ type GalleryItem struct {
 
 // GalleryListOutput 图库列表
 type GalleryListOutput struct {
-	Items []GalleryItem
-	Total int
+	Items       []GalleryItem
+	Total       int
+	TotalCapped bool
 }
 
 // GalleryCreateInput 上传一张图库图片

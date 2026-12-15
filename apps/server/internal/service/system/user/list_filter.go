@@ -24,7 +24,7 @@ func validateUserSearchFields(permissions systemaccess.FieldPermissionSet, input
 
 func userSearchableFields(permissions systemaccess.FieldPermissionSet) []string {
 	result := []string{}
-	for _, field := range []string{"realName", "phone", "email", "validFrom", "validUntil"} {
+	for _, field := range []string{"realName", "phone", "email", "validFrom", "validUntil", "restoreRenamedFrom"} {
 		if permissions.CanView("system:user", field) {
 			result = append(result, field)
 		}

@@ -25,6 +25,9 @@ type GetUserInfoRes struct {
 	MustChangePassword bool     `json:"mustChangePassword"`
 	PasswordExpired    bool     `json:"passwordExpired" dc:"本地密码超过有效天数，需先修改密码"`
 	MfaSetupRequired   bool     `json:"mfaSetupRequired" dc:"租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定"`
+	// TenantMaintenanceReason 不为空时租户在恢复数据（维护中），只能查看、不能修改：restore 恢复回原租户，member_restore 从备份恢复会员资料。
+	TenantMaintenanceReason    string `json:"tenantMaintenanceReason" dc:"租户在恢复数据时的原因：restore 恢复回原租户，member_restore 从备份恢复会员资料；不在维护中时为空"`
+	TenantMaintenanceStartedAt string `json:"tenantMaintenanceStartedAt" dc:"租户进入维护的时间，不在维护中时为空"`
 }
 
 // UserListReq 用户列表请求
@@ -81,6 +84,8 @@ type UserItem struct {
 	LockedUntil              string   `json:"lockedUntil" dc:"手动锁定截止时间（UTC，RFC3339），空表示未锁定"`
 	IsLocked                 bool     `json:"isLocked"`
 	MfaEnabled               bool     `json:"mfaEnabled" dc:"是否已开启二次验证"`
+	RestoreRenamedFrom       string   `json:"restoreRenamedFrom" dc:"恢复租户备份时账号名撞上、被自动改名前的账号名；空表示没有待处理的自动改名"`
+	RestoreRenamedAt         string   `json:"restoreRenamedAt" dc:"恢复租户备份时自动改名的时间（UTC，RFC3339），没有时为空"`
 	Status                   int      `json:"status"`
 	Sort                     int      `json:"sort"`
 	Remark                   string   `json:"remark"`
@@ -168,6 +173,15 @@ type UserUnlockReq struct {
 
 // UserUnlockRes 解除用户登录锁定响应
 type UserUnlockRes struct{}
+
+// UserRestoreRenameHandledReq 把恢复备份时的自动改名标记为已处理：清掉账号上的标记，账号名不变。
+type UserRestoreRenameHandledReq struct {
+	g.Meta `path:"/restore-rename-handled" method:"post" tags:"用户管理" summary:"恢复时自动改名标记为已处理"`
+	Id     int64 `json:"id" v:"required#user.id_required"`
+}
+
+// UserRestoreRenameHandledRes 恢复时自动改名标记为已处理的响应
+type UserRestoreRenameHandledRes struct{}
 
 type UserCSVImportReq struct {
 	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data" transaction:"service"`

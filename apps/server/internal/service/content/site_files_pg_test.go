@@ -61,7 +61,7 @@ func insertSitemapCategory(t *testing.T, tenantID string, status int) int64 {
 	err := tenancy.Service().WithTenantContext(context.Background(), tenantID, func(ctx context.Context, tx gdb.TX) error {
 		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
 			Id: id, TenantId: tenantID, Name: "文档分类", Slug: fmt.Sprintf("sitemap-category-%d", id),
-			Type: consts.CmsDocumentType, Status: status,
+			Type: consts.CmsDocumentType, Status: status, PathStatus: documentCategoryPathStatus(status, consts.StatusEnabled),
 		}).Insert()
 		return err
 	})

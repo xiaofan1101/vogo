@@ -25,13 +25,13 @@ import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 import BalanceDialog from './components/balance-dialog.vue';
 import GroupDialog from './components/group-dialog.vue';
@@ -67,8 +67,7 @@ const levelList = ref<MemberApi.LevelItem[]>([]);
 const groupList = ref<MemberApi.GroupItem[]>([]);
 
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const searchForm = reactive({
   groupId: undefined as string | undefined,
   keyword: '',
@@ -109,18 +108,21 @@ const {
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getMemberListApi({
+    const listParams = {
       ...buildListFilterParams(extraFilters),
       keyword: searchForm.keyword || undefined,
       groupId: searchForm.groupId,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: searchForm.status,
-    });
+    };
+    const data = await getMemberListApi(listParams);
     dataSource.value = data.items;
     searchableFields.value = data.searchableFields ?? [];
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getMemberListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }
@@ -351,7 +353,7 @@ async function reloadAfterGroup() {
         current: pagination.current,
         pageSize: pagination.pageSize,
         total: pagination.total,
-        showTotal: (total: number) => listTotalText(total, totalCapped),
+        showTotal: (total: number) => listTotal.text(total),
         showSizeChanger: true,
       }"
       :row-selection="batchRowSelection"

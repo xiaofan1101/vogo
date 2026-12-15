@@ -23,6 +23,8 @@
     "activeTrend": "Tendance d'activité"
   },
   "list": {
-    "totalCapped": "{total}+ enregistrements ; seuls les {total} premiers peuvent être parcourus. Affinez avec des filtres."
+    "totalCapped": "{total}+ enregistrements ; seuls les {total} premiers peuvent être parcourus. Affinez avec des filtres.",
+    "totalCounting": "{total}+ enregistrements ; calcul du total en cours…",
+    "totalExact": "{total} enregistrements au total ; seuls les {cap} premiers peuvent être parcourus. Affinez avec des filtres."
   }
 }

@@ -23,6 +23,8 @@
     "activeTrend": "Tren aktivitas"
   },
   "list": {
-    "totalCapped": "{total}+ catatan; hanya {total} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil."
+    "totalCapped": "{total}+ catatan; hanya {total} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil.",
+    "totalCounting": "{total}+ catatan; sedang menghitung total…",
+    "totalExact": "Total {total} catatan; hanya {cap} catatan pertama yang dapat dijelajahi. Gunakan filter untuk mempersempit hasil."
   }
 }

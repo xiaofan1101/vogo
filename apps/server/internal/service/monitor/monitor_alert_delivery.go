@@ -97,7 +97,7 @@ func createMonitorAlertDeliveriesTx(ctx context.Context, tx gdb.TX, rule entity.
 // 一个租户的慢接收方只占住它自己的名额，其他租户在下一次调用时照常开始。投递在定时任务返回后继续，
 // 因此脱离调用方的取消，并以 monitorAlertSendingTimeout 为上限；错误记录日志。
 func (s *sMonitor) ProcessAlertDeliveries(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, true)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, true)
 	if err != nil {
 		return err
 	}

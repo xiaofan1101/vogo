@@ -588,3 +588,46 @@ func TestDeletedMappedRoleRestoreRequiresAllDataScopePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 恢复后台用户时逐个核对它的岗位还在：岗位都在时连岗位一起恢复；用户删除后岗位也被删了，恢复报 recycle.post_missing，
+// 用户留在回收站。防的是恢复出一个挂着已删除岗位的账号（岗位列表、按岗位授权都会算错）。
+func TestDeletedUserRestoreRequiresItsPostsPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		kept, removed := snowflake.GenID(), snowflake.GenID()
+		for _, id := range []int64{kept, removed} {
+			if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Data(do.AdminPost{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("恢复岗位%d", id), Code: fmt.Sprintf("restore_post_%d", id), Status: 1}).Insert(); err != nil {
+				return err
+			}
+		}
+		postIds := fmt.Sprintf("%d,%d", kept, removed)
+		if _, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Data(do.AdminUser{PostIds: postIds}).Update(); err != nil {
+			return err
+		}
+		input := &model.DeletedDataMutationInput{Resource: "system:user", Ids: []int64{f.User}}
+		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+			return err
+		}
+		if err := DeletedData().Restore(ctx, input); err != nil {
+			return fmt.Errorf("a user whose posts all exist was not restored: %w", err)
+		}
+		restored, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Value("post_ids")
+		if err != nil || restored.String() != postIds {
+			return fmt.Errorf("restored post ids = %q (err=%v), want %q", restored.String(), err, postIds)
+		}
+
+		if err := systemuser.User().Delete(ctx, []int64{f.User}); err != nil {
+			return err
+		}
+		if err := systemorg.Post().Delete(ctx, []int64{removed}); err != nil {
+			return err
+		}
+		if err := bizfixture.ExpectClientError(DeletedData().Restore(ctx, input), "recycle.post_missing"); err != nil {
+			return fmt.Errorf("restoring a user whose post was deleted: %w", err)
+		}
+		active, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: f.User, TenantId: consts.DefaultTenantId}).Count()
+		if err != nil || active != 0 {
+			return fmt.Errorf("the rejected restoration left %d active rows (err=%v)", active, err)
+		}
+		return nil
+	})
+}

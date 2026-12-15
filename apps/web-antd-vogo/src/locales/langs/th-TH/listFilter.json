@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "ผู้ดูแลระบบสูงสุดของแพลตฟอร์ม",
     "gender": "เพศ",
     "validityState": "สถานะระยะเวลาใช้งาน",
+    "restoreRenamed": "เปลี่ยนชื่ออัตโนมัติขณะกู้คืน",
     "fieldPermission": "รหัสสิทธิ์ฟิลด์",
     "menuId": "ID เมนูที่ได้รับสิทธิ์",
     "isBuiltin": "ในตัวของระบบ",

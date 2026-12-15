@@ -9,6 +9,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -45,7 +46,7 @@ func (s *sRole) ScopePreview(ctx context.Context, input model.RoleScopePreviewIn
 			Id, DeptId int64
 			Username   string
 		}
-		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,dept_id,username").Where(do.AdminUser{Id: input.UserId, TenantId: bizctx.TenantID(ctx)}).Scan(&user); err != nil {
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Fields("id,dept_id,username").Where(do.AdminUser{Id: input.UserId, TenantId: bizctx.TenantID(ctx)}).Scan(&user); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if user.Id == 0 {

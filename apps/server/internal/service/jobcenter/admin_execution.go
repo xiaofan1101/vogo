@@ -16,6 +16,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -44,9 +45,12 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
 		return nil, err
 	}
+	createdAt, err := listfilter.ParseInclusiveTimeRange(input.StartedFrom, input.StartedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobExecution.Ctx(ctx).As("e").Where("e.tenant_id", tenantId)
-	var err error
 	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
 	if err != nil {
 		return nil, err
@@ -60,12 +64,7 @@ func (s *Service) ExecutionList(ctx context.Context, input jobmodel.ExecutionLis
 	if input.TriggerType != "" {
 		model = model.Where("e.trigger_type", input.TriggerType)
 	}
-	if input.StartedFrom != "" {
-		model = model.Where("e.created_at >= ?", input.StartedFrom)
-	}
-	if input.StartedTo != "" {
-		model = model.Where("e.created_at <= ?", input.StartedTo)
-	}
+	model = createdAt.Apply(model, "e.created_at")
 	total, totalCapped, err := pgmodel.ListTotal(ctx, model)
 	if err != nil {
 		return nil, err
@@ -128,7 +127,8 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	if payload.Result != nil {
 		output.Result = json.RawMessage(payload.Result.MustToJson())
 	}
-	if err = dao.JobExecutionShard.Ctx(ctx).As("s").LeftJoin("agent_node a", "a.id=s.assigned_agent_id AND a.tenant_id=s.tenant_id").
+	// Unscoped：节点只为显示名字（左连接），跑过分片的节点删了，分片和节点原来的名字照样显示；分片表没有软删除。
+	if err = dao.JobExecutionShard.Ctx(ctx).As("s").Unscoped().LeftJoin("agent_node a", "a.id=s.assigned_agent_id AND a.tenant_id=s.tenant_id").
 		Fields(fmt.Sprintf(`s.id,s.execution_id,s.shard_index,s.shard_total,s.status,s.current_attempt,s.assigned_agent_id AS agent_id,COALESCE(a.name,a.agent_id,'') AS agent_name,s.started_at,s.finished_at,LEFT(s.error_message,%d) AS error,
 			(SELECT COUNT(*) FROM job_execution_attempt c WHERE c.tenant_id=s.tenant_id AND c.shard_id=s.id) AS attempt_count`, maxListedErrorRunes)).
 		Where("s.tenant_id", tenantIdFromContext(ctx)).Where("s.execution_id", id).Order("s.shard_index ASC").Scan(&output.Shards); err != nil {

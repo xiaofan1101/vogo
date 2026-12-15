@@ -31,6 +31,6 @@ func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.P
 		AvatarAttachmentId: output.AvatarAttachmentId, AvatarUrl: output.AvatarUrl,
 		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId, GroupId: output.GroupId,
 		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: viewtime.Format(output.RegisterAt), RegisterIp: output.RegisterIp,
-		DeletedRetentionYears: output.DeletedRetentionYears,
+		DeletedRetentionYears: output.DeletedRetentionYears, TenantRestoring: output.TenantRestoring,
 	}
 }

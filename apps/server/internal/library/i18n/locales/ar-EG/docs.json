@@ -1,4 +1,5 @@
 {
+  "docs.parent_invalid": "التصنيف الأب غير صالح.",
   "docs.slug_required": "معرّف المستند مطلوب",
   "docs.slug_too_long": "لا يمكن أن يتجاوز معرّف المستند 200 حرف"
 }

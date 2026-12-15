@@ -30,6 +30,8 @@ func businessContextValues(r *ghttp.Request) bizctx.Values {
 		Host:      strings.TrimSpace(r.Host),
 		DeviceID:  deviceIDFromHeader(r.Header.Get(deviceIDHeader)),
 		Language:  string(i18n.ParseAcceptLanguage(r.Header.Get("Accept-Language"))),
+		// 租户恢复数据期间要拒绝的写请求（见 restore_guard.go），在读租户信息的地方拒绝。
+		WriteRequest: isRestoreWriteRequest(r),
 	}
 }
 

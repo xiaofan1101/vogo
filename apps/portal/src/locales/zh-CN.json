@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "后台",
-    "allDocuments": "全部文档",
     "amount": "变动金额",
     "authHint": "会员账号属于当前租户，可用于官网登录和业务互动。",
     "balance": "资金余额",
@@ -20,6 +19,7 @@
     "docs": "文档中心",
     "docsEmpty": "暂无已发布文档",
     "docsHint": "浏览和搜索当前租户发布的 Markdown 文档。",
+    "loadMore": "加载更多",
     "email": "邮箱",
     "emailHint": "邮箱在账号安全中用验证码更换或解除",
     "emailVerified": "已验证",
@@ -89,7 +89,8 @@
     "menu": "菜单",
     "supported": "支持",
     "unsupported": "不支持",
-    "viewAll": "查看全部"
+    "viewAll": "查看全部",
+    "restoreNotice": "租户正在恢复数据，暂时只能查看，不能修改。"
   },
   "auth": {
     "legacy": "旧应用迁移入口",

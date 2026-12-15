@@ -17,9 +17,9 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 import { formatDuration, statusColor, statusText } from '../shared';
 import ExecutionDetailDrawer from './detail-drawer.vue';
@@ -36,8 +36,7 @@ const currentExecution = ref<JobCenterApi.Execution>();
 const detailOpen = ref(false);
 const startedRange = ref<[string, string]>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const filters = reactive({
   jobId: undefined as string | undefined,
   status: undefined as ExecutionStatus | undefined,
@@ -60,7 +59,7 @@ async function loadData() {
   errorMessage.value = '';
   try {
     const [startedFrom, startedTo] = getInclusiveFilterRange(startedRange.value) || [];
-    const data = await getExecutionsApi({
+    const listParams = {
       jobId: filters.jobId,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -68,10 +67,13 @@ async function loadData() {
       startedTo,
       status: filters.status,
       triggerType: filters.triggerType,
-    });
+    };
+    const data = await getExecutionsApi(listParams);
     executions.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getExecutionsApi({ ...listParams, exactTotal: true }, options),
+    );
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
@@ -243,9 +245,7 @@ useFieldAccess('job-center:execution');
         pageSize: pagination.pageSize,
         showSizeChanger: true,
         showTotal: (total: number) =>
-          listTotalText(total, totalCapped, (count) =>
-            $t('task-center.common.total', { total: count }),
-          ),
+          listTotal.text(total, (count) => $t('task-center.common.total', { total: count })),
         total: pagination.total,
       }"
       :scroll="{ x: 1350 }"

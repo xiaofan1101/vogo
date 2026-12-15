@@ -678,5 +678,14 @@
       "failed": "Échec",
       "expired": "Expirée"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Renommé lors de la restauration",
+      "tooltip": "Nom d'utilisateur d'origine : {from}. Il entrait en conflit avec un autre administrateur lors de la restauration d'une sauvegarde le {at} et a été renommé automatiquement.",
+      "handled": "Traité",
+      "confirmTitle": "Marquer comme traité",
+      "confirmContent": "« {username} » a été renommé automatiquement à partir de « {from} » lors de la restauration d'une sauvegarde. Conserver ce nom d'utilisateur et confirmer que la personne a été prévenue ? Une fois marqué, il n'apparaît plus dans le filtre « Renommé lors de la restauration »."
+    }
   }
 }

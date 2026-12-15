@@ -7,14 +7,15 @@ import (
 
 // TenantMemberListReq 会员列表请求。
 type TenantMemberListReq struct {
-	Filters  string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
-	g.Meta   `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表" transaction:"service"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
-	Status   int    `json:"status" d:"-1"`
-	LevelId  int64  `json:"levelId"`
-	GroupId  int64  `json:"groupId"`
+	Filters    string `json:"filters" v:"max-length:8192#common.filters_too_long" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	g.Meta     `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表" transaction:"service"`
+	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Keyword    string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
+	Status     int    `json:"status" d:"-1"`
+	LevelId    int64  `json:"levelId"`
+	GroupId    int64  `json:"groupId"`
+	ExactTotal bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 // TenantMemberListRes 会员列表响应。
@@ -213,10 +214,11 @@ type TenantMemberPointsLogListReq struct {
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
-	g.Meta   `path:"/points-log/list" method:"get" tags:"会员积分" summary:"获取会员积分流水"`
-	Page     int   `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int   `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	MemberId int64 `json:"memberId"`
+	g.Meta     `path:"/points-log/list" method:"get" tags:"会员积分" summary:"获取会员积分流水"`
+	Page       int   `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize   int   `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	MemberId   int64 `json:"memberId"`
+	ExactTotal bool  `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type TenantMemberPointsLogListRes struct {
@@ -242,11 +244,12 @@ type TenantMemberLoginLogListReq struct {
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 
-	g.Meta   `path:"/login-log/list" method:"get" tags:"会员登录日志" summary:"获取会员登录日志"`
-	Page     int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
-	Keyword  string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
-	Success  string `json:"success" v:"max-length:8#member.login_result_filter_invalid"`
+	g.Meta     `path:"/login-log/list" method:"get" tags:"会员登录日志" summary:"获取会员登录日志"`
+	Page       int    `json:"page" d:"1" v:"min:1#common.page_invalid"`
+	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
+	Keyword    string `json:"keyword" v:"max-length:100#common.keyword_too_long"`
+	Success    string `json:"success" v:"max-length:8#member.login_result_filter_invalid"`
+	ExactTotal bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type TenantMemberLoginLogListRes struct {

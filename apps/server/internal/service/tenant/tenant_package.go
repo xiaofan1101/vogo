@@ -70,10 +70,10 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 			As("tp").
 			LeftJoin("(SELECT package_id,COUNT(*) AS cnt FROM public.tenant WHERE deleted_at IS NULL GROUP BY package_id) tc", "tc.package_id=tp.id")
 		if req.Name != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "tp.name ILIKE ?"), "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "tp.name ILIKE ?"), pgmodel.LikeContains(req.Name))
 		}
 		if req.Code != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "tp.code ILIKE ?"), "%"+req.Code+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "tp.code ILIKE ?"), pgmodel.LikeContains(req.Code))
 		}
 		if req.Status > 0 {
 			model = model.Where("tp.status", req.Status)
@@ -215,7 +215,7 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 
 // deleteTenantPackage 先对套餐行加排他锁再检查引用：给租户分配套餐、下单、付款都对套餐行加共享锁（lockTenantPackageTx），
 // 删除会等它们提交后再检查，不会在检查之后又冒出指向它的租户或订单。
-// 还在用这个套餐的租户（含停用、过期，以及删除后未清除、仍可恢复的归档租户）或待支付订单存在时都不能删除：
+// 还在用这个套餐的租户（含停用、过期，删除后未清除、仍可恢复的归档租户，以及创建中和创建失败的租户）或待支付订单存在时都不能删除：
 // 套餐缺失时租户配额无法计算，续费、恢复或付款后租户也拿不到套餐。
 func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -229,6 +229,12 @@ func deleteTenantPackage(ctx context.Context, id string, userId int64) error {
 		tenants, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Unscoped().Where(do.Tenant{PackageId: id}).WhereNot("archive_status", "purged").Count()
 		if err != nil {
 			return err
+		}
+		if tenants == 0 {
+			// 创建中和创建失败的租户也算：后台建租户时要用它，失败的重试也要用它。排队和建租户都对套餐行加共享锁。
+			if tenants, err = pgmodel.PublicTX(ctx, tx, dao.TenantProvision).Where(do.TenantProvision{PackageId: id}).Count(); err != nil {
+				return err
+			}
 		}
 		if tenants > 0 {
 			return inputerror.Invalid("tenant.package_has_tenants")

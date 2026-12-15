@@ -188,14 +188,14 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	if got := backlog(); got != 2 {
 		t.Fatalf("backlog before the first pass is %d, want the two finished logs", got)
 	}
-	if sent := f.forwardKey(ctx, key); sent != 2 {
+	if sent := f.forwardKey(ctx, key, nil); sent != 2 {
 		t.Fatalf("first pass sent %d, want the two finished logs after the effective time", sent)
 	}
 	want := []string{fmt.Sprintf("operation:%d", first), fmt.Sprintf("operation:%d", second)}
 	if got := receiver.received(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("received %v, want %v in order", got, want)
 	}
-	if sent := f.forwardKey(ctx, key); sent != 0 {
+	if sent := f.forwardKey(ctx, key, nil); sent != 0 {
 		t.Fatalf("second pass sent %d, want nothing new", sent)
 	}
 
@@ -203,7 +203,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	receiver.mu.Lock()
 	receiver.failed = true
 	receiver.mu.Unlock()
-	if sent := f.forwardKey(ctx, key); sent != 0 || !f.backingOff(target.Id) {
+	if sent := f.forwardKey(ctx, key, nil); sent != 0 || !f.backingOff(target.Id) {
 		t.Fatalf("a failing target sent %d, backing off %v", sent, f.backingOff(target.Id))
 	}
 	if got := backlog(); got != 1 {
@@ -213,7 +213,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	receiver.failed = false
 	receiver.mu.Unlock()
 	f.backoff = map[int64]backoffState{}
-	if sent := f.forwardKey(ctx, key); sent != 1 {
+	if sent := f.forwardKey(ctx, key, nil); sent != 1 {
 		t.Fatalf("after recovery sent %d, want the log that failed before", sent)
 	}
 	if got := receiver.received(); got[len(got)-1] != fmt.Sprintf("operation:%d", third) {
@@ -282,5 +282,106 @@ func TestResendRewindsOnlyTheChosenTypesPostgres(t *testing.T) {
 	}
 	if got := cursor("admin_login"); got.IsZero() || got.After(startedAt) {
 		t.Fatalf("admin_login progress after resending all types = %v, want no later than the start time %v", got, startedAt)
+	}
+}
+
+// insertTenantAdmin 给已提交的测试租户建一个内置的租户管理员角色和一个启用的管理员账号，返回账号编号；数据随租户分区删除。
+func insertTenantAdmin(t *testing.T, tenant string) int64 {
+	t.Helper()
+	ctx := context.Background()
+	role, user := snowflake.GenID(), snowflake.GenID()
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{"INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, status, is_builtin) VALUES ($1, $2, '租户管理员', $3, 1, 1, true)", []any{role, tenant, consts.RoleCodeTenantAdmin}},
+		{"INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status) VALUES ($1, $2, $3, 'unusable-test-hash', '外发通知', 1)", []any{user, tenant, fmt.Sprintf("forward_admin_%d", user)}},
+		{"INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id) VALUES ($1, $2, $3, $4)", []any{snowflake.GenID(), tenant, user, role}},
+	} {
+		if _, err := g.DB().Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return user
+}
+
+// 启用中的平台外发目标停用或删除时，只通知已经在外发（有发送进度）的租户的管理员，没开始外发的租户不打扰；停用后设置
+// 版本加 1，重复停用不变；重新启用时版本再加 1，清掉发送进度从现在开始发，不补发停用期间的日志。删除时同样通知并清掉进度。
+// 防的是租户的日志悄悄停止外发却没人知道，或者重新启用后把停用期间的日志一股脑补发出去。
+func TestDisablingAPlatformTargetNotifiesForwardingTenantsPostgres(t *testing.T) {
+	configureDB(t)
+	forwarding, idle := pgtest.NewTenant(t), pgtest.NewTenant(t)
+	admins := map[string]int64{forwarding: insertTenantAdmin(t, forwarding), idle: insertTenantAdmin(t, idle)}
+	ctx := platformRequest()
+	id, err := Service().Save(ctx, model.LogForwardTargetSaveInput{Name: fmt.Sprintf("停用通知%d", snowflake.GenID()), Kind: "http", Enabled: true,
+		LogTypes: []string{"operation"}, TenantScope: ScopeInclude, ScopeTenantIds: []string{forwarding, idle},
+		Settings: forward.Settings{URL: "http://127.0.0.1:9/ingest"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.log_forward_target WHERE id=$1", id)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.log_forward_cursor WHERE target_id=$1", id)
+	})
+	insertCursor := func() {
+		t.Helper()
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.log_forward_cursor (target_id,tenant_id,log_type,last_time,last_id) VALUES ($1,$2,'operation',NOW(),42)`, id, forwarding); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() (enabled bool, revision, cursors int) {
+		t.Helper()
+		row, err := g.DB().GetOne(ctx, `SELECT t.enabled, t.revision, (SELECT COUNT(*) FROM shared.log_forward_cursor c WHERE c.target_id = t.id) AS cursors
+			FROM shared.log_forward_target t WHERE t.id=$1`, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row["enabled"].Bool(), row["revision"].Int(), row["cursors"].Int()
+	}
+	notified := func(event string) map[string]bool {
+		t.Helper()
+		result := map[string]bool{}
+		for tenant, admin := range admins {
+			count, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.admin_notice WHERE tenant_id=$1 AND source_kind='system' AND source_key LIKE $2",
+				tenant, fmt.Sprintf("%s%d:%%:%s:%d", noticeKeyPrefix, id, event, admin))
+			if err != nil {
+				t.Fatal(err)
+			}
+			result[tenant] = count.Int() > 0
+		}
+		return result
+	}
+
+	insertCursor()
+	_, revision, _ := state()
+	for range 2 {
+		if err := Service().SetEnabled(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if enabled, got, _ := state(); enabled || got != revision+1 {
+		t.Fatalf("after disabling twice enabled=%v revision=%d, want disabled at revision %d", enabled, got, revision+1)
+	}
+	if got := notified("disabled"); !got[forwarding] || got[idle] {
+		t.Fatalf("disable notices = %v, want only the forwarding tenant %s", got, forwarding)
+	}
+
+	if err := Service().SetEnabled(ctx, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, got, cursors := state(); !enabled || got != revision+2 || cursors != 0 {
+		t.Fatalf("after enabling again enabled=%v revision=%d cursors=%d, want enabled at revision %d without old progress", enabled, got, cursors, revision+2)
+	}
+
+	insertCursor()
+	if err := Service().Delete(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := notified("deleted"); !got[forwarding] || got[idle] {
+		t.Fatalf("delete notices = %v, want only the forwarding tenant %s", got, forwarding)
+	}
+	cursors, err := g.DB().GetValue(ctx, "SELECT COUNT(*) FROM shared.log_forward_cursor WHERE target_id=$1", id)
+	if err != nil || cursors.Int() != 0 {
+		t.Fatalf("deleting the target left %d cursors (err=%v)", cursors.Int(), err)
 	}
 }

@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -38,5 +39,73 @@ func TestCreatorDataScopeCheckReadsTheCallerTransactionPostgres(t *testing.T) {
 			return fmt.Errorf("another user's attachment must be outside the actor's self scope, got %v", err)
 		}
 		return nil
+	})
+}
+
+// 删除附件前按上传人检查操作人的数据范围（请求事务里调用）：仅本人只能删自己上传的；本部门能删同部门同事的，删不了
+// 下级部门的；本部门及以下连下级部门的也能删；部门外的人上传的一律不能删。角色都已失效时按仅本人处理。
+// 防的是数据范围受限的管理员删掉范围外的人上传的文件。
+func TestCreatorDataScopeCheckFollowsTheActorDeptPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		parent, child, err := bizfixture.InsertDeptTree(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := bizfixture.SetActorDept(ctx, tx, f, parent); err != nil {
+			return err
+		}
+		colleague, err := bizfixture.InsertGrantEffectUser(ctx, tx, parent)
+		if err != nil {
+			return err
+		}
+		subordinate, err := bizfixture.InsertGrantEffectUser(ctx, tx, child)
+		if err != nil {
+			return err
+		}
+		outsider, err := bizfixture.InsertGrantEffectUser(ctx, tx, 0)
+		if err != nil {
+			return err
+		}
+		attachments := map[string]int64{}
+		for name, creator := range map[string]int64{"own": f.Actor, "colleague": colleague, "subordinate": subordinate, "outsider": outsider} {
+			if attachments[name], err = bizfixture.InsertTestAttachment(ctx, tx, creator, name+".png", "png"); err != nil {
+				return err
+			}
+		}
+		check := func(label string, allowed ...string) error {
+			for name, id := range attachments {
+				err := CheckCreatorDataScopeAccess(ctx, "sys_attachment", "a", id)
+				if want := slices.Contains(allowed, name); want && err != nil {
+					return fmt.Errorf("%s scope: the %s attachment must be deletable, got %v", label, name, err)
+				} else if !want && gerror.Code(err).Code() != consts.CodeNoPermission {
+					return fmt.Errorf("%s scope: the %s attachment must be denied, got %v", label, name, err)
+				}
+			}
+			return nil
+		}
+		for _, tc := range []struct {
+			label   string
+			scope   int
+			allowed []string
+		}{
+			{"self", DataScopeSelf, []string{"own"}},
+			{"dept", DataScopeDept, []string{"own", "colleague"}},
+			{"dept and children", DataScopeDeptAndChildren, []string{"own", "colleague", "subordinate"}},
+		} {
+			if err := bizfixture.SetActorPermissions(ctx, tx, f, tc.scope, nil); err != nil {
+				return err
+			}
+			if err := check(tc.label, tc.allowed...); err != nil {
+				return err
+			}
+		}
+		role, err := bizfixture.ActorRoleID(ctx, tx, f)
+		if err != nil {
+			return err
+		}
+		if err := bizfixture.SetRoleValidity(ctx, tx, role, nil, bizfixture.HoursFromNow(-1)); err != nil {
+			return err
+		}
+		return check("expired role", "own")
 	})
 }

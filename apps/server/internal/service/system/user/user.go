@@ -191,6 +191,14 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		}
 	}
 
+	// 租户后台打开页面时读一次维护状态，在维护中时页面顶部显示「只能查看」的提示条。
+	maintenance, err := tenancy.Maintenance(ctx, tenantId)
+	if err != nil {
+		return nil, err
+	}
+	if maintenance == nil {
+		maintenance = &tenancy.MaintenanceState{}
+	}
 	avatar, avatarExpiresAt := signUserAvatar(ctx, tenantId, user.AvatarAttachmentId)
 	passwordExpired := systemcredential.AdminPasswordExpired(user.PasswordChangedAt, user.LocalLoginEnabled, user.IdentitySourceId,
 		systemconfig.Config().RuntimeIntForTenant(ctx, tenantId, systemconfig.PasswordMaxAgeDaysKey, 0), time.Now())
@@ -209,6 +217,8 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
 			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
+		TenantMaintenanceReason:    maintenance.Reason,
+		TenantMaintenanceStartedAt: maintenance.StartedAt,
 	}, nil
 }
 
@@ -256,10 +266,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted_at IS NULL").
 			Where("u.tenant_id", tenantId)
 		if req.Username != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.username ILIKE ?"), "%"+req.Username+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.username ILIKE ?"), pgmodel.LikeContains(req.Username))
 		}
 		if req.RealName != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.real_name ILIKE ?"), "%"+req.RealName+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.real_name ILIKE ?"), pgmodel.LikeContains(req.RealName))
 		}
 		if req.DeptId > 0 {
 			model = model.Where("u.dept_id", req.DeptId)
@@ -269,10 +279,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		}
 		model = createdRange.Apply(model, "u.created_at")
 		if req.Phone != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.phone ILIKE ?"), "%"+strings.TrimSpace(req.Phone)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.phone ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Phone)))
 		}
 		if req.Email != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.email ILIKE ?"), "%"+strings.TrimSpace(req.Email)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.email ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Email)))
 		}
 		if req.RoleId > 0 {
 			roles := tx.Model(consts.EffectiveUserRolesSQL+" ur").Ctx(ctx).Unscoped().Fields("ur.user_id").
@@ -318,13 +328,15 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		LockedUntil        *gtime.Time `json:"locked_until"`
 		MfaEnabled         bool        `json:"mfa_enabled"`
 		LastLoginAt        *gtime.Time `json:"last_login_at"`
+		RestoreRenamedFrom string      `json:"restore_renamed_from"`
+		RestoreRenamedAt   *gtime.Time `json:"restore_renamed_at"`
 		Status             int         `json:"status"`
 		Sort               int         `json:"sort"`
 		Remark             string      `json:"remark"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled").
+		Fields("u.id, u.username, u.real_name, COALESCE(u.avatar_attachment_id, 0) AS avatar_attachment_id, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.last_login_at, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name, u.mfa_enabled_at IS NOT NULL AS mfa_enabled, COALESCE(u.restore_renamed_from, '') AS restore_renamed_from, u.restore_renamed_at").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -392,6 +404,8 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			IsLocked:                 systemauditlog.AdminUserLockedAt(now, item.LockedUntil),
 			MfaEnabled:               item.MfaEnabled,
 			LastLoginAt:              item.LastLoginAt,
+			RestoreRenamedFrom:       item.RestoreRenamedFrom,
+			RestoreRenamedAt:         item.RestoreRenamedAt,
 			Status:                   item.Status,
 			Sort:                     item.Sort,
 			Remark:                   item.Remark,
@@ -830,6 +844,12 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
 				Update(); err != nil {
 				return err
+			}
+			// 管理员给账号起了新的账号名，恢复备份时的自动改名就处理过了（见 restore_rename.go）。
+			if currentAccess.Username != req.Username {
+				if err = clearRestoreRenameTx(ctx, tx, tenantId, req.Id); err != nil {
+					return err
+				}
 			}
 
 		} else {

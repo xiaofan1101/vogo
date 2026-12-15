@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )
@@ -44,6 +45,9 @@ func (s *sMemberAuth) cleanupTenantAuth(ctx context.Context, tenant string) erro
 	return s.cleanupExpiredDeletedMembers(ctx, tenant)
 }
 
+// StartWorker 每 10 秒取 20 个租户轮流处理（cleanupTenantAuth 加一个到期的 Apple 撤销任务）。删过期历史和清除删除会员的
+// 个人数据也在这一轮：没有另外的每天清理（清理目录 cleanupcatalog 只登记、不调度），而删历史每批是按过期时间索引的范围查询加
+// LIMIT，没有可删的时候只读索引开头几行。
 func (s *sMemberAuth) StartWorker(ctx context.Context) {
 	memberWorkerOnce.Do(func() {
 		go func() {
@@ -57,7 +61,7 @@ func (s *sMemberAuth) StartWorker(ctx context.Context) {
 				case <-ticker.C:
 					// Disabled tenants still need expiry cleanup and already-committed revocations.
 					var tenants []entity.Tenant
-					err := pgmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
+					err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(tenancy.NotRestoringCondition("tenant.id")).WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
 					if err != nil {
 						g.Log().Warningf(ctx, "会员认证任务租户读取失败 error=%s", safelog.DiagnosticError(err))
 						continue
@@ -151,13 +155,6 @@ func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send mem
 
 func (s *sMemberAuth) cleanupAuth(ctx context.Context, tenant string) error {
 	return withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		orphaned, err := memberAuthOrphansTx(ctx, tx, tenant)
-		if err != nil {
-			return err
-		}
-		if orphaned > 0 {
-			g.Log().Warningf(ctx, "会员认证关联异常 tenant=%s count=%d", tenant, orphaned)
-		}
 		now := gtime.Now()
 		flows, err := dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: tenant}).WhereLT("expires_at", now).WhereNotIn("status", []string{"completed", "expired", "failed"}).Fields("id").Order("expires_at,id").Limit(100).Array()
 		if err != nil {

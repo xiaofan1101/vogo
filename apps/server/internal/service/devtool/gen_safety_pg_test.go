@@ -9,10 +9,12 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/service/devtool/generator"
+	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -86,4 +88,49 @@ func TestExecuteErrorsDoNotExposeAbsolutePathsPostgres(t *testing.T) {
 		strings.Contains(missingDAOError("biz_sample").Error(), generatorServerRoot()) {
 		t.Fatalf("missing DAO error = %q, want a repository-relative path", missingDAOError("biz_sample").Error())
 	}
+}
+
+// 生成的菜单和按钮自动授给本租户的超级管理员角色（只有平台租户有这个角色，初始化 SQL 的约束也只允许平台有），别的角色
+// 不授；重新生成时按 (角色, 菜单) 去重，不重复授权。防的是平台超级管理员生成完模块后看不到新菜单，或重复生成后授权行
+// 越积越多。
+func TestGeneratedMenuIsGrantedToTheSuperAdminRoleOncePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Value("id")
+		if err != nil || super.Int64() == 0 {
+			return fmt.Errorf("the platform tenant needs its superadmin role (err=%v)", err)
+		}
+		suffix := snowflake.GenID()
+		data := generator.TplData{EntityName: fmt.Sprintf("GrantFixture%d", suffix), ModulePath: "tests", ShortTable: fmt.Sprintf("grant_fixture_%d", suffix),
+			Resource: fmt.Sprintf("tests:grant-fixture-%d", suffix)}
+		var menuID int64
+		for range 2 {
+			if menuID, err = ensureGeneratedMenuTx(ctx, tx, consts.DefaultTenantId, f.Actor, data, menuID); err != nil {
+				return err
+			}
+		}
+		values, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId}).Where("id = ? OR pid = ?", menuID, menuID).Fields("id").Array()
+		if err != nil {
+			return err
+		}
+		menus := make([]int64, 0, len(values))
+		for _, value := range values {
+			menus = append(menus, value.Int64())
+		}
+		grants := func(role int64) (total, distinct int, err error) {
+			row, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{TenantId: consts.DefaultTenantId, RoleId: role}).WhereIn("menu_id", menus).
+				Fields("COUNT(*) AS total, COUNT(DISTINCT menu_id) AS distinct_menus").One()
+			return row["total"].Int(), row["distinct_menus"].Int(), err
+		}
+		total, distinct, err := grants(super.Int64())
+		if err != nil {
+			return err
+		}
+		if len(menus) != 8 || total != len(menus) || distinct != len(menus) {
+			return fmt.Errorf("the superadmin role has %d grants (%d distinct) for %d generated menus, want one grant per menu and button", total, distinct, len(menus))
+		}
+		if others, _, err := grants(f.Role); err != nil || others != 0 {
+			return fmt.Errorf("another role received %d generated menu grants (err=%v)", others, err)
+		}
+		return nil
+	})
 }

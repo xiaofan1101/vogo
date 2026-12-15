@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/system"
 	commonController "vogo/internal/controller/admin/common"
@@ -15,6 +16,7 @@ type cGallery struct{}
 
 // List 获取图库图片列表
 func (c *cGallery) List(ctx context.Context, req *v1.GalleryListReq) (res *v1.GalleryListRes, err error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := systemgallery.Gallery().List(ctx, &model.GalleryListInput{
 		Source: req.Source, Name: req.Name, Status: req.Status, Page: req.Page, PageSize: req.PageSize,
 	})
@@ -28,7 +30,7 @@ func (c *cGallery) List(ctx context.Context, req *v1.GalleryListReq) (res *v1.Ga
 			Sort: item.Sort, Source: item.Source, Editable: item.Editable, Url: item.Url, ExpiresAt: item.ExpiresAt,
 		})
 	}
-	return &v1.GalleryListRes{Items: items, Total: output.Total}, nil
+	return &v1.GalleryListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 // Create 上传图库图片

@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -49,11 +50,12 @@ export function setCmsDocumentCategoryStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/cms/doc/category/status', { ids, status });
 }
 
-export function getCmsDocumentListApi(params: Record<string, any>) {
-  return requestClient.get<{ items: CmsDocumentApi.DocumentItem[]; total: number }>(
-    '/admin/cms/doc/list',
-    { params },
-  );
+export function getCmsDocumentListApi(params: Record<string, any>, options?: ListRequestOptions) {
+  return requestClient.get<{
+    items: CmsDocumentApi.DocumentItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/cms/doc/list', { params, ...options });
 }
 
 export function saveCmsDocumentApi(data: Partial<CmsDocumentApi.DocumentItem>) {

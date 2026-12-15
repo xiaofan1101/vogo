@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/content"
 	"vogo/internal/model"
@@ -36,13 +37,14 @@ func (c *cCms) DocumentCategoryStatus(ctx context.Context, req *v1.CmsDocumentCa
 }
 
 func (c *cCms) DocumentList(ctx context.Context, req *v1.CmsDocumentListReq) (*v1.CmsDocumentListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := contentservice.Cms().DocumentList(ctx, &model.CmsArticleListInput{
 		Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, CategoryId: req.CategoryId, Status: req.Status,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &v1.CmsDocumentListRes{Items: mapCmsDocumentItems(output.Items), Total: output.Total}, nil
+	return &v1.CmsDocumentListRes{Items: mapCmsDocumentItems(output.Items), Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 func (c *cCms) DocumentSave(ctx context.Context, req *v1.CmsDocumentSaveReq) (*v1.CmsDocumentSaveRes, error) {

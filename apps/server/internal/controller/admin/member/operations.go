@@ -3,6 +3,7 @@ package member
 import (
 	"context"
 	"strconv"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/member"
 	commonController "vogo/internal/controller/admin/common"
@@ -84,6 +85,7 @@ func (c *cMember) BalanceAdjust(ctx context.Context, req *v1.TenantMemberBalance
 }
 
 func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanceLogListReq) (*v1.TenantMemberBalanceLogListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Filters: req.Filters, Username: req.Username, BizNo: req.BizNo, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, ChangeType: req.ChangeType})
 	if err != nil {
@@ -99,6 +101,7 @@ func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanc
 }
 
 func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinListReq) (*v1.TenantMemberCheckinListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().CheckinList(ctx, &model.MemberCheckinListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, BeginDate: req.BeginDate, EndDate: req.EndDate})
 	if err != nil {

@@ -341,7 +341,7 @@ func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) 
 	var result *model.MemberListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		result, err = s.listTx(ctx, tx, tenantId, req)
+		result, err = s.listTx(ctx, tx, tenantId, req, memberListOptions{withTotal: true})
 		return err
 	})
 	if err != nil {
@@ -350,7 +350,22 @@ func (s *sMember) listSnapshot(ctx context.Context, req *model.MemberListInput) 
 	return result, nil
 }
 
-func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput) (*model.MemberListOutput, error) {
+// memberListOptions 是导出逐页读取时对会员列表查询的调整，页面列表用 withTotal: true。
+type memberListOptions struct {
+	// withTotal 为 false 时不数总数（Total 为 0）：导出逐页读到不满一页为止，用不着每页都把符合条件的会员重新数一遍。
+	withTotal bool
+	// after 非空时取排在这个会员后面的一页（按列表的排序：创建时间倒序、编号倒序），忽略 req.Page：
+	// 按页码跳过前面的行时，越往后的页要跳过的行越多，带筛选条件时翻到第几百页要几秒。
+	after *memberListCursor
+}
+
+// memberListCursor 是导出读到的上一页最后一个会员的排序键。
+type memberListCursor struct {
+	createdAt *gtime.Time
+	id        int64
+}
+
+func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.MemberListInput, opts memberListOptions) (*model.MemberListOutput, error) {
 	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -369,12 +384,16 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		return nil, err
 	}
 	baseModel := func() *gdb.Model {
-		model := dao.TenantMember.Ctx(ctx).TX(tx).
+		// 连表的等级、分组、创建人在 ON 里已经只匹配未删除的行。Unscoped 不让 GoFrame 再给这三张表在 WHERE 里补
+		// 「deleted_at IS NULL」：那几条恒为真，却让数据库在只数总数时省不掉这几次连表（500 万会员时总数要多花 1.6 秒）；
+		// 会员自己的「未删除」条件显式写上。
+		model := dao.TenantMember.Ctx(ctx).TX(tx).Unscoped().
 			As("m").
 			LeftJoin("tenant_member_level l", "l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL").
 			LeftJoin("tenant_member_group member_group", "member_group.id = m.group_id AND member_group.tenant_id = m.tenant_id AND member_group.deleted_at IS NULL").
 			LeftJoin("admin_user creator", "creator.id = m.created_by AND creator.tenant_id = m.tenant_id AND creator.deleted_at IS NULL").
-			Where("m.tenant_id", tenantId)
+			Where("m.tenant_id", tenantId).
+			WhereNull("m.deleted_at")
 		if req.Keyword != "" {
 			keyword := pgmodel.LikeContains(strings.TrimSpace(req.Keyword))
 			clauses := []string{"m.user_id ILIKE ?", "m.username ILIKE ?", "m.nickname ILIKE ?"}
@@ -404,14 +423,19 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	}
 
 	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
-	if err != nil {
-		return nil, err
+	total, totalCapped := 0, false
+	if opts.withTotal {
+		if total, totalCapped, err = pgmodel.ListTotal(ctx, buildModel()); err != nil {
+			return nil, err
+		}
 	}
 
-	offset := (req.Page - 1) * req.PageSize
+	pageQuery, offset := buildModel(), (req.Page-1)*req.PageSize
+	if opts.after != nil {
+		pageQuery, offset = pageQuery.Where("(m.created_at, m.id) < (?, ?)", opts.after.createdAt, opts.after.id), 0
+	}
 	var items []model.MemberItem
-	if err := buildModel().
+	if err := pageQuery.
 		Fields(`m.id, m.user_id, m.username, m.phone, m.email, m.email_verified_at IS NOT NULL AS email_verified, m.nickname, m.real_name,
 				COALESCE(m.avatar_attachment_id, 0) AS avatar_attachment_id, m.gender,
 			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
@@ -474,8 +498,11 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 		}); err != nil {
 			return err
 		}
-		for page := 1; ; page++ {
-			result, err := s.ExportCSVPage(ctx, input, page)
+		// 逐页读到不满一页为止，下一页从上一页最后一个会员之后接着读（不按页码跳过前面的行），也不再每页都数一遍总数：
+		// 最多 5 万行的导出要读 500 页，按页码跳行时越往后越慢，每页数总数要把符合条件的会员全数一遍。
+		var after *memberListCursor
+		for {
+			result, err := s.exportCSVPage(ctx, input, 1, memberListOptions{after: after})
 			if err != nil {
 				return err
 			}
@@ -492,7 +519,7 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 			if err := writer.Flush(); err != nil {
 				return err
 			}
-			if page*100 >= result.Total {
+			if len(result.Items) < memberCSVExportPageSize {
 				return systemsession.ValidateAdminCSVExportActor(
 					ctx,
 					bizctx.TenantIDOrDefault(ctx),
@@ -500,11 +527,21 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 					input.ActorSessionVersion,
 				)
 			}
+			last := result.Items[len(result.Items)-1]
+			after = &memberListCursor{createdAt: last.CreatedAt, id: last.Id}
 		}
 	})
 }
 
+// memberCSVExportPageSize 是导出会员时每页读的行数。
+const memberCSVExportPageSize = 100
+
+// ExportCSVPage 读导出的一页会员，带符合条件的会员总数（导出任务按它判断是否超过行数上限）。
 func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int) (*model.MemberListOutput, error) {
+	return s.exportCSVPage(ctx, input, page, memberListOptions{withTotal: true})
+}
+
+func (s *sMember) exportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int, opts memberListOptions) (*model.MemberListOutput, error) {
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	var result *model.MemberListOutput
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -514,8 +551,8 @@ func (s *sMember) ExportCSVPage(ctx context.Context, input model.MemberCSVExport
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, &model.MemberListInput{
 			Filters: input.Filters,
-			Page:    page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId, GroupId: input.GroupId,
-		})
+			Page:    page, PageSize: memberCSVExportPageSize, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId, GroupId: input.GroupId,
+		}, opts)
 		if err != nil {
 			return err
 		}
@@ -992,7 +1029,7 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberLevel.Ctx(ctx).Where(do.TenantMemberLevel{TenantId: tenantId})
 		if req.Keyword != "" {
-			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			keyword := pgmodel.LikeContains(strings.TrimSpace(req.Keyword))
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(name ILIKE ? OR code ILIKE ?)"), keyword, keyword)
 		}
 		if req.Status >= 0 {
@@ -1083,12 +1120,13 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 			if level.Id == 0 {
 				continue
 			}
-			members, err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Where(do.TenantMember{TenantId: tenantId, LevelId: id}).Count()
+			// 只看有没有会员在用，不数有多少：等级下有几十万会员时数一遍要近 1 秒。
+			inUse, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{TenantId: tenantId, LevelId: id}).Exist()
 			if err != nil {
 				return err
 			}
-			if members > 0 {
+			if inUse {
 				return inputerror.New(consts.CodeParamInvalid, "member.level_in_use")
 			}
 			if err := relations.ValidateDeletedDataReferences(ctx, tx, "tenant_member_level", id, true); err != nil {
@@ -1165,10 +1203,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		return nil, err
 	}
 	baseModel := func() *gdb.Model {
-		model := dao.TenantMemberPointsLog.Ctx(ctx).
-			As("l").
-			LeftJoin("tenant_member m", "m.id = l.member_id AND m.tenant_id = l.tenant_id").
-			Where("l.tenant_id", tenantId)
+		model := memberChildListModel(dao.TenantMemberPointsLog.Ctx(ctx), "l", tenantId)
 		model = applyMemberRowScope(ctx, model, tenantId, "l.member_id", dataScope)
 		if req.MemberId > 0 {
 			model = model.Where("l.member_id", req.MemberId)
@@ -1187,14 +1222,19 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 	if err != nil {
 		return nil, err
 	}
-	offset := (req.Page - 1) * req.PageSize
-	var items []model.MemberPointsLogItem
-	if err := buildModel().
-		Fields("l.id, l.member_id, COALESCE(m.username, '') AS username, l.change_type, l.points, l.balance, l.reason, l.created_at").
-		Order("l.created_at DESC, l.id DESC").
-		Limit(offset, req.PageSize).
-		Scan(&items); err != nil {
+	const order = "l.created_at DESC, l.id DESC"
+	ids, err := memberChildPageIDs(buildModel(), "l", order, req.Page, req.PageSize)
+	if err != nil {
 		return nil, err
+	}
+	var items []model.MemberPointsLogItem
+	if len(ids) > 0 {
+		if err := memberChildPageModel(dao.TenantMemberPointsLog.Ctx(ctx), "l", tenantId, ids).
+			Fields("l.id, l.member_id, COALESCE(m.username, '') AS username, l.change_type, l.points, l.balance, l.reason, l.created_at").
+			Order(order).
+			Scan(&items); err != nil {
+			return nil, err
+		}
 	}
 	return &model.MemberPointsLogListOutput{Items: localizeMemberPointsLogItems(ctx, items), Total: total, TotalCapped: totalCapped}, nil
 }
@@ -1439,7 +1479,10 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 			Scan(&profile); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		return nil
+		// 会员中心打开时读一次维护状态：租户在恢复数据时页面顶部显示提示条（只能看、不能改）。
+		restoring, err := tenancy.IsRestoringTx(ctx, tx, input.TenantId)
+		profile.TenantRestoring = restoring
+		return err
 	})
 	if err != nil {
 		return nil, err

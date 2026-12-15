@@ -7,10 +7,9 @@ import (
 )
 
 // statementTimeoutExemptRoutes 是在 HTTP 请求里同步执行、单条语句可能合理超过 tenancy.RequestStatementTimeout 的平台维护操作。
-// 配置长轮询的发布观察者、存储迁移、导出和备份导出都在后台 worker 或独立上下文里执行，不经过这里，不需要豁免。
+// 配置长轮询的发布观察者、存储迁移、导出、备份导出和恢复回原租户都在后台 worker 或独立上下文里执行，不经过这里，不需要豁免。
 var statementTimeoutExemptRoutes = map[string]string{
-	"POST /api/v1/admin/platform/backup/restore": "恢复在请求内按表清理并写入整个租户的数据，大租户的单条语句可能超过上限",
-	"POST /api/v1/admin/platform/tenant/delete":  "删除前在请求内同步归档整个租户，归档按表读取全部数据",
+	"POST /api/v1/admin/platform/tenant/delete": "删除前在请求内同步归档整个租户，归档按表读取全部数据",
 }
 
 // RequestStatementTimeout 标记 HTTP 请求的上下文：请求事务和服务在请求里开启的租户事务都设置语句超时。

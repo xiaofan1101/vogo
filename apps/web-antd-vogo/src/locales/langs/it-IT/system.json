@@ -678,5 +678,14 @@
       "failed": "Non riuscita",
       "expired": "Scaduta"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Rinominato al ripristino",
+      "tooltip": "Nome utente originale: {from}. Era in conflitto con un altro amministratore durante il ripristino di un backup il {at} ed è stato rinominato automaticamente.",
+      "handled": "Gestito",
+      "confirmTitle": "Segna come gestito",
+      "confirmContent": "«{username}» è stato rinominato automaticamente da «{from}» durante il ripristino di un backup. Mantenere questo nome utente e confermare che la persona è stata avvisata? Una volta segnato, non compare più nel filtro «Rinominato al ripristino»."
+    }
   }
 }

@@ -12,9 +12,7 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
-	"github.com/gogf/gf/v2/util/grand"
 	"github.com/lib/pq"
-	"golang.org/x/crypto/bcrypt"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -33,7 +31,6 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
-	systemorg "vogo/internal/service/system/org"
 	tenantbackup "vogo/internal/service/tenant/backup"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	tenantruntime "vogo/internal/service/tenant/runtime"
@@ -59,12 +56,13 @@ func tenantWithPackageModel(ctx context.Context) *gdb.Model {
 // List 获取租户分页列表
 func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
 	buildModel := func() *gdb.Model {
-		query := tenantWithPackageModel(ctx)
+		// 维护状态（恢复数据期间只能看）一个租户最多一条，连上它不改变行数。
+		query := tenantWithPackageModel(ctx).LeftJoin("public."+dao.TenantMaintenance.Table()+" tm", "tm.tenant_id=t.id")
 		if req.Name != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.name ILIKE ?"), "%"+req.Name+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.name ILIKE ?"), pgmodel.LikeContains(req.Name))
 		}
 		if req.Id != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.id ILIKE ?"), "%"+req.Id+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.id ILIKE ?"), pgmodel.LikeContains(req.Id))
 		}
 		if req.PackageId != "" {
 			query = query.Where("t.package_id", req.PackageId)
@@ -73,7 +71,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 			query = query.Where("t.status", req.Status)
 		}
 		if req.ContactName != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.contact_name ILIKE ?"), "%"+req.ContactName+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.contact_name ILIKE ?"), pgmodel.LikeContains(req.ContactName))
 		}
 		return query
 	}
@@ -87,7 +85,9 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	if err = buildModel().
 		Fields(`t.id,t.name,t.package_id,
 			COALESCE(tp.name,'') AS package_name,t.contact_name,t.contact_phone,
-			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at`).
+			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at,
+			COALESCE(tm.reason,'') AS maintenance_reason,COALESCE(tm.task_id,'') AS maintenance_task_id,
+			tm.started_at AS maintenance_started_at,COALESCE(tm.started_by_name,'') AS maintenance_started_by_name`).
 		Order("t.sort ASC,t.created_at DESC").
 		Page(req.Page, req.PageSize).
 		Scan(&result); err != nil {
@@ -166,6 +166,18 @@ func ensureTenantPackageAssignable(ctx context.Context, packageId string, newlyA
 	return nil
 }
 
+// ensureTenantNotDeleted 确认租户存在且没有删除：删除前要先归档，归档读不到已删除的租户，只会留下一条失败的删除前归档。
+func ensureTenantNotDeleted(ctx context.Context, tenantId string) error {
+	live, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: tenantId}).Count()
+	if err != nil {
+		return err
+	}
+	if live == 0 {
+		return inputerror.Invalid("tenant.not_found_or_deleted")
+	}
+	return nil
+}
+
 // ensureNoPendingOrders 拒绝删除还有待支付订单的租户：客户可能已经拿到付款信息，租户删除后到账的付款无法履约。
 // 先在订单列表里关闭订单（会先关闭渠道交易），再删除租户。
 func ensureNoPendingOrders(ctx context.Context, tenantId string) error {
@@ -191,7 +203,8 @@ func tenantArchivePurgeAfter(now time.Time) time.Time {
 	return now.AddDate(0, 0, 30)
 }
 
-// Edit 创建或更新租户
+// Edit 编辑租户，或新增租户。新增只校验输入并排进后台创建（enqueueTenantProvision），租户由后台任务建好后才出现在
+// 租户表里。Reprovision 时用数据已清除的租户的原租户号重新开通一个全新的租户，其余同新增。
 func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.TenantEditOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
@@ -209,17 +222,28 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	// 判断是创建还是更新：查询数据库看 Id 是否已存在
 	isUpdate := false
 	currentPackageId := ""
+	purged := false
 	if req.Id != "" {
-		// 删除租户是软删除，彻底清除后这一行也保留：编号和已删除的租户相同时既不能编辑也不能新建。
-		current, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at").Where(do.Tenant{Id: req.Id}).One()
+		// 删除租户是软删除，彻底清除后这一行也保留：编号和已删除的租户相同时既不能编辑也不能新建；数据已清除的租户
+		// 只能用「重新开通」以原编号开通一个全新的租户。
+		current, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at,archive_status").Where(do.Tenant{Id: req.Id}).One()
 		if err != nil {
 			return nil, err
 		}
-		if !current.IsEmpty() && !current["deleted_at"].IsNil() {
+		deleted := !current.IsEmpty() && !current["deleted_at"].IsNil()
+		purged = deleted && current["archive_status"].String() == tenantArchivePurged
+		switch {
+		case req.Reprovision && !purged:
+			return nil, inputerror.Invalid("tenant.reprovision_not_purged")
+		case purged && !req.Reprovision:
+			return nil, inputerror.Invalid("tenant.id_used_by_purged_tenant")
+		case deleted && !purged:
 			return nil, inputerror.Invalid("tenant.id_used_by_deleted_tenant")
 		}
-		isUpdate = !current.IsEmpty()
+		isUpdate = !current.IsEmpty() && !deleted
 		currentPackageId = current["package_id"].String()
+	} else if req.Reprovision {
+		return nil, inputerror.Invalid("tenant.reprovision_not_purged")
 	}
 
 	if isUpdate {
@@ -233,6 +257,10 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		}
 		if tenantvalidation.IsPlatformTenant(req.Id) && strings.TrimSpace(req.PackageId) != "" {
 			return nil, tenantvalidation.RejectPlatformTenant(req.Id, "tenant.platform_tenant_cannot_bind_package")
+		}
+		// 别的租户在用的域名由唯一索引拦下；创建中的租户先占住的域名不在租户表里，要另外查。
+		if err := ensureProvisionDomainFree(ctx, req.Domain); err != nil {
+			return nil, err
 		}
 		if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			if !tenantvalidation.IsPlatformTenant(req.Id) {
@@ -255,92 +283,11 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		return &model.TenantEditOutput{}, nil
 	}
 
-	// 创建新租户
-	tenantId := req.Id
-	if tenantId == "" {
-		tenantId = fmt.Sprintf("t_%s", strings.ToLower(grand.S(8)))
-	}
-	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
-		return nil, err
-	}
-	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_recreate"); err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(req.PackageId) == "" {
-		return nil, inputerror.Invalid("tenant.package_required")
-	}
-	if expireAt == nil {
-		return nil, inputerror.Invalid("tenant.expire_at_required")
-	}
-	packageMenuIds, err := s.getPackageMenuIds(ctx, req.PackageId)
-	if err != nil {
-		return nil, err
-	}
-	defaultMenus, err := s.getDefaultMenuSeedRows(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	adminPassword := grand.S(12)
-	hashedPwdBytes, _ := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
-	hashedPwd := string(hashedPwdBytes)
-	adminId := snowflake.GenID()
-	forcePasswordChange := systemconfig.Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", false)
-
-	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := ensureTenantPackageAssignable(ctx, req.PackageId, true); err != nil {
-			return err
-		}
-		_, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
-			Id: tenantId, Name: req.Name,
-			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
-			ContactEmail: req.ContactEmail, Domain: req.Domain,
-			ExpireAt: expireAt, GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort,
-			Remark: req.Remark, CreatedBy: userId,
-		}).Insert()
-		if isTenantIdConflict(err) {
-			return inputerror.Invalid("tenant.id_taken")
-		}
-		if tenantvalidation.IsDomainConflict(err) {
-			return inputerror.Invalid("tenant.domain_taken")
-		}
-		if err != nil {
-			return err
-		}
-		// 先给新租户建好每张租户业务表的分区，下面写入的租户数据都落在这些分区里。
-		if err = tenancy.EnsureTenantPartitionsTx(ctx, tx, tenantId); err != nil {
-			return err
-		}
-
-		if err = tenancy.SetTenantScopeTx(ctx, tx, tenantId); err != nil {
-			return err
-		}
-		if err = s.initTenantAgentRuntime(ctx, tx, tenantId, userId); err != nil {
-			return err
-		}
-
-		if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
-			Id: adminId, TenantId: tenantId, Username: "admin", Password: hashedPwd,
-			RealName: req.ContactName, Status: 1, MustChangePassword: forcePasswordChange, CreatedBy: userId,
-		}).Insert(); err != nil {
-			return fmt.Errorf("创建租户管理员失败: %w", err)
-		}
-
-		if err := systemorg.CreateLocalEmployeeTx(ctx, tx, tenantId, adminId); err != nil {
-			return err
-		}
-		return s.initTenantAccess(ctx, tx, tenantId, packageMenuIds, defaultMenus, adminId, userId)
-	})
-	if err != nil {
-		return nil, err
-	}
-	operlog.Record(ctx, "tenant", "create", tenantId, nil, req)
-
-	return &model.TenantEditOutput{Id: tenantId, AdminPassword: adminPassword}, nil
+	return s.enqueueTenantProvision(ctx, req, expireAt, userId, purged)
 }
 
-// isTenantIdConflict 判断新建租户是否撞上编号主键：两个人同时用同一个新编号建租户时，开头的检查都查不到这个编号，
-// 后插入的一方等先插入的一方提交后在这里失败。
+// isTenantIdConflict 判断后台建租户插入租户行时是否撞上编号主键。建租户只走排队、排队表按租户号唯一，正常不会撞上；
+// 直接改库等排队以外的写入先用了这个编号时在这里失败。
 func isTenantIdConflict(err error) bool {
 	var pqErr *pq.Error
 	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == "tenant_pkey"
@@ -392,17 +339,21 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 	return ids, nil
 }
 
+// getDefaultMenuSeedRows 读平台租户的菜单作为新租户菜单的模板。在平台租户的租户事务里查：事务外 search_path 找不到
+// admin_menu，GoFrame 取不到表结构，会把结构体条件（租户）和软删除条件悄悄丢掉，新进程里第一次建租户就读到全部租户的菜单。
 func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]menuseed.TenantMenuSeedRow, error) {
 	var rows []menuseed.TenantMenuSeedRow
 	columns := dao.AdminMenu.Columns()
-	err := pgmodel.Shared(ctx, dao.AdminMenu).
-		Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
-			columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
-			columns.HideInMenu, columns.AffixTab, columns.KeepAlive, columns.Link, columns.IframeSrc,
-			columns.Status, columns.Sort, columns.Remark).
-		Where(do.AdminMenu{TenantId: consts.DefaultTenantId}).
-		Order(columns.Level + " ASC," + columns.Sort + " ASC," + columns.Id + " ASC").
-		Scan(&rows)
+	err := tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
+				columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
+				columns.HideInMenu, columns.AffixTab, columns.KeepAlive, columns.Link, columns.IframeSrc,
+				columns.Status, columns.Sort, columns.Remark).
+			Where(do.AdminMenu{TenantId: consts.DefaultTenantId}).
+			Order(columns.Level + " ASC," + columns.Sort + " ASC," + columns.Id + " ASC").
+			Scan(&rows)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -492,9 +443,12 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 	now := time.Now()
 	purgeAfter := tenantArchivePurgeAfter(now)
 
-	// 先整体校验：批量里有平台租户或待支付订单时一条都不删，避免前面的租户已经归档删除。
+	// 先整体校验：批量里有平台租户、不存在或已删除的租户、待支付订单时一条都不删，避免前面的租户已经归档删除。
 	for _, id := range ids {
 		if err := tenantvalidation.RejectPlatformTenant(id, "tenant.platform_tenant_cannot_delete"); err != nil {
+			return err
+		}
+		if err := ensureTenantNotDeleted(ctx, id); err != nil {
 			return err
 		}
 		if err := ensureNoPendingOrders(ctx, id); err != nil {

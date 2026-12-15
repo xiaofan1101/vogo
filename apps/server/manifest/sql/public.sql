@@ -11,9 +11,12 @@ BEGIN;
 -- 新建的数据库自带 public；被删过时按 PostgreSQL 默认的属主 pg_database_owner 建回。需要建表账号在库上有 CREATE 权限，数据库属主默认就有。
 CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION pg_database_owner;
 
--- 模糊搜索（列 ILIKE '%关键字%'）用的 trigram 索引（shared.sql 里 gin_trgm_ops 的索引）要 pg_trgm 扩展。
--- 它是 PostgreSQL 的可信扩展，在库上有 CREATE 权限的建表账号就能装，AWS RDS 也支持。
+-- 模糊搜索（列 ILIKE '%关键字%'）用的 trigram 索引（shared.sql 里 gin_trgm_ops 的索引）要 pg_trgm 扩展；
+-- 关键字和等值筛选（渠道、状态等）合成一个 GIN 索引要 btree_gin 扩展（2026-12-15 维护人定）。两个都是 PostgreSQL
+-- 自带的可信扩展：在库上有 CREATE 权限的建表账号就能装。各家云和自建的要求见 docs/vogo/development/database.md
+-- 的「部署前数据库要满足的条件」。
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+CREATE EXTENSION IF NOT EXISTS btree_gin WITH SCHEMA public;
 
 SELECT set_config('app.tenant_id', 'default', false);
 
@@ -192,6 +195,82 @@ CREATE TABLE public.tenant_invoice (
     CONSTRAINT chk_tenant_invoice_status CHECK (status IN ('applied', 'issued', 'rejected', 'voided')),
     CONSTRAINT chk_tenant_invoice_issued CHECK (status <> 'issued' OR (invoice_no <> '' AND issued_at IS NOT NULL))
 );
+-- public.tenant_member_restore
+CREATE TABLE public.tenant_member_restore (
+    id character varying(32) NOT NULL,
+    tenant_id character varying(32) NOT NULL,
+    backup_id character varying(32) NOT NULL,
+    scope character varying(16) NOT NULL,
+    member_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    lease_token character varying(64) DEFAULT '' NOT NULL,
+    lease_until timestamp with time zone,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    cursor_member_id bigint DEFAULT 0 NOT NULL,
+    total_count integer DEFAULT 0 NOT NULL,
+    processed_count integer DEFAULT 0 NOT NULL,
+    restored_count integer DEFAULT 0 NOT NULL,
+    skipped_count integer DEFAULT 0 NOT NULL,
+    skips jsonb DEFAULT '[]'::jsonb NOT NULL,
+    error text DEFAULT ''::text NOT NULL,
+    created_by bigint DEFAULT 0 NOT NULL,
+    created_by_name character varying(64) DEFAULT ''::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_member_restore_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_restore_scope CHECK (scope IN ('members', 'changed')),
+    CONSTRAINT chk_tenant_member_restore_status CHECK (status IN ('queued', 'running', 'success', 'failed')),
+    CONSTRAINT chk_tenant_member_restore_member_ids CHECK (jsonb_typeof(member_ids) = 'array'),
+    CONSTRAINT chk_tenant_member_restore_skips CHECK (jsonb_typeof(skips) = 'array'),
+    CONSTRAINT chk_tenant_member_restore_counts CHECK (attempts >= 0 AND total_count >= 0 AND processed_count >= 0 AND restored_count >= 0 AND skipped_count >= 0),
+    CONSTRAINT chk_tenant_member_restore_lease CHECK (
+        (status = 'running' AND lease_token <> '' AND lease_until IS NOT NULL)
+        OR (status <> 'running' AND lease_token = '' AND lease_until IS NULL)
+    )
+);
+-- public.tenant_restore
+CREATE TABLE public.tenant_restore (
+    id character varying(32) NOT NULL,
+    tenant_id character varying(32) NOT NULL,
+    backup_id character varying(32) NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    lease_token character varying(64) DEFAULT ''::character varying NOT NULL,
+    lease_until timestamp with time zone,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    error character varying(255) DEFAULT ''::character varying NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    renamed_admins jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_by bigint DEFAULT 0 NOT NULL,
+    created_by_name character varying(64) DEFAULT ''::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_restore_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_restore_status CHECK (status IN ('queued', 'running', 'success', 'failed')),
+    CONSTRAINT chk_tenant_restore_attempts CHECK (attempts >= 0),
+    CONSTRAINT chk_tenant_restore_text_params CHECK (jsonb_typeof(text_params) = 'object'),
+    CONSTRAINT chk_tenant_restore_renamed_admins CHECK (jsonb_typeof(renamed_admins) = 'array'),
+    CONSTRAINT chk_tenant_restore_lease CHECK (
+        (status = 'running' AND lease_token <> '' AND lease_until IS NOT NULL)
+        OR (status <> 'running' AND lease_token = '' AND lease_until IS NULL)
+    )
+);
+-- public.tenant_maintenance
+CREATE TABLE public.tenant_maintenance (
+    tenant_id character varying(32) NOT NULL,
+    reason character varying(16) NOT NULL,
+    task_id character varying(32) NOT NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_by bigint DEFAULT 0 NOT NULL,
+    started_by_name character varying(64) DEFAULT ''::character varying NOT NULL,
+    CONSTRAINT tenant_maintenance_pkey PRIMARY KEY (tenant_id),
+    CONSTRAINT chk_tenant_maintenance_reason CHECK (reason IN ('restore', 'member_restore'))
+);
 -- public.tenant_order
 CREATE TABLE public.tenant_order (
     id character varying(32) NOT NULL,
@@ -311,6 +390,42 @@ CREATE TABLE public.tenant_renewal_record (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
 );
+-- public.tenant_provision
+CREATE TABLE public.tenant_provision (
+    tenant_id character varying(32) NOT NULL,
+    name character varying(100) NOT NULL,
+    package_id character varying(32) NOT NULL,
+    contact_name character varying(50) DEFAULT ''::character varying NOT NULL,
+    contact_phone character varying(20) DEFAULT ''::character varying NOT NULL,
+    contact_email character varying(100) DEFAULT ''::character varying NOT NULL,
+    domain character varying(200) DEFAULT ''::character varying NOT NULL,
+    expire_at timestamp with time zone NOT NULL,
+    grace_days integer DEFAULT 7 NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    quota_overrides jsonb DEFAULT '{}'::jsonb NOT NULL,
+    reprovision boolean DEFAULT false NOT NULL,
+    admin_user_id bigint NOT NULL,
+    admin_password_hash character varying(255) NOT NULL,
+    admin_must_change_password boolean DEFAULT false NOT NULL,
+    created_by bigint,
+    state character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    error character varying(255) DEFAULT ''::character varying NOT NULL,
+    text_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    lease_until timestamp with time zone,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_provision_pkey PRIMARY KEY (tenant_id),
+    CONSTRAINT chk_tenant_provision_state CHECK (state IN ('pending', 'running', 'failed')),
+    CONSTRAINT chk_tenant_provision_attempts CHECK (attempts >= 0),
+    CONSTRAINT chk_tenant_provision_grace_days CHECK (grace_days BETWEEN 0 AND 365),
+    CONSTRAINT chk_tenant_provision_lease CHECK ((state = 'running') = (lease_until IS NOT NULL)),
+    CONSTRAINT chk_tenant_provision_text_params CHECK (jsonb_typeof(text_params) = 'object'),
+    CONSTRAINT chk_tenant_provision_quota_overrides CHECK (jsonb_typeof(quota_overrides) = 'object')
+);
 -- public.monitor_host_sample indexes
 CREATE UNIQUE INDEX uk_monitor_host_sample_instance_time ON public.monitor_host_sample USING btree (instance_id, sampled_at);
 CREATE INDEX idx_monitor_host_sample_range ON public.monitor_host_sample USING btree (sampled_at DESC);
@@ -334,15 +449,35 @@ CREATE INDEX idx_tenant_data_export_expiry ON public.tenant_backup_record (expir
 -- public.tenant_contract indexes
 CREATE INDEX idx_tenant_contract_order ON public.tenant_contract USING btree (order_id);
 CREATE INDEX idx_tenant_contract_tenant ON public.tenant_contract USING btree (tenant_id);
+CREATE INDEX idx_tenant_contract_created ON public.tenant_contract USING btree (created_at DESC) WHERE (deleted_at IS NULL);
 -- public.tenant_invoice indexes
 CREATE INDEX idx_tenant_invoice_order ON public.tenant_invoice USING btree (order_id);
 CREATE INDEX idx_tenant_invoice_tenant ON public.tenant_invoice USING btree (tenant_id);
+CREATE INDEX idx_tenant_invoice_created ON public.tenant_invoice USING btree (created_at DESC) WHERE (deleted_at IS NULL);
+-- public.tenant_member_restore indexes
+-- 同一租户同时只能有一个排队或进行中的会员资料恢复：两个任务同时改同一批会员会互相覆盖。
+CREATE UNIQUE INDEX uk_tenant_member_restore_unfinished ON public.tenant_member_restore (tenant_id) WHERE status IN ('queued', 'running');
+-- 后台任务领取排队的（到了下次尝试时间）和租约已过期的运行中任务。
+CREATE INDEX idx_tenant_member_restore_queue ON public.tenant_member_restore (next_attempt_at, created_at, id) WHERE status = 'queued';
+CREATE INDEX idx_tenant_member_restore_lease ON public.tenant_member_restore (lease_until, id) WHERE status = 'running';
+-- 平台备份列表里按备份列出它的会员资料恢复任务，新的在前。
+CREATE INDEX idx_tenant_member_restore_backup ON public.tenant_member_restore (backup_id, created_at DESC, id DESC);
+-- public.tenant_restore indexes
+-- 同一租户同时只能有一个排队或进行中的恢复回原租户（和会员资料恢复的互斥在发起时锁住租户行再核对）。
+CREATE UNIQUE INDEX uk_tenant_restore_unfinished ON public.tenant_restore (tenant_id) WHERE status IN ('queued', 'running');
+-- 后台任务领取排队的（到了下次尝试时间）和租约已过期的运行中任务。
+CREATE INDEX idx_tenant_restore_queue ON public.tenant_restore (next_attempt_at, created_at, id) WHERE status = 'queued';
+CREATE INDEX idx_tenant_restore_lease ON public.tenant_restore (lease_until, id) WHERE status = 'running';
+-- 平台备份的恢复弹窗按备份列出它的恢复任务，新的在前。
+CREATE INDEX idx_tenant_restore_backup ON public.tenant_restore (backup_id, created_at DESC, id DESC);
 -- public.tenant_order indexes
 CREATE INDEX idx_tenant_order_package ON public.tenant_order USING btree (package_id);
 CREATE INDEX idx_tenant_order_status ON public.tenant_order USING btree (status);
 CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id);
 -- 同一租户同时只能有一笔待支付的续费申请：并发提交时由这个唯一索引兜底。
 CREATE UNIQUE INDEX uk_tenant_order_pending_renewal ON public.tenant_order USING btree (tenant_id) WHERE (order_type = 'renewal' AND status = 1 AND deleted_at IS NULL);
+-- 平台订单列表按创建时间倒序翻页（sCommerce.OrderList）。
+CREATE INDEX idx_tenant_order_created ON public.tenant_order USING btree (created_at DESC) WHERE (deleted_at IS NULL);
 -- public.tenant_package indexes
 CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree (code) WHERE (deleted_at IS NULL);
 -- public.job identity locator indexes
@@ -350,13 +485,20 @@ CREATE INDEX idx_agent_identity_locator_tenant ON public.agent_identity_locator 
 -- public.tenant_payment indexes
 CREATE INDEX idx_tenant_payment_order ON public.tenant_payment USING btree (order_id);
 CREATE INDEX idx_tenant_payment_tenant ON public.tenant_payment USING btree (tenant_id);
+CREATE INDEX idx_tenant_payment_created ON public.tenant_payment USING btree (created_at DESC);
 -- public.tenant_refund indexes
 CREATE INDEX idx_tenant_refund_query ON public.tenant_refund (provider, next_query_at, id) WHERE status IN ('pending', 'processing', 'abnormal');
 CREATE INDEX idx_tenant_refund_order ON public.tenant_refund USING btree (order_id);
 CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenant_id);
+CREATE INDEX idx_tenant_refund_created ON public.tenant_refund USING btree (created_at DESC);
 -- public.tenant_renewal_record indexes
 CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
 CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
+-- public.tenant_provision indexes
+-- 创建中的租户先占住域名：和 uk_tenant_domain 一样不区分大小写，只收非空域名。
+CREATE UNIQUE INDEX uk_tenant_provision_domain ON public.tenant_provision USING btree (lower((domain)::text)) WHERE ((domain)::text <> ''::text);
+-- 后台建租户领取排队的行（pending 且到了下次尝试时间，或 running 但租约已过期）。
+CREATE INDEX idx_tenant_provision_claim ON public.tenant_provision USING btree (state, next_attempt_at);
 COMMENT ON TABLE public.server_node IS 'Server 节点：每个运行中的 Server 进程按 Snowflake 节点号租约占一行，后台「Server中心 → 节点管理」读取';
 COMMENT ON COLUMN public.server_node.master_keys IS '本节点主密钥目录里的本地主密钥：[{fingerprint, generatedAt}]，不含密钥内容';
 COMMENT ON COLUMN public.server_node.master_key_sync_public_key IS '本进程同步主密钥用的临时 ML-KEM-1024 封装公钥（base64），解封私钥只在进程内存里';
@@ -378,6 +520,40 @@ COMMENT ON COLUMN public.tenant.sort IS '排序';
 COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/archived/purging/purged';
 COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
 COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户数据的最早时间';
+COMMENT ON TABLE public.tenant_member_restore IS '从备份恢复会员资料的后台任务：把指定会员（或备份里资料和现在不同的全部会员）的资料列改回备份里的值';
+COMMENT ON COLUMN public.tenant_member_restore.backup_id IS '用的备份（tenant_backup_record.id，manual 或 archive）';
+COMMENT ON COLUMN public.tenant_member_restore.scope IS '范围: members 指定会员（member_ids）/changed 备份里有、资料和现在不同的全部会员';
+COMMENT ON COLUMN public.tenant_member_restore.member_ids IS '指定的会员编号（字符串数组，最多 1000 个）；scope=changed 时为空数组';
+COMMENT ON COLUMN public.tenant_member_restore.status IS '状态: queued/running/success/failed';
+COMMENT ON COLUMN public.tenant_member_restore.attempts IS '已领取执行次数，最多 3 次';
+COMMENT ON COLUMN public.tenant_member_restore.lease_token IS '当前执行租约标识，每一批写回前核对，防止过期执行者继续改会员';
+COMMENT ON COLUMN public.tenant_member_restore.lease_until IS '当前执行租约到期时间';
+COMMENT ON COLUMN public.tenant_member_restore.next_attempt_at IS '下一次可领取时间';
+COMMENT ON COLUMN public.tenant_member_restore.cursor_member_id IS '已处理完的最后一个会员编号：每批和这批的改动在同一事务里推进，重试从这里接着做，不会重复改';
+COMMENT ON COLUMN public.tenant_member_restore.total_count IS '要处理的会员数（指定的会员数，或备份里的会员数）';
+COMMENT ON COLUMN public.tenant_member_restore.processed_count IS '已处理的会员数';
+COMMENT ON COLUMN public.tenant_member_restore.restored_count IS '至少改回了一列资料的会员数';
+COMMENT ON COLUMN public.tenant_member_restore.skipped_count IS '跳过的项数：整个会员跳过算一项，会员的一列跳过算一项';
+COMMENT ON COLUMN public.tenant_member_restore.skips IS '跳过明细（会员编号、列、原因编码），按处理顺序最多保留前 1000 条';
+COMMENT ON COLUMN public.tenant_member_restore.error IS '任务失败的原因编码，按查看人的语言显示';
+COMMENT ON COLUMN public.tenant_member_restore.created_by_name IS '发起人的账号名，写会员改动的操作日志用';
+COMMENT ON TABLE public.tenant_restore IS '把备份恢复回它所属租户的后台任务：接口只登记任务并让租户进入维护状态，后台任务在一个事务里写回数据';
+COMMENT ON COLUMN public.tenant_restore.backup_id IS '用的备份（tenant_backup_record.id，manual 或 archive）';
+COMMENT ON COLUMN public.tenant_restore.status IS '状态: queued/running/success/failed';
+COMMENT ON COLUMN public.tenant_restore.attempts IS '已领取执行次数，最多 3 次';
+COMMENT ON COLUMN public.tenant_restore.lease_token IS '当前执行租约标识，写回事务提交前核对，租约被别的执行者接手时这次写回回滚';
+COMMENT ON COLUMN public.tenant_restore.lease_until IS '当前执行租约到期时间，执行期间每 15 秒续约';
+COMMENT ON COLUMN public.tenant_restore.next_attempt_at IS '下一次可领取时间';
+COMMENT ON COLUMN public.tenant_restore.error IS '失败或等待重试的原因编码，按查看人的语言显示';
+COMMENT ON COLUMN public.tenant_restore.text_params IS 'error 的参数';
+COMMENT ON COLUMN public.tenant_restore.renamed_admins IS '恢复后账号名撞上、换了名字的管理员：[{id, from, to}]';
+COMMENT ON COLUMN public.tenant_restore.created_by_name IS '发起人的账号名，写恢复完成的操作日志用';
+COMMENT ON TABLE public.tenant_maintenance IS '租户维护状态：恢复数据期间租户只能看、不能改，一个租户最多一条，恢复结束（成功或最终失败）时删除';
+COMMENT ON COLUMN public.tenant_maintenance.reason IS '原因: restore 恢复回原租户/member_restore 从备份恢复会员资料';
+COMMENT ON COLUMN public.tenant_maintenance.task_id IS '对应的任务编号（tenant_restore.id 或 tenant_member_restore.id）';
+COMMENT ON COLUMN public.tenant_maintenance.started_at IS '进入维护的时间';
+COMMENT ON COLUMN public.tenant_maintenance.started_by IS '发起恢复的平台用户';
+COMMENT ON COLUMN public.tenant_maintenance.started_by_name IS '发起恢复的平台用户的账号名';
 COMMENT ON TABLE public.tenant_backup_record IS '租户备份记录表';
 COMMENT ON COLUMN public.tenant_backup_record.attempts IS '已领取执行次数，恢复重试也计入';
 COMMENT ON COLUMN public.tenant_backup_record.lease_token IS '当前执行租约标识，防止过期执行者覆盖结果';
@@ -426,6 +602,22 @@ COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';
 COMMENT ON COLUMN public.tenant_renewal_record.months IS '续费月数';
 COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期时间';
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
+COMMENT ON TABLE public.tenant_provision IS '创建中和创建失败的租户：新增租户的请求只写这一行，后台任务在一个事务里建好租户（租户行、分区、默认运行环境、管理员、员工、角色菜单）并删掉这一行';
+COMMENT ON COLUMN public.tenant_provision.tenant_id IS '要建的租户号；创建中的先占住，新增租户时不能再用';
+COMMENT ON COLUMN public.tenant_provision.domain IS '独立域名，空表示不绑定；创建中的先占住（不区分大小写）';
+COMMENT ON COLUMN public.tenant_provision.status IS '建好后的租户状态: 1启用 2停用 3已过期 4宽限期';
+COMMENT ON COLUMN public.tenant_provision.quota_overrides IS '新增时填的配额覆盖值：{"max_users": 50, "max_storage": 1024, "rate_limit_scale": 20}，只有填了的项；建好后写进 tenant 的 quota_* 列';
+COMMENT ON COLUMN public.tenant_provision.reprovision IS '用数据已清除的租户的原租户号重新开通：建之前核对旧租户行是已清除的并删掉它，其余和新增一样从零建，不带旧数据';
+COMMENT ON COLUMN public.tenant_provision.admin_user_id IS '要建的租户管理员的用户编号，新增时生成，重试也用它';
+COMMENT ON COLUMN public.tenant_provision.admin_password_hash IS '管理员初始密码的 bcrypt 哈希；明文只在新增租户的响应里出现一次';
+COMMENT ON COLUMN public.tenant_provision.admin_must_change_password IS '管理员首次登录是否必须改密码，按新增时的安全配置记下';
+COMMENT ON COLUMN public.tenant_provision.created_by IS '新增租户的平台用户，建好后记为租户和内置数据的创建人';
+COMMENT ON COLUMN public.tenant_provision.state IS '处理状态: pending 排队/等待重试，running 创建中，failed 创建失败（重试或取消）';
+COMMENT ON COLUMN public.tenant_provision.attempts IS '已领取处理的次数；失败后重试清零';
+COMMENT ON COLUMN public.tenant_provision.error IS '最近一次失败的原因编码，按查看人的语言显示；参数在 text_params';
+COMMENT ON COLUMN public.tenant_provision.text_params IS 'error 的参数';
+COMMENT ON COLUMN public.tenant_provision.lease_until IS '创建中的租约到期时间；处理的 Server 退出后，过期的行由别的 Server 重新领取';
+COMMENT ON COLUMN public.tenant_provision.next_attempt_at IS '最早可以领取的时间；临时失败后按退避推后';
 -- seed: public.tenant
 INSERT INTO public.tenant (id, name, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after)
 VALUES

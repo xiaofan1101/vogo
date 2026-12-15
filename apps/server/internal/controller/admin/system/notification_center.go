@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/util/gconv"
 
@@ -32,6 +33,7 @@ func (c *cNotificationCenter) SaveChannel(ctx context.Context, req *api.Notifica
 	return &api.NotificationChannelSaveRes{}, notificationservice.NotificationCenter().SaveChannel(ctx, input)
 }
 func (c *cNotificationCenter) Deliveries(ctx context.Context, req *api.NotificationDeliveriesReq) (*api.NotificationDeliveriesRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	var input model.NotificationDeliveryInput
 	if err := gconv.Scan(req, &input); err != nil {
 		return nil, err

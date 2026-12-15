@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
@@ -38,7 +39,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		return nil, err
 	}
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.name ILIKE ?"), "%"+keyword+"%")
+		model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.name ILIKE ?"), pgmodel.LikeContains(keyword))
 	}
 	if input.JobId > 0 {
 		model = model.Where("r.job_id", input.JobId)

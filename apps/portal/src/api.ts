@@ -1,5 +1,6 @@
 import { copy } from './copy';
 import { DEVICE_ID_HEADER, getDeviceId } from './device-id';
+import { setTenantRestoring, TENANT_RESTORING_REASON } from './site/restore-notice';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
 const TENANT_ID = import.meta.env.VITE_TENANT_ID || '';
@@ -78,6 +79,8 @@ export interface HomeData {
   seo: HomeSeo;
   blocks: BlockItem[];
   articles: ArticleItem[];
+  /** 有公开的文档（启用的文档分类下有已发布的文档）：导航据此显示「文档中心」。 */
+  hasDocs: boolean;
 }
 
 export interface LoginResult {
@@ -122,6 +125,8 @@ export interface MemberProfile {
   registerIp: string;
   /** 注销后账号保留的年数。 */
   deletedRetentionYears: number;
+  /** 租户正在恢复数据：只能查看、不能修改，页面顶部显示提示条。 */
+  tenantRestoring: boolean;
 }
 
 export interface CheckinStatus {
@@ -171,12 +176,50 @@ export interface MemberMenuItem {
   sort: number;
 }
 
+/** 文档目录里的一个分类：目录按层取（getDocumentTreeApi），分类下的文档点开时按页取（getCategoryDocumentsApi）。 */
 export interface DocumentCategoryItem {
   id: string;
+  /** 上级分类，顶层为 '0'。 */
   pid: string;
   name: string;
   slug: string;
   sort: number;
+  /** 直接挂在这个分类下（不含子分类）已发布的文档数。 */
+  documentCount: number;
+  /** 下面有启用的子分类，点开时再按 pid 取下一层。 */
+  hasChildren: boolean;
+}
+
+/** 目录的一层（一页）：总数最多数到 10000 个，也只能翻到前 10000 个。 */
+export interface DocumentCategoryPage {
+  items: DocumentCategoryItem[];
+  total: number;
+  totalCapped?: boolean;
+}
+
+/**
+ * 文档详情：categoryPath 是从顶层到文档所在分类的分类链。所在分类自己或上级停用的文档打不开（按文档不存在返回），
+ * 只有分类层数超过服务端上限（32 层）时链为空。
+ */
+export interface DocumentDetail {
+  item: DocumentItem;
+  categoryPath: DocumentCategoryItem[];
+}
+
+/** 文档列表里的一篇文档：只有标题和摘要，正文和 SEO 设置由文档详情返回。 */
+export interface DocumentSummaryItem {
+  id: string;
+  categoryId: string;
+  title: string;
+  slug: string;
+  summary: string;
+}
+
+/** 一页文档：总数最多数到 10000 条（totalCapped 表示实际更多），也只能翻到前 10000 条。 */
+export interface DocumentPage {
+  items: DocumentSummaryItem[];
+  total: number;
+  totalCapped?: boolean;
 }
 
 export interface DocumentItem {
@@ -228,6 +271,9 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     unauthorizedHandler?.();
   }
   const body = await readResponseBody(response);
+  if (body?.reason === TENANT_RESTORING_REASON) {
+    setTenantRestoring(true);
+  }
   if (!response.ok || body?.code !== 0) {
     throw new ApiError(
       body?.error || body?.message || copy.requestFailed,
@@ -457,9 +503,21 @@ export function getMemberMenusApi() {
   return request<{ items: MemberMenuItem[] }>('/member/menus');
 }
 
-export function getDocumentTreeApi() {
-  return request<{ categories: DocumentCategoryItem[]; documents: DocumentItem[] }>(
-    withTenantQuery('/docs/tree'),
+/** 按页取文档目录的一层：pid 为上级分类，'0' 是顶层；每页最多 50 个。 */
+export function getDocumentTreeApi(pid = '0', page = 1, pageSize = 50) {
+  return request<DocumentCategoryPage>(
+    withTenantQuery('/docs/tree', { page: String(page), pageSize: String(pageSize), pid }),
+  );
+}
+
+/** 按页取一个分类下已发布的文档，顺序是排序号、发布时间倒序。 */
+export function getCategoryDocumentsApi(categoryId: string, page = 1, pageSize = 20) {
+  return request<DocumentPage>(
+    withTenantQuery('/docs/documents', {
+      categoryId,
+      page: String(page),
+      pageSize: String(pageSize),
+    }),
   );
 }
 
@@ -470,5 +528,5 @@ export function searchDocumentsApi(keyword: string, page = 1, pageSize = 20) {
 }
 
 export function getDocumentDetailApi(slug: string) {
-  return request<{ item: DocumentItem }>(withTenantQuery('/docs/detail', { slug }));
+  return request<DocumentDetail>(withTenantQuery('/docs/detail', { slug }));
 }

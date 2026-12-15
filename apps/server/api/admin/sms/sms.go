@@ -100,6 +100,7 @@ type LogListReq struct {
 	TemplateCode string `json:"templateCode" v:"max-length:64#sms.template_code_too_long"`
 	Status       string `json:"status" v:"max-length:16#sms.log_status_too_long"`
 	Phone        string `json:"phone" v:"max-length:32#sms.phone_too_long"`
+	ExactTotal   bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type LogItem struct {

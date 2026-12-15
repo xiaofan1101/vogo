@@ -1,3 +1,5 @@
+import type { ListRequestOptions } from '#/api/request';
+
 import { requestClient } from '#/api/request';
 
 export namespace SystemOperationsApi {
@@ -49,11 +51,12 @@ export function createExportTaskApi(exportType: string, query: Record<string, an
   return requestClient.post<{ id: string }>('/admin/export-task/create', { exportType, query });
 }
 
-export function getExportTaskListApi(params: Record<string, any>) {
-  return requestClient.get<{ items: SystemOperationsApi.ExportTaskItem[]; total: number }>(
-    '/admin/export-task/list',
-    { params },
-  );
+export function getExportTaskListApi(params: Record<string, any>, options?: ListRequestOptions) {
+  return requestClient.get<{
+    items: SystemOperationsApi.ExportTaskItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/export-task/list', { params, ...options });
 }
 
 export function getExportTaskDetailApi(id: string) {

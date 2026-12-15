@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -28,6 +29,8 @@ export namespace GalleryApi {
     source?: Source;
     /** 不传表示全部 */
     status?: number;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface CreateParams {
@@ -46,10 +49,14 @@ export namespace GalleryApi {
 }
 
 /** 获取图库图片列表 */
-export async function getGalleryListApi(params: GalleryApi.ListParams) {
-  return requestClient.get<{ items: GalleryApi.Item[]; total: number }>('/admin/gallery/list', {
-    params,
-  });
+export async function getGalleryListApi(
+  params: GalleryApi.ListParams,
+  options?: ListRequestOptions,
+) {
+  return requestClient.get<{ items: GalleryApi.Item[]; total: number; totalCapped?: boolean }>(
+    '/admin/gallery/list',
+    { params, ...options },
+  );
 }
 
 /** 上传图库图片：jpg、png、webp、gif，不超过 50 MB */

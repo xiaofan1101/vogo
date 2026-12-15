@@ -19,6 +19,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
 	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
@@ -158,7 +159,7 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 					continue
 				}
 				parts = append(parts, "d."+field+" ILIKE ?")
-				args = append(args, "%"+keyword+"%")
+				args = append(args, pgmodel.LikeContains(keyword))
 			}
 			if len(parts) == 0 {
 				query = query.Where("FALSE")

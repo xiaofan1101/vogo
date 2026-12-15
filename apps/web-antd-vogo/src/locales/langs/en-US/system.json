@@ -678,5 +678,14 @@
       "failed": "Failed",
       "expired": "Expired"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Renamed on restore",
+      "tooltip": "Original username: {from}. It clashed with another administrator when a backup was restored at {at} and was renamed automatically.",
+      "handled": "Handled",
+      "confirmTitle": "Mark as handled",
+      "confirmContent": "\"{username}\" was renamed automatically from \"{from}\" when a backup was restored. Keep this username and confirm the person has been told? Once marked, it no longer appears under the \"Renamed on restore\" filter."
+    }
   }
 }

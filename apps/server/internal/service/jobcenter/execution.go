@@ -394,21 +394,19 @@ func insertQueuedShardsTx(
 func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, job entity.JobDefinition, configuration entity.AgentConfiguration, shardCount int, hashKey string) ([]int64, string, error) {
 	route := effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy)
 	var rows []struct {
-		Id             int64       `json:"id"`
-		TotalSlots     int         `json:"total_slots"`
-		AvailableSlots int         `json:"available_slots"`
-		Running        int         `json:"running"`
-		DispatchCount  int64       `json:"dispatch_count"`
-		LastAssignedAt *gtime.Time `json:"last_assigned_at"`
+		Id                   int64       `json:"id"`
+		TotalSlots           int         `json:"total_slots"`
+		AvailableSlots       int         `json:"available_slots"`
+		Running              int         `json:"running"`
+		DispatchCount        int64       `json:"dispatch_count"`
+		LastAssignedAt       *gtime.Time `json:"last_assigned_at"`
+		LastPreferredShardId int64       `json:"last_preferred_shard_id"`
 	}
 	selector := "{}"
 	if job.AgentSelector != nil {
 		selector = job.AgentSelector.String()
 	}
-	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(`a.id,a.total_slots,a.available_slots,
-		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.status IN ('dispatching','running','cancelling')) AS running,
-		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id) AS dispatch_count,
-		(SELECT MAX(x.dispatched_at) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id) AS last_assigned_at`).
+	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(routeAgentFields(route)).
 		Where(do.AgentNode{TenantId: tenantId, RuntimeEnvironmentId: job.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.deleted_at IS NULL").
 		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", job.HandlerType).
@@ -418,21 +416,18 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 		return nil, route, err
 	}
 	candidates := make([]AgentCandidate, 0, len(rows))
-	var dispatchCursor uint64
+	var lastPreferredAgentID, lastPreferredShardID int64
 	for _, row := range rows {
+		if row.LastPreferredShardId > lastPreferredShardID {
+			lastPreferredAgentID, lastPreferredShardID = row.Id, row.LastPreferredShardId
+		}
 		if routeAgentEligibleForPlanning(route, row.AvailableSlots) {
 			candidates = append(candidates, AgentCandidate{ID: row.Id, Online: true, Capacity: row.TotalSlots, AvailableSlots: row.AvailableSlots, Running: row.Running, DispatchCount: row.DispatchCount, LastAssignedAt: row.LastAssignedAt})
 		}
 	}
-	// 轮询游标按环境累计分片数推进；只有轮询策略使用它，其他策略不付这次统计的代价。
+	var dispatchCursor uint64
 	if route == "round_robin" {
-		queuedShardCount, countErr := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).As("s").
-			InnerJoin(dao.JobExecution.Table()+" e", "e.id=s.execution_id AND e.tenant_id=s.tenant_id").
-			Where("s.tenant_id", tenantId).Where("e.runtime_environment_id", job.RuntimeEnvironmentId).Count()
-		if countErr != nil {
-			return nil, route, countErr
-		}
-		dispatchCursor = uint64(queuedShardCount)
+		dispatchCursor = roundRobinCursor(candidates, lastPreferredAgentID)
 	}
 	if route == "sharding_broadcast" {
 		selected := SelectAgents(route, candidates, hashKey, 0)
@@ -450,6 +445,38 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 		}
 	}
 	return ids, route, nil
+}
+
+// routeAgentFields 是路由查候选节点时取的列。在跑数（busyover）、累计派发数（lfu）、最近一次派发时间（lru）、最近一次被选作
+// 首选节点的分片（round_robin）只有用到它的策略才查，其余给 0 或空：累计派发数和最近派发时间要把节点全部的历史尝试数一遍，
+// 默认的轮询不付这个代价。
+func routeAgentFields(route string) string {
+	running, dispatchCount, lastAssignedAt, lastPreferredShard := "0", "0", "NULL::timestamptz", "0"
+	switch route {
+	case "busyover":
+		running = "(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.status IN ('dispatching','running','cancelling'))"
+	case "lfu":
+		dispatchCount = "(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id)"
+	case "lru":
+		lastAssignedAt = "(SELECT MAX(x.dispatched_at) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id)"
+	case "round_robin":
+		// 走 idx_job_execution_shard_preferred (tenant_id, preferred_agent_id, id)，每个节点只读一条索引。
+		lastPreferredShard = "COALESCE((SELECT MAX(s.id) FROM job_execution_shard s WHERE s.tenant_id=a.tenant_id AND s.preferred_agent_id=a.id),0)"
+	}
+	return "a.id,a.total_slots,a.available_slots," + running + " AS running," + dispatchCount + " AS dispatch_count," +
+		lastAssignedAt + " AS last_assigned_at," + lastPreferredShard + " AS last_preferred_shard_id"
+}
+
+// roundRobinCursor 是轮询的起点：上一个分片的首选节点（lastAgentID，在这批候选里编号最大的分片所指的节点）之后、按 ID
+// 排第一个的候选节点；没有分片选过这批节点时从第一个开始。同一次执行的多个分片从起点依次往后取。
+// 原来的游标是这个环境累计的分片数，每次派发都要把环境的全部历史分片数一遍（100 万个执行约 300～700 毫秒）；
+// 候选节点不变时两者轮到的顺序相同，节点增减时从上一个用过的节点接着往后轮。
+func roundRobinCursor(candidates []AgentCandidate, lastAgentID int64) uint64 {
+	cursor := 0
+	for cursor < len(candidates) && candidates[cursor].ID <= lastAgentID {
+		cursor++
+	}
+	return uint64(cursor)
 }
 
 func effectiveRouteStrategy(jobRoute, configurationRoute string) string {

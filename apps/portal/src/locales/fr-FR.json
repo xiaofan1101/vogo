@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Back-office",
-    "allDocuments": "Tous les documents",
     "amount": "Montant de la variation",
     "authHint": "Votre compte membre appartient au locataire actuel et permet de vous connecter au site et d'interagir avec nos services.",
     "balance": "Solde",
@@ -20,6 +19,7 @@
     "docs": "Centre de documentation",
     "docsEmpty": "Aucun document publié pour l'instant",
     "docsHint": "Parcourez et recherchez les documents Markdown publiés par ce locataire.",
+    "loadMore": "Charger plus",
     "email": "E-mail",
     "emailHint": "L'adresse e-mail se modifie ou se dissocie avec un code de vérification dans Sécurité du compte",
     "emailVerified": "Vérifiée",
@@ -89,7 +89,8 @@
     "menu": "Menu",
     "supported": "Inclus",
     "unsupported": "Non inclus",
-    "viewAll": "Tout voir"
+    "viewAll": "Tout voir",
+    "restoreNotice": "Ce locataire est en cours de restauration des données. Vous pouvez consulter le contenu, mais pas le modifier pour le moment."
   },
   "auth": {
     "legacy": "Accès de migration de l'ancienne application",

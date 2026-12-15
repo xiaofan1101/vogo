@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "Platform super administrator",
     "gender": "Gender",
     "validityState": "Validity state",
+    "restoreRenamed": "Renamed on restore",
     "fieldPermission": "Field permission code",
     "menuId": "Authorised menu ID",
     "isBuiltin": "Built-in",

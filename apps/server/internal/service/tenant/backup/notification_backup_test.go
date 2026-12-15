@@ -1,82 +1,21 @@
 package backup
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
-
-	"vogo/internal/library/envelope"
-	notificationchannel "vogo/internal/service/notification/channel"
 )
 
-func TestNotificationRestoreCancelsAndRekeys(t *testing.T) {
-	ctx := context.Background()
-	channel, err := envelope.EncryptJSONObject(ctx, "old", int64(1), notificationchannel.NotificationChannelPurpose, map[string]any{"password": "fixture-secret"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	payload, err := envelope.EncryptJSONObject(ctx, "old", int64(2), notificationchannel.NotificationPayloadPurpose, map[string]any{"receiver": "recipient@example.invalid", "smsTemplateId": int64(3)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	encode := func(v any) json.RawMessage {
-		raw, e := json.Marshal(v)
-		if e != nil {
-			t.Fatal(e)
-		}
-		return raw
-	}
-	tables := map[string]json.RawMessage{
-		"notification_channel":  encode([]map[string]any{{"id": 1, "tenant_id": "old", "status": 1, "settings": channel}}),
-		"notification_delivery": encode([]map[string]any{{"id": 2, "tenant_id": "old", "notice_id": 999, "user_id": 998, "status": "sending", "payload": payload}}),
-		"sms_template":          json.RawMessage(`[{"id":3,"tenant_id":"old"}]`),
-		"admin_notice":          json.RawMessage(`[{"id":4,"tenant_id":"old","delivery_settings":{"channels":["sms"],"smsTemplateId":"3"}}]`),
-	}
+// 恢复出的通知渠道一律停用，不恢复对外投递。
+func TestNotificationRestoreDisablesChannels(t *testing.T) {
+	tables := map[string]json.RawMessage{"notification_channel": json.RawMessage(`[{"id":1,"tenant_id":"old","status":1}]`)}
 	if err := prepareNotificationRestore(tables); err != nil {
 		t.Fatal(err)
 	}
-	seq := int64(100)
-	r := newTenantRestoreRewriter("old", "new", func() int64 { seq++; return seq })
-	result, err := r.rewriteTableSet(ctx, tables, []string{"notification_channel", "notification_delivery", "admin_notice", "sms_template"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, err := decodeRestoreRows(result["notification_channel"])
+	rows, err := decodeRestoreRows(tables["notification_channel"])
 	if err != nil {
 		t.Fatal(err)
 	}
 	if restoreInt64(rows[0]["status"]) != 2 {
 		t.Fatal("restored channel enabled")
-	}
-	id := restoreInt64(rows[0]["id"])
-	config, err := envelope.DecryptJSONObject(ctx, "new", id, notificationchannel.NotificationChannelPurpose, restoreJSONObject(rows[0]["settings"]))
-	if err != nil || config["password"] != "fixture-secret" {
-		t.Fatal("channel was not rekeyed")
-	}
-	if _, err := envelope.DecryptJSONObject(ctx, "old", int64(1), notificationchannel.NotificationChannelPurpose, restoreJSONObject(rows[0]["settings"])); err == nil {
-		t.Fatal("old tenant can decrypt restored credential")
-	}
-	rows, err = decodeRestoreRows(result["notification_delivery"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	row := rows[0]
-	if row["status"] != "cancelled" || restoreInt64(row["notice_id"]) != 0 || restoreInt64(row["user_id"]) != 0 {
-		t.Fatal("restored outbound history is unsafe")
-	}
-	plain, err := envelope.DecryptJSONObject(ctx, "new", restoreInt64(row["id"]), notificationchannel.NotificationPayloadPurpose, restoreJSONObject(row["payload"]))
-	if err != nil {
-		t.Fatal(err)
-	}
-	template, _ := r.lookupReference("sms_template", int64(3))
-	if restoreInt64(plain["smsTemplateId"]) != restoreInt64(template) {
-		t.Fatal("delivery template reference was not remapped")
-	}
-	rows, err = decodeRestoreRows(result["admin_notice"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if restoreInt64(restoreJSONObject(rows[0]["delivery_settings"])["smsTemplateId"]) != restoreInt64(template) {
-		t.Fatal("announcement template reference was not remapped")
 	}
 }

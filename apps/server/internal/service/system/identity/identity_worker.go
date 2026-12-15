@@ -31,7 +31,7 @@ func init() {
 // cleanupIdentityRound 对全部未删除租户清理一轮过期的登录票据和过了保留期的同步记录。平时票据随调度器的候选扫描清理
 // （cleanupExpiredIdentityTickets），同步记录在领取同步任务时清理（processIdentitySyncWithReader），这里是同样的两步。
 func cleanupIdentityRound(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}

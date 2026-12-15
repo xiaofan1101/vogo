@@ -34,6 +34,10 @@ export namespace UserApi {
     isLocked: boolean;
     /** 是否已开启二次验证 */
     mfaEnabled: boolean;
+    /** 恢复租户备份时账号名撞上、被自动改名前的账号名；空表示没有待处理的自动改名 */
+    restoreRenamedFrom?: string;
+    /** 恢复租户备份时自动改名的时间（UTC，RFC 3339） */
+    restoreRenamedAt?: string;
     status: number;
     sort: number;
     remark: string;
@@ -155,6 +159,11 @@ export async function lockUserApi(id: string, lockedUntil: string) {
 /** 解除用户登录锁定 */
 export async function unlockUserApi(id: string) {
   return requestClient.post('/admin/user/unlock', { id });
+}
+
+/** 把恢复备份时的自动改名标记为已处理：清掉标记，账号名不变。 */
+export async function markUserRestoreRenameHandledApi(id: string) {
+  return requestClient.post('/admin/user/restore-rename-handled', { id });
 }
 
 export async function importUsersApi(file: File) {

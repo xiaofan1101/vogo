@@ -26,13 +26,13 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { formatFileSize } from '#/utils/format-file-size';
 import { interfaceNow } from '#/utils/interface-time';
 import { joinList, labelValue } from '#/utils/list-text';
-import { listTotalText } from '#/utils/list-total';
 
 import { storageDriverLabel } from '../storage-config/storage-drivers';
 import { ATTACHMENT_DRIVERS, uploadedRangeParams } from './attachment-filters';
@@ -53,8 +53,7 @@ const pagination = reactive({
   pageSize: 10,
   total: 0,
 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const searchForm = reactive({
   name: '',
   ext: '',
@@ -206,7 +205,7 @@ async function loadData() {
   loading.value = true;
   try {
     void loadUsage();
-    const data = await getAttachmentListApi({
+    const listParams = {
       driver: searchForm.driver || undefined,
       ext: searchForm.ext || undefined,
       name: searchForm.name || undefined,
@@ -214,10 +213,13 @@ async function loadData() {
       ...uploadedRangeParams(searchForm.uploadedRange),
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getAttachmentListApi(listParams);
     dataSource.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getAttachmentListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }
@@ -478,9 +480,7 @@ useFieldAccess('system:attachment');
         total: pagination.total,
         showSizeChanger: true,
         showTotal: (total: number) =>
-          listTotalText(total, totalCapped, (count) =>
-            $t('system.texts.arg0Items', { arg0: count }),
-          ),
+          listTotal.text(total, (count) => $t('system.texts.arg0Items', { arg0: count })),
       }"
       :row-selection="batchRowSelection"
       row-key="id"

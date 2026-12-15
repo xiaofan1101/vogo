@@ -131,3 +131,42 @@ func TestReleaseDetailDiffsAgainstTheBaseReleasePostgres(t *testing.T) {
 		return nil
 	})
 }
+
+// 回滚到旧版本时，旧版本里有、当前草稿里已经删掉的键要重新加回草稿（新建一行，值、类型和旧版本一致），已删除的那一行
+// 留在回收站不动。防的是回滚后少了配置项，客户端拉到的配置和回滚目标不一致。
+func TestRollbackRestoresKeysDeletedSinceTheTargetReleasePostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		first, err := publishFixtureNamespace(fx, "normal")
+		if err != nil {
+			return err
+		}
+		timeout, err := dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: "timeout"}).Value("id")
+		if err != nil {
+			return err
+		}
+		if err = ConfigCenter().ItemDelete(fx.keeper, fx.sourceNamespace, []int64{timeout.Int64()}); err != nil {
+			return err
+		}
+		if _, err = publishFixtureNamespace(fx, "normal"); err != nil {
+			return err
+		}
+		if _, _, err = ConfigCenter().Rollback(fx.keeper, model.ConfigCenterRollbackInput{ReleaseId: first}); err != nil {
+			return err
+		}
+		restored, err := dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, NamespaceId: fx.sourceNamespace, Key: "timeout"}).Fields("id,value,value_type,is_secret,status").All()
+		if err != nil {
+			return err
+		}
+		if len(restored) != 1 || restored[0]["value"].String() != "3000" || restored[0]["value_type"].String() != "string" || restored[0]["is_secret"].Bool() || restored[0]["status"].Int() != 1 {
+			return fmt.Errorf("after rolling back to the first release the draft timeout items = %v, want one enabled string 3000", restored.List())
+		}
+		if restored[0]["id"].Int64() == timeout.Int64() {
+			return fmt.Errorf("the rollback revived the deleted row instead of adding the key back")
+		}
+		recycled, err := dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Unscoped().Where(do.ConfigItem{TenantId: fx.tenantID, Id: timeout.Int64()}).Value("deleted_at")
+		if err != nil || recycled.IsEmpty() {
+			return fmt.Errorf("the deleted timeout row must stay in the recycle bin (err=%v)", err)
+		}
+		return nil
+	})
+}

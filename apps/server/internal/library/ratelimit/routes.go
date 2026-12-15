@@ -55,13 +55,14 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/agent-manager/profiling/collect": ClassAdminCostlyWrite,
 	"GET /api/v1/admin/agent-manager/profiling/download": ClassAdminCostlyWrite,
 	// 高成本写：导入、恢复与清除。
-	"POST /api/v1/admin/config-center/items/import": ClassAdminCostlyWrite,
-	"POST /api/v1/admin/dict-type/import":           ClassAdminCostlyWrite,
-	"POST /api/v1/admin/member/import":              ClassAdminCostlyWrite,
-	"POST /api/v1/admin/user/import":                ClassAdminCostlyWrite,
-	"POST /api/v1/admin/platform/backup/restore":    ClassAdminCostlyWrite,
-	"POST /api/v1/admin/deleted-data/restore":       ClassAdminCostlyWrite,
-	"POST /api/v1/admin/deleted-data/purge":         ClassAdminCostlyWrite,
+	"POST /api/v1/admin/config-center/items/import":            ClassAdminCostlyWrite,
+	"POST /api/v1/admin/dict-type/import":                      ClassAdminCostlyWrite,
+	"POST /api/v1/admin/member/import":                         ClassAdminCostlyWrite,
+	"POST /api/v1/admin/user/import":                           ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/backup/restore":               ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/backup/member-restore/create": ClassAdminCostlyWrite,
+	"POST /api/v1/admin/deleted-data/restore":                  ClassAdminCostlyWrite,
+	"POST /api/v1/admin/deleted-data/purge":                    ClassAdminCostlyWrite,
 	// 高成本写：重置密码（bcrypt）。
 	"POST /api/v1/admin/user/reset-password":   ClassAdminCostlyWrite,
 	"POST /api/v1/admin/member/reset-password": ClassAdminCostlyWrite,
@@ -87,6 +88,8 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/platform/gen/execute":      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/gen/sync-columns": ClassAdminCostlyWrite,
 	"POST /api/v1/admin/storage-config/migrate":    ClassAdminCostlyWrite,
+	// 高成本写：重试创建失败的租户，和新增租户一样让后台建一个租户。
+	"POST /api/v1/admin/platform/tenant/provision/retry": ClassAdminCostlyWrite,
 	// 高成本写：身份源预览会登记一次后台同步预演，连接外部目录。
 	"POST /api/v1/admin/identity-source/preview": ClassAdminCostlyWrite,
 	// 高成本写：任务触发、重试和对外连通测试。
@@ -166,9 +169,13 @@ var routeClasses = map[string]Class{
 
 	// 名称像高成本、实际只是普通读写的后台路由（显式列出，避免被不变量测试当作漏归类）。
 	// 文件管理每次翻页都会同时取存储用量，按普通读计数。
-	"GET /api/v1/admin/attachment/usage":                               ClassAdminRead,
-	"GET /api/v1/admin/export-task/list":                               ClassAdminRead,
-	"GET /api/v1/admin/export-task/detail":                             ClassAdminRead,
+	"GET /api/v1/admin/attachment/usage":   ClassAdminRead,
+	"GET /api/v1/admin/export-task/list":   ClassAdminRead,
+	"GET /api/v1/admin/export-task/detail": ClassAdminRead,
+	// 会员资料恢复任务的列表和详情只读任务表，不读备份文件。
+	"GET /api/v1/admin/platform/backup/member-restore/list":            ClassAdminRead,
+	"GET /api/v1/admin/platform/backup/restore/list":                   ClassAdminRead,
+	"GET /api/v1/admin/platform/backup/member-restore/detail":          ClassAdminRead,
 	"GET /api/v1/admin/data-export/list":                               ClassAdminRead,
 	"POST /api/v1/admin/export-task/cancel":                            ClassAdminWrite,
 	"GET /api/v1/admin/config-center/items/sync-targets":               ClassAdminRead,
@@ -178,6 +185,8 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/notice/inbox/read-batch":                       ClassAdminWrite,
 	"POST /api/v1/admin/notice/inbox/clear":                            ClassAdminWrite,
 	"POST /api/v1/admin/platform/commerce/invoice/apply":               ClassAdminWrite,
+	// 恢复时自动改名标记为已处理只清掉一个账号上的标记，不读备份。
+	"POST /api/v1/admin/user/restore-rename-handled": ClassAdminWrite,
 
 	// 开放接口。
 	"GET /api/v1/configs/{appId}/{cluster}/{namespace}":              ClassOpenAPI,
@@ -207,6 +216,7 @@ var routeClasses = map[string]Class{
 	"GET /api/v1/cms/articles":                              ClassPortal,
 	"GET /api/v1/cms/article/detail":                        ClassPortal,
 	"GET /api/v1/docs/tree":                                 ClassPortal,
+	"GET /api/v1/docs/documents":                            ClassPortal,
 	"GET /api/v1/docs/search":                               ClassPortal,
 	"GET /api/v1/docs/detail":                               ClassPortal,
 	"POST /api/v1/member/register":                          ClassPortal,

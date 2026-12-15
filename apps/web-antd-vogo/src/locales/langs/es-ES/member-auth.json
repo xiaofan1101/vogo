@@ -80,7 +80,6 @@
   "healthOk": "No hay nada que requiera atención",
   "failedRevocations": "Revocaciones fallidas pendientes de reintento",
   "attempts": "Intentos",
-  "orphanCredentials": "Credenciales huérfanas que requieren revisión",
-  "revokeHint": "Las revocaciones de Apple se reintentan hasta 8 veces. Reinténtelo tras restablecer el acceso a la red o las claves de descifrado. Las tareas conservan sus credenciales de firma originales; las actualizaciones de la aplicación no reescriben las tareas antiguas. Revise manualmente las credenciales huérfanas.",
+  "revokeHint": "Las revocaciones de Apple se reintentan hasta 8 veces. Reinténtelo tras restablecer el acceso a la red o las claves de descifrado. Las tareas conservan sus credenciales de firma originales; las actualizaciones de la aplicación no reescriben las tareas antiguas.",
   "retry": "Volver a enviar"
 }

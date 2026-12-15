@@ -1,4 +1,5 @@
 {
+  "docs.parent_invalid": "La catégorie parente n'est pas valide.",
   "docs.slug_required": "L'identifiant du document est obligatoire.",
   "docs.slug_too_long": "L'identifiant du document ne peut pas dépasser 200 caractères."
 }

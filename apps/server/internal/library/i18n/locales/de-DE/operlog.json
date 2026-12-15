@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Passwort zurücksetzen",
   "operlog.actions.resolve": "Alarm auflösen",
   "operlog.actions.restore": "Gelöschte Daten wiederherstellen",
+  "operlog.actions.restore-rename-handled": "Umbenennung bei Wiederherstellung als erledigt markieren",
   "operlog.actions.resume": "Upload fortsetzen",
   "operlog.actions.retry": "Wiederholen",
   "operlog.actions.review": "Genehmigung",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Lokalen Hauptschlüssel synchronisieren",
   "operlog.modules.server-center": "Server-Center",
   "operlog.actions.sync-master-keys": "Lokalen Hauptschlüssel synchronisieren",
-  "operlog.actions.scripts": "Integrierte Skripte"
+  "operlog.actions.scripts": "Integrierte Skripte",
+  "operlog.actions.restore-profile": "Profil aus Sicherung wiederherstellen",
+  "operlog.targets.tenant_member": "Mitglied",
+  "operlog.actions.restore-finished": "Wiederherstellung der Sicherung abgeschlossen"
 }

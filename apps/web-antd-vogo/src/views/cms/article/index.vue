@@ -16,6 +16,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -42,6 +43,7 @@ const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
 const dataSource = ref<CmsApi.ArticleItem[]>([]);
+const listTotal = useListTotal();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ keyword: '', status: undefined as number | undefined });
 const form = reactive<CmsApi.ArticleEditParams>({
@@ -78,15 +80,19 @@ const {
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getCmsArticleListApi({
+    const listParams = {
       ...buildListFilterParams(extraFilters),
       keyword: searchForm.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: searchForm.status,
-    });
+    };
+    const data = await getCmsArticleListApi(listParams);
     dataSource.value = data.items;
     pagination.total = data.total;
+    listTotal.update(data, (options) =>
+      getCmsArticleListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }
@@ -232,6 +238,7 @@ useFieldAccess('cms:article');
       :pagination="{
         current: pagination.current,
         pageSize: pagination.pageSize,
+        showTotal: (total: number) => listTotal.text(total),
         total: pagination.total,
       }"
       :row-selection="batchRowSelection"

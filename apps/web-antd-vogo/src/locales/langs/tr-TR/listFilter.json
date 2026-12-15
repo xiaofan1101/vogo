@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "Platform süper yöneticisi",
     "gender": "Cinsiyet",
     "validityState": "Geçerlilik durumu",
+    "restoreRenamed": "Geri yüklemede yeniden adlandırıldı",
     "fieldPermission": "Alan yetki kodu",
     "menuId": "Yetkili menü kimliği",
     "isBuiltin": "Sistem yerleşik",

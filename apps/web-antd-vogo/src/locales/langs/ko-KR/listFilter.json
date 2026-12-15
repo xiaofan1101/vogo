@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "플랫폼 최고 관리자",
     "gender": "성별",
     "validityState": "유효 기간 상태",
+    "restoreRenamed": "복원 시 자동 이름 변경",
     "fieldPermission": "필드 권한 코드",
     "menuId": "권한 부여 메뉴 ID",
     "isBuiltin": "시스템 기본 제공",

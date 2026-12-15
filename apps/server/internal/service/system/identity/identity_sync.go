@@ -223,7 +223,7 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 	}
 	tenant := bizctx.TenantID(ctx)
 	var run entity.AdminIdentitySyncRun
-	if err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: runID, Status: "ready"}).Fields("id,tenant_id,source_id,source_version,snapshot,created_at").LockUpdate().Scan(&run); err != nil {
+	if err := identityOptional(dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: runID, Status: "ready"}).Fields("id,tenant_id,source_id,source_version,snapshot,created_at").LockUpdate().Scan(&run)); err != nil {
 		return err
 	}
 	if run.Id == 0 {

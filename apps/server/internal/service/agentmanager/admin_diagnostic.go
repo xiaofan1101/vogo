@@ -13,22 +13,32 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/library/pgmodel"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/utility/snowflake"
 )
 
+// DiagnosticList 是 Agent 诊断采样的页面列表。采样是流水表（每个节点按采集间隔一直写），总数只数到上限，只能翻看前面这些。
+// 先只在 agent_diagnostic_sample 上按条件取出这一页的编号，再连环境表和节点表取这一页的显示字段：直接连表分页时，
+// 跳过的每一条也要读出整行再连两张表，翻到深页要读上万行。
 func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.DiagnosticListInput) (*agentmodel.DiagnosticListOutput, error) {
 	if err := requireAllDataScope(ctx); err != nil {
 		return nil, err
 	}
-	tenantID := tenantIDFromContext(ctx)
+	ctx = pgmodel.WithCappedListTotal(ctx)
 	page, pageSize := normalizePage(input.Page, input.PageSize)
+	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
+		return nil, err
+	}
+	tenantID := tenantIDFromContext(ctx)
+	// 所属环境或节点已删除的采样不列出（环境、节点不存在的照常列出）：NOT EXISTS 只找已删除的那一行，
+	// 与连表后要求「环境、节点未删除」筛出的是同一批采样。
 	model := dao.AgentDiagnosticSample.Ctx(ctx).As("d").
-		LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=d.tenant_id AND e.id=d.runtime_environment_id").
-		LeftJoin(dao.AgentNode.Table()+" n", "n.tenant_id=d.tenant_id AND n.id=d.node_id").
-		Where("d.tenant_id", tenantID)
+		Where("d.tenant_id", tenantID).
+		Where("NOT EXISTS (SELECT 1 FROM " + dao.AgentRuntimeEnvironment.Table() + " e WHERE e.tenant_id=d.tenant_id AND e.id=d.runtime_environment_id AND e.deleted_at IS NOT NULL)").
+		Where("NOT EXISTS (SELECT 1 FROM " + dao.AgentNode.Table() + " n WHERE n.tenant_id=d.tenant_id AND n.id=d.node_id AND n.deleted_at IS NOT NULL)")
 	if input.RuntimeEnvironmentId > 0 {
 		model = model.Where("d.runtime_environment_id", input.RuntimeEnvironmentId)
 	}
@@ -52,9 +62,20 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 		}
 		model = model.WhereLTE("d.collected_at", parsed)
 	}
-	total, err := model.Clone().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, model)
 	if err != nil {
 		return nil, err
+	}
+	pageIDs, err := model.Fields("d.id").Order(diagnosticListOrder).Page(page, pageSize).Array()
+	if err != nil {
+		return nil, err
+	}
+	if len(pageIDs) == 0 {
+		return &agentmodel.DiagnosticListOutput{Items: []agentmodel.DiagnosticItem{}, Total: total, TotalCapped: totalCapped}, nil
+	}
+	ids := make([]int64, 0, len(pageIDs))
+	for _, id := range pageIDs {
+		ids = append(ids, id.Int64())
 	}
 	var rows []struct {
 		entity.AgentDiagnosticSample
@@ -62,8 +83,12 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 		AgentId         string `json:"agent_id"`
 		AgentName       string `json:"agent_name"`
 	}
-	model = model.Fields("d.*,e.name AS environment_name,n.agent_id,n.name AS agent_name")
-	if err = model.Order("d.collected_at DESC").Page(page, pageSize).Scan(&rows); err != nil {
+	if err = dao.AgentDiagnosticSample.Ctx(ctx).As("d").
+		LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=d.tenant_id AND e.id=d.runtime_environment_id").
+		LeftJoin(dao.AgentNode.Table()+" n", "n.tenant_id=d.tenant_id AND n.id=d.node_id").
+		Where("d.tenant_id", tenantID).WhereIn("d.id", ids).
+		Fields("d.*,e.name AS environment_name,n.agent_id,n.name AS agent_name").
+		Order(diagnosticListOrder).Scan(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]agentmodel.DiagnosticItem, 0, len(rows))
@@ -90,8 +115,12 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 			UnavailableMetrics: unavailable, HandlerMetrics: metrics,
 		})
 	}
-	return &agentmodel.DiagnosticListOutput{Items: items, Total: total}, nil
+	return &agentmodel.DiagnosticListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
 }
+
+// diagnosticListOrder 是诊断采样列表的顺序，走 idx_agent_diagnostic_sample_time (tenant_id, collected_at DESC, id DESC)；
+// 同一时间的采样按编号倒序，翻页不重不漏。
+const diagnosticListOrder = "d.collected_at DESC,d.id DESC"
 
 func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Identity, request agentmodel.ConfigGetRequest) (*agentmodel.ConfigGetResponse, error) {
 	var row entity.AgentConfiguration

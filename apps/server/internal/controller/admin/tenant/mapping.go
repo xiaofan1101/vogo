@@ -24,6 +24,8 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 			ContactName: item.ContactName, ContactPhone: item.ContactPhone,
 			Domain: item.Domain, ExpireAt: viewtime.Format(item.ExpireAt),
 			Status: item.Status, Sort: item.Sort,
+			MaintenanceReason: item.MaintenanceReason, MaintenanceTaskId: item.MaintenanceTaskId,
+			MaintenanceStartedAt: viewtime.Format(item.MaintenanceStartedAt), MaintenanceStartedByName: item.MaintenanceStartedByName,
 		}
 	}
 	return &v1.TenantListRes{Items: items, Total: output.Total}
@@ -55,23 +57,45 @@ func tenantEditInput(req *v1.TenantEditReq) *model.TenantEditInput {
 		ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 		ContactEmail: req.ContactEmail, Domain: req.Domain,
 		ExpireAt: req.ExpireAt, GraceDays: req.GraceDays, Status: req.Status,
-		Sort: req.Sort, Remark: req.Remark,
+		Sort: req.Sort, Remark: req.Remark, Quotas: tenantQuotaParams(req.Quotas), Reprovision: req.Reprovision,
 	}
 }
 
 func tenantEditResponse(output *model.TenantEditOutput) *v1.TenantEditRes {
-	return &v1.TenantEditRes{Id: output.Id, AdminPassword: output.AdminPassword}
+	return &v1.TenantEditRes{Id: output.Id, AdminPassword: output.AdminPassword, Provisioning: output.Provisioning}
+}
+
+func tenantPurgedListResponse(output *model.TenantPurgedListOutput) *v1.TenantPurgedListRes {
+	items := make([]v1.TenantPurgedItem, len(output.Items))
+	for i, item := range output.Items {
+		items[i] = v1.TenantPurgedItem{Id: item.Id, Name: item.Name, ArchivedAt: viewtime.Format(item.ArchivedAt)}
+	}
+	return &v1.TenantPurgedListRes{Items: items, Total: output.Total}
+}
+
+func tenantProvisionListResponse(output *model.TenantProvisionListOutput) *v1.TenantProvisionListRes {
+	items := make([]v1.TenantProvisionItem, len(output.Items))
+	for i, item := range output.Items {
+		items[i] = v1.TenantProvisionItem{
+			Id: item.Id, Name: item.Name, State: item.State, Error: item.Error, CreatedAt: viewtime.Format(item.CreatedAt),
+		}
+	}
+	return &v1.TenantProvisionListRes{Items: items}
 }
 
 func tenantQuotaEditInput(req *v1.TenantQuotaEditReq) *model.TenantQuotaEditInput {
-	var quotas []model.TenantQuotaParam
-	if req.Quotas != nil {
-		quotas = make([]model.TenantQuotaParam, len(req.Quotas))
-		for i, quota := range req.Quotas {
-			quotas[i] = model.TenantQuotaParam{Key: quota.Key, Value: quota.Value}
-		}
+	return &model.TenantQuotaEditInput{TenantId: req.TenantId, Quotas: tenantQuotaParams(req.Quotas)}
+}
+
+func tenantQuotaParams(params []v1.TenantQuotaParam) []model.TenantQuotaParam {
+	if params == nil {
+		return nil
 	}
-	return &model.TenantQuotaEditInput{TenantId: req.TenantId, Quotas: quotas}
+	quotas := make([]model.TenantQuotaParam, len(params))
+	for i, quota := range params {
+		quotas[i] = model.TenantQuotaParam{Key: quota.Key, Value: quota.Value}
+	}
+	return quotas
 }
 
 func tenantStatsResponse(output *model.TenantStatsOutput) *v1.TenantStatsRes {
@@ -188,6 +212,7 @@ func tenantBackupListResponse(output *model.TenantBackupListOutput) *v1.TenantBa
 			Driver: item.Driver, FileName: item.FileName, Size: item.Size,
 			Error: item.Error, Remark: item.Remark, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt,
 			Attempts: item.Attempts, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, NextAttemptAt: item.NextAttemptAt,
+			Restorable: item.Restorable,
 		}
 	}
 	return &v1.TenantBackupListRes{Items: items, Total: output.Total}
@@ -202,9 +227,9 @@ func tenantBackupExportResponse(output *model.TenantBackupExportOutput) *v1.Tena
 }
 
 func tenantBackupRestoreInput(req *v1.TenantBackupRestoreReq) *model.TenantBackupRestoreInput {
-	return &model.TenantBackupRestoreInput{Id: req.Id, TenantId: req.TenantId, Name: req.Name}
+	return &model.TenantBackupRestoreInput{Id: req.Id}
 }
 
 func tenantBackupRestoreResponse(output *model.TenantBackupRestoreOutput) *v1.TenantBackupRestoreRes {
-	return &v1.TenantBackupRestoreRes{TenantId: output.TenantId}
+	return &v1.TenantBackupRestoreRes{Id: output.Id, TenantId: output.TenantId, Status: output.Status}
 }

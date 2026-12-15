@@ -112,7 +112,7 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 		return normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).As("c").
 			Fields("c.*,e.code AS environment_code").
 			LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=c.tenant_id AND e.id=c.runtime_environment_id AND e.deleted_at IS NULL").
-			Where(do.AgentConfiguration{Id: input.ConfigurationId, TenantId: tenantID, Status: "enabled"}).
+			Where("c.id", input.ConfigurationId).Where("c.tenant_id", tenantID).Where("c.status", "enabled").
 			Where("c.deleted_at IS NULL").Where("e.status", "enabled").Scan(&configuration))
 	})
 	if err != nil {

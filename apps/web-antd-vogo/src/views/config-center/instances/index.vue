@@ -10,6 +10,7 @@ import {
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
@@ -25,6 +26,7 @@ const filters = reactive({
   environmentId: undefined as string | undefined,
 });
 const instanceFilters = reactive({ keyword: '', page: 1, pageSize: 20 });
+const listTotal = useListTotal();
 const instanceColumns = computed(() => [
   { dataIndex: 'appCode', title: $t('config-center.common.application'), width: 150 },
   { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 80 },
@@ -44,9 +46,13 @@ const instanceColumns = computed(() => [
 async function loadInstances() {
   loading.value = true;
   try {
-    const data = await getConfigInstancesApi({ ...filters, ...instanceFilters });
+    const params = { ...filters, ...instanceFilters };
+    const data = await getConfigInstancesApi(params);
     instances.value = data.items;
     instanceTotal.value = data.total;
+    listTotal.update(data, (options) =>
+      getConfigInstancesApi({ ...params, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }
@@ -154,7 +160,8 @@ useFieldAccess('config-center:instance');
         current: instanceFilters.page,
         pageSize: instanceFilters.pageSize,
         showSizeChanger: true,
-        showTotal: (value: number) => $t('config-center.instances.instanceTotal', { total: value }),
+        showTotal: (value: number) =>
+          listTotal.text(value, (total) => $t('config-center.instances.instanceTotal', { total })),
         total: instanceTotal,
       }"
       row-key="id"

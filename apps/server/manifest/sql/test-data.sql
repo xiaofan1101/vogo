@@ -304,6 +304,10 @@ BEGIN
             package_id, '测试联系人', '13800000000', 'vogo_test@example.com', 'vogo-test.localhost',
             date_trunc('second', now()) + interval '1 year', 7, 0, actor, 'active');
 
+    -- 2.2.1 给测试租户建好每张租户业务表的分区（tenancy.EnsureTenantPartitionsTx，见 tenant_partitions.sql），
+    --       没有分区的租户号写不进任何租户业务表。
+    PERFORM public.vogo_create_tenant_partitions('vogo_test');
+
     -- 2.3 切到测试租户上下文（tenancy.SetTenantScopeTx），写租户内数据
     PERFORM set_config('app.tenant_id', 'vogo_test', true);
 
@@ -1334,15 +1338,15 @@ VALUES
    'credential_unavailable', now() - interval '3 days', now() - interval '1 day');
 
 -- 5.11 文档分类（vogo_test）：只有文档用分类（type=doc），别名在租户内唯一
-INSERT INTO shared.cms_category (id, tenant_id, pid, name, slug, type, status, sort, remark, created_by, deleted_by, deleted_at)
+INSERT INTO shared.cms_category (id, tenant_id, pid, name, slug, type, status, sort, remark, created_by, deleted_by, deleted_at, path_status)
 VALUES
-  (9000000000231000001, 'vogo_test', 0, '租户测试-快速开始', 'vt-getting-started', 'doc', 1, 1, '', 9000000000106000001, NULL, NULL),
-  (9000000000231000002, 'vogo_test', 9000000000231000001, '租户测试-安装部署', 'vt-install', 'doc', 1, 1, '二级分类', 9000000000106000002, NULL, NULL),
-  (9000000000231000003, 'vogo_test', 0, '租户测试-常见问题', 'vt-faq', 'doc', 1, 2, '', 9000000000106000003, NULL, NULL),
-  (9000000000231000004, 'vogo_test', 0, '租户测试-停用分类', 'vt-disabled-category', 'doc', 2, 3, '停用，官网不显示', 9000000000106000001, NULL, NULL),
+  (9000000000231000001, 'vogo_test', 0, '租户测试-快速开始', 'vt-getting-started', 'doc', 1, 1, '', 9000000000106000001, NULL, NULL, 1),
+  (9000000000231000002, 'vogo_test', 9000000000231000001, '租户测试-安装部署', 'vt-install', 'doc', 1, 1, '二级分类', 9000000000106000002, NULL, NULL, 1),
+  (9000000000231000003, 'vogo_test', 0, '租户测试-常见问题', 'vt-faq', 'doc', 1, 2, '', 9000000000106000003, NULL, NULL, 1),
+  (9000000000231000004, 'vogo_test', 0, '租户测试-停用分类', 'vt-disabled-category', 'doc', 2, 3, '停用，官网不显示', 9000000000106000001, NULL, NULL, 2),
   (9000000000231000005, 'vogo_test', 0, '租户测试-已删除分类', 'vt-deleted-category', 'doc', 1, 4, '在回收站里', 9000000000106000001,
-   9000000000106000001, now() - interval '1 day'),
-  (9000000000231000006, 'vogo_test', 0, '租户测试-' || repeat('类', 95), 'vt-' || repeat('c', 117), 'doc', 1, 5, '', 9000000000106000001, NULL, NULL);
+   9000000000106000001, now() - interval '1 day', 1),
+  (9000000000231000006, 'vogo_test', 0, '租户测试-' || repeat('类', 95), 'vt-' || repeat('c', 117), 'doc', 1, 5, '', 9000000000106000001, NULL, NULL, 1);
 
 -- 5.12 文章和文档（vogo_test）：status 0 草稿、1 已发布、2 已下线；文章不用分类（category_id=0）
 INSERT INTO shared.cms_article (id, tenant_id, category_id, title, slug, summary, content, cover, type, status, sort, seo_title, seo_keywords,

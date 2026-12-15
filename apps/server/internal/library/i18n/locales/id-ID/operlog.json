@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Atur ulang kata sandi",
   "operlog.actions.resolve": "Selesaikan peringatan",
   "operlog.actions.restore": "Pulihkan data yang dihapus",
+  "operlog.actions.restore-rename-handled": "Tandai penggantian nama saat pemulihan sudah ditangani",
   "operlog.actions.resume": "Lanjutkan unggahan",
   "operlog.actions.retry": "Coba ulang",
   "operlog.actions.review": "Tinjau",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Sinkronkan kunci master lokal",
   "operlog.modules.server-center": "Pusat Server",
   "operlog.actions.sync-master-keys": "Sinkronkan kunci master lokal",
-  "operlog.actions.scripts": "Skrip bawaan"
+  "operlog.actions.scripts": "Skrip bawaan",
+  "operlog.actions.restore-profile": "Pulihkan profil dari cadangan",
+  "operlog.targets.tenant_member": "Anggota",
+  "operlog.actions.restore-finished": "Pemulihan cadangan selesai"
 }

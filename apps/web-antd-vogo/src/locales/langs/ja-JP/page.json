@@ -23,6 +23,8 @@
     "activeTrend": "アクティブの推移"
   },
   "list": {
-    "totalCapped": "{total}+ 件。閲覧できるのは先頭の {total} 件までです。条件で絞り込んでください"
+    "totalCapped": "{total}+ 件。閲覧できるのは先頭の {total} 件までです。条件で絞り込んでください",
+    "totalCounting": "{total}+ 件。総件数を集計しています…",
+    "totalExact": "全 {total} 件。閲覧できるのは先頭の {cap} 件までです。条件で絞り込んでください"
   }
 }

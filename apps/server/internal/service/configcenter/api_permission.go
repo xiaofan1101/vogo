@@ -23,6 +23,10 @@ func (s *Service) ManagedClient(ctx context.Context) (model.ConfigCenterClientId
 	err = tenancy.Service().WithTenantContext(ctx, access.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var app entity.ConfigApp
 		if err := dao.ConfigApp.Ctx(ctx).TX(tx).Fields("app_id").Where(do.ConfigApp{TenantId: access.TenantId, Id: access.ConfigAppId, Status: 1}).Scan(&app); err != nil {
+			if isConfigCenterNoRows(err) {
+				// 凭证绑定的配置应用已删除或停用。
+				return configCenterError("config_center.app_not_found")
+			}
 			return err
 		}
 		identity.AppCode = app.AppId

@@ -24,6 +24,7 @@ import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -37,7 +38,13 @@ const categoryOpen = ref(false);
 const documentOpen = ref(false);
 const categories = ref<CmsDocumentApi.CategoryItem[]>([]);
 const documents = ref<CmsDocumentApi.DocumentItem[]>([]);
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const listTotal = useListTotal();
+const pagination = reactive({
+  current: 1,
+  pageSize: 20,
+  showTotal: (total: number) => listTotal.text(total),
+  total: 0,
+});
 const search = reactive({
   categoryId: undefined as string | undefined,
   keyword: '',
@@ -118,13 +125,17 @@ const {
 async function loadData() {
   loading.value = true;
   try {
+    const listParams = { ...search, page: pagination.current, pageSize: pagination.pageSize };
     const [categoryData, documentData] = await Promise.all([
       getCmsDocumentCategoryListApi({ page: 1, pageSize: 100, status: -1 }),
-      getCmsDocumentListApi({ ...search, page: pagination.current, pageSize: pagination.pageSize }),
+      getCmsDocumentListApi(listParams),
     ]);
     categories.value = categoryData.items;
     documents.value = documentData.items;
     pagination.total = documentData.total;
+    listTotal.update(documentData, (options) =>
+      getCmsDocumentListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }

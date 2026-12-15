@@ -1,0 +1,71 @@
+package menu
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/test/bizfixture"
+	"vogo/utility/snowflake"
+)
+
+// findFrontendMenu 在前端菜单树里按 ID 找菜单，找不到返回 nil。
+func findFrontendMenu(items []model.MenuItem, id int64) *model.MenuItem {
+	for i := range items {
+		if items[i].Id == id {
+			return &items[i]
+		}
+		if found := findFrontendMenu(items[i].Children, id); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// 平台超级管理员的动态路由取平台租户全部启用的菜单，不看角色授权：新加的菜单没授给任何角色也能看到；停用的菜单和
+// 按钮不进路由。普通账号只看到角色授给它的菜单。防的是平台超级管理员看不到没授权的新菜单，或路由里混进按钮、停用菜单。
+func TestPlatformSuperAdminRoutesIncludeEveryEnabledMenuPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		page, button, disabled := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		rows := []do.AdminMenu{
+			{Id: page, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("AllMenus%d", page), Title: "全量菜单", Path: fmt.Sprintf("/all-menus-%d", page), Type: 2, Status: 1, Level: 1, TreePath: "0/"},
+			{Id: button, TenantId: consts.DefaultTenantId, Pid: page, Name: fmt.Sprintf("AllMenusList%d", button), Title: "全量按钮", Type: 3, AuthCode: fmt.Sprintf("all-menus:%d:list", button), Status: 1, Level: 2, TreePath: fmt.Sprintf("0/%d/", page)},
+			{Id: disabled, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("AllMenusOff%d", disabled), Title: "停用菜单", Path: fmt.Sprintf("/all-menus-off-%d", disabled), Type: 2, Status: 2, Level: 1, TreePath: "0/"},
+		}
+		for _, row := range rows {
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(row).Insert(); err != nil {
+				return err
+			}
+		}
+
+		routes, err := Menu().GetAllMenus(ctx, f.Actor)
+		if err != nil {
+			return err
+		}
+		found := findFrontendMenu(routes, page)
+		if found == nil {
+			return fmt.Errorf("the platform superadmin does not see the enabled menu that no role was granted")
+		}
+		if len(found.Children) != 0 || findFrontendMenu(routes, button) != nil {
+			return fmt.Errorf("a button became a route: %+v", found.Children)
+		}
+		if findFrontendMenu(routes, disabled) != nil {
+			return fmt.Errorf("the disabled menu became a route")
+		}
+
+		userRoutes, err := Menu().GetAllMenus(ctx, f.User)
+		if err != nil {
+			return err
+		}
+		if findFrontendMenu(userRoutes, page) != nil {
+			return fmt.Errorf("an ordinary account sees a menu none of its roles was granted")
+		}
+		return nil
+	})
+}

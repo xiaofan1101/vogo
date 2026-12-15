@@ -207,6 +207,5 @@ type MemberRevokeItem struct {
 	Error string `json:"error"`
 }
 type MemberAuthHealth struct {
-	OrphanCredentials int                `json:"orphanCredentials"`
 	FailedRevocations []MemberRevokeItem `json:"failedRevocations"`
 }

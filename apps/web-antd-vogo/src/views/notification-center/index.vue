@@ -18,10 +18,10 @@ import {
 } from '#/api/notification-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { setFilterDateRange } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 defineOptions({ name: 'NotificationDeliveries' });
 const t = (key: string) => $t(`notification-center.${key}`);
 const { hasAccessByCodes } = useAccess();
@@ -38,10 +38,9 @@ const pagination = reactive({
   pageSize: 20,
   total: 0,
   showSizeChanger: true,
-  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+  showTotal: (total: number) => listTotal.text(total),
 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const statuses: DeliveryStatus[] = ['queued', 'sending', 'sent', 'failed', 'unknown', 'cancelled'];
 const columns = computed(() => [
   { title: t('subject'), dataIndex: 'title', key: 'title', width: 240 },
@@ -67,15 +66,18 @@ async function load() {
     // 服务端按 RFC 3339 解析时间，上限不含。
     const times: { createdFrom?: string; createdTo?: string } = {};
     setFilterDateRange(times, 'createdFrom', 'createdTo', range.value);
-    const data = await getNotificationDeliveriesApi({
+    const listParams = {
       page: pagination.current,
       pageSize: pagination.pageSize,
       ...filters,
       ...times,
-    });
+    };
+    const data = await getNotificationDeliveriesApi(listParams);
     items.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getNotificationDeliveriesApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }

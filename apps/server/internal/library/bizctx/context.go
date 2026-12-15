@@ -20,6 +20,9 @@ type Values struct {
 	DeviceID string
 	// Language 是按 Accept-Language 判定的界面语言（zh-CN 或 en-US），后端产生的文字按它翻译；为空时用默认语言。
 	Language string
+	// WriteRequest 表示这次请求会改租户的数据：租户在恢复数据（维护中）时要拒绝。GET、HEAD 和登录、退出这类接口为 false，
+	// 由中间件 BusinessContext 按路由判断；后台任务没有请求，始终为 false（后台任务自己跳过维护中的租户）。
+	WriteRequest bool
 }
 
 func WithValues(ctx context.Context, values Values) context.Context {
@@ -51,6 +54,9 @@ func WithValues(ctx context.Context, values Values) context.Context {
 	if values.Language != "" {
 		current.Language = values.Language
 	}
+	if values.WriteRequest {
+		current.WriteRequest = true
+	}
 	return context.WithValue(ctx, contextKey{}, current)
 }
 
@@ -78,3 +84,5 @@ func Host(ctx context.Context) string { return Current(ctx).Host }
 func DeviceID(ctx context.Context) string { return Current(ctx).DeviceID }
 
 func Language(ctx context.Context) string { return Current(ctx).Language }
+
+func WriteRequest(ctx context.Context) bool { return Current(ctx).WriteRequest }

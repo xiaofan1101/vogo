@@ -52,37 +52,57 @@ func TestPostgresSharedRLSIsolation(t *testing.T) {
 	}
 }
 
-func TestPostgresSharedTablesForceRLS(t *testing.T) {
+// shared 下的父表都启用并强制行级安全：经 shared.<表> 的查询只看得到当前租户（app.tenant_id）的行。租户的分区不启用、
+// 也没有策略：一个分区里只有这个租户的行，运行账号经 search_path 只访问本租户的分区，分区上的行级安全过滤不掉任何行，
+// 却让 PostgreSQL 不把 ILIKE、jsonb @>、lower() 这类条件当索引条件（关键字搜索、按对象查操作日志只能全表扫）。
+func TestPostgresSharedParentsForceRLSWhileTenantPartitionsDoNot(t *testing.T) {
 	db := openIntegrationDB(t)
 	resetAndMigrate(t, db)
 
-	rows, err := db.Query(`
+	parents := queryNames(t, db, `
 		SELECT n.nspname || '.' || c.relname
 		  FROM pg_class c
 		  JOIN pg_namespace n ON n.oid = c.relnamespace
-		 WHERE (n.nspname = 'shared' AND c.relkind = 'p'
-		        OR c.relkind = 'r' AND c.relispartition AND EXISTS (
-		            SELECT 1 FROM pg_inherits i JOIN pg_class parent ON parent.oid = i.inhparent
-		             WHERE i.inhrelid = c.oid AND parent.relnamespace = 'shared'::regnamespace))
-		   AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+		 WHERE n.nspname = 'shared' AND c.relkind = 'p' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
 		 ORDER BY 1
 	`)
+	if len(parents) > 0 {
+		t.Fatalf("every shared parent table must ENABLE and FORCE ROW LEVEL SECURITY, not forced: %s", strings.Join(parents, ", "))
+	}
+	partitions := queryNames(t, db, `
+		SELECT n.nspname || '.' || c.relname
+		  FROM pg_class c
+		  JOIN pg_namespace n ON n.oid = c.relnamespace
+		 WHERE c.relkind = 'r' AND c.relispartition
+		   AND EXISTS (SELECT 1 FROM pg_inherits i JOIN pg_class parent ON parent.oid = i.inhparent
+		                WHERE i.inhrelid = c.oid AND parent.relnamespace = 'shared'::regnamespace)
+		   AND (c.relrowsecurity OR c.relforcerowsecurity OR EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))
+		 ORDER BY 1
+	`)
+	if len(partitions) > 0 {
+		t.Fatalf("tenant partitions must not enable row level security or carry policies: %s", strings.Join(partitions, ", "))
+	}
+}
+
+func queryNames(t *testing.T, db *sql.DB, query string) []string {
+	t.Helper()
+	rows, err := db.Query(query)
 	if err != nil {
-		t.Fatalf("query force rls tables failed: %v", err)
+		t.Fatalf("query relations failed: %v", err)
 	}
 	defer rows.Close()
-
-	var notForced []string
+	var names []string
 	for rows.Next() {
-		var table string
-		if err := rows.Scan(&table); err != nil {
-			t.Fatalf("scan force rls table failed: %v", err)
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan relation failed: %v", err)
 		}
-		notForced = append(notForced, table)
+		names = append(names, name)
 	}
-	if len(notForced) > 0 {
-		t.Fatalf("expected every shared parent table and tenant partition to ENABLE and FORCE ROW LEVEL SECURITY, not forced: %s", strings.Join(notForced, ", "))
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read relations failed: %v", err)
 	}
+	return names
 }
 
 func TestPostgresRestrictedDDLRolePrivileges(t *testing.T) {

@@ -678,5 +678,14 @@
       "failed": "Falha",
       "expired": "Expirada"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Renomeado na restauração",
+      "tooltip": "Nome de usuário original: {from}. Ele coincidiu com outro administrador ao restaurar um backup em {at} e foi renomeado automaticamente.",
+      "handled": "Tratado",
+      "confirmTitle": "Marcar como tratado",
+      "confirmContent": "\"{username}\" foi renomeado automaticamente de \"{from}\" ao restaurar um backup. Manter este nome de usuário e confirmar que a pessoa foi avisada? Depois de marcado, ele não aparece mais no filtro \"Renomeado na restauração\"."
+    }
   }
 }

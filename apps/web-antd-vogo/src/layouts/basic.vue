@@ -30,6 +30,7 @@ import { autoLockMinutes, useAutoLock } from './auto-lock';
 import { useAvatarRefresh } from './avatar-refresh';
 import EncryptionNotice from './encryption-notice.vue';
 import { useLockScreenBackground } from './lock-screen-background';
+import RestoreNotice from './restore-notice.vue';
 
 defineOptions({ name: 'BasicLayout' });
 
@@ -158,8 +159,9 @@ watch(
 
 <template>
   <BasicLayout @clear-preferences-and-logout="handleLogout" @logout="handleLogout">
-    <!-- 顶栏右侧第一个位置（在搜索等按钮之前）：平台未配置加密主密钥时提示并带跳转。 -->
+    <!-- 顶栏右侧第一个位置（在搜索等按钮之前）：租户正在恢复数据时提示只能查看；平台未配置加密主密钥时提示并带跳转。 -->
     <template #header-right-0>
+      <RestoreNotice />
       <EncryptionNotice />
     </template>
     <template #user-dropdown>

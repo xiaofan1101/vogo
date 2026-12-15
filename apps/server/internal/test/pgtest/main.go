@@ -13,6 +13,9 @@ import (
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
 	_ "github.com/gogf/gf/contrib/nosql/redis/v2"
 	"github.com/gogf/gf/v2/database/gredis"
+
+	"vogo/internal/library/sqlobserve"
+	"vogo/internal/test/sqlrecord"
 )
 
 const RedisAddressEnv = "VOGO_REDIS_INTEGRATION_ADDR"
@@ -36,7 +39,12 @@ func Main(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "configure PostgreSQL integration database: %v\n", err)
 		os.Exit(1)
 	}
+	flushRecord := startSQLRecord()
 	code := m.Run()
+	if err = flushRecord(); err != nil {
+		fmt.Fprintf(os.Stderr, "write SQL record: %v\n", err)
+		code = 1
+	}
 	// 只是收拾测试库，不算测试结果：有的测试在子进程里故意把数据库换成连不上的地址，那时这里连不上库。
 	if os.Getenv(RunDBTestsEnv) == "1" {
 		if err = dropOrphanTenantPartitions(context.Background()); err != nil {
@@ -49,6 +57,21 @@ func Main(m *testing.M) {
 		code = 1
 	}
 	os.Exit(code)
+}
+
+// startSQLRecord 在设置了 sqlrecord.DirEnv 时采集这个测试进程发出的全部 SQL（SQL 大数据量性能测试用），
+// 返回的函数把结果写进那个目录。
+func startSQLRecord() func() error {
+	dir := strings.TrimSpace(os.Getenv(sqlrecord.DirEnv))
+	if dir == "" {
+		return func() error { return nil }
+	}
+	recorder := sqlrecord.NewRecorder(dir)
+	remove := sqlobserve.Add(recorder.Observe)
+	return func() error {
+		remove()
+		return recorder.Flush()
+	}
 }
 
 func configureRedisFromEnv() (func(), error) {

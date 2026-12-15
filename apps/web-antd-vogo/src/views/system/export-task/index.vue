@@ -16,6 +16,7 @@ import {
 } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -55,10 +56,12 @@ const scope = ref<'all' | 'mine'>('mine');
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 let isUnmounted = false;
 
+const listTotal = useListTotal();
 const pagination = reactive({
   current: 1,
   pageSize: PAGE_SIZE,
   showSizeChanger: true,
+  showTotal: (total: number) => listTotal.text(total),
   total: 0,
 });
 const search = reactive({
@@ -127,15 +130,19 @@ async function loadData(silent = false) {
   if (!silent) loading.value = true;
   let isLoaded = false;
   try {
-    const data = await getExportTaskListApi({
+    const listParams = {
       ...search,
       all: scope.value === 'all' || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getExportTaskListApi(listParams);
     if (request !== latestRequest) return;
     rows.value = data.items;
     pagination.total = data.total;
+    listTotal.update(data, (options) =>
+      getExportTaskListApi({ ...listParams, exactTotal: true }, options),
+    );
     isLoaded = true;
   } finally {
     if (request === latestRequest) {

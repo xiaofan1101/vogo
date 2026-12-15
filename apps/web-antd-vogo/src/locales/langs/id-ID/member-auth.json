@@ -80,7 +80,6 @@
   "healthOk": "Tidak ada hal yang perlu ditangani",
   "failedRevocations": "Tugas pencabutan otorisasi yang menunggu dicoba ulang",
   "attempts": "Sudah dicoba",
-  "orphanCredentials": "Kredensial yatim yang perlu ditinjau",
-  "revokeHint": "Pencabutan otorisasi Apple dicoba ulang otomatis maksimal 8 kali; setelah jaringan atau kunci dekripsi pulih, tugas yang gagal dapat dikirim ulang. Tugas menyimpan materi tanda tangan aslinya, sehingga memperbarui konfigurasi aplikasi tidak akan menulis ulang tugas historis. Kredensial yatim perlu ditinjau secara manual.",
+  "revokeHint": "Pencabutan otorisasi Apple dicoba ulang otomatis maksimal 8 kali; setelah jaringan atau kunci dekripsi pulih, tugas yang gagal dapat dikirim ulang. Tugas menyimpan materi tanda tangan aslinya, sehingga memperbarui konfigurasi aplikasi tidak akan menulis ulang tugas historis.",
   "retry": "Kirim ulang"
 }

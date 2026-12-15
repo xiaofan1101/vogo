@@ -45,6 +45,7 @@ type FlowOptionsRes struct {
 type FlowInstancesReq struct {
 	g.Meta `path:"/instances" method:"get" tags:"流程中心" summary:"按参与身份或部门数据范围查询流程"`
 	Query
+	ExactTotal bool `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 type FlowInstancesRes struct {
 	Items       []Instance `json:"items"`

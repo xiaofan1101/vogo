@@ -52,8 +52,9 @@ type CmsArticleListInput struct {
 }
 
 type CmsArticleListOutput struct {
-	Items []CmsArticleItem
-	Total int
+	Items       []CmsArticleItem
+	Total       int
+	TotalCapped bool
 }
 
 type CmsArticleItem struct {
@@ -112,6 +113,8 @@ type CmsPortalHomeOutput struct {
 	Seo      CmsSiteSeoInput
 	Blocks   []CmsBlockItem
 	Articles []CmsArticleItem
+	// HasDocs 表示有公开的文档：启用的文档分类下有已发布的文档。
+	HasDocs bool
 }
 
 type CmsPortalArticleListInput struct {
@@ -383,4 +386,6 @@ type MemberPortalProfileOutput struct {
 	EmailChangeAvailable bool `json:"-"`
 	// DeletedRetentionYears 是注销后账号保留的年数，注销说明里告诉会员。
 	DeletedRetentionYears int `json:"-"`
+	// TenantRestoring 是租户在恢复数据（维护中）：会员只能看、不能改。
+	TenantRestoring bool `json:"-"`
 }

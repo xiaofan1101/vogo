@@ -17,6 +17,8 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	fm "vogo/internal/model/flowcenter"
@@ -348,10 +350,15 @@ func TestFlowTimeoutRetentionAndRLSPostgres(t *testing.T) {
 		if e != nil || left != 0 {
 			return fmt.Errorf("retention did not remove child tasks: %d %v", left, e)
 		}
+		// 按业务代码的方式切到另一个租户（租户号和指向它分区的 search_path 一起换）：不写 schema 的表名落到那个租户的分区，
+		// 看不到平台租户的流程定义；经 shared 父表查也看不到（父表启用并强制行级安全）。分区本身不启用行级安全。
+		if e = pgtest.CreateTenantTx(ctx, tx, "unrelated_flow_tenant"); e != nil {
+			return e
+		}
 		if _, e = tx.ExecContext(ctx, "SET LOCAL ROLE vogo_app"); e != nil {
 			return e
 		}
-		if _, e = tx.ExecContext(ctx, "SELECT set_config('app.tenant_id','unrelated-flow-tenant',true)"); e != nil {
+		if e = tenancy.SetTenantScopeTx(ctx, tx, "unrelated_flow_tenant"); e != nil {
 			return e
 		}
 		row, e := dao.FlowDefinition.Ctx(ctx).TX(tx).Where("id", id).Fields("id").One()
@@ -359,7 +366,14 @@ func TestFlowTimeoutRetentionAndRLSPostgres(t *testing.T) {
 			return e
 		}
 		if !row.IsEmpty() {
-			return errors.New("RLS exposed another tenant definition")
+			return errors.New("another tenant's definition is visible through the tenant's own partition")
+		}
+		viaParent, e := tx.GetValue("SELECT count(*) FROM shared.flow_definition WHERE tenant_id = 'default' AND id = $1", id)
+		if e != nil {
+			return e
+		}
+		if viaParent.Int() != 0 {
+			return errors.New("RLS on the shared parent exposed another tenant definition")
 		}
 		if _, e = tx.ExecContext(ctx, "SAVEPOINT denied_write"); e != nil {
 			return e
@@ -753,6 +767,58 @@ func TestFlowActionRejectsOversizedFormDataPostgres(t *testing.T) {
 		}
 		if e = FlowCenter().Act(reviewer, in); e == nil || !strings.Contains(e.Error(), "表单内容过长") {
 			return fmt.Errorf("oversized form data on approve: %v", e)
+		}
+		return nil
+	})
+}
+
+// 修改已有的委托（保持启用）按版本号更新：换了受托人和时间段后，委托版本加 1，新派的待办交给新的受托人；拿旧版本号
+// 再保存报 flow.changed，不覆盖别人刚改过的委托。防的是修改委托不生效，或两个页面同时修改时后到的悄悄覆盖先到的。
+func TestFlowDelegationEditUsesTheRevisionPostgres(t *testing.T) {
+	withFixture(t, func(ctx context.Context, tx gdb.TX, f fixture) error {
+		id, e := makeDefinition(ctx, f, "any")
+		if e != nil {
+			return e
+		}
+		dc := bizctx.WithValues(ctx, bizctx.Values{UserID: f.reviewer})
+		window := func(hours int) (string, string) {
+			return time.Now().Add(-time.Hour).Format(time.RFC3339), time.Now().Add(time.Duration(hours) * time.Hour).Format(time.RFC3339)
+		}
+		starts, ends := window(1)
+		if e = FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: starts, EndsAt: ends, Enabled: true}); e != nil {
+			return e
+		}
+		starts, ends = window(48)
+		if e = FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.outsider, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1}); e != nil {
+			return fmt.Errorf("editing the delegation: %w", e)
+		}
+		current, e := FlowCenter().Delegation(dc)
+		if e != nil {
+			return e
+		}
+		if current.Revision != 2 || current.DelegateID != f.outsider || !current.Enabled {
+			return fmt.Errorf("the edited delegation = %+v, want revision 2 delegating to %d", current, f.outsider)
+		}
+		stale := FlowCenter().SaveDelegation(dc, fm.Delegation{DelegateID: f.second, StartsAt: starts, EndsAt: ends, Enabled: true, Revision: 1})
+		if message, ok := inputerror.Message(stale); !ok || message.Key != "flow.changed" {
+			return fmt.Errorf("saving with a stale revision must report flow.changed, got %v", stale)
+		}
+		instance, e := startFixture(ctx, id)
+		if e != nil {
+			return e
+		}
+		d, e := FlowCenter().Detail(ctx, instance)
+		if e != nil {
+			return e
+		}
+		delegated := false
+		for _, task := range d.Tasks {
+			if task.OriginalUserID == f.reviewer {
+				delegated = task.AssigneeID == f.outsider
+			}
+		}
+		if !delegated {
+			return fmt.Errorf("the reviewer's task did not go to the edited delegate %d: %+v", f.outsider, d.Tasks)
 		}
 		return nil
 	})

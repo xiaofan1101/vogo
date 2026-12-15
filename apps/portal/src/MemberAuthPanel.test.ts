@@ -82,6 +82,7 @@ function memberProfile(overrides: Partial<MemberProfile> = {}): MemberProfile {
     registerIp: '',
     status: 1,
     tenantId: 'default',
+    tenantRestoring: false,
     userId: 'u1',
     username: 'alice',
     ...overrides,

@@ -1,3 +1,5 @@
+import type { ListRequestOptions } from '#/api/request';
+
 import { requestClient } from '#/api/request';
 
 export const notificationChannels = [
@@ -74,19 +76,24 @@ export async function saveNotificationChannelApi(
 ) {
   return requestClient.post('/admin/notification-center/channels/save', data);
 }
-export async function getNotificationDeliveriesApi(params: {
-  channel?: NotificationChannel;
-  createdFrom?: string;
-  createdTo?: string;
-  keyword?: string;
-  noticeId?: string;
-  page: number;
-  pageSize: number;
-  status?: DeliveryStatus;
-}) {
+export async function getNotificationDeliveriesApi(
+  params: {
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
+    channel?: NotificationChannel;
+    createdFrom?: string;
+    createdTo?: string;
+    keyword?: string;
+    noticeId?: string;
+    page: number;
+    pageSize: number;
+    status?: DeliveryStatus;
+  },
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{ items: DeliveryRecord[]; total: number; totalCapped?: boolean }>(
     '/admin/notification-center/deliveries',
-    { params },
+    { params, ...options },
   );
 }
 export async function retryNotificationDeliveryApi(id: string) {

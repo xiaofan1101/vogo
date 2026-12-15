@@ -19,6 +19,7 @@ import {
   onMemberUnauthorized,
 } from '../api';
 import { logoutApi } from '../member-auth';
+import { setTenantRestoring } from '../site/restore-notice';
 
 export const MEMBER_TOKEN_KEY = 'portalToken';
 
@@ -71,6 +72,7 @@ async function load(): Promise<void> {
       getMemberNoticesApi(),
       getMemberMenusApi(),
     ]);
+    setTenantRestoring(profile.tenantRestoring);
     Object.assign(state, {
       balanceLogs: balance.items,
       checkin,

@@ -35,7 +35,7 @@ src/
 ## 3. API 文件
 
 - 一律用 `#/api/request` 的 `requestClient`。它已解开响应的 `code/data`，接口失败时统一弹出后端返回的 `message`，页面不用再 catch 后提示。
-- 函数写成 `export async function xxxApi(...)`，类型放同文件的 `export namespace XxxApi { Item; ListParams; EditParams }`，列表返回类型写 `{ items: XxxApi.Item[]; total: number }`；大表列表（总数会封顶的，见数据库规范「索引、约束与查询」）再加 `totalCapped?: boolean`，页面存进 `ref` 并在分页的 `showTotal` 里用 `listTotalText(total, totalCapped, …)`（`#/utils/list-total`）显示「10000+」和缩小范围的提示。
+- 函数写成 `export async function xxxApi(...)`，类型放同文件的 `export namespace XxxApi { Item; ListParams; EditParams }`，列表返回类型写 `{ items: XxxApi.Item[]; total: number }`；大表列表（总数会封顶的，见数据库规范「索引、约束与查询」）再加 `totalCapped?: boolean`，参数类型加 `exactTotal?: boolean`，接口函数加第二个参数 `options?: ListRequestOptions`（`#/api/request`）并展开进请求配置。页面用 `useListTotal()`（`#/composables/use-list-total`）：列表返回后调用 `listTotal.update(data, (options) => xxxApi({ ...listParams, exactTotal: true }, options))`，分页的 `showTotal` 用 `listTotal.text(total, …)`。封顶时先显示「统计中」，再换成真实总数；数不完、出错显示「10000+」；重新查询或离开页面时取消上一次没数完的请求。
 - 分页参数 `page`、`pageSize`；ID 一律是 `string`（`api/__tests__/api-id-precision.test.ts` 禁止 `id: number`）；删除和改状态按 `ids: string[]` 批量传，改状态调专门的 `/status` 接口（`status-apis.test.ts`）。
 - 接口变化同步 API、类型和页面调用，不做后端未实现的假功能。
 

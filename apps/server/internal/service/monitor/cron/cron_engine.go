@@ -135,7 +135,7 @@ func validateCronInvocationScope(tenantId, invokeTarget string) error {
 
 // cleanExpiredLogs 按系统配置清理过期日志
 func cleanExpiredLogs(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}

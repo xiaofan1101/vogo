@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/memberoauth"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -66,7 +67,15 @@ func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p m
 }
 
 // memberCreatePasswordlessTx 创建第三方或短信注册的会员，同一条插入语句写入会员同意的协议版本和同意时间。
+// 第三方登录、扫码登录完成时可能顺带注册：登录接口在租户恢复数据（维护中）时照常，注册在这里拒绝（只在注册时多查一次）。
 func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname, phone string, legal memberLegalAcceptance) (entity.TenantMember, error) {
+	restoring, err := tenancy.IsRestoringTx(ctx, tx, tenant)
+	if err != nil {
+		return entity.TenantMember{}, err
+	}
+	if restoring {
+		return entity.TenantMember{}, tenancy.RestoringError()
+	}
 	id := snowflake.GenID()
 	username := "member_" + strconv.FormatInt(id, 10)
 	uid, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(uid string) error {

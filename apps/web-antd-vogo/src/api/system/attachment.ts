@@ -1,3 +1,5 @@
+import type { ListRequestOptions } from '#/api/request';
+
 import { requestClient } from '#/api/request';
 
 export namespace AttachmentApi {
@@ -63,16 +65,19 @@ export namespace AttachmentApi {
     uploader?: string;
     createdFrom?: string;
     createdTo?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 }
 
 /** 获取文件列表 */
-export async function getAttachmentListApi(params: AttachmentApi.ListParams) {
+export async function getAttachmentListApi(
+  params: AttachmentApi.ListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{ items: AttachmentApi.Item[]; total: number; totalCapped?: boolean }>(
     '/admin/attachment/list',
-    {
-      params,
-    },
+    { params, ...options },
   );
 }
 

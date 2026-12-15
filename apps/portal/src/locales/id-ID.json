@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Admin",
-    "allDocuments": "Semua dokumen",
     "amount": "Jumlah perubahan",
     "authHint": "Akun anggota milik tenant ini dan dapat digunakan untuk masuk ke situs resmi serta berinteraksi dengan layanan.",
     "balance": "Saldo dana",
@@ -20,6 +19,7 @@
     "docs": "Pusat dokumentasi",
     "docsEmpty": "Belum ada dokumen yang diterbitkan",
     "docsHint": "Jelajahi dan cari dokumen Markdown yang diterbitkan oleh tenant ini.",
+    "loadMore": "Muat lebih banyak",
     "email": "Email",
     "emailHint": "Ganti atau hapus email dengan kode verifikasi di Keamanan akun",
     "emailVerified": "Terverifikasi",
@@ -89,7 +89,8 @@
     "menu": "Menu",
     "supported": "Didukung",
     "unsupported": "Tidak didukung",
-    "viewAll": "Lihat semua"
+    "viewAll": "Lihat semua",
+    "restoreNotice": "Tenant sedang memulihkan data. Untuk sementara Anda hanya bisa melihat, tidak bisa mengubah."
   },
   "auth": {
     "legacy": "Akses migrasi aplikasi lama",

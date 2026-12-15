@@ -8,6 +8,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -48,6 +49,10 @@ func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*mode
 }
 
 func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
+	createdAt, err := listfilter.ParseInclusiveTimeRange(req.BeginTime, req.EndTime)
+	if err != nil {
+		return nil, err
+	}
 	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -63,12 +68,7 @@ func (s *sOperLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)
 		}
-		if req.BeginTime != "" {
-			model = model.Where("l.created_at >= ?", req.BeginTime)
-		}
-		if req.EndTime != "" {
-			model = model.Where("l.created_at <= ?", req.EndTime)
-		}
+		model = createdAt.Apply(model, "l.created_at")
 		return systemaccess.ApplyDataScopeModelCondition(model, systemaccess.DataScopeColumns{
 			Alias:        "l",
 			UserIdColumn: "user_id",

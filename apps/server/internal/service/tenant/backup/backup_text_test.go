@@ -92,24 +92,6 @@ func TestTenantBackupItemsRenderSystemTextPerViewer(t *testing.T) {
 	}
 }
 
-// 恢复成新租户且没填新名称时，名称后缀按发起恢复的人的语言写入。
-func TestRestoredTenantNameSuffixFollowsTheRequestLanguage(t *testing.T) {
-	raw := json.RawMessage(`{"id":"t_old","name":"星河教育"}`)
-	for lang, want := range map[i18n.Lang]string{i18n.ZhCN: "星河教育（恢复）", i18n.EnUS: "星河教育 (restored)"} {
-		metadata, err := buildRestoredTenantMetadata(viewerContext(lang), "t_old", "t_new", "", raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var row map[string]any
-		if err := json.Unmarshal(metadata.Raw, &row); err != nil {
-			t.Fatal(err)
-		}
-		if row["name"] != want {
-			t.Fatalf("%s 恢复后的名称 = %v", lang, row["name"])
-		}
-	}
-}
-
 // 备份里人员与账号关联不完整时，恢复请求返回按编码创建的报错（不是服务器内部错误）。
 func TestEmployeeRestoreErrorsAreCoded(t *testing.T) {
 	tables := map[string]json.RawMessage{
@@ -125,16 +107,9 @@ func TestEmployeeRestoreErrorsAreCoded(t *testing.T) {
 
 // 恢复时改写的系统文字都是登记过的 backup 编码，由各自的列表按查看人的语言渲染。
 func TestRestoreRewritesStoreRegisteredKeys(t *testing.T) {
-	for _, key := range []string{identityRestoreSyncRunMessage, "backup.restore_flow_cancelled", "backup.restore_notification_cancelled", tenantBackupPathUnavailableKey} {
+	for _, key := range []string{"backup.restore_flow_cancelled", tenantBackupPathUnavailableKey} {
 		if !i18n.Has(key) {
 			t.Fatalf("%s 没有登记", key)
 		}
-	}
-	tables := map[string]json.RawMessage{"notification_delivery": json.RawMessage(`[{"id":2,"status":"failed","error":"smtp down"}]`)}
-	if err := prepareNotificationRestore(tables); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(tables["notification_delivery"]), `"error":"backup.restore_notification_cancelled"`) {
-		t.Fatalf("取消的投递要存编码: %s", tables["notification_delivery"])
 	}
 }

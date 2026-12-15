@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Administración",
-    "allDocuments": "Todos los documentos",
     "amount": "Importe",
     "authHint": "Su cuenta de miembro pertenece a este inquilino y permite interactuar con el portal.",
     "balance": "Saldo",
@@ -20,6 +19,7 @@
     "docs": "Documentación",
     "docsEmpty": "Todavía no hay documentos publicados",
     "docsHint": "Consulte y busque los documentos Markdown publicados por este inquilino.",
+    "loadMore": "Cargar más",
     "email": "Correo electrónico",
     "emailHint": "Cambie o quite su correo electrónico con un código de verificación en Seguridad de la cuenta",
     "emailVerified": "Verificado",
@@ -89,7 +89,8 @@
     "menu": "Menú",
     "supported": "Incluido",
     "unsupported": "No incluido",
-    "viewAll": "Ver todo"
+    "viewAll": "Ver todo",
+    "restoreNotice": "Este inquilino está restaurando datos. Puede ver el contenido, pero por ahora no puede hacer cambios."
   },
   "auth": {
     "legacy": "Aplicación anterior",

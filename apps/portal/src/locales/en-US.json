@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Admin",
-    "allDocuments": "All documents",
     "amount": "Amount",
     "authHint": "Your member account belongs to this tenant and supports portal interactions.",
     "balance": "Balance",
@@ -20,6 +19,7 @@
     "docs": "Documentation",
     "docsEmpty": "No published documents yet",
     "docsHint": "Browse and search Markdown documents published by this tenant.",
+    "loadMore": "Load more",
     "email": "Email",
     "emailHint": "Change or remove your email with a verification code under account security",
     "emailVerified": "Verified",
@@ -89,7 +89,8 @@
     "menu": "Menu",
     "supported": "Supported",
     "unsupported": "Not included",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "restoreNotice": "This tenant is restoring data. You can view content but cannot make changes for now."
   },
   "auth": {
     "legacy": "Previous application",

@@ -30,6 +30,11 @@ type TenantItem struct {
 	ExpireAt     *gtime.Time `json:"expire_at"`
 	Status       int         `json:"status"`
 	Sort         int         `json:"sort"`
+	// 维护状态（恢复数据期间只能看、不能改）：MaintenanceReason 为空表示不在维护中，restore 是恢复回原租户，member_restore 是从备份恢复会员资料。
+	MaintenanceReason        string      `json:"maintenance_reason"`
+	MaintenanceTaskId        string      `json:"maintenance_task_id"`
+	MaintenanceStartedAt     *gtime.Time `json:"maintenance_started_at"`
+	MaintenanceStartedByName string      `json:"maintenance_started_by_name"`
 }
 
 type TenantDetailOutput struct {
@@ -104,11 +109,51 @@ type TenantEditInput struct {
 	Status       int    `json:"status"`
 	Sort         int    `json:"sort"`
 	Remark       string `json:"remark"`
+	// Quotas 是新增时一起设置的配额覆盖值（只在新增时使用，编辑时配额走 QuotaEdit）；Value 为空表示用默认值。
+	Quotas []TenantQuotaParam `json:"quotas"`
+	// Reprovision 用数据已清除的租户的原租户号重新开通一个全新的租户。
+	Reprovision bool `json:"reprovision"`
 }
 
+// TenantEditOutput 是新增或编辑租户的结果。新增只把租户排进后台创建（Provisioning 为 true），管理员初始密码
+// 只在这里返回一次；编辑时三项都为空。
 type TenantEditOutput struct {
 	Id            string
 	AdminPassword string
+	Provisioning  bool
+}
+
+// TenantProvisionItem 是一个创建中或创建失败的租户。State 是 pending、running 或 failed；Error 是按查看人语言
+// 显示的最近一次失败原因，没有失败过时为空。
+type TenantProvisionItem struct {
+	Id        string
+	Name      string
+	State     string
+	Error     string
+	CreatedAt *gtime.Time
+}
+
+type TenantProvisionListOutput struct {
+	Items []TenantProvisionItem
+}
+
+// TenantPurgedListInput 数据已清除的租户列表查询参数；Keyword 按租户号或名称搜。
+type TenantPurgedListInput struct {
+	Page     int
+	PageSize int
+	Keyword  string
+}
+
+// TenantPurgedItem 是一个数据已清除的租户；ArchivedAt 是删除前归档完成的时间，也就是删除的时间。
+type TenantPurgedItem struct {
+	Id         string      `json:"id"`
+	Name       string      `json:"name"`
+	ArchivedAt *gtime.Time `json:"archived_at"`
+}
+
+type TenantPurgedListOutput struct {
+	Items []TenantPurgedItem
+	Total int
 }
 
 type TenantQuotaEditInput struct {
@@ -263,6 +308,9 @@ type TenantBackupItem struct {
 	StartedAt     string `json:"started_at"`
 	FinishedAt    string `json:"finished_at"`
 	NextAttemptAt string `json:"next_attempt_at"`
+	// Restorable 是租户这一侧能不能恢复这份备份：租户的数据已清除、正在清除，或者租户号重新开通过、备份是之前那个租户的，
+	// 都只能下载。备份本身没有成功完成另看 Status。
+	Restorable bool `json:"restorable"`
 }
 
 type TenantBackupExportInput struct {
@@ -277,13 +325,14 @@ type TenantBackupExportOutput struct {
 }
 
 type TenantBackupRestoreInput struct {
-	Id       string `json:"id"`
-	TenantId string `json:"tenantId"`
-	Name     string `json:"name"`
+	Id string `json:"id"`
 }
 
+// TenantBackupRestoreOutput 是登记的恢复回原租户任务（见 TenantRestoreItem）。
 type TenantBackupRestoreOutput struct {
+	Id       string
 	TenantId string
+	Status   string
 }
 
 type TenantBackupDownloadOutput struct {

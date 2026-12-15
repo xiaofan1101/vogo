@@ -145,6 +145,7 @@ type TenantMemberBalanceLogListReq struct {
 	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100#common.page_size_too_small|common.page_size_max_100"`
 	MemberId   int64  `json:"memberId"`
 	ChangeType string `json:"changeType" v:"max-length:32#member.change_type_too_long"`
+	ExactTotal bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type TenantMemberBalanceLogListRes struct {
@@ -177,6 +178,7 @@ type TenantMemberCheckinListReq struct {
 	MemberId    int64  `json:"memberId"`
 	BeginDate   string `json:"beginDate" v:"max-length:40#member.checkin_begin_date_invalid"`
 	EndDate     string `json:"endDate" v:"max-length:40#member.checkin_end_date_invalid"`
+	ExactTotal  bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type TenantMemberCheckinListRes struct {

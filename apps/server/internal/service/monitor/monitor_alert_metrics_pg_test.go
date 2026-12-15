@@ -72,3 +72,42 @@ func TestMonitorAlertMetricsCoverCronFailuresAndQueueBacklogPostgres(t *testing.
 		t.Fatal(err)
 	}
 }
+
+// 主机类指标取窗口内可用采样的最大值：采集不完整的样本（available=false）不可信，窗口外的是过去的峰值，都不能算进去，
+// 否则主机早已恢复，告警还按旧峰值响。数据库、Redis 可用性取最新一条采样，不管这条采样的主机指标是否采集完整。
+func TestMonitorAlertHostMetricsUseAvailableSamplesInTheWindowPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := context.Background()
+	tx, err := g.DB().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	// 采样表全站共用：把「现在」放到远在库里所有采样之后，窗口里就只有这里写入的采样；事务最后回滚。
+	now := time.Date(2200, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, sample := range []struct {
+		at              time.Time
+		available       bool
+		cpu, memory     float64
+		database, redis bool
+	}{
+		{now.Add(-time.Minute), true, 97.5, 41, true, true},
+		{now.Add(-2 * time.Minute), false, 99.9, 99.9, true, true},
+		{now.Add(-10 * time.Minute), true, 99.5, 99.5, true, true},
+		{now, false, 0, 0, false, true},
+	} {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO public.monitor_host_sample (id,instance_id,sampled_at,available,cpu_percent,memory_percent,database_available,redis_available)
+			VALUES($1,'alert-metric-test',$2,$3,$4,$5,$6,$7)`, snowflake.GenID(), sample.at, sample.available, sample.cpu, sample.memory, sample.database, sample.redis); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for metric, want := range map[string]float64{"host.cpu_percent": 97.5, "host.memory_percent": 41, "database.available": 0, "redis.available": 1} {
+		value, available, err := monitorAlertMetricValueTx(ctx, tx, entity.MonitorAlertRule{Metric: metric, WindowMinutes: 5}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !available || value != want {
+			t.Errorf("%s = %v available=%v, want %v", metric, value, available, want)
+		}
+	}
+}

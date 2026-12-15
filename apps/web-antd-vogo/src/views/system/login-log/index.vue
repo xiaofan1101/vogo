@@ -12,10 +12,10 @@ import { getLoginLogListApi } from '#/api/system/login-log';
 import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'LoginLogManagement' });
 
@@ -26,8 +26,7 @@ const pagination = reactive({
   pageSize: 10,
   total: 0,
 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const searchForm = reactive({
   username: '',
   ip: '',
@@ -80,7 +79,7 @@ async function loadData() {
   loading.value = true;
   try {
     const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
-    const data = await getLoginLogListApi({
+    const listParams = {
       beginTime,
       endTime,
       ip: searchForm.ip || undefined,
@@ -88,10 +87,13 @@ async function loadData() {
       pageSize: pagination.pageSize,
       status: searchForm.status,
       username: searchForm.username || undefined,
-    });
+    };
+    const data = await getLoginLogListApi(listParams);
     dataSource.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getLoginLogListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }
@@ -176,9 +178,7 @@ onMounted(() => {
         total: pagination.total,
         showSizeChanger: true,
         showTotal: (total: number) =>
-          listTotalText(total, totalCapped, (count) =>
-            $t('system.texts.arg0Items', { arg0: count }),
-          ),
+          listTotal.text(total, (count) => $t('system.texts.arg0Items', { arg0: count })),
       }"
       row-key="id"
       size="middle"

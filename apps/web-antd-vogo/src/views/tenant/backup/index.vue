@@ -13,7 +13,6 @@ import {
   downloadTenantBackupApi,
   exportTenantBackupApi,
   getTenantBackupListApi,
-  restoreTenantBackupApi,
 } from '#/api/platform/backup';
 import { getTenantListApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -23,6 +22,9 @@ import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
 import { saveStoredFileDownload } from '#/utils/stored-file-download';
+
+import MemberRestoreModal from './member-restore-modal.vue';
+import RestoreModal from './restore-modal.vue';
 
 defineOptions({ name: 'TenantBackup' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -55,12 +57,8 @@ const exportForm = reactive({
 });
 const restoreOpen = ref(false);
 const restoreRecord = ref<TenantBackupApi.Item>();
-const restoreForm = reactive({
-  mode: 'same' as 'new' | 'same',
-  name: '',
-  tenantId: '',
-});
-const restoring = ref(false);
+const memberRestoreOpen = ref(false);
+const memberRestoreRecord = ref<TenantBackupApi.Item>();
 
 const columns = computed(() => [
   { key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 220 },
@@ -76,7 +74,7 @@ const columns = computed(() => [
     title: $t('tenant.backup.submittedAt'),
     width: 180,
   },
-  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 260 },
 ]);
 
 const statusMap = computed<Record<string, { color: string; text: string }>>(() => ({
@@ -139,37 +137,12 @@ async function handleExport() {
 
 function handleRestore(record: TenantBackupApi.Item) {
   restoreRecord.value = record;
-  restoreForm.mode = 'same';
-  restoreForm.tenantId = record.tenantId;
-  restoreForm.name = '';
   restoreOpen.value = true;
 }
 
-async function submitRestore() {
-  const record = restoreRecord.value;
-  if (!record) return;
-
-  const targetTenantId =
-    restoreForm.mode === 'same' ? record.tenantId : restoreForm.tenantId.trim();
-  const name = restoreForm.mode === 'new' ? restoreForm.name.trim() : undefined;
-  if (!targetTenantId) {
-    message.warning($t('tenant.backup.validateNewTenantId'));
-    return;
-  }
-  if (restoreForm.mode === 'new' && targetTenantId === record.tenantId) {
-    message.warning($t('tenant.backup.newTenantIdDifferent'));
-    return;
-  }
-
-  restoring.value = true;
-  try {
-    await restoreTenantBackupApi(record.id, { name, tenantId: targetTenantId });
-    message.success($t('tenant.backup.restoreComplete'));
-    restoreOpen.value = false;
-    await loadData();
-  } finally {
-    restoring.value = false;
-  }
+function handleMemberRestore(record: TenantBackupApi.Item) {
+  memberRestoreRecord.value = record;
+  memberRestoreOpen.value = true;
 }
 
 async function handleDownload(record: TenantBackupApi.Item) {
@@ -241,7 +214,7 @@ onMounted(async () => {
         total: pagination.total,
         showSizeChanger: true,
       }"
-      :scroll="{ x: 1430 }"
+      :scroll="{ x: 1520 }"
       row-key="id"
       @change="
         (p: any) => {
@@ -305,6 +278,7 @@ onMounted(async () => {
             {{ $t('tenant.backup.download') }}
           </a-button>
           <a-button
+            v-if="record.restorable"
             v-access:code="'tenant:backup:restore'"
             :disabled="record.status !== 'success'"
             size="small"
@@ -312,6 +286,16 @@ onMounted(async () => {
             @click="handleRestore(record)"
           >
             {{ $t('tenant.backup.restore') }}
+          </a-button>
+          <a-button
+            v-if="record.restorable"
+            v-access:code="'tenant:backup:restore'"
+            :disabled="record.status !== 'success'"
+            size="small"
+            type="link"
+            @click="handleMemberRestore(record)"
+          >
+            {{ $t('tenant.backup.memberRestore.action') }}
           </a-button>
         </template>
       </template>
@@ -335,36 +319,7 @@ onMounted(async () => {
       </a-form>
     </a-modal>
 
-    <a-modal
-      v-model:open="restoreOpen"
-      :confirm-loading="restoring"
-      :title="$t('tenant.backup.restoreTitle')"
-      @ok="submitRestore"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.backup.sourceTenant')">
-          <span class="font-mono">{{ restoreRecord?.tenantId }}</span>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.backup.restoreMode')">
-          <a-radio-group v-model:value="restoreForm.mode">
-            <a-radio value="same">{{ $t('tenant.backup.restoreOriginal') }}</a-radio>
-            <a-radio value="new">{{ $t('tenant.backup.newTenant') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item
-          v-if="restoreForm.mode === 'new'"
-          :label="$t('tenant.backup.newTenantId')"
-          required
-        >
-          <a-input v-model:value="restoreForm.tenantId" placeholder="tenant_restore" />
-        </a-form-item>
-        <a-form-item v-if="restoreForm.mode === 'new'" :label="$t('tenant.backup.tenantName')">
-          <a-input
-            v-model:value="restoreForm.name"
-            :placeholder="$t('tenant.backup.newTenantNamePlaceholder')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <RestoreModal v-model:open="restoreOpen" :record="restoreRecord" @restored="loadData" />
+    <MemberRestoreModal v-model:open="memberRestoreOpen" :record="memberRestoreRecord" />
   </BusinessDataView>
 </template>

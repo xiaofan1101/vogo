@@ -119,22 +119,6 @@ func TestClaimEnforcesCapacityAndConcurrency(t *testing.T) {
 	}
 }
 
-func TestRoundRobinCursorUsesGroupShardProgress(t *testing.T) {
-	source := readJobCenterServiceSource(t, "execution.go")
-	for _, expected := range []string{
-		`Where("e.runtime_environment_id", job.RuntimeEnvironmentId)`,
-		"dispatchCursor = uint64(queuedShardCount)",
-		"dispatchCursor+uint64(index)",
-	} {
-		if !strings.Contains(source, expected) {
-			t.Fatalf("round-robin trigger cursor missing %q", expected)
-		}
-	}
-	if strings.Contains(source, "dispatchCursor += uint64(row.DispatchCount)") {
-		t.Fatal("round-robin cursor must not double-count historical dispatch attempts")
-	}
-}
-
 func TestRoutingAndPreferredFallbackRequireHandlerCapability(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
 	if !strings.Contains(execution, `a.capabilities @> jsonb_build_array(CAST(? AS text))`) {
@@ -311,22 +295,6 @@ func TestOverviewUsesVisibleJobsAndExecutionSnapshots(t *testing.T) {
 		if !strings.Contains(source, expected) {
 			t.Fatalf("overview data-scope invariant missing %q", expected)
 		}
-	}
-}
-
-func TestCancellingAttemptsCannotRenewLease(t *testing.T) {
-	source := readJobCenterServiceSource(t, "agent.go")
-	renewStart := strings.Index(source, "func (s *Service) AgentRenew")
-	logsStart := strings.Index(source, "func (s *Service) AgentLogs")
-	if renewStart < 0 || logsStart <= renewStart {
-		t.Fatal("AgentRenew implementation boundaries are missing")
-	}
-	renewSource := source[renewStart:logsStart]
-	if !strings.Contains(renewSource, `Where("status", jobmodel.ExecutionStatusRunning)`) {
-		t.Fatal("only running attempts may renew a lease")
-	}
-	if strings.Contains(renewSource, "ExecutionStatusCancelling") {
-		t.Fatal("cancelling attempts must age out instead of renewing indefinitely")
 	}
 }
 

@@ -7,11 +7,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberBalanceLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'TenantMemberBalanceLog' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -35,10 +35,9 @@ const pagination = reactive({
   current: 1,
   pageSize: 20,
   total: 0,
-  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+  showTotal: (total: number) => listTotal.text(total),
 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const search = reactive({ changeType: '', memberId: '' });
 const columns = computed(() => [
   { ellipsis: true, key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
@@ -59,16 +58,19 @@ const columns = computed(() => [
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getMemberBalanceLogApi({
+    const listParams = {
       ...buildListFilterParams(extraFilters),
       changeType: search.changeType || undefined,
       memberId: search.memberId || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getMemberBalanceLogApi(listParams);
     rows.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getMemberBalanceLogApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }

@@ -50,6 +50,7 @@ func systemRoutes(group *ghttp.RouterGroup) {
 		group.Bind(system.User.SetDept)
 		group.Bind(system.User.Lock)
 		group.Bind(system.User.Unlock)
+		group.Bind(system.User.RestoreRenameHandled)
 		group.Bind(system.User.ImportCSV)
 		group.Bind(system.User.ChangePassword)
 		group.Bind(system.User.MfaStatus)

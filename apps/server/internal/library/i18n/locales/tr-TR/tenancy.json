@@ -5,5 +5,6 @@
   "tenancy.tenant_expired": "Kiracınızın süresi doldu. Devam etmeden önce yenileyin.",
   "tenancy.tenant_grace": "Kiracınız ek süre içinde. En kısa sürede yenileyin.",
   "tenancy.tenant_id_invalid": "Kiracı kimliği yalnızca küçük harf, rakam ve alt çizgi içerebilir ve 1 ile 32 karakter arasında olmalıdır.",
-  "tenancy.tenant_mismatch": "Kiracı kimliği giriş kimlik bilgilerinizle uyuşmuyor."
+  "tenancy.tenant_mismatch": "Kiracı kimliği giriş kimlik bilgilerinizle uyuşmuyor.",
+  "tenancy.tenant_restoring": "Kiracının verileri geri yükleniyor. Daha sonra tekrar deneyin."
 }

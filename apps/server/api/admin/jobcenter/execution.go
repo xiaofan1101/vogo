@@ -29,6 +29,7 @@ type ExecutionListReq struct {
 	TriggerType string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,manual,api,parent,retry#job.trigger_type_invalid"`
 	StartedFrom string `json:"startedFrom" v:"max-length:40#common.created_from_invalid"`
 	StartedTo   string `json:"startedTo" v:"max-length:40#common.created_to_invalid"`
+	ExactTotal  bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type ExecutionListRes struct {

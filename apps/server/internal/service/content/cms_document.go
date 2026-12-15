@@ -75,6 +75,9 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 		return cmsDocumentParamError("content.category_slug_required")
 	}
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
+			return err
+		}
 		if input.Id > 0 {
 			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, input.Id, true); err != nil {
 				return err
@@ -97,27 +100,49 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 				}
 			}
 		}
-		if input.Id > 0 {
-			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{Id: input.Id, TenantId: tenantID, Type: consts.CmsDocumentType}).
-				Data(do.CmsCategory{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
-					Status: input.Status, Sort: input.Sort, Remark: input.Remark, UpdatedBy: userID}).
-				Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected != 1 {
-				return cmsDocumentParamError("content.category_not_found")
-			}
-			return nil
+		pathStatus, err := documentCategoryPathStatusTx(ctx, tx, tenantID, input.Pid, input.Status)
+		if err != nil {
+			return err
 		}
-		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(do.CmsCategory{
-			Id: snowflake.GenID(), TenantId: tenantID, Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
-			Type: consts.CmsDocumentType, Status: input.Status, Sort: input.Sort, Remark: input.Remark, CreatedBy: userID,
-		}).Insert()
+		data := do.CmsCategory{Pid: input.Pid, Name: strings.TrimSpace(input.Name), Slug: slug,
+			Status: input.Status, Sort: input.Sort, Remark: input.Remark}
+		if input.Id > 0 {
+			data.UpdatedBy = userID
+			return updateDocumentCategoryTx(ctx, tx, tenantID, input.Id, data, pathStatus)
+		}
+		data.Id, data.TenantId, data.Type, data.CreatedBy = snowflake.GenID(), tenantID, consts.CmsDocumentType, userID
+		data.PathStatus = pathStatus
+		_, err = dao.CmsCategory.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
 	})
+}
+
+// updateDocumentCategoryTx 保存编辑后的分类 id（data 是要写的列，含按新上级算好的有效状态 pathStatus）；它的有效状态变了时
+// 整枝重算下级的有效状态。调用方已持有分类树的写锁。
+func updateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, data do.CmsCategory, pathStatus int) error {
+	where := do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}
+	var before struct {
+		PathStatus int `json:"path_status"`
+	}
+	if err := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("path_status").Where(where).Scan(&before); err != nil {
+		if pgmodel.IsNoRows(err) {
+			return cmsDocumentParamError("content.category_not_found")
+		}
+		return err
+	}
+	data.PathStatus = pathStatus
+	result, err := dao.CmsCategory.Ctx(ctx).TX(tx).Where(where).Data(data).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return cmsDocumentParamError("content.category_not_found")
+	}
+	// 下级的有效状态只取决于这个分类的有效状态：只改名、排序或换到有效状态相同的上级下面时，下级不用重算。
+	if before.PathStatus == pathStatus {
+		return nil
+	}
+	return refreshDocumentCategoryDescendantsTx(ctx, tx, tenantID, id)
 }
 
 func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
@@ -180,22 +205,47 @@ func (s *sCms) DocumentCategoryStatus(ctx context.Context, ids []int64, status i
 	tenantID := bizctx.TenantIDOrDefault(ctx)
 	userID := bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockDocumentCategoryTreeTx(ctx, tx, tenantID); err != nil {
+			return err
+		}
 		for _, id := range ids {
 			if err := ValidateDocumentCategoryTx(ctx, tx, tenantID, id, true); err != nil {
 				return err
 			}
-			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
-				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}).
-				Data(do.CmsCategory{Status: status, UpdatedBy: userID}).Update()
-			if err != nil {
+			if err := setDocumentCategoryStatusTx(ctx, tx, tenantID, id, status, userID); err != nil {
 				return err
-			}
-			if affected, _ := result.RowsAffected(); affected != 1 {
-				return cmsDocumentParamError("content.category_not_found")
 			}
 		}
 		return nil
 	})
+}
+
+// setDocumentCategoryStatusTx 改一个分类的状态，同时按上级的有效状态改它自己的有效状态，再整枝重算下级的。
+// 调用方已持有分类树的写锁。
+func setDocumentCategoryStatusTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, status int, userID int64) error {
+	where := do.CmsCategory{Id: id, TenantId: tenantID, Type: consts.CmsDocumentType}
+	var current struct {
+		Pid int64 `json:"pid"`
+	}
+	if err := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("pid").Where(where).Scan(&current); err != nil {
+		if pgmodel.IsNoRows(err) {
+			return cmsDocumentParamError("content.category_not_found")
+		}
+		return err
+	}
+	pathStatus, err := documentCategoryPathStatusTx(ctx, tx, tenantID, current.Pid, status)
+	if err != nil {
+		return err
+	}
+	result, err := dao.CmsCategory.Ctx(ctx).TX(tx).Where(where).
+		Data(do.CmsCategory{Status: status, PathStatus: pathStatus, UpdatedBy: userID}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return cmsDocumentParamError("content.category_not_found")
+	}
+	return refreshDocumentCategoryDescendantsTx(ctx, tx, tenantID, id)
 }
 
 func (s *sCms) DocumentList(ctx context.Context, input *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
@@ -336,65 +386,32 @@ func (s *sCms) DocumentStatus(ctx context.Context, id int64, status int) error {
 	})
 }
 
-func (s *sCms) PublicDocumentTree(ctx context.Context, input *model.CmsDocumentPublicInput) (*model.CmsDocumentTreeOutput, error) {
-	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
-	if err != nil {
-		return nil, err
-	}
-	var output model.CmsDocumentTreeOutput
-	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		categories, err := s.publicDocumentCategoriesTx(ctx, tx, site.TenantId)
-		if err != nil {
-			return err
-		}
-		documents, err := publicDocumentArticlesTx(ctx, tx, site.TenantId)
-		if err != nil {
-			return err
-		}
-		output.Categories = categories
-		output.Documents = documents
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &output, nil
-}
-
 func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumentSearchInput) (*model.CmsArticleListOutput, error) {
 	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
-	page, pageSize := input.Page, input.PageSize
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 20
-	}
-	if pageSize > 50 {
-		pageSize = 50
-	}
+	page, pageSize := publicDocumentPage(input.Page, input.PageSize)
 	keyword := strings.TrimSpace(input.Keyword)
 	if len([]rune(keyword)) > 100 {
 		return nil, cmsDocumentParamError("content.keyword_too_long")
 	}
+	// 门户文档搜索是匿名的页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
+		return nil, err
+	}
 	var output model.CmsArticleListOutput
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		buildModel := func() *gdb.Model {
-			query := buildCmsArticleModel(ctx, tx, site.TenantId, false).
-				Where("a.type", consts.CmsDocumentType).
-				Where("a.status", consts.StatusEnabled).
-				Where("c.type", consts.CmsDocumentType).
-				Where("c.status", consts.StatusEnabled)
+			query := publicDocumentModel(ctx, tx, site.TenantId)
 			if keyword != "" {
-				like := "%" + keyword + "%"
+				like := pgmodel.LikeContains(keyword)
 				query = query.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ? OR a.content ILIKE ?)"), like, like, like)
 			}
 			return query
 		}
-		total, err := buildModel().Count()
+		total, _, err := pgmodel.ListTotal(ctx, buildModel())
 		if err != nil {
 			return err
 		}
@@ -414,7 +431,9 @@ func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumen
 	return &output, nil
 }
 
-func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumentDetailInput) (*model.CmsArticleItem, error) {
+// PublicDocumentDetail 返回门户能看到的一篇文档和它所在分类的分类链（门户按分类链逐层展开目录）。草稿、已下线的文档和
+// 所在分类自己或上级停用的文档都按文档不存在返回。
+func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumentDetailInput) (*model.CmsDocumentDetailOutput, error) {
 	site, err := tenantruntime.Service().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
@@ -423,32 +442,35 @@ func (s *sCms) PublicDocumentDetail(ctx context.Context, input *model.CmsDocumen
 	if slug == "" {
 		return nil, cmsDocumentParamError("content.document_not_found")
 	}
-	var item model.CmsArticleItem
+	output := model.CmsDocumentDetailOutput{CategoryPath: []model.CmsDocumentCategoryItem{}}
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := buildCmsArticleModel(ctx, tx, site.TenantId, false).
-			Where("a.type", consts.CmsDocumentType).
-			Where("a.status", consts.StatusEnabled).
-			Where("a.slug", slug).
-			Where("c.type", consts.CmsDocumentType).
-			Where("c.status", consts.StatusEnabled).
-			Fields(cmsDocumentFields(true)).Scan(&item); err != nil && !pgmodel.IsNoRows(err) {
+		if err := publicDocumentModel(ctx, tx, site.TenantId).Where("a.slug", slug).
+			Fields(cmsDocumentFields(true)).Scan(&output.Item); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
+		if output.Item.Id == 0 {
+			return nil
+		}
+		path, err := publicCategoryPathTx(ctx, tx, site.TenantId, output.Item.CategoryId)
+		if err != nil {
+			return err
+		}
+		output.CategoryPath = path
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if item.Id == 0 {
+	if output.Item.Id == 0 {
 		return nil, cmsDocumentParamError("content.document_not_found")
 	}
-	return &item, nil
+	return &output, nil
 }
 
 func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope systemaccess.DataScopeContext, publicOnly bool) *gdb.Model {
 	query := dao.CmsCategory.Ctx(ctx).TX(tx).As("cat").Where("cat.tenant_id", tenantID).Where("cat.type", consts.CmsDocumentType)
 	if publicOnly {
-		query = query.Where("cat.status", consts.StatusEnabled)
+		query = query.Where("cat.path_status", consts.StatusEnabled)
 	} else {
 		query = query.LeftJoin("admin_user creator", "creator.id = cat.created_by AND creator.tenant_id = cat.tenant_id AND creator.deleted_at IS NULL")
 		query = systemaccess.ApplyDataScopeModelCondition(query, systemaccess.DataScopeColumns{Alias: "creator", UserIdColumn: "id", DeptIdColumn: "dept_id"}, dataScope)
@@ -457,30 +479,10 @@ func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, k
 		}
 	}
 	if keyword != "" {
-		like := "%" + keyword + "%"
+		like := pgmodel.LikeContains(keyword)
 		query = query.Where(fieldpolicy.KeywordSQL(ctx, "(cat.name ILIKE ? OR cat.slug ILIKE ?)"), like, like)
 	}
 	return query
-}
-
-// publicDocumentCategoriesTx 返回公开文档目录的分类：只含启用的文档分类，不查操作人。
-func (s *sCms) publicDocumentCategoriesTx(ctx context.Context, tx gdb.TX, tenantID string) ([]model.CmsCategoryItem, error) {
-	items := []model.CmsCategoryItem{}
-	err := s.documentCategoryModel(ctx, tx, tenantID, "", consts.StatusEnabled, systemaccess.DataScopeContext{}, true).
-		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
-		Order("cat.sort ASC, cat.id ASC").Scan(&items)
-	return items, err
-}
-
-// publicDocumentArticlesTx 返回公开文档目录的文档：只含启用分类下已发布的文档，不含正文。
-func publicDocumentArticlesTx(ctx context.Context, tx gdb.TX, tenantID string) ([]model.CmsArticleItem, error) {
-	items := []model.CmsArticleItem{}
-	err := buildCmsArticleModel(ctx, tx, tenantID, false).
-		Where("a.type", consts.CmsDocumentType).Where("a.status", consts.StatusEnabled).
-		Where("c.type", consts.CmsDocumentType).Where("c.status", consts.StatusEnabled).
-		Fields(cmsDocumentFields(false)).
-		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").Scan(&items)
-	return items, err
 }
 
 func cmsDocumentFields(includeContent bool) string {

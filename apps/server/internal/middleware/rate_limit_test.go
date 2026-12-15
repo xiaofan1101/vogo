@@ -80,7 +80,7 @@ type rateLimitAuthReq struct {
 	g.Meta `path:"/admin/auth/identity/providers" method:"get"`
 }
 type rateLimitTimeoutReq struct {
-	g.Meta `path:"/admin/platform/backup/restore" method:"post"`
+	g.Meta `path:"/admin/platform/tenant/delete" method:"post"`
 }
 type rateLimitRes struct {
 	Marked bool `json:"marked"`
@@ -313,7 +313,7 @@ func TestRequestStatementTimeoutMarksRequestsExceptExemptRoutes(t *testing.T) {
 	if data, _ := envelope.Data.(map[string]any); data["marked"] != true {
 		t.Fatalf("an admin request must carry the statement timeout, got %v", envelope.Data)
 	}
-	request, _ := http.NewRequest(http.MethodPost, base+"/api/v1/admin/platform/backup/restore", nil)
+	request, _ := http.NewRequest(http.MethodPost, base+"/api/v1/admin/platform/tenant/delete", nil)
 	_, envelope = rateLimitDo(t, request)
 	if data, _ := envelope.Data.(map[string]any); data["marked"] != false {
 		t.Fatalf("an exempt maintenance route must not carry the statement timeout, got %v", envelope.Data)

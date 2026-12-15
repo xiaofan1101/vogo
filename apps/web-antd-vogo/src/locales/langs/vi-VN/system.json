@@ -678,5 +678,14 @@
       "failed": "Thất bại",
       "expired": "Đã hết hạn"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Đổi tên khi khôi phục",
+      "tooltip": "Tên đăng nhập gốc: {from}. Bị trùng với quản trị viên khác khi khôi phục bản sao lưu lúc {at} nên đã được tự động đổi tên.",
+      "handled": "Đã xử lý",
+      "confirmTitle": "Đánh dấu đã xử lý",
+      "confirmContent": "\"{username}\" được tự động đổi tên từ \"{from}\" khi khôi phục bản sao lưu. Giữ tên đăng nhập này và xác nhận đã báo cho người dùng? Sau khi đánh dấu, tài khoản sẽ không còn xuất hiện trong bộ lọc \"Tự đổi tên khi khôi phục\"."
+    }
   }
 }

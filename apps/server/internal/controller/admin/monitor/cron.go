@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/monitor"
 	"vogo/internal/library/bizctx"
@@ -44,6 +45,7 @@ func (c *cCron) RunNow(ctx context.Context, req *v1.CronRunReq) (*v1.CronRunRes,
 }
 
 func (c *cCron) LogList(ctx context.Context, req *v1.CronLogListReq) (*v1.CronLogListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := cronservice.Cron().LogList(ctx, mapCronLogListInput(req))
 	if err != nil {
 		return nil, err

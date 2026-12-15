@@ -38,7 +38,7 @@ func applyCommerceRefundResult(ctx context.Context, plan commerceRefundPlan, rem
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.TenantRefund
 		query := pgmodel.PublicTX(ctx, tx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id})
-		if err := query.Fields("id,order_id,amount_cents,status,provider,provider_trade_no,provider_refund_no,refunded_at,created_at").LockUpdate().Scan(&row); err != nil {
+		if err := query.Fields("id,order_id,amount_cents,status,provider,provider_trade_no,provider_refund_no,refunded_at,created_at").LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == "" || row.OrderId != plan.OrderId || row.AmountCents != plan.AmountCents || row.Provider != plan.Provider || row.ProviderTradeNo != remote.ProviderTradeNo || (row.ProviderRefundNo != "" && row.ProviderRefundNo != remote.ProviderRefundNo) {
@@ -77,7 +77,7 @@ func loadCommerceRefundPlan(ctx context.Context, tx gdb.TX, tenantID, refundID s
 		InnerJoin("public.tenant_order o", "o.id=r.order_id AND o.tenant_id=r.tenant_id").
 		Where("r.tenant_id", tenantID).Where("r.id", refundID).
 		Fields("r.id,r.tenant_id,r.order_id,r.amount_cents,r.reason,r.status,r.provider,r.provider_trade_no,r.provider_refund_no,r.created_at,o.order_no,o.currency,o.amount_cents AS order_amount_cents").Scan(&plan)
-	if err != nil {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return plan, err
 	}
 	if plan.Id == "" {
@@ -96,7 +96,7 @@ func acceptWechatRefundNotification(ctx context.Context, remote paymentProviderR
 		Where("r.id", remote.RefundNo).Where("r.provider", "wechat_pay").
 		Where("r.provider_trade_no", remote.ProviderTradeNo).Where("o.order_no", remote.OrderNo).
 		Fields("r.tenant_id").Scan(&locator)
-	if err != nil {
+	if err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if locator.TenantId == "" {

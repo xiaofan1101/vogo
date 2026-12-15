@@ -678,5 +678,14 @@
       "failed": "失敗",
       "expired": "已過期"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "還原改名",
+      "tooltip": "原帳號名稱：{from}。{at} 還原備份時與其他管理員重名，自動改成了現在的帳號名稱",
+      "handled": "已處理",
+      "confirmTitle": "標記為已處理",
+      "confirmContent": "「{username}」是還原備份時從「{from}」自動改的帳號名稱。確認保留這個帳號名稱並已通知本人？標記後它不再出現在「還原時自動改名」的篩選中。"
+    }
   }
 }

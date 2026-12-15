@@ -551,6 +551,10 @@ type UserInfoOutput struct {
 	PasswordExpired bool
 	// MfaSetupRequired 表示租户要求开启二次验证而账号尚未绑定。
 	MfaSetupRequired bool
+	// TenantMaintenanceReason 是租户在恢复数据（维护中，只能看、不能改）的原因：restore 恢复回原租户，member_restore 从备份恢复会员资料；
+	// 不在维护中时为空。TenantMaintenanceStartedAt 是进入维护的时间。
+	TenantMaintenanceReason    string
+	TenantMaintenanceStartedAt *gtime.Time
 }
 
 type UserListInput struct {
@@ -598,9 +602,12 @@ type UserItem struct {
 	LockedUntil              *gtime.Time
 	IsLocked                 bool
 	MfaEnabled               bool
-	Status                   int
-	Sort                     int
-	Remark                   string
+	// RestoreRenamedFrom 是恢复备份时账号名撞上、被自动改名前的账号名，RestoreRenamedAt 是改名时间；没有待处理的自动改名时为空。
+	RestoreRenamedFrom string
+	RestoreRenamedAt   *gtime.Time
+	Status             int
+	Sort               int
+	Remark             string
 }
 
 type UserListOutput struct {

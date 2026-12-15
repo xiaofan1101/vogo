@@ -53,7 +53,7 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 		}
 		model = createdRange.Apply(model, "created_at")
 		if req.Value != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "value ILIKE ?"), "%"+strings.TrimSpace(req.Value)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "value ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Value)))
 		}
 		return filters.Apply(model)
 	}

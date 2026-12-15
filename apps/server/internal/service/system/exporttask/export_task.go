@@ -212,10 +212,14 @@ type exportTaskRow struct {
 }
 
 func exportTaskQuery(ctx context.Context, tx gdb.TX, tenantID string) *gdb.Model {
+	// 「未删除」条件显式写出，不用 GoFrame 给每张连表自动补：导出文件的「未删除」已在连接条件里，再在 WHERE 里补一遍恒为真，
+	// 却让规划器不能去掉只为取文件大小的连表，数总数时要逐行连文件表（1 万条约 65 毫秒，去掉后约 3 毫秒）。
+	// 提交人账号已删除的任务不列出（连接条件里没有「未删除」，这条 WHERE 起作用）。
 	return dao.SysExportTask.Ctx(ctx).TX(tx).As("t").
 		LeftJoin("sys_attachment artifact", "artifact.id=t.attachment_id AND artifact.tenant_id=t.tenant_id AND artifact.deleted_at IS NULL").
 		LeftJoin("admin_user creator", "creator.id=t.created_by AND creator.tenant_id=t.tenant_id").
-		Where("t.tenant_id", tenantID)
+		Where("t.tenant_id", tenantID).
+		Unscoped().WhereNull("t.deleted_at").WhereNull("creator.deleted_at")
 }
 
 // exportTaskItem 组装列表和详情的一项；失败原因存的是编码和参数，按查看人的语言渲染，参数不返回给前端。
@@ -247,6 +251,11 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 			return nil, inputerror.New(consts.CodeNoPermission, "export.view_all_forbidden")
 		}
 	}
+	// 页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些，「全部导出」不把整个租户的导出任务数一遍。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	output := &model.ExportTaskListOutput{Items: []model.ExportTaskItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := exportTaskQuery(ctx, tx, tenantID)
@@ -259,11 +268,11 @@ func (s *sExportTask) List(ctx context.Context, input *model.ExportTaskListInput
 		if input.Status != "" {
 			query = query.Where("t.status", strings.TrimSpace(input.Status))
 		}
-		total, err := query.Count()
+		total, totalCapped, err := pgmodel.ListTotal(ctx, query)
 		if err != nil {
 			return err
 		}
-		output.Total = total
+		output.Total, output.TotalCapped = total, totalCapped
 		var rows []exportTaskRow
 		if err = query.Fields(exportTaskFields).Order("t.created_at DESC,t.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
@@ -454,7 +463,7 @@ func decodeExportTaskEnvelope(value *gjson.Json) (exportTaskEnvelope, error) {
 }
 
 func (s *sExportTask) ProcessQueued(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -638,6 +647,8 @@ type exportTaskArtifact struct {
 }
 
 func buildExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
+	// 导出只要知道有没有超过 maxExportTaskRows：列表的总数最多数到上限加一条就停，不把整个租户的行数一遍。
+	ctx = pgmodel.WithListTotalLimit(ctx, maxExportTaskRows)
 	filters := envelope.Filters
 	switch exportType {
 	case "user":
@@ -830,7 +841,7 @@ func exportLoginLogPage(ctx context.Context, envelope exportTaskEnvelope, snapsh
 
 // CleanupExpired 清理各租户过期的导出文件和没有导出任务引用的孤儿导出文件；某个文件或租户失败时跳过它继续处理其他的，最后汇总报错。
 func (s *sExportTask) CleanupExpired(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -916,7 +927,7 @@ func ProcessExportTasksCron(ctx context.Context) error {
 // 任一步骤或租户失败都不影响其余步骤和租户，最后汇总报错。
 func CleanupOperationsRetentionCron(ctx context.Context) error {
 	errs := []error{ExportTask().CleanupExpired(ctx)}
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}

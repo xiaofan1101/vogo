@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	notificationinbox "vogo/internal/service/notification/inbox"
 )
@@ -28,7 +29,7 @@ func applyInboxKeywordFilter(ctx context.Context, query *gdb.Model, keyword stri
 	if keyword == "" {
 		return query
 	}
-	pattern := "%" + keyword + "%"
+	pattern := pgmodel.LikeContains(keyword)
 	announcement := fieldpolicy.KeywordSQL(ctx, "(n.title ILIKE ? OR n.content ILIKE ?)")
 	condition := "(n.source_kind = 'announcement' AND " + announcement + ")"
 	args := []any{pattern, pattern}

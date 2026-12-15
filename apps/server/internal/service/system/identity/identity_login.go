@@ -176,7 +176,7 @@ func consumeIdentityTicketTx(ctx context.Context, tx gdb.TX, state, browser stri
 	if len(state) != 64 || len(browser) != 64 {
 		return ticket, directory.ErrCredentials
 	}
-	if err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,tenant_id,source_id,source_version,payload").LockUpdate().Scan(&ticket); err != nil {
+	if err := identityOptional(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: systemcredential.IdentityHash(state), BrowserHash: systemcredential.IdentityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,tenant_id,source_id,source_version,payload").LockUpdate().Scan(&ticket)); err != nil {
 		return ticket, err
 	}
 	if ticket.Id == 0 {
@@ -416,7 +416,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			return err
 		}
 		var row entity.AdminExternalIdentity
-		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("id,source_id,user_id,status,employee_id").LockUpdate().Scan(&row); err != nil {
+		if err := identityOptional(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("id,source_id,user_id,status,employee_id").LockUpdate().Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id == 0 {
@@ -445,7 +445,7 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 			}
 		}
 		var user entity.AdminUser
-		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,identity_source_id,username").LockUpdate().Scan(&user); err != nil {
+		if err := identityOptional(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,identity_source_id,username").LockUpdate().Scan(&user)); err != nil {
 			return err
 		}
 		if user.Id == 0 || user.IdentitySourceId != 0 && user.IdentitySourceId != row.SourceId {
@@ -488,7 +488,7 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 	tenant := bizctx.TenantID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var row entity.AdminExternalIdentity
-		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: id}).Fields("id,source_id,user_id").LockUpdate().Scan(&row); err != nil {
+		if err := identityOptional(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: id}).Fields("id,source_id,user_id").LockUpdate().Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id == 0 {

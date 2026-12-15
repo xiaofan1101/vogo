@@ -2,6 +2,7 @@ package sms
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/sms"
 	commonController "vogo/internal/controller/admin/common"
@@ -60,6 +61,7 @@ func (c *cSMS) Send(ctx context.Context, req *v1.SendReq) (*v1.SendRes, error) {
 }
 
 func (c *cSMS) LogList(ctx context.Context, req *v1.LogListReq) (*v1.LogListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := smsservice.SMS().LogList(ctx, &model.SmsLogListInput{Filters: req.Filters, RequestId: req.RequestId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		TemplateCode: req.TemplateCode, Status: req.Status, Phone: req.Phone})
 	if err != nil {

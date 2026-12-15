@@ -9,6 +9,7 @@ import (
 	"strings"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -439,7 +440,7 @@ func (s *Service) Search(ctx context.Context, in model.ConfigCenterSearchInput) 
 			InnerJoin("config_app a", "a.id=n.app_id AND a.tenant_id=i.tenant_id AND a.deleted_at IS NULL").
 			Where("i.tenant_id", tenantID)
 		if keyword != "" {
-			query = query.Where(fieldpolicy.KeywordSQL(ctx, "i.key ILIKE ? OR (i.is_secret=FALSE AND i.value ILIKE ?)"), "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "i.key ILIKE ? OR (i.is_secret=FALSE AND i.value ILIKE ?)"), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
 		}
 		if in.AppId > 0 {
 			query = query.Where("a.id", in.AppId)
@@ -561,26 +562,6 @@ func publishedSnapshotItems(ctx context.Context, tenantID string, releaseID int6
 			return nil, err
 		}
 		snapshot[row.Key] = item
-	}
-	return snapshot, nil
-}
-
-func (s *Service) workspaceSnapshot(ctx context.Context, tenantID string, namespaceID int64) (configCenterSnapshot, error) {
-	var rows []struct {
-		Key       string `json:"key"`
-		Value     string `json:"value"`
-		ValueType string `json:"value_type"`
-		IsSecret  bool   `json:"is_secret"`
-		Remark    string `json:"remark"`
-	}
-	if err := dao.ConfigItem.Ctx(ctx).
-		Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Status: 1}).
-		Fields("key,value,value_type,is_secret,remark").Order("sort ASC,key ASC").Scan(&rows); err != nil {
-		return nil, err
-	}
-	snapshot := make(configCenterSnapshot, len(rows))
-	for _, row := range rows {
-		snapshot[row.Key] = configCenterSnapshotItem{Value: row.Value, ValueType: row.ValueType, Secret: row.IsSecret, Remark: row.Remark}
 	}
 	return snapshot, nil
 }

@@ -23,6 +23,7 @@ import (
 	"vogo/internal/service/configcenter"
 	"vogo/internal/service/jobcenter"
 	core "vogo/internal/service/system/recycle"
+	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -212,6 +213,50 @@ func TestDeletedJobRestorationRevokesAPIAndPreservesDependencyPostgres(t *testin
 			return errors.New("original dependency identity/status was lost")
 		}
 
+		return nil
+	})
+}
+
+// 恢复 Agent 配置时，如果配置绑定了签发证书的 CA，这个 CA 必须仍在同一运行环境里、并且启用：CA 不存在或已停用时
+// 报 agent.deleted_ca_unavailable，配置留在回收站；CA 启用后才能恢复。防的是恢复出一份指向不可用 CA 的配置，
+// 之后 Agent 接入时签不出证书，或借旧配置绕开停用 CA 的决定。
+func TestDeletedAgentConfigurationRestoreRequiresItsEnabledCAPostgres(t *testing.T) {
+	withDeletedModuleFixture(t, func(ctx context.Context, tx gdb.TX, actor int64) error {
+		env, config, authority := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{Id: env, TenantId: consts.DefaultTenantId, Code: fmt.Sprintf("ca-restore-%d", env), Name: "CA restore environment", CreatedBy: actor}).Insert(); err != nil {
+			return err
+		}
+		if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{Id: config, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, AgentType: "task", CreatedBy: actor,
+			Settings: gjson.New(map[string]any{"__vogoCertificateAuthorityId": fmt.Sprint(authority)}), DeletedAt: gtime.Now()}).Insert(); err != nil {
+			return err
+		}
+		input := &model.DeletedDataMutationInput{Resource: "agent-manager:configuration", Ids: []int64{config}}
+		if err := bizfixture.ExpectClientError(core.DeletedData().Restore(ctx, input), "agent.deleted_ca_unavailable"); err != nil {
+			return fmt.Errorf("restoring a configuration whose CA does not exist: %w", err)
+		}
+		now := gtime.Now()
+		if _, err := dao.AgentCertificateAuthority.Ctx(ctx).TX(tx).Data(do.AgentCertificateAuthority{Id: authority, TenantId: consts.DefaultTenantId, RuntimeEnvironmentId: env, Name: "restore CA",
+			CertificatePem: "-----BEGIN CERTIFICATE-----", PrivateKeyCiphertext: gjson.New(map[string]any{"sealed": true}), Fingerprint: fmt.Sprintf("restore-ca-%d", authority),
+			NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), Status: "disabled", CreatedBy: actor}).Insert(); err != nil {
+			return err
+		}
+		if err := bizfixture.ExpectClientError(core.DeletedData().Restore(ctx, input), "agent.deleted_ca_unavailable"); err != nil {
+			return fmt.Errorf("restoring a configuration whose CA is disabled: %w", err)
+		}
+		deleted, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Unscoped().Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, Id: config}).Value("deleted_at")
+		if err != nil || deleted.IsEmpty() {
+			return fmt.Errorf("a rejected restoration revived the configuration (err=%v)", err)
+		}
+		if _, err := dao.AgentCertificateAuthority.Ctx(ctx).TX(tx).Where(do.AgentCertificateAuthority{TenantId: consts.DefaultTenantId, Id: authority}).Data(do.AgentCertificateAuthority{Status: "enabled"}).Update(); err != nil {
+			return err
+		}
+		if err := core.DeletedData().Restore(ctx, input); err != nil {
+			return fmt.Errorf("a configuration whose CA is enabled was not restored: %w", err)
+		}
+		restored, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Where(do.AgentConfiguration{TenantId: consts.DefaultTenantId, Id: config}).Count()
+		if err != nil || restored != 1 {
+			return fmt.Errorf("the configuration was not restored: %d rows (err=%v)", restored, err)
+		}
 		return nil
 	})
 }

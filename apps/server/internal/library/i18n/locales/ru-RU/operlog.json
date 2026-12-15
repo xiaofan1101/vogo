@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Сброс пароля",
   "operlog.actions.resolve": "Устранение оповещения",
   "operlog.actions.restore": "Восстановление удалённых данных",
+  "operlog.actions.restore-rename-handled": "Отметить переименование при восстановлении как обработанное",
   "operlog.actions.resume": "Возобновление загрузки",
   "operlog.actions.retry": "Повтор",
   "operlog.actions.review": "Согласование",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Синхронизировать локальный мастер-ключ",
   "operlog.modules.server-center": "Центр Server",
   "operlog.actions.sync-master-keys": "Синхронизировать локальный мастер-ключ",
-  "operlog.actions.scripts": "Встроенные скрипты"
+  "operlog.actions.scripts": "Встроенные скрипты",
+  "operlog.actions.restore-profile": "Восстановление профиля из резервной копии",
+  "operlog.targets.tenant_member": "Участник",
+  "operlog.actions.restore-finished": "Восстановление из резервной копии завершено"
 }

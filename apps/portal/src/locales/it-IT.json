@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Pannello di amministrazione",
-    "allDocuments": "Tutti i documenti",
     "amount": "Importo della variazione",
     "authHint": "L'account membro appartiene al tenant corrente e può essere usato per accedere al sito e interagire con i servizi.",
     "balance": "Saldo",
@@ -20,6 +19,7 @@
     "docs": "Documentazione",
     "docsEmpty": "Nessun documento pubblicato",
     "docsHint": "Consultare e cercare i documenti Markdown pubblicati dal tenant corrente.",
+    "loadMore": "Carica altri",
     "email": "Email",
     "emailHint": "L'email si cambia o si rimuove con un codice di verifica in Sicurezza dell'account",
     "emailVerified": "Verificata",
@@ -89,7 +89,8 @@
     "menu": "Menu",
     "supported": "Supportato",
     "unsupported": "Non supportato",
-    "viewAll": "Visualizza tutto"
+    "viewAll": "Visualizza tutto",
+    "restoreNotice": "È in corso il ripristino dei dati del tenant. Puoi consultare i contenuti ma per ora non puoi modificarli."
   },
   "auth": {
     "legacy": "Accesso per la migrazione dalla vecchia applicazione",

@@ -80,7 +80,6 @@
   "healthOk": "Keine offenen Punkte",
   "failedRevocations": "Erneut zu versuchende Autorisierungswiderrufe",
   "attempts": "Versuche",
-  "orphanCredentials": "Verwaiste Anmeldedaten zur Prüfung",
-  "revokeHint": "Apple-Autorisierungswiderrufe werden automatisch bis zu 8-mal wiederholt. Nach Wiederherstellung des Netzwerks oder der Entschlüsselungsschlüssel können fehlgeschlagene Aufgaben erneut übermittelt werden. Aufgaben behalten ihr ursprüngliches Signaturmaterial; Änderungen an der Anwendungskonfiguration überschreiben keine früheren Aufgaben. Verwaiste Anmeldedaten müssen manuell geprüft werden.",
+  "revokeHint": "Apple-Autorisierungswiderrufe werden automatisch bis zu 8-mal wiederholt. Nach Wiederherstellung des Netzwerks oder der Entschlüsselungsschlüssel können fehlgeschlagene Aufgaben erneut übermittelt werden. Aufgaben behalten ihr ursprüngliches Signaturmaterial; Änderungen an der Anwendungskonfiguration überschreiben keine früheren Aufgaben.",
   "retry": "Erneut übermitteln"
 }

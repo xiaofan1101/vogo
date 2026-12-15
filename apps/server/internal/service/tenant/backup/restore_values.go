@@ -1,35 +1,27 @@
 package backup
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 )
 
-func restoreJSONObject(value interface{}) map[string]interface{} {
-	if value == nil {
-		return map[string]interface{}{}
+// decodeRestoreJSON 解析备份里的 JSON，数字保留成 json.Number。备份里的编号多是大于 2^53 的雪花编号，解成 float64 会丢精度，
+// 写回时编号被改掉，相近的编号还会撞成同一个。和 json.Unmarshal 一样，值后面不能再有别的内容。
+func decodeRestoreJSON(raw []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(target); err != nil {
+		return err
 	}
-	if object, ok := value.(map[string]interface{}); ok && object != nil {
-		return object
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("备份 JSON 的值后面还有多余内容")
 	}
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return map[string]interface{}{}
-	}
-	var object map[string]interface{}
-	if json.Unmarshal(raw, &object) != nil || object == nil {
-		return map[string]interface{}{}
-	}
-	return object
-}
-
-func restoreStringSlice(value interface{}) []string {
-	raw, _ := json.Marshal(value)
-	var values []string
-	_ = json.Unmarshal(raw, &values)
-	return values
+	return nil
 }
 
 func restoreInt64(value interface{}) int64 {
@@ -46,7 +38,7 @@ func decodeRestoreRows(rawRows json.RawMessage) ([]map[string]interface{}, error
 		return []map[string]interface{}{}, nil
 	}
 	var rows []map[string]interface{}
-	if err := json.Unmarshal(rawRows, &rows); err != nil {
+	if err := decodeRestoreJSON(rawRows, &rows); err != nil {
 		return nil, err
 	}
 	if rows == nil {
@@ -76,26 +68,6 @@ func restoreRefKey(value interface{}) (string, bool) {
 	default:
 		text := strings.TrimSpace(fmt.Sprint(v))
 		return text, text != ""
-	}
-}
-
-func isZeroRestoreRef(value interface{}) bool {
-	switch v := value.(type) {
-	case nil:
-		return true
-	case string:
-		v = strings.TrimSpace(v)
-		return v == "" || v == "0"
-	case float64:
-		return v == 0
-	case int64:
-		return v == 0
-	case int:
-		return v == 0
-	case json.Number:
-		return v.String() == "0"
-	default:
-		return false
 	}
 }
 

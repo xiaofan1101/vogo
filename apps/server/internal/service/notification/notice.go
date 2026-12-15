@@ -54,7 +54,7 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	baseModel := func() *gdb.Model {
 		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: bizctx.TenantIDOrDefault(ctx), SourceKind: noticeSourceAnnouncement})
 		if req.Title != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "title ILIKE ?"), "%"+req.Title+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "title ILIKE ?"), pgmodel.LikeContains(req.Title))
 		}
 		if req.Type > 0 {
 			model = model.Where("type", req.Type)
@@ -315,6 +315,10 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	userId := bizctx.UserID(ctx)
+	clearedAt, err := inboxClearedAt(dao.AdminUser.Ctx(ctx), tenantId, userId)
+	if err != nil {
+		return nil, err
+	}
 	buildModel := func() *gdb.Model {
 		query := dao.AdminNoticeRecipient.Ctx(ctx).
 			As("r").
@@ -324,6 +328,7 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 			Where("r.dismissed_at IS NULL").
 			Where("n.status", 1).
 			Where("n.deleted_at IS NULL")
+		query = whereNoticeAfterInboxClear(query, clearedAt)
 		if input.UnreadOnly {
 			query = query.Where("r.is_read", false)
 		}
@@ -349,7 +354,7 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 	for index := range items {
 		localizeInboxItem(ctx, &items[index])
 	}
-	unreadCount, err := dao.AdminNoticeRecipient.Ctx(ctx).
+	unreadCount, err := whereNoticeAfterInboxClear(dao.AdminNoticeRecipient.Ctx(ctx).
 		As("r").
 		InnerJoin("admin_notice n", "n.id = r.notice_id AND n.tenant_id = r.tenant_id").
 		Where("r.tenant_id", tenantId).
@@ -357,7 +362,7 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 		Where("r.is_read", false).
 		Where("r.dismissed_at IS NULL").
 		Where("n.status", 1).
-		Where("n.deleted_at IS NULL").
+		Where("n.deleted_at IS NULL"), clearedAt).
 		Count()
 	if err != nil {
 		return nil, err
@@ -365,18 +370,28 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 	return &model.NoticeInboxListOutput{Items: items, Total: total, UnreadCount: unreadCount}, nil
 }
 
+// MarkInboxRead 把收件箱里的一条消息标记已读；已移除、已清空的消息不改。
 func (s *sNotice) MarkInboxRead(ctx context.Context, id int64) error {
-	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
+	clearedAt, err := currentInboxClearedAt(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = whereRecipientAfterInboxClear(dao.AdminNoticeRecipient.Ctx(ctx).
 		Where(do.AdminNoticeRecipient{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
+		Where("dismissed_at IS NULL"), clearedAt).
 		Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).
 		Update()
 	return err
 }
 
 func (s *sNotice) MarkAllInboxRead(ctx context.Context) error {
-	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
+	clearedAt, err := currentInboxClearedAt(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = whereRecipientAfterInboxClear(dao.AdminNoticeRecipient.Ctx(ctx).
 		Where(do.AdminNoticeRecipient{TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx), IsRead: false}).
-		Where("dismissed_at IS NULL").
+		Where("dismissed_at IS NULL"), clearedAt).
 		Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).
 		Update()
 	return err
@@ -385,15 +400,6 @@ func (s *sNotice) MarkAllInboxRead(ctx context.Context) error {
 func (s *sNotice) DismissInboxItem(ctx context.Context, id int64) error {
 	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
 		Where(do.AdminNoticeRecipient{Id: id, TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
-		Data(do.AdminNoticeRecipient{DismissedAt: gtime.Now()}).
-		Update()
-	return err
-}
-
-func (s *sNotice) ClearInbox(ctx context.Context) error {
-	_, err := dao.AdminNoticeRecipient.Ctx(ctx).
-		Where(do.AdminNoticeRecipient{TenantId: bizctx.TenantIDOrDefault(ctx), UserId: bizctx.UserID(ctx)}).
-		Where("dismissed_at IS NULL").
 		Data(do.AdminNoticeRecipient{DismissedAt: gtime.Now()}).
 		Update()
 	return err
@@ -411,8 +417,17 @@ func (s *sNotice) ValidateInboxStream(ctx context.Context, sessionId string, ses
 }
 
 func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {
+	clearedAt, err := currentInboxClearedAt(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var item model.NoticeInboxItem
-	err := dao.AdminNoticeRecipient.Ctx(ctx).As("r").InnerJoin("admin_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").Where("r.tenant_id", bizctx.TenantIDOrDefault(ctx)).Where("r.user_id", bizctx.UserID(ctx)).Where("r.id", id).WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at").Fields("r.id,r.notice_id,n.title,n.content,n.text_params,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").Scan(&item)
+	query := dao.AdminNoticeRecipient.Ctx(ctx).As("r").InnerJoin("admin_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").
+		Where("r.tenant_id", bizctx.TenantIDOrDefault(ctx)).Where("r.user_id", bizctx.UserID(ctx)).Where("r.id", id).
+		WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at")
+	err = whereNoticeAfterInboxClear(query, clearedAt).
+		Fields("r.id,r.notice_id,n.title,n.content,n.text_params,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").
+		Scan(&item)
 	if err != nil && !pgmodel.IsNoRows(err) {
 		return nil, err
 	}
@@ -429,7 +444,12 @@ func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
 	}
 	tenant, user := bizctx.TenantIDOrDefault(ctx), bizctx.UserID(ctx)
 	return tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		records, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).WhereNull("dismissed_at").Fields("id").Order("id").LockUpdate().Array()
+		clearedAt, err := inboxClearedAt(dao.AdminUser.Ctx(ctx).TX(tx), tenant, user)
+		if err != nil {
+			return err
+		}
+		visible := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).WhereNull("dismissed_at")
+		records, err := whereRecipientAfterInboxClear(visible, clearedAt).Fields("id").Order("id").LockUpdate().Array()
 		if err != nil {
 			return err
 		}

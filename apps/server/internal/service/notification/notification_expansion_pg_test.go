@@ -193,3 +193,53 @@ func TestNotificationMessageTemplatePermissionsAndPersistencePostgres(t *testing
 		return nil
 	})
 }
+
+// 群机器人渠道（共享渠道）的投递失败后，管理员重试：投递回到队列、清掉失败原因，并且仍发往发布时固定下来的群。
+// 发布之后改了渠道配置也不能让重试改投到新地址，否则已经排队的保密通知会被改道。
+func TestRetryingAFailedSharedChannelDeliveryKeepsItsDestinationPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "运维组", Token: "123456:fixture_token", ChatID: "-100123"}); err != nil {
+			return err
+		}
+		title := fmt.Sprintf("shared-retry-%d", f.User)
+		if err := Notice().Edit(ctx, &model.NoticeEditInput{Title: title, Content: "通知正文", Type: 1, Status: 1, TargetType: "users", TargetIds: []int64{f.User},
+			DeliverySettings: &model.NoticeDeliverySettings{Channels: []string{"inbox", "telegram"}}}); err != nil {
+			return err
+		}
+		var row entity.NotificationDelivery
+		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Title: title, Channel: "telegram"}).Scan(&row); err != nil {
+			return err
+		}
+		if err := NotificationCenter().SaveChannel(ctx, model.NotificationChannelInput{Channel: "telegram", Status: 1, TargetName: "新群", Token: "123456:fixture_token", ChatID: "-999"}); err != nil {
+			return err
+		}
+		if _, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Id: row.Id}).
+			Data(do.NotificationDelivery{Status: "failed", Error: deliveryReasonChannelFailed, Attempts: 1}).Update(); err != nil {
+			return err
+		}
+
+		if err := NotificationCenter().Retry(ctx, row.Id); err != nil {
+			return err
+		}
+
+		var retried entity.NotificationDelivery
+		if err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: consts.DefaultTenantId, Id: row.Id}).Scan(&retried); err != nil {
+			return err
+		}
+		if retried.Status != "queued" || retried.Error != "" {
+			return fmt.Errorf("the retried delivery is %s %q, want queued without the old reason", retried.Status, retried.Error)
+		}
+		plain, err := envelope.DecryptJSONObject(ctx, retried.TenantId, retried.Id, notificationchannel.NotificationPayloadPurpose, retried.Payload.Map())
+		if err != nil {
+			return err
+		}
+		var destination model.NotificationChannelInput
+		if err := gconv.Scan(plain["botConfig"], &destination); err != nil {
+			return err
+		}
+		if destination.ChatID != "-100123" {
+			return fmt.Errorf("the retry redirected the delivery to chat %q, want the published chat -100123", destination.ChatID)
+		}
+		return nil
+	})
+}

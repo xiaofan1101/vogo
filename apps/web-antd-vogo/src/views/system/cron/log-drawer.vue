@@ -15,10 +15,10 @@ import {
   retryCronLogApi,
 } from '#/api/system/cron';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { withNote } from '#/utils/list-text';
-import { listTotalText } from '#/utils/list-total';
 
 import { CRON_EXECUTION_STATUS_VALUES, cronExecutionStatus, cronHandlerLabel } from './cron-status';
 
@@ -34,8 +34,7 @@ const dataSource = ref<CronApi.LogItem[]>([]);
 const detailOpen = ref(false);
 const detail = ref<CronApi.LogItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const searchForm = reactive({
   invokeTarget: undefined as string | undefined,
   status: undefined as number | undefined,
@@ -132,18 +131,21 @@ async function loadData() {
   const current = ++loadSequence;
   loading.value = true;
   try {
-    const data = await getCronLogApi({
+    const listParams = {
       invokeTarget: props.task ? undefined : searchForm.invokeTarget,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: searchForm.status,
       taskId: props.task?.id,
       taskName: props.task ? undefined : searchForm.taskName.trim() || undefined,
-    });
+    };
+    const data = await getCronLogApi(listParams);
     if (current !== loadSequence) return;
     dataSource.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getCronLogApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     if (current === loadSequence) loading.value = false;
   }
@@ -261,9 +263,7 @@ watch(
         total: pagination.total,
         showSizeChanger: true,
         showTotal: (total: number) =>
-          listTotalText(total, totalCapped, (count) =>
-            $t('system.texts.arg0Items', { arg0: count }),
-          ),
+          listTotal.text(total, (count) => $t('system.texts.arg0Items', { arg0: count })),
       }"
       row-key="id"
       size="middle"

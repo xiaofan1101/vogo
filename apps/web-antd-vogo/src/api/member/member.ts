@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListDateParams } from '#/api/core/list';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -9,6 +10,8 @@ export namespace MemberApi {
     /** Business-date filters; createdFrom/createdTo filter the actual check-in time. */
     beginDate?: string;
     endDate?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface NoticeListParams extends ListDateParams {
@@ -22,6 +25,8 @@ export namespace MemberApi {
     changeType?: string;
     username?: string;
     bizNo?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface GroupListParams extends ListDateParams {
@@ -33,6 +38,8 @@ export namespace MemberApi {
     keyword?: string;
     success?: string;
     ip?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface PointsLogListParams extends ListDateParams {
@@ -40,6 +47,8 @@ export namespace MemberApi {
     username?: string;
     changeType?: string;
     reason?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface LevelListParams extends ListDateParams {
@@ -219,15 +228,13 @@ export namespace MemberApi {
   }
 }
 
-export async function getMemberListApi(params: Record<string, any>) {
+export async function getMemberListApi(params: Record<string, any>, options?: ListRequestOptions) {
   return requestClient.get<{
     items: MemberApi.MemberItem[];
     searchableFields: string[];
     total: number;
     totalCapped?: boolean;
-  }>('/admin/member/list', {
-    params,
-  });
+  }>('/admin/member/list', { params, ...options });
 }
 
 export async function editMemberApi(data: MemberApi.MemberEditParams) {
@@ -300,20 +307,26 @@ export async function setMemberLevelStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/member/level/status', { ids, status });
 }
 
-export async function getMemberPointsLogApi(params: MemberApi.PointsLogListParams) {
+export async function getMemberPointsLogApi(
+  params: MemberApi.PointsLogListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{
     items: MemberApi.PointsLogItem[];
     total: number;
     totalCapped?: boolean;
-  }>('/admin/member/points-log/list', { params });
+  }>('/admin/member/points-log/list', { params, ...options });
 }
 
-export async function getMemberLoginLogApi(params: MemberApi.LoginLogListParams) {
+export async function getMemberLoginLogApi(
+  params: MemberApi.LoginLogListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{
     items: MemberApi.LoginLogItem[];
     total: number;
     totalCapped?: boolean;
-  }>('/admin/member/login-log/list', { params });
+  }>('/admin/member/login-log/list', { params, ...options });
 }
 
 export function getMemberGroupListApi(params: MemberApi.GroupListParams) {
@@ -367,20 +380,26 @@ export function adjustMemberBalanceApi(
   return requestClient.post('/admin/member/balance/adjust', { amount, bizNo, memberId, reason });
 }
 
-export function getMemberBalanceLogApi(params: MemberApi.BalanceLogListParams) {
+export function getMemberBalanceLogApi(
+  params: MemberApi.BalanceLogListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{
     items: MemberApi.BalanceLogItem[];
     total: number;
     totalCapped?: boolean;
-  }>('/admin/member/balance-log/list', { params });
+  }>('/admin/member/balance-log/list', { params, ...options });
 }
 
-export function getMemberCheckinListApi(params: MemberApi.CheckinListParams) {
+export function getMemberCheckinListApi(
+  params: MemberApi.CheckinListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{
     items: MemberApi.CheckinItem[];
     total: number;
     totalCapped?: boolean;
-  }>('/admin/member/checkin/list', { params });
+  }>('/admin/member/checkin/list', { params, ...options });
 }
 
 export function getMemberNoticeListApi(params: MemberApi.NoticeListParams) {

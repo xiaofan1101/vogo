@@ -8,11 +8,11 @@ import { getMemberCheckinListApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters, setFilterDateRange } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'TenantMemberCheckin' });
 
@@ -28,10 +28,9 @@ const pagination = reactive({
   current: 1,
   pageSize: 20,
   total: 0,
-  showTotal: (total: number) => listTotalText(total, totalCapped.value),
+  showTotal: (total: number) => listTotal.text(total),
 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const search = reactive({ memberId: '' });
 const dateRange = ref<[string, string]>();
 const columns = computed(() => [
@@ -51,16 +50,19 @@ async function loadData() {
   try {
     const times: { createdFrom?: string; createdTo?: string } = {};
     setFilterDateRange(times, 'createdFrom', 'createdTo', dateRange.value);
-    const data = await getMemberCheckinListApi({
+    const listParams = {
       ...search,
       ...buildListFilterParams(extraFilters),
       ...times,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getMemberCheckinListApi(listParams);
     rows.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getMemberCheckinListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }

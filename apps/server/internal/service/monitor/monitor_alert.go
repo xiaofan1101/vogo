@@ -54,7 +54,7 @@ const (
 	monitorAlertDetailDeliveryLimit = 100
 )
 
-// 系统监控告警存数据库的密文绑定的用途：同一份密文换了用途、租户或对象编号就解不开。租户备份恢复到新租户时按同样的用途重新加密，所以导出。
+// 系统监控告警存数据库的密文绑定的用途：同一份密文换了用途、租户或对象编号就解不开。
 const (
 	// PurposeMonitorAlertRuleReceiver 是告警规则的接收人列表（monitor_alert_rule.receivers），对象编号是规则编号。
 	PurposeMonitorAlertRuleReceiver = "monitor_alert_rule.receivers"
@@ -165,7 +165,7 @@ func (s *sMonitor) AlertRuleList(ctx context.Context, input *model.MonitorAlertR
 			query = query.Where(do.MonitorAlertRule{Metric: strings.TrimSpace(input.Metric)})
 		}
 		if input.Name != "" {
-			query = query.WhereLike("name", "%"+strings.TrimSpace(input.Name)+"%")
+			query = query.WhereLike("name", pgmodel.LikeContains(strings.TrimSpace(input.Name)))
 		}
 		total, err := query.Count()
 		if err != nil {
@@ -468,6 +468,11 @@ func jsonStrings(value *gjson.Json) []string {
 }
 
 func (s *sMonitor) AlertIncidentList(ctx context.Context, input *model.MonitorAlertIncidentListInput) (*model.MonitorAlertIncidentListOutput, error) {
+	// 页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些（告警事件只增不减，一个租户能有几百万条）。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorAlertIncidentListOutput{Items: []model.MonitorAlertIncidentItem{}}
 	err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -482,11 +487,11 @@ func (s *sMonitor) AlertIncidentList(ctx context.Context, input *model.MonitorAl
 		if input.RuleId > 0 {
 			query = query.Where("i.rule_id", input.RuleId)
 		}
-		total, err := query.Count()
+		total, totalCapped, err := pgmodel.ListTotal(ctx, query)
 		if err != nil {
 			return err
 		}
-		output.Total = total
+		output.Total, output.TotalCapped = total, totalCapped
 		var rows []struct {
 			entity.MonitorAlertIncident
 			RuleName string `json:"rule_name"`
@@ -580,7 +585,7 @@ func (s *sMonitor) updateAlertIncidentStatus(ctx context.Context, id int64, stat
 // EvaluateAlerts 评估启用租户的告警规则，再投递告警。停用、过期和宽限期的租户不评估也不投递，
 // 与任务中心只处理启用租户一致；它们排队中的投递在租户重新启用后继续。
 func (s *sMonitor) EvaluateAlerts(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, true)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, true)
 	if err != nil {
 		return err
 	}
@@ -732,13 +737,15 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 		}
 		return percentage(row.ErrorCount, row.RequestCount), row.RequestCount > 0, nil
 	case "request.p95_ms":
-		histograms, err := monitorHistogramTx(ctx, tx, `SELECT '' AS key,bucket.ordinality::int AS ord,SUM(bucket.value::bigint) AS count
-			FROM monitor_request_bucket source CROSS JOIN LATERAL jsonb_array_elements_text(source.duration_buckets) WITH ORDINALITY AS bucket(value,ordinality)
-			WHERE source.tenant_id=$1 AND source.bucket_at >= $2 GROUP BY bucket.ordinality`, rule.TenantId, since)
+		var row monitorAggregateRow
+		if err := tx.Ctx(ctx).Raw(`SELECT `+telemetryHistogramSQL("duration_buckets")+` AS histogram
+			FROM monitor_request_bucket WHERE tenant_id=$1 AND bucket_at >= $2`, rule.TenantId, since).Scan(&row); err != nil {
+			return 0, false, err
+		}
+		histogram, err := parseTelemetryHistogram(row.Histogram)
 		if err != nil {
 			return 0, false, err
 		}
-		histogram := histograms[""]
 		return telemetryPercentile(histogram, .95), histogramCount(histogram) > 0, nil
 	case "host.cpu_percent", "host.memory_percent", "host.disk_percent":
 		field := map[string]string{"host.cpu_percent": "cpu_percent", "host.memory_percent": "memory_percent", "host.disk_percent": "disk_percent"}[rule.Metric]
@@ -755,17 +762,16 @@ func monitorAlertMetricValueTx(ctx context.Context, tx gdb.TX, rule entity.Monit
 		return *row.Value, true, nil
 	case "database.available", "redis.available":
 		field := map[string]string{"database.available": "database_available", "redis.available": "redis_available"}[rule.Metric]
-		var row struct {
-			Available *bool `json:"available"`
-		}
-		query := fmt.Sprintf("SELECT %s AS available FROM public.monitor_host_sample ORDER BY sampled_at DESC LIMIT 1", field)
-		if err := tx.Ctx(ctx).Raw(query).Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
+		// 原样执行这条 SQL：经 Raw(...).Scan 取一行时 GoFrame 会再补一个 LIMIT 1，和这里的 LIMIT 1 叠在一起成了语法错误。
+		query := fmt.Sprintf("SELECT %s FROM public.monitor_host_sample ORDER BY sampled_at DESC LIMIT 1", field)
+		available, err := tx.Ctx(ctx).GetValue(query)
+		if err != nil {
 			return 0, false, err
 		}
-		if row.Available == nil {
+		if available.IsNil() {
 			return 0, false, nil
 		}
-		if *row.Available {
+		if available.Bool() {
 			return 1, true, nil
 		}
 		return 0, true, nil

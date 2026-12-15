@@ -38,15 +38,33 @@ PY
 
 cd "$REPO_ROOT/apps/server"
 export VOGO_RUN_DB_TESTS=1
+# Optional: VOGO_TEST_COVER_DIR=<dir> records statement coverage of every
+# internal package. CI sets it and then fails on database calls that no test
+# executed (sqlperf callsites -strict); the SQL performance test uses it too.
+cover=()
+set_cover() {
+  cover=()
+  [[ -n "${VOGO_TEST_COVER_DIR:-}" ]] || return 0
+  mkdir -p "$VOGO_TEST_COVER_DIR"
+  cover=("-coverpkg=vogo/internal/..." "-coverprofile=$VOGO_TEST_COVER_DIR/$1.out")
+}
 # Initialization tests recreate schemas. Finish them before any other package
 # uses the database; do not let `go test ./...` choose the package order.
-VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test -p=1 ./internal/test/integration -count=1
+set_cover integration
+VOGO_PG_SECURITY_ASSERT_INITIALIZED=0 go test -p=1 ${cover[@]+"${cover[@]}"} ./internal/test/integration -count=1
 
+# The API sweep calls every route and changes platform-wide settings (master key,
+# member login site) and platform rows. Run it after every other package.
+api_sweep="vogo/internal/test/apisweep"
 packages=()
 package_list="$(go list ./...)"
 while IFS= read -r package; do
-  [[ "$package" == "vogo/internal/test/integration" ]] || packages+=("$package")
+  [[ "$package" == "vogo/internal/test/integration" || "$package" == "$api_sweep" ]] || packages+=("$package")
 done <<< "$package_list"
 [[ ${#packages[@]} -gt 0 ]] || { echo 'No server packages discovered.' >&2; exit 1; }
+set_cover packages
 VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=1 \
-  go test -p=1 "${packages[@]}" -count=1
+  go test -p=1 ${cover[@]+"${cover[@]}"} "${packages[@]}" -count=1
+set_cover apisweep
+VOGO_PG_INTEGRATION_RESET=0 VOGO_PG_SECURITY_ASSERT_INITIALIZED=1 \
+  go test -p=1 ${cover[@]+"${cover[@]}"} "$api_sweep" -count=1

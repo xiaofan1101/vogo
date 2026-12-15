@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -156,6 +157,7 @@ func (c *cJobCenter) JobTrigger(ctx context.Context, req *v1.JobTriggerReq) (*v1
 }
 
 func (c *cJobCenter) ExecutionList(ctx context.Context, req *v1.ExecutionListReq) (*v1.ExecutionListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	data, err := jobcenterService.JobCenter().ExecutionList(ctx, jobmodel.ExecutionListInput{PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
 		JobId: req.JobId, Status: req.Status, TriggerType: req.TriggerType, StartedFrom: req.StartedFrom, StartedTo: req.StartedTo})
 	if err != nil {
@@ -352,6 +354,7 @@ func (c *cJobCenter) AlertRuleStatus(ctx context.Context, req *v1.AlertRuleStatu
 }
 
 func (c *cJobCenter) AlertEventList(ctx context.Context, req *v1.AlertEventListReq) (*v1.AlertEventListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	data, err := jobcenterService.JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{
 		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, RuleId: req.RuleId, JobId: req.JobId,
 		ExecutionId: req.ExecutionId, Channel: req.Channel, Status: req.Status,
@@ -368,7 +371,7 @@ func (c *cJobCenter) AlertEventList(ctx context.Context, req *v1.AlertEventListR
 			ErrorMessage: item.ErrorMessage, CreatedAt: item.CreatedAt,
 		})
 	}
-	return &v1.AlertEventListRes{Items: items, Total: data.Total}, nil
+	return &v1.AlertEventListRes{Items: items, Total: data.Total, TotalCapped: data.TotalCapped}, nil
 }
 
 func (c *cJobCenter) AlertEventRetry(ctx context.Context, req *v1.AlertEventRetryReq) (*v1.AlertEventRetryRes, error) {

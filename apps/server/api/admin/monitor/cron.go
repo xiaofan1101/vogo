@@ -118,6 +118,7 @@ type CronLogListReq struct {
 	Status       int    `json:"status" d:"-1"`
 	TaskName     string `json:"taskName" v:"max-length:128#cron.name_too_long"`
 	InvokeTarget string `json:"invokeTarget" v:"max-length:512#cron.invoke_target_too_long"`
+	ExactTotal   bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type CronLogListRes struct {

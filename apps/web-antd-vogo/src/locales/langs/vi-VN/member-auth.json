@@ -80,7 +80,6 @@
   "healthOk": "Không có mục nào cần xử lý",
   "failedRevocations": "Tác vụ thu hồi quyền chờ thử lại",
   "attempts": "Đã thử",
-  "orphanCredentials": "Thông tin xác thực mất liên kết cần rà soát",
-  "revokeHint": "Việc thu hồi quyền Apple tự động thử lại tối đa 8 lần; sau khi khôi phục mạng hoặc khóa giải mã, có thể gửi lại tác vụ thất bại. Tác vụ giữ nguyên tài liệu ký ban đầu, cập nhật cấu hình ứng dụng không ghi đè tác vụ cũ. Thông tin xác thực mất liên kết cần rà soát thủ công.",
+  "revokeHint": "Việc thu hồi quyền Apple tự động thử lại tối đa 8 lần; sau khi khôi phục mạng hoặc khóa giải mã, có thể gửi lại tác vụ thất bại. Tác vụ giữ nguyên tài liệu ký ban đầu, cập nhật cấu hình ứng dụng không ghi đè tác vụ cũ.",
   "retry": "Gửi lại"
 }

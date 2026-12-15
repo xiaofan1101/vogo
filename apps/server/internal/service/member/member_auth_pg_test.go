@@ -176,19 +176,20 @@ func TestMemberAuthRegistrationIsExplicitPasswordlessAndOneTimePostgres(t *testi
 		if _, err = MemberAuth().completeExternalTx(ctx, tx, f, current); err == nil {
 			t.Fatal("completed flow replay succeeded")
 		}
-		// RLS must hold under the non-bypass application role, independently of ORM predicates.
+		// 运行账号换到别的租户后看不到这条身份：经 shared 父表的查询受行级安全约束（分区不启用行级安全，运行账号只经
+		// search_path 访问本租户的分区），不依赖 ORM 写的租户条件。
 		if _, err = tx.ExecContext(ctx, "SET LOCAL ROLE vogo_app"); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, "SELECT set_config('app.tenant_id',$1,true)", "different-tenant"); err != nil {
 			return err
 		}
-		count, err := tx.GetValue("SELECT count(*) FROM tenant_member_identity WHERE id=?", out.Source.IdentityID)
+		count, err := tx.GetValue("SELECT count(*) FROM shared.tenant_member_identity WHERE id=?", out.Source.IdentityID)
 		if err != nil {
 			return err
 		}
 		if count.Int() != 0 {
-			t.Fatal("RLS exposed another tenant identity")
+			t.Fatal("RLS on the shared parent exposed another tenant identity")
 		}
 		if _, err = tx.ExecContext(ctx, "SET LOCAL ROLE NONE"); err != nil {
 			return err

@@ -108,7 +108,14 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			if scope.Scope != systemaccess.DataScopeAll && scope.Scope != systemaccess.DataScopeSelf && !systemaccess.DataScopeAllowsDept(scope, q.DeptId) {
 				return nil
 			}
-			query = query.Where("(e.primary_identity_id IS NULL AND e.primary_dept_id=?) OR EXISTS (SELECT 1 FROM admin_employee_department m WHERE m.tenant_id=e.tenant_id AND m.employee_id=e.id AND m.dept_id=? AND m.status='active')", q.DeptId, q.DeptId)
+			// 部门里的人：主属部门是它的本地员工，加上在它下面有有效任职的员工。两路各按部门的索引取出员工编号再按主键连回，
+			// 写成 OR EXISTS 时规划器估不出行数，大租户上整张员工表扫一遍并连接全部账号和身份（10 万员工约 0.3 秒）。
+			query = query.Where(`e.id IN (
+				SELECT d.id FROM admin_employee d
+				 WHERE d.tenant_id=? AND d.merged_into_id=0 AND d.primary_identity_id IS NULL AND d.primary_dept_id=?
+				UNION ALL
+				SELECT m.employee_id FROM admin_employee_department m
+				 WHERE m.tenant_id=? AND m.dept_id=? AND m.status='active')`, tenant, q.DeptId, tenant, q.DeptId)
 		}
 		if q.Unassigned {
 			query = query.Where("e.primary_dept_id=0 AND NOT EXISTS (SELECT 1 FROM admin_employee_department m WHERE m.tenant_id=e.tenant_id AND m.employee_id=e.id AND m.dept_id>0 AND m.status='active')")
@@ -134,7 +141,8 @@ func (s *sEmployee) List(ctx context.Context, q model.EmployeeQuery) ([]model.Em
 			displayName = "CASE WHEN e.primary_identity_id IS NULL THEN u.real_name ELSE i.display_name END"
 		}
 		if q.Keyword != "" {
-			query = query.Where("("+username+" ILIKE ? OR "+displayName+" ILIKE ?)", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+			condition, args := employeeKeywordCondition(tenant, pgmodel.LikeContains(q.Keyword), username != "''", displayName != "''")
+			query = query.Where(condition, args...)
 		}
 		total, err = query.Clone().Count()
 		if err != nil {
@@ -182,7 +190,7 @@ func (s *sEmployee) SetPrimary(ctx context.Context, id, version, deptID int64) e
 		}
 		tenant := bizctx.TenantID(ctx)
 		var employee entity.AdminEmployee
-		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, MergedIntoId: 0}).LockUpdate().Scan(&employee); err != nil {
+		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: id, MergedIntoId: 0}).LockUpdate().Scan(&employee); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if employee.Id == 0 || employee.Version != version {

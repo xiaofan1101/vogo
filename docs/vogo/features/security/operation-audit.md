@@ -18,7 +18,7 @@
 | --- | --- |
 | 日志 | 操作日志 `sys_log`、后台登录日志 `sys_login_log`、会员登录日志 `tenant_member_login_log`、系统任务日志 `sys_cron_log`、短信发送日志 `sms_send_log`、任务中心执行日志 `job_log_chunk` |
 | 按日志对待的记录 | 任务执行记录 `job_execution` 及分片 `job_execution_shard`、尝试 `job_execution_attempt`，任务告警事件 `job_alert_event`，监控告警投递 `monitor_alert_delivery`，通知投递 `notification_delivery`，流程事件 `flow_event`，配置变更记录 `sys_config_change`，会员身份事件 `tenant_member_identity_event`，身份源同步记录 `admin_identity_sync_run` 及明细 `admin_identity_sync_item`，监控告警事件 `monitor_alert_incident` |
-| 流水（`consts.LedgerTables`） | 积分流水 `tenant_member_points_log`、资金流水 `tenant_member_balance_log`、签到记录 `tenant_member_checkin` |
+| 流水 | 积分流水 `tenant_member_points_log`、资金流水 `tenant_member_balance_log`、签到记录 `tenant_member_checkin` |
 
 监控采样和请求统计、Agent 诊断采样、配置实例心跳、配置发布记录（配置的各个版本）、流程实例和流程任务（审批单据本身）、导出任务、附件删除队列不算日志。
 
@@ -42,7 +42,7 @@
 
   通知投递固定保留 90 天，身份源同步记录固定保留 30 天；配置变更记录、会员身份事件、监控告警事件和三类流水不清理。清理时存着的值低于下限（例如从备份恢复回来的旧配置）也按下限算（`systemconfig.RetentionDays`）。清理执行记录会连同它的日志一起删，执行记录的保留天数短于执行日志时，按执行日志的保留天数清理执行记录。
 
-- **备份恢复**：恢复不改动这些表。同租户恢复保留租户现有的数据，备份里的不再写一遍；会员的积分和余额也保持恢复前的值，和流水对得上。恢复成新租户时日志和记录不带过去，流水随会员一起复制，新租户会员的积分、余额和流水对得上。备份文件里照样有这些数据。
+- **备份恢复**：恢复不改动这些表，不删租户现有的行，备份里的也不再写一遍；备份文件里照样有这些数据。会员数据（含积分流水、资金流水、签到记录和会员的积分余额）恢复时整体不回滚，所以流水和积分余额对得上。2026-12-15 起备份只能恢复回原租户，数据已清除的租户不能恢复（见[租户备份任务](../tenant/tenant-backup.md)）。
 - **租户清除**：租户删除后到期清除数据时，这些数据随租户的全部数据一起从库里删除；清除前必须先有成功的归档备份，归档里含这些数据，备份没有删除接口。
 
 直接连数据库删除不在应用的控制范围内。

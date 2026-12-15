@@ -678,5 +678,14 @@
       "failed": "Fallida",
       "expired": "Caducada"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Renombrado al restaurar",
+      "tooltip": "Nombre de usuario original: {from}. Coincidió con otro administrador al restaurar una copia de seguridad el {at} y se renombró automáticamente.",
+      "handled": "Gestionado",
+      "confirmTitle": "Marcar como gestionado",
+      "confirmContent": "«{username}» se renombró automáticamente desde «{from}» al restaurar una copia de seguridad. ¿Mantener este nombre de usuario y confirmar que se ha avisado a la persona? Una vez marcado, deja de aparecer en el filtro «Renombrado al restaurar»."
+    }
   }
 }

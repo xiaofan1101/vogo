@@ -134,3 +134,68 @@ func TestDashboardCountsOnlineSessionsAfterTheDatabaseTransactionPostgres(t *tes
 		t.Fatal(err)
 	}
 }
+
+// 活跃趋势按天数近 30 天（今天往前 29 天到今天）的登录：每天一行、按日期从早到晚，没有登录的日子不返回，更早的登录不算。
+// 防的是改成逐天按时间范围数以后，日子的边界错位（登录算到前后一天）、漏掉今天或把窗口外的登录数进来。
+func TestDashboardActivityTrendCountsLoginsPerDayPostgres(t *testing.T) {
+	tenant := pgtest.NewTenant(t)
+	insertDashboardActivity(t, tenant, 1, 2)
+	ctx := context.Background()
+	// 登录时间取各天中午，由数据库按同一时区解释（同 insertDashboardActivity）。
+	day := func(offset int) string { return time.Now().AddDate(0, 0, offset).Format("2006-01-02") }
+	for _, offset := range []int{-1, -29, -29, -29, -30, -45} {
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.sys_login_log (id, tenant_id, user_id, username, login_time)
+			VALUES ($1, $2, 0, 'dashboard', $3::date + interval '12 hours')`, snowflake.GenID(), tenant, day(offset)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stats, err := Dashboard().GetStats(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		date  string
+		count int
+	}{{day(-29), 3}, {day(-1), 1}, {day(0), 2}}
+	if len(stats.ActiveTrend) != len(want) {
+		t.Fatalf("activity trend = %+v, want %v", stats.ActiveTrend, want)
+	}
+	for index, expected := range want {
+		got := stats.ActiveTrend[index]
+		if !strings.HasPrefix(got.Date, expected.date) || got.Count != expected.count {
+			t.Fatalf("activity trend day %d = %+v, want %d logins on %s (whole trend %+v)", index, got, expected.count, expected.date, stats.ActiveTrend)
+		}
+	}
+}
+
+// 平台租户 default 的看板是平台视角：多出「启用的租户总数」，新建一个启用的租户就加 1，停用的租户不算；
+// 普通租户的看板不带这一项（见上面的用例）。防的是租户总数漏了状态条件，或平台视角取不到这一项。
+func TestPlatformDashboardCountsEnabledTenantsPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: "default"})
+	before, err := Dashboard().GetStats(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Overview.Scope != "platform" || before.Overview.TenantTotal == nil {
+		t.Fatalf("the default tenant's dashboard = %+v, want the platform view with a tenant total", before.Overview)
+	}
+	pgtest.NewTenant(t)
+	disabled := fmt.Sprintf("dash_off_%d", snowflake.GenID())
+	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant (id, name, status) VALUES ($1, $1, 2)", disabled); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant WHERE id=$1", disabled); err != nil {
+			t.Errorf("cleanup disabled tenant: %v", err)
+		}
+	})
+	after, err := Dashboard().GetStats(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Overview.TenantTotal == nil || *after.Overview.TenantTotal != *before.Overview.TenantTotal+1 {
+		t.Fatalf("tenant total went from %d to %v, want one more for the new enabled tenant only", *before.Overview.TenantTotal, after.Overview.TenantTotal)
+	}
+}

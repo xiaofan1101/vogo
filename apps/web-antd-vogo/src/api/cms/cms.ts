@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListDateParams } from '#/api/core/list';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -7,6 +8,8 @@ export namespace CmsApi {
   export interface ArticleListParams extends ListDateParams {
     keyword?: string;
     status?: number;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface ArticleItem extends AuditInfo {
@@ -40,10 +43,13 @@ export namespace CmsApi {
   }
 }
 
-export async function getCmsArticleListApi(params: CmsApi.ArticleListParams) {
-  return requestClient.get<{ items: CmsApi.ArticleItem[]; total: number }>(
+export async function getCmsArticleListApi(
+  params: CmsApi.ArticleListParams,
+  options?: ListRequestOptions,
+) {
+  return requestClient.get<{ items: CmsApi.ArticleItem[]; total: number; totalCapped?: boolean }>(
     '/admin/cms/article/list',
-    { params },
+    { params, ...options },
   );
 }
 

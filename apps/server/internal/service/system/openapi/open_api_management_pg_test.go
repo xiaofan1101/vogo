@@ -345,3 +345,56 @@ func TestManagedAPITenantStateRevokesTokenWithoutExpiryTimestampPostgres(t *test
 		return nil
 	})
 }
+
+// 签发配置读取令牌时，命名空间下拉框列出所选环境里各集群启用的命名空间：同名的只列一次（命名空间按名字授权），
+// 停用的、别的环境的、已删除集群里的都不列；关键字按名字过滤。防的是把别的环境或已删除集群的命名空间给出去选。
+func TestNamespaceOptionsListTheEnvironmentsEnabledNamespacesPostgres(t *testing.T) {
+	withManagedAPIFixture(t, func(ctx context.Context, tx gdb.TX, f *managedAPIFixture) error {
+		otherEnv := snowflake.GenID()
+		if _, err := dao.ConfigEnvironment.Ctx(ctx).TX(tx).Data(do.ConfigEnvironment{Id: otherEnv, TenantId: f.tenant, AppId: f.app, Code: "OTHER", Name: "other", Status: 1}).Insert(); err != nil {
+			return err
+		}
+		primary, secondary, deleted, other := snowflake.GenID(), snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		for cluster, env := range map[int64]int64{primary: f.env, secondary: f.env, deleted: f.env, other: otherEnv} {
+			if _, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Data(do.ConfigCluster{Id: cluster, TenantId: f.tenant, EnvironmentId: env, Code: fmt.Sprintf("c%d", cluster), Name: "cluster", Status: 1}).Insert(); err != nil {
+				return err
+			}
+		}
+		for _, ns := range []struct {
+			cluster int64
+			name    string
+			status  int
+		}{
+			{primary, "application", 1}, {secondary, "application", 1}, {primary, "shared.db", 1}, {primary, "paused", 2},
+			{deleted, "from-deleted-cluster", 1}, {other, "from-other-env", 1},
+		} {
+			if _, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Data(do.ConfigNamespace{Id: snowflake.GenID(), TenantId: f.tenant, AppId: f.app, ClusterId: ns.cluster, Name: ns.name, Status: ns.status}).Insert(); err != nil {
+				return err
+			}
+		}
+		if _, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Where(do.ConfigCluster{TenantId: f.tenant, Id: deleted}).Delete(); err != nil {
+			return err
+		}
+		names := func(keyword string) (string, error) {
+			options, err := OpenAPIManagement().Options(ctx, "namespace", keyword, f.env)
+			if err != nil {
+				return "", err
+			}
+			list := make([]string, 0, len(options))
+			for _, option := range options {
+				if option.Id != option.Name {
+					return "", fmt.Errorf("namespace option %+v must use the name as its value", option)
+				}
+				list = append(list, option.Name)
+			}
+			return strings.Join(list, ","), nil
+		}
+		if got, err := names(""); err != nil || got != "application,shared.db" {
+			return fmt.Errorf("namespace options = %q (err=%v), want application,shared.db", got, err)
+		}
+		if got, err := names("shared"); err != nil || got != "shared.db" {
+			return fmt.Errorf("namespace options for keyword shared = %q (err=%v), want shared.db", got, err)
+		}
+		return nil
+	})
+}

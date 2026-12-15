@@ -90,7 +90,7 @@ Server 只下发「运行哪个脚本、用什么参数」，Agent 只运行程�
 - 删掉节点配置的敏感配置（含测试接口）、租户 KMS 密文、配置通道推送密钥 `__vogoRuntimeSecrets`、可信执行开关
   （`agent_configuration.trusted_execution`）和五种旧类型的全部字段、校验、页面与文案；远程配置删掉 `handlers.allowedCommands`、
   `runtime.maxArguments`、`runtime.maxEnvironmentVariables`。
-- 租户数据导出去掉 `job_definition.secret_params`；租户备份恢复到新租户时按新租户重新加密它。
+- 租户数据导出去掉 `job_definition.secret_params`。（原来还要在租户备份恢复到新租户时按新租户重新加密它；2026-12-15 维护人定备份只能恢复回原租户，这一步随恢复成新租户一起删除。）
 
 ## 六、Agent 数据目录
 

@@ -23,6 +23,8 @@
     "activeTrend": "활성 추이"
   },
   "list": {
-    "totalCapped": "{total}+건, 처음 {total}건까지만 볼 수 있습니다. 조건으로 범위를 좁혀 주세요."
+    "totalCapped": "{total}+건, 처음 {total}건까지만 볼 수 있습니다. 조건으로 범위를 좁혀 주세요.",
+    "totalCounting": "{total}+건, 전체 건수를 집계하는 중…",
+    "totalExact": "총 {total}건, 처음 {cap}건까지만 볼 수 있습니다. 조건으로 범위를 좁혀 주세요."
   }
 }

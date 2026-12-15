@@ -267,7 +267,7 @@ func TestInitSQLContainsCriticalBusinessChecksAndJoinIndexes(t *testing.T) {
 			"CONSTRAINT chk_tenant_member_level_status CHECK (status IN (1, 2))",
 			"CONSTRAINT chk_tenant_member_points_log_balance CHECK (balance >= 0)",
 			"CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);",
-			"CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id) WHERE (level_id IS NOT NULL AND deleted_at IS NULL);",
+			"CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id, created_at DESC, id DESC) WHERE (level_id IS NOT NULL);",
 			"CREATE INDEX idx_job_execution_attempt_execution ON shared.job_execution_attempt USING btree (tenant_id, execution_id, shard_id, attempt_no);",
 			"CREATE INDEX idx_job_alert_event_rule ON shared.job_alert_event USING btree (tenant_id, rule_id, created_at DESC);",
 			"CREATE INDEX idx_job_alert_event_job ON shared.job_alert_event USING btree (tenant_id, job_id, created_at DESC);",

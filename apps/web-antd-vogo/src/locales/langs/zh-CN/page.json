@@ -23,6 +23,8 @@
     "activeTrend": "活跃趋势"
   },
   "list": {
-    "totalCapped": "{total}+ 条，只能翻看前 {total} 条，请用筛选条件缩小范围"
+    "totalCapped": "{total}+ 条，只能翻看前 {total} 条，请用筛选条件缩小范围",
+    "totalCounting": "{total}+ 条，正在统计总数…",
+    "totalExact": "共 {total} 条，只能翻看前 {cap} 条，请用筛选条件缩小范围"
   }
 }

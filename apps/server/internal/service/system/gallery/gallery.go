@@ -91,14 +91,20 @@ func (s *sGallery) List(ctx context.Context, in *model.GalleryListInput) (*model
 		owner, source = consts.DefaultTenantId, model.GallerySourcePlatform
 	}
 	editable := owner == tenant
+	// 页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些，不把整个租户的图片数一遍。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, in.Page, in.PageSize); err != nil {
+		return nil, err
+	}
 
 	var rows []galleryRow
 	var total int
+	var totalCapped bool
 	err := withGalleryReadScope(ctx, owner, func(ctx context.Context, tx gdb.TX) error {
 		query := func() *gdb.Model {
 			m := dao.SysGalleryImage.Ctx(ctx).TX(tx).Where(do.SysGalleryImage{TenantId: owner})
 			if name := strings.TrimSpace(in.Name); name != "" {
-				m = m.WhereLike("name", "%"+name+"%")
+				m = m.WhereLike("name", pgmodel.LikeContains(name))
 			}
 			if !editable {
 				m = m.Where(do.SysGalleryImage{Status: galleryStatusEnabled})
@@ -108,7 +114,7 @@ func (s *sGallery) List(ctx context.Context, in *model.GalleryListInput) (*model
 			return m
 		}
 		var err error
-		if total, err = query().Count(); err != nil {
+		if total, totalCapped, err = pgmodel.ListTotal(ctx, query()); err != nil {
 			return err
 		}
 		if err := query().Fields("id,name,attachment_id,status,sort,created_by,updated_by,created_at,updated_at").
@@ -139,7 +145,7 @@ func (s *sGallery) List(ctx context.Context, in *model.GalleryListInput) (*model
 		}
 		items = append(items, item)
 	}
-	return &model.GalleryListOutput{Items: items, Total: total}, nil
+	return &model.GalleryListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
 }
 
 func galleryAttachmentIDs(rows []galleryRow) []int64 {

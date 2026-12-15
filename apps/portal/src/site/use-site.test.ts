@@ -4,10 +4,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../api', () => ({
-  getDocumentTreeApi: async () => ({ categories: [], documents: [] }),
   getHomeDataApi: async () => ({
     articles: [],
     blocks: [],
+    hasDocs: true,
     seo: { seoDescription: '', seoKeywords: '', seoTitle: '' },
     site: {
       favicon: '/nova.ico',
@@ -34,6 +34,14 @@ describe('site document meta', () => {
 
     expect(document.title).toBe('文章 - Nova 教育');
     expect(useSite().siteName()).toBe('Nova 教育');
+  });
+
+  it('shows the documentation entry from the home data without loading the catalog', async () => {
+    const { useSite } = await import('./use-site');
+    await useSite().load();
+
+    // 接口模拟里没有文档目录接口：useSite 取了目录就会报错。
+    expect(useSite().state.hasDocs).toBe(true);
   });
 
   it('uses the tenant brand color and tab icon', async () => {

@@ -11,6 +11,7 @@ import { deleteGalleryImagesApi, getGalleryListApi } from '#/api/system/gallery'
 import BusinessDataView from '#/components/business-data-view.vue';
 import DictSelect from '#/components/dict-select.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 
 import GalleryImageEdit from './edit.vue';
@@ -35,6 +36,7 @@ const sourceOptions = computed(() => [
 
 const loading = ref(false);
 const items = ref<GalleryApi.Item[]>([]);
+const listTotal = useListTotal();
 const pagination = reactive({ current: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0 });
 const searchForm = reactive({ name: '', status: undefined as number | undefined });
 const editOpen = ref(false);
@@ -46,16 +48,20 @@ async function loadData() {
   const version = ++requestVersion;
   loading.value = true;
   try {
-    const data = await getGalleryListApi({
+    const listParams = {
       name: searchForm.name.trim() || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
       source: source.value,
       status: isBuiltInView.value ? undefined : searchForm.status,
-    });
+    };
+    const data = await getGalleryListApi(listParams);
     if (version !== requestVersion) return;
     items.value = data.items;
     pagination.total = data.total;
+    listTotal.update(data, (options) =>
+      getGalleryListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     if (version === requestVersion) loading.value = false;
   }
@@ -201,7 +207,10 @@ useFieldAccess('system:gallery');
         :page-size="pagination.pageSize"
         :page-size-options="PAGE_SIZE_OPTIONS"
         show-size-changer
-        :show-total="(total: number) => $t('system.texts.arg0Items', { arg0: total })"
+        :show-total="
+          (total: number) =>
+            listTotal.text(total, (count) => $t('system.texts.arg0Items', { arg0: count }))
+        "
         :total="pagination.total"
         @change="handlePageChange"
       />

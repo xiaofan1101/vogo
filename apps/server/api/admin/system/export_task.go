@@ -19,7 +19,8 @@ type ExportTaskListReq struct {
 	ExportType string `json:"exportType" v:"max-length:64#export.type_too_long"`
 	Status     string `json:"status" v:"max-length:16#export.status_too_long"`
 	// All 为 true 时列出全部用户的导出任务，需要 system:export:audit 权限。
-	All bool `json:"all"`
+	All        bool `json:"all"`
+	ExactTotal bool `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type ExportTaskItem struct {
@@ -43,8 +44,9 @@ type ExportTaskItem struct {
 }
 
 type ExportTaskListRes struct {
-	Items []ExportTaskItem `json:"items"`
-	Total int              `json:"total"`
+	Items       []ExportTaskItem `json:"items"`
+	Total       int              `json:"total"`
+	TotalCapped bool             `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type ExportTaskDetailReq struct {

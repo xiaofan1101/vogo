@@ -194,6 +194,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 	var seo model.CmsSiteSeoInput
 	var blocks map[string]model.CmsBlockItem
 	var articles []model.CmsArticleItem
+	var hasDocs bool
 	err = tenancy.Service().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		if seo, err = loadSiteSeoTx(ctx, tx, site.TenantId); err != nil {
@@ -207,12 +208,13 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 			return err
 		}
 		articles = list.Items
-		return nil
+		hasDocs, err = publicDocumentsExistTx(ctx, tx, site.TenantId)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &model.CmsPortalHomeOutput{Site: *site, Seo: seo, Blocks: filterPortalSiteBlocks(blocks), Articles: articles}, nil
+	return &model.CmsPortalHomeOutput{Site: *site, Seo: seo, Blocks: filterPortalSiteBlocks(blocks), Articles: articles, HasDocs: hasDocs}, nil
 }
 
 func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
@@ -265,6 +267,12 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 }
 
 func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listfilter.ListCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
+	// 后台和门户的文章、文档列表都是页面列表：总数只数到 pgmodel.ListTotalCap 条，只能翻看前面这些，
+	// 不把这一类的全部文章数一遍（门户列表是匿名接口，每次请求都数）。
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, page, pageSize); err != nil {
+		return nil, err
+	}
 	dataScope := systemaccess.DataScopeContext{Scope: systemaccess.DataScopeAll}
 	if !publicOnly {
 		var err error
@@ -288,7 +296,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	baseModel := func() *gdb.Model {
 		model := buildCmsArticleModel(ctx, tx, tenantId, !publicOnly)
 		if keyword != "" {
-			keyword := "%" + strings.TrimSpace(keyword) + "%"
+			keyword := pgmodel.LikeContains(strings.TrimSpace(keyword))
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ?)"), keyword, keyword)
 		}
 		// 文章和文档同表，调用方必须指明类型：文章接口只列文章，文档接口只列文档。
@@ -311,7 +319,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 		return createdRange.Apply(model, "a.created_at")
 	}
 	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
-	total, err := buildModel().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, buildModel())
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +337,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	}
 	// 官网公开列表不返回操作人，不查后台账号的姓名和登录名。
 	if publicOnly {
-		return &model.CmsArticleListOutput{Items: items, Total: total}, nil
+		return &model.CmsArticleListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
 	}
 	if tx != nil {
 		if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.CmsArticleItem) *model.AuditInfo {
@@ -342,7 +350,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	}); err != nil {
 		return nil, err
 	}
-	return &model.CmsArticleListOutput{Items: items, Total: total}, nil
+	return &model.CmsArticleListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
 }
 
 func buildCmsArticleModel(ctx context.Context, tx gdb.TX, tenantId string, withCreator bool) *gdb.Model {
@@ -353,7 +361,10 @@ func buildCmsArticleModel(ctx context.Context, tx gdb.TX, tenantId string, withC
 	model = model.
 		As("a").
 		LeftJoin("cms_category c", "c.id = a.category_id AND c.tenant_id = a.tenant_id AND c.deleted_at IS NULL").
-		Where("a.tenant_id", tenantId)
+		Where("a.tenant_id", tenantId).
+		// 连表的「未删除」已写在连接条件里，不要 GoFrame 再给连表在 WHERE 里补一遍（恒为真，但规划器因此不能去掉只为取名称的
+		// 连表：数总数时要逐行连分类和操作人，大租户上 1 万条要约 0.17 秒，去掉后约 5 毫秒）；文章自己的未删除条件显式写出。
+		Unscoped().WhereNull("a.deleted_at")
 	if withCreator {
 		model = model.LeftJoin("admin_user creator", "creator.id = a.created_by AND creator.tenant_id = a.tenant_id AND creator.deleted_at IS NULL")
 	}

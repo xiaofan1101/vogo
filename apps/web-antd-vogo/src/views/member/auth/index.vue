@@ -33,11 +33,7 @@ import { renderDateTimeCell } from '#/utils/date-time-cell';
 
 defineOptions({ name: 'MemberLoginConfiguration' });
 const health = ref<MemberAuthHealth>();
-const hasHealthIssues = computed(
-  () =>
-    !!health.value &&
-    (health.value.orphanCredentials > 0 || health.value.failedRevocations.length > 0),
-);
+const hasHealthIssues = computed(() => !!health.value && health.value.failedRevocations.length > 0);
 async function retryRevoke(id: string) {
   await retryMemberRevokeApi(id);
   health.value = await getMemberAuthHealthApi();
@@ -386,12 +382,6 @@ onMounted(() => {
           </a-popover>
         </div>
       </div>
-      <a-alert
-        v-if="health.orphanCredentials > 0"
-        type="warning"
-        show-icon
-        :message="`${t('orphanCredentials')}: ${health.orphanCredentials}`"
-      />
       <div v-if="health.failedRevocations.length" class="revoke-tasks">
         <p class="revoke-title">
           {{ t('failedRevocations') }} ({{ health.failedRevocations.length }})

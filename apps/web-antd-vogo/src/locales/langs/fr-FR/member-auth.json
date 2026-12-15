@@ -80,7 +80,6 @@
   "healthOk": "Aucun élément à traiter",
   "failedRevocations": "Tâches de révocation d'autorisation à relancer",
   "attempts": "Tentatives",
-  "orphanCredentials": "Identifiants orphelins à vérifier",
-  "revokeHint": "La révocation d'autorisation Apple est relancée automatiquement jusqu'à 8 fois ; après rétablissement du réseau ou de la clé de déchiffrement, vous pouvez soumettre à nouveau les tâches en échec. Les tâches conservent leurs éléments de signature d'origine : la mise à jour de la configuration de l'application ne modifie pas les tâches existantes. Les identifiants orphelins doivent être vérifiés manuellement.",
+  "revokeHint": "La révocation d'autorisation Apple est relancée automatiquement jusqu'à 8 fois ; après rétablissement du réseau ou de la clé de déchiffrement, vous pouvez soumettre à nouveau les tâches en échec. Les tâches conservent leurs éléments de signature d'origine : la mise à jour de la configuration de l'application ne modifie pas les tâches existantes.",
   "retry": "Soumettre à nouveau"
 }

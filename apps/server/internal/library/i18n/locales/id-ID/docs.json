@@ -1,4 +1,5 @@
 {
+  "docs.parent_invalid": "Kategori induk tidak valid.",
   "docs.slug_required": "Pengenal dokumen wajib diisi.",
   "docs.slug_too_long": "Pengenal dokumen tidak boleh lebih dari 200 karakter."
 }

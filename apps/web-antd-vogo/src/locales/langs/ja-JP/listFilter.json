@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "プラットフォームスーパー管理者",
     "gender": "性別",
     "validityState": "有効期間の状態",
+    "restoreRenamed": "復元時に自動で名前変更",
     "fieldPermission": "フィールド権限コード",
     "menuId": "認可メニュー ID",
     "isBuiltin": "システム組み込み",

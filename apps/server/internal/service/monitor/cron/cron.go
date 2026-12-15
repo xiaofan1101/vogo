@@ -137,7 +137,7 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 		}
 		model = createdRange.Apply(model, "created_at")
 		if req.InvokeTarget != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "invoke_target ILIKE ?"), "%"+strings.TrimSpace(req.InvokeTarget)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "invoke_target ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.InvokeTarget)))
 		}
 		return model
 	}

@@ -7,46 +7,48 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/model/do"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/utility/viewtime"
 )
 
+// AlertEventList 是告警投递记录的页面列表。告警事件是流水表（一个租户可以有几百万条），总数只数到上限，只能翻看前面这些。
+// 先只在 job_alert_event 上按条件取出这一页的编号，再连执行表和规则表取这十几条的显示字段：直接连表分页时，
+// 跳过的每一条也要连一次执行表，翻到深页要连上万次。
 func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {
+	ctx = pgmodel.WithCappedListTotal(ctx)
+	if err := pgmodel.CheckListPage(ctx, input.Page, input.PageSize); err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
-	model := dao.JobAlertEvent.Ctx(ctx).As("event").
-		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id").
-		LeftJoin("job_alert_rule rule", "rule.id=event.rule_id AND rule.tenant_id=event.tenant_id AND rule.deleted_at IS NULL").
-		Where("event.tenant_id", tenantId)
-	var err error
-	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
+	events, err := alertEventListFilter(ctx, tenantId, input)
 	if err != nil {
 		return nil, err
 	}
-	if input.RuleId > 0 {
-		model = model.Where("event.rule_id", input.RuleId)
-	}
-	if input.JobId > 0 {
-		model = model.Where("event.job_id", input.JobId)
-	}
-	if input.ExecutionId > 0 {
-		model = model.Where("event.execution_id", input.ExecutionId)
-	}
-	if input.Channel != "" {
-		model = model.Where("event.channel", input.Channel)
-	}
-	if input.Status != "" {
-		model = model.Where("event.status", input.Status)
-	}
-	total, err := model.Clone().Count()
+	total, totalCapped, err := pgmodel.ListTotal(ctx, events)
 	if err != nil {
 		return nil, err
+	}
+	pageIds, err := events.Fields("event.id").Order(alertEventListOrder).
+		Limit((input.Page-1)*input.PageSize, input.PageSize).Array()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]jobmodel.AlertEventItem, 0, len(pageIds))
+	if len(pageIds) == 0 {
+		return &jobmodel.AlertEventListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
+	}
+	ids := make([]int64, 0, len(pageIds))
+	for _, id := range pageIds {
+		ids = append(ids, id.Int64())
 	}
 	var rows []struct {
 		Id           int64       `json:"id"`
@@ -67,16 +69,16 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 		TextParams   string      `json:"text_params"`
 		CreatedAt    *gtime.Time `json:"created_at"`
 	}
-	err = model.Fields(`event.id,event.rule_id,COALESCE(rule.name,'') AS rule_name,event.job_id,e.job_code,e.job_name,
+	err = dao.JobAlertEvent.Ctx(ctx).As("event").
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id").
+		LeftJoin("job_alert_rule rule", "rule.id=event.rule_id AND rule.tenant_id=event.tenant_id AND rule.deleted_at IS NULL").
+		Where("event.tenant_id", tenantId).WhereIn("event.id", ids).
+		Fields(`event.id,event.rule_id,COALESCE(rule.name,'') AS rule_name,event.job_id,e.job_code,e.job_name,
 		event.execution_id,event.event_type,event.channel,event.receiver,event.status,event.retry_count,event.scheduled_at,
 		event.sent_at,event.error_message,event.text_params,event.created_at`).
-		Order("event.created_at DESC,event.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
+		Order(alertEventListOrder).Scan(&rows)
 	if err != nil {
 		return nil, err
-	}
-	items := make([]jobmodel.AlertEventItem, 0, len(rows))
-	if len(rows) == 0 {
-		return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil
 	}
 	for _, row := range rows {
 		receiver, decryptErr := displayAlertEventReceiver(ctx, tenantId, row.Id, row.Channel, row.Receiver)
@@ -90,7 +92,40 @@ func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventL
 			ErrorMessage: alertEventErrorText(ctx, row.ErrorMessage, row.TextParams), CreatedAt: viewtime.Format(row.CreatedAt),
 		})
 	}
-	return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil
+	return &jobmodel.AlertEventListOutput{Items: items, Total: total, TotalCapped: totalCapped}, nil
+}
+
+// alertEventListOrder 是告警投递记录列表的顺序，走 idx_job_alert_event_created (tenant_id, created_at DESC, id DESC)。
+const alertEventListOrder = "event.created_at DESC,event.id DESC"
+
+// alertEventListFilter 是告警投递记录列表的筛选，只查 job_alert_event。数据范围按所属执行的定义快照判断，写成 EXISTS
+// 子查询；全部数据范围时不碰执行表：执行要等引用它的告警事件都清掉后才会删除（见 buildDeleteExpiredExecutionsSQL），
+// 每条事件的执行都在，和连执行表筛出来的是同一批事件。
+func alertEventListFilter(ctx context.Context, tenantId string, input jobmodel.AlertEventListInput) (*gdb.Model, error) {
+	model := dao.JobAlertEvent.Ctx(ctx).As("event").Where("event.tenant_id", tenantId)
+	scope, args, err := executionSnapshotDataScopeCondition(ctx, "e")
+	if err != nil {
+		return nil, err
+	}
+	if scope != "" {
+		model = model.Where("EXISTS (SELECT 1 FROM job_execution e WHERE e.tenant_id=event.tenant_id AND e.id=event.execution_id AND "+scope+")", args...)
+	}
+	if input.RuleId > 0 {
+		model = model.Where("event.rule_id", input.RuleId)
+	}
+	if input.JobId > 0 {
+		model = model.Where("event.job_id", input.JobId)
+	}
+	if input.ExecutionId > 0 {
+		model = model.Where("event.execution_id", input.ExecutionId)
+	}
+	if input.Channel != "" {
+		model = model.Where("event.channel", input.Channel)
+	}
+	if input.Status != "" {
+		model = model.Where("event.status", input.Status)
+	}
+	return model, nil
 }
 
 func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {

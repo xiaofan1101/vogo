@@ -678,5 +678,14 @@
       "failed": "Fehlgeschlagen",
       "expired": "Abgelaufen"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Bei Wiederherstellung umbenannt",
+      "tooltip": "Ursprünglicher Benutzername: {from}. Er kollidierte bei der Wiederherstellung einer Sicherung am {at} mit einem anderen Administrator und wurde automatisch umbenannt.",
+      "handled": "Erledigt",
+      "confirmTitle": "Als erledigt markieren",
+      "confirmContent": "„{username}“ wurde bei der Wiederherstellung einer Sicherung automatisch aus „{from}“ umbenannt. Diesen Benutzernamen behalten und bestätigen, dass die Person informiert wurde? Danach erscheint das Konto nicht mehr im Filter „Bei Wiederherstellung umbenannt“."
+    }
   }
 }

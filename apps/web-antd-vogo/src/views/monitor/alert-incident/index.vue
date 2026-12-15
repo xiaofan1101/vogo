@@ -13,6 +13,7 @@ import {
 } from '#/api/monitor/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -29,7 +30,13 @@ const loading = ref(false);
 const detailOpen = ref(false);
 const rows = ref<MonitorOperationsApi.AlertIncidentItem[]>([]);
 const detail = ref<MonitorOperationsApi.AlertIncidentItem>();
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const listTotal = useListTotal();
+const pagination = reactive({
+  current: 1,
+  pageSize: 20,
+  showTotal: (total: number) => listTotal.text(total),
+  total: 0,
+});
 const search = reactive({
   metric: undefined as string | undefined,
   status: undefined as string | undefined,
@@ -66,13 +73,17 @@ const deliveryColumns = computed(() => [
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getAlertIncidentListApi({
+    const listParams = {
       ...search,
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const data = await getAlertIncidentListApi(listParams);
     rows.value = data.items;
     pagination.total = data.total;
+    listTotal.update(data, (options) =>
+      getAlertIncidentListApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }

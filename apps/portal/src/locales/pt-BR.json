@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Painel administrativo",
-    "allDocuments": "Todos os documentos",
     "amount": "Valor",
     "authHint": "Sua conta de membro pertence a este locatário e permite interagir com o portal.",
     "balance": "Saldo",
@@ -20,6 +19,7 @@
     "docs": "Documentação",
     "docsEmpty": "Nenhum documento publicado ainda",
     "docsHint": "Navegue e pesquise documentos em Markdown publicados por este locatário.",
+    "loadMore": "Carregar mais",
     "email": "E-mail",
     "emailHint": "Altere ou remova seu e-mail com um código de verificação em Segurança da conta",
     "emailVerified": "Verificado",
@@ -89,7 +89,8 @@
     "menu": "Menu",
     "supported": "Incluído",
     "unsupported": "Não incluído",
-    "viewAll": "Ver tudo"
+    "viewAll": "Ver tudo",
+    "restoreNotice": "Este locatário está restaurando dados. Você pode ver o conteúdo, mas não pode fazer alterações por enquanto."
   },
   "auth": {
     "legacy": "Migração do aplicativo anterior",

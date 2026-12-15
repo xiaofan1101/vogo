@@ -20,6 +20,7 @@ import {
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ProfilingPanel from '#/components/profiling/profiling-panel.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -58,6 +59,7 @@ const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
 const nodes = ref<AgentManagerApi.AgentNode[]>([]);
 const comparisonNodeIds = ref<string[]>([]);
 const trendMetric = ref<TrendMetric>('cpuPercent');
+const listTotal = useListTotal();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   collectedFrom: '',
@@ -243,11 +245,12 @@ async function loadData() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const tableRequest = getAgentDiagnosticsApi({
+    const listParams = {
       ...diagnosticQuery(filters.nodeId),
       page: pagination.current,
       pageSize: pagination.pageSize,
-    });
+    };
+    const tableRequest = getAgentDiagnosticsApi(listParams);
     const analysisRequest = filters.nodeId
       ? getAgentDiagnosticAnalysisApi(diagnosticQuery(filters.nodeId))
       : Promise.resolve({ items: [], total: 0, truncated: false });
@@ -256,6 +259,9 @@ async function loadData() {
     analysisSamples.value = analysis.items;
     analysisTruncated.value = analysis.truncated;
     pagination.total = data.total;
+    listTotal.update(data, (options) =>
+      getAgentDiagnosticsApi({ ...listParams, exactTotal: true }, options),
+    );
   } catch {
     errorMessage.value = $t('agent-manager.common.loadFailed');
   } finally {
@@ -653,6 +659,7 @@ onMounted(async () => {
               current: pagination.current,
               pageSize: pagination.pageSize,
               showSizeChanger: true,
+              showTotal: (total: number) => listTotal.text(total),
               total: pagination.total,
             }"
             :scroll="{ x: 2900 }"

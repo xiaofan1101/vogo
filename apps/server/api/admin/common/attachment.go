@@ -17,6 +17,7 @@ type AttachmentListReq struct {
 	Uploader    string `json:"uploader" v:"max-length:64#attachment.uploader_too_long"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
+	ExactTotal  bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 // AttachmentListRes 附件列表响应

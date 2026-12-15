@@ -39,6 +39,8 @@ vi.mock('#/components/business-data-view.vue', () => ({
 }));
 vi.mock('../../detail/index.vue', () => ({ default: { render: () => null } }));
 vi.mock('../edit.vue', () => ({ default: { render: () => null } }));
+vi.mock('../provisioning-panel.vue', () => ({ default: { render: () => null } }));
+vi.mock('../purged-tenants.vue', () => ({ default: { render: () => null } }));
 vi.mock('../reset-admin-password.vue', () => ({ default: { render: () => null } }));
 
 const cleanup: (() => void)[] = [];
@@ -74,6 +76,10 @@ function tenant(id: string, expireAt: string): TenantApi.Item {
     domain: '',
     expireAt,
     id,
+    maintenanceReason: '',
+    maintenanceStartedAt: '',
+    maintenanceStartedByName: '',
+    maintenanceTaskId: '',
     name: id,
     packageId: '',
     packageName: '',

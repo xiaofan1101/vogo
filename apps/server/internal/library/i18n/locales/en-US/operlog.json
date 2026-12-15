@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Reset password",
   "operlog.actions.resolve": "Resolve alert",
   "operlog.actions.restore": "Restore deleted data",
+  "operlog.actions.restore-rename-handled": "Mark restore rename handled",
   "operlog.actions.resume": "Resume upload",
   "operlog.actions.retry": "Retry",
   "operlog.actions.review": "Review",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Sync local master key",
   "operlog.modules.server-center": "Server Center",
   "operlog.actions.sync-master-keys": "Sync local master key",
-  "operlog.actions.scripts": "Built-in scripts"
+  "operlog.actions.scripts": "Built-in scripts",
+  "operlog.actions.restore-profile": "Restore profile from backup",
+  "operlog.targets.tenant_member": "Member",
+  "operlog.actions.restore-finished": "Backup restore finished"
 }

@@ -307,7 +307,7 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 		query = query.Where("o.status", req.Status)
 	}
 	if req.OrderNo != "" {
-		query = query.Where(fieldpolicy.KeywordSQL(ctx, "o.order_no ILIKE ?"), "%"+req.OrderNo+"%")
+		query = query.Where(fieldpolicy.KeywordSQL(ctx, "o.order_no ILIKE ?"), pgmodel.LikeContains(req.OrderNo))
 	}
 	total, err := query.Count()
 	if err != nil {
@@ -1160,11 +1160,11 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 		now := time.Now().UTC()
 		updateResult, err := tx.ExecContext(ctx, `
 				UPDATE public.tenant_contract
-			   SET status = $1,
+			   SET status = $1::text,
 			       remark = $2,
-			       reviewed_by = CASE WHEN $1 IN ('approved', 'rejected') THEN $3 ELSE reviewed_by END,
-			       reviewed_at = CASE WHEN $1 IN ('approved', 'rejected') THEN $4 ELSE reviewed_at END,
-			       archived_at = CASE WHEN $1 = 'archived' THEN $4 ELSE archived_at END,
+			       reviewed_by = CASE WHEN $1::text IN ('approved', 'rejected') THEN $3 ELSE reviewed_by END,
+			       reviewed_at = CASE WHEN $1::text IN ('approved', 'rejected') THEN $4 ELSE reviewed_at END,
+			       archived_at = CASE WHEN $1::text = 'archived' THEN $4 ELSE archived_at END,
 			       updated_by = $3,
 			       updated_at = $4
 				 WHERE id = $5 AND tenant_id = $6 AND deleted_at IS NULL

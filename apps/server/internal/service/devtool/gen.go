@@ -151,7 +151,7 @@ func (s *sGen) List(ctx context.Context, in model.GenCodesListInput) (*model.Gen
 			model = model.Where("gen_type", in.GenType)
 		}
 		if in.VarName != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "var_name ILIKE ?"), "%"+in.VarName+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "var_name ILIKE ?"), pgmodel.LikeContains(in.VarName))
 		}
 		if in.GenStatus >= 0 {
 			model = model.Where("gen_status", in.GenStatus)
@@ -446,7 +446,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		return cfg, generator.TplData{}, err
 	}
 	if cfg.TableName == "" {
-		return cfg, generator.TplData{}, fmt.Errorf("生成配置不存在")
+		return cfg, generator.TplData{}, newGenParamError("devtool.config_not_found")
 	}
 	data, err := buildGenerationData(ctx, cfg, genTableColumns)
 	if err != nil {

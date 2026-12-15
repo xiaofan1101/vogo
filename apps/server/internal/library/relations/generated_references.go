@@ -16,8 +16,8 @@ import (
 var generatedIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
 // RegisterGeneratedReference 登记代码生成器生成的模块的表里引用别的表 ID 的一列（生成配置里的「引用的表」），由生成的 service
-// 在 init 里、登记租户表之后调用（之后只读，不加锁）。登记进 TenantRestoreReferenceColumns，与手写的引用一样：跨租户恢复备份时
-// 按它改写 ID，删除前的引用检查、回收站恢复前的父记录检查和孤儿数据巡检都按它。生成的引用是强关系（不进
+// 在 init 里、登记租户表之后调用（之后只读，不加锁）。登记进 TenantRestoreReferenceColumns，与手写的引用一样：删除前的引用检查、
+// 回收站恢复前的父记录检查和孤儿数据巡检都按它。生成的引用是强关系（不进
 // tenantHistoricalReferences）：父表支持软删除时要求父记录有效。
 //
 // 已登记的列不能改：父表相同时不变，不同时 panic，生成的模块不能借同名列改掉手写模块或别的生成模块的登记。父表是否允许由生成器

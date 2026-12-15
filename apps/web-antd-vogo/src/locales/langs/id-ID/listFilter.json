@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "Super administrator platform",
     "gender": "Jenis kelamin",
     "validityState": "Status masa berlaku",
+    "restoreRenamed": "Diganti nama saat pemulihan",
     "fieldPermission": "Kode izin kolom",
     "menuId": "ID menu yang diotorisasi",
     "isBuiltin": "Bawaan sistem",

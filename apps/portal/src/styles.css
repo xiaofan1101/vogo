@@ -244,10 +244,71 @@ textarea {
   background: var(--brand-soft);
 }
 
+/* 分类按树的层级缩进（--depth 由页面按分类所在的层级给出），右边是这个分类下已发布的文档数。 */
+.docs-sidebar button {
+  gap: 8px;
+  justify-content: space-between;
+  padding-inline-start: calc(12px + var(--depth, 0) * 16px);
+}
+
+.docs-sidebar small {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.docs-category {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+/* 有子分类的分类前面是展开箭头：收起时指向文字方向（从右往左的语言指向左），展开时朝下；没有子分类时只占位对齐。 */
+.docs-category i {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+}
+
+.docs-category .docs-toggle {
+  border-inline-end: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  transform: rotate(-45deg);
+}
+
+[dir='rtl'] .docs-category .docs-toggle {
+  transform: rotate(45deg);
+}
+
+.docs-category .docs-toggle.expanded {
+  transform: rotate(45deg);
+}
+
+[dir='rtl'] .docs-category .docs-toggle.expanded {
+  transform: rotate(-45deg);
+}
+
 .docs-list button,
 .notice-list button {
   flex-direction: column;
   gap: 5px;
+}
+
+/* 「加载更多」沿用列表按钮的外观，用品牌色区分于分类和文档条目；文档列表里的居中。 */
+.docs-sidebar .docs-more,
+.docs-list .docs-more {
+  color: var(--brand);
+}
+
+.docs-list .docs-more {
+  align-items: center;
+}
+
+.docs-sidebar .docs-more:disabled,
+.docs-list .docs-more:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .docs-list span,

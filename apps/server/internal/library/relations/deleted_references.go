@@ -26,7 +26,11 @@ func ValidateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 	if err != nil {
 		return err
 	}
-	probes = append(probes, ownedReferenceProbes(ctx, table, id, activeOnly)...)
+	owned, err := ownedReferenceProbes(ctx, tx, table, id, activeOnly)
+	if err != nil {
+		return err
+	}
+	probes = append(probes, owned...)
 	blocking, err := lockReferencingRows(ctx, tx, probes, activeOnly)
 	if err != nil {
 		return err

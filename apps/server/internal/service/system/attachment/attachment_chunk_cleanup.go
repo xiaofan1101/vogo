@@ -24,7 +24,7 @@ func CleanupExpiredChunkUploadsCron(ctx context.Context) error {
 }
 
 func (s *sAttachment) cleanupExpiredChunkUploads(ctx context.Context, now time.Time) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}

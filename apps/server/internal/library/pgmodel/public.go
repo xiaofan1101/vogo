@@ -6,10 +6,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 )
 
-const (
-	publicSchema = "public"
-	sharedSchema = "shared"
-)
+const publicSchema = "public"
 
 type tableProvider interface {
 	Table() string
@@ -28,11 +25,6 @@ func Public(ctx context.Context, source daoProvider) *gdb.Model {
 // PublicTX creates a transaction-bound model for a generated DAO table in PostgreSQL's public schema.
 func PublicTX(ctx context.Context, tx gdb.TX, source tableProvider) *gdb.Model {
 	return tx.Model("?", gdb.Raw(schemaTable(publicSchema, source))).Ctx(ctx)
-}
-
-// Shared creates a safe model for a generated DAO table in PostgreSQL's shared schema.
-func Shared(ctx context.Context, source daoProvider) *gdb.Model {
-	return schemaModel(ctx, source, sharedSchema)
 }
 
 func schemaModel(ctx context.Context, source daoProvider, schema string) *gdb.Model {

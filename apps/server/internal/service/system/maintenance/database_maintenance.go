@@ -16,7 +16,6 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
-	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	smsservice "vogo/internal/service/sms"
@@ -312,7 +311,7 @@ func buildSmsRecoverySQL() string {
 }
 
 func RecoverStaleSmsSendsCron(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -455,6 +454,7 @@ func listTenantPurgeScopes(ctx context.Context) ([]tenancy.ScopeInfo, error) {
 		   AND tenant.archive_status IN ('archived','purging')
 		   AND tenant.purge_after IS NOT NULL
 		   AND tenant.purge_after<=NOW()
+		   AND NOT EXISTS (SELECT 1 FROM public.tenant_maintenance m WHERE m.tenant_id=tenant.id)
 		   AND EXISTS (
 		       SELECT 1 FROM public.tenant_backup_record backup
 		        WHERE backup.tenant_id=tenant.id
@@ -650,53 +650,8 @@ func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId stri
 	return false, nil
 }
 
-func buildTenantOrphanProbeSQL(relation relations.TenantOrphanRelation) (string, error) {
-	parentColumn := relation.ParentColumn
-	if parentColumn == "" {
-		parentColumn = "id"
-	}
-	for _, identifier := range []string{relation.ChildTable, relation.ChildColumn, relation.ParentTable, parentColumn} {
-		if !maintenanceIdentifierPattern.MatchString(identifier) {
-			return "", inputerror.Internal("maintenance.orphan_identifier_invalid")
-		}
-	}
-	if !tenancy.IsTenantScopedTable(relation.ChildTable) {
-		return "", inputerror.Internal("maintenance.orphan_child_invalid")
-	}
-	if !tenancy.IsTenantScopedTable(relation.ParentTable) {
-		return "", inputerror.Internal("maintenance.orphan_parent_invalid")
-	}
-	parentJoin := ""
-	if relation.ParentMustBeActive {
-		parentJoin = " AND parent.deleted_at IS NULL"
-	}
-	childFilter := ""
-	if relation.ChildSoftDelete {
-		childFilter = " AND child.deleted_at IS NULL"
-	}
-	zeroFilter := fmt.Sprintf(" AND child.%s<>0", relation.ChildColumn)
-	if relation.TextReference {
-		zeroFilter = ""
-	}
-	return fmt.Sprintf(`
-		SELECT COUNT(*) FROM (
-			SELECT 1
-			  FROM %s child
-			  LEFT JOIN %s parent
-			    ON parent.tenant_id=child.tenant_id
-			   AND parent.%s=child.%s%s
-			 WHERE child.tenant_id=$1%s
-			   AND child.%s IS NOT NULL
-			   %s
-			   AND parent.id IS NULL
-			 LIMIT $2
-		) orphan_rows
-	`, relation.ChildTable, relation.ParentTable, parentColumn, relation.ChildColumn, parentJoin, childFilter,
-		relation.ChildColumn, zeroFilter), nil
-}
-
 func ScanOrphanDataCron(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -722,34 +677,6 @@ func ScanOrphanDataCron(ctx context.Context) error {
 		reported = reported[:maxReported]
 	}
 	return inputerror.Internal("maintenance.orphans_found", i18n.Params{"count": len(found), "items": strings.Join(reported, ", ")})
-}
-
-// ScanTenantOrphans 巡检一个租户：租户内登记的引用关系（relations.TenantOrphanRelations）和受管接口定位记录，
-// 返回报出的各项（「租户:子表.列->父表=条数」），没有孤儿时返回空。定时巡检对每个未删除的租户调用它。
-func ScanTenantOrphans(ctx context.Context, tenantID string) ([]string, error) {
-	found := make([]string, 0)
-	err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		for _, relation := range relations.TenantOrphanRelations() {
-			query, err := buildTenantOrphanProbeSQL(relation)
-			if err != nil {
-				return err
-			}
-			value, err := tx.Ctx(ctx).Raw(query, tenantID, systemopenapi.OrphanScanRowLimit).Value()
-			if err != nil {
-				return err
-			}
-			if count := value.Int64(); count > 0 {
-				found = append(found, tenantID+":"+relation.ChildTable+"."+relation.ChildColumn+"->"+relation.ParentTable+"="+systemopenapi.FormatOrphanCount(count))
-			}
-		}
-		locators, err := systemopenapi.ScanManagedAPILocatorsTx(ctx, tx, tenantID)
-		if err != nil {
-			return err
-		}
-		found = append(found, locators...)
-		return nil
-	})
-	return found, err
 }
 
 // publicOrphanRelationQueries 是平台表里的引用关系巡检语句：$1 是条数上限，$2 是租户（空字符串表示全部租户）。

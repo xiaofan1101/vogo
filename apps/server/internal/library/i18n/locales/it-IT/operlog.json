@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Reimposta password",
   "operlog.actions.resolve": "Risolvi avviso",
   "operlog.actions.restore": "Ripristina dati eliminati",
+  "operlog.actions.restore-rename-handled": "Segna come gestita la rinomina al ripristino",
   "operlog.actions.resume": "Riprendi caricamento",
   "operlog.actions.retry": "Riprova",
   "operlog.actions.review": "Approva",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Sincronizza chiave master locale",
   "operlog.modules.server-center": "Centro Server",
   "operlog.actions.sync-master-keys": "Sincronizza chiave master locale",
-  "operlog.actions.scripts": "Script integrati"
+  "operlog.actions.scripts": "Script integrati",
+  "operlog.actions.restore-profile": "Ripristino del profilo dal backup",
+  "operlog.targets.tenant_member": "Membro",
+  "operlog.actions.restore-finished": "Ripristino del backup completato"
 }

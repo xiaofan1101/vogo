@@ -33,6 +33,12 @@ type TenantItem struct {
 	ExpireAt     string `json:"expireAt"`
 	Status       int    `json:"status"`
 	Sort         int    `json:"sort"`
+	// MaintenanceReason 是租户的维护状态（恢复数据期间只能看、不能改）：空表示不在维护中，restore 恢复回原租户，
+	// member_restore 从备份恢复会员资料；后面三项是对应的任务编号、进入维护的时间和发起人的账号名。
+	MaintenanceReason        string `json:"maintenanceReason"`
+	MaintenanceTaskId        string `json:"maintenanceTaskId"`
+	MaintenanceStartedAt     string `json:"maintenanceStartedAt"`
+	MaintenanceStartedByName string `json:"maintenanceStartedByName"`
 }
 
 // TenantDetailReq 租户详情请求
@@ -75,7 +81,7 @@ type TenantQuotaInfo struct {
 // TenantEditReq 租户编辑请求（创建/更新）
 // 创建时 Id 为空或填写自定义ID；更新时 Id 必须为已存在的租户ID
 // 通过查询数据库判断 Id 是否已存在来区分创建和更新。
-// 到期时间和状态只在创建时使用：更新时到期走续费接口、状态走改状态接口。平台租户 default 没有套餐。
+// 到期时间、状态和配额只在创建时使用：更新时到期走续费接口、状态走改状态接口、配额走配额接口。平台租户 default 没有套餐。
 type TenantEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"租户管理" summary:"创建或更新租户"`
 	Id           string `json:"id" v:"max-length:32#common.tenant_id_too_long"`
@@ -90,12 +96,18 @@ type TenantEditReq struct {
 	Status       int    `json:"status" d:"1"`
 	Sort         int    `json:"sort" d:"0"`
 	Remark       string `json:"remark" v:"max-length:500#common.remark_too_long"`
+	// Quotas 是新增时一起设置的配额覆盖值，字段和校验同配额接口；带了值时要有调整配额的权限（tenant:quota）。
+	Quotas []TenantQuotaParam `json:"quotas" v:"max-length:20#tenant.quota_items_too_many"`
+	// Reprovision 用数据已清除的租户的原租户号重新开通一个全新的租户（Id 必须是这样的租户），其余字段照新增填写；不带任何旧数据。
+	Reprovision bool `json:"reprovision"`
 }
 
-// TenantEditRes 租户编辑响应
+// TenantEditRes 租户编辑响应。新增只把租户排进后台创建：返回租户号、只显示这一次的管理员初始密码和
+// provisioning=true，建好后租户才出现在租户列表里；编辑时三项都不返回。
 type TenantEditRes struct {
 	Id            string `json:"id,omitempty"`
 	AdminPassword string `json:"adminPassword,omitempty"`
+	Provisioning  bool   `json:"provisioning,omitempty"`
 }
 
 // TenantDeleteReq 租户删除请求

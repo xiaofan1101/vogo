@@ -24,6 +24,9 @@ import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
+import { maintenanceDetail, maintenanceLabel } from './maintenance';
+import TenantProvisioningPanel from './provisioning-panel.vue';
+import TenantPurgedList from './purged-tenants.vue';
 import TenantResetAdminPassword from './reset-admin-password.vue';
 
 defineOptions({ name: 'TenantList' });
@@ -32,6 +35,9 @@ const loading = ref(false);
 const dataSource = ref<TenantApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<TenantApi.Item | undefined>();
+/** 重新开通的已清除租户：新增表单预填它的租户号和名称。 */
+const reprovisionTenant = ref<TenantApi.PurgedItem>();
+const purgedOpen = ref(false);
 const detailOpen = ref(false);
 const detailTenantId = ref<string>();
 const renewOpen = ref(false);
@@ -44,6 +50,8 @@ const renewForm = reactive({
   remark: '',
 });
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
+/** 新增或编辑租户成功后加一，创建中的租户列表随之重新读取。 */
+const provisionRefreshKey = ref(0);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -167,11 +175,19 @@ function handleReset() {
 
 function handleAdd() {
   editRecord.value = undefined;
+  reprovisionTenant.value = undefined;
+  editOpen.value = true;
+}
+
+function handleReprovision(tenant: TenantApi.PurgedItem) {
+  editRecord.value = undefined;
+  reprovisionTenant.value = tenant;
   editOpen.value = true;
 }
 
 function handleEdit(record: TenantApi.Item) {
   editRecord.value = record;
+  reprovisionTenant.value = undefined;
   editOpen.value = true;
 }
 
@@ -205,6 +221,7 @@ async function handleRenewSubmit() {
 function handleDetailEdit(detail: any) {
   // Open the edit modal from the details modal.
   editRecord.value = detail;
+  reprovisionTenant.value = undefined;
   editOpen.value = true;
 }
 
@@ -221,6 +238,7 @@ async function handleToggleStatus(record: TenantApi.Item) {
 }
 
 function handleSuccess() {
+  provisionRefreshKey.value++;
   loadData();
 }
 
@@ -309,7 +327,11 @@ useFieldAccess('tenant');
       <a-button v-access:code="'tenant:edit'" type="primary" @click="handleAdd">
         {{ $t('tenant.list.create') }}
       </a-button>
+      <a-button v-access:code="'tenant:edit'" class="ms-2" @click="purgedOpen = true">
+        {{ $t('tenant.list.purgedTenants') }}
+      </a-button>
     </template>
+    <TenantProvisioningPanel :refresh-key="provisionRefreshKey" @completed="loadData" />
     <a-table
       :columns="columns"
       :data-source="dataSource"
@@ -376,6 +398,14 @@ useFieldAccess('tenant');
           <a-tag :color="statusMap[record.status as number]?.color">
             {{ statusMap[record.status as number]?.text }}
           </a-tag>
+          <a-tooltip
+            v-if="record.maintenanceReason"
+            :title="maintenanceDetail(record as TenantApi.Item)"
+          >
+            <a-tag class="mt-1" color="orange" data-test="tenant-maintenance">
+              {{ maintenanceLabel(record as TenantApi.Item) }}
+            </a-tag>
+          </a-tooltip>
         </template>
 
         <!-- Actions -->
@@ -421,7 +451,13 @@ useFieldAccess('tenant');
       </template>
     </a-table>
 
-    <TenantEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    <TenantEdit
+      v-model:open="editOpen"
+      :record="editRecord"
+      :reprovision="reprovisionTenant"
+      @success="handleSuccess"
+    />
+    <TenantPurgedList v-model:open="purgedOpen" @reprovision="handleReprovision" />
     <TenantResetAdminPassword v-model:open="resetAdminOpen" :tenant="resetAdminTenant" />
     <TenantDetail
       v-model:open="detailOpen"

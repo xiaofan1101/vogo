@@ -105,7 +105,7 @@ func BindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 		return nil // Login-only identity sources do not own personnel or organization data.
 	}
 	var target entity.AdminEmployee
-	if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: employeeID, MergedIntoId: 0}).LockUpdate().Scan(&target); err != nil {
+	if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: employeeID, MergedIntoId: 0}).LockUpdate().Scan(&target); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if target.Id == 0 || target.PrimaryIdentityId == 0 {
@@ -122,7 +122,7 @@ func BindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 			return err
 		}
 		var local entity.AdminEmployee
-		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID, MergedIntoId: 0}).LockUpdate().Scan(&local); err != nil {
+		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID, MergedIntoId: 0}).LockUpdate().Scan(&local); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if local.Id == 0 {
@@ -141,7 +141,7 @@ func BindEmployeeAccountTx(ctx context.Context, tx gdb.TX, employeeID, userID in
 func ValidateEmployeeAccountRestoreTx(ctx context.Context, tx gdb.TX, userID int64) error {
 	tenant := bizctx.TenantID(ctx)
 	var employee entity.AdminEmployee
-	if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID, MergedIntoId: 0}).WhereNull("primary_identity_id").Scan(&employee); err != nil {
+	if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, UserId: userID, MergedIntoId: 0}).WhereNull("primary_identity_id").Scan(&employee); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if employee.Id == 0 || employee.PrimaryDeptId == 0 {

@@ -1,43 +1,30 @@
 <script lang="ts" setup>
-import type { DocumentCategoryItem, DocumentItem } from '../api';
+import type { DocumentCategoryItem, DocumentItem, DocumentSummaryItem } from '../api';
 
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { renderSafeMarkdown } from '../../../../packages/utils/src/safe-markdown';
-import {
-  getDocumentDetailApi,
-  getDocumentTreeApi,
-  isNotFoundError,
-  searchDocumentsApi,
-} from '../api';
+import { getDocumentDetailApi, isNotFoundError } from '../api';
 import NotFoundView from '../components/NotFoundView.vue';
 import { copy } from '../copy';
+import { useCategoryTree } from '../docs/use-category-tree';
+import { useDocumentCatalog } from '../docs/use-document-catalog';
 import { notFoundPage, usePageMeta } from '../site/page-meta';
 
 defineOptions({ name: 'PortalDocsPage' });
 
 const route = useRoute();
 const router = useRouter();
-const categories = ref<DocumentCategoryItem[]>([]);
-const documents = ref<DocumentItem[]>([]);
+const tree = useCategoryTree();
+const catalog = useDocumentCatalog();
+const { rows, loading: treeLoading } = tree;
+const { categoryId, documents, hasMore, loading, searching } = catalog;
 const selected = ref<DocumentItem>();
-/** 地址里的文档不存在（未发布、所在分类停用或别名错误）：显示 404 视图。 */
+/** 地址里的文档不存在（未发布、所在分类自己或上级停用、别名错误）：显示 404 视图。 */
 const missing = ref(false);
-const categoryId = ref('');
 const keyword = ref('');
 const html = computed(() => renderSafeMarkdown(selected.value?.content || ''));
-const visibleDocuments = computed(() =>
-  categoryId.value
-    ? documents.value.filter((item) => item.categoryId === categoryId.value)
-    : documents.value,
-);
-
-async function loadTree() {
-  const data = await getDocumentTreeApi();
-  categories.value = data.categories;
-  documents.value = data.documents;
-}
 
 usePageMeta(() => {
   if (missing.value) return notFoundPage();
@@ -48,16 +35,35 @@ usePageMeta(() => {
   };
 });
 
+/** 地址里没有指定文档：选中默认分类（已选过的保留），打开它的第一篇。 */
+async function openDefaultDocument() {
+  if (!searching.value && !categoryId.value) {
+    const id = await tree.defaultCategory();
+    if (id) await catalog.selectCategory(id);
+  }
+  const first = documents.value[0];
+  if (!first) {
+    selected.value = undefined;
+    return;
+  }
+  const detail = await getDocumentDetailApi(first.slug);
+  selected.value = detail.item;
+}
+
+/** 按别名打开文档：左栏逐层展开到文档所在的分类，中间一栏换成这个分类的文档（搜索时不动），当前文档才能高亮。 */
+async function openDocument(slug: string) {
+  const { categoryPath, item } = await getDocumentDetailApi(slug);
+  selected.value = item;
+  await tree.reveal(categoryPath);
+  if (!searching.value && categoryId.value !== item.categoryId) {
+    await catalog.selectCategory(item.categoryId);
+  }
+}
+
 async function showDocument(slug: string | undefined) {
   missing.value = false;
-  const target = slug || documents.value[0]?.slug;
   try {
-    if (target) {
-      const { item } = await getDocumentDetailApi(target);
-      selected.value = item;
-    } else {
-      selected.value = undefined;
-    }
+    await (slug ? openDocument(slug) : openDefaultDocument());
   } catch (error) {
     selected.value = undefined;
     // 只有地址里指定的文档不存在才是 404；默认打开的第一篇读取失败不影响文档列表。
@@ -66,19 +72,21 @@ async function showDocument(slug: string | undefined) {
   }
 }
 
-function openDocument(item: DocumentItem) {
+function goToDocument(item: DocumentSummaryItem) {
   void router.push(`/docs/${item.slug}`);
 }
 
-async function search() {
-  const value = keyword.value.trim();
-  categoryId.value = '';
-  if (!value) {
-    await loadTree();
-    return;
-  }
-  const { items } = await searchDocumentsApi(value);
-  documents.value = items;
+/** 点一个分类：选中它、列出它的文档；有子分类时展开，已选中又展开着时再点收起。 */
+function openCategory(category: DocumentCategoryItem) {
+  const wasSelected = !searching.value && categoryId.value === category.id;
+  keyword.value = '';
+  void catalog.selectCategory(category.id);
+  if (!category.hasChildren) return;
+  void (wasSelected ? tree.toggle(category.id) : tree.expand(category.id));
+}
+
+function search() {
+  void catalog.searchDocuments(keyword.value);
 }
 
 watch(
@@ -87,7 +95,7 @@ watch(
 );
 
 onMounted(async () => {
-  await loadTree();
+  await tree.loadRoot();
   await showDocument(route.params.slug ? String(route.params.slug) : undefined);
 });
 </script>
@@ -106,32 +114,64 @@ onMounted(async () => {
       </div>
     </div>
     <div class="docs-layout">
-      <aside class="docs-sidebar">
-        <button :class="{ active: !categoryId }" type="button" @click="categoryId = ''">
-          {{ copy.allDocuments }}
-        </button>
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          :class="{ active: categoryId === category.id }"
-          type="button"
-          @click="categoryId = category.id"
+      <aside class="docs-sidebar" :aria-busy="treeLoading">
+        <template
+          v-for="row in rows"
+          :key="row.kind === 'category' ? `c${row.category.id}` : `m${row.pid}`"
         >
-          {{ category.name }}
-        </button>
+          <button
+            v-if="row.kind === 'category'"
+            :aria-expanded="row.category.hasChildren ? row.expanded : undefined"
+            :class="{ active: !searching && categoryId === row.category.id }"
+            :style="{ '--depth': row.depth }"
+            type="button"
+            @click="openCategory(row.category)"
+          >
+            <span class="docs-category">
+              <i
+                :class="{
+                  'docs-toggle': row.category.hasChildren,
+                  expanded: row.expanded,
+                }"
+                aria-hidden="true"
+              ></i>
+              <span>{{ row.category.name }}</span>
+            </span>
+            <small>{{ row.category.documentCount }}</small>
+          </button>
+          <button
+            v-else
+            class="docs-more"
+            :disabled="treeLoading"
+            :style="{ '--depth': row.depth }"
+            type="button"
+            @click="tree.loadLevel(row.pid)"
+          >
+            {{ copy.loadMore }}
+          </button>
+        </template>
       </aside>
-      <div class="docs-list">
+      <div class="docs-list" :aria-busy="loading">
         <button
-          v-for="item in visibleDocuments"
+          v-for="item in documents"
           :key="item.id"
           :class="{ active: selected?.id === item.id }"
           type="button"
-          @click="openDocument(item)"
+          @click="goToDocument(item)"
         >
           <strong>{{ item.title }}</strong
           ><span>{{ item.summary }}</span>
         </button>
-        <p v-if="visibleDocuments.length === 0">{{ copy.docsEmpty }}</p>
+        <p v-if="documents.length === 0 && !loading">{{ copy.docsEmpty }}</p>
+        <button
+          v-if="hasMore"
+          class="docs-more"
+          :disabled="loading"
+          type="button"
+          @click="catalog.loadMore()"
+        >
+          {{ loading ? copy.process : copy.loadMore }}
+        </button>
       </div>
       <article v-if="selected" class="markdown-body">
         <p class="eyebrow">{{ selected.categoryName }}</p>

@@ -49,4 +49,7 @@ type AdminUser struct {
 	MfaRecoveryCodes        *gjson.Json `json:"mfa_recovery_codes"       orm:"mfa_recovery_codes"       description:"尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文"`
 	PasswordChangedAt       *gtime.Time `json:"password_changed_at"      orm:"password_changed_at"      description:"本地密码最近一次设置的时间（建号、改密、重置、找回时写入），密码有效天数从这里起算"`
 	PasswordHistory         *gjson.Json `json:"password_history"         orm:"password_history"         description:"之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数"`
+	InboxClearedAt          *gtime.Time `json:"inbox_cleared_at"         orm:"inbox_cleared_at"         description:"最近一次清空收件箱的时间：收件箱只显示消息时间（COALESCE(published_at, created_at)）晚于它的消息，清空不逐条改收件记录；只往后挪，NULL 表示没清空过；清空不计为修改账号"`
+	RestoreRenamedFrom      string      `json:"restore_renamed_from"     orm:"restore_renamed_from"     description:"恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空"`
+	RestoreRenamedAt        *gtime.Time `json:"restore_renamed_at"       orm:"restore_renamed_at"       description:"恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空"`
 }

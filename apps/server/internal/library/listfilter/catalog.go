@@ -175,6 +175,13 @@ func SchemaFor(ctx context.Context, tx gdb.TX, tenantID, resource string) (Schem
 					Where("scope_filter.tenant_id", tenantID).Where("scope_filter.dept_id", value)
 				return query.WhereIn("u.id", sub)
 			})
+			// 恢复备份时被自动改名、还没处理的账号（见 service/system/user 的 restore_rename.go）。
+			setApply("restoreRenamed", func(query *gdb.Model, value any) *gdb.Model {
+				if value.(bool) {
+					return query.WhereNotNull("u.restore_renamed_from")
+				}
+				return query.WhereNull("u.restore_renamed_from")
+			})
 			setApply("isPlatformSuperAdmin", func(query *gdb.Model, value any) *gdb.Model {
 				sub := bind(dao.AdminUserRole.Ctx(ctx)).As("super_binding").Fields("super_binding.user_id").
 					InnerJoin("admin_role super_role", "super_role.id=super_binding.role_id AND super_role.tenant_id=super_binding.tenant_id AND super_role.deleted_at IS NULL").

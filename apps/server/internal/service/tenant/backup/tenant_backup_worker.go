@@ -55,6 +55,8 @@ func (s *sTenantBackup) Start(ctx context.Context) {
 		for i := 0; i < tenantDataExportWorkers; i++ {
 			go s.runExportWorker(ctx, s.claimDataExportJob)
 		}
+		go s.memberRestoreWorker(ctx)
+		go s.tenantRestoreWorker(ctx)
 	})
 }
 
@@ -247,7 +249,19 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 		// recoverable. Never delete an artifact after an ambiguous commit outcome.
 		g.Log().Errorf(finishCtx, "租户备份任务状态收尾失败 backupId=%s attempt=%d error=%s", job.id, job.attempt, safelog.DiagnosticError(finishErr))
 	}
-	return result.size, errors.Join(workErr, finishErr)
+	return result.size, joinTenantBackupErrors(workErr, finishErr)
+}
+
+// joinTenantBackupErrors 合并本次尝试和收尾（或续约）的报错。只有一个时原样返回：errors.Join 的结果只能按 Unwrap() []error 展开，
+// gerror 取不到里面的错误码，同步归档（删除租户前）遇到「租户不存在」这类给人看的报错，接口也只会返回「系统内部错误」。
+func joinTenantBackupErrors(first, second error) error {
+	if second == nil {
+		return first
+	}
+	if first == nil {
+		return second
+	}
+	return errors.Join(first, second)
 }
 
 // writeExportArtifact 按记录类型生成本次尝试的文件：备份是可恢复的 JSON 快照，数据导出是剔除密钥后的 zip。
@@ -329,7 +343,7 @@ func withTenantBackupLease(ctx context.Context, interval time.Duration, renew fu
 	}()
 	result, err := runTenantBackupWork(ctx, work)
 	cancel()
-	return result, errors.Join(err, <-done)
+	return result, joinTenantBackupErrors(err, <-done)
 }
 
 func runTenantBackupWork(ctx context.Context, work func(context.Context) (tenantBackupAttemptResult, error)) (result tenantBackupAttemptResult, err error) {

@@ -2,18 +2,13 @@ package backup
 
 import (
 	"encoding/json"
-	"fmt"
-	"strconv"
-
-	"vogo/internal/library/directory"
 )
 
-// identityRestoreSyncRunMessage 是恢复后同步记录的错误说明（编码，同步记录列表按查看人的语言渲染）。
-const identityRestoreSyncRunMessage = "backup.restore_identity_sync_preview_again"
-
-// Even a same-tenant restore must not re-enable old login assertions or queued sync work.
+// prepareIdentityRestore 让恢复不重新启用旧的登录断言：身份源停用并换新版本，从备份写回的外部身份立即失效（两边都有的管理员的
+// 外部身份保持现状，见 restoreKeptRowsFor）。身份源同步记录按日志对待（consts.LogTables）、一次性的登录票据保持现状
+// （adminSecurityRestoreTables），都不在这里。
 func prepareIdentityRestore(tables map[string]json.RawMessage) error {
-	for _, table := range []string{"admin_identity_source", "admin_external_identity", "admin_identity_ticket", "admin_identity_sync_run"} {
+	for _, table := range []string{"admin_identity_source", "admin_external_identity"} {
 		raw, ok := tables[table]
 		if !ok {
 			continue
@@ -30,12 +25,6 @@ func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 			case "admin_external_identity":
 				row["source_version"] = 0
 				row["valid_until"] = "1970-01-01T00:00:00Z"
-			case "admin_identity_ticket":
-				row["expires_at"] = "1970-01-01T00:00:00Z"
-			case "admin_identity_sync_run":
-				row["status"] = "failed"
-				row["snapshot"] = map[string]any{}
-				row["error_message"] = identityRestoreSyncRunMessage
 			}
 		}
 		encoded, err := json.Marshal(rows)
@@ -44,55 +33,5 @@ func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 		}
 		tables[table] = encoded
 	}
-	return nil
-}
-
-// Configuration is decrypted before references are rewritten and re-encrypted for
-// the restored tenant afterwards. Never retain old-tenant department identifiers.
-func (r *tenantRestoreRewriter) rewriteIdentityOrganization(table string, row map[string]interface{}) error {
-	if table != "admin_identity_source" {
-		return nil
-	}
-	settings := restoreJSONObject(row["settings"])
-	raw, err := json.Marshal(settings)
-	if err != nil {
-		return err
-	}
-	var cfg directory.Config
-	if err = json.Unmarshal(raw, &cfg); err != nil {
-		return err
-	}
-	cfg.Kind, _ = row["kind"].(string)
-	if err = cfg.ValidateOrganization(); err != nil {
-		return err
-	}
-	if cfg.LoginOnly() {
-		return nil
-	}
-	org := restoreJSONObject(settings["organization"])
-	rewrite := func(m map[string]interface{}, key string) error {
-		value := m[key]
-		if isZeroRestoreRef(value) {
-			return nil
-		}
-		next, ok := r.lookupReference("admin_dept", value)
-		if !ok {
-			return fmt.Errorf("organization mapping references missing department")
-		}
-		m[key] = strconv.FormatInt(restoreInt64(next), 10)
-		return nil
-	}
-	if err := rewrite(org, "rootDeptId"); err != nil {
-		return err
-	}
-	if mappings, ok := org["mappings"].([]interface{}); ok {
-		for _, raw := range mappings {
-			if err := rewrite(restoreJSONObject(raw), "deptId"); err != nil {
-				return err
-			}
-		}
-	}
-	settings["organization"] = org
-	row["settings"] = settings
 	return nil
 }

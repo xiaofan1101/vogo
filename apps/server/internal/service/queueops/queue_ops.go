@@ -16,6 +16,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
@@ -197,7 +198,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 				query = query.Where(do.SysExportTask{Status: input.Status})
 			}
 			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-				pattern := "%" + keyword + "%"
+				pattern := pgmodel.LikeContains(keyword)
 				query = query.Where("(export_type ILIKE ? OR file_name ILIKE ?)", pattern, pattern)
 			}
 			total, err := query.Count()
@@ -234,7 +235,7 @@ func (s *Service) listCoreQueue(ctx context.Context, input *model.QueueListInput
 			}
 			// 接收人的脱敏写法与语言无关（见 MaskMonitorReceiver），按原样匹配。
 			if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-				pattern := "%" + keyword + "%"
+				pattern := pgmodel.LikeContains(keyword)
 				query = query.Where("(incident_id::text = ? OR channel ILIKE ? OR receiver_masked ILIKE ?)", keyword, pattern, pattern)
 			}
 			total, err := query.Count()

@@ -202,6 +202,7 @@ type MonitorAlertDeliveryItem struct {
 }
 
 type MonitorAlertIncidentListOutput struct {
-	Items []MonitorAlertIncidentItem
-	Total int
+	Items       []MonitorAlertIncidentItem
+	Total       int
+	TotalCapped bool
 }

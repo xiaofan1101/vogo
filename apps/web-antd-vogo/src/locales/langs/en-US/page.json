@@ -23,6 +23,8 @@
     "activeTrend": "Activity Trend"
   },
   "list": {
-    "totalCapped": "{total}+ records; only the first {total} can be browsed. Use filters to narrow the results."
+    "totalCapped": "{total}+ records; only the first {total} can be browsed. Use filters to narrow the results.",
+    "totalCounting": "{total}+ records; counting the total…",
+    "totalExact": "{total} records in total; only the first {cap} can be browsed. Use filters to narrow the results."
   }
 }

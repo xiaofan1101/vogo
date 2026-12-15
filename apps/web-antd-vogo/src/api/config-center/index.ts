@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -6,6 +7,11 @@ export namespace ConfigCenterApi {
   export interface PageResult<T> {
     items: T[];
     total: number;
+  }
+
+  /** 客户端实例列表：总数超过 10000 条时 total 停在 10000，totalCapped 为 true。 */
+  export interface InstancePageResult extends PageResult<Instance> {
+    totalCapped?: boolean;
   }
 
   export interface App extends AuditInfo {
@@ -366,9 +372,9 @@ export function stopGrayReleaseApi(releaseId: string) {
   return requestClient.post(`${base}/releases/gray/stop`, { releaseId });
 }
 
-export function getConfigInstancesApi(params: Record<string, any>) {
-  return requestClient.get<ConfigCenterApi.PageResult<ConfigCenterApi.Instance>>(
-    `${base}/instances`,
-    { params },
-  );
+export function getConfigInstancesApi(params: Record<string, any>, options?: ListRequestOptions) {
+  return requestClient.get<ConfigCenterApi.InstancePageResult>(`${base}/instances`, {
+    params,
+    ...options,
+  });
 }

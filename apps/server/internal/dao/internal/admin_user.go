@@ -59,6 +59,9 @@ type AdminUserColumns struct {
 	MfaRecoveryCodes        string // 尚未使用的二次验证恢复码的带密钥哈希（JSON 数组），用过即删除，不保存明文
 	PasswordChangedAt       string // 本地密码最近一次设置的时间（建号、改密、重置、找回时写入），密码有效天数从这里起算
 	PasswordHistory         string // 之前用过的密码的 bcrypt 哈希（JSON 数组，新的在前），只保留历史密码检查需要的个数
+	InboxClearedAt          string // 最近一次清空收件箱的时间：收件箱只显示消息时间（COALESCE(published_at, created_at)）晚于它的消息，清空不逐条改收件记录；只往后挪，NULL 表示没清空过；清空不计为修改账号
+	RestoreRenamedFrom      string // 恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空
+	RestoreRenamedAt        string // 恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -101,6 +104,9 @@ var adminUserColumns = AdminUserColumns{
 	MfaRecoveryCodes:        "mfa_recovery_codes",
 	PasswordChangedAt:       "password_changed_at",
 	PasswordHistory:         "password_history",
+	InboxClearedAt:          "inbox_cleared_at",
+	RestoreRenamedFrom:      "restore_renamed_from",
+	RestoreRenamedAt:        "restore_renamed_at",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

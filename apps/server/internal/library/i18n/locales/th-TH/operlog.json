@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "รีเซ็ตรหัสผ่าน",
   "operlog.actions.resolve": "แก้ปัญหาการแจ้งเตือนภัย",
   "operlog.actions.restore": "กู้คืนข้อมูลที่ถูกลบ",
+  "operlog.actions.restore-rename-handled": "ทำเครื่องหมายว่าจัดการการเปลี่ยนชื่อขณะกู้คืนแล้ว",
   "operlog.actions.resume": "อัปโหลดต่อ",
   "operlog.actions.retry": "ลองอีกครั้ง",
   "operlog.actions.review": "อนุมัติ",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "ซิงค์คีย์หลักภายในเครื่อง",
   "operlog.modules.server-center": "ศูนย์ Server",
   "operlog.actions.sync-master-keys": "ซิงค์คีย์หลักภายในเครื่อง",
-  "operlog.actions.scripts": "สคริปต์ในตัว"
+  "operlog.actions.scripts": "สคริปต์ในตัว",
+  "operlog.actions.restore-profile": "กู้คืนโปรไฟล์จากข้อมูลสำรอง",
+  "operlog.targets.tenant_member": "สมาชิก",
+  "operlog.actions.restore-finished": "กู้คืนข้อมูลสำรองเสร็จแล้ว"
 }

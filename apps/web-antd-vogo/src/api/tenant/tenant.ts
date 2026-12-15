@@ -14,6 +14,16 @@ export namespace TenantApi {
     expireAt: string;
     status: number;
     sort: number;
+    /**
+     * 维护状态（恢复数据期间只能查看、不能修改）：空表示不在维护中，restore 恢复回原租户，member_restore 从备份恢复会员资料
+     */
+    maintenanceReason: '' | 'member_restore' | 'restore';
+    /** 维护对应的恢复任务编号 */
+    maintenanceTaskId: string;
+    /** 进入维护的时间 */
+    maintenanceStartedAt: string;
+    /** 发起恢复的平台用户的账号名 */
+    maintenanceStartedByName: string;
   }
   export interface Detail {
     id: string;
@@ -63,10 +73,38 @@ export namespace TenantApi {
     status?: number;
     sort?: number;
     remark?: string;
+    /** 新增时一起设置的配额覆盖值（只在新增时使用，编辑时走配额接口） */
+    quotas?: QuotaParam[];
+    /** 用数据已清除的租户的原租户号重新开通一个全新的租户（id 必须是这样的租户），不带任何旧数据 */
+    reprovision?: boolean;
   }
+  /** 数据已清除的租户：只能导出备份，可以用原租户号重新开通 */
+  export interface PurgedItem {
+    id: string;
+    name: string;
+    /** 删除前归档完成的时间，也就是删除的时间 */
+    archivedAt: string;
+  }
+  export interface PurgedListParams {
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
+  }
+  /** 新增时返回租户号和只显示一次的管理员初始密码；租户在后台创建（provisioning 为 true），建好后才出现在列表里 */
   export interface EditResult {
     id?: string;
     adminPassword?: string;
+    provisioning?: boolean;
+  }
+  /** 创建中（pending 排队、running 正在创建）或创建失败（failed）的租户 */
+  export type ProvisionState = 'failed' | 'pending' | 'running';
+  export interface ProvisionItem {
+    id: string;
+    name: string;
+    state: ProvisionState;
+    /** 最近一次失败的原因（按界面语言），没有失败过时为空 */
+    error: string;
+    createdAt: string;
   }
   export interface QuotaParam {
     key: string;
@@ -135,6 +173,31 @@ export async function getTenantDetailApi(id: string) {
 /** 编辑租户 */
 export async function editTenantApi(data: TenantApi.EditParams) {
   return requestClient.post<TenantApi.EditResult>('/admin/platform/tenant/edit', data);
+}
+
+/** 获取创建中和创建失败的租户（不分页，按提交时间排） */
+export async function getTenantProvisionListApi() {
+  return requestClient.get<{ items: TenantApi.ProvisionItem[] }>(
+    '/admin/platform/tenant/provision/list',
+  );
+}
+
+/** 获取数据已清除的租户（按删除时间倒序） */
+export async function getPurgedTenantListApi(params: TenantApi.PurgedListParams) {
+  return requestClient.get<{ items: TenantApi.PurgedItem[]; total: number }>(
+    '/admin/platform/tenant/purged/list',
+    { params },
+  );
+}
+
+/** 重试创建失败的租户 */
+export async function retryTenantProvisionApi(id: string) {
+  return requestClient.post('/admin/platform/tenant/provision/retry', { id });
+}
+
+/** 取消创建租户：排队和创建失败的可以取消，正在创建的后端会拒绝 */
+export async function cancelTenantProvisionApi(id: string) {
+  return requestClient.post('/admin/platform/tenant/provision/cancel', { id });
 }
 
 /** 删除租户 */

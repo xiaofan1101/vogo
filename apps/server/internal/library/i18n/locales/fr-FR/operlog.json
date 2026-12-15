@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Réinitialiser le mot de passe",
   "operlog.actions.resolve": "Résoudre l'alerte",
   "operlog.actions.restore": "Restaurer des données supprimées",
+  "operlog.actions.restore-rename-handled": "Marquer comme traité le renommage lors de la restauration",
   "operlog.actions.resume": "Reprendre le téléversement",
   "operlog.actions.retry": "Réessayer",
   "operlog.actions.review": "Approuver",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Synchroniser la clé maîtresse locale",
   "operlog.modules.server-center": "Centre Server",
   "operlog.actions.sync-master-keys": "Synchroniser la clé maîtresse locale",
-  "operlog.actions.scripts": "Scripts intégrés"
+  "operlog.actions.scripts": "Scripts intégrés",
+  "operlog.actions.restore-profile": "Restauration du profil depuis une sauvegarde",
+  "operlog.targets.tenant_member": "Membre",
+  "operlog.actions.restore-finished": "Restauration de la sauvegarde terminée"
 }

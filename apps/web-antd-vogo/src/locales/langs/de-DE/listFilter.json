@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "Plattform-Superadministrator",
     "gender": "Geschlecht",
     "validityState": "Gültigkeitsstatus",
+    "restoreRenamed": "Bei Wiederherstellung umbenannt",
     "fieldPermission": "Feldberechtigungscode",
     "menuId": "ID des autorisierten Menüs",
     "isBuiltin": "Systemintegriert",

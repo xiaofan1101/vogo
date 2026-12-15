@@ -53,6 +53,7 @@ func (c *Controller) Options(ctx context.Context, r *api.FlowOptionsReq) (*api.F
 	return reply[api.FlowOptionsRes](struct{ Items []fm.Option }{items}, e)
 }
 func (c *Controller) Instances(ctx context.Context, r *api.FlowInstancesReq) (*api.FlowInstancesRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, r.ExactTotal)
 	items, total, totalCapped, e := service.FlowCenter().Instances(pgmodel.WithCappedListTotal(ctx), fm.Query(r.Query))
 	return reply[api.FlowInstancesRes](struct {
 		Items       []fm.Instance

@@ -199,7 +199,18 @@ func flushTelemetryBuckets(ctx context.Context, buckets map[telemetryBucketKey]*
 		byTenant[key.TenantID][key] = bucket
 	}
 	retry := map[telemetryBucketKey]*telemetryBucket{}
+	// 租户在恢复数据（维护中）时它的聚合桶先留在重试队列里：恢复事务锁着遥测表的行，现在写要等恢复提交，会卡住全部租户的写入。
+	restoring, err := tenancy.RestoringTenantIds(ctx)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取租户维护状态失败，请求遥测下次再写 error=%s", safelog.DiagnosticError(err))
+		retainTelemetryRetry(retry, buckets, telemetryRetryCapacity)
+		return retry
+	}
 	for tenantID, tenantBuckets := range byTenant {
+		if restoring[tenantID] {
+			retainTelemetryRetry(retry, tenantBuckets, telemetryRetryCapacity)
+			continue
+		}
 		err := tenancy.Service().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 			for _, key := range sortedTelemetryKeys(tenantBuckets) {
 				bucket := tenantBuckets[key]

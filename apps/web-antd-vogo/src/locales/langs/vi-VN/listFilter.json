@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "Siêu quản trị viên nền tảng",
     "gender": "Giới tính",
     "validityState": "Trạng thái hiệu lực",
+    "restoreRenamed": "Tự đổi tên khi khôi phục",
     "fieldPermission": "Mã quyền trường",
     "menuId": "ID menu được cấp quyền",
     "isBuiltin": "Tích hợp sẵn",

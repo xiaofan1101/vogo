@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "Суперадминистратор платформы",
     "gender": "Пол",
     "validityState": "Состояние срока действия",
+    "restoreRenamed": "Переименован при восстановлении",
     "fieldPermission": "Код разрешения поля",
     "menuId": "ID разрешённого меню",
     "isBuiltin": "Встроенный",

@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "平台超級管理員",
     "gender": "性別",
     "validityState": "有效期限狀態",
+    "restoreRenamed": "還原時自動改名",
     "fieldPermission": "欄位權限碼",
     "menuId": "授權選單 ID",
     "isBuiltin": "系統內建",

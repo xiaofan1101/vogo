@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Parolayı sıfırla",
   "operlog.actions.resolve": "Alarmı çöz",
   "operlog.actions.restore": "Silinen verileri geri yükle",
+  "operlog.actions.restore-rename-handled": "Geri yüklemede yeniden adlandırmayı işlendi olarak işaretle",
   "operlog.actions.resume": "Yüklemeye devam et",
   "operlog.actions.retry": "Yeniden dene",
   "operlog.actions.review": "Onay",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Yerel ana anahtarı eşitle",
   "operlog.modules.server-center": "Server Merkezi",
   "operlog.actions.sync-master-keys": "Yerel ana anahtarı eşitle",
-  "operlog.actions.scripts": "Yerleşik betikler"
+  "operlog.actions.scripts": "Yerleşik betikler",
+  "operlog.actions.restore-profile": "Yedekten profil geri yükleme",
+  "operlog.targets.tenant_member": "Üye",
+  "operlog.actions.restore-finished": "Yedekten geri yükleme tamamlandı"
 }

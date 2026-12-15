@@ -2,6 +2,7 @@ package member
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/member"
 	"vogo/internal/consts"
@@ -14,6 +15,7 @@ var Member = cMember{}
 type cMember struct{}
 
 func (c *cMember) List(ctx context.Context, req *v1.TenantMemberListReq) (res *v1.TenantMemberListRes, err error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().List(ctx, mapMemberListInput(req))
 	if err != nil {
 		return nil, err
@@ -101,6 +103,7 @@ func (c *cMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAd
 }
 
 func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsLogListReq) (res *v1.TenantMemberPointsLogListRes, err error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().PointsLogList(ctx, mapMemberPointsLogListInput(req))
 	if err != nil {
 		return nil, err
@@ -109,6 +112,7 @@ func (c *cMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsL
 }
 
 func (c *cMember) LoginLogList(ctx context.Context, req *v1.TenantMemberLoginLogListReq) (res *v1.TenantMemberLoginLogListRes, err error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := memberservice.Member().LoginLogList(ctx, mapMemberLoginLogListInput(req))
 	if err != nil {
 		return nil, err

@@ -63,6 +63,7 @@ type NotificationDeliveriesReq struct {
 	CreatedFrom string `json:"createdFrom" v:"max-length:40#common.created_from_invalid"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40#common.created_to_invalid"`
 	NoticeId    int64  `json:"noticeId" v:"min:0#notification.notice_id_invalid"`
+	ExactTotal  bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 type NotificationDeliveryItem struct {
 	Id             int64  `json:"id,string"`

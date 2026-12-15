@@ -58,9 +58,12 @@
     "GET /admin/oper-log/modules": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/agent-manager/gateway-certificate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/backup/download": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/platform/backup/restore/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/commerce/payment/channel-list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/commerce/payment/config": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/platform/tenant/admins": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/platform/tenant/provision/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/platform/tenant/purged/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/profiling/analysis": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/profiling/download": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/profiling/list": "dedicated infrastructure or aggregate endpoint",
@@ -147,6 +150,8 @@
     "POST /admin/platform/backup/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/commerce/payment/config/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/platform/tenant/admin-password/reset": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/platform/tenant/provision/cancel": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/platform/tenant/provision/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/profiling/collect": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/profiling/delete": "dedicated infrastructure or aggregate endpoint",
     "POST /admin/queue/cancel": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -522,7 +527,10 @@
         "mfa_last_used_step",
         "mfa_recovery_codes",
         "password_changed_at",
-        "password_history"
+        "password_history",
+        "inbox_cleared_at",
+        "restore_renamed_from",
+        "restore_renamed_at"
       ],
       "owner": "system:user",
       "table": "admin_user"
@@ -810,7 +818,8 @@
         "deleted_by",
         "created_at",
         "updated_at",
-        "deleted_at"
+        "deleted_at",
+        "path_status"
       ],
       "owner": "cms:doc-category",
       "table": "cms_category"
@@ -2217,6 +2226,12 @@
       "table": "tenant_invoice"
     },
     {
+      "classification": "internal",
+      "columns": ["tenant_id", "reason", "task_id", "started_at", "started_by", "started_by_name"],
+      "owner": "",
+      "table": "tenant_maintenance"
+    },
+    {
       "classification": "resource",
       "columns": [
         "id",
@@ -2497,6 +2512,36 @@
     },
     {
       "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "backup_id",
+        "scope",
+        "member_ids",
+        "status",
+        "attempts",
+        "lease_token",
+        "lease_until",
+        "next_attempt_at",
+        "cursor_member_id",
+        "total_count",
+        "processed_count",
+        "restored_count",
+        "skipped_count",
+        "skips",
+        "error",
+        "created_by",
+        "created_by_name",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "tenant_member_restore"
+    },
+    {
+      "classification": "internal",
       "columns": [],
       "owner": "",
       "table": "tenant_member_sms_challenge"
@@ -2571,6 +2616,39 @@
       "table": "tenant_payment"
     },
     {
+      "classification": "internal",
+      "columns": [
+        "tenant_id",
+        "name",
+        "package_id",
+        "contact_name",
+        "contact_phone",
+        "contact_email",
+        "domain",
+        "expire_at",
+        "grace_days",
+        "status",
+        "sort",
+        "remark",
+        "quota_overrides",
+        "reprovision",
+        "admin_user_id",
+        "admin_password_hash",
+        "admin_must_change_password",
+        "created_by",
+        "state",
+        "attempts",
+        "error",
+        "text_params",
+        "lease_until",
+        "next_attempt_at",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "tenant_provision"
+    },
+    {
       "classification": "resource",
       "columns": [
         "id",
@@ -2607,6 +2685,30 @@
       ],
       "owner": "tenant:renew-record",
       "table": "tenant_renewal_record"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "backup_id",
+        "status",
+        "attempts",
+        "lease_token",
+        "lease_until",
+        "next_attempt_at",
+        "error",
+        "text_params",
+        "renamed_admins",
+        "created_by",
+        "created_by_name",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "tenant_restore"
     }
   ],
   "resources": [
@@ -2877,6 +2979,51 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "restoreRenamed",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "恢复时自动改名",
+          "nameEn": "Restore renamed",
+          "output": false,
+          "sensitive": false,
+          "sources": ["system:user.restoreRenamedFrom"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "restoreRenamedAt",
+          "column": "restore_renamed_at",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "恢复时自动改名时间",
+          "nameEn": "Restore renamed at",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "restoreRenamedFrom",
+          "column": "restore_renamed_from",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "恢复时自动改名前的账号名",
+          "nameEn": "Restore renamed from",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "roleNames",
           "column": "",
           "columnPath": [],
@@ -3137,6 +3284,20 @@
           "name": "企业身份源",
           "nameEn": "Identity source id",
           "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "inboxClearedAt",
+          "column": "inbox_cleared_at",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "最近一次清空收件箱的时间：收件箱只显示消息时间（COALESCE(published_at, created_at)）晚于它的消息",
+          "nameEn": "Inbox cleared at",
+          "output": false,
           "sensitive": false,
           "writable": false
         },
@@ -6204,6 +6365,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "expiresAt",
           "column": "",
           "columnPath": [],
@@ -6528,6 +6703,20 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "expiresAt",
           "column": "",
           "columnPath": [],
@@ -6790,6 +6979,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -7583,6 +7786,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "finishedAt",
           "column": "finished_at",
           "columnPath": [],
@@ -8012,6 +8229,20 @@
           "name": "错误详情",
           "nameEn": "Errors",
           "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
           "sensitive": false,
           "writable": false
         },
@@ -9990,6 +10221,20 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "ip",
           "column": "ip",
           "columnPath": [],
@@ -10188,6 +10433,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -10411,6 +10670,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "memberId",
           "column": "member_id",
           "columnPath": [],
@@ -10569,6 +10842,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "memberId",
           "column": "member_id",
           "columnPath": [],
@@ -10696,6 +10983,20 @@
           "sensitive": false,
           "sources": ["cms:doc.cover"],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -11099,6 +11400,20 @@
           "output": true,
           "sensitive": false,
           "sources": ["cms:article.cover"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -11637,6 +11952,20 @@
           "group": "fixed",
           "name": "记录 ID",
           "nameEn": "Id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "pathStatus",
+          "column": "path_status",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "有效状态：自己和分类链上全部上级都启用时为 1",
+          "nameEn": "Path status",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -14650,6 +14979,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "keyId",
           "column": "key_id",
           "columnPath": [],
@@ -17424,6 +17767,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "gcPauseNs",
           "column": "gc_pause_ns",
           "columnPath": [],
@@ -18745,6 +19102,20 @@
           "name": "错误信息",
           "nameEn": "Error",
           "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
           "sensitive": false,
           "writable": false
         },
@@ -20630,6 +21001,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "executionId",
           "column": "execution_id",
           "columnPath": [],
@@ -20938,6 +21323,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "ip",
           "column": "ip",
           "columnPath": [],
@@ -21228,6 +21627,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -23455,6 +23868,20 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "lastSeenAt",
           "column": "last_seen_at",
           "columnPath": [],
@@ -24247,6 +24674,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "exactTotal",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "Exact total",
+          "nameEn": "Exact total",
+          "output": false,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -25396,6 +25837,62 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "maintenanceReason",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "维护原因（恢复数据中）",
+          "nameEn": "Maintenance reason",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "maintenanceStartedAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "进入维护时间",
+          "nameEn": "Maintenance started at",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "maintenanceStartedByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "发起恢复的人",
+          "nameEn": "Maintenance started by name",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "maintenanceTaskId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "维护对应的恢复任务",
+          "nameEn": "Maintenance task id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "months",
           "column": "",
@@ -25452,6 +25949,20 @@
           "output": true,
           "sensitive": false,
           "sources": ["tenant.packageId"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "provisioning",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "后台创建中",
+          "nameEn": "Provisioning",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -25911,6 +26422,20 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "backupId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "备份",
+          "nameEn": "Backup id",
+          "output": true,
+          "sensitive": false,
+          "writable": true
+        },
+        {
           "allowedModes": ["hidden", "readonly"],
           "code": "driver",
           "column": "driver",
@@ -25971,6 +26496,34 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "memberCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "指定的会员数",
+          "nameEn": "Member count",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "memberIds",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "structure",
+          "group": "fixed",
+          "name": "会员列表",
+          "nameEn": "Member ids",
+          "output": true,
+          "sensitive": false,
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "nextAttemptAt",
           "column": "next_attempt_at",
           "columnPath": [],
@@ -25982,6 +26535,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "processedCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "已处理的会员数",
+          "nameEn": "Processed count",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -26001,6 +26568,48 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "restorable",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "可以恢复",
+          "nameEn": "Restorable",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "restoredCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "改回的会员数",
+          "nameEn": "Restored count",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "scope",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "恢复范围",
+          "nameEn": "Scope",
+          "output": true,
+          "sensitive": false,
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "size",
           "column": "size",
           "columnPath": [],
@@ -26012,6 +26621,62 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "skippedCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "跳过的项数",
+          "nameEn": "Skipped count",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "skips.column",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "列",
+          "nameEn": "Skips.column",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "skips.memberId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "会员",
+          "nameEn": "Skips.member id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "skips.reason",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "原因",
+          "nameEn": "Skips.reason",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -26042,6 +26707,20 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "totalCount",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "要处理的会员数",
+          "nameEn": "Total count",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -26087,6 +26766,21 @@
           "output": true,
           "sensitive": false,
           "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "createdByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "audit",
+          "name": "创建人名称",
+          "nameEn": "Created by name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["system:user.realName", "system:user.username"],
           "writable": false
         },
         {
@@ -26248,7 +26942,7 @@
       "module": "tenant",
       "name": "租户备份",
       "nameEn": "Tenant backups",
-      "permissions": ["tenant:backup:list"],
+      "permissions": ["tenant:backup:list", "tenant:backup:restore"],
       "readOnly": false,
       "schema": "public",
       "table": "tenant_backup_record"
@@ -28422,6 +29116,7 @@
         "collectedFrom": "agent-manager:diagnostic.collectedFrom",
         "collectedTo": "agent-manager:diagnostic.collectedTo",
         "environmentId": "agent-manager:diagnostic.environmentId",
+        "exactTotal": "agent-manager:diagnostic.exactTotal",
         "nodeId": "agent-manager:diagnostic.nodeId"
       },
       "recordKey": "",
@@ -28530,6 +29225,7 @@
         "createdFrom": "system:attachment.createdAt",
         "createdTo": "system:attachment.createdAt",
         "driver": "system:attachment.driver",
+        "exactTotal": "system:attachment.exactTotal",
         "ext": "system:attachment.ext",
         "name": "system:attachment.name",
         "uploader": "system:attachment.uploader"
@@ -28576,6 +29272,7 @@
       "queries": {
         "createdFrom": "cms:article.createdAt",
         "createdTo": "cms:article.createdAt",
+        "exactTotal": "cms:article.exactTotal",
         "status": "cms:article.status"
       },
       "recordKey": "",
@@ -28630,6 +29327,7 @@
       },
       "queries": {
         "categoryId": "cms:doc.categoryId",
+        "exactTotal": "cms:doc.exactTotal",
         "status": "cms:doc.status"
       },
       "recordKey": "",
@@ -28709,7 +29407,8 @@
       },
       "queries": {
         "appId": "config-center:instance.appId",
-        "environmentId": "config-center:instance.environmentId"
+        "environmentId": "config-center:instance.environmentId",
+        "exactTotal": "config-center:instance.exactTotal"
       },
       "recordKey": "",
       "resource": "config-center:instance"
@@ -29004,6 +29703,7 @@
         "items[].triggerKind": "system:cron-log.triggerKind"
       },
       "queries": {
+        "exactTotal": "system:cron-log.exactTotal",
         "invokeTarget": "system:cron-log.invokeTarget",
         "status": "system:cron-log.status",
         "taskId": "system:cron-log.taskId",
@@ -29158,6 +29858,7 @@
       },
       "queries": {
         "all": "system:export-task.all",
+        "exactTotal": "system:export-task.exactTotal",
         "exportType": "system:export-task.exportType",
         "status": "system:export-task.status"
       },
@@ -29182,6 +29883,7 @@
         "items[].url": "system:gallery.url"
       },
       "queries": {
+        "exactTotal": "system:gallery.exactTotal",
         "name": "system:gallery.name",
         "source": "system:gallery.source",
         "status": "system:gallery.status"
@@ -29237,6 +29939,7 @@
       },
       "queries": {
         "channel": "job-center:alert-event.channel",
+        "exactTotal": "job-center:alert-event.exactTotal",
         "executionId": "job-center:alert-event.executionId",
         "jobId": "job-center:alert-event.jobId",
         "ruleId": "job-center:alert-event.ruleId",
@@ -29330,6 +30033,7 @@
         "items[].triggerType": "job-center:execution.triggerType"
       },
       "queries": {
+        "exactTotal": "job-center:execution.exactTotal",
         "jobId": "job-center:execution.jobId",
         "startedFrom": "job-center:execution.startedFrom",
         "startedTo": "job-center:execution.startedTo",
@@ -29565,6 +30269,7 @@
       "queries": {
         "beginTime": "monitor:login-log.createdAt",
         "endTime": "monitor:login-log.createdAt",
+        "exactTotal": "monitor:login-log.exactTotal",
         "ip": "monitor:login-log.ip",
         "status": "monitor:login-log.status",
         "username": "monitor:login-log.username"
@@ -29592,6 +30297,7 @@
         "changeType": "member:balance-log.changeType",
         "createdFrom": "member:balance-log.createdAt",
         "createdTo": "member:balance-log.createdAt",
+        "exactTotal": "member:balance-log.exactTotal",
         "memberId": "member:balance-log.memberId",
         "username": "member:balance-log.username"
       },
@@ -29613,6 +30319,7 @@
         "createdFrom": "member:checkin.createdAt",
         "createdTo": "member:checkin.createdAt",
         "endDate": "member:checkin.endDate",
+        "exactTotal": "member:checkin.exactTotal",
         "memberId": "member:checkin.memberId"
       },
       "recordKey": "",
@@ -29706,6 +30413,7 @@
         "items[].username": "member:tenant-member.username"
       },
       "queries": {
+        "exactTotal": "member:tenant-member.exactTotal",
         "groupId": "member:tenant-member.groupId",
         "levelId": "member:tenant-member.levelId",
         "status": "member:tenant-member.status"
@@ -29726,6 +30434,7 @@
       "queries": {
         "createdFrom": "member:login-log.createdAt",
         "createdTo": "member:login-log.createdAt",
+        "exactTotal": "member:login-log.exactTotal",
         "ip": "member:login-log.ip"
       },
       "recordKey": "",
@@ -29817,6 +30526,7 @@
         "changeType": "member:points-log.changeType",
         "createdFrom": "member:points-log.createdAt",
         "createdTo": "member:points-log.createdAt",
+        "exactTotal": "member:points-log.exactTotal",
         "memberId": "member:points-log.memberId",
         "reason": "member:points-log.reason",
         "username": "member:points-log.username"
@@ -29917,6 +30627,7 @@
         "items[].updatedAt": "monitor:alert-incident.updatedAt"
       },
       "queries": {
+        "exactTotal": "monitor:alert-incident.exactTotal",
         "metric": "monitor:alert-incident.metric",
         "ruleId": "monitor:alert-incident.ruleId",
         "status": "monitor:alert-incident.status"
@@ -30229,6 +30940,7 @@
       "queries": {
         "beginTime": "monitor:oper-log.createdAt",
         "endTime": "monitor:oper-log.createdAt",
+        "exactTotal": "monitor:oper-log.exactTotal",
         "module": "monitor:oper-log.title",
         "status": "monitor:oper-log.status",
         "target": "monitor:oper-log.targetIds",
@@ -30298,6 +31010,7 @@
         "items[].finishedAt": "tenant:backup.finishedAt",
         "items[].nextAttemptAt": "tenant:backup.nextAttemptAt",
         "items[].remark": "tenant:backup.remark",
+        "items[].restorable": "tenant:backup.restorable",
         "items[].size": "tenant:backup.size",
         "items[].startedAt": "tenant:backup.startedAt",
         "items[].status": "tenant:backup.status",
@@ -30306,6 +31019,60 @@
       "queries": {
         "status": "tenant:backup.status",
         "type": "tenant:backup.type"
+      },
+      "recordKey": "",
+      "resource": "tenant:backup"
+    },
+    "GET /admin/platform/backup/member-restore/detail": {
+      "inputs": {},
+      "operation": "TenantMemberRestoreDetail",
+      "outputs": {
+        "attempts": "tenant:backup.attempts",
+        "backupId": "tenant:backup.backupId",
+        "createdAt": "tenant:backup.createdAt",
+        "createdBy": "tenant:backup.createdBy",
+        "createdByName": "tenant:backup.createdByName",
+        "error": "tenant:backup.error",
+        "finishedAt": "tenant:backup.finishedAt",
+        "memberCount": "tenant:backup.memberCount",
+        "memberIds": "tenant:backup.memberIds",
+        "processedCount": "tenant:backup.processedCount",
+        "restoredCount": "tenant:backup.restoredCount",
+        "scope": "tenant:backup.scope",
+        "skippedCount": "tenant:backup.skippedCount",
+        "skips[].column": "tenant:backup.skips.column",
+        "skips[].memberId": "tenant:backup.skips.memberId",
+        "skips[].reason": "tenant:backup.skips.reason",
+        "startedAt": "tenant:backup.startedAt",
+        "status": "tenant:backup.status",
+        "totalCount": "tenant:backup.totalCount"
+      },
+      "queries": {},
+      "recordKey": "id",
+      "resource": "tenant:backup"
+    },
+    "GET /admin/platform/backup/member-restore/list": {
+      "inputs": {},
+      "operation": "TenantMemberRestoreList",
+      "outputs": {
+        "items[].attempts": "tenant:backup.attempts",
+        "items[].backupId": "tenant:backup.backupId",
+        "items[].createdAt": "tenant:backup.createdAt",
+        "items[].createdBy": "tenant:backup.createdBy",
+        "items[].createdByName": "tenant:backup.createdByName",
+        "items[].error": "tenant:backup.error",
+        "items[].finishedAt": "tenant:backup.finishedAt",
+        "items[].memberCount": "tenant:backup.memberCount",
+        "items[].processedCount": "tenant:backup.processedCount",
+        "items[].restoredCount": "tenant:backup.restoredCount",
+        "items[].scope": "tenant:backup.scope",
+        "items[].skippedCount": "tenant:backup.skippedCount",
+        "items[].startedAt": "tenant:backup.startedAt",
+        "items[].status": "tenant:backup.status",
+        "items[].totalCount": "tenant:backup.totalCount"
+      },
+      "queries": {
+        "backupId": "tenant:backup.backupId"
       },
       "recordKey": "",
       "resource": "tenant:backup"
@@ -30648,6 +31415,10 @@
         "items[].createdByName": "tenant.createdByName",
         "items[].domain": "tenant.domain",
         "items[].expireAt": "tenant.expireAt",
+        "items[].maintenanceReason": "tenant.maintenanceReason",
+        "items[].maintenanceStartedAt": "tenant.maintenanceStartedAt",
+        "items[].maintenanceStartedByName": "tenant.maintenanceStartedByName",
+        "items[].maintenanceTaskId": "tenant.maintenanceTaskId",
         "items[].name": "tenant.name",
         "items[].packageId": "tenant.packageId",
         "items[].packageName": "tenant.packageName",
@@ -30796,6 +31567,7 @@
       "queries": {
         "createdFrom": "sms:log.createdAt",
         "createdTo": "sms:log.createdAt",
+        "exactTotal": "sms:log.exactTotal",
         "phone": "sms:log.phone",
         "status": "sms:log.status",
         "templateCode": "sms:log.templateCode"
@@ -30856,6 +31628,8 @@
         "items[].postNames": "system:user.postNames",
         "items[].realName": "system:user.realName",
         "items[].remark": "system:user.remark",
+        "items[].restoreRenamedAt": "system:user.restoreRenamedAt",
+        "items[].restoreRenamedFrom": "system:user.restoreRenamedFrom",
         "items[].roleIds": "system:user.roleIds",
         "items[].roleNames": "system:user.roleNames",
         "items[].sort": "system:user.sort",
@@ -32260,6 +33034,18 @@
       "recordKey": "ids",
       "resource": "agent-manager:environment"
     },
+    "POST /admin/platform/backup/member-restore/create": {
+      "inputs": {
+        "backupId": "tenant:backup.backupId",
+        "memberIds": "tenant:backup.memberIds",
+        "scope": "tenant:backup.scope"
+      },
+      "operation": "TenantMemberRestoreCreate",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
+      "resource": "tenant:backup"
+    },
     "POST /admin/platform/commerce/contract/save": {
       "inputs": {
         "attachmentId": "tenant:contract.attachmentId",
@@ -32505,13 +33291,15 @@
         "graceDays": "tenant.graceDays",
         "name": "tenant.name",
         "packageId": "tenant.packageId",
+        "quotas": "tenant.quotas",
         "remark": "tenant.remark",
         "sort": "tenant.sort",
         "status": "tenant.status"
       },
       "operation": "TenantEdit",
       "outputs": {
-        "adminPassword": "tenant.adminPassword"
+        "adminPassword": "tenant.adminPassword",
+        "provisioning": "tenant.provisioning"
       },
       "queries": {},
       "recordKey": "id",
@@ -32750,6 +33538,14 @@
       "outputs": {},
       "queries": {},
       "recordKey": "ids",
+      "resource": "system:user"
+    },
+    "POST /admin/user/restore-rename-handled": {
+      "inputs": {},
+      "operation": "UserRestoreRenameHandled",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
       "resource": "system:user"
     },
     "POST /admin/user/status": {

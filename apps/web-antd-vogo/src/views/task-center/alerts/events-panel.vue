@@ -12,6 +12,7 @@ import {
   retryAlertEventApi,
 } from '#/api/job-center';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 
@@ -25,7 +26,13 @@ const loading = ref(false);
 const errorMessage = ref('');
 const events = ref<JobCenterApi.AlertEvent[]>([]);
 const rules = ref<JobCenterApi.AlertRule[]>([]);
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const listTotal = useListTotal();
+const pagination = reactive({
+  current: 1,
+  pageSize: 20,
+  showTotal: (total: number) => listTotal.text(total),
+  total: 0,
+});
 const filters = reactive({
   channel: undefined as AlertChannel | undefined,
   executionId: '',
@@ -77,7 +84,7 @@ async function loadData() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const result = await getAlertEventsApi({
+    const listParams = {
       channel: filters.channel,
       executionId: filters.executionId.trim() || undefined,
       jobId: filters.jobId,
@@ -85,9 +92,13 @@ async function loadData() {
       pageSize: pagination.pageSize,
       ruleId: filters.ruleId,
       status: filters.status,
-    });
+    };
+    const result = await getAlertEventsApi(listParams);
     events.value = result.items;
     pagination.total = result.total;
+    listTotal.update(result, (options) =>
+      getAlertEventsApi({ ...listParams, exactTotal: true }, options),
+    );
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {

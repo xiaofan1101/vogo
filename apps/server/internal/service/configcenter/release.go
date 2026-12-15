@@ -321,8 +321,11 @@ func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
 	})
 }
 
+// releaseListModel 是发布列表和详情的查询。Unscoped：GoFrame 会给连上的带软删除的表在 WHERE 里补「未删除」，
+// 发起人、审核人只为显示名字（左连接），账号删了发布记录也要在；命名空间、集群、环境、应用的「未删除」写在连接条件里。
+// 发布表本身没有软删除。
 func releaseListModel(ctx context.Context, tenantID string) *gdb.Model {
-	return dao.ConfigRelease.Ctx(ctx).As("r").
+	return dao.ConfigRelease.Ctx(ctx).As("r").Unscoped().
 		InnerJoin("config_namespace n", "n.id=r.namespace_id AND n.tenant_id=r.tenant_id AND n.deleted_at IS NULL").
 		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=r.tenant_id AND c.deleted_at IS NULL").
 		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=r.tenant_id AND e.deleted_at IS NULL").

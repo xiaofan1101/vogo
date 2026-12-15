@@ -79,7 +79,7 @@ func (s *sNotificationCenter) run(ctx context.Context) {
 
 // activeNotificationTenants 返回启用的租户，按 ID 排序；调度器在其中轮转，名额长期占满时排在后面的租户也能轮到。
 func activeNotificationTenants(ctx context.Context) ([]string, error) {
-	values, err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id").Array()
+	values, err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Where(tenancy.NotRestoringCondition("tenant.id")).Order("id").Array()
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +112,14 @@ func (s *sNotificationCenter) drainTenantDeliveries(ctx context.Context, tenant 
 
 type notificationDeliverySender func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error)
 
+// claimNotificationDeliveryTx 领取租户下一条排队的投递：可以投递的改成「发送中」后返回；父记录已失效的改成已取消，
+// 返回的 Status 是 cancelled，调用方不发送、接着领下一条；队列空了返回零值。
 func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) (entity.NotificationDelivery, error) {
 	var row entity.NotificationDelivery
 	// A lease expiry cannot prove non-delivery. Never return it to the queue.
-	stale, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Status: "sending"}).WhereLT("lease_until", gtime.Now()).Fields("id").Order("lease_until,id").Limit(100).Array()
+	// 状态条件写成字面值：部分索引 notification_delivery_lease_idx 只收 status='sending' 的行，数据库在规划时要看得出
+	// 条件和索引的 WHERE 一致才用它（同 consts.TenantDomainCondition 的做法），写成参数时只有按实际参数规划才用得上。
+	stale, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant}).Where("status='sending'").WhereLT("lease_until", gtime.Now()).Fields("id").Order("lease_until,id").Limit(100).Array()
 	if err != nil {
 		return row, err
 	}
@@ -142,7 +146,7 @@ func claimNotificationDeliveryTx(ctx context.Context, tx gdb.TX, tenant string) 
 		if err := pgmodel.RequireSingleRow(result, "notification.claim_changed"); err != nil {
 			return row, err
 		}
-		row.Id = 0
+		row.Status = "cancelled"
 		return row, nil
 	}
 	row.Attempts++
@@ -162,7 +166,7 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 	err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		row, err = claimNotificationDeliveryTx(ctx, tx, tenant)
-		if err != nil || row.Id == 0 {
+		if err != nil || row.Id == 0 || row.Status == "cancelled" {
 			return err
 		}
 		_, config, err = notificationchannel.NotificationChannelTx(ctx, tx, tenant, row.Channel)
@@ -174,6 +178,10 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 	})
 	if err != nil || row.Id == 0 {
 		return false, err
+	}
+	// 领取时已取消（父记录失效）：不发送，但队列里可能还有有效的投递，本轮接着领下一条，不当成队列已空结束这一轮。
+	if row.Status == "cancelled" {
+		return true, nil
 	}
 	// Transaction has committed. No external transport call runs under a row lock.
 	status, sendErr := sender(ctx, row, config, payload)

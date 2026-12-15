@@ -224,7 +224,7 @@ func (s *sOpenAPIManagement) Tokens(ctx context.Context, page, size int, keyword
 	err := ownAPITx(ctx, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.OpenApiToken.Ctx(ctx).TX(tx).Where(do.OpenApiToken{TenantId: bizctx.TenantID(ctx)})
 		if k := strings.TrimSpace(keyword); k != "" {
-			query = query.WhereLike("name", "%"+k+"%")
+			query = query.WhereLike("name", pgmodel.LikeContains(k))
 		}
 		var err error
 		total, err = query.Clone().Count()
@@ -451,14 +451,14 @@ func (s *sOpenAPIManagement) Options(ctx context.Context, kind, keyword string, 
 		case "namespace":
 			q = dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").Where("n.tenant_id", tenant).Where("c.environment_id", parent).Where("n.status", 1)
 			if keyword != "" {
-				q = q.WhereLike("n.name", "%"+keyword+"%")
+				q = q.WhereLike("n.name", pgmodel.LikeContains(keyword))
 			}
 			return q.Fields("n.name AS id,n.name").Group("n.name").Order("n.name").Limit(100).Scan(&out)
 		default:
 			return managedAPIInvalid("openapi.option_kind_invalid")
 		}
 		if keyword != "" {
-			q = q.WhereLike("name", "%"+keyword+"%")
+			q = q.WhereLike("name", pgmodel.LikeContains(keyword))
 		}
 		return q.Fields("id,name").Order("id").Limit(100).Scan(&out)
 	})

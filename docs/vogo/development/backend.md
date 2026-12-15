@@ -311,10 +311,10 @@ return err
 - 表按[数据库开发规范](database.md)的标准建表模板建在 shared schema，并写进 `manifest/sql/shared.sql`。生成器写不了建表语句、RLS 和索引，预览和执行生成前按初始化 SQL 和数据库目录核对，缺的项一次列出并拒绝（`devtool.table_setup_incomplete`）：初始化 SQL 里有建表语句、`ENABLE`/`FORCE ROW LEVEL SECURITY` 和租户隔离策略；数据库里启用并强制了行级安全，有 `FOR ALL`、按 `current_setting('app.tenant_id', true)` 比较 `tenant_id` 的策略（`WITH CHECK` 不写时 PostgreSQL 用 `USING` 检查写入）；`tenant_id` 不能为空，有以 `tenant_id` 开头的索引；没有数据库外键。这些条件也是生成的模块把表登记进租户表白名单的前提：白名单要与初始化 SQL 里启用 RLS 的表一致（`repocheck/tenant_table_contract_test.go`）。
 - 后台「可视化建表」建出的表直接满足上面的条件：受控建表函数 `public.vogo_create_visual_table` 按模板建表（`tenant_id` 默认 `'default'`；勾选的主键列和 `tenant_id` 组成主键 `(tenant_id, 主键列)`，生成的列表没有排序列时按 `id` 倒序分页，走主键只读本租户的行；没有主键列时另建 `idx_<表>_tenant` 索引；启用并强制 RLS、租户隔离策略），建好后从数据库目录读出建表语句（列、约束、注释、索引、RLS 和策略，写法同 shared.sql 现有的表），追加到 `shared.sql` 最后的 `COMMIT;` 之前。建表和写文件在同一个 DDL 事务里：写不进文件（`devtool.init_sql_write_failed`）就不建表，文件先写临时文件再改名替换，不留半截内容；`shared.sql` 里已有的同名表拒绝重复建（`devtool.table_in_init_sql`）。和代码生成一样只在开发环境可用。
 - 全新表的端到端（生成模块用一张新表，`repocheck` 的白名单与 RLS 一致检查随之通过）没有自动测试：需要 `gf gen dao` 生成的 dao 才能编译生成的代码。现有覆盖是三部分：白名单登记入口的单元测试（`tenancy`、`relations`）、生成代码的编译测试（`TestGeneratedGoCodeCompiles`，含登记调用）、生成前的表检查和可视化建表的连库测试（保证初始化 SQL 里有这张表的 `ENABLE ROW LEVEL SECURITY`）。
-- 表里引用别的表 ID 的列由生成器登记，不手写：跨租户恢复备份时按登记改写 ID，删除前的引用检查、回收站恢复前的父记录检查和孤儿数据巡检也按它，没登记时跨租户恢复会留下原租户的 ID。规则在 `internal/service/devtool/gen_references.go`：
+- 表里引用别的表 ID 的列由生成器登记，不手写：删除前的引用检查、回收站恢复前的父记录检查和孤儿数据巡检都按登记做。规则在 `internal/service/devtool/gen_references.go`：
   - 引用候选列是名字以 `_id` 结尾或叫 `pid` 的 `bigint` 列，不含主键 `id`、`tenant_id` 和 `delete_batch_id`；审计人列 `created_by`、`updated_by`、`deleted_by` 与手写模块一样不当作引用。字段配置的「引用的表」填父表，或选「不是引用」（存为 `-`）。
   - 导入表、同步字段时推断默认值，依次看：这张表这一列已有的登记（手写模块的表，只能沿用）；`pid`、`parent_id` 指本表；`<名字>_id` 对应名为 `<名字>` 的表，或与本表同前缀的 `<前缀>_<名字>`（如 `shop_order_item` 的 `order_id` 对应 `shop_order`）；别的表的同名列登记都指向同一张表时沿用（如 `dept_id` 对应 `admin_dept`），指向不止一张（如 `menu_id`）时不猜。
-  - 父表只能是本表，或回收站登记的租户资源表（手写模块的和已编进程序的生成模块的，不含平台专用资源）：这些表的记录删除后进回收站，永久删除前做引用检查，被引用的父记录删不掉。日志、会话、队列这类按保留期直接清理的表，和不在租户备份里的平台表不能选：引用它们的记录会变成孤儿，跨租户恢复时找不到父记录而失败。字段配置页的下拉只列这些表（`/admin/platform/gen/selects` 的 `refTables`），本表和「不是引用」由页面加上。
+  - 父表只能是本表，或回收站登记的租户资源表（手写模块的和已编进程序的生成模块的，不含平台专用资源）：这些表的记录删除后进回收站，永久删除前做引用检查，被引用的父记录删不掉。日志、会话、队列这类按保留期直接清理的表，和不在租户备份里的平台表不能选：引用它们的记录会变成孤儿。字段配置页的下拉只列这些表（`/admin/platform/gen/selects` 的 `refTables`），本表和「不是引用」由页面加上。
   - 保存配置和预览、执行生成时，没指定的候选列再推断一次并存进配置；推断不出的列一次全部报出（`devtool.reference_unresolved`，表里有、字段配置里没有的候选列也算，要先同步字段），父表不允许的（`devtool.reference_table_invalid`）和与已有登记不同的（`devtool.reference_conflict`）拒绝。
   - 生成的引用都是强关系（不进 `tenantHistoricalReferences`），父表支持软删除时要求父记录有效。生成的保存在写入前按 `FOR SHARE` 锁住编辑表单里引用列的父记录，父记录不存在、属于别的租户或已删除时报字段自己的提示（`<模块>.generated.<表>.<列>_reference_missing`），值为 0 表示没有引用。回收站登记的租户资源的删除都在软删除前调用 `relations.ValidateDeletedDataReferences` 或 `RestrictDeletedDataChildrenTx`（第 3.5 节，`repocheck` 检查），会被生成模块的引用拦下，提示里引用方的名称是生成配置里的表注释（生成的 service 用 `relations.RegisterGeneratedTableName` 登记 `<模块>.generated.<表>.table_name`，文案由生成器写进模块的翻译表）。
   - 引用别的生成模块的表时，那个模块要先生成并编进程序（它在 `init` 里登记回收站资源后才能选）；生成模块之间 `init` 的先后不定，所以登记时不检查父表，父表由生成器在生成前检查。
@@ -362,6 +362,11 @@ return err
   - 存编码的列搜索用 `fieldpolicy.TranslatedKeywordSQL(ctx, "name", i18n.SeedKeys("<领域>"), keyword)`；
   - 写入时按字段检查用 `systemaccess.EnsureFieldWritable`。
 - 跨租户、跨部门和平台管理必须有明确权限码及后端校验，不能依赖前端隐藏。
+- **恢复数据期间只读（维护中）**：租户在恢复数据时（`public.tenant_maintenance` 有它的记录，见[租户备份](../features/tenant/tenant-backup.md#恢复期间租户只能看维护状态)），这个租户的写请求统一拒绝，提示 `tenancy.tenant_restoring`，不在各接口里各写一遍：
+  - 写请求按 HTTP 方法判断，全局中间件 `BusinessContext` 把结果标进业务上下文（`bizctx.WriteRequest`）：GET、HEAD 是读，其余都是写。例外登记在 `middleware/restore_guard.go`：登录、退出、登录过程中的验证和再验证、第三方平台推来的授权撤销通知、用 POST 提交的只读接口不按写对待（`restoreAllowedWrites`）；会写数据的 GET 按写对待（`restoreWriteGETRoutes`，现在只有查询分片上传进度，它会接手中断的合并）。新增这类接口要登记进去，`restore_guard_test.go` 检查登记的都是真实路由。
+  - 拒绝放在每个请求本来就读租户信息的地方，维护状态用 `tenancy.RestoringColumn` 在同一条查询里带出，不另外查库：后台的请求事务在 `TenantResolver`；会员门户、开放接口和 `transaction:"service"` 的接口改数据前都要经 `WithTenantContext` 开租户事务，在 `GetTenantScope`（`tenancy.RejectRestoringWrite`）。平台租户发起的请求（平台管理员操作这个租户）不拒绝。新的写路径不绕开 `WithTenantContext` 直接 `SetTenantScopeTx`。
+  - 登录照常，但登录过程中顺带建数据的地方另外拦：第三方、扫码登录完成时的注册（`memberCreatePasswordlessTx`）注册前查一次维护状态。
+  - 读请求顺带写的记录（开放接口令牌的最近使用时间、配置中心的客户端实例）在维护期间不写：恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
 
 ## 6. 报错与给人看的文字
 
@@ -435,7 +440,7 @@ return err
 2. 在 `shared.sql` 的 `shared.sys_cron` 种子里加一行：名称写 `cron.seed.<名称>`，`misfire_policy=1`（`repocheck/cron_seed_test.go` 检查）。
 3. 在各语言的 `cron.json` 登记文案。
 
-处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListTenantScopes` 遍历，每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task.go`）。
+处理函数签名是 `func(ctx context.Context) error`，自己管理短事务；按租户处理时用 `tenancy.Service().ListWritableTenantScopes` 遍历（跳过恢复数据中的租户，见 10.3 节），每个租户一个 `WithTenantContext`（见 `service/system/exporttask/export_task.go`）。
 
 任务中心（`service/jobcenter`）把任务派给外部的 Task Agent（`apps/agent/task`）执行，不在里面注册 Go 处理函数。
 
@@ -444,6 +449,7 @@ return err
 - 项目没有消息队列。异步一律是「数据库队列表 + 轮询 worker」：业务事务里写入队列行，worker 在事务外投递；领取任务用 `FOR UPDATE SKIP LOCKED`。参考 `notification_delivery`、`sys_export_task`。
 - 常驻 worker 写成 `Start(ctx)` + `sync.Once` 起一个 goroutine，内部 `time.NewTicker` 循环并响应 `ctx.Done()`（`service/notification/notification_worker.go`）；在 `internal/cmd/boot.go` 里按顺序启动。按租户公平调度用 `utility/tenantdispatch`，重任务名额用 `utility/tenantslots`。
 - 队列表要有保留期和分批清理，见[数据库开发规范](database.md)。
+- 会写租户数据的后台任务跳过恢复数据中（维护中）的租户，解除后下一轮自动继续：逐个租户处理的用 `tenancy.Service().ListWritableTenantScopes`（`ListTenantScopes` 不排除，接口里统计、核对时用它）；自己查 `public.tenant` 选租户的在条件里加 `tenancy.NotRestoringCondition("tenant.id")`；一轮里要反复判断的先读一次 `tenancy.RestoringTenantIds`，动手前单独判断用 `tenancy.IsRestoring`。跳过会把一次性的全量扫描误标成完成的（存储迁移、重新加密）不能跳过：停在这个租户前面、等恢复结束再接着做。逐个后台任务的处理见[租户备份](../features/tenant/tenant-backup.md#恢复期间租户只能看维护状态)。
 
 ## 11. 配置
 
@@ -461,7 +467,7 @@ return err
 | 包 | 用途 |
 | --- | --- |
 | `library/bizctx` | 可信业务上下文：租户、用户、trace、语言 |
-| `library/tenancy` | 租户事务、RLS、表白名单、`AfterCommit`、语句超时 |
+| `library/tenancy` | 租户事务、RLS、表白名单、`AfterCommit`、语句超时、恢复数据期间的维护状态 |
 | `library/pgmodel` | 带 schema 的模型（`Public`、`PublicTX`）、影响行数检查、分批删除 |
 | `library/inputerror` | 按编码创建报错 |
 | `library/i18n` | 按编码翻译、内置数据编码、存表文字 |
@@ -492,8 +498,11 @@ return err
 
 - `Where` 的键里有函数、括号或运算时写完整条件加占位符：`Where("LOWER(domain) = ?", host)`。写成 `Where("LOWER(domain)", host)` 会生成 `WHERE (LOWER(domain))` 并丢掉值，编译和单元测试都发现不了。
 - `pgmodel.Public` 的原始表名加 `As` 别名再连表时，GoFrame 自动加的软删除条件不带别名，两张表都有 `deleted_at` 就报列名歧义。写成 `.As("t").Unscoped()...WhereNull("t.deleted_at")`，被连接的表在 `ON` 里写 `x.deleted_at IS NULL`（见 `service/tenant/tenant.go` 的 `tenantWithPackageModel`），并补一个真正调用该查询的连库测试。
+- GoFrame 给连上的每张带 `deleted_at` 的表都在 `WHERE` 里补「未删除」，`LeftJoin` 也一样：只为显示名字连的表（发起人、审核人、执行分片的节点），那条记录删了，主表这一行就从列表里消失。这类查询写 `Unscoped()`，主表自己的「未删除」显式写在 `WHERE`，被连接的表要不要排除已删除写在 `ON` 里（见 `service/configcenter/release.go` 的 `releaseListModel`）。所属记录进回收站时子记录跟着隐藏（会员的流水、规则的告警事件）是有意的，写明在注释里。`ON` 里已有 `x.deleted_at IS NULL` 时补的条件不改结果，但会让规划器估错行数，大表的列表照样 `Unscoped()`。
+- `OrderDesc`、`OrderAsc` 一次只传一列：`OrderDesc("a,b")` 拼出 `ORDER BY a,b DESC`，只有最后一列倒序。多列写 `OrderDesc("a").OrderDesc("b")`（`internal/test/repocheck/order_columns_test.go` 检查）。
 - `Data` 只传 `do` 对象，不传 `g.Map` 或 `map`；`do` 里不写 `CreatedAt`、`UpdatedAt`、`DeletedAt`。
 - ORM `Scan` 不扫进标量；`Raw(...).Value()` 不执行带 `RETURNING` 的语句（需要返回值用 `Scan` 或 `Query`）。
+- `Raw(...)` 取单行（`Scan` 进结构体、`One`、`Value`）时 GoFrame 会在末尾再补一个 `LIMIT 1`，SQL 自己也写了 `LIMIT` 就叠成语法错误。这类语句用 `tx.GetValue`、`tx.GetOne` 原样执行（见 `service/monitor/monitor_alert.go` 的 `monitorAlertMetricValueTx`）。
 - 事务里所有 ORM 和 Raw SQL 绑定同一个 `tx`，不混用 `g.DB()`。
 - 接口定义变化后按现有模式手写 controller 并在 `internal/router` 绑定。不运行 `gf gen ctrl`：它按 GoFrame 默认目录生成，和本项目按模块分包的控制器结构不符，会生成几百个无用文件。
 - `gf gen dao` 只在表结构变化后运行，流程见[数据库开发规范](database.md)。升级 GoFrame 用 `make up`（`gf up -a`，同时升级命令行工具并自动修复代码）；Agent 的 task 模块在 `apps/agent/task` 下运行 `gf up -f`。
@@ -504,6 +513,7 @@ return err
 - 表结构变化：按[数据库开发规范](database.md)同步 `manifest/sql/` 初始化 SQL、约束、索引、字段注释和测试，应用到一次性库并确认结构一致后再运行 `gf gen dao`。
 - 路由、权限或前端接口变化：同步路由注册、权限表、菜单 SQL、角色菜单、接口文档、前端 API、类型和页面调用。
 - 改了 `api` 或路由后，在 `apps/server` 运行 `go run ./hack/tools/gen-api-contract`，更新 `docs/vogo/generated/admin-api-contract.md` 和 `internal/router/admin-openapi.json`（`/api.json` 内嵌的就是这一份，仓库里只此一份 OpenAPI）。
+- 新增或改了接口后跑接口巡检（`internal/test/apisweep`，连库全量测试的最后一个包）：它按 `admin-openapi.json` 逐个调用全部接口，每个接口至少要调通一次；接口调完后按正式启动的方式启动后台任务，把每个定时任务立即执行一次并等它们跑完。自动填的参数调不通时，在该目录按模块的 `cases_<模块>_test.go` 里补用例（可以先调别的接口造数据、拿凭证）；只有必须连外部服务或第三方签名、测试里造不出的，才用 `registerExpected` 登记并写明原因；调了会改源码目录的接口（执行代码生成、可视化建表）用 `registerNotCalled` 登记，巡检不调用。巡检会改平台级设置，只在一次性测试库上跑，同一个库再跑前先重建。
 - 改了权限表后同样运行 `go run ./hack/tools/gen-api-contract`：接口契约的 Permission 列就是每个接口的权限码；`permission.go` 里有规则却没有对应接口时，生成直接报错。
 - 改了 `Res` 结构体后重新生成字段权限目录：在仓库根目录运行 `python3 apps/server/hack/tools/field-catalog/field_catalog.py`，再 `pnpm exec oxfmt apps/server/internal/library/fieldpolicy/catalog.json`，否则会有上千行纯格式差异。提交前看目录的差异：
   - 响应里新增的非业务元数据字段（如 `total`、`items` 这类）加进脚本里的 `STRUCTURAL` 集合。它按字段名全局生效，只放到处都是元数据的名字。
@@ -536,6 +546,7 @@ return err
 - 需要已提交数据时用 `bizfixture.NewCommittedTenant` 或 `pgtest.NewTenant`；这类测试失败时可能留下数据，遇到「领到别人的记录」这类怪失败先重建测试库。不经这两者、直接连库的测试开头先调用 `pgtest.RequireDB(t)`。并发场景用 `pgtest.ContendWithHeldLocks` 复现。
 - 连库测试只连 `VOGO_PG_INTEGRATION_DSN` 指定的测试库：没开 `VOGO_RUN_DB_TESTS` 时 `pgtest.Main` 把配置里的数据库换成连不上的地址。需要 Redis 的设置 `VOGO_REDIS_INTEGRATION_ADDR`。
 - 测试库按顺序用 `manifest/sql/public.sql`、`tenant_partitions.sql`、`shared.sql`、`roles.sql`、`devtool.sql` 新建一次性库，不连开发库。没有租户行和分区的租户号写不进任何租户业务表：`pgtest.NewTenant` 已经建好分区；测试里直接插入 `public.tenant` 的租户插入后调 `pgtest.UseTenantPartitions`，临时起名的租户号用 `pgtest.UseTenant`（已提交）或 `pgtest.CreateTenantTx`（在测试事务里，跟着回滚）。`pgtest.Main` 在每个测试包跑完后删掉租户行已被删掉的分区。测试库的连接账号是超级用户，不受行级安全限制，但不写 schema 的表名仍按 `search_path` 落到当前租户的分区：一个事务里先后进入几个租户的数据范围时，之后的查询落在最后进入的那个租户上。CI 的重置测试库配置只用于专用测试库，不能套用到开发或生产数据。
+- 每个数据库调用点（真正把 SQL 发给数据库的那次调用）都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。CI 的连库测试收集覆盖率，随后由「数据库调用点检查」（`hack/tools/sqlperf` 的 `callsites -strict`）列出没执行过的调用点并失败。只有确实测不了的写进 `hack/tools/sqlperf/callsites-allow.yaml`（「路径 函数 方法」加理由）；补上测试或删掉代码后，名单里对应的条目也要删。要外部服务的路径用测试里的假服务或注入点测，不算测不了。本地查：`scripts/vogo/perf/sqlperf.sh record` 生成 `callsites.json`。
 
 ### 15.3 仓库规则检查
 

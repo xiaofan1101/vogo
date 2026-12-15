@@ -60,11 +60,13 @@ type PortalHomeReq struct {
 	Host     string `json:"host" v:"max-length:255#content.host_too_long"`
 }
 
+// PortalHomeRes 是官网首页内容；HasDocs 表示有公开的文档（启用的文档分类下有已发布的文档），门户据此显示「文档中心」入口。
 type PortalHomeRes struct {
 	Site     PortalSiteConfigRes     `json:"site"`
 	Seo      PortalHomeSeo           `json:"seo"`
 	Blocks   []CmsBlockItem          `json:"blocks"`
 	Articles []CmsArticleSummaryItem `json:"articles"`
+	HasDocs  bool                    `json:"hasDocs"`
 }
 
 type PortalArticleListReq struct {

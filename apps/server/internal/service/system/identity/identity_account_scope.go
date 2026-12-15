@@ -8,6 +8,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/directory"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -77,7 +78,7 @@ func (n identityAccountNames) whereKeyword(query *gdb.Model, keyword string) *gd
 	if keyword == "" {
 		return query
 	}
-	pattern := "%" + keyword + "%"
+	pattern := pgmodel.LikeContains(keyword)
 	switch {
 	case n.username && n.displayName:
 		return query.Where("(username LIKE ? OR display_name LIKE ?)", pattern, pattern)

@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { preferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
@@ -241,6 +242,8 @@ export namespace JobCenterApi {
     startedTo?: string;
     status?: ExecutionStatus;
     triggerType?: ExecutionTriggerType;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface ExecutionShard {
@@ -353,6 +356,8 @@ export namespace JobCenterApi {
     jobId?: string;
     ruleId?: string;
     status?: AlertDeliveryStatus;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 }
 
@@ -458,9 +463,13 @@ export async function triggerJobApi(
   });
 }
 
-export async function getExecutionsApi(params: JobCenterApi.ExecutionListParams) {
+export async function getExecutionsApi(
+  params: JobCenterApi.ExecutionListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<JobCenterApi.PageResult<JobCenterApi.Execution>>(endpoints.executions, {
     params,
+    ...options,
   });
 }
 
@@ -556,12 +565,13 @@ export async function setAlertRuleStatusApi(ids: string[], enabled: boolean) {
   return requestClient.post(endpoints.alertRulesStatus, { enabled, ids });
 }
 
-export async function getAlertEventsApi(params: JobCenterApi.AlertEventListParams = {}) {
+export async function getAlertEventsApi(
+  params: JobCenterApi.AlertEventListParams = {},
+  options?: ListRequestOptions,
+) {
   return requestClient.get<JobCenterApi.PageResult<JobCenterApi.AlertEvent>>(
     endpoints.alertEvents,
-    {
-      params,
-    },
+    { params, ...options },
   );
 }
 

@@ -30,7 +30,7 @@ func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
 }
 
 func mapPortalHomeOutput(output *model.CmsPortalHomeOutput) *v1.PortalHomeRes {
-	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Seo: v1.PortalHomeSeo{SeoTitle: output.Seo.SeoTitle, SeoKeywords: output.Seo.SeoKeywords, SeoDescription: output.Seo.SeoDescription}, Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleSummaryItems(output.Articles)}
+	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Seo: v1.PortalHomeSeo{SeoTitle: output.Seo.SeoTitle, SeoKeywords: output.Seo.SeoKeywords, SeoDescription: output.Seo.SeoDescription}, Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleSummaryItems(output.Articles), HasDocs: output.HasDocs}
 }
 
 func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArticleListInput {

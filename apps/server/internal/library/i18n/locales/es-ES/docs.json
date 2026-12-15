@@ -1,4 +1,5 @@
 {
+  "docs.parent_invalid": "La categoría principal no es válida.",
   "docs.slug_required": "El identificador del documento es obligatorio.",
   "docs.slug_too_long": "El identificador del documento no puede superar los 200 caracteres."
 }

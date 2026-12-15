@@ -30,10 +30,6 @@ func NewProtectedPlatformPermissionError() error {
 	return inputerror.New(consts.CodeNoPermission, "menu.platform_permission_denied")
 }
 
-func ensureTenantMenuIdsAssignable(ctx context.Context, tenantId string, menuIds []int64) error {
-	return ensureTenantMenuIdsAssignableModel(dao.AdminMenu.Ctx(ctx), tenantId, menuIds, false)
-}
-
 func EnsureTenantMenuIdsAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
 	return ensureTenantMenuIdsAssignableModel(dao.AdminMenu.Ctx(ctx).TX(tx), tenantId, menuIds, true)
 }

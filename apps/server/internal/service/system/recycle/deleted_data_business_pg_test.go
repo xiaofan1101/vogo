@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
@@ -190,5 +191,53 @@ func TestDeletedDictionaryRequiresParentAndPreservesRecoverableReferencesPostgre
 			return err
 		}
 		return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "system:dict-data", Ids: []int64{dataID}})
+	})
+}
+
+// 平台在回收站恢复套餐时，套餐里的菜单要按当前平台菜单重新核对：菜单都还在、都能分给租户的照常恢复；菜单已删除的
+// 报 recycle.plan_menus_deleted；菜单是平台专属（权限码 platform: 开头）的报 menu.platform_permission_denied，和保存
+// 套餐时同一个判断。被拒的套餐留在回收站。防的是借恢复旧套餐把已删除或平台专属的菜单重新下发给租户。
+func TestDeletedPackageRestoreRechecksItsMenusPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		assignable, protected, removed := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
+		for id, code := range map[int64]string{assignable: "restore-plan:list", protected: "platform:restore-plan:list", removed: "restore-plan:removed"} {
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: id, TenantId: consts.DefaultTenantId, Name: fmt.Sprintf("RestorePlan%d", id), Title: "恢复套餐菜单",
+				Type: 3, AuthCode: fmt.Sprintf("%s:%d", code, id), Status: 1, Level: 1, TreePath: "0/"}).Insert(); err != nil {
+				return err
+			}
+		}
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: consts.DefaultTenantId, Id: removed}).Delete(); err != nil {
+			return err
+		}
+		packages := map[int64]string{}
+		for _, menu := range []int64{assignable, protected, removed} {
+			id := fmt.Sprintf("pkg_%d", snowflake.GenID())
+			packages[menu] = id
+			if _, err := dao.TenantPackage.Ctx(ctx).TX(tx).Data(do.TenantPackage{Id: id, Name: id, Code: id, Status: 1, MenuIds: gjson.New([]int64{menu, menu}), CreatedBy: f.Actor, DeletedAt: gtime.Now()}).Insert(); err != nil {
+				return err
+			}
+		}
+		restore := func(menu int64) error {
+			return DeletedData().Restore(ctx, &model.DeletedDataMutationInput{Resource: "tenant:package", Keys: []string{packages[menu]}})
+		}
+		if err := restore(assignable); err != nil {
+			return fmt.Errorf("a package whose menus are all assignable was not restored: %w", err)
+		}
+		if err := bizfixture.ExpectClientError(restore(protected), "menu.platform_permission_denied"); err != nil {
+			return fmt.Errorf("a package with a platform-only menu: %w", err)
+		}
+		if err := bizfixture.ExpectClientError(restore(removed), "recycle.plan_menus_deleted"); err != nil {
+			return fmt.Errorf("a package with a deleted menu: %w", err)
+		}
+		for menu, wantDeleted := range map[int64]bool{assignable: false, protected: true, removed: true} {
+			deletedAt, err := dao.TenantPackage.Ctx(ctx).TX(tx).Unscoped().Where(do.TenantPackage{Id: packages[menu]}).Value("deleted_at")
+			if err != nil {
+				return err
+			}
+			if deletedAt.IsEmpty() == wantDeleted {
+				return fmt.Errorf("package %s deleted=%v after the restore attempt, want %v", packages[menu], !deletedAt.IsEmpty(), wantDeleted)
+			}
+		}
+		return nil
 	})
 }

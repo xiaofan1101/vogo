@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "비밀번호 재설정",
   "operlog.actions.resolve": "경보 해결",
   "operlog.actions.restore": "삭제된 데이터 복원",
+  "operlog.actions.restore-rename-handled": "복원 시 이름 변경을 처리 완료로 표시",
   "operlog.actions.resume": "업로드 계속",
   "operlog.actions.retry": "다시 시도",
   "operlog.actions.review": "승인 처리",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "로컬 마스터 키 동기화",
   "operlog.modules.server-center": "Server 센터",
   "operlog.actions.sync-master-keys": "로컬 마스터 키 동기화",
-  "operlog.actions.scripts": "내장 스크립트"
+  "operlog.actions.scripts": "내장 스크립트",
+  "operlog.actions.restore-profile": "백업에서 프로필 복원",
+  "operlog.targets.tenant_member": "회원",
+  "operlog.actions.restore-finished": "백업 복원 완료"
 }

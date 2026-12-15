@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -68,6 +69,15 @@ func Issue(ctx context.Context) (Challenge, error) {
 	answer, err := randomAnswer()
 	if err != nil {
 		return Challenge{}, err
+	}
+	return issueWithAnswer(ctx, answer)
+}
+
+// IssueForTest 按给定答案生成一张验证码，和 Issue 存的一样（只存答案的哈希）。给在测试进程里起服务、
+// 要按真实流程提交验证码的测试（接口巡检）用；只能在测试进程里调用。
+func IssueForTest(ctx context.Context, answer string) (Challenge, error) {
+	if !testing.Testing() {
+		panic("captcha.IssueForTest is only for test binaries")
 	}
 	return issueWithAnswer(ctx, answer)
 }

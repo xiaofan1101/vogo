@@ -11,44 +11,6 @@ import (
 	"vogo/utility/snowflake"
 )
 
-func (r *tenantRestoreRewriter) rewriteFlowConfig(table string, row map[string]interface{}) error {
-	column := ""
-	switch table {
-	case "flow_definition":
-		column = "draft"
-	case "flow_version":
-		column = "config"
-	case "flow_instance":
-		column = "config_snapshot"
-	}
-	if column == "" {
-		return nil
-	}
-	config := restoreJSONObject(row[column])
-	steps, ok := config["steps"].([]interface{})
-	if !ok {
-		return nil
-	}
-	for _, entry := range steps {
-		step, ok := entry.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		for key, parent := range map[string]string{"userIds": "admin_user", "roleIds": "admin_role"} {
-			values := restoreStringSlice(step[key])
-			for i, id := range values {
-				mapped, found := r.lookupReference(parent, id)
-				if !found {
-					mapped = int64(0)
-				}
-				values[i] = stringFromJSON(mapped)
-			}
-			step[key] = values
-		}
-	}
-	row[column] = config
-	return nil
-}
 func prepareFlowRestore(tables map[string]json.RawMessage) error {
 	rowsByTable := map[string][]map[string]interface{}{}
 	ids := map[string]map[string]bool{}
@@ -115,8 +77,10 @@ func prepareFlowRestore(tables map[string]json.RawMessage) error {
 		case "running", "returned", "blocked":
 			row["status"] = "cancelled"
 			row["ended_at"] = now
-			// 系统写的记录：操作人留空（actor_id=0 读出时按查看人的语言显示为「系统」），意见存编码，读出时渲染。
-			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": snowflake.GenID(), "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "request_key": fm.SystemEventKey("restore", stringFromJSON(row["id"])), "request_hash": "", "created_at": now})
+			// 系统写的记录：操作人留空（actor_id=0 读出时按查看人的语言显示为「系统」），意见存编码，读出时渲染。流程事件按日志对待，
+			// 恢复只追加不删：同一份备份恢复几次，每次各记一条，请求键带上事件编号才不会和上一次的撞。
+			eventID := snowflake.GenID()
+			rowsByTable["flow_event"] = append(rowsByTable["flow_event"], map[string]interface{}{"id": eventID, "tenant_id": row["tenant_id"], "instance_id": row["id"], "task_id": 0, "actor_id": 0, "actor_name": "", "action": "restore_cancelled", "comment": "backup.restore_flow_cancelled", "text_params": map[string]interface{}{}, "request_key": fm.SystemEventKey("restore", stringFromJSON(row["id"]), strconv.FormatInt(eventID, 10)), "request_hash": "", "created_at": now})
 		}
 	}
 	for _, row := range rowsByTable["flow_task"] {

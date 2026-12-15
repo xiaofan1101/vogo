@@ -9,3 +9,8 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
 func LikeContains(keyword string) string {
 	return "%" + likeEscaper.Replace(keyword) + "%"
 }
+
+// LikePrefix 把搜索关键字写成「以它开头」的 LIKE/ILIKE 模式，转义规则同 LikeContains。
+func LikePrefix(keyword string) string {
+	return likeEscaper.Replace(keyword) + "%"
+}

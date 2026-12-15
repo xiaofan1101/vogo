@@ -153,9 +153,9 @@ func queryFieldOf(data TplData, col GenColumn) QueryField {
 			field.Value = "input." + col.GoName
 			switch field.Mode {
 			case consts.WhereModeLike:
-				field.Operator, field.Value = "ILIKE", "input."+col.GoName+`+"%"`
+				field.Operator, field.Value = "ILIKE", "pgmodel.LikePrefix(input."+col.GoName+")"
 			case consts.WhereModeLikeAll:
-				field.Operator, field.Value = "ILIKE", `"%"+input.`+col.GoName+`+"%"`
+				field.Operator, field.Value = "ILIKE", "pgmodel.LikeContains(input."+col.GoName+")"
 			}
 		case QueryKindBool:
 			field.GoType, field.TsType, field.Value = "*bool", "boolean", "*input."+col.GoName

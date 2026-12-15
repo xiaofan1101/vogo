@@ -84,11 +84,13 @@ type AlertEventListReq struct {
 	ExecutionId int64  `json:"executionId,string"`
 	Channel     string `json:"channel" v:"in:inbox,email,webhook#job.alert_channel_invalid"`
 	Status      string `json:"status" v:"in:queued,sending,sent,failed,cancelled#common.status_invalid"`
+	ExactTotal  bool   `json:"exactTotal" dc:"为 true 时总数数全（最多 10 秒，数不完仍返回 totalCapped）：页面拿到 totalCapped 后用同样的条件再请求一次，显示真实总数"`
 }
 
 type AlertEventListRes struct {
-	Items []AlertEventItem `json:"items"`
-	Total int              `json:"total"`
+	Items       []AlertEventItem `json:"items"`
+	Total       int              `json:"total"`
+	TotalCapped bool             `json:"totalCapped" dc:"总数超过 10000 条时为 true：total 停在 10000，只能翻看前 10000 条"`
 }
 
 type AlertEventRetryReq struct {

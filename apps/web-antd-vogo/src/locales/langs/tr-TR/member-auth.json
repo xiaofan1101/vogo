@@ -80,7 +80,6 @@
   "healthOk": "Bekleyen iş yok",
   "failedRevocations": "Yeniden denenecek yetki iptali görevleri",
   "attempts": "Deneme sayısı",
-  "orphanCredentials": "Gözden geçirilmesi gereken bağlantısız kimlik bilgileri",
-  "revokeHint": "Apple yetki iptalleri en fazla 8 kez otomatik olarak yeniden denenir; ağ erişimi veya şifre çözme anahtarı geri geldikten sonra başarısız görevleri yeniden gönderebilirsiniz. Görevler özgün imzalama materyalini korur; uygulama yapılandırmasının güncellenmesi geçmiş görevleri değiştirmez. Bağlantısız kimlik bilgilerinin elle gözden geçirilmesi gerekir.",
+  "revokeHint": "Apple yetki iptalleri en fazla 8 kez otomatik olarak yeniden denenir; ağ erişimi veya şifre çözme anahtarı geri geldikten sonra başarısız görevleri yeniden gönderebilirsiniz. Görevler özgün imzalama materyalini korur; uygulama yapılandırmasının güncellenmesi geçmiş görevleri değiştirmez.",
   "retry": "Yeniden gönder"
 }

@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import { computed, onMounted } from 'vue';
 
+import { copy } from './copy';
 import { useMember } from './member/use-member';
+import { tenantRestoring } from './site/restore-notice';
 import { useSite } from './site/use-site';
 import { templateRegistry } from './templates/registry';
 
@@ -23,8 +25,29 @@ onMounted(() => {
 </script>
 
 <template>
+  <div
+    v-if="tenantRestoring"
+    class="portal-restore-notice"
+    data-test="portal-restore-notice"
+    role="status"
+  >
+    {{ copy.restoreNotice }}
+  </div>
   <component :is="Layout" v-if="ready">
     <RouterView />
   </component>
   <div v-else aria-busy="true" class="portal-loading"></div>
 </template>
+
+<style scoped>
+/* 租户恢复数据期间的提示条：在页面最上方，不挡住页面内容。 */
+.portal-restore-notice {
+  padding: 8px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #7a4b00;
+  text-align: center;
+  background: #fff4d6;
+  border-bottom: 1px solid #f1d58a;
+}
+</style>

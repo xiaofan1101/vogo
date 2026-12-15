@@ -50,6 +50,7 @@
     "isPlatformSuperAdmin": "المسؤول الأعلى للمنصة",
     "gender": "الجنس",
     "validityState": "حالة الصلاحية",
+    "restoreRenamed": "أُعيدت تسميته عند الاستعادة",
     "fieldPermission": "رمز صلاحية الحقل",
     "menuId": "معرّف القائمة المفوَّضة",
     "isBuiltin": "مدمج في النظام",

@@ -108,10 +108,13 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - shared 下的租户业务表都是按 `tenant_id` 列表分区的父表，每个租户一个分区。租户的分区放在它自己的 schema `t_<租户号 sha256 的前 16 位>` 里（`tenancy.TenantSchema`，schema 注释是 `vogo tenant <租户号>`），表名、索引名和父表相同。父表不存数据；表结构、索引、约束只写在父表上，数据库自动带到每个分区，数据库也不允许分区单独改列。
 - 租户事务（`tenancy.SetTenantScopeTx`）的 `search_path` 是 `t_<本租户>, shared, public, pg_temp`（`pg_temp` 写在最后：不写时 PostgreSQL 最先找临时表，连接池里一条连接上建的同名临时表会遮住之后所有请求的业务表）：不写 schema 的租户表名直接落到本租户的分区，查询不经父表，规划和加锁只涉及这一张表。写了 `shared.` 的语句经过父表，必须带 `tenant_id = 值`（绑定参数也可以）的条件，连表、子查询的连接条件也带 `tenant_id`：只靠行级安全过滤时，数据库规划查询要把所有租户的分区都过一遍并全部加锁，租户一多会把锁表撑满（2000 个租户实测：规划从 0.03 毫秒涨到 40 毫秒、持有 8021 个锁，10 个这样的查询同时跑全部报 `out of shared memory`）。
 - 分区由 `manifest/sql/tenant_partitions.sql` 的数据库函数以建表账号的身份建和删，运行账号只能调用这两个函数：
-  - `vogo_create_tenant_partitions(租户号)`：建租户（`service/tenant`）、恢复租户（`service/tenant/backup`）时在写入租户数据之前、同一事务里经 `tenancy.EnsureTenantPartitionsTx` 调用。给每张父表建好这个租户的分区，并让分区的行级安全、策略、增删改查授权和索引名与父表一致；已建好的只做同步。挂分区先建独立表再 `ATTACH`，只对父表加 `SHARE UPDATE EXCLUSIVE` 锁，不挡其他租户读写；不用 `CREATE TABLE ... PARTITION OF`，它要独占父表。这把锁持有到建租户、恢复租户的事务提交，同时在建或恢复的别的租户要等它，等满 5 秒报 `tenant.partition_busy`（请稍后重试）。租户号哈希前缀与已有租户相撞时报 `tenant.id_unavailable`，换一个租户号即可。
+  - `vogo_create_tenant_partitions(租户号)`：建租户（`service/tenant` 的后台任务）、恢复租户（`service/tenant/backup`）时在写入租户数据之前、同一事务里经 `tenancy.EnsureTenantPartitionsTx` 调用。给每张父表建好这个租户的分区，分区不启用行级安全、没有策略，增删改查授权和索引名与父表一致；已建好的只做同步。挂分区先建独立表再 `ATTACH`，只对父表加 `SHARE UPDATE EXCLUSIVE` 锁，不挡其他租户读写；不用 `CREATE TABLE ... PARTITION OF`，它要独占父表。这把锁持有到建租户、恢复租户的事务提交，同时在建或恢复的别的租户要等它，等满 5 秒报 `tenant.partition_busy`（请稍后重试）。租户号哈希前缀与已有租户相撞时报 `tenant.id_unavailable`，换一个租户号即可。
+  - 建租户不在网页请求里做：挂一张分区的耗时随父表上已有的分区数增长，建一个租户约 8.5 毫秒 × 已有租户数（1000 个租户时 8.5 秒），请求里单条语句最多 30 秒（`tenancy.RequestStatementTimeout`），约 3500 个租户时就会超时。新增租户的请求只做校验，把输入写进 `public.tenant_provision`（租户号和域名先占住）就返回，管理员初始密码只存哈希、明文只在响应里出现一次；后台任务（`sTenant.StartProvisioner`，每 2 秒检查一次，新增、重试时立即检查）用 `FOR UPDATE SKIP LOCKED` 领一行，改成 running、租约 10 分钟，然后在一个事务里插入 `public.tenant`（含新增时填的配额覆盖值）、建分区、写默认运行环境、管理员、员工和角色菜单，并删掉这一行，所以租户出现在 `public.tenant` 里时已经全部建好。租户号、域名在排队之后被别的路径用掉这类确定性失败直接标为创建失败，其余失败按 10 秒、30 秒退避重试，第 3 次仍失败标为创建失败，由平台管理员在租户列表上方重试或取消。测试和接口巡检不起后台任务，新增租户后调用 `Tenant().ProcessProvisions` 把排队的建完。
   - `vogo_drop_tenant_partition(租户号, 表名)`：租户归档清除（`service/system/maintenance`）按数据库目录里这个租户实际有的分区（`tenancy.TenantPartitionTables`，含代码里还没登记、经 Archery 新加的表）经 `tenancy.DropTenantPartition` 逐张表调用，每张表一个短事务（删分区要独占父表）；只删已删除、已归档备份、清除时间已到的租户，平台租户 `default` 永远不删，删完最后一张时把它的空 schema 一起删掉。删表那一下（毫秒级）所有租户往这张表插入都要等（插入分区要锁父表核对分区范围），读、改、删和别的表不受影响；等锁期间排在它后面的这些语句也跟着等，所以拿不到锁 0.5 秒就放弃，下一批再删；还剩分区（含跳过的空分区）时租户不标已清除。这些前置条件记在 `public.tenant`、`public.tenant_backup_record` 里，运行账号能改这两张表，所以这道检查防的是程序走错流程，拦不住拿到运行账号的人（那样的人本来就能按任意租户号删光数据）。
   - `CALL public.vogo_sync_tenant_partitions();`：新增业务表、索引、行级安全策略或改了父表的授权（如换了运行账号名）后，由建表账号执行，给在用的和已删除还没开始清除的租户补分区并同步；每处理完一个租户提交一次，不能放在事务块里执行（存储过程因此不能带 `SET` 子句）。
-- 分区的行级安全、策略和全部表权限不会随父表自动变化，由上面的函数照抄父表；租户 schema 的权限照抄 shared。函数以建表账号的身份运行，线上的建表账号不要用超级用户。直接查别的租户的 schema 读不到行（策略按 `app.tenant_id` 过滤），写入别的租户号违反分区约束。
+- 父表启用并强制行级安全，分区不启用（2026-12-15 定）：分区约束保证一个分区里只有这个租户的行，运行账号经 search_path 只访问本租户的分区，分区上的行级安全过滤不掉任何行，却让 PostgreSQL 只肯把 leakproof 的条件当索引条件，关键字搜索的 `ILIKE`（三元组索引）、`jsonb @>`（GIN 索引）、`lower()` 这类条件在运行账号下全用不上，大租户只能全表扫（1000 万档实测：会员关键字搜索几秒，操作日志按对象查超过 60 秒；分区不启用后分别是 5 毫秒、0.1 毫秒以内）。经 `shared.<表>` 父表的查询仍受行级安全约束，只看得到 `app.tenant_id` 的行。
+- 分区不启用行级安全以后，直接写别的租户的 schema 名能读到那个租户的行，所以业务代码不写租户 schema 名，也不自己算它（`tenancy.TenantSchema` 只给租户库和测试辅助包用，`repocheck` 的 `TestBusinessCodeNeverNamesTenantSchemas` 检查）；写入别的租户号违反分区约束。
+- 分区的全部表权限不会随父表自动变化，由上面的函数照抄父表；租户 schema 的权限照抄 shared。函数以建表账号的身份运行，线上的建表账号不要用超级用户。
 - 按 `ctid` 删行（保留期清理）只用在不写 schema 的表名上：落到本租户的分区，`ctid` 只在一张表里唯一；经父表时不同分区会有相同的 `ctid`。
 - 数据库参数：在父表上改结构要同时锁住它的全部分区（每个租户一张），`max_locks_per_transaction` 要留足：锁表容量约等于 `max_locks_per_transaction × (max_connections + max_prepared_transactions)`，几千个租户时建议设到 512（改了要重启）。整库 `pg_dump` 要同时锁住约 104 × 租户数张表，用它时按这个数设（3000 个租户、max_connections 为 100 时至少 3120）。AWS RDS 的自动备份是存储卷快照加事务日志，不受表数量影响。
 
@@ -129,19 +132,20 @@ ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
 - 禁止对大表执行无索引的高频关联、排序、模糊前缀 `%keyword` 搜索或锁定扫描。
 - 日志、遥测、事件、队列和历史快照表必须定义保留期、分批清理策略及清理索引，禁止无限增长。清理不能留下孤儿记录（被引用的父记录随子记录一起删、等子记录清掉后再删，或清掉子记录的引用列），见[后端开发规范](backend.md)第 3.6 节。
 - 慢查询优化必须提供真实参数分布下的执行计划和基线；禁止仅凭 SQL 形状猜测索引效果。
-- 大表列表（日志、会员、文件、短信记录、任务执行、通知投递、流程实例等一个租户就能有几百万行的表）的页面接口，总数只数到 `pgmodel.ListTotalCap`（10000）条、只能翻到前 10000 条：列表接口在查询前调用 `pgmodel.WithCappedListTotal` 和 `pgmodel.CheckListPage`，总数用 `pgmodel.ListTotal` 数，超过时返回 `total=10000`、`totalCapped=true`，页面显示「10000+」（`#/utils/list-total`）。精确总数要把这个租户的行全数一遍（100 万行约 120 毫秒，和行数成正比），封顶后不到 1 毫秒；翻到第 5000 页要先跳过 10 万行（约 200 毫秒），封顶后最深的一页约 18 毫秒。导出、后台任务复用同一个列表查询时不带这个标记，总数照旧数全。新增这类大表列表时照做。
-- 关键字搜索（前后都带 `%` 的 `ILIKE`）的模式用 `pgmodel.LikeContains` 拼：关键字里的 `%`、`_`、`\` 按普通字符搜。大表上常搜的列建 trigram 索引（`USING gin (列 gin_trgm_ops)`，要 `public.sql` 里装的 `pg_trgm` 扩展）；一条搜索用 OR 查几列时每一列都要有，缺一列就只能全扫。trigram 至少要 3 个字符，更短的关键字仍按顺序扫，但列表总数封顶后扫到 10000 条命中就停。100 万行的日志按用户名搜，命中 200 条时从约 200 毫秒降到 2.5 毫秒。
+- 大表列表（日志、会员、文件、短信记录、任务执行、通知投递、流程实例等一个租户就能有几百万行的表）的页面接口，总数只数到 `pgmodel.ListTotalCap`（10000）条、只能翻到前 10000 条：列表接口在查询前调用 `pgmodel.WithCappedListTotal` 和 `pgmodel.CheckListPage`，总数用 `pgmodel.ListTotal` 数，超过时返回 `total=10000`、`totalCapped=true`。页面这时先显示「10000+ 条，正在统计总数」，再用同样的条件带 `exactTotal=true` 请求一次（控制器调用 `pgmodel.WithExactListTotal`）：这次总数数全，最多数 `pgmodel.ExactListTotalTimeout`（10 秒，用数据库的 `statement_timeout`，在保存点里设、数完回滚到保存点），数不完仍返回 `totalCapped=true`，页面显示「10000+」；不缓存，每次查询都重新数；翻页范围不变。门户等不用登录的接口不提供 `exactTotal`，免得匿名请求反复触发整表计数。精确总数要把这个租户的行全数一遍（100 万行约 120 毫秒，和行数成正比），封顶后不到 1 毫秒；翻到第 5000 页要先跳过 10 万行（约 200 毫秒），封顶后最深的一页约 18 毫秒。导出、后台任务复用同一个列表查询时不带这个标记，总数照旧数全。新增这类大表列表时照做。
+- 大数据量下各功能 SQL 的耗时用 SQL 大数据量性能测试（`scripts/vogo/perf/sqlperf.sh`，设计见 [SQL 大数据量性能测试](../design/2026-12-14-sql-performance-test.md)）检查：它采集连库测试发出的全部 SQL，到按档位造好的大库上逐条执行并判红黄绿。新加的表要在 `apps/server/hack/tools/sqlperf/profile.yaml` 登记它的类（仓库检查会拦）；连库测试没走到的功能测不到。
+- 关键字搜索（前后都带 `%` 的 `ILIKE`）的模式用 `pgmodel.LikeContains` 拼：关键字里的 `%`、`_`、`\` 按普通字符搜。大表上常搜的列建 trigram 索引（`USING gin (列 gin_trgm_ops)`，要 `public.sql` 里装的 `pg_trgm` 扩展）；同一条查询常和渠道、状态这类等值条件一起用时，把等值列放进同一个 GIN 索引（`USING gin (列 gin_trgm_ops, channel, status)`，要 `btree_gin` 扩展），在索引里一起求交，不用取出全部关键字命中再逐行回表筛；一条搜索用 OR 查几列时每一列都要有，缺一列就只能全扫。trigram 至少要 3 个字符，更短的关键字仍按顺序扫，但列表总数封顶后扫到 10000 条命中就停。100 万行的日志按用户名搜，命中 200 条时从约 200 毫秒降到 2.5 毫秒。
 
 ## PostgreSQL 专项规范
 
-- 租户业务表按项目当前模式启用并强制 RLS；租户上下文必须在事务内通过受控的 `set_config`/`SET LOCAL` 设置。
+- 租户业务表的父表启用并强制 RLS，租户分区不启用（见「租户分区」）；租户上下文必须在事务内通过受控的 `set_config`/`SET LOCAL` 设置。
 - 禁止把用户输入直接写入 `search_path`、schema、表名或排序表达式；所有动态标识符必须来自服务端白名单。
 - 软删除表的业务唯一性优先使用 `WHERE deleted_at IS NULL` 的部分唯一索引。
 - 按部分索引查数据时，查询条件要包含索引 `WHERE` 里的每一项。PostgreSQL 从查询条件推不出索引条件，就不会用这个索引，只能扫全表。例如 `uk_tenant_domain` 只收非空域名，按域名查租户要带上 `domain <> ''`，见 `consts.TenantDomainCondition`。
 - `jsonb` 只在需要结构查询、包含判断或局部更新时使用；GIN/GiST 索引必须由实际查询证明，禁止默认给所有 JSON 字段建 GIN 索引。
 - UPSERT 使用参数化 `INSERT ... ON CONFLICT`，冲突目标必须对应明确的唯一约束或唯一索引。
 - 禁止使用 `Raw(...).Value()` 执行 `INSERT/UPDATE/DELETE ... RETURNING`；需要返回值时使用 `Scan` 或 `Query`，不需要返回值时使用 `Exec + RowsAffected`。
-- 禁止生产请求链路执行 DDL、`VACUUM FULL`、无界大批量删除或长时间持锁操作；大表清理必须分批执行。例外：建租户、恢复租户、清除租户经 `tenant_partitions.sql` 的函数建删租户分区（见「租户分区」），锁和范围由函数限定。
+- 禁止生产请求链路执行 DDL、`VACUUM FULL`、无界大批量删除或长时间持锁操作；大表清理必须分批执行。例外：恢复租户在请求里经 `tenant_partitions.sql` 的函数建租户分区（见「租户分区」），锁和范围由函数限定；建租户、清除租户建删分区分别在后台任务和定时任务里做，不在请求链路上。
 - 生产新增大表索引必须评估普通 `CREATE INDEX` 的锁影响；需要并发创建时使用独立、不可包在事务中的 `CREATE INDEX CONCURRENTLY` 流程。
 
 ## MySQL 专项规范
@@ -176,6 +180,41 @@ Raw SQL 必须满足：
 - 事务内显式绑定传入的 `tx`，并保留租户、数据范围和软删除条件。
 - 对关键 SQL、影响行数、并发边界及两种方言差异编写测试。
 - 禁止散落长 SQL、复制多份同义 SQL 或通过字符串拼接复用 SQL 片段。
+
+## 部署前数据库要满足的条件
+
+上线或新建环境前，按下面逐条确认；用建表账号连上目标库执行文末的自检 SQL，有「不通过」的先处理。
+
+- **版本**：PostgreSQL 17 及以上（可视化建表的自增列在分区表上需要；本地和 CI 是 18.7）。
+- **扩展**：`public.sql` 开头安装 `pg_trgm`（关键字模糊搜索的 trigram 索引）和 `btree_gin`（关键字和等值筛选合成一个 GIN 索引，2026-12-15 维护人定）。两个都是 PostgreSQL 自带的附加模块，13 起是可信扩展：对本库有 CREATE 权限的账号就能装，不需要超级用户。装不上时初始化 SQL 在第一句就报错停下。
+
+  | 部署方式 | 要求 |
+  | --- | --- |
+  | 自建 | 装官方附加模块包（部分 Linux 发行版要单独装 `postgresql-contrib`；官方 Docker 镜像已带） |
+  | AWS RDS、Aurora | 对本库有 CREATE 权限即可；参数 `rds.allowed_extensions` 被收窄过时要包含这两个（默认全部放行） |
+  | Azure 灵活服务器 | 先在服务器参数 `azure.extensions` 里放行这两个，再用管理员账号（`azure_pg_admin` 角色）执行 |
+  | Google Cloud SQL | 用有 `cloudsqlsuperuser` 角色的账号执行（默认管理员账号有） |
+  | 阿里云、腾讯云、华为云 | 用实例的高权限（管理员）账号执行；普通账号能否安装没有核实，上线前实际执行一次确认 |
+
+- **账号**：建表账号执行初始化 SQL，一直保留本库的 CREATE 权限（每个租户建一个 schema），是 shared 下父表的属主，不用超级用户；执行顺序、分区函数和运行账号的要求见 [租户分区设计](../design/2026-12-14-tenant-partitions.md) 第六节。
+- **参数**：`max_locks_per_transaction` 建议 512（在父表上改结构要同时锁住所有分区）。这是静态参数，改了要重启，最好建实例时就设好。
+
+自检 SQL（每行一项，结果列出「通过」或原因）：
+
+```sql
+SELECT 'PostgreSQL 版本 ≥ 17' AS 检查项,
+       CASE WHEN current_setting('server_version_num')::int >= 170000 THEN '通过' ELSE '不通过：' || current_setting('server_version') END AS 结果
+UNION ALL
+SELECT '扩展 ' || e.name || ' 可安装', CASE WHEN a.name IS NOT NULL THEN '通过' ELSE '不通过：实例上没有这个扩展' END
+  FROM (VALUES ('pg_trgm'), ('btree_gin')) AS e(name) LEFT JOIN pg_available_extensions a ON a.name = e.name
+UNION ALL
+SELECT '当前账号对本库有 CREATE 权限', CASE WHEN has_database_privilege(current_database(), 'CREATE') THEN '通过' ELSE '不通过' END
+UNION ALL
+SELECT 'max_locks_per_transaction ≥ 512',
+       CASE WHEN current_setting('max_locks_per_transaction')::int >= 512 THEN '通过' ELSE '不通过：现在是 ' || current_setting('max_locks_per_transaction') END;
+```
+
+「可安装」只说明实例上有这个扩展；Azure 上还要确认已经放行，云上用普通账号时以实际执行 `CREATE EXTENSION` 为准。
 
 ## 初始化 SQL、结构变更与验证
 

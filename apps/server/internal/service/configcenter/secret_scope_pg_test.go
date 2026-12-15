@@ -21,6 +21,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	systemopenapi "vogo/internal/service/system/openapi"
+	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -288,6 +289,63 @@ func TestKeepingTheSecretCannotClearTheSensitiveFlagPostgres(t *testing.T) {
 		}
 		if !stored["is_secret"].Bool() || !envelope.IsEnvelope(stored["value"].String()) {
 			return fmt.Errorf("the secret item changed to is_secret=%v, encrypted=%v", stored["is_secret"].Bool(), envelope.IsEnvelope(stored["value"].String()))
+		}
+		return nil
+	})
+}
+
+// 编辑加密配置时不改值（前端不回显密文，或字段守卫把只读的值改成「保留原密文」）：只改备注等其他字段，原密文原样保留。
+// 保留的前提是库里那一项确实是密文、类型和键名都没变：密文绑定键名，改了键名就解不开；原来不是密文的项不能借
+// 「保留」把空值当成密文。被拒时库里的值不变。
+func TestKeepingTheSecretPreservesTheCiphertextOnlyForTheSameKeyPostgres(t *testing.T) {
+	withConfigSecretScopeFixture(t, func(fx configSecretScopeFixture) error {
+		stored := func(id int64) (gdb.Record, error) {
+			return dao.ConfigItem.Ctx(fx.keeper).TX(fx.tx).Where(do.ConfigItem{TenantId: fx.tenantID, Id: id}).Fields("key,value,value_type,is_secret,remark").One()
+		}
+		before, err := stored(fx.sourceSecretItem)
+		if err != nil {
+			return err
+		}
+		keep := func(id int64, key, valueType, remark string) error {
+			_, err := ConfigCenter().ItemSave(fx.keeper, model.ConfigCenterItemSaveInput{
+				Id: id, NamespaceId: fx.sourceNamespace, Key: key, ValueType: valueType, IsSecret: true, KeepSecret: true, Value: "", Status: 1, Remark: remark,
+			})
+			return err
+		}
+		if err := keep(fx.sourceSecretItem, "db.password", "string", "只改备注"); err != nil {
+			return fmt.Errorf("keeping the secret while editing the remark: %w", err)
+		}
+		after, err := stored(fx.sourceSecretItem)
+		if err != nil {
+			return err
+		}
+		if after["value"].String() != before["value"].String() || !after["is_secret"].Bool() || after["remark"].String() != "只改备注" {
+			return fmt.Errorf("keeping the secret must only change the remark, got is_secret=%v remark=%q, ciphertext kept=%v",
+				after["is_secret"].Bool(), after["remark"].String(), after["value"].String() == before["value"].String())
+		}
+		for _, tc := range []struct {
+			name, key, valueType string
+			id                   int64
+			want                 string
+		}{
+			{"renamed key", "db.password.renamed", "string", fx.sourceSecretItem, "config_center.keep_secret_key_changed"},
+			{"changed type", "db.password", "json", fx.sourceSecretItem, "config_center.keep_secret_type_changed"},
+			{"plain item", "timeout", "string", fx.sourcePlainItem, "config_center.keep_secret_not_secret"},
+		} {
+			if err := bizfixture.ExpectClientError(keep(tc.id, tc.key, tc.valueType, "被拒"), tc.want); err != nil {
+				return fmt.Errorf("%s: %w", tc.name, err)
+			}
+		}
+		secret, err := stored(fx.sourceSecretItem)
+		if err != nil {
+			return err
+		}
+		if secret["key"].String() != after["key"].String() || secret["value"].String() != after["value"].String() || secret["remark"].String() != after["remark"].String() {
+			return fmt.Errorf("a refused keep-secret save changed the secret item to key=%q remark=%q", secret["key"].String(), secret["remark"].String())
+		}
+		plain, err := stored(fx.sourcePlainItem)
+		if err != nil || plain["is_secret"].Bool() || plain["value"].String() != "3000" {
+			return fmt.Errorf("a refused keep-secret save changed the plain item to is_secret=%v value=%q (err=%v)", plain["is_secret"].Bool(), plain["value"].String(), err)
 		}
 		return nil
 	})

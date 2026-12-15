@@ -92,7 +92,16 @@ jobs:
           VOGO_REDIS_INTEGRATION_ADDR: 127.0.0.1:6379
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_deleted_test_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: '1'
+          VOGO_TEST_COVER_DIR: ${{ runner.temp }}/vogo-cover
         run: bash scripts/vogo/ci/test-postgres.sh
+
+      # 每个数据库调用点都要被连库测试执行过：没执行过的 SQL 没有测试保护，也进不了 SQL 性能测试。
+      # 确实测不了的写进 apps/server/hack/tools/sqlperf/callsites-allow.yaml 并写明理由。
+      - name: Check database call sites are tested
+        working-directory: apps/server
+        run: |
+          profiles=$(ls "${{ runner.temp }}"/vogo-cover/*.out | paste -sd, -)
+          go run ./hack/tools/sqlperf -out "${{ runner.temp }}/sqlperf" callsites -strict -coverprofile "$profiles"
 
       - name: Test CI runner safety and sequencing
         run: bash scripts/vogo/tests/ci_postgres_test.sh

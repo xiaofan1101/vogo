@@ -1,3 +1,5 @@
+import type { ListRequestOptions } from '#/api/request';
+
 import { requestClient } from '#/api/request';
 
 export namespace LoginLogApi {
@@ -20,15 +22,18 @@ export namespace LoginLogApi {
     status?: number;
     beginTime?: string;
     endTime?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 }
 
 /** 获取登录日志列表 */
-export async function getLoginLogListApi(params: LoginLogApi.ListParams) {
+export async function getLoginLogListApi(
+  params: LoginLogApi.ListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{ items: LoginLogApi.Item[]; total: number; totalCapped?: boolean }>(
     '/admin/login-log/list',
-    {
-      params,
-    },
+    { params, ...options },
   );
 }

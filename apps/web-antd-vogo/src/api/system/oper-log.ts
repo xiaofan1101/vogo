@@ -1,3 +1,5 @@
+import type { ListRequestOptions } from '#/api/request';
+
 import { requestClient } from '#/api/request';
 
 export namespace OperLogApi {
@@ -47,16 +49,19 @@ export namespace OperLogApi {
     status?: number;
     beginTime?: string;
     endTime?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 }
 
 /** 获取操作日志列表 */
-export async function getOperLogListApi(params: OperLogApi.ListParams) {
+export async function getOperLogListApi(
+  params: OperLogApi.ListParams,
+  options?: ListRequestOptions,
+) {
   return requestClient.get<{ items: OperLogApi.Item[]; total: number; totalCapped?: boolean }>(
     '/admin/oper-log/list',
-    {
-      params,
-    },
+    { params, ...options },
   );
 }
 

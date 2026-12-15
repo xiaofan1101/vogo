@@ -96,6 +96,7 @@ func Bind(group *ghttp.RouterGroup) {
 	group.Bind(member.Member.QRApprove)
 
 	group.Bind(docs.Docs.Tree)
+	group.Bind(docs.Docs.Documents)
 	group.Bind(docs.Docs.Search)
 	group.Bind(docs.Docs.Detail)
 	group.Bind(config.Config.Get)

@@ -2,7 +2,6 @@ package backup
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -61,9 +60,9 @@ func TestTenantBackupUploadToAPrivateAddressIsBlockedPostgres(t *testing.T) {
 	}
 }
 
-// 恢复先在事务外读完、解析完备份文件，再开恢复事务；读备份记录的短事务也在读文件前提交。
+// 恢复先在事务外读完、解析完备份文件，再开恢复事务；读备份记录、领取任务的短事务也在读文件前提交。
 // 防的是读一个很大（或很慢）的备份文件期间一直占着数据库连接和事务，拖住其他请求。
-// 备份文件换成命名管道：恢复读文件时会停在那里，这时本库不能有停在事务中的会话。
+// 备份文件换成命名管道：后台任务恢复时读文件会停在那里，这时本库不能有停在事务中的会话。
 func TestTenantRestoreReadsTheBackupFileOutsideAnyTransactionPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx, _ := operlog.WithRecorder(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}), 0)
@@ -82,10 +81,17 @@ func TestTenantRestoreReadsTheBackupFileOutsideAnyTransactionPostgres(t *testing
 		}
 	})
 
+	t.Cleanup(func() {
+		for _, table := range []string{"tenant_restore", "tenant_maintenance"} {
+			_, _ = g.DB().Exec(context.Background(), "DELETE FROM public."+table+" WHERE tenant_id=$1", tenantID)
+		}
+	})
+	if _, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backupID}); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backupID})
-		done <- err
+		done <- TenantBackup().ProcessRestores(context.Background())
 	}()
 	writer := openWhenRestoreReads(t, pipe, done)
 	t.Cleanup(func() { _ = writer.Close() })
@@ -147,7 +153,7 @@ func TestRestoringATenantBeingPurgedIsRejectedPostgres(t *testing.T) {
 			VALUES ($1,$1,1,NOW(),'purging',NOW(),NOW()-INTERVAL '1 minute')`, purging); err != nil {
 			return err
 		}
-		err := restoreTenantMetadataTx(ctx, tx, purging, purging, json.RawMessage(fmt.Sprintf(`{"id":%q}`, purging)))
+		err := restoreTenantMetadataTx(ctx, tx, purging)
 		if reason, _, ok := inputerror.ClientText(ctx, err); !ok || reason != "backup.tenant_purging" {
 			return fmt.Errorf("restoring a tenant being purged must return backup.tenant_purging, got %v", err)
 		}
@@ -164,7 +170,6 @@ func TestRestoreWaitsForAPurgeClaimInProgressPostgres(t *testing.T) {
 		WHERE id=$1`, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	rawTenant := json.RawMessage(fmt.Sprintf(`{"id":%q}`, tenantID))
 
 	contenderErr, err := pgtest.ContendWithHeldLocks(ctx, func(ctx context.Context, tx gdb.TX) error {
 		// 与清除任务领取租户（maintenance.ClaimTenantPurge）相同的写入，先不提交。
@@ -173,7 +178,7 @@ func TestRestoreWaitsForAPurgeClaimInProgressPostgres(t *testing.T) {
 		return err
 	}, func() error {
 		return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-			return restoreTenantMetadataTx(ctx, tx, tenantID, tenantID, rawTenant)
+			return restoreTenantMetadataTx(ctx, tx, tenantID)
 		})
 	})
 	if err != nil {

@@ -53,7 +53,7 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 		}
 		model = createdRange.Apply(model, "created_at")
 		if req.Code != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "code ILIKE ?"), "%"+strings.TrimSpace(req.Code)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "code ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Code)))
 		}
 		return model
 	}

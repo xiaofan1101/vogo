@@ -79,6 +79,12 @@ func (c *cUser) Unlock(ctx context.Context, req *v1.UserUnlockReq) (res *v1.User
 	return &v1.UserUnlockRes{}, err
 }
 
+// RestoreRenameHandled 把恢复备份时的自动改名标记为已处理。
+func (c *cUser) RestoreRenameHandled(ctx context.Context, req *v1.UserRestoreRenameHandledReq) (res *v1.UserRestoreRenameHandledRes, err error) {
+	err = systemuser.User().MarkRestoreRenameHandled(ctx, req.Id)
+	return &v1.UserRestoreRenameHandledRes{}, err
+}
+
 func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.UserCSVImportRes, error) {
 	if req.File == nil {
 		return nil, inputerror.New(consts.CodeParamMissing, "user.import_file_required")

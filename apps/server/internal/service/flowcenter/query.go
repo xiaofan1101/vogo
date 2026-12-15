@@ -137,11 +137,17 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 		if e = pgmodel.CheckListPage(ctx, p, n); e != nil {
 			return e
 		}
+		pageModel, e := keywordPageModel(ctx, tx, m, q.Keyword, total, totalCapped)
+		if e != nil || pageModel == nil {
+			return e
+		}
 		var rows []struct {
 			entity.FlowInstance
 			Overdue bool `json:"overdue"`
 		}
-		if e = m.Fields(instanceFields+","+overdue+" AS overdue").OrderDesc("i.created_at,i.id").Page(p, n).Scan(&rows); e != nil {
+		// 两列分开写倒序：OrderDesc("i.created_at,i.id") 只给最后一列加 DESC，创建时间会变成正序，也用不上
+		// flow_instance_list_idx (tenant_id, created_at DESC, id DESC)，只能把命中的实例全部取出来排序。
+		if e = pageModel.Fields(instanceFields+","+overdue+" AS overdue").OrderDesc("i.created_at").OrderDesc("i.id").Page(p, n).Scan(&rows); e != nil {
 			return e
 		}
 		for _, r := range rows {
@@ -153,6 +159,27 @@ func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instanc
 	})
 	return
 }
+
+// keywordPageModel 返回取这一页用的查询。带关键字、命中不超过列表上限（ListTotal 已经数准了）时，先不排序地取出全部
+// 命中的编号（按 trigram 索引找），再在这些编号里按时间倒序取一页；没有命中时返回 nil。
+// 直接带关键字按时间倒序取一页时，规划器按 trigram 的估算（统计信息抽样粗，稀有的词也估成约 1%）顺着
+// flow_instance_list_idx 往下找、边找边比关键字，命中少时几乎要把这个租户的实例全扫一遍（100 万行要几十秒）。
+// 命中超过上限时照常查：命中多，顺着时间索引往下找很快就能凑够前面的页。
+func keywordPageModel(ctx context.Context, tx gdb.TX, m *gdb.Model, keyword string, total int, totalCapped bool) (*gdb.Model, error) {
+	if keyword == "" || totalCapped || total > pgmodel.ListTotalCap {
+		return m, nil
+	}
+	values, e := m.Clone().Fields("i.id").Array()
+	if e != nil || len(values) == 0 {
+		return nil, e
+	}
+	ids := make([]int64, 0, len(values))
+	for _, value := range values {
+		ids = append(ids, value.Int64())
+	}
+	return dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).WhereIn("i.id", ids), nil
+}
+
 func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages) (out fm.Detail, err error) {
 	if err = require(ctx, "flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"); err != nil {
 		return
@@ -214,7 +241,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 		}
 		out.Events = []fm.Event{}
 		var tasks []entity.FlowTask
-		if e = taskQuery.Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").OrderDesc("round,step_index,id").Page(taskPage, 20).Scan(&tasks); e != nil {
+		if e = taskQuery.Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").OrderDesc("round").OrderDesc("step_index").OrderDesc("id").Page(taskPage, 20).Scan(&tasks); e != nil {
 			return e
 		}
 		for _, task := range tasks {
@@ -230,7 +257,7 @@ func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages)
 			out.PendingTasks = append(out.PendingTasks, taskOutput(task))
 		}
 		var events []entity.FlowEvent
-		if e = eventQuery.Fields("id,actor_id,actor_name,action,comment,text_params,created_at").OrderDesc("created_at,id").Page(eventPage, 50).Scan(&events); e != nil {
+		if e = eventQuery.Fields("id,actor_id,actor_name,action,comment,text_params,created_at").OrderDesc("created_at").OrderDesc("id").Page(eventPage, 50).Scan(&events); e != nil {
 			return e
 		}
 		for _, v := range events {

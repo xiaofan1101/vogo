@@ -9,9 +9,7 @@ func mapOAuthHealth(out *model.MemberAuthHealth, err error) (*v1.OAuthHealthRes,
 	if err != nil || out == nil {
 		return nil, err
 	}
-	res := &v1.OAuthHealthRes{
-		OrphanCredentials: out.OrphanCredentials,
-	}
+	res := &v1.OAuthHealthRes{}
 	if out.FailedRevocations != nil {
 		res.FailedRevocations = make([]v1.OAuthRevokeItem, 0, len(out.FailedRevocations))
 		for _, item := range out.FailedRevocations {

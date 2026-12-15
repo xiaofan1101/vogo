@@ -34,10 +34,8 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	tenantID := fmt.Sprintf("restore_logs_%d", snowflake.GenID()%1_000_000_000)
-	if _, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "日志租户", ContactName: "联系人", PackageId: packageID.String(),
-		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1}); err != nil {
-		t.Fatal(err)
-	}
+	createTenantNow(t, ctx, &model.TenantEditInput{Id: tenantID, Name: "日志租户", ContactName: "联系人", PackageId: packageID.String(),
+		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1})
 	memberID := snowflake.GenID()
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO tenant_member (id,tenant_id,user_id,username,points,balance,local_login_enabled) VALUES ($1,$2,'ab12345678',$3,10,100,false)`,
 		memberID, tenantID, fmt.Sprintf("restore_member_%d", memberID))
@@ -48,7 +46,7 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 	}
 	afterBackup := writeTenantLogs(t, ctx, tenantID, memberID)
 	execTenantSQL(t, ctx, tenantID, `UPDATE tenant_member SET points=15,balance=150 WHERE tenant_id=$1 AND id=$2`, tenantID, memberID)
-	if _, err = tenantbackup.TenantBackup().Restore(ctx, &model.TenantBackupRestoreInput{Id: backup.Id}); err != nil {
+	if _, err = restoreBackupAndWait(ctx, backup.Id); err != nil {
 		t.Fatal(err)
 	}
 	for table, ids := range beforeBackup {

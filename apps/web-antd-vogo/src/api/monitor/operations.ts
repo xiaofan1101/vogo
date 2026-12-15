@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -181,11 +182,12 @@ export function testAlertChannelApi(channel: string, receiver: string) {
   });
 }
 
-export function getAlertIncidentListApi(params: Record<string, any>) {
-  return requestClient.get<{ items: MonitorOperationsApi.AlertIncidentItem[]; total: number }>(
-    '/admin/monitor/alert-incidents/list',
-    { params },
-  );
+export function getAlertIncidentListApi(params: Record<string, any>, options?: ListRequestOptions) {
+  return requestClient.get<{
+    items: MonitorOperationsApi.AlertIncidentItem[];
+    total: number;
+    totalCapped?: boolean;
+  }>('/admin/monitor/alert-incidents/list', { params, ...options });
 }
 
 export function getAlertIncidentDetailApi(id: string) {

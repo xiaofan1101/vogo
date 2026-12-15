@@ -374,7 +374,7 @@ func TestNotificationLeaseRetentionAndQueryPlansPostgres(t *testing.T) {
 		}
 		for _, query := range []struct{ sql, index string }{
 			{"SELECT id FROM notification_delivery WHERE tenant_id=? AND status='queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED", "notification_delivery_claim_idx"},
-			{"SELECT id FROM notification_delivery WHERE tenant_id=? AND status IN ('sent','failed','unknown','cancelled') AND created_at<now()-interval '90 days' ORDER BY created_at,id LIMIT 250", "notification_delivery_retention_idx"},
+			{"SELECT id FROM notification_delivery WHERE tenant_id=? AND status IN ('sent','failed','unknown','cancelled') AND created_at<now()-interval '90 days' ORDER BY created_at,id LIMIT 250", "idx_notification_delivery_created"},
 			{"SELECT id FROM notification_delivery WHERE tenant_id=? AND status='sending' AND lease_until<now() ORDER BY lease_until,id LIMIT 100", "notification_delivery_lease_idx"},
 		} {
 			plan, err := tx.GetAll("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+query.sql, consts.DefaultTenantId)

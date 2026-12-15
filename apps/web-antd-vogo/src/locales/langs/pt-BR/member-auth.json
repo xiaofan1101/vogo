@@ -80,7 +80,6 @@
   "healthOk": "Nada requer atenção",
   "failedRevocations": "Revogações com falha a repetir",
   "attempts": "Tentativas",
-  "orphanCredentials": "Credenciais órfãs que exigem revisão",
-  "revokeHint": "As revogações da Apple são repetidas até 8 vezes. Tente novamente após restaurar o acesso à rede ou as chaves de descriptografia. As tarefas mantêm as credenciais de assinatura originais; atualizações do aplicativo não reescrevem tarefas antigas. Revise as credenciais órfãs manualmente.",
+  "revokeHint": "As revogações da Apple são repetidas até 8 vezes. Tente novamente após restaurar o acesso à rede ou as chaves de descriptografia. As tarefas mantêm as credenciais de assinatura originais; atualizações do aplicativo não reescrevem tarefas antigas.",
   "retry": "Reenviar"
 }

@@ -2,10 +2,11 @@ package backup
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -27,14 +28,12 @@ import (
 	"vogo/internal/library/objectstore"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
-	"vogo/internal/library/relations"
 	"vogo/internal/library/tenancy"
 	tenantvalidation "vogo/internal/library/tenancy/validation"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	commerceservice "vogo/internal/service/commerce"
 	systemconfig "vogo/internal/service/system/config"
-	systemdict "vogo/internal/service/system/dict"
+	systemsession "vogo/internal/service/system/session"
 	systemstorage "vogo/internal/service/system/storage"
 	"vogo/utility/snowflake"
 )
@@ -46,18 +45,6 @@ type tenantBackupSnapshot struct {
 	CreatedAt    string                     `json:"createdAt"`
 	PublicTables map[string]json.RawMessage `json:"publicTables"`
 	TenantTables map[string]json.RawMessage `json:"tenantTables"`
-}
-
-type restoredTenantMetadata struct {
-	Raw       json.RawMessage
-	PackageId string
-}
-
-type tenantRestoreRewriter struct {
-	oldTenantId string
-	newTenantId string
-	nextId      func() int64
-	idMaps      map[string]map[string]interface{}
 }
 
 // tenantBackupStorageResult 是备份同步到存储后的定位；对象存储里的备份是私有对象，下载时临时签名，不保存公开地址。
@@ -251,7 +238,8 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 		        COALESCE(to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS started_at,
 		        COALESCE(to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS finished_at,
 		        CASE WHEN status='queued' THEN COALESCE(to_char(next_attempt_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') ELSE '' END AS next_attempt_at,
-		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at,
+		        `+tenantBackupRestorableSQL+` AS restorable`).
 		Order("created_at DESC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -265,6 +253,11 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 	}
 	return &model.TenantBackupListOutput{Items: items, Total: total}, nil
 }
+
+// tenantBackupRestorableSQL 是列表里一份备份在租户这一侧能不能恢复：租户还在、数据没有清除也不在清除中（见 tenantRestoreTarget），
+// 并且备份不早于租户这次开通（见 ensureBackupAfterTenantOpened）。不能恢复的只显示下载。
+const tenantBackupRestorableSQL = `EXISTS (SELECT 1 FROM public.tenant t WHERE t.id = tenant_backup_record.tenant_id
+		          AND t.archive_status NOT IN ('purging', 'purged') AND t.created_at <= tenant_backup_record.created_at)`
 
 // localizeTenantBackupItem 按查看人的语言渲染系统写的文字：失败原因全部由系统写入（存编码）；备注只有删除前归档
 // （type=archive）是系统写的，人工备份的备注是用户填写的内容，原样返回。没有登记的值原样返回。
@@ -356,26 +349,29 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 	if record.Path == "" || record.Status != "success" {
 		return nil, inputerror.New(consts.CodeParamInvalid, "backup.not_found_or_unfinished")
 	}
-	targetTenantId := strings.TrimSpace(req.TenantId)
-	if targetTenantId == "" {
-		targetTenantId = record.TenantId
-	}
-	if err := tenantvalidation.ValidateTenantId(targetTenantId); err != nil {
+	// 备份只能恢复回它所属的租户（2026-12-15 维护人定：不提供把旧数据恢复到新租户上），接口没有目标租户参数。
+	tenantId := record.TenantId
+	if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_restore_backup"); err != nil {
 		return nil, err
 	}
-	for _, tenantId := range []string{record.TenantId, targetTenantId} {
-		if err := tenantvalidation.RejectPlatformTenant(tenantId, "tenant.platform_tenant_cannot_restore_backup"); err != nil {
-			return nil, err
-		}
-	}
-	if err := s.restoreFromPath(ctx, record.Path, record.TenantId, targetTenantId, req.Name); err != nil {
+	if err := ensureBackupAfterTenantOpened(ctx, req.Id, tenantId); err != nil {
 		return nil, err
 	}
-	operlog.Record(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
-	// 恢复会覆盖租户的系统参数、字典和所属套餐，相关缓存要重新读取。
-	systemconfig.Config().InvalidatePublicProfile(ctx, targetTenantId)
-	systemdict.InvalidateDictOptions(ctx, targetTenantId)
-	return &model.TenantBackupRestoreOutput{TenantId: targetTenantId}, nil
+	// 数据已清除、正在清除的租户和不在了的备份文件发起时就拒绝；后台任务执行时还会再核对一遍。
+	if _, err := loadTenantRestoreTarget(ctx, tenantId); err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(record.Path); errors.Is(err, fs.ErrNotExist) {
+		return nil, inputerror.Invalid("backup.file_not_found")
+	}
+	// 接口只登记恢复任务并让租户进入维护状态（只能看、不能改），由后台任务写回数据（见 tenant_restore_worker.go），不受请求超时限制。
+	id, err := createTenantRestore(ctx, tenantId, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	operlog.Record(ctx, "tenant_backup", "restore", tenantId, nil, map[string]interface{}{"backupId": req.Id, "restoreId": id})
+	wakeTenantRestoreWorker()
+	return &model.TenantBackupRestoreOutput{Id: id, TenantId: tenantId, Status: tenantRestoreQueued}, nil
 }
 
 func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
@@ -591,155 +587,88 @@ func putTenantBackupObject(ctx context.Context, target systemstorage.BackupStora
 	return tenantBackupStorageResult{Driver: target.Driver, ObjectKey: key}, nil
 }
 
-func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantId, targetTenantId, targetName string) error {
-	raw, err := os.ReadFile(path)
+// restoreFromPath 把备份恢复回它所属的租户（在用，或已删除、数据还没清除）：租户自己的业务数据回到备份时的样子，
+// 日志、会员数据、平台维护的订单等记录保持恢复前的现状。返回账号名撞上、换了名字的管理员。finishTx 在恢复事务提交前执行
+// （后台任务在这里核对租约、记下成功并解除维护），和写回的数据一起提交。
+func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, tenantId string, finishTx func(context.Context, gdb.TX, tenantRestoreResult) error) ([]adminRename, error) {
+	// 读备份文件之前先看租户的状态：数据已清除、正在清除时不用读文件就能拒绝。
+	target, err := loadTenantRestoreTarget(ctx, tenantId)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// 与下载一致：记录还在、文件已经不在（被运维清理或共享卷没挂上）时告诉操作人文件不存在。
+		return nil, inputerror.Invalid("backup.file_not_found")
+	}
+	if err != nil {
+		return nil, err
 	}
 	var snapshot tenantBackupSnapshot
 	if err = json.Unmarshal(raw, &snapshot); err != nil {
-		return err
+		return nil, err
 	}
-	if snapshot.TenantId != sourceTenantId {
-		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_mismatch")
+	if snapshot.TenantId != tenantId {
+		return nil, inputerror.New(consts.CodeParamInvalid, "backup.tenant_mismatch")
+	}
+	if tenantRow := snapshot.PublicTables["tenant"]; len(tenantRow) == 0 || string(tenantRow) == "{}" {
+		return nil, inputerror.New(consts.CodeParamInvalid, "backup.tenant_metadata_missing")
 	}
 	if err = validateEmployeeRestoreLinks(snapshot.TenantTables); err != nil {
-		return err
+		return nil, err
 	}
 	if err = validateTenantRestoreNaturalReferences(snapshot.TenantTables); err != nil {
-		return err
+		return nil, err
 	}
 
-	metadata, err := buildRestoredTenantMetadata(ctx, sourceTenantId, targetTenantId, targetName, snapshot.PublicTables["tenant"])
+	tables := snapshot.TenantTables
+	backupAvatars, err := dropMemberRestore(tables)
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	if err := prepareMemberAuthRestore(snapshot.TenantTables); err != nil {
-		return err
+	dropAttachmentChunkUploadRestore(tables)
+	dropLogRestore(tables)
+	dropAdminSecurityRestore(tables)
+	if err := prepareFlowRestore(tables); err != nil {
+		return nil, err
 	}
-	dropAttachmentChunkUploadRestore(snapshot.TenantTables)
-	dropLogRestore(snapshot.TenantTables, sourceTenantId == targetTenantId)
-	publicTables := snapshot.PublicTables
-	tenantTables := snapshot.TenantTables
-	if sourceTenantId != targetTenantId {
-		rewriter := newTenantRestoreRewriter(sourceTenantId, targetTenantId, snowflake.GenID)
-		publicTables, err = rewriter.rewriteTableSet(ctx, snapshot.PublicTables, tenantBackupPublicArrayTables)
-		if err != nil {
-			return err
-		}
-		tenantTables, err = rewriter.rewriteTableSet(ctx, snapshot.TenantTables, tenancy.TenantScopedTableNames())
-		if err != nil {
-			return err
-		}
+	if err := prepareIdentityRestore(tables); err != nil {
+		return nil, err
 	}
-
-	if err := prepareFlowRestore(tenantTables); err != nil {
-		return err
+	if err := prepareNotificationRestore(tables); err != nil {
+		return nil, err
 	}
-	if err := prepareIdentityRestore(tenantTables); err != nil {
-		return err
+	if err := prepareManagedAPIRestore(ctx, tables); err != nil {
+		return nil, err
 	}
-	if err := prepareNotificationRestore(tenantTables); err != nil {
-		return err
-	}
-	if err := prepareManagedAPIRestore(ctx, tenantTables); err != nil {
-		return err
-	}
-	// 同租户恢复只回滚租户自己的业务数据：配额覆盖和订单、支付、退款、发票、合同等交易记录由平台维护，不跟着回滚。
-	// 菜单和授权恢复后按租户的套餐重新同步（同租户按当前套餐，恢复成新租户按备份里的套餐），不能超出套餐；套餐缺失时拒绝恢复。
-	sameTenant := sourceTenantId == targetTenantId
+	// 菜单和授权恢复后按租户现在的套餐重新同步，不能超出套餐；套餐缺失时拒绝恢复。删除套餐时会检查归档未清除的租户，
+	// 所以已删除、数据还没清除的租户的套餐还在。
 	if restoredMenuSync == nil {
-		return inputerror.New(consts.CodeParamInvalid, "backup.menu_sync_unavailable")
+		return nil, inputerror.New(consts.CodeParamInvalid, "backup.menu_sync_unavailable")
 	}
-	packageId := metadata.PackageId
-	if sameTenant {
-		current, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: targetTenantId}).Value(dao.Tenant.Columns().PackageId)
+	syncMenus, err := restoredMenuSync(ctx, tenantId, target.PackageId)
+	if err != nil {
+		return nil, err
+	}
+
+	var result tenantRestoreResult
+	if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		result, err = applyTenantRestoreTx(ctx, tx, tenantRestoreWrite{
+			tenantId: tenantId, tables: tables, backupAvatars: backupAvatars, syncMenus: syncMenus,
+		})
 		if err != nil {
 			return err
 		}
-		packageId = current.String()
+		return finishTx(ctx, tx, result)
+	}); err != nil {
+		return nil, err
 	}
-	syncMenus, err := restoredMenuSync(ctx, targetTenantId, packageId)
-	if err != nil {
-		return err
+	// 恢复后全部管理员要重新登录：会话版本已在事务里换新，提交后再清在线会话缓存（和踢下线一样）。
+	for _, userId := range result.expiredAdmins {
+		systemsession.CleanupAdminSessionCache(ctx, tenantId, userId)
 	}
-
-	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if err := restoreTenantMetadataTx(ctx, tx, sourceTenantId, targetTenantId, metadata.Raw); err != nil {
-			return err
-		}
-		// 恢复成新租户、恢复已清除的租户时它还没有分区；已有的分区只做同步。恢复的数据都写进这些分区。
-		if err := tenancy.EnsureTenantPartitionsTx(ctx, tx, targetTenantId); err != nil {
-			return err
-		}
-
-		for _, table := range tenantBackupPublicArrayTables {
-			rawRows, ok := publicTables[table]
-			if !ok || sameTenant {
-				continue
-			}
-			if _, err := tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM public.%s WHERE tenant_id = $1", table), targetTenantId); err != nil {
-				return err
-			}
-			if string(rawRows) == "[]" {
-				continue
-			}
-			if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
-				INSERT INTO public.%s
-				SELECT * FROM jsonb_populate_recordset(NULL::public.%s, $1::jsonb)
-			`, table, table), string(rawRows)); err != nil {
-				return err
-			}
-		}
-
-		if err := tenancy.SetTenantScopeTx(ctx, tx, targetTenantId); err != nil {
-			return err
-		}
-		wallets := ""
-		if sameTenant {
-			var err error
-			if wallets, err = captureMemberWalletsTx(ctx, tx, targetTenantId); err != nil {
-				return err
-			}
-		}
-		for _, table := range tenancy.TenantScopedTableNames() {
-			rawRows, ok := tenantTables[table]
-			if !ok {
-				continue
-			}
-			qualified, err := tenancy.TenantQualifiedTable(table)
-			if err != nil {
-				return err
-			}
-			deleteSQL, args := fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1", qualified), []any{targetTenantId}
-			if table == "sys_config" {
-				// 恢复不回滚认证状态：会员短信登录配置保留目标租户现有的值，备份里的旧值已在 prepareMemberAuthRestore 去掉。
-				deleteSQL, args = deleteSQL+" AND key <> $2", append(args, systemconfig.MemberSMSLoginKey)
-			}
-			if _, err := tx.ExecContext(ctx, deleteSQL, args...); err != nil {
-				return err
-			}
-			if string(rawRows) == "[]" {
-				continue
-			}
-			if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
-				INSERT INTO %s
-				SELECT * FROM jsonb_populate_recordset(NULL::%s, $1::jsonb)
-			`, qualified, qualified), string(rawRows)); err != nil {
-				return err
-			}
-		}
-		if sameTenant {
-			if err := restoreMemberWalletsTx(ctx, tx, targetTenantId, wallets); err != nil {
-				return err
-			}
-		}
-		if err := restoreManagedAPILocatorsTx(ctx, tx, targetTenantId, tenantTables); err != nil {
-			return err
-		}
-		return syncMenus(ctx, tx)
-	})
+	return result.renamedAdmins, nil
 }
 
 // restoredMenuSync 由租户模块注册：在恢复事务外读取套餐和平台菜单模板，返回在恢复事务内执行的菜单同步。
@@ -808,31 +737,17 @@ func validateTenantRestoreNaturalReferences(tables map[string]json.RawMessage) e
 	return nil
 }
 
-func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, targetTenantId string, rawTenant json.RawMessage) error {
-	if len(rawTenant) == 0 || string(rawTenant) == "{}" {
-		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_metadata_missing")
-	}
-	var existing struct {
-		Id            string `json:"id"`
-		ArchiveStatus string `json:"archive_status"`
-	}
+// restoreTenantMetadataTx 锁住租户行，核对租户还能恢复（loadTenantRestoreTarget 之后清除任务可能开始或做完了清除），
+// 再清掉删除状态：已删除、数据还没清除的租户恢复后回到正常状态，在用的租户不变。
+func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, tenantId string) error {
+	var target tenantRestoreTarget
 	if err := tx.Ctx(ctx).Raw(`
 		SELECT id,archive_status FROM public.tenant WHERE id=$1 FOR UPDATE
-	`, targetTenantId).Scan(&existing); err != nil && !pgmodel.IsNoRows(err) {
+	`, tenantId).Scan(&target); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
-	if sourceTenantId != targetTenantId && existing.Id != "" {
-		return inputerror.New(consts.CodeParamInvalid, "backup.target_tenant_exists")
-	}
-	if existing.Id == "" {
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO public.tenant
-			SELECT * FROM jsonb_populate_record(NULL::public.tenant, $1::jsonb)
-		`, string(rawTenant))
-		return restoredDomainConflict(err)
-	}
-	if existing.ArchiveStatus == "purging" {
-		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_purging")
+	if err := target.restoreRejection(); err != nil {
+		return err
 	}
 	_, err := tx.ExecContext(ctx, `
 		UPDATE public.tenant
@@ -843,7 +758,7 @@ func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, tar
 		       purge_after = NULL,
 		       updated_at = NOW()
 		 WHERE id = $1
-	`, targetTenantId)
+	`, tenantId)
 	return restoredDomainConflict(err)
 }
 
@@ -853,464 +768,6 @@ func restoredDomainConflict(err error) error {
 		return inputerror.New(consts.CodeParamInvalid, "backup.tenant_domain_taken")
 	}
 	return err
-}
-
-// buildRestoredTenantMetadata 生成恢复后的租户行。恢复成另一个租户且没填新名称时，名称用「原名称（恢复）」，
-// 后缀按发起恢复的平台管理员的界面语言写入：写进去之后就是租户名称数据，可以再改，读出不翻译。
-func buildRestoredTenantMetadata(ctx context.Context, sourceTenantId, targetTenantId, targetName string, rawTenant json.RawMessage) (restoredTenantMetadata, error) {
-	if len(rawTenant) == 0 || string(rawTenant) == "{}" {
-		return restoredTenantMetadata{}, inputerror.New(consts.CodeParamInvalid, "backup.tenant_metadata_missing")
-	}
-	var row map[string]interface{}
-	if err := json.Unmarshal(rawTenant, &row); err != nil {
-		return restoredTenantMetadata{}, err
-	}
-
-	if sourceTenantId != targetTenantId {
-		row["id"] = targetTenantId
-		if name := strings.TrimSpace(targetName); name != "" {
-			row["name"] = name
-		} else if oldName := strings.TrimSpace(stringFromJSON(row["name"])); oldName != "" {
-			row["name"] = i18n.T(ctx, "backup.restored_tenant_name", i18n.Params{"name": oldName})
-		} else {
-			row["name"] = targetTenantId
-		}
-		row["domain"] = ""
-	}
-
-	row["deleted_by"] = nil
-	row["deleted_at"] = nil
-	row["archive_status"] = "active"
-	row["archived_at"] = nil
-	row["purge_after"] = nil
-	row["updated_at"] = time.Now().UTC().Format(time.RFC3339)
-
-	raw, err := json.Marshal(row)
-	if err != nil {
-		return restoredTenantMetadata{}, err
-	}
-	return restoredTenantMetadata{Raw: raw, PackageId: stringFromJSON(row["package_id"])}, nil
-}
-
-func newTenantRestoreRewriter(oldTenantId, newTenantId string, nextId func() int64) *tenantRestoreRewriter {
-	return &tenantRestoreRewriter{
-		oldTenantId: oldTenantId,
-		newTenantId: newTenantId,
-		nextId:      nextId,
-		idMaps:      map[string]map[string]interface{}{},
-	}
-}
-
-func (r *tenantRestoreRewriter) rewriteTableSet(ctx context.Context, tables map[string]json.RawMessage, order []string) (map[string]json.RawMessage, error) {
-	rowsByTable := map[string][]map[string]interface{}{}
-	for _, table := range order {
-		rawRows, ok := tables[table]
-		if !ok {
-			continue
-		}
-		rows, err := decodeRestoreRows(rawRows)
-		if err != nil {
-			return nil, err
-		}
-		rowsByTable[table] = rows
-		if err = r.decryptSourceSensitivePayloads(ctx, table, rows); err != nil {
-			return nil, err
-		}
-		r.registerRows(table, rows)
-	}
-
-	result := make(map[string]json.RawMessage, len(tables))
-	for table, rawRows := range tables {
-		if table == "tenant" {
-			result[table] = rawRows
-		}
-	}
-	for _, table := range order {
-		rows, ok := rowsByTable[table]
-		if !ok {
-			continue
-		}
-		if err := r.rewriteReferences(table, rows); err != nil {
-			return nil, err
-		}
-		if err := r.encryptTargetSensitivePayloads(ctx, table, rows); err != nil {
-			return nil, err
-		}
-		raw, err := json.Marshal(rows)
-		if err != nil {
-			return nil, err
-		}
-		result[table] = raw
-	}
-	return result, nil
-}
-
-func (r *tenantRestoreRewriter) rewriteRows(ctx context.Context, table string, rawRows json.RawMessage) (json.RawMessage, error) {
-	rows, err := decodeRestoreRows(rawRows)
-	if err != nil {
-		return nil, err
-	}
-	if err = r.decryptSourceSensitivePayloads(ctx, table, rows); err != nil {
-		return nil, err
-	}
-	r.registerRows(table, rows)
-	if err = r.rewriteReferences(table, rows); err != nil {
-		return nil, err
-	}
-	if err = r.encryptTargetSensitivePayloads(ctx, table, rows); err != nil {
-		return nil, err
-	}
-	return json.Marshal(rows)
-}
-
-func (r *tenantRestoreRewriter) registerRows(table string, rows []map[string]interface{}) {
-	for _, row := range rows {
-		row["tenant_id"] = r.newTenantId
-		oldId, ok := row["id"]
-		if !ok || isZeroRestoreRef(oldId) {
-			continue
-		}
-		key, ok := restoreRefKey(oldId)
-		if !ok {
-			continue
-		}
-		newId := restoreIdValue(oldId, r.nextId())
-		row["id"] = newId
-		if r.idMaps[table] == nil {
-			r.idMaps[table] = map[string]interface{}{}
-		}
-		r.idMaps[table][key] = newId
-	}
-}
-
-func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[string]interface{}) error {
-	refs := relations.TenantRestoreReferenceColumns[table]
-	for _, row := range rows {
-		// A backup is not proof of current directory membership or a reusable login challenge.
-		if table == "admin_identity_source" {
-			row["status"] = 2
-			row["version"] = restoreInt64(row["version"]) + 1
-		}
-		if table == "admin_external_identity" {
-			row["valid_until"] = "1970-01-01T00:00:00Z"
-			row["source_version"] = 0
-		}
-		if table == "admin_identity_ticket" {
-			row["expires_at"] = "1970-01-01T00:00:00Z"
-		}
-		if table == "admin_identity_sync_run" {
-			row["status"] = "failed"
-			row["snapshot"] = map[string]any{}
-			row["error_message"] = identityRestoreSyncRunMessage
-		}
-
-		for column, refTable := range refs {
-			value, exists := row[column]
-			if !exists || isZeroRestoreRef(value) {
-				continue
-			}
-			if restoreReferenceWillBeCleared(table, column, row) {
-				continue
-			}
-			newValue, ok := r.lookupReference(refTable, value)
-			if !ok {
-				// Delivery snapshots outlive deleted notices and accounts. Drop
-				// missing references when cloning instead of retaining old tenant IDs.
-				if table == "notification_delivery" || relations.FlowSnapshotReferences[table+"."+column] {
-					row[column] = int64(0)
-					continue
-				}
-				return fmt.Errorf("restore %s.%s references missing %s row %v", table, column, refTable, value)
-			}
-			row[column] = newValue
-		}
-		if err := r.rewriteIdentityOrganization(table, row); err != nil {
-			return err
-		}
-		if err := r.rewriteFlowConfig(table, row); err != nil {
-			return err
-		}
-
-		if table == "admin_notice" || table == "notification_delivery" {
-			column := "delivery_settings"
-			if table == "notification_delivery" {
-				column = "payload"
-			}
-			if value, exists := row[column]; exists {
-				settings := restoreJSONObject(value)
-				if value := settings["smsTemplateId"]; !isZeroRestoreRef(value) {
-					if mapped, ok := r.lookupReference("sms_template", value); ok {
-						settings["smsTemplateId"] = mapped
-					} else {
-						settings["smsTemplateId"] = int64(0)
-					}
-				}
-				row[column] = settings
-			}
-		}
-		if stringFromJSON(row["channel"]) == "inbox" {
-			if table == "job_alert_rule" {
-				receivers := restoreStringSlice(row["receivers"])
-				for i, receiver := range receivers {
-					value, ok := r.lookupReference("admin_user", receiver)
-					if !ok {
-						return fmt.Errorf("restore inbox rule receiver is missing")
-					}
-					receivers[i] = stringFromJSON(value)
-				}
-				row["receivers"] = receivers
-			} else if table == "job_alert_event" {
-				value, ok := r.lookupReference("admin_user", row["receiver"])
-				if !ok {
-					value = int64(0)
-				}
-				row["receiver"] = stringFromJSON(value)
-			}
-		}
-		if table == "auth_session_version" {
-			var refTable string
-			switch stringFromJSON(row["principal_type"]) {
-			case "admin":
-				refTable = "admin_user"
-			case "member":
-				refTable = "tenant_member"
-			default:
-				return fmt.Errorf("restore auth_session_version has invalid principal_type %q", stringFromJSON(row["principal_type"]))
-			}
-			newValue, ok := r.lookupReference(refTable, row["principal_id"])
-			if !ok {
-				return fmt.Errorf("restore auth_session_version.principal_id references missing %s row %v", refTable, row["principal_id"])
-			}
-			row["principal_id"] = newValue
-		}
-		if table == "admin_user" || table == "tenant_member" {
-			clearRestoredAccountMfa(row)
-			if postIds, ok := row["post_ids"].(string); ok {
-				rewritten, err := r.rewriteCSVReferences("admin_post", postIds)
-				if err != nil {
-					return fmt.Errorf("restore admin_user.post_ids: %w", err)
-				}
-				row["post_ids"] = rewritten
-			}
-		}
-		if table == "admin_notice" && stringFromJSON(row["target_type"]) == "users" {
-			rewritten, err := r.rewriteJSONReferences("admin_user", row["target_ids"])
-			if err != nil {
-				return fmt.Errorf("restore admin_notice.target_ids: %w", err)
-			}
-			row["target_ids"] = rewritten
-		}
-		if table == "tenant_member_notice" {
-			var refTable string
-			switch stringFromJSON(row["target_type"]) {
-			case "groups":
-				refTable = "tenant_member_group"
-			case "members":
-				refTable = "tenant_member"
-			}
-			if refTable != "" {
-				rewritten, err := r.rewriteJSONReferences(refTable, row["target_ids"])
-				if err != nil {
-					return fmt.Errorf("restore tenant_member_notice.target_ids: %w", err)
-				}
-				row["target_ids"] = rewritten
-			}
-		}
-		if table == "admin_menu" || table == "admin_dept" {
-			if treePath, ok := row["tree_path"].(string); ok {
-				rewritten, err := r.rewriteTreePath(table, treePath)
-				if err != nil {
-					return fmt.Errorf("restore %s.tree_path: %w", table, err)
-				}
-				row["tree_path"] = rewritten
-			}
-		}
-		if table == "tenant_order" {
-			if orderNo := strings.TrimSpace(stringFromJSON(row["order_no"])); orderNo != "" {
-				row["order_no"] = restoreUniqueText(orderNo, r.newTenantId, 64)
-			}
-		}
-		if table == "tenant_payment" {
-			if tradeNo := strings.TrimSpace(stringFromJSON(row["provider_trade_no"])); tradeNo != "" {
-				tradeNo = restoreUniqueText(tradeNo, r.newTenantId, 128)
-				row["provider_trade_no"] = tradeNo
-				if callbackId, err := commerceservice.NormalizePaymentCallbackKey(stringFromJSON(row["provider"]), tradeNo); err == nil {
-					row["callback_id"] = callbackId
-				}
-			} else if callbackId := strings.TrimSpace(stringFromJSON(row["callback_id"])); callbackId != "" {
-				row["callback_id"] = restoreUniqueText(callbackId, r.newTenantId, 192)
-			}
-		}
-		if table == "agent_node" {
-			credentialID := fmt.Sprintf("%s:%v", r.newTenantId, row["id"])
-			tokenDigest := sha256.Sum256([]byte("vogo:restored-agent-token:" + credentialID))
-			secretDigest := sha256.Sum256([]byte("vogo:invalid-restored-agent-secret:" + credentialID))
-			row["token_id"] = fmt.Sprintf("%x", tokenDigest[:12])
-			row["secret_hash"] = fmt.Sprintf("%x", secretDigest[:])
-			row["status"] = "pending"
-			row["available_slots"] = 0
-			row["credential_expires_at"] = nil
-			row["certificate_fingerprint"] = ""
-		}
-		if table == "agent_enrollment_ticket" {
-			row["status"] = "revoked"
-			row["used_at"] = nil
-			row["used_machine_id"] = ""
-			row["used_agent_id"] = ""
-		}
-		if table == "agent_node_certificate" {
-			row["status"] = "revoked"
-			row["revoked_at"] = time.Now().UTC().Format(time.RFC3339)
-		}
-		if table == "agent_configuration" {
-			row["status"] = "disabled"
-		}
-		if table == "job_definition" {
-			row["api_trigger_enabled"] = false
-			row["status"] = "disabled"
-			row["next_trigger_at"] = nil
-		}
-		if table == "job_alert_rule" {
-			row["status"] = "disabled"
-		}
-		if table == "job_alert_event" {
-			row["status"] = "cancelled"
-			row["sent_at"] = nil
-		}
-		if table == "job_execution" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
-			row["status"] = "cancelled"
-			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
-			row["timeout_at"] = nil
-			row["progress"] = 100
-		}
-		if table == "job_execution_shard" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
-			row["status"] = "cancelled"
-			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
-			row["preferred_agent_id"] = 0
-			row["assigned_agent_id"] = 0
-		}
-		if table == "job_execution_attempt" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
-			row["status"] = "cancelled"
-			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
-			row["agent_id"] = 0
-			row["lease_expires_at"] = nil
-		}
-	}
-	return nil
-}
-
-func restoreReferenceWillBeCleared(table, column string, row map[string]interface{}) bool {
-	if !restoreJobExecutionActive(stringFromJSON(row["status"])) {
-		return false
-	}
-	return (table == "job_execution_shard" && (column == "preferred_agent_id" || column == "assigned_agent_id")) ||
-		(table == "job_execution_attempt" && column == "agent_id")
-}
-
-func restoreJobExecutionActive(status string) bool {
-	switch status {
-	case "queued", "dispatching", "running", "cancelling":
-		return true
-	default:
-		return false
-	}
-}
-
-func (r *tenantRestoreRewriter) lookupReference(table string, value interface{}) (interface{}, bool) {
-	if isZeroRestoreRef(value) {
-		return nil, false
-	}
-	key, ok := restoreRefKey(value)
-	if !ok {
-		return nil, false
-	}
-	if tableMap := r.idMaps[table]; tableMap != nil {
-		newValue, ok := tableMap[key]
-		return newValue, ok
-	}
-	return nil, false
-}
-
-func (r *tenantRestoreRewriter) rewriteCSVReferences(table, value string) (string, error) {
-	parts := strings.Split(value, ",")
-	for i, part := range parts {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		if newValue, ok := r.lookupReference(table, part); ok {
-			parts[i] = fmt.Sprint(newValue)
-		} else {
-			return "", fmt.Errorf("references missing %s row %s", table, part)
-		}
-	}
-	return strings.Join(parts, ","), nil
-}
-
-func (r *tenantRestoreRewriter) rewriteJSONReferences(table string, value interface{}) ([]interface{}, error) {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var values []interface{}
-	if err = json.Unmarshal(raw, &values); err != nil {
-		return nil, err
-	}
-	for i, value := range values {
-		newValue, ok := r.lookupReference(table, value)
-		if !ok {
-			return nil, fmt.Errorf("references missing %s row %v", table, value)
-		}
-		values[i] = newValue
-	}
-	return values, nil
-}
-
-func (r *tenantRestoreRewriter) rewriteTreePath(table, value string) (string, error) {
-	parts := strings.Split(value, "/")
-	for i, part := range parts {
-		if part == "" || part == "0" {
-			continue
-		}
-		if newValue, ok := r.lookupReference(table, part); ok {
-			parts[i] = fmt.Sprint(newValue)
-		} else {
-			return "", fmt.Errorf("references missing %s row %s", table, part)
-		}
-	}
-	return strings.Join(parts, "/"), nil
-}
-
-func restoreIdValue(oldValue interface{}, newId int64) interface{} {
-	switch oldValue.(type) {
-	case string:
-		return strconv.FormatInt(newId, 10)
-	default:
-		return newId
-	}
-}
-
-func restoreUniqueText(value, suffix string, maxLen int) string {
-	value = strings.TrimSpace(value)
-	suffix = "-" + strings.TrimSpace(suffix)
-	if value == "" {
-		return strings.TrimPrefix(suffix, "-")
-	}
-	valueRunes := []rune(value)
-	suffixRunes := []rune(suffix)
-	if maxLen <= 0 || len(valueRunes)+len(suffixRunes) <= maxLen {
-		return value + suffix
-	}
-	keep := maxLen - len(suffixRunes)
-	if keep <= 0 {
-		suffix = strings.TrimPrefix(suffix, "-")
-		suffixRunes = []rune(suffix)
-		if len(suffixRunes) <= maxLen {
-			return suffix
-		}
-		return string(suffixRunes[:maxLen])
-	}
-	return string(valueRunes[:keep]) + suffix
 }
 
 func queryJSON(tx gdb.TX, sql string, args ...interface{}) (string, error) {

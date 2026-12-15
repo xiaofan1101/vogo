@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/cleanupcatalog"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/entity"
 )
 
@@ -56,7 +57,7 @@ func (s *Service) cleanupDiagnostics(ctx context.Context, now time.Time) error {
 	var tenants []struct {
 		Id string `json:"id"`
 	}
-	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&tenants); err != nil {
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(tenancy.NotRestoringCondition("tenant.id")).Order("id").Scan(&tenants); err != nil {
 		return err
 	}
 	for _, tenant := range tenants {

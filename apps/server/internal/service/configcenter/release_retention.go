@@ -55,7 +55,7 @@ func defaultReleaseRetentionPolicy() releaseRetentionPolicy {
 // CleanupReleaseHistoryCron 按保留策略清理各租户的配置发布记录，由每小时的运维历史数据清理任务调用。
 // 单个租户失败不影响其他租户，最后汇总报错。
 func CleanupReleaseHistoryCron(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}

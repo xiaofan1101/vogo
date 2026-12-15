@@ -177,7 +177,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 	}
 	for _, userID := range users {
 		var user entity.AdminUser
-		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id,username,real_name,email,phone").LockUpdate().Scan(&user); err != nil {
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id,username,real_name,email,phone").LockUpdate().Scan(&user); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if user.Id == 0 {
@@ -273,13 +273,32 @@ func (s *sNotificationCenter) Deliveries(ctx context.Context, input model.Notifi
 		if err != nil {
 			return err
 		}
-		return q.Fields("id,notice_id,title,user_name,receiver_masked,channel,status,attempts,error,created_at,sent_at").Order("created_at DESC,id DESC").Page(input.Page, input.PageSize).Scan(&result)
+		return deliveryPageModel(ctx, tx, q, total, totalCapped).Order("created_at DESC,id DESC").Page(input.Page, input.PageSize).Scan(&result)
 	})
 	for index := range result {
 		result[index].Error = deliveryErrorText(ctx, result[index].Error)
 	}
 	return result, total, totalCapped, err
 }
+
+// deliveryListFields 是投递记录列表返回的列。
+const deliveryListFields = "id,notice_id,title,user_name,receiver_masked,channel,status,attempts,error,created_at,sent_at"
+
+// deliveryPageModel 返回取一页投递记录的查询（调用方再加排序和分页）。总数没到上限时（命中不到 pgmodel.ListTotalCap 条），
+// 先按筛选条件取出全部命中行，再按时间排序取这一页：子查询带 LIMIT，数据库不会把它并进外层，只能按条件取数。
+// 不这样做时，数据库估计筛选条件（关键字、渠道、状态一起筛）能命中很多行，会按时间索引倒着扫、边扫边筛，想凑够一页就停；
+// 实际只命中几条甚至一条没有时要把这个租户的投递记录全部扫完（1000 万条的租户超过 60 秒）。
+// 总数到了上限说明命中的行足够多，按时间索引倒着扫很快凑够一页，用原来的查询。
+func deliveryPageModel(ctx context.Context, tx gdb.TX, q *gdb.Model, total int, totalCapped bool) *gdb.Model {
+	if totalCapped || total > pgmodel.ListTotalCap {
+		return q.Fields(deliveryListFields)
+	}
+	matched := q.Clone().Fields(deliveryListFields).Limit(pgmodel.ListTotalCap + 1)
+	// 外层要 Unscoped，理由同 pgmodel.ListTotal：不让 GoFrame 在外层补子查询里那些表的条件。外层也要写明列：
+	// 从子查询取数时 GoFrame 认不出表的列，会按结果结构体的字段名（Id、NoticeId……）去取。
+	return tx.Model("(?) AS matched", matched).Ctx(ctx).Unscoped().Fields(deliveryListFields)
+}
+
 func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 	if err := requireNotificationPermission(ctx, "notification:delivery:retry"); err != nil {
 		return err

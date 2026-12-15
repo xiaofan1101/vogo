@@ -147,11 +147,11 @@ func prepareDeletedBusinessRestorationTx(ctx context.Context, tx gdb.TX, resourc
 	switch resource.Table {
 	case "cms_article", "cms_category":
 		if row["type"].String() == consts.CmsDocumentType {
-			parentID := row["category_id"].Int64()
 			if resource.Table == "cms_category" {
-				parentID = row["pid"].Int64()
+				// 上级分类必须还在，并按上级现在的状态重算分类的有效状态（门户只公开自己和全部上级都启用的分类）。
+				return contentservice.PrepareDocumentCategoryRestoreTx(ctx, tx, bizctx.TenantID(ctx), row["id"].Int64(), row["pid"].Int64())
 			}
-			if parentID > 0 {
+			if parentID := row["category_id"].Int64(); parentID > 0 {
 				return contentservice.ValidateDocumentCategoryTx(ctx, tx, bizctx.TenantID(ctx), parentID, true)
 			}
 		}

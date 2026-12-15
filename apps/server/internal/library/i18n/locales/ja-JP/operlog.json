@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "パスワードのリセット",
   "operlog.actions.resolve": "アラートの解決",
   "operlog.actions.restore": "削除済みデータの復元",
+  "operlog.actions.restore-rename-handled": "復元時の名前変更を対応済みにする",
   "operlog.actions.resume": "アップロードの再開",
   "operlog.actions.retry": "再試行",
   "operlog.actions.review": "承認",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "ローカルマスターキーを同期",
   "operlog.modules.server-center": "Server センター",
   "operlog.actions.sync-master-keys": "ローカルマスターキーを同期",
-  "operlog.actions.scripts": "組み込みスクリプト"
+  "operlog.actions.scripts": "組み込みスクリプト",
+  "operlog.actions.restore-profile": "バックアップからプロフィールを復元",
+  "operlog.targets.tenant_member": "会員",
+  "operlog.actions.restore-finished": "バックアップの復元完了"
 }

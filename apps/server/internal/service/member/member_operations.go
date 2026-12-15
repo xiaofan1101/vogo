@@ -79,7 +79,7 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 	err = tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId})
 		if input.Keyword != "" {
-			keyword := "%" + strings.TrimSpace(input.Keyword) + "%"
+			keyword := pgmodel.LikeContains(strings.TrimSpace(input.Keyword))
 			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), keyword, keyword)
 		}
 		if input.Status >= 0 {
@@ -208,11 +208,12 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 			if group.Id == 0 {
 				continue
 			}
-			count, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, GroupId: id}).Count()
+			// 只看有没有会员在用，不数有多少（与删除等级相同）。
+			inUse, err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenantId, GroupId: id}).Exist()
 			if err != nil {
 				return err
 			}
-			if count > 0 {
+			if inUse {
 				return membermenu.MemberOperationInputError("member.group_in_use")
 			}
 			grants, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: id}).Count()
@@ -521,7 +522,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 		if err != nil {
 			return err
 		}
-		query := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).As("b").LeftJoin("tenant_member m", "m.id=b.member_id AND m.tenant_id=b.tenant_id").Where("b.tenant_id", tenantId)
+		query := memberChildListModel(dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx), "b", tenantId)
 		query = applyMemberRowScope(ctx, query, tenantId, "b.member_id", dataScope)
 		if input.MemberId > 0 {
 			query = query.Where("b.member_id", input.MemberId)
@@ -546,11 +547,14 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 			return err
 		}
 		output.Total, output.TotalCapped = total, totalCapped
-		if err = query.Fields("b.id,b.member_id,COALESCE(m.username,'') AS username,b.change_type,b.amount,b.before_balance,b.after_balance,b.biz_no,b.reason,b.created_by,b.created_at").
-			Order("b.created_at DESC,b.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+		const order = "b.created_at DESC,b.id DESC"
+		ids, err := memberChildPageIDs(query, "b", order, input.Page, input.PageSize)
+		if err != nil || len(ids) == 0 {
 			return err
 		}
-		return nil
+		return memberChildPageModel(dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx), "b", tenantId, ids).
+			Fields("b.id,b.member_id,COALESCE(m.username,'') AS username,b.change_type,b.amount,b.before_balance,b.after_balance,b.biz_no,b.reason,b.created_by,b.created_at").
+			Order(order).Scan(&output.Items)
 	})
 	return output, err
 }
@@ -572,7 +576,7 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 		if err != nil {
 			return err
 		}
-		query := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).As("c").LeftJoin("tenant_member m", "m.id=c.member_id AND m.tenant_id=c.tenant_id").Where("c.tenant_id", tenantId)
+		query := memberChildListModel(dao.TenantMemberCheckin.Ctx(ctx).TX(tx), "c", tenantId)
 		query = applyMemberRowScope(ctx, query, tenantId, "c.member_id", dataScope)
 		if input.MemberId > 0 {
 			query = query.Where("c.member_id", input.MemberId)
@@ -594,11 +598,14 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 			return err
 		}
 		output.Total, output.TotalCapped = total, totalCapped
-		if err = query.Fields("c.id,c.member_id,COALESCE(m.username,'') AS username,TO_CHAR(c.checkin_date,'YYYY-MM-DD') AS checkin_date,c.reward_points,c.created_at").
-			Order("c.checkin_date DESC,c.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+		const order = "c.checkin_date DESC,c.id DESC"
+		ids, err := memberChildPageIDs(query, "c", order, input.Page, input.PageSize)
+		if err != nil || len(ids) == 0 {
 			return err
 		}
-		return nil
+		return memberChildPageModel(dao.TenantMemberCheckin.Ctx(ctx).TX(tx), "c", tenantId, ids).
+			Fields("c.id,c.member_id,COALESCE(m.username,'') AS username,TO_CHAR(c.checkin_date,'YYYY-MM-DD') AS checkin_date,c.reward_points,c.created_at").
+			Order(order).Scan(&output.Items)
 	})
 	return output, err
 }
@@ -630,25 +637,27 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 			return err
 		}
 		output.Total = total
-		var rows []struct {
-			entity.TenantMemberNotice
-			RecipientCount int `json:"recipient_count"`
-			ReadCount      int `json:"read_count"`
+		var rows []entity.TenantMemberNotice
+		if err = query.Fields("n.*").Order("n.sort ASC,n.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+			return err
 		}
-		if err = query.Fields(`n.*,
-			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.deleted_at IS NULL) AS recipient_count,
-			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.is_read=true AND r.deleted_at IS NULL) AS read_count`).
-			Order("n.sort ASC,n.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
+		noticeIDs := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			noticeIDs = append(noticeIDs, row.Id)
+		}
+		counts, err := memberNoticeRecipientCountsTx(ctx, tx, tenantId, noticeIDs)
+		if err != nil {
 			return err
 		}
 		for _, row := range rows {
+			count := counts[row.Id]
 			output.Items = append(output.Items, model.MemberNoticeItem{
 				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
 					CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
 				Id: row.Id, Title: memberNoticeText(ctx, row.SourceKind, row.Title, row.TextParams), Content: memberNoticeText(ctx, row.SourceKind, row.Content, row.TextParams), TargetType: row.TargetType,
 				TargetIds: notificationinbox.Int64sFromJSON(row.TargetIds), Status: row.Status,
 				PublishedAt: viewtime.Format(row.PublishedAt), Sort: row.Sort, Remark: row.Remark,
-				RecipientCount: row.RecipientCount, ReadCount: row.ReadCount,
+				RecipientCount: count.RecipientCount, ReadCount: count.ReadCount,
 			})
 		}
 		if err := audituser.FillTx(ctx, tx, tenantId, output.Items, func(item *model.MemberNoticeItem) *model.AuditInfo {
@@ -659,6 +668,33 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 		return nil
 	})
 	return output, err
+}
+
+// memberNoticeRecipientCount 是一条会员通知当前的收件数和已读数（不算已删除的收件记录）。
+type memberNoticeRecipientCount struct {
+	NoticeId       int64 `json:"notice_id"`
+	RecipientCount int   `json:"recipient_count"`
+	ReadCount      int   `json:"read_count"`
+}
+
+// memberNoticeRecipientCountsTx 一次数出这一页通知的收件数和已读数。不写成列表查询里的子查询：那样翻到后面的页时，
+// 前面跳过的每条通知也要各数一遍。
+func memberNoticeRecipientCountsTx(ctx context.Context, tx gdb.TX, tenantID string, noticeIDs []int64) (map[int64]memberNoticeRecipientCount, error) {
+	counts := make(map[int64]memberNoticeRecipientCount, len(noticeIDs))
+	if len(noticeIDs) == 0 {
+		return counts, nil
+	}
+	var rows []memberNoticeRecipientCount
+	if err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
+		Fields("notice_id, COUNT(*) AS recipient_count, COUNT(*) FILTER (WHERE is_read) AS read_count").
+		Where(do.TenantMemberNoticeRecipient{TenantId: tenantID}).WhereIn("notice_id", noticeIDs).
+		Group("notice_id").Scan(&rows); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		counts[row.NoticeId] = row
+	}
+	return counts, nil
 }
 
 // memberNoticeUnpublished 是会员通知的未发布状态，新建时只能存成这个状态。
@@ -1220,7 +1256,8 @@ func (s *sMember) PortalNoticeRead(ctx context.Context, auth model.MemberPortalA
 		if _, err := validatePortalMemberTx(ctx, tx, auth, false); err != nil {
 			return err
 		}
-		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: auth.TenantId, MemberId: auth.MemberId})
+		// 只改还没读的：已读的保留第一次读到的时间，「全部已读」也不用每次把会员全部的收件记录重写一遍。
+		query := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: auth.TenantId, MemberId: auth.MemberId, IsRead: false})
 		if len(ids) > 0 {
 			query = query.WhereIn("notice_id", batchids.UniqueInt64s(ids))
 		}

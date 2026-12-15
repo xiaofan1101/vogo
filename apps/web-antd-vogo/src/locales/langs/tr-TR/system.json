@@ -678,5 +678,14 @@
       "failed": "Başarısız",
       "expired": "Süresi doldu"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Geri yüklemede yeniden adlandırıldı",
+      "tooltip": "Özgün kullanıcı adı: {from}. {at} tarihinde yedek geri yüklenirken başka bir yöneticiyle çakıştı ve otomatik olarak yeniden adlandırıldı.",
+      "handled": "İşlendi",
+      "confirmTitle": "İşlendi olarak işaretle",
+      "confirmContent": "\"{username}\", yedek geri yüklenirken \"{from}\" adından otomatik olarak yeniden adlandırıldı. Bu kullanıcı adı korunsun ve kişiye haber verildiği onaylansın mı? İşaretlendikten sonra \"Geri yüklemede yeniden adlandırıldı\" filtresinde artık görünmez."
+    }
   }
 }

@@ -19,8 +19,14 @@ import { fieldAwarePayload } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import { getDeviceId } from '#/utils/device-id';
-import { MFA_SETUP_REQUIRED_CODE, responseErrorCode } from '#/utils/response-error-code';
+import {
+  MFA_SETUP_REQUIRED_CODE,
+  responseErrorCode,
+  responseErrorReason,
+  TENANT_RESTORING_REASON,
+} from '#/utils/response-error-code';
 import { rateLimitRetryAfterMs } from '#/utils/retry-after';
+import { setTenantRestoring, tenantRestoringReason } from '#/utils/tenant-restoring';
 
 // 只传用到的变量：把整个 import.meta.env 传进去会让构建把全部 VITE_ 变量内联进产物。
 const { apiURL } = useAppConfig(
@@ -153,12 +159,22 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
         void useAuthStore().requireMfaSetup();
         return;
       }
+      // 租户正在恢复数据：顶部提示条立即出现（打开页面时还没开始恢复的情况），报错照常提示。
+      if (responseErrorReason(error) === TENANT_RESTORING_REASON && !tenantRestoringReason.value) {
+        setTenantRestoring('unknown');
+      }
       if (!shouldNotify(error)) return;
       message.error(resolveResponseErrorMessage(msg, error));
     }),
   );
 
   return client;
+}
+
+/** 列表接口函数的第二个参数：大表列表数真实总数的请求要能取消，超时也要放宽（见 useListTotal）。 */
+export interface ListRequestOptions {
+  signal?: AbortSignal;
+  timeout?: number;
 }
 
 export const requestClient = createRequestClient(apiURL, {

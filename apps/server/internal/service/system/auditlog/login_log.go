@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/iplocation"
+	"vogo/internal/library/listfilter"
 	"vogo/internal/library/logforward"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
@@ -172,6 +173,10 @@ func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*mo
 }
 
 func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	loginTime, err := listfilter.ParseInclusiveTimeRange(req.BeginTime, req.EndTime)
+	if err != nil {
+		return nil, err
+	}
 	dataScope, err := systemaccess.CurrentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -188,12 +193,7 @@ func (s *sLoginLog) ListTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)
 		}
-		if req.BeginTime != "" {
-			model = model.Where("l.login_time >= ?", req.BeginTime)
-		}
-		if req.EndTime != "" {
-			model = model.Where("l.login_time <= ?", req.EndTime)
-		}
+		model = loginTime.Apply(model, "l.login_time")
 		return systemaccess.ApplyDataScopeModelCondition(model, loginLogDataScopeColumns, dataScope)
 	}
 

@@ -2,6 +2,7 @@ package relations
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -74,7 +75,7 @@ func deletedDataReferenceProbes(ctx context.Context, tx gdb.TX, table string, id
 // ownedReferenceProbes 查从属记录被别的数据引用：删除父记录会连带软删除它还有效的从属记录，永久删除父记录会连带物理删除
 // 它的全部从属记录（recyclecatalog.DeletedPermissionRelations），引用这些从属记录的数据同样要先处理。从属记录之间的引用
 // （同一个父记录的从属表互相引用）、从属记录自己指向父记录的列和父记录自己引用从属记录都不算。
-func ownedReferenceProbes(ctx context.Context, table string, id int64, activeOnly bool) []referenceProbe {
+func ownedReferenceProbes(ctx context.Context, tx gdb.TX, table string, id int64, activeOnly bool) ([]referenceProbe, error) {
 	owned := recyclecatalog.DeletedPermissionRelations(table)
 	ownedTables := map[string]bool{}
 	for _, relation := range owned {
@@ -82,22 +83,22 @@ func ownedReferenceProbes(ctx context.Context, table string, id int64, activeOnl
 	}
 	var probes []referenceProbe
 	for _, ownedRelation := range owned {
-		rows := "SELECT id FROM " + ownedRelation.Table + " WHERE tenant_id = ? AND " + ownedRelation.Column + " = ?"
-		if activeOnly && tenantSoftDeleteTables[ownedRelation.Table] {
-			rows += " AND deleted_at IS NULL"
+		referencing := ownedReferencingRelations(ownedRelation.Table, ownedTables, activeOnly)
+		if len(referencing) == 0 {
+			continue
 		}
-		nested := map[string]bool{}
-		for _, relation := range recyclecatalog.DeletedPermissionRelations(ownedRelation.Table) {
-			nested[relation.Table+"."+relation.Column] = true
+		ids, err := ownedRecordIDs(ctx, tx, ownedRelation.Table, ownedRelation.Column, id, activeOnly)
+		if err != nil {
+			return nil, err
 		}
-		for _, relation := range TenantOrphanRelations() {
-			if relation.ParentTable != ownedRelation.Table || relation.TextReference || ownedTables[relation.ChildTable] ||
-				nested[relation.ChildTable+"."+relation.ChildColumn] || !referenceProbeApplies(relation, activeOnly) {
-				continue
-			}
+		// 没有从属记录时也就没有引用它们的数据。
+		if ids == "" {
+			continue
+		}
+		for _, relation := range referencing {
 			probe := referenceProbe{
-				child: relation.ChildTable, condition: relation.ChildColumn + " IN (" + rows + ")",
-				values: []any{bizctx.TenantID(ctx), id}, softDelete: relation.ChildSoftDelete,
+				child: relation.ChildTable, condition: relation.ChildColumn + " = ANY(?::bigint[])",
+				values: []any{ids}, softDelete: relation.ChildSoftDelete,
 			}
 			if relation.ChildTable == table {
 				probe.condition = "(" + probe.condition + " AND id <> ?)"
@@ -106,7 +107,46 @@ func ownedReferenceProbes(ctx context.Context, table string, id int64, activeOnl
 			probes = append(probes, probe)
 		}
 	}
-	return probes
+	return probes, nil
+}
+
+// ownedReferencingRelations 是以强关系（永久删除时含历史引用）引用从属表 ownedTable 的登记，不含同一个父记录的从属表之间、
+// 从属表自己的从属记录指向它的引用。
+func ownedReferencingRelations(ownedTable string, ownedTables map[string]bool, activeOnly bool) []TenantOrphanRelation {
+	nested := map[string]bool{}
+	for _, relation := range recyclecatalog.DeletedPermissionRelations(ownedTable) {
+		nested[relation.Table+"."+relation.Column] = true
+	}
+	var referencing []TenantOrphanRelation
+	for _, relation := range TenantOrphanRelations() {
+		if relation.ParentTable != ownedTable || relation.TextReference || ownedTables[relation.ChildTable] ||
+			nested[relation.ChildTable+"."+relation.ChildColumn] || !referenceProbeApplies(relation, activeOnly) {
+			continue
+		}
+		referencing = append(referencing, relation)
+	}
+	return referencing
+}
+
+// ownedRecordIDs 是随父记录一起删除的从属记录的 ID，写成 PostgreSQL 数组（如 {1,2}），没有从属记录时为空；activeOnly 时只算
+// 未删除的。先查出 ID、再按 ID 查引用，不写成「引用列 IN (查从属记录的子查询)」：子查询的结果规划时不知道，规划器只能按引用列
+// 的平均分布估每个 ID 命中多少行，引用列的取值很集中时（例如子表大部分行都引用同一条记录）估成每个 ID 命中几乎整个子表，
+// 加上 LIMIT 1 就选全表扫描（1000 万档实测 200 万行的子表一个都没命中时 0.3–0.6 秒）。ID 作为参数传进去，规划器按实际的值估，
+// 走子表引用列上的索引（同样的数据不到 1 毫秒）。
+func ownedRecordIDs(ctx context.Context, tx gdb.TX, table, column string, id int64, activeOnly bool) (string, error) {
+	m := tx.Model(table).Ctx(ctx).Unscoped().Where("tenant_id", bizctx.TenantID(ctx)).Where(column, id)
+	if activeOnly && tenantSoftDeleteTables[table] {
+		m = m.WhereNull("deleted_at")
+	}
+	values, err := m.Array("id")
+	if err != nil || len(values) == 0 {
+		return "", err
+	}
+	ids := make([]string, 0, len(values))
+	for _, value := range values {
+		ids = append(ids, strconv.FormatInt(value.Int64(), 10))
+	}
+	return "{" + strings.Join(ids, ",") + "}", nil
 }
 
 // lockReferencingRows 逐条引用锁住一行引用要删除的记录的子记录，返回还有子记录的引用。

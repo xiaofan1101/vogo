@@ -39,8 +39,9 @@ type ExportTaskItem struct {
 }
 
 type ExportTaskListOutput struct {
-	Items []ExportTaskItem
-	Total int
+	Items       []ExportTaskItem
+	Total       int
+	TotalCapped bool
 }
 
 type ExportTaskDownloadOutput struct {

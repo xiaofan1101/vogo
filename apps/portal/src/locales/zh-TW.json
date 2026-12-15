@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "後台",
-    "allDocuments": "全部文件",
     "amount": "異動金額",
     "authHint": "會員帳號隸屬於目前租戶，可用於官網登入和業務互動。",
     "balance": "資金餘額",
@@ -20,6 +19,7 @@
     "docs": "文件中心",
     "docsEmpty": "尚無已發布的文件",
     "docsHint": "瀏覽和搜尋目前租戶發布的 Markdown 文件。",
+    "loadMore": "載入更多",
     "email": "電子郵件",
     "emailHint": "電子郵件請在帳號安全中以驗證碼更換或解除",
     "emailVerified": "已驗證",
@@ -89,7 +89,8 @@
     "menu": "選單",
     "supported": "支援",
     "unsupported": "不支援",
-    "viewAll": "檢視全部"
+    "viewAll": "檢視全部",
+    "restoreNotice": "租戶正在還原資料，暫時只能檢視，不能修改。"
   },
   "auth": {
     "legacy": "舊應用程式遷移入口",

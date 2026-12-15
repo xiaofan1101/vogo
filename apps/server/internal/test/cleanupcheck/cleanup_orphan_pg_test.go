@@ -447,7 +447,7 @@ func verifyFlowHistory(f *orphanFixture) {
 	}
 }
 
-// 身份同步：过了保留期的同步记录连同明细删除，过期的登录票据删除；身份源和最近的同步记录留着。
+// 身份同步：过了保留期的同步记录连同明细删除，过期的登录票据删除，放了超过 10 分钟的预览改成失败；身份源和最近的同步记录留着。
 func seedIdentityHistory(f *orphanFixture) {
 	source := f.id("identity.source")
 	f.exec(`INSERT INTO shared.admin_identity_source (id,tenant_id,name,kind) VALUES($1,$2,'orphan check','ldap')`, source, f.tenant)
@@ -462,6 +462,9 @@ func seedIdentityHistory(f *orphanFixture) {
 	}
 	f.exec(`INSERT INTO shared.admin_identity_ticket (id,tenant_id,source_id,source_version,state_hash,browser_hash,expires_at)
 		VALUES($1,$2,$3,1,'state','browser',NOW()-INTERVAL '2 days')`, f.id("identity.ticket"), f.tenant, source)
+	// 读完目录、放了 11 分钟没人应用的预览：清理把它改成 failed 并清掉加密快照，记录本身留到保留期满。
+	f.exec(`INSERT INTO shared.admin_identity_sync_run (id,tenant_id,source_id,source_version,mode,status,snapshot,created_at)
+		VALUES($1,$2,$3,1,'preview','ready','{"users":[{"externalId":"u1"}]}',NOW()-INTERVAL '11 minutes')`, f.id("identity.run.stale_preview"), f.tenant, source)
 }
 
 func verifyIdentityHistory(f *orphanFixture) {
@@ -476,6 +479,10 @@ func verifyIdentityHistory(f *orphanFixture) {
 	}
 	f.expectKept("identity:history", "admin_identity_ticket", map[string]bool{"identity.ticket": false})
 	f.expectKept("identity:history", "admin_identity_source", map[string]bool{"identity.source": true})
+	if f.count(`SELECT COUNT(*) FROM shared.admin_identity_sync_run WHERE id=$1 AND status='failed' AND snapshot='{}'::jsonb
+		AND error_message='identity.preview_expired'`, f.ids["identity.run.stale_preview"]) != 1 {
+		f.t.Error("identity:history: a stale preview must be marked failed with its snapshot cleared")
+	}
 }
 
 // 任务执行历史：父执行过期、依赖触发的子执行没过期（父执行留着）；父子都过期（子执行先删，父执行下一轮删）；
@@ -522,16 +529,68 @@ func verifyJobHistory(f *orphanFixture) {
 	f.expectKept("job-center:history", "job_alert_event", map[string]bool{"job.alert_event": true})
 }
 
-// 会员认证历史：认证审计满 180 天删除。这些表不在任何引用关系里，删除不会让别的记录失去父记录。
+// 会员认证历史：认证审计满 180 天删除；过期还没结束的授权流程、短信验证码、扫码会话改成 expired（清掉密文和校验值），
+// 过期满一天的这几类记录和操作许可删除；完成满 30 天的撤销任务删除，失败的留着等运维重试。这些表不在任何引用关系里，
+// 删除不会让别的记录失去父记录；造的记录照样指向本租户已有的登录配置和会员。
 func seedMemberAuthHistory(f *orphanFixture) {
 	for _, event := range []struct{ name, ago string }{{"member.event.expired", "200 days"}, {"member.event.fresh", freshAgo}} {
 		f.exec(`INSERT INTO shared.tenant_member_identity_event (id,tenant_id,action,created_at) VALUES($1,$2,'login',NOW()-$3::interval)`,
 			f.id(event.name), f.tenant, event.ago)
 	}
+	provider, member := f.id("member.provider"), f.id("member.member")
+	f.exec(`INSERT INTO shared.tenant_member_oauth_provider (id,tenant_id,provider,mode,client_id,identity_namespace,credentials_cipher,status)
+		VALUES($1,$2,'github','custom','orphan-check','orphan-check','sealed-credentials',1)`, provider, f.tenant)
+	f.exec(`INSERT INTO shared.tenant_member (id,tenant_id,user_id,username,local_login_enabled) VALUES($1,$2,'orphanm001','orphan_member_'||$1::bigint::text,false)`,
+		member, f.tenant)
+	// overdue 刚过期一分钟，stale 过期满两天；completed 是已经完成、刚过期的流程。
+	for _, flow := range []struct{ name, status, ago string }{
+		{"member.flow.overdue", "started", "1 minute"}, {"member.flow.completed", "completed", "1 minute"}, {"member.flow.stale", "started", "2 days"},
+	} {
+		f.exec(`INSERT INTO shared.tenant_member_oauth_flow (id,tenant_id,provider_id,config_version,state_hash,completion_challenge,entry_hash,result_hash,
+			purpose,scene,origin,status,private_cipher,expires_at)
+			VALUES($1,$2,$3,1,'s'||$1::bigint::text,'challenge','e'||$1::bigint::text,'result','login','web','https://member.example.invalid',$4,'sealed-private',NOW()-$5::interval)`,
+			f.id(flow.name), f.tenant, provider, flow.status, flow.ago)
+	}
+	for _, age := range []struct{ name, ago string }{{"overdue", "1 minute"}, {"stale", "2 days"}} {
+		f.exec(`INSERT INTO shared.tenant_member_qr_session (id,tenant_id,provider_id,config_version,scan_ticket_hash,poll_proof_hash,completion_challenge,origin,display_code,status,expires_at)
+			VALUES($1,$2,$3,1,'q'||$1::bigint::text,'poll','challenge','https://member.example.invalid','123456','pending',NOW()-$4::interval)`,
+			f.id("member.qr."+age.name), f.tenant, provider, age.ago)
+		f.exec(`INSERT INTO shared.tenant_member_sms_challenge (id,tenant_id,phone_hash,key_version,phone_cipher,purpose,generation,code_mac,browser_challenge,
+			member_id,session_version,session_hash,config_version,request_id,status,expires_at)
+			VALUES($1,$2,'phone','key','sealed-phone','reauth',1,'code-mac','challenge',$3,1,'session',1,'r'||$1::bigint::text,'active',NOW()-$4::interval)`,
+			f.id("member.sms."+age.name), f.tenant, member, age.ago)
+	}
+	// 负的时长表示还没过期。
+	for _, grant := range []struct{ name, ago string }{{"member.grant.stale", "2 days"}, {"member.grant.unexpired", "-5 minutes"}} {
+		f.exec(`INSERT INTO shared.tenant_member_operation_grant (id,tenant_id,member_id,session_version,session_hash,proof_hash,action,source_kind,expires_at)
+			VALUES($1,$2,$3,1,'session','p'||$1::bigint::text,'change_email','password',NOW()-$4::interval)`, f.id(grant.name), f.tenant, member, grant.ago)
+	}
+	for _, task := range []struct{ name, status, cipher, ago string }{
+		{"member.revoke.done_old", "done", "", "40 days"}, {"member.revoke.done_recent", "done", "", "1 day"}, {"member.revoke.failed_old", "failed", "sealed-token", "40 days"},
+	} {
+		f.exec(`INSERT INTO shared.tenant_member_oauth_revoke_task (id,tenant_id,provider_id,idempotency_key,status,credential_cipher,next_attempt_at)
+			VALUES($1,$2,$3,'k'||$1::bigint::text,$4,$5,NOW()-$6::interval)`, f.id(task.name), f.tenant, provider, task.status, task.cipher, task.ago)
+	}
 }
 
 func verifyMemberAuthHistory(f *orphanFixture) {
-	f.expectKept("member:auth-history", "tenant_member_identity_event", map[string]bool{"member.event.expired": false, "member.event.fresh": true})
+	const scenario = "member:auth-history"
+	f.expectKept(scenario, "tenant_member_identity_event", map[string]bool{"member.event.expired": false, "member.event.fresh": true})
+	f.expectKept(scenario, "tenant_member_oauth_flow", map[string]bool{"member.flow.overdue": true, "member.flow.completed": true, "member.flow.stale": false})
+	f.expectKept(scenario, "tenant_member_qr_session", map[string]bool{"member.qr.overdue": true, "member.qr.stale": false})
+	f.expectKept(scenario, "tenant_member_sms_challenge", map[string]bool{"member.sms.overdue": true, "member.sms.stale": false})
+	f.expectKept(scenario, "tenant_member_operation_grant", map[string]bool{"member.grant.stale": false, "member.grant.unexpired": true})
+	f.expectKept(scenario, "tenant_member_oauth_revoke_task", map[string]bool{"member.revoke.done_old": false, "member.revoke.done_recent": true, "member.revoke.failed_old": true})
+	for name, query := range map[string]string{
+		"member.flow.overdue":   `SELECT COUNT(*) FROM shared.tenant_member_oauth_flow WHERE id=$1 AND status='expired' AND private_cipher='' AND result_hash=''`,
+		"member.flow.completed": `SELECT COUNT(*) FROM shared.tenant_member_oauth_flow WHERE id=$1 AND status='completed'`,
+		"member.qr.overdue":     `SELECT COUNT(*) FROM shared.tenant_member_qr_session WHERE id=$1 AND status='expired'`,
+		"member.sms.overdue":    `SELECT COUNT(*) FROM shared.tenant_member_sms_challenge WHERE id=$1 AND status='expired' AND code_mac='' AND phone_cipher=''`,
+	} {
+		if f.count(query, f.ids[name]) != 1 {
+			f.t.Errorf("%s: %s is not in the state the expiry cleanup must leave", scenario, name)
+		}
+	}
 }
 
 // 通知投递记录：终态满 90 天删除。投递记录不在孤儿关系里（relations 整表排除），也没有表引用它。

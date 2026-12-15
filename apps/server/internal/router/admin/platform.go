@@ -59,6 +59,10 @@ func platformRoutes(group *ghttp.RouterGroup) {
 			group.Bind(tenant.Tenant.RenewRecords)
 			group.Bind(tenant.Tenant.Admins)
 			group.Bind(tenant.Tenant.ResetAdminPassword)
+			group.Bind(tenant.Tenant.ProvisionList)
+			group.Bind(tenant.Tenant.ProvisionRetry)
+			group.Bind(tenant.Tenant.ProvisionCancel)
+			group.Bind(tenant.Tenant.PurgedList)
 		})
 		group.Group("/commerce", func(group *ghttp.RouterGroup) {
 			group.Bind(commerce.Commerce.OrderList)
@@ -82,7 +86,11 @@ func platformRoutes(group *ghttp.RouterGroup) {
 			group.Bind(tenant.TenantBackup.List)
 			group.Bind(tenant.TenantBackup.Export)
 			group.Bind(tenant.TenantBackup.Restore)
+			group.Bind(tenant.TenantBackup.RestoreList)
 			group.Bind(tenant.TenantBackup.Download)
+			group.Bind(tenant.TenantBackup.MemberRestoreCreate)
+			group.Bind(tenant.TenantBackup.MemberRestoreList)
+			group.Bind(tenant.TenantBackup.MemberRestoreDetail)
 		})
 	})
 }

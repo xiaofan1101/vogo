@@ -10,7 +10,6 @@ import (
 )
 
 // 任务中心存数据库的密文绑定的用途：同一份密文换了用途、租户或对象编号就解不开。
-// 租户备份恢复到新租户时按同样的用途重新加密，所以导出。
 const (
 	// PurposeJobSecretParams 是任务的加密参数（job_definition.secret_params），对象编号是任务编号。
 	PurposeJobSecretParams = "job_definition.secret_params"

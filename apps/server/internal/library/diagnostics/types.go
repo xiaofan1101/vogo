@@ -114,6 +114,11 @@ const (
 	UploadTimeout = 2 * time.Minute
 	// MaxInFlightPerTenant 是一个租户同时进行（等待或采集中）的采集数。
 	MaxInFlightPerTenant = 5
+	// MaxListed 是采集列表最多返回的条数（最近的在前）。记录只保留 Retention（7 天），人工发起的采集一周远到不了这个数；
+	// 有人用脚本反复发起时，列表不随之无限变长（列表不分页，一次全部返回）。统计进行中的采集也读这份列表：进行中的
+	// 采集都是期限内（等待领取、采集时长和回传余量之和，最长约 6 分钟）发起的，只有这几分钟里发起超过 MaxListed 次
+	// 才会漏数。
+	MaxListed = 1000
 	// MutexProfileFraction、BlockProfileRate 是采集窗口里临时打开的锁竞争、阻塞采样率：锁竞争每 5 次记 1 次，
 	// 阻塞平均每 10 微秒记 1 次；窗口结束后关闭，平时不采。
 	MutexProfileFraction = 5

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -278,5 +280,59 @@ func TestRetryingAFailedAlertEventRequeuesItFromScratchPostgres(t *testing.T) {
 			return fmt.Errorf("retrying a failed event: %w", err)
 		}
 		return expectAlertEventStateTx(ctx, tx, failed, alertStatusQueued, 0, "")
+	})
+}
+
+// 告警投递记录列表先只在事件表上取出一页的编号、再连执行表和规则表取显示字段：按创建时间倒序，同一时间的按编号倒序，
+// 翻页不重不漏；任务编码和名称取自执行快照，规则名照常带出；总数是筛选后的条数；只能翻到前 1 万条。
+func TestAlertEventListPagesNewestFirstWithJoinedNamesPostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		environment, err := insertTaskEnvironmentTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		target, err := insertJobWithInboxRuleTx(ctx, tx, environment, 0, f.User)
+		if err != nil {
+			return err
+		}
+		base := time.Now().UTC().Truncate(time.Second)
+		// 依次写入的四条事件和它们的创建时间：第 2、4 条同一时间，第 4 条编号更大。
+		offsets := []time.Duration{-3 * time.Hour, -time.Hour, -2 * time.Hour, -time.Hour}
+		events := make([]int64, len(offsets))
+		for index, offset := range offsets {
+			execution, err := insertSnapshotExecutionTx(ctx, tx, target.jobID, environment, 0)
+			if err != nil {
+				return err
+			}
+			if events[index], err = insertRuleAlertEventTx(ctx, tx, target, execution, alertStatusQueued); err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, "UPDATE job_alert_event SET created_at=$3 WHERE tenant_id=$1 AND id=$2",
+				consts.DefaultTenantId, events[index], base.Add(offset)); err != nil {
+				return err
+			}
+		}
+		var listed []int64
+		for page := 1; page <= 2; page++ {
+			list, err := JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{
+				PageInput: jobmodel.PageInput{Page: page, PageSize: 3}, RuleId: target.ruleID})
+			if err != nil {
+				return err
+			}
+			if list.Total != len(events) {
+				return fmt.Errorf("page %d: total=%d, want %d", page, list.Total, len(events))
+			}
+			for _, item := range list.Items {
+				if want := snapshotExecutionCode(item.ExecutionId); item.JobCode != want || item.JobName != want || item.RuleName != "alert event admin" {
+					return fmt.Errorf("event %d shows job %q/%q rule %q", item.Id, item.JobCode, item.JobName, item.RuleName)
+				}
+				listed = append(listed, item.Id)
+			}
+		}
+		if want := []int64{events[3], events[1], events[2], events[0]}; !slices.Equal(listed, want) {
+			return fmt.Errorf("listed %v, want %v (newest first, same time by id descending)", listed, want)
+		}
+		_, err = JobCenter().AlertEventList(ctx, jobmodel.AlertEventListInput{PageInput: jobmodel.PageInput{Page: 1001, PageSize: 10}})
+		return bizfixture.ExpectClientError(err, "common.list_page_beyond_cap")
 	})
 }

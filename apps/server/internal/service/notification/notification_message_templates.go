@@ -15,6 +15,7 @@ import (
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -116,7 +117,7 @@ func (s *sNotificationCenter) MessageTemplates(ctx context.Context, keyword stri
 	err := tenancy.Service().WithTenantContext(ctx, bizctx.TenantIDOrDefault(ctx), func(ctx context.Context, tx gdb.TX) error {
 		q := dao.NotificationMessageTemplate.Ctx(ctx).TX(tx).Where(do.NotificationMessageTemplate{TenantId: bizctx.TenantIDOrDefault(ctx)})
 		if keyword != "" {
-			q = q.Where("(name ILIKE ? OR code ILIKE ? OR title ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
+			q = q.Where("(name ILIKE ? OR code ILIKE ? OR title ILIKE ?)", pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
 		}
 		if status > 0 {
 			q = q.Where("status", status)

@@ -7,11 +7,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberLoginLogApi } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import { useListTotal } from '#/composables/use-list-total';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { buildListFilterParams, resetListFilters } from '#/utils/list-filters';
-import { listTotalText } from '#/utils/list-total';
 
 defineOptions({ name: 'TenantMemberLoginLog' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -31,8 +31,7 @@ const extraFilterFields = computed<ListFilterField[]>(() => [
 const loading = ref(false);
 const dataSource = ref<MemberApi.LoginLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-/** 总数超过后端上限（10000 条）时只显示「10000+」并提示缩小范围。 */
-const totalCapped = ref(false);
+const listTotal = useListTotal();
 const searchForm = reactive({ keyword: '', success: undefined as string | undefined });
 
 const columns = computed(() => [
@@ -52,16 +51,19 @@ const columns = computed(() => [
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getMemberLoginLogApi({
+    const listParams = {
       ...buildListFilterParams(extraFilters),
       keyword: searchForm.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
       success: searchForm.success,
-    });
+    };
+    const data = await getMemberLoginLogApi(listParams);
     dataSource.value = data.items;
     pagination.total = data.total;
-    totalCapped.value = data.totalCapped ?? false;
+    listTotal.update(data, (options) =>
+      getMemberLoginLogApi({ ...listParams, exactTotal: true }, options),
+    );
   } finally {
     loading.value = false;
   }
@@ -125,7 +127,7 @@ function handleListReset() {
         current: pagination.current,
         pageSize: pagination.pageSize,
         total: pagination.total,
-        showTotal: (total: number) => listTotalText(total, totalCapped),
+        showTotal: (total: number) => listTotal.text(total),
       }"
       row-key="id"
       size="middle"

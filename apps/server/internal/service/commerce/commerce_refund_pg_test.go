@@ -2,7 +2,9 @@ package commerce
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"sync"
 	"testing"
@@ -219,5 +221,37 @@ func TestCommerceRefundQueryLeaseAndCallbackIdempotencyPostgres(t *testing.T) {
 	remote.OrderNo = "another-order"
 	if err := acceptWechatRefundNotification(ctx, remote); err == nil {
 		t.Fatal("callback accepted wrong order")
+	}
+}
+
+// 退款对账 worker 领到到期的微信退款后去渠道查询；查询失败时只记下失败（last_error_code=provider_query_failed、查询时间），
+// 把下次查询推后，退款状态不变，等下一轮再查。防的是查询失败后立刻反复重查，或者把一次失败当成退款结果写进去。
+func TestCommerceRefundQueryFailureIsRecordedAndDeferredPostgres(t *testing.T) {
+	ctx, input := commerceRefundFixture(t)
+	plan, err := prepareCommerceRefund(ctx, &input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := paymentProviderHTTPClient
+	paymentProviderHTTPClient = &http.Client{Transport: refundTestTransport(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("provider unreachable in tests")
+	})}
+	t.Cleanup(func() { paymentProviderHTTPClient = original })
+	if _, err := pgmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Data(do.TenantRefund{NextQueryAt: gtime.New(time.Now().Add(-time.Minute))}).Update(); err != nil {
+		t.Fatal(err)
+	}
+	checked, failed, err := reconcileCommerceRefunds(ctx, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked < 1 || failed < 1 {
+		t.Fatalf("reconciliation checked %d and failed %d refunds, want the due refund to be queried and fail", checked, failed)
+	}
+	var row entity.TenantRefund
+	if err := pgmodel.Public(ctx, dao.TenantRefund).Where(do.TenantRefund{TenantId: plan.TenantId, Id: plan.Id}).Scan(&row); err != nil {
+		t.Fatal(err)
+	}
+	if row.Status != commerceRefundPending || row.LastErrorCode != "provider_query_failed" || row.LastQueryAt == nil || row.NextQueryAt == nil || !row.NextQueryAt.After(gtime.Now()) {
+		t.Fatalf("a failed refund query = status %s error %q last query %v next query %v, want pending, recorded and deferred", row.Status, row.LastErrorCode, row.LastQueryAt, row.NextQueryAt)
 	}
 }

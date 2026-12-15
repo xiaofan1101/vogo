@@ -1,4 +1,5 @@
 {
+  "docs.parent_invalid": "親カテゴリが正しくありません",
   "docs.slug_required": "ドキュメント識別子は必須です",
   "docs.slug_too_long": "ドキュメント識別子は200文字以内で入力してください"
 }

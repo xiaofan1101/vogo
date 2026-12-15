@@ -352,8 +352,9 @@ type AlertEventItem struct {
 }
 
 type AlertEventListOutput struct {
-	Items []AlertEventItem
-	Total int
+	Items       []AlertEventItem
+	Total       int
+	TotalCapped bool
 }
 
 // JobScriptItem 是运行环境里 Agent 报上来的一个内置脚本说明，AgentCount 是报了它的 Agent 数。

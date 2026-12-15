@@ -80,7 +80,6 @@
   "healthOk": "Nothing needs attention",
   "failedRevocations": "Failed revocations to retry",
   "attempts": "Attempts",
-  "orphanCredentials": "Orphan credentials requiring review",
-  "revokeHint": "Apple revocations retry up to 8 times. Retry after restoring network access or decryption keys. Tasks retain their original signing credentials; application updates do not rewrite old tasks. Review orphan credentials manually.",
+  "revokeHint": "Apple revocations retry up to 8 times. Retry after restoring network access or decryption keys. Tasks retain their original signing credentials; application updates do not rewrite old tasks.",
   "retry": "Resubmit"
 }

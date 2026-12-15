@@ -58,10 +58,16 @@ func Record(ctx context.Context, typ, action, id string, before, after any) {
 		g.Log().Errorf(ctx, "操作变更没有交到操作日志：调用前缺少 operlog.Require type=%s action=%s", typ, action)
 		return
 	}
-	change := Change{Type: typ, Id: id, Action: action, Before: redactedJSON(before), After: redactedJSON(after)}
+	change := NewChange(typ, action, id, before, after)
 	recorder.mu.Lock()
 	defer recorder.mu.Unlock()
 	recorder.changes = append(recorder.changes, change)
+}
+
+// NewChange 按操作日志的规则生成一个对象的变更（before、after 脱敏，nil 表示没有）。不经过请求的后台任务自己写操作日志时用，
+// 请求里用 Record。
+func NewChange(typ, action, id string, before, after any) Change {
+	return Change{Type: typ, Id: id, Action: action, Before: redactedJSON(before), After: redactedJSON(after)}
 }
 
 // ReportAction 交来本次请求实际做的动作（同一接口有几种做法时，例如开始上传其实是继续上传）：只改日志标题，

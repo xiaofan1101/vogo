@@ -162,8 +162,17 @@ func (f *forwarder) tick(ctx context.Context) {
 	}
 	f.mu.Unlock()
 
+	// 租户在恢复数据（维护中）时不外发它的日志、不写它的外发进度和目标状态，恢复结束后接着发（这期间新写的日志都还在）。
+	restoring, err := tenancy.RestoringTenantIds(ctx)
+	if err != nil {
+		g.Log().Warningf(ctx, "读取租户维护状态失败，本轮不外发 error=%s", safelog.DiagnosticError(err))
+		return
+	}
 	for _, key := range keys {
-		sent := f.forwardKey(ctx, key)
+		if restoring[key.tenantID] {
+			continue
+		}
+		sent := f.forwardKey(ctx, key, restoring)
 		f.mu.Lock()
 		if marked, ok := f.active[key]; ok && sent == 0 && now.Sub(marked) > activeLinger {
 			delete(f.active, key)
@@ -247,15 +256,16 @@ func (f *forwarder) addFullScan(ctx context.Context) {
 	}
 }
 
-// forwardKey 把一个（租户、日志种类）的新日志发给每个适用的目标，返回这一轮发出的条数。
-func (f *forwarder) forwardKey(ctx context.Context, key activeKey) int {
+// forwardKey 把一个（租户、日志种类）的新日志发给每个适用的目标，返回这一轮发出的条数。restoring 是维护中的租户：
+// 目标所属的租户在维护中时跳过这个目标（发送失败要写目标的状态）。
+func (f *forwarder) forwardKey(ctx context.Context, key activeKey, restoring map[string]bool) int {
 	if _, ok := readers[key.logType]; !ok {
 		return 0
 	}
 	f.mu.Lock()
 	var targets []entity.LogForwardTarget
 	for _, target := range f.targets {
-		if covers(target, key.tenantID) && containsString(jsonStrings(target.LogTypes), string(key.logType)) {
+		if !restoring[target.TenantId] && covers(target, key.tenantID) && containsString(jsonStrings(target.LogTypes), string(key.logType)) {
 			targets = append(targets, target)
 		}
 	}

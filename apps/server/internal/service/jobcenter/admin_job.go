@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/listfilter"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/relations"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
@@ -40,15 +41,25 @@ func applyJobDataScope(ctx context.Context, model *gdb.Model, alias string) (*gd
 }
 
 func applyExecutionSnapshotDataScope(ctx context.Context, model *gdb.Model, alias string) (*gdb.Model, error) {
-	scope, err := systemaccess.CurrentDataScope(ctx)
+	condition, args, err := executionSnapshotDataScopeCondition(ctx, alias)
 	if err != nil {
 		return nil, err
 	}
-	condition, args := buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, alias, true)
 	if condition == "" {
 		return model, nil
 	}
 	return model.Where(condition, args...), nil
+}
+
+// executionSnapshotDataScopeCondition 返回当前用户的数据范围在执行表（别名 alias）上的条件，按执行的定义快照判断；
+// 全部数据范围时条件为空。
+func executionSnapshotDataScopeCondition(ctx context.Context, alias string) (string, []any, error) {
+	scope, err := systemaccess.CurrentDataScope(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	condition, args := buildJobDataScopeCondition(scope.Scope, scope.UserId, scope.DeptId, scope.DeptTreeIds, alias, true)
+	return condition, args, nil
 }
 
 func buildJobDataScopeCondition(scope int, userID, deptID int64, deptTreeIDs []int64, alias string, historical bool) (string, []any) {
@@ -252,7 +263,7 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 		return nil, err
 	}
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where(fieldpolicy.KeywordSQL(ctx, "(j.name ILIKE ? OR j.code ILIKE ?)"), "%"+keyword+"%", "%"+keyword+"%")
+		model = model.Where(fieldpolicy.KeywordSQL(ctx, "(j.name ILIKE ? OR j.code ILIKE ?)"), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
 	}
 	if input.EnvironmentId > 0 {
 		model = model.Where("j.runtime_environment_id", input.EnvironmentId)

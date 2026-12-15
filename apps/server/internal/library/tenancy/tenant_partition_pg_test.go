@@ -90,8 +90,9 @@ func TestDropTenantPartitionRefusesAnActiveTenantPostgres(t *testing.T) {
 	}
 }
 
-// 父表上的策略、授权后来改了，建表账号执行同步存储过程后，在用的和已删除还没清除的租户的分区都跟上；
-// 存储过程每处理完一个租户提交一次（带 SET 子句的存储过程不能提交，以前一调用就失败）。
+// 父表的授权后来改了、或者分区还是以前开着行级安全的样子，建表账号执行同步存储过程后，在用的和已删除还没清除的
+// 租户的分区都跟上：授权与父表一致，不启用行级安全、没有策略。存储过程每处理完一个租户提交一次（带 SET 子句的存储过程
+// 不能提交，以前一调用就失败）。
 func TestSyncTenantPartitionsFollowsTheParentTablesPostgres(t *testing.T) {
 	active, archived := pgtest.NewTenant(t), pgtest.NewTenant(t)
 	ctx := context.Background()
@@ -99,14 +100,18 @@ func TestSyncTenantPartitionsFollowsTheParentTablesPostgres(t *testing.T) {
 		purge_after=NOW()+INTERVAL '30 days' WHERE id=$1`, archived); err != nil {
 		t.Fatal(err)
 	}
-	// 模拟分区落后于父表：删掉两个租户 sys_log 分区上的策略，收回运行账号的权限。
+	// 模拟分区落后于父表：给两个租户的 sys_log 分区开着行级安全、带一条策略（以前的分区就是这样），收回运行账号的权限。
 	for _, tenantID := range []string{active, archived} {
 		partition := `"` + TenantSchema(tenantID) + `".sys_log`
-		if _, err := g.DB().Exec(ctx, "DROP POLICY tenant_isolation_sys_log ON "+partition); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := g.DB().Exec(ctx, "REVOKE ALL ON "+partition+" FROM vogo_app"); err != nil {
-			t.Fatal(err)
+		for _, statement := range []string{
+			"ALTER TABLE " + partition + " ENABLE ROW LEVEL SECURITY",
+			"ALTER TABLE " + partition + " FORCE ROW LEVEL SECURITY",
+			"CREATE POLICY stale_policy ON " + partition + " USING (true)",
+			"REVOKE ALL ON " + partition + " FROM vogo_app",
+		} {
+			if _, err := g.DB().Exec(ctx, statement); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	if _, err := g.DB().Exec(ctx, "CALL public.vogo_sync_tenant_partitions()"); err != nil {
@@ -115,12 +120,13 @@ func TestSyncTenantPartitionsFollowsTheParentTablesPostgres(t *testing.T) {
 	for _, tenantID := range []string{active, archived} {
 		partition := `"` + TenantSchema(tenantID) + `".sys_log`
 		state, err := g.DB().GetOne(ctx, `SELECT
-			EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = $1::regclass AND polname = 'tenant_isolation_sys_log') AS policy,
+			(SELECT relrowsecurity OR relforcerowsecurity FROM pg_class WHERE oid = $1::regclass) AS rls,
+			EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = $1::regclass) AS policy,
 			has_table_privilege('vogo_app', $1::regclass, 'SELECT,INSERT,UPDATE,DELETE') AS app_dml`, partition)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !state["policy"].Bool() || !state["app_dml"].Bool() {
+		if state["rls"].Bool() || state["policy"].Bool() || !state["app_dml"].Bool() {
 			t.Errorf("the partitions of tenant %s must follow the parent again, got %v", tenantID, state)
 		}
 	}

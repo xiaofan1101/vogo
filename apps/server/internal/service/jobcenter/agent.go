@@ -544,7 +544,7 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 			return err
 		}
 		var job entity.JobDefinition
-		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,handler_type,api_trigger_enabled,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil {
+		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,handler_type,api_trigger_enabled,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil && !isNoAssignmentError(err) {
 			return err
 		}
 
@@ -625,7 +625,13 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id").
 			Where("EXISTS (SELECT 1 FROM agent_node n WHERE n.id=? AND "+claimable+")", append([]any{identity.AgentRecordId}, claimableArgs...)...).
-			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).Where("e.cancel_requested_at IS NULL").
+			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).
+			// 先按 (tenant_id, status, available_at) 索引取出本租户可领取的排队尝试（受租户在途分片配额限制，最多约 1 万条），
+			// 再逐条按主键连分片、执行核对。条件与上一行和下面的 available_at 相同，只是让规划器从排队尝试出发：
+			// 执行快照上的 jsonb 条件估算行数极小，不这样写时规划器会全表扫执行表（全部历史）再连回尝试。
+			Where("a.id = ANY(ARRAY(SELECT q.id FROM job_execution_attempt q WHERE q.tenant_id=? AND q.status=? AND q.available_at<=NOW()))",
+				identity.TenantId, jobmodel.ExecutionStatusQueued).
+			Where("e.cancel_requested_at IS NULL").
 			Where("a.available_at<=NOW()").Where("e.runtime_environment_id", identity.RuntimeEnvironmentId).
 			WhereIn("e.definition_snapshot->>'handlerType'", capabilities).
 			Where("?::jsonb @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)", agentLabels).
@@ -637,13 +643,16 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 				AND pa.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)
 				AND `+nodeHasScriptCondition("pa")+`))`,
 				identity.AgentRecordId, int(preferredAgentClaimWindow/time.Second)).
+			// 环境并发上限：租户和环境已由上面的条件固定为本 Agent 的，这里直接用参数，整条语句只算一次；
+			// 写成按 a、e 关联的子查询时每条候选尝试都要重数一遍，环境满载时每次拉取都把排队尝试逐条数完。
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ga
 				JOIN job_execution ge ON ge.id=ga.execution_id AND ge.tenant_id=ga.tenant_id
-				WHERE ga.tenant_id=a.tenant_id AND ge.runtime_environment_id=e.runtime_environment_id
+				WHERE ga.tenant_id=? AND ge.runtime_environment_id=?
 				AND ga.status IN(?)) <
 				(SELECT max_concurrency FROM agent_configuration gg
-				 WHERE gg.runtime_environment_id=e.runtime_environment_id AND gg.tenant_id=e.tenant_id
-				 AND gg.agent_type='task' AND gg.status='enabled' AND gg.deleted_at IS NULL)`, activeStatuses).
+				 WHERE gg.runtime_environment_id=? AND gg.tenant_id=?
+				 AND gg.agent_type='task' AND gg.status='enabled' AND gg.deleted_at IS NULL)`,
+				identity.TenantId, identity.RuntimeEnvironmentId, activeStatuses, identity.RuntimeEnvironmentId, identity.TenantId).
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ja
 				JOIN job_execution je ON je.id=ja.execution_id AND je.tenant_id=ja.tenant_id
 				WHERE ja.tenant_id=a.tenant_id AND je.job_id=e.job_id

@@ -16,6 +16,7 @@
 --   c2) 没有 id 列、用组合主键的表（auth_session_version、log_forward_cursor、diagnostic_capture_chunk 等）：主键里的
 --       bigint 列落在保留区间的行（属于测试账号、测试外发目标等测试对象），一并删除；
 --   d) 最后删 public.tenant 里的测试租户行。
+--   e) 删测试租户的分区和它的 schema t_<哈希>（每个租户一个分区，见 tenant_partitions.sql）。
 --   库里没有外键约束（项目禁止外键，初始化 SQL 不建外键），所以删除顺序不影响结果。
 -- 行级安全: shared 下的租户表 FORCE ROW LEVEL SECURITY，库属主也受策略约束。这里不关 RLS，而是
 --   SET LOCAL row_security = on，并在删每个租户的行之前 set_config('app.tenant_id', <租户>, true) 切到该租户上下文；
@@ -26,6 +27,8 @@
 DO $vt_cleanup$
 DECLARE
     rec record;
+    -- 测试租户的分区所在的 schema（与 tenancy.TenantSchema 的算法相同）。
+    tenant_schema text := 't_' || left(encode(sha256(convert_to('vogo_test', 'UTF8')), 'hex'), 16);
     deleted_rows bigint;
     total_rows bigint := 0;
     ctx text;
@@ -115,6 +118,16 @@ BEGIN
     -- d) 测试租户本身
     DELETE FROM public.tenant WHERE id = 'vogo_test';
     total_rows := total_rows + 1;
+
+    -- e) 测试租户的分区和它的 schema（每个租户一个，见 tenant_partitions.sql）；分区里的行已在 b) 删完。
+    FOR rec IN
+        SELECT c.relname FROM pg_catalog.pg_class c
+         WHERE c.relnamespace = to_regnamespace(tenant_schema) AND c.relkind = 'r'
+         ORDER BY c.relname
+    LOOP
+        EXECUTE format('DROP TABLE %I.%I', tenant_schema, rec.relname);
+    END LOOP;
+    EXECUTE format('DROP SCHEMA IF EXISTS %I', tenant_schema);
 
     RAISE NOTICE '测试数据清理完成，共删除 % 行', total_rows;
 END

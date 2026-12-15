@@ -1,4 +1,5 @@
 {
+  "docs.parent_invalid": "Üst kategori geçersiz.",
   "docs.slug_required": "Belge tanımlayıcısı gereklidir.",
   "docs.slug_too_long": "Belge tanımlayıcısı en fazla 200 karakter olabilir."
 }

@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Verwaltung",
-    "allDocuments": "Alle Dokumente",
     "amount": "Änderungsbetrag",
     "authHint": "Ihr Mitgliedskonto gehört zum aktuellen Mandanten und kann für die Anmeldung auf der Website und für geschäftliche Interaktionen verwendet werden.",
     "balance": "Guthaben",
@@ -20,6 +19,7 @@
     "docs": "Dokumentationscenter",
     "docsEmpty": "Noch keine veröffentlichten Dokumente",
     "docsHint": "Durchsuchen Sie die vom aktuellen Mandanten veröffentlichten Markdown-Dokumente.",
+    "loadMore": "Mehr laden",
     "email": "E-Mail",
     "emailHint": "Die E-Mail-Adresse ändern oder entfernen Sie unter „Kontosicherheit“ mit einem Bestätigungscode",
     "emailVerified": "Bestätigt",
@@ -89,7 +89,8 @@
     "menu": "Menü",
     "supported": "Unterstützt",
     "unsupported": "Nicht unterstützt",
-    "viewAll": "Alle anzeigen"
+    "viewAll": "Alle anzeigen",
+    "restoreNotice": "Für diesen Mandanten werden gerade Daten wiederhergestellt. Sie können Inhalte ansehen, aber vorerst nichts ändern."
   },
   "auth": {
     "legacy": "Zugang über die bisherige Anwendung (Migration)",

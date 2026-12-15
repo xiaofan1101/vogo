@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime"
 	"strconv"
+	"vogo/internal/library/pgmodel"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
@@ -26,6 +27,7 @@ func (c *cExportTask) Create(ctx context.Context, req *v1.ExportTaskCreateReq) (
 }
 
 func (c *cExportTask) List(ctx context.Context, req *v1.ExportTaskListReq) (*v1.ExportTaskListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := exporttask.ExportTask().List(ctx, &model.ExportTaskListInput{Page: req.Page, PageSize: req.PageSize,
 		ExportType: req.ExportType, Status: req.Status, All: req.All})
 	if err != nil {
@@ -35,7 +37,7 @@ func (c *cExportTask) List(ctx context.Context, req *v1.ExportTaskListReq) (*v1.
 	for _, item := range output.Items {
 		items = append(items, mapExportTaskItem(item))
 	}
-	return &v1.ExportTaskListRes{Items: items, Total: output.Total}, nil
+	return &v1.ExportTaskListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 func (c *cExportTask) Detail(ctx context.Context, req *v1.ExportTaskDetailReq) (*v1.ExportTaskDetailRes, error) {

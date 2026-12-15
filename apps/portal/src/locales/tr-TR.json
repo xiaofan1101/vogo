@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Yönetim paneli",
-    "allDocuments": "Tüm belgeler",
     "amount": "Değişim tutarı",
     "authHint": "Üye hesabınız bu kiracıya aittir; web sitesine giriş ve iş etkileşimleri için kullanılabilir.",
     "balance": "Bakiye",
@@ -20,6 +19,7 @@
     "docs": "Dokümantasyon",
     "docsEmpty": "Henüz yayınlanmış belge yok",
     "docsHint": "Bu kiracının yayınladığı Markdown belgelerine göz atın ve arayın.",
+    "loadMore": "Daha fazla yükle",
     "email": "E-posta",
     "emailHint": "E-postanızı hesap güvenliği bölümünde doğrulama koduyla değiştirebilir veya kaldırabilirsiniz",
     "emailVerified": "Doğrulandı",
@@ -89,7 +89,8 @@
     "menu": "Menü",
     "supported": "Destekleniyor",
     "unsupported": "Desteklenmiyor",
-    "viewAll": "Tümünü görüntüle"
+    "viewAll": "Tümünü görüntüle",
+    "restoreNotice": "Kiracının verileri geri yükleniyor. Şimdilik yalnızca görüntüleyebilir, değişiklik yapamazsınız."
   },
   "auth": {
     "legacy": "Eski uygulama taşıma girişi",

@@ -19,6 +19,7 @@ import (
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/safelog"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
@@ -37,33 +38,39 @@ func (s *Service) Start(ctx context.Context) {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					var tenants []string
-					e := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-						v, e := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
-						for _, x := range v {
-							tenants = append(tenants, x.String())
-						}
-						return e
-					})
-					if e != nil {
-						g.Log().Warningf(ctx, "流程巡检读取租户失败 error=%s", safelog.DiagnosticError(e))
-						continue
-					}
-					if len(tenants) == 0 {
-						cursor = ""
-						continue
-					}
-					cursor = tenants[len(tenants)-1]
-					for _, tenant := range tenants {
-						if e = maintainTenant(ctx, tenant); e != nil {
-							g.Log().Warningf(ctx, "流程巡检失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(e))
-						}
-					}
+					cursor = maintainNextTenants(ctx, cursor)
 				}
 			}
 		}()
 	})
 }
+
+// maintainNextTenants 巡检游标之后的一批启用租户（按租户号排序，每批 20 个），返回下一次的游标：这批最后一个租户；
+// 游标之后已经没有租户时返回空串，下一次从头开始；读租户失败时游标不变，下一次重试这一批。
+func maintainNextTenants(ctx context.Context, cursor string) string {
+	var tenants []string
+	e := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		v, e := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).Where(tenancy.NotRestoringCondition("tenant.id")).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
+		for _, x := range v {
+			tenants = append(tenants, x.String())
+		}
+		return e
+	})
+	if e != nil {
+		g.Log().Warningf(ctx, "流程巡检读取租户失败 error=%s", safelog.DiagnosticError(e))
+		return cursor
+	}
+	if len(tenants) == 0 {
+		return ""
+	}
+	for _, tenant := range tenants {
+		if e = maintainTenant(ctx, tenant); e != nil {
+			g.Log().Warningf(ctx, "流程巡检失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(e))
+		}
+	}
+	return tenants[len(tenants)-1]
+}
+
 func init() {
 	cleanupcatalog.Register("flow:history", func(ctx context.Context) error {
 		tenants, err := pgmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Status: 1}).Fields("id").Order("id").Array()
@@ -149,7 +156,7 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 		if q.View == "definitions" {
 			m := dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant})
 			if q.Keyword != "" {
-				m = m.WhereLike("name", "%"+q.Keyword+"%")
+				m = m.WhereLike("name", pgmodel.LikeContains(q.Keyword))
 			}
 			var e error
 			total, e = m.Count()
@@ -186,7 +193,7 @@ func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, to
 			return e
 		}
 		if q.Keyword != "" {
-			m = m.WhereLike("i.title", "%"+q.Keyword+"%")
+			m = m.WhereLike("i.title", pgmodel.LikeContains(q.Keyword))
 		}
 		total, e = m.Count()
 		if e != nil {

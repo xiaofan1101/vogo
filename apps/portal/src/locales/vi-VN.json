@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "Trang quản trị",
-    "allDocuments": "Tất cả tài liệu",
     "amount": "Số tiền thay đổi",
     "authHint": "Tài khoản thành viên thuộc tenant hiện tại, dùng để đăng nhập trang web và tương tác nghiệp vụ.",
     "balance": "Số dư",
@@ -20,6 +19,7 @@
     "docs": "Tài liệu",
     "docsEmpty": "Chưa có tài liệu nào được xuất bản",
     "docsHint": "Duyệt và tìm kiếm các tài liệu Markdown do tenant hiện tại xuất bản.",
+    "loadMore": "Tải thêm",
     "email": "Email",
     "emailHint": "Email được thay đổi hoặc gỡ bằng mã xác minh trong Bảo mật tài khoản",
     "emailVerified": "Đã xác minh",
@@ -89,7 +89,8 @@
     "menu": "Menu",
     "supported": "Hỗ trợ",
     "unsupported": "Không hỗ trợ",
-    "viewAll": "Xem tất cả"
+    "viewAll": "Xem tất cả",
+    "restoreNotice": "Tenant đang khôi phục dữ liệu. Hiện chỉ có thể xem, chưa thể thay đổi."
   },
   "auth": {
     "legacy": "Lối vào di chuyển ứng dụng cũ",

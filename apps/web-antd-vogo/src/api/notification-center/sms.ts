@@ -1,5 +1,6 @@
 import type { AuditInfo } from '#/api/core/audit';
 import type { ListDateParams } from '#/api/core/list';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -9,6 +10,8 @@ export namespace SmsApi {
     status?: string;
     templateCode?: string;
     requestId?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface TemplateListParams extends ListDateParams {
@@ -86,11 +89,9 @@ export function sendSmsApi(
   });
 }
 
-export function getSmsLogListApi(params: SmsApi.LogListParams) {
+export function getSmsLogListApi(params: SmsApi.LogListParams, options?: ListRequestOptions) {
   return requestClient.get<{ items: SmsApi.LogItem[]; total: number; totalCapped?: boolean }>(
     '/admin/sms/log/list',
-    {
-      params,
-    },
+    { params, ...options },
   );
 }

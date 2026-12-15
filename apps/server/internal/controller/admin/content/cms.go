@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/content"
 	contentservice "vogo/internal/service/content"
@@ -12,6 +13,7 @@ var Cms = cCms{}
 type cCms struct{}
 
 func (c *cCms) ArticleList(ctx context.Context, req *v1.CmsArticleListReq) (res *v1.CmsArticleListRes, err error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := contentservice.Cms().ArticleList(ctx, mapCmsArticleListInput(req))
 	if err != nil {
 		return nil, err

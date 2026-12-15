@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -76,6 +77,8 @@ export namespace CronApi {
     status?: number;
     taskName?: string;
     invokeTarget?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 }
 
@@ -106,12 +109,10 @@ export async function runCronApi(id: string) {
 }
 
 /** 获取指定定时任务的执行日志 */
-export async function getCronLogApi(params: CronApi.LogListParams) {
+export async function getCronLogApi(params: CronApi.LogListParams, options?: ListRequestOptions) {
   return requestClient.get<{ items: CronApi.LogItem[]; total: number; totalCapped?: boolean }>(
     '/admin/cron/log/list',
-    {
-      params,
-    },
+    { params, ...options },
   );
 }
 

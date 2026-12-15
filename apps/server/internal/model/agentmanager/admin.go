@@ -295,8 +295,9 @@ type DiagnosticItem struct {
 }
 
 type DiagnosticListOutput struct {
-	Items []DiagnosticItem
-	Total int
+	Items       []DiagnosticItem
+	Total       int
+	TotalCapped bool
 }
 
 type DiagnosticReport struct {

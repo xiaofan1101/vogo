@@ -47,7 +47,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 		model := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: scope})
 		model = applyDictTextKeyword(ctx, model, "name", req.Name)
 		if req.Type != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "type ILIKE ?"), "%"+req.Type+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "type ILIKE ?"), pgmodel.LikeContains(req.Type))
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)

@@ -96,8 +96,10 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
 	"POST /admin/user/lock":           {codes: []string{"system:user:lock"}},
 	"POST /admin/user/unlock":         {codes: []string{"system:user:unlock"}},
-	"POST /admin/user/mfa/reset":      {codes: []string{"system:user:resetMfa"}},
-	"POST /admin/user/import":         {codes: []string{"system:user:import"}},
+	// 恢复时自动改名标记为已处理只清掉账号上的标记，沿用编辑用户的权限码。
+	"POST /admin/user/restore-rename-handled": {codes: []string{"system:user:edit"}},
+	"POST /admin/user/mfa/reset":              {codes: []string{"system:user:resetMfa"}},
+	"POST /admin/user/import":                 {codes: []string{"system:user:import"}},
 
 	"POST /admin/role/scope-preview":                    {codes: []string{"system:role:list", "system:role:edit", "system:role:add"}},
 	"GET /admin/flow-center/definitions":                {codes: []string{"flow:definition:list", "flow:start"}},
@@ -448,6 +450,12 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/tenant/renew":                {codes: []string{"tenant:renew"}},
 	"GET /admin/platform/tenant/admins":                {codes: []string{"tenant:admin-password:reset"}},
 	"POST /admin/platform/tenant/admin-password/reset": {codes: []string{"tenant:admin-password:reset"}},
+	// 创建中和创建失败的租户：查看沿用租户列表的权限，重试、取消沿用新增租户的权限。
+	"GET /admin/platform/tenant/provision/list":    {codes: []string{"tenant:list"}},
+	"POST /admin/platform/tenant/provision/retry":  {codes: []string{"tenant:edit"}},
+	"POST /admin/platform/tenant/provision/cancel": {codes: []string{"tenant:edit"}},
+	// 数据已清除的租户：查看沿用租户列表的权限，重新开通走新增租户（tenant:edit）。
+	"GET /admin/platform/tenant/purged/list": {codes: []string{"tenant:list"}},
 
 	"GET /admin/platform/commerce/order/list":           {codes: []string{"tenant:commerce:list"}},
 	"POST /admin/platform/commerce/order/create":        {codes: []string{"tenant:commerce:order"}},
@@ -466,10 +474,15 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/commerce/contract/save":       {codes: []string{"tenant:commerce:contract"}},
 	"POST /admin/platform/commerce/contract/status":     {codes: []string{"tenant:commerce:contract"}},
 
-	"GET /admin/platform/backup/list":     {codes: []string{"tenant:backup:list"}},
-	"POST /admin/platform/backup/export":  {codes: []string{"tenant:backup:export"}},
-	"POST /admin/platform/backup/restore": {codes: []string{"tenant:backup:restore"}},
-	"GET /admin/platform/backup/download": {codes: []string{"tenant:backup:download"}},
+	"GET /admin/platform/backup/list":         {codes: []string{"tenant:backup:list"}},
+	"POST /admin/platform/backup/export":      {codes: []string{"tenant:backup:export"}},
+	"POST /admin/platform/backup/restore":     {codes: []string{"tenant:backup:restore"}},
+	"GET /admin/platform/backup/restore/list": {codes: []string{"tenant:backup:restore"}},
+	"GET /admin/platform/backup/download":     {codes: []string{"tenant:backup:download"}},
+	// 从备份恢复会员资料沿用备份恢复的权限码（2026-12-15 维护人定，不新增）：发起、查看进度和明细都要它。
+	"POST /admin/platform/backup/member-restore/create": {codes: []string{"tenant:backup:restore"}},
+	"GET /admin/platform/backup/member-restore/list":    {codes: []string{"tenant:backup:restore"}},
+	"GET /admin/platform/backup/member-restore/detail":  {codes: []string{"tenant:backup:restore"}},
 }
 
 var permissionRulesMu sync.RWMutex

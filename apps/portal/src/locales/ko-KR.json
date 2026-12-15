@@ -1,7 +1,6 @@
 {
   "site": {
     "admin": "관리 콘솔",
-    "allDocuments": "전체 문서",
     "amount": "변동 금액",
     "authHint": "회원 계정은 현재 테넌트에 속하며 공식 사이트 로그인과 서비스 이용에 사용할 수 있습니다.",
     "balance": "잔액",
@@ -20,6 +19,7 @@
     "docs": "문서 센터",
     "docsEmpty": "게시된 문서가 없습니다",
     "docsHint": "현재 테넌트가 게시한 Markdown 문서를 탐색하고 검색합니다.",
+    "loadMore": "더 불러오기",
     "email": "이메일",
     "emailHint": "이메일은 계정 보안에서 인증 코드로 변경하거나 해제할 수 있습니다",
     "emailVerified": "인증됨",
@@ -89,7 +89,8 @@
     "menu": "메뉴",
     "supported": "지원",
     "unsupported": "지원 안 함",
-    "viewAll": "전체 보기"
+    "viewAll": "전체 보기",
+    "restoreNotice": "테넌트가 데이터를 복원하는 중이라 지금은 조회만 가능하고 수정할 수 없습니다."
   },
   "auth": {
     "legacy": "기존 애플리케이션 이전 입구",

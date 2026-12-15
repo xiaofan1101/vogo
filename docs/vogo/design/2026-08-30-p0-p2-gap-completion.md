@@ -327,7 +327,8 @@ Portal 增加登录后会员中心：资料编辑、修改密码、签到、积�
 
 公开接口：
 
-- `GET /docs/tree`
+- `GET /docs/tree`（2026-12-15 起按层分页返回分类和各分类的已发布文档数，见[公开门户接口](../features/member/public-portal.md)「文档中心」）
+- `GET /docs/documents?categoryId=`（2026-12-15 新增：按分类分页取文档）
 - `GET /docs/search?q=`
 - `GET /docs/detail?slug=`
 

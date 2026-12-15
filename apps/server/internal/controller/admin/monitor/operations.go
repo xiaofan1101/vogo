@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"vogo/internal/library/pgmodel"
 
 	v1 "vogo/api/admin/monitor"
 	commonController "vogo/internal/controller/admin/common"
@@ -121,6 +122,7 @@ func (c *cMonitor) AlertChannelTest(ctx context.Context, req *v1.AlertChannelTes
 }
 
 func (c *cMonitor) AlertIncidentList(ctx context.Context, req *v1.AlertIncidentListReq) (*v1.AlertIncidentListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	output, err := monitorservice.Monitor().AlertIncidentList(ctx, &model.MonitorAlertIncidentListInput{Page: req.Page, PageSize: req.PageSize,
 		Status: req.Status, Metric: req.Metric, RuleId: req.RuleId})
 	if err != nil {
@@ -130,7 +132,7 @@ func (c *cMonitor) AlertIncidentList(ctx context.Context, req *v1.AlertIncidentL
 	for _, item := range output.Items {
 		items = append(items, mapMonitorAlertIncident(item))
 	}
-	return &v1.AlertIncidentListRes{Items: items, Total: output.Total}, nil
+	return &v1.AlertIncidentListRes{Items: items, Total: output.Total, TotalCapped: output.TotalCapped}, nil
 }
 
 func (c *cMonitor) AlertIncidentDetail(ctx context.Context, req *v1.AlertIncidentDetailReq) (*v1.AlertIncidentDetailRes, error) {

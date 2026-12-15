@@ -56,10 +56,9 @@ const (
 	// attachmentChunkIdleExpiry 是续传记录在最后一次收到分片后保留的时间：1 Mbps 连续传 5 GB 约 11.4 小时，
 	// 每收到一片重新计时；晚上中断、第二天继续不用重传。
 	attachmentChunkIdleExpiry = 24 * time.Hour
-	// attachmentChunkHeartbeatInterval、attachmentChunkMergeStaleAfter：合并的服务器每 30 秒更新心跳，
-	// 超过 2 分钟没有更新视为合并中断（服务器重启），查询状态时由收到查询的服务器重新合并。
-	attachmentChunkHeartbeatInterval = 30 * time.Second
-	attachmentChunkMergeStaleAfter   = 2 * time.Minute
+	// attachmentChunkMergeStaleAfter：超过 2 分钟没有更新心跳（见 attachmentChunkHeartbeatInterval）视为合并中断
+	// （服务器重启），查询状态时由收到查询的服务器重新合并。
+	attachmentChunkMergeStaleAfter = 2 * time.Minute
 	// attachmentChunkMaxActivePerUser 是每个用户同时未完成（上传中、合并中）的大文件数，限制占用的临时空间。
 	attachmentChunkMaxActivePerUser = 20
 	// attachmentChunkDirName 是本地存储里放分片的目录，在租户目录下，与按日期命名的附件目录区分。
@@ -67,6 +66,10 @@ const (
 	// attachmentChunkCleanupBatch 是清理任务每个租户每次处理的过期记录数。
 	attachmentChunkCleanupBatch = 100
 )
+
+// attachmentChunkHeartbeatInterval 是合并的服务器更新心跳的间隔（30 秒），要远小于 attachmentChunkMergeStaleAfter。
+// 用变量保存，测试调短后不用等 30 秒。
+var attachmentChunkHeartbeatInterval = 30 * time.Second
 
 var chunkHeadSHA256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 

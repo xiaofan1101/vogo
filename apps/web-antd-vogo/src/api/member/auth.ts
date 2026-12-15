@@ -59,7 +59,6 @@ export const saveMemberSMSConfigApi = (data: MemberSMSConfig) =>
   requestClient.post('/admin/member/sms-login/config/save', data);
 
 export interface MemberAuthHealth {
-  orphanCredentials: number;
   failedRevocations: { attempts: number; error: string; errorCode: string; id: string }[];
 }
 export const getMemberAuthHealthApi = () =>

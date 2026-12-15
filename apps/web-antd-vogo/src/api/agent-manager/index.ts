@@ -1,4 +1,5 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListRequestOptions } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
@@ -18,6 +19,8 @@ export namespace AgentManagerApi {
   export interface PageResult<T> {
     items: T[];
     total: number;
+    /** 诊断样本等大表列表：总数超过 10000 条时为 true，total 停在 10000。 */
+    totalCapped?: boolean;
   }
 
   export interface RuntimeEnvironment extends AuditInfo {
@@ -266,6 +269,8 @@ export namespace AgentManagerApi {
     collectedTo?: string;
     environmentId?: string;
     nodeId?: string;
+    /** 为 true 时后端数真实总数（最多 10 秒），见 useListTotal。 */
+    exactTotal?: boolean;
   }
 
   export interface DiagnosticAnalysisResult extends PageResult<DiagnosticSample> {
@@ -450,10 +455,13 @@ export function getAgentConnectionsApi() {
   return requestClient.get<{ items: AgentManagerApi.AgentConnection[] }>(`${prefix}/connections`);
 }
 
-export function getAgentDiagnosticsApi(params: AgentManagerApi.DiagnosticListParams = {}) {
+export function getAgentDiagnosticsApi(
+  params: AgentManagerApi.DiagnosticListParams = {},
+  options?: ListRequestOptions,
+) {
   return requestClient.get<AgentManagerApi.PageResult<AgentManagerApi.DiagnosticSample>>(
     `${prefix}/diagnostics`,
-    { params },
+    { params, ...options },
   );
 }
 

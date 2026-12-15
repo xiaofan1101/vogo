@@ -5,6 +5,7 @@ import (
 
 	v1 "vogo/api/admin/configcenter"
 	commonController "vogo/internal/controller/admin/common"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
 	"vogo/utility/viewtime"
@@ -320,6 +321,7 @@ func (c *cConfigCenter) StopGray(ctx context.Context, req *v1.StopGrayReq) (*v1.
 }
 
 func (c *cConfigCenter) InstanceList(ctx context.Context, req *v1.InstanceListReq) (*v1.InstanceListRes, error) {
+	ctx = pgmodel.WithExactListTotal(ctx, req.ExactTotal)
 	data, err := configService.ConfigCenter().InstanceList(ctx, model.ConfigCenterInstanceListInput{
 		ConfigCenterPageInput: model.ConfigCenterPageInput{Page: req.Page, PageSize: req.PageSize},
 		AppId:                 req.AppId, EnvironmentId: req.EnvironmentId, Keyword: req.Keyword,
@@ -335,7 +337,7 @@ func (c *cConfigCenter) InstanceList(ctx context.Context, req *v1.InstanceListRe
 			ClientIp: item.ClientIp, Labels: item.Labels, ReleaseKey: item.ReleaseKey, LastSeenAt: viewtime.Format(item.LastSeenAt),
 		})
 	}
-	return &v1.InstanceListRes{Items: items, Total: data.Total}, nil
+	return &v1.InstanceListRes{Items: items, Total: data.Total, TotalCapped: data.TotalCapped}, nil
 }
 
 func toNamespaceLinkItems(data []model.ConfigCenterNamespaceLinkItem) []v1.NamespaceLinkItem {

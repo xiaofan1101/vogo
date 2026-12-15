@@ -13,6 +13,13 @@ import (
 // 返回渠道配置和按顺序记录的请求（方法 + 路径）。
 func wechatCloseTestChannel(t *testing.T, closeStatus, queryStatus int, queryBody string) (paymentProviderConfig, *[]string) {
 	t.Helper()
+	return wechatCloseTestChannelWithQueryHook(t, closeStatus, queryStatus, queryBody, nil)
+}
+
+// wechatCloseTestChannelWithQueryHook 与 wechatCloseTestChannel 相同，另在返回查单结果之前调用 beforeQuery（不为空时），
+// 用来模拟关单和查单之间到达的付款回调。
+func wechatCloseTestChannelWithQueryHook(t *testing.T, closeStatus, queryStatus int, queryBody string, beforeQuery func()) (paymentProviderConfig, *[]string) {
+	t.Helper()
 	key := mustTestRSAPrivateKey(t)
 	privateKey := encodeTestPrivateKeyPEM(t, key)
 	publicKey, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
@@ -31,6 +38,9 @@ func wechatCloseTestChannel(t *testing.T, closeStatus, queryStatus int, queryBod
 		calls = append(calls, r.Method+" "+r.URL.Path)
 		if strings.HasSuffix(r.URL.Path, "/close") {
 			return &http.Response{StatusCode: closeStatus, Body: io.NopCloser(strings.NewReader("")), Header: http.Header{}}, nil
+		}
+		if beforeQuery != nil {
+			beforeQuery()
 		}
 		return &http.Response{StatusCode: queryStatus, Body: io.NopCloser(strings.NewReader(queryBody)),
 			Header: http.Header{"Wechatpay-Timestamp": {"1779012000"}, "Wechatpay-Nonce": {"nonce"}, "Wechatpay-Signature": {signature}}}, nil

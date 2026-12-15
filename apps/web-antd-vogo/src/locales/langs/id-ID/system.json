@@ -678,5 +678,14 @@
       "failed": "Gagal",
       "expired": "Kedaluwarsa"
     }
+  },
+  "user": {
+    "restoreRename": {
+      "tag": "Diganti nama saat pemulihan",
+      "tooltip": "Nama pengguna asli: {from}. Bentrok dengan administrator lain saat cadangan dipulihkan pada {at} sehingga diganti nama secara otomatis.",
+      "handled": "Sudah ditangani",
+      "confirmTitle": "Tandai sudah ditangani",
+      "confirmContent": "\"{username}\" diganti nama secara otomatis dari \"{from}\" saat cadangan dipulihkan. Pertahankan nama pengguna ini dan konfirmasi bahwa pemiliknya sudah diberi tahu? Setelah ditandai, akun ini tidak lagi muncul di filter \"Diganti nama saat pemulihan\"."
+    }
   }
 }

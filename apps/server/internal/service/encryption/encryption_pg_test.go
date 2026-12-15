@@ -184,6 +184,95 @@ func TestMasterKeyChangeAndRewrapPostgres(t *testing.T) {
 	}
 }
 
+// 重新加密按主键分段扫描、每批改写有上限：含信封的行分散在不同段里、一段里含信封的行比一批多、最后一段不满，
+// 都要改写成用当前主密钥的信封；不含信封的行不动。
+func TestRewrapScansTenantFieldInSegmentsPostgres(t *testing.T) {
+	configureDB(t)
+	ctx := platformRequest()
+	keyA, fingerprintA, _ := envelope.GenerateLocalKey()
+	keyB, fingerprintB, _ := envelope.GenerateLocalKey()
+	placeLocalKey(t, keyA)
+	placeLocalKey(t, keyB)
+	previousVerify := VerifyOperator
+	VerifyOperator = func(context.Context, string, string) error { return nil }
+	envelope.SetLoader(loadSettings)
+	previousScanRows, previousBatch := rewrapScanRows, rewrapBatch
+	rewrapScanRows, rewrapBatch = 3, 2
+	tenant := pgtest.NewTenant(t)
+	t.Cleanup(func() {
+		VerifyOperator = previousVerify
+		rewrapScanRows, rewrapBatch = previousScanRows, previousBatch
+		envelope.SetLoader(nil)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.log_forward_target WHERE tenant_id=$1", tenant)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", settingsKey)
+	})
+	_, _ = g.DB().Exec(ctx, "DELETE FROM shared.sys_config WHERE tenant_id='default' AND key=$1", settingsKey)
+	envelope.Invalidate()
+	input := SaveInput{Master: envelope.MasterKeyConfig{Mode: envelope.ModeLocal, Fingerprint: fingerprintA},
+		ReuseSeconds: 3600, MaxUses: 1000, CacheInitialSeconds: 600, CacheExtendSeconds: 60, CacheMaxAgeSeconds: 259200, CacheMaxEntries: 100}
+	if err := Save(ctx, input); err != nil {
+		t.Fatal(err)
+	}
+
+	// 按编号从小到大：前三行含信封（一段 3 行、一批只改 2 行，第一段要分两批改），中间四行没有（占满第二段的后两行和
+	// 第三段的前两行），最后一行含信封（第三段，之后再没有行）。
+	withEnvelope := []bool{true, true, true, false, false, false, false, true}
+	ids := make([]int64, len(withEnvelope))
+	stored := make([]string, len(withEnvelope))
+	for index, sealed := range withEnvelope {
+		ids[index] = snowflake.GenID()
+		stored[index] = fmt.Sprintf("plain-%d", index)
+		if sealed {
+			value, err := envelope.EncryptText(ctx, tenant, ids[index], "log_forward_target", stored[index])
+			if err != nil {
+				t.Fatal(err)
+			}
+			stored[index] = value
+		}
+		if _, err := g.DB().Exec(ctx, `INSERT INTO shared.log_forward_target (id, tenant_id, name, kind, log_types, tenant_scope, settings, secret_ciphertext)
+			VALUES ($1, $2, $3, 'http', '["operation"]', 'own', '{}', $4)`, ids[index], tenant, fmt.Sprintf("segment-%d", index), stored[index]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input.Master.Fingerprint = fingerprintB
+	if err := Save(ctx, input); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := loadSettings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := settings.Current.Ref().String()
+
+	status := &RewrapStatus{Remaining: map[string]int64{}}
+	field := envelope.Field{Table: "shared.log_forward_target", Column: "secret_ciphertext", Key: "id"}
+	if err := rewrapTenantField(ctx, envelope.NewRewrapper(settings), field, tenant, status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Rows != 4 || status.Rewrapped != 4 || status.Failed != 0 || len(status.Remaining) != 1 || status.Remaining[current] != 4 {
+		t.Fatalf("rewrap status = %+v, want 4 envelopes rewrapped to %s", status, current)
+	}
+	for index, id := range ids {
+		value, err := g.DB().GetValue(ctx, "SELECT secret_ciphertext FROM shared.log_forward_target WHERE tenant_id=$1 AND id=$2", tenant, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !withEnvelope[index] {
+			if value.String() != stored[index] {
+				t.Errorf("row %d without an envelope changed to %q", index, value.String())
+			}
+			continue
+		}
+		refs, err := envelope.Inspect(value.String())
+		if err != nil || len(refs) != 1 || refs[0].String() != current || value.String() == stored[index] {
+			t.Errorf("row %d: envelope refs %v (%v), want rewrapped to %s", index, refs, err, current)
+		}
+		if plain, err := envelope.DecryptText(ctx, tenant, id, "log_forward_target", value.String()); err != nil || plain != fmt.Sprintf("plain-%d", index) {
+			t.Errorf("row %d decrypts to %q, %v", index, plain, err)
+		}
+	}
+}
+
 // 原主密钥丢失（文件没了、进程重启）：状态显示签名密钥解不开；换新主密钥时不选重置会被拒绝，
 // 选了重置才生成新签名密钥（签名结果随之改变）；签名密钥能解开时不允许重置。
 func TestSigningKeyResetAfterMasterKeyLossPostgres(t *testing.T) {

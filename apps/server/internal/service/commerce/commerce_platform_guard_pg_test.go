@@ -184,6 +184,24 @@ func TestClosingAnOrderKeepsItPendingWhenTheChannelFailsPostgres(t *testing.T) {
 	}
 }
 
+// 关单和渠道确认之间，并发的付款回调已经把订单确认为已支付：本地关单只改仍待支付的订单，改不到时返回订单现在的
+// 状态（已支付），不把已经履约的订单改成已关闭。这里让假渠道在返回查单结果前先把订单改成已支付，模拟回调先提交。
+func TestClosingAnOrderPaidConcurrentlyReportsItAsPaidPostgres(t *testing.T) {
+	ctx, _, order := pendingOrderFixture(t)
+	cfg, _ := wechatCloseTestChannelWithQueryHook(t, http.StatusNoContent, http.StatusOK, `{"out_trade_no":"`+order+`","trade_state":"CLOSED","amount":{"total":500}}`, func() {
+		if _, err := g.DB().Exec(context.Background(), "UPDATE public.tenant_order SET status=$1 WHERE id=$2", commerceOrderStatusPaid, order); err != nil {
+			t.Error(err)
+		}
+	})
+	result, err := (&sCommerce{}).closeOrder(ctx, order, []paymentProviderConfig{cfg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != commerceOrderStatusPaid || orderStatus(t, order) != commerceOrderStatusPaid {
+		t.Fatalf("an order paid while it was being closed must stay paid, got %+v status=%d", result, orderStatus(t, order))
+	}
+}
+
 // withOperationLog 模拟经过操作日志中间件的请求：交给操作日志的变更有地方收。
 func withOperationLog(ctx context.Context) context.Context {
 	ctx, _ = operlog.WithRecorder(ctx, 0)

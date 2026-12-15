@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -35,12 +36,8 @@ type monitorAggregateRow struct {
 	SlowCount    int64 `json:"slow_count"`
 	DurationSum  int64 `json:"duration_sum"`
 	DurationMax  int64 `json:"duration_max"`
-}
-
-type monitorHistogramRow struct {
-	Key   string `json:"key"`
-	Ord   int    `json:"ord"`
-	Count int64  `json:"count"`
+	// Histogram 是 telemetryHistogramSQL 算出的耗时分布（JSON 数组），用 parseTelemetryHistogram 解析。
+	Histogram string `json:"histogram"`
 }
 
 func optionalMonitorSampleError(err error) error {
@@ -59,7 +56,8 @@ func resolveMonitorRange(value string, now time.Time) monitorRangeSpec {
 	case "7d":
 		spec = monitorRangeSpec{Name: "7d", Since: now.Add(-7 * 24 * time.Hour), Until: now, Interval: "6 hours", MaxPoints: 28}
 	case "30d":
-		spec = monitorRangeSpec{Name: "30d", Since: now.Add(-30 * 24 * time.Hour), Until: now, Interval: "1 day", MaxPoints: 30}
+		// 点间隔写成小时：趋势按「起点 + 间隔」逐点推，'1 day' 在有夏令时的时区里会是 23 或 25 小时，和 date_bin 的分段对不上。
+		spec = monitorRangeSpec{Name: "30d", Since: now.Add(-30 * 24 * time.Hour), Until: now, Interval: "24 hours", MaxPoints: 30}
 	}
 	return spec
 }
@@ -79,24 +77,20 @@ func (s *sMonitor) Overview(ctx context.Context, input *model.MonitorRangeInput)
 			       COALESCE(SUM(error_count), 0) AS error_count,
 			       COALESCE(SUM(slow_count), 0) AS slow_count,
 			       COALESCE(SUM(duration_sum_ms), 0) AS duration_sum,
-			       COALESCE(MAX(duration_max_ms), 0) AS duration_max
+			       COALESCE(MAX(duration_max_ms), 0) AS duration_max,
+			       `+telemetryHistogramSQL("duration_buckets")+` AS histogram
 			  FROM monitor_request_bucket
 			 WHERE tenant_id = $1 AND bucket_at >= $2 AND bucket_at < $3`, tenantId, spec.Since, spec.Until).Scan(&aggregate); err != nil {
 			return err
 		}
-		histogram, err := monitorHistogramTx(ctx, tx, `
-			SELECT '' AS key, bucket.ordinality::int AS ord, COALESCE(SUM(bucket.value::bigint), 0) AS count
-			  FROM monitor_request_bucket source
-			 CROSS JOIN LATERAL jsonb_array_elements_text(source.duration_buckets) WITH ORDINALITY AS bucket(value, ordinality)
-			 WHERE source.tenant_id = $1 AND source.bucket_at >= $2 AND source.bucket_at < $3
-			 GROUP BY bucket.ordinality ORDER BY bucket.ordinality`, tenantId, spec.Since, spec.Until)
+		histogram, err := parseTelemetryHistogram(aggregate.Histogram)
 		if err != nil {
 			return err
 		}
 		output.Summary.RequestCount = aggregate.RequestCount
 		output.Summary.SlowCount = aggregate.SlowCount
 		output.Summary.ErrorRate = percentage(aggregate.ErrorCount, aggregate.RequestCount)
-		output.Summary.P95Ms = telemetryPercentile(histogram[""], .95)
+		output.Summary.P95Ms = telemetryPercentile(histogram, .95)
 
 		activeMembers, err := dao.TenantMember.Ctx(ctx).TX(tx).
 			Where(do.TenantMember{TenantId: tenantId}).
@@ -153,33 +147,44 @@ func (s *sMonitor) RequestTrend(ctx context.Context, input *model.MonitorRangeIn
 	spec := resolveMonitorRange(input.Range, time.Now())
 	tenantId := bizctx.TenantIDOrDefault(ctx)
 	output := &model.MonitorRequestTrendOutput{Range: spec.Name, Items: []model.MonitorRequestTrendItem{}}
-	pointExpression := fmt.Sprintf("date_bin(INTERVAL '%s', bucket_at, TIMESTAMPTZ '1970-01-01')", spec.Interval)
 	if err := tenancy.Service().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var rows []struct {
 			At           *gtime.Time `json:"at"`
 			RequestCount int64       `json:"request_count"`
 			ErrorCount   int64       `json:"error_count"`
 			DurationSum  int64       `json:"duration_sum"`
+			Histogram    string      `json:"histogram"`
 		}
-		query := fmt.Sprintf(`SELECT %s AS at, SUM(request_count) AS request_count, SUM(error_count) AS error_count,
-			SUM(duration_sum_ms) AS duration_sum FROM monitor_request_bucket
-			WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 GROUP BY 1 ORDER BY 1`, pointExpression)
+		// 每个点（按 date_bin 对齐的时间段）各按 bucket_at 的范围聚合一次，没有数据的点不返回。不对整段数据按
+		// date_bin(...) 分组：分组键是表达式，数据库估不出有几组（按行数估），会把整段数据排序后再分组，
+		// 大租户 30 天的数据排序写盘；点最多几十个，逐点按索引取范围不用排序。
+		query := fmt.Sprintf(`
+			WITH points AS (
+				SELECT at, GREATEST(at, $2::timestamptz) AS lo, LEAST(at + INTERVAL '%[1]s', $3::timestamptz) AS hi
+				  FROM generate_series(date_bin(INTERVAL '%[1]s', $2::timestamptz, TIMESTAMPTZ '1970-01-01'), $3::timestamptz, INTERVAL '%[1]s') AS at
+			)
+			SELECT p.at, s.request_count, s.error_count, s.duration_sum, s.histogram
+			  FROM points p
+			 CROSS JOIN LATERAL (
+				SELECT COUNT(*) AS bucket_rows, SUM(request_count) AS request_count, SUM(error_count) AS error_count,
+				       SUM(duration_sum_ms) AS duration_sum, %[2]s AS histogram
+				  FROM monitor_request_bucket
+				 WHERE tenant_id = $1 AND bucket_at >= p.lo AND bucket_at < p.hi
+			 ) s
+			 WHERE s.bucket_rows > 0
+			 ORDER BY p.at`, spec.Interval, telemetryHistogramSQL("duration_buckets"))
 		if err := tx.Ctx(ctx).Raw(query, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
 			return err
 		}
-		histogramQuery := fmt.Sprintf(`SELECT to_char((%s) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS key, bucket.ordinality::int AS ord, SUM(bucket.value::bigint) AS count
-			FROM monitor_request_bucket source CROSS JOIN LATERAL jsonb_array_elements_text(source.duration_buckets) WITH ORDINALITY AS bucket(value, ordinality)
-			WHERE source.tenant_id=$1 AND source.bucket_at >= $2 AND source.bucket_at < $3 GROUP BY 1,2 ORDER BY 1,2`, strings.ReplaceAll(pointExpression, "bucket_at", "source.bucket_at"))
-		histograms, err := monitorHistogramTx(ctx, tx, histogramQuery, tenantId, spec.Since, spec.Until)
-		if err != nil {
-			return err
-		}
 		for _, row := range rows {
-			at := viewtime.Format(row.At)
+			histogram, err := parseTelemetryHistogram(row.Histogram)
+			if err != nil {
+				return err
+			}
 			output.Items = append(output.Items, model.MonitorRequestTrendItem{
-				At: at, RequestCount: row.RequestCount, ErrorCount: row.ErrorCount,
+				At: viewtime.Format(row.At), RequestCount: row.RequestCount, ErrorCount: row.ErrorCount,
 				ErrorRate: percentage(row.ErrorCount, row.RequestCount), AverageMs: average(row.DurationSum, row.RequestCount),
-				P95Ms: telemetryPercentile(histograms[at], .95),
+				P95Ms: telemetryPercentile(histogram, .95),
 			})
 		}
 		return nil
@@ -200,24 +205,24 @@ func (s *sMonitor) RequestModules(ctx context.Context, input *model.MonitorRange
 			RequestCount int64  `json:"request_count"`
 			ErrorCount   int64  `json:"error_count"`
 			DurationSum  int64  `json:"duration_sum"`
+			Histogram    string `json:"histogram"`
 		}
+		// 模块是接口路径的第一段，只有几十个，耗时分布和请求数在同一次分组里算。
 		query := fmt.Sprintf(`SELECT %s AS module, SUM(request_count) AS request_count, SUM(error_count) AS error_count,
-			SUM(duration_sum_ms) AS duration_sum FROM monitor_request_bucket
-			WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 GROUP BY 1 ORDER BY request_count DESC LIMIT 20`, moduleExpression)
+			SUM(duration_sum_ms) AS duration_sum, %s AS histogram FROM monitor_request_bucket
+			WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 GROUP BY 1 ORDER BY request_count DESC LIMIT 20`,
+			moduleExpression, telemetryHistogramSQL("duration_buckets"))
 		if err := tx.Ctx(ctx).Raw(query, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
 			return err
 		}
-		histogramQuery := fmt.Sprintf(`SELECT (%s) AS key, bucket.ordinality::int AS ord, SUM(bucket.value::bigint) AS count
-			FROM monitor_request_bucket source CROSS JOIN LATERAL jsonb_array_elements_text(source.duration_buckets) WITH ORDINALITY AS bucket(value, ordinality)
-			WHERE source.tenant_id=$1 AND source.bucket_at >= $2 AND source.bucket_at < $3 GROUP BY 1,2`, strings.ReplaceAll(moduleExpression, "route", "source.route"))
-		histograms, err := monitorHistogramTx(ctx, tx, histogramQuery, tenantId, spec.Since, spec.Until)
-		if err != nil {
-			return err
-		}
 		for _, row := range rows {
+			histogram, err := parseTelemetryHistogram(row.Histogram)
+			if err != nil {
+				return err
+			}
 			output.Items = append(output.Items, model.MonitorModuleItem{Module: row.Module, RequestCount: row.RequestCount,
 				ErrorCount: row.ErrorCount, ErrorRate: percentage(row.ErrorCount, row.RequestCount),
-				AverageMs: average(row.DurationSum, row.RequestCount), P95Ms: telemetryPercentile(histograms[row.Module], .95)})
+				AverageMs: average(row.DurationSum, row.RequestCount), P95Ms: telemetryPercentile(histogram, .95)})
 		}
 		return nil
 	}); err != nil {
@@ -238,25 +243,38 @@ func (s *sMonitor) SlowRoutes(ctx context.Context, input *model.MonitorRangeInpu
 			SlowCount    int64  `json:"slow_count"`
 			DurationSum  int64  `json:"duration_sum"`
 			MaximumMs    int64  `json:"maximum_ms"`
+			Histogram    string `json:"histogram"`
 		}
-		if err := tx.Ctx(ctx).Raw(`SELECT method,route,SUM(request_count) AS request_count,SUM(slow_count) AS slow_count,
-			SUM(duration_sum_ms) AS duration_sum,MAX(duration_max_ms) AS maximum_ms FROM monitor_request_bucket
-			WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 GROUP BY method,route
-			ORDER BY slow_count DESC, maximum_ms DESC LIMIT 50`, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
-			return err
-		}
-		histograms, err := monitorHistogramTx(ctx, tx, `SELECT (source.method || ' ' || source.route) AS key,
-			bucket.ordinality::int AS ord,SUM(bucket.value::bigint) AS count FROM monitor_request_bucket source
-			CROSS JOIN LATERAL jsonb_array_elements_text(source.duration_buckets) WITH ORDINALITY AS bucket(value, ordinality)
-			WHERE source.tenant_id=$1 AND source.bucket_at >= $2 AND source.bucket_at < $3 GROUP BY 1,2`, tenantId, spec.Since, spec.Until)
-		if err != nil {
+		// 先按接口分组取慢请求最多的 50 个，耗时分布只给这 50 个接口算：接口多时不为用不上的接口逐个算分布。
+		if err := tx.Ctx(ctx).Raw(`
+			WITH top AS (
+				SELECT method, route, SUM(request_count) AS request_count, SUM(slow_count) AS slow_count,
+				       SUM(duration_sum_ms) AS duration_sum, MAX(duration_max_ms) AS maximum_ms
+				  FROM monitor_request_bucket
+				 WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3
+				 GROUP BY method, route
+				 ORDER BY slow_count DESC, maximum_ms DESC
+				 LIMIT 50
+			)
+			SELECT top.method, top.route, top.request_count, top.slow_count, top.duration_sum, top.maximum_ms, h.histogram
+			  FROM top
+			  LEFT JOIN (
+				SELECT method, route, `+telemetryHistogramSQL("duration_buckets")+` AS histogram
+				  FROM monitor_request_bucket
+				 WHERE tenant_id=$1 AND bucket_at >= $2 AND bucket_at < $3 AND (method, route) IN (SELECT method, route FROM top)
+				 GROUP BY method, route
+			  ) h ON h.method = top.method AND h.route = top.route
+			 ORDER BY top.slow_count DESC, top.maximum_ms DESC`, tenantId, spec.Since, spec.Until).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
-			key := row.Method + " " + row.Route
+			histogram, err := parseTelemetryHistogram(row.Histogram)
+			if err != nil {
+				return err
+			}
 			output.Items = append(output.Items, model.MonitorSlowRouteItem{Method: row.Method, Route: row.Route,
 				RequestCount: row.RequestCount, SlowCount: row.SlowCount, AverageMs: average(row.DurationSum, row.RequestCount),
-				MaximumMs: row.MaximumMs, P95Ms: telemetryPercentile(histograms[key], .95)})
+				MaximumMs: row.MaximumMs, P95Ms: telemetryPercentile(histogram, .95)})
 		}
 		return nil
 	}); err != nil {
@@ -309,22 +327,28 @@ func (s *sMonitor) HostTrend(ctx context.Context, input *model.MonitorRangeInput
 	return output, nil
 }
 
-func monitorHistogramTx(ctx context.Context, tx gdb.TX, query string, args ...any) (map[string][]int64, error) {
-	var rows []monitorHistogramRow
-	if err := tx.Ctx(ctx).Raw(query, args...).Scan(&rows); err != nil {
-		return nil, err
+// telemetryHistogramSQL 返回把 column（每行的耗时分布数组，第 i 个数是落在 telemetryDurationUpperBounds 第 i 档的请求数）
+// 逐档相加的聚合表达式，结果是同样档数的 JSON 数组，用 parseTelemetryHistogram 解析。按位置取数相加，不把数组展开成
+// 每档一行再分组：展开后行数是原来的 10 倍，再按时间点、接口分组时要把这些行全部排序（大租户排序写盘）。
+// 数组里超出档数的部分不计。
+func telemetryHistogramSQL(column string) string {
+	parts := make([]string, len(telemetryDurationUpperBounds))
+	for index := range telemetryDurationUpperBounds {
+		parts[index] = fmt.Sprintf("COALESCE(SUM((%s->>%d)::bigint), 0)", column, index)
 	}
-	result := map[string][]int64{}
-	for _, row := range rows {
-		if row.Ord < 1 || row.Ord > len(telemetryDurationUpperBounds) {
-			continue
-		}
-		if result[row.Key] == nil {
-			result[row.Key] = make([]int64, len(telemetryDurationUpperBounds))
-		}
-		result[row.Key][row.Ord-1] = row.Count
+	return "jsonb_build_array(" + strings.Join(parts, ", ") + ")"
+}
+
+// parseTelemetryHistogram 解析 telemetryHistogramSQL 的结果；空值（没有匹配的行）按各档都是 0。
+func parseTelemetryHistogram(raw string) ([]int64, error) {
+	histogram := make([]int64, len(telemetryDurationUpperBounds))
+	if strings.TrimSpace(raw) == "" {
+		return histogram, nil
 	}
-	return result, nil
+	if err := json.Unmarshal([]byte(raw), &histogram); err != nil {
+		return nil, fmt.Errorf("parse telemetry histogram: %w", err)
+	}
+	return histogram, nil
 }
 
 func percentage(part, total int64) float64 {

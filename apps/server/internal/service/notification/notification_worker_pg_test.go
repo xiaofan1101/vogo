@@ -200,3 +200,63 @@ func TestStuckTenantDoesNotHoldUpOtherTenantsDeliveriesPostgres(t *testing.T) {
 		t.Errorf("the stuck tenant's delivery became %s; the fixture no longer holds that tenant up", stuckStatus)
 	}
 }
+
+// deliveryStatusAndError 返回投递的状态和原因编码。
+func deliveryStatusAndError(t *testing.T, id int64) (string, string) {
+	t.Helper()
+	row, err := g.DB().GetOne(context.Background(), "SELECT status,error FROM shared.notification_delivery WHERE id=$1", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return row["status"].String(), row["error"].String()
+}
+
+// 投递排队之后接收人被停用：领取时发现接收人已失效，把投递改成已取消（接收人已失效），不能发出去。
+// 公告发布时校验过接收人，但从排队到领取之间账号可能被停用、删除或移出收件人，领取时必须再查一次。
+func TestQueuedDeliveryToADisabledUserIsCancelledWhenClaimedPostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	delivery := queueEmailDeliveries(t, ct, 1)[0]
+	if _, err := g.DB().Exec(context.Background(), "UPDATE shared.admin_user SET status=2 WHERE tenant_id=$1 AND id=$2", ct.ID, ct.Actor); err != nil {
+		t.Fatal(err)
+	}
+
+	err := NotificationCenter().drainTenantDeliveries(context.Background(), ct.ID, func(context.Context, entity.NotificationDelivery, model.NotificationChannelInput, map[string]any) (string, error) {
+		t.Error("a delivery to a disabled user must not be sent")
+		return "sent", nil
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, reason := deliveryStatusAndError(t, delivery); status != "cancelled" || reason != deliveryReasonTargetInactive {
+		t.Fatalf("the delivery to a disabled user = %s %q, want cancelled with %s", status, reason, deliveryReasonTargetInactive)
+	}
+}
+
+// 领取时取消一条失效的投递之后，同一轮继续投递后面的有效投递。修复前取消一条就结束这一轮（与队列空了一样），
+// 失效投递和有效投递交错排队时（例如停用了某个渠道、停用了一批接收人），每秒一轮只能处理一条，有效投递被拖延很久。
+func TestCancellingAnInactiveDeliveryDoesNotEndTheRunPostgres(t *testing.T) {
+	ct := bizfixture.NewCommittedTenant(t)
+	deliveries := queueEmailDeliveries(t, ct, 2)
+	// 投递按编号领取：把操作人移出第一条投递所属公告的收件人，第一条失效、第二条仍有效。
+	if _, err := g.DB().Exec(context.Background(), `DELETE FROM shared.admin_notice_recipient WHERE tenant_id=$1 AND notice_id=
+		(SELECT notice_id FROM shared.notification_delivery WHERE id=$2)`, ct.ID, deliveries[0]); err != nil {
+		t.Fatal(err)
+	}
+	sent := []int64{}
+
+	err := NotificationCenter().drainTenantDeliveries(context.Background(), ct.ID, func(_ context.Context, row entity.NotificationDelivery, _ model.NotificationChannelInput, _ map[string]any) (string, error) {
+		sent = append(sent, row.Id)
+		return "sent", nil
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := deliveryStatusAndError(t, deliveries[0]); status != "cancelled" {
+		t.Fatalf("the delivery whose recipient was removed = %s, want cancelled", status)
+	}
+	if len(sent) != 1 || sent[0] != deliveries[1] || deliveryStatus(t, deliveries[1]) != "sent" {
+		t.Fatalf("the run sent %v and left the valid delivery %s, want it sent in the same run", sent, deliveryStatus(t, deliveries[1]))
+	}
+}

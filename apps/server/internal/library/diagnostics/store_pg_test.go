@@ -133,6 +133,39 @@ func TestStoreListsRecordsNewestFirstAndDeletesWithChunksPostgres(t *testing.T) 
 	}
 }
 
+// 采集列表只返回最近的 MaxListed 条：有人用脚本反复发起采集时，列表不随记录数无限变长。
+// 防的是列表一次把租户的全部采集读出来（列表不分页，数据只按 7 天清理）。
+func TestStoreListReturnsOnlyTheNewestCapturesPostgres(t *testing.T) {
+	ctx := context.Background()
+	tenantID := newStoreTenant(t)
+	// 直接插入 MaxListed+1 条已完成的采集，第 n 条比第 n-1 条晚 1 秒；最早的那条不该出现在列表里。
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.diagnostic_capture
+		(id, tenant_id, target_type, target_id, status, deadline, created_at, updated_at)
+		SELECT $2::bigint + n, $1, 'agent', '77', 'done', now(), now() - make_interval(secs => $3 - n), now()
+		  FROM generate_series(0, $3) AS n`, tenantID, snowflake.GenID(), MaxListed); err != nil {
+		t.Fatal(err)
+	}
+	records, err := DefaultStore.List(ctx, tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != MaxListed {
+		t.Fatalf("listed %d captures, want the newest %d", len(records), MaxListed)
+	}
+	for index := 1; index < len(records); index++ {
+		if records[index].CreatedAt.After(records[index-1].CreatedAt) {
+			t.Fatalf("record %d is newer than the one before it, want newest first", index)
+		}
+	}
+	value, err := g.DB().GetValue(ctx, "SELECT min(created_at) FROM shared.diagnostic_capture WHERE tenant_id=$1", tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if earliest := value.Time(); !records[len(records)-1].CreatedAt.After(earliest) {
+		t.Fatalf("the oldest capture (%s) is still listed, want it left out", earliest)
+	}
+}
+
 func TestWriteBundleCompletesTheRecordAndEnforcesTheSizeLimitPostgres(t *testing.T) {
 	ctx := context.Background()
 	tenantID := newStoreTenant(t)

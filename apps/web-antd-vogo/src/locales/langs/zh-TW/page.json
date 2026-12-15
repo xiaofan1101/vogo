@@ -23,6 +23,8 @@
     "activeTrend": "活躍趨勢"
   },
   "list": {
-    "totalCapped": "{total}+ 筆，只能翻看前 {total} 筆，請用篩選條件縮小範圍"
+    "totalCapped": "{total}+ 筆，只能翻看前 {total} 筆，請用篩選條件縮小範圍",
+    "totalCounting": "{total}+ 筆，正在統計總數…",
+    "totalExact": "共 {total} 筆，只能翻看前 {cap} 筆，請用篩選條件縮小範圍"
   }
 }

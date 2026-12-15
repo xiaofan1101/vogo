@@ -112,7 +112,7 @@ func LoadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, 
 		return RoleProtectionState{}, err
 	}
 	if state.Id == 0 {
-		return RoleProtectionState{}, inputerror.New(consts.CodeError, "role.not_found")
+		return RoleProtectionState{}, inputerror.Invalid("role.not_found")
 	}
 	return state, nil
 }
@@ -142,7 +142,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 		}
 		model = createdRange.Apply(model, "r.created_at")
 		if req.Code != "" {
-			model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.code ILIKE ?"), "%"+strings.TrimSpace(req.Code)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.code ILIKE ?"), pgmodel.LikeContains(strings.TrimSpace(req.Code)))
 		}
 		if req.DataScope > 0 {
 			model = model.Where("r.data_scope", req.DataScope)

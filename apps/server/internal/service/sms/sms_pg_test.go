@@ -5,11 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -20,22 +22,28 @@ const (
 	smsOtherTestPhone = "13800138001"
 )
 
-// fakeSmsProvider 替换服务商调用：记下调用次数，在返回结果之前执行一次 beforeResult
-// （相当于服务商结果还没回来时发生的事），然后返回发送成功。
+// fakeSmsProvider 替换服务商调用：记下调用次数和最近一次发出的短信内容，在返回结果之前执行一次 beforeResult
+// （相当于服务商结果还没回来时发生的事），然后返回发送成功；err 不为空时改为返回这个错误（相当于服务商拒绝发送）。
 type fakeSmsProvider struct {
 	calls        int
+	lastContent  string
 	beforeResult func()
+	err          error
 }
 
 func installFakeSmsProvider(t *testing.T) *fakeSmsProvider {
 	t.Helper()
 	fake := &fakeSmsProvider{}
 	previous := sendSMSToProvider
-	sendSMSToProvider = func(context.Context, SmsPreparedSend, string, model.NotificationChannelInput, time.Duration) (string, error) {
+	sendSMSToProvider = func(_ context.Context, prepared SmsPreparedSend, _ string, _ model.NotificationChannelInput, _ time.Duration) (string, error) {
 		fake.calls++
+		fake.lastContent = prepared.Content
 		if hook := fake.beforeResult; hook != nil {
 			fake.beforeResult = nil
 			hook()
+		}
+		if fake.err != nil {
+			return "", fake.err
 		}
 		return fakeSmsProviderMessageID, nil
 	}
@@ -157,6 +165,40 @@ func TestSmsRequestIDReuseWithDifferentContentIsRejectedPostgres(t *testing.T) {
 		t.Fatalf("provider called %d times, want 1 (changed content must not be sent)", provider.calls)
 	}
 	if status, _, rows := fx.sendLogState(t, requestID); rows != 1 || status != "sent" {
+		t.Fatalf("request id has %d records with status %q, want the first send untouched", rows, status)
+	}
+}
+
+// 同一操作人用同一请求号并发提交两次：先到的一方已写入「发送中」的发送记录、还没提交时，后到的一方按请求号查不到它，
+// 写记录时在唯一约束上等它提交；之后要复用这条记录、原样返回「发送中」，不再调用服务商，否则同一条短信会发两遍。
+func TestSmsConcurrentSameRequestIDReusesTheFirstSendPostgres(t *testing.T) {
+	fx := newSmsSecurityFixture(t)
+	provider := installFakeSmsProvider(t)
+	requestID := SystemSmsRequestID("notification", snowflake.GenID(), 1)
+	firstLog := snowflake.GenID()
+	var replay *model.SmsSendOutput
+
+	contenderErr, err := pgtest.ContendWithHeldLocks(fx.ctx, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO shared.sms_send_log (id, tenant_id, request_id, template_id, template_code, phone_masked, phone_hash, variables, provider, status, created_by)
+			VALUES ($1, $2, $3, $4, 'notice', $5, $6, '{"name":"张三"}'::jsonb, 'http', 'sending', $7)`,
+			firstLog, fx.tenantID, requestID, fx.templateID, MaskSMSPhone(smsTestPhone), fx.phoneHash, bizctx.UserID(fx.ctx))
+		return err
+	}, func() error {
+		var err error
+		replay, err = fx.notify(requestID)
+		return err
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contenderErr != nil || replay == nil || replay.LogId != firstLog || replay.Status != "sending" {
+		t.Fatalf("the concurrent duplicate = %+v, %v; want the first send (log %d) reused while it is still sending", replay, contenderErr, firstLog)
+	}
+	if provider.calls != 0 {
+		t.Fatalf("provider called %d times by the concurrent duplicate, want 0", provider.calls)
+	}
+	if status, _, rows := fx.sendLogState(t, requestID); rows != 1 || status != "sending" {
 		t.Fatalf("request id has %d records with status %q, want the first send untouched", rows, status)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"vogo/internal/library/envelope"
 	"vogo/internal/library/fieldpolicy"
 	"vogo/internal/library/inputerror"
+	"vogo/internal/library/pgmodel"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -135,7 +136,7 @@ func (s *sNotificationCenter) Templates(ctx context.Context, keyword string) ([]
 	items := make([]model.NotificationTemplateItem, 0)
 	q := dao.SmsTemplate.Ctx(ctx).Where(do.SmsTemplate{TenantId: bizctx.TenantIDOrDefault(ctx), Status: 1}).Fields("id,name,content").Order("id").Limit(100)
 	if keyword != "" {
-		q = q.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+keyword+"%")
+		q = q.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), pgmodel.LikeContains(keyword))
 	}
 	if err := q.Scan(&items); err != nil {
 		return nil, err

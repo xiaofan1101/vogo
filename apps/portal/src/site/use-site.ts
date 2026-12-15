@@ -4,7 +4,7 @@ import type { SiteTemplate } from './templates';
 
 import { reactive, readonly } from 'vue';
 
-import { getDocumentTreeApi, getHomeDataApi } from '../api';
+import { getHomeDataApi } from '../api';
 import { toSectionMap } from './content';
 import { resolveBrandColor, resolveTemplate } from './templates';
 
@@ -53,10 +53,7 @@ async function fetchSite(): Promise<void> {
   state.loading = true;
   state.error = '';
   try {
-    const [home, docs] = await Promise.all([
-      getHomeDataApi(),
-      getDocumentTreeApi().catch(() => undefined),
-    ]);
+    const home = await getHomeDataApi();
     const template = resolveTemplate(
       home.site.template,
       new URLSearchParams(location.search).get('template'),
@@ -64,7 +61,8 @@ async function fetchSite(): Promise<void> {
     Object.assign(state, {
       articles: home.articles,
       brandColor: resolveBrandColor(home.site.primaryColor, template),
-      hasDocs: (docs?.documents.length ?? 0) > 0,
+      // 首页接口直接告诉有没有公开文档，不为此取文档目录。
+      hasDocs: home.hasDocs,
       loaded: true,
       sections: toSectionMap(home.blocks),
       seo: home.seo,

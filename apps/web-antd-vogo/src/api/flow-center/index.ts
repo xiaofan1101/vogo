@@ -1,3 +1,5 @@
+import type { ListRequestOptions } from '#/api/request';
+
 import { requestClient } from '#/api/request';
 export interface FlowField {
   key: string;
@@ -124,10 +126,10 @@ export const publishFlowDefinitionApi = (id: string, revision: number) =>
   requestClient.post(`${base}/definitions/publish`, { id, revision });
 export const getFlowOptionsApi = (kind: string, keyword = '') =>
   requestClient.get<{ items: FlowOption[] }>(`${base}/options`, { params: { kind, keyword } });
-export const getFlowInstancesApi = (params: FlowQuery) =>
+export const getFlowInstancesApi = (params: FlowQuery, options?: ListRequestOptions) =>
   requestClient.get<{ items: FlowInstance[]; total: number; totalCapped?: boolean }>(
     `${base}/instances`,
-    { params },
+    { params, ...options },
   );
 export const getFlowDetailApi = (id: string, pages?: { eventPage: number; taskPage: number }) =>
   requestClient.get<FlowDetail>(`${base}/instances/detail`, { params: { id, ...pages } });

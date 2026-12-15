@@ -150,7 +150,7 @@ type attachmentDeleteQueueItem struct {
 
 // ProcessDeleteQueue 使用短事务逐项抢占，远端 HTTP/本地文件删除在事务外执行。
 func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
-	scopes, err := tenancy.Service().ListTenantScopes(ctx, false)
+	scopes, err := tenancy.Service().ListWritableTenantScopes(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -349,10 +349,13 @@ func (s *sAttachment) listAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId
 	platform := tenantId == consts.DefaultTenantId
 
 	buildModel := func() *gdb.Model {
+		// 上传人的「未删除」已在连接条件里，不要 GoFrame 再在 WHERE 里给连表补一遍（恒为真，却让规划器不能在没有上传人条件时
+		// 去掉这张连表：数总数要逐行连账号表，关键字命中 1% 时 1 万条约 87 毫秒，去掉后约 26 毫秒）；文件自己的未删除条件显式写出。
 		model := dao.SysAttachment.Ctx(ctx).TX(tx).
 			As("a").
 			LeftJoin("admin_user creator", attachmentCreatorJoin).
 			Where("a.tenant_id", tenantId).
+			Unscoped().WhereNull("a.deleted_at").
 			Where(systemGeneratedAttachmentExcludedSQL, SystemAttachmentDeleterID)
 		if input.Name != "" {
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), pgmodel.LikeContains(input.Name))
@@ -567,24 +570,12 @@ func DeleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 			PurgeRequested: true,
 			QueuedAt:       gtime.Now(),
 		}
-		if queueItem.Id > 0 {
-			if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
-				Where(do.SysAttachmentDeleteQueue{Id: queueItem.Id, TenantId: tenantId, AttachmentId: item.Id}).
-				Data(queueData).
-				Update(); err != nil {
-				return err
-			}
-		} else if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-			Id:             snowflake.GenID(),
-			TenantId:       item.TenantId,
-			AttachmentId:   item.Id,
-			Driver:         locator.Driver,
-			Path:           locator.Path,
-			Url:            locatorSnapshot,
-			Status:         attachmentQueueStatusPending,
-			PurgeRequested: true,
-			QueuedAt:       gtime.Now(),
-		}).Insert(); err != nil {
+		// 每个附件上传完成时就有一条队列记录（存储定位快照，见 finalizeAttachmentUploadTx；迁移存储时补写），
+		// 没有这条记录时上面解析快照已经报错返回，这里只更新它。
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+			Where(do.SysAttachmentDeleteQueue{Id: queueItem.Id, TenantId: tenantId, AttachmentId: item.Id}).
+			Data(queueData).
+			Update(); err != nil {
 			return err
 		}
 	}

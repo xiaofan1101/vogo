@@ -51,6 +51,11 @@
         "kind": "enum",
         "choices": ["permanent", "pending", "valid", "expired"],
         "permissions": ["validFrom", "validUntil"]
+      },
+      {
+        "key": "restoreRenamed",
+        "kind": "boolean",
+        "permissions": ["restoreRenamedFrom"]
       }
     ]
   },

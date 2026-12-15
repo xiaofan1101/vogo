@@ -472,7 +472,7 @@ func EnsureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64)
 		Id               int64
 		IdentitySourceId int64 `json:"identity_source_id"`
 	}
-	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: id}).Fields("id,identity_source_id").LockUpdate().Scan(&row); err != nil {
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: id}).Fields("id,identity_source_id").LockUpdate().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 		return err
 	}
 	if row.Id == 0 {

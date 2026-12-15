@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	systemmaintenance "vogo/internal/service/system/maintenance"
@@ -379,6 +380,40 @@ func TestCronQueueRuntimeRoleCannotReadOrClaimAnotherTenantPostgres(t *testing.T
 		run, err := claimCronExecutionTx(ctx, tx, tenant)
 		if err == nil && run.Id != 0 {
 			return fmt.Errorf("worker claimed another tenant's queued execution")
+		}
+		return err
+	})
+}
+
+// 两个任务同时用同一个请求编号「立即执行」：先到的一方写入执行记录还没提交时，后到的一方锁的是另一个任务，
+// 查请求编号也看不到未提交的记录，只能在唯一约束上等先到的一方提交。等到之后它要发现编号已被别的任务占用，
+// 报 cron.request_id_used；当成重复提交静默成功的话，调用方会以为第二个任务已经排上队。
+func TestCronConcurrentRequestIDReuseAcrossTasksIsRejectedPostgres(t *testing.T) {
+	ctx, tenant, first, handler := newCronQueueFixture(t)
+	second := snowflake.GenID()
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO sys_cron (id,tenant_id,name,invoke_target,cron_expression,misfire_policy,concurrent,status)
+			VALUES($1,$2,'调度回归二',$3,'* * * * * *',1,false,1)`, second, tenant, handler)
+		return err
+	})
+	const request = "cron-shared-request-0001"
+
+	contenderErr, err := pgtest.ContendWithHeldLocks(ctx, func(txCtx context.Context, _ gdb.TX) error {
+		return Cron().RunNow(txCtx, first, request)
+	}, func() error {
+		return Cron().RunNow(ctx, second, request)
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if message, _ := inputerror.Message(contenderErr); message.Key != "cron.request_id_used" {
+		t.Fatalf("running another task with a request id taken concurrently got %v, want cron.request_id_used", contenderErr)
+	}
+	cronFixtureTx(t, ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		rows, err := tx.Ctx(ctx).GetAll(`SELECT task_id FROM sys_cron_log WHERE tenant_id=$1 AND request_id=$2`, tenant, "manual:"+request)
+		if err == nil && (len(rows) != 1 || rows[0]["task_id"].Int64() != first) {
+			return fmt.Errorf("request id has records %v, want only the first task's run", rows)
 		}
 		return err
 	})

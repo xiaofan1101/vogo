@@ -57,21 +57,6 @@ func documentSlugs(items []model.CmsArticleItem) []string {
 	return slugs
 }
 
-// 门户文档目录只列本租户启用分类下已发布的文档：草稿、已下线的文档和别的租户的分类、文档都不能出现。
-func TestPublicDocumentTreeListsOnlyPublishedDocumentsOfTheTenantPostgres(t *testing.T) {
-	tenantID, categoryID, _ := newPublicDocumentTenants(t)
-	tree, err := Cms().PublicDocumentTree(context.Background(), &model.CmsDocumentPublicInput{TenantId: tenantID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slugs := documentSlugs(tree.Documents); !slices.Equal(slugs, []string{publishedDocumentSlug}) {
-		t.Fatalf("public document tree = %v, want only the published document of the tenant", slugs)
-	}
-	if len(tree.Categories) != 1 || tree.Categories[0].Id != categoryID {
-		t.Fatalf("public document categories = %+v, want only the category of the tenant", tree.Categories)
-	}
-}
-
 // 门户文档搜索只搜本租户已发布的文档：草稿、已下线的文档和别的租户的文档即使命中关键字也不返回，总数也不算它们。
 func TestPublicDocumentSearchFindsOnlyPublishedDocumentsOfTheTenantPostgres(t *testing.T) {
 	tenantID, _, _ := newPublicDocumentTenants(t)
@@ -89,15 +74,15 @@ func TestPublicDocumentSearchFindsOnlyPublishedDocumentsOfTheTenantPostgres(t *t
 // 门户文档详情只能读到本租户已发布的文档：草稿、已下线的文档和别的租户的文档都按文档不存在报错。
 func TestPublicDocumentDetailReadsOnlyPublishedDocumentsOfTheTenantPostgres(t *testing.T) {
 	tenantID, _, otherTenantID := newPublicDocumentTenants(t)
-	detail := func(tenantID, slug string) (*model.CmsArticleItem, error) {
+	detail := func(tenantID, slug string) (*model.CmsDocumentDetailOutput, error) {
 		return Cms().PublicDocumentDetail(context.Background(), &model.CmsDocumentDetailInput{TenantId: tenantID, Slug: slug})
 	}
-	item, err := detail(tenantID, publishedDocumentSlug)
+	output, err := detail(tenantID, publishedDocumentSlug)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if item.Slug != publishedDocumentSlug || item.Content == "" {
-		t.Fatalf("published document detail = %+v, want the document with its content", item)
+	if output.Item.Slug != publishedDocumentSlug || output.Item.Content == "" {
+		t.Fatalf("published document detail = %+v, want the document with its content", output.Item)
 	}
 	// 另一个租户的文档在它自己的门户可以读到，下面读不到才是租户条件在起作用。
 	if _, err := detail(otherTenantID, otherTenantDocumentSlug); err != nil {

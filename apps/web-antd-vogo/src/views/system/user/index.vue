@@ -22,6 +22,7 @@ import {
   getUserListApi,
   importUsersApi,
   lockUserApi,
+  markUserRestoreRenameHandledApi,
   resetUserPasswordApi,
   setUserStatusApi,
   unlockUserApi,
@@ -367,6 +368,22 @@ function handleUnlock(record: UserApi.Item) {
   });
 }
 
+// 恢复备份时被自动改名的账号：决定保留现在的账号名、已通知到本人后标记为已处理（改账号名也会清掉标记）。
+function handleRestoreRenameHandled(record: UserApi.Item) {
+  Modal.confirm({
+    title: $t('system.user.restoreRename.confirmTitle'),
+    content: $t('system.user.restoreRename.confirmContent', {
+      from: record.restoreRenamedFrom,
+      username: record.username,
+    }),
+    async onOk() {
+      await markUserRestoreRenameHandledApi(record.id);
+      message.success($t('system.texts.operationSuccessful'));
+      await loadData();
+    },
+  });
+}
+
 function handleResetMfa(record: UserApi.Item) {
   Modal.confirm({
     title: $t('system.texts.resetMfa'),
@@ -628,6 +645,19 @@ onMounted(loadSearchOptions);
             <a-tag v-if="record.isPlatformSuperAdmin" class="shrink-0" color="red">
               {{ $t('system.texts.platformSuperAdministrator') }}
             </a-tag>
+            <a-tooltip
+              v-if="record.restoreRenamedFrom"
+              :title="
+                $t('system.user.restoreRename.tooltip', {
+                  at: formatDateTime(record.restoreRenamedAt),
+                  from: record.restoreRenamedFrom,
+                })
+              "
+            >
+              <a-tag class="shrink-0" color="orange" data-restore-renamed>
+                {{ $t('system.user.restoreRename.tag') }}
+              </a-tag>
+            </a-tooltip>
           </div>
         </template>
         <template v-if="column.dataIndex === 'lockedUntil'">
@@ -696,6 +726,16 @@ onMounted(loadSearchOptions);
             @click="handleUnlock(record)"
           >
             {{ $t('system.texts.unlock') }}
+          </a-button>
+          <a-button
+            v-if="record.restoreRenamedFrom"
+            v-access:code="'system:user:edit'"
+            :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+            size="small"
+            type="link"
+            @click="handleRestoreRenameHandled(record)"
+          >
+            {{ $t('system.user.restoreRename.handled') }}
           </a-button>
           <!-- 与锁定相同：不能重置自己的，非平台超管不能重置平台超管的；自己的二次验证在个人中心关闭。 -->
           <a-button

@@ -2,7 +2,7 @@
 import type { TenantPackageApi } from '#/api/tenant/package';
 import type { TenantApi } from '#/api/tenant/tenant';
 
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, h, nextTick, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
 
@@ -24,6 +24,8 @@ defineOptions({ name: 'TenantEdit' });
 
 const props = defineProps<{
   record?: TenantApi.Item;
+  /** 重新开通的已清除租户：新增时预填它的租户号（不能改）和名称，提交时带上 reprovision。 */
+  reprovision?: TenantApi.PurgedItem;
 }>();
 
 const emit = defineEmits<{
@@ -109,6 +111,7 @@ const currentPackageName = computed(() => {
 });
 
 const isEditing = computed(() => !!props.record);
+const isReprovisioning = computed(() => !props.record && !!props.reprovision);
 /** The platform tenant has no package, expiry or status to manage. */
 const isPlatformTenant = computed(() => props.record?.id === 'default');
 
@@ -212,17 +215,21 @@ function getOverridePlaceholder(row: QuotaRow): string {
     : $t('tenant.list.rateLimitScaleRange', { max: row.max, min: row.min });
 }
 
-/** Save quota overrides; a cleared override restores the default. New tenants only send custom values. */
-async function saveQuotas(tenantId: string, creating: boolean) {
-  const quotas: TenantApi.QuotaParam[] = quotaRows.value
-    .map((row) => ({
-      key: row.key,
-      value: row.customEnabled && row.overrideValue !== null ? row.overrideValue : null,
-    }))
-    .filter((quota) => !creating || quota.value !== null);
-  if (quotas.length === 0) return;
+/** Quota overrides from the form; a cleared override (null) restores the default. */
+function quotaParams(): TenantApi.QuotaParam[] {
+  return quotaRows.value.map((row) => ({
+    key: row.key,
+    value: row.customEnabled && row.overrideValue !== null ? row.overrideValue : null,
+  }));
+}
+
+/**
+ * Save quota overrides of an existing tenant. A new tenant sends its quotas with the create request instead and gets
+ * them when it is built in the background.
+ */
+async function saveQuotas(tenantId: string) {
   try {
-    await editTenantQuotaApi(tenantId, quotas);
+    await editTenantQuotaApi(tenantId, quotaParams());
   } catch {
     message.warning($t('tenant.list.quotaSaveFailed'));
   }
@@ -263,7 +270,8 @@ watch(open, async (val) => {
         domain: '',
         expireAt: '',
         graceDays: 7,
-        name: '',
+        id: props.reprovision?.id,
+        name: props.reprovision?.name ?? '',
         packageId: '',
         remark: '',
         sort: 0,
@@ -299,20 +307,28 @@ async function handleOk() {
       ...formState.value,
       // 编辑不改到期时间（走续费），不回传列表里只用于显示的到期时间。
       expireAt: isEditing.value ? '' : formState.value.expireAt,
+      // 新增时配额随新增请求一起提交（只发填了值的项），租户在后台建好时一起写入；编辑时配额另外保存。
+      quotas:
+        !isEditing.value && canEditQuota.value
+          ? quotaParams().filter((quota) => quota.value !== null)
+          : undefined,
+      reprovision: isReprovisioning.value || undefined,
     });
-    const tenantId = props.record?.id ?? result?.id;
-    if (canEditQuota.value && tenantId && !quotaLoadFailed.value) {
-      await saveQuotas(tenantId, !props.record);
+    if (props.record && canEditQuota.value && !quotaLoadFailed.value) {
+      await saveQuotas(props.record.id);
     }
     message.success($t('tenant.common.operationSuccess'));
     open.value = false;
     emit('success');
 
-    // Show the initial administrator password after creation.
+    // Show the initial administrator password once; the tenant itself is still being created in the background.
     if (!props.record && result?.adminPassword) {
       Modal.info({
-        content: $t('tenant.list.createdAdminPassword', { password: result.adminPassword }),
-        title: $t('tenant.list.createSuccess'),
+        content: h('div', [
+          h('p', $t('tenant.list.createdAdminPassword', { password: result.adminPassword })),
+          h('p', $t('tenant.list.createdInBackground')),
+        ]),
+        title: $t('tenant.list.createQueued'),
       });
     }
   } finally {
@@ -325,13 +341,26 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="isEditing ? $t('tenant.list.edit') : $t('tenant.list.new')"
+    :title="
+      isEditing
+        ? $t('tenant.list.edit')
+        : isReprovisioning
+          ? $t('tenant.list.reprovisionTitle')
+          : $t('tenant.list.new')
+    "
     :width="720"
     @ok="handleOk"
   >
     <a-tabs v-model:active-key="activeTab">
       <!-- Basic information tab -->
       <a-tab-pane key="basic" :tab="$t('tenant.list.tabBasic')">
+        <a-alert
+          v-if="isReprovisioning"
+          class="mb-4"
+          :message="$t('tenant.list.reprovisionHint')"
+          show-icon
+          type="warning"
+        />
         <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :rules="rules">
           <a-row :gutter="16">
             <a-col :sm="12" :xs="24">
@@ -346,7 +375,7 @@ async function handleOk() {
               <a-form-item :label="$t('tenant.common.tenantId')" name="id">
                 <a-input
                   v-model:value="formState.id"
-                  :disabled="isEditing"
+                  :disabled="isEditing || isReprovisioning"
                   :placeholder="$t('tenant.list.tenantIdPlaceholder')"
                 />
               </a-form-item>

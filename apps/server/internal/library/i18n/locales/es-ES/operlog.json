@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "Restablecer contraseña",
   "operlog.actions.resolve": "Resolver alerta",
   "operlog.actions.restore": "Restaurar datos eliminados",
+  "operlog.actions.restore-rename-handled": "Marcar como gestionado el renombrado al restaurar",
   "operlog.actions.resume": "Reanudar subida",
   "operlog.actions.retry": "Reintentar",
   "operlog.actions.review": "Aprobación",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "Sincronizar clave maestra local",
   "operlog.modules.server-center": "Centro de Server",
   "operlog.actions.sync-master-keys": "Sincronizar clave maestra local",
-  "operlog.actions.scripts": "Scripts integrados"
+  "operlog.actions.scripts": "Scripts integrados",
+  "operlog.actions.restore-profile": "Restaurar perfil desde copia de seguridad",
+  "operlog.targets.tenant_member": "Miembro",
+  "operlog.actions.restore-finished": "Restauración de la copia de seguridad completada"
 }

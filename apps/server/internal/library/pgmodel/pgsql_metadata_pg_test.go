@@ -44,7 +44,7 @@ func TestQualifiedPostgresMetadataAndTransactionRollback(t *testing.T) {
 		if _, err := tx.ExecContext(ctx, "CREATE SCHEMA "+tenantSchema); err != nil {
 			return err
 		}
-		for _, schema := range []string{"public", "shared", tenantSchema} {
+		for _, schema := range []string{"public", tenantSchema} {
 			if _, err := tx.ExecContext(ctx, "CREATE TABLE "+schema+"."+table+" (id bigint PRIMARY KEY, status varchar(64) NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())"); err != nil {
 				return err
 			}
@@ -52,7 +52,7 @@ func TestQualifiedPostgresMetadataAndTransactionRollback(t *testing.T) {
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "SELECT set_config('search_path',$1,true)", tenantSchema+",shared,public"); err != nil {
+		if _, err := tx.ExecContext(ctx, "SELECT set_config('search_path',$1,true)", tenantSchema+",public"); err != nil {
 			return err
 		}
 		data := struct {
@@ -62,11 +62,7 @@ func TestQualifiedPostgresMetadataAndTransactionRollback(t *testing.T) {
 		if _, err := PublicTX(ctx, tx, source).Where("id", 1).Data(data).Update(); err != nil {
 			return fmt.Errorf("qualified public update: %w", err)
 		}
-		data.Status = "shared-updated"
-		if _, err := Shared(ctx, source).TX(tx).Where("id", 1).Data(data).Update(); err != nil {
-			return fmt.Errorf("qualified shared update: %w", err)
-		}
-		for _, check := range []struct{ schema, status string }{{"public", "public-updated"}, {"shared", "shared-updated"}, {tenantSchema, tenantSchema}} {
+		for _, check := range []struct{ schema, status string }{{"public", "public-updated"}, {tenantSchema, tenantSchema}} {
 			value, err := tx.GetValue("SELECT status FROM "+check.schema+"."+table+" WHERE id=$1", 1)
 			if err != nil {
 				return err
@@ -80,7 +76,7 @@ func TestQualifiedPostgresMetadataAndTransactionRollback(t *testing.T) {
 	if !errors.Is(err, wantRollback) {
 		t.Fatalf("cross-schema ORM execution: %v", err)
 	}
-	for _, schema := range []string{"public", "shared", tenantSchema} {
+	for _, schema := range []string{"public", tenantSchema} {
 		value, err := g.DB().GetValue(ctx, "SELECT to_regclass($1)", schema+"."+table)
 		if err != nil || !value.IsEmpty() {
 			t.Fatalf("transaction escaped rollback: %s.%s: %v, %v", schema, table, value, err)

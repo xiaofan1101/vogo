@@ -48,7 +48,7 @@ func mapCmsDocumentCategoryItems(items []model.CmsCategoryItem) []v1.CmsDocument
 }
 
 func mapCmsArticleListOutput(output *model.CmsArticleListOutput) *v1.CmsArticleListRes {
-	return &v1.CmsArticleListRes{Items: mapCmsArticleItems(output.Items), Total: output.Total}
+	return &v1.CmsArticleListRes{Items: mapCmsArticleItems(output.Items), Total: output.Total, TotalCapped: output.TotalCapped}
 }
 
 func mapCmsArticleEditInput(req *v1.CmsArticleEditReq) *model.CmsArticleEditInput {

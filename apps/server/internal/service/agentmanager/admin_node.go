@@ -28,12 +28,15 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 	}
 	tenantID := tenantIDFromContext(ctx)
 	page, pageSize := normalizePage(input.Page, input.PageSize)
-	model := dao.AgentNode.Ctx(ctx).As("n").
+	// 两张表的「未删除」条件都显式写了（环境的写在连表条件里），Unscoped 去掉 ORM 在 WHERE 里再补的
+	// "e"."deleted_at" IS NULL：它不改变结果（没连上的环境本来就是空），但环境表里已删除的行多时，规划器按它估计
+	// 大部分节点会被筛掉，改成把全部节点取出来按创建时间排序，用不上 idx_agent_node_created。
+	model := dao.AgentNode.Ctx(ctx).As("n").Unscoped().
 		LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=n.tenant_id AND e.id=n.runtime_environment_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.deleted_at IS NULL")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 		model = model.Where(fieldpolicy.KeywordSQL(ctx, "n.machine_id ILIKE ? OR n.agent_id ILIKE ? OR n.name ILIKE ? OR n.hostname ILIKE ?"),
-			"%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
+			pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword), pgmodel.LikeContains(keyword))
 	}
 	if input.RuntimeEnvironmentId > 0 {
 		model = model.Where("n.runtime_environment_id", input.RuntimeEnvironmentId)

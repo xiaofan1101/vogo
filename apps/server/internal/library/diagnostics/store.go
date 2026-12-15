@@ -225,13 +225,13 @@ func (s *Store) Update(ctx context.Context, tenantID, id string, change func(*Re
 	return record, err
 }
 
-// List 返回租户的全部采集记录（不含文件内容），新的在前。
+// List 返回租户最近的 MaxListed 条采集记录（不含文件内容），新的在前。
 func (s *Store) List(ctx context.Context, tenantID string) ([]Record, error) {
 	var rows []entity.DiagnosticCapture
 	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		columns := dao.DiagnosticCapture.Columns()
 		return captureModel(txCtx, tx).Where(do.DiagnosticCapture{TenantId: tenantID}).
-			OrderDesc(columns.CreatedAt).OrderDesc(columns.Id).Scan(&rows)
+			OrderDesc(columns.CreatedAt).OrderDesc(columns.Id).Limit(MaxListed).Scan(&rows)
 	})
 	if err != nil {
 		return nil, err

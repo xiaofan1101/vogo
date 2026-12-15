@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/container/gvar"
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
@@ -29,8 +30,17 @@ const (
 	rewrapStatusKey = "vogo:encryption:rewrap:status"
 	rewrapLockKey   = "vogo:encryption:rewrap:lock"
 	rewrapLockTTL   = 120
-	// rewrapBatch 是每批读取的行数。
+)
+
+// 测试改成很小的值来验证分段、分批接得上。
+var (
+	// rewrapBatch 是每批最多重新加密的行数（一个短事务里逐行改写）。
 	rewrapBatch = 500
+	// rewrapScanRows 是每批最多检查的行数：从上一批的位置按主键往后数这么多行，只在这一段里找含信封的行。
+	// 不限范围时，含信封的行很少（如开了两步验证的会员）或没有，一条语句要把整个租户的表扫完才凑得够一批：
+	// 1000 万条投递记录的租户按 payload::text LIKE 找一批要 1.5 到 1.8 秒，超过后台单条语句 1 秒的合格线。
+	// 1 万行一段，一条语句最多读 1 万行，和孤儿巡检分批的行数一致。
+	rewrapScanRows = 10000
 )
 
 // RewrapStatus 是最近一次重新加密任务的进度和结果。Remaining 是扫描完时各主密钥（按信封里的标识）还剩的信封数。
@@ -150,6 +160,9 @@ func rewrapField(ctx context.Context, rewrapper *envelope.Rewrapper, field envel
 		tenants = []string{consts.DefaultTenantId}
 	}
 	for _, tenant := range tenants {
+		if err := waitTenantRestored(ctx, tenant); err != nil {
+			return err
+		}
 		if err := rewrapTenantField(ctx, rewrapper, field, tenant, status); err != nil {
 			return fmt.Errorf("%s.%s tenant %s: %w", field.Table, field.Column, tenant, err)
 		}
@@ -157,25 +170,42 @@ func rewrapField(ctx context.Context, rewrapper *envelope.Rewrapper, field envel
 	return nil
 }
 
-// rewrapTenantField 按主键分批读出含信封的行，逐行重新加密后写回；业务密文不变，所以不需要知道信封绑定的对象。
+// rewrapRestoreWait 是租户在恢复数据时重新加密每隔多久再看一次。
+const rewrapRestoreWait = 5 * time.Second
+
+// waitTenantRestored 在租户恢复数据（维护中）时等恢复结束再改写它的密文：恢复事务锁着它的行，现在改要等恢复提交；
+// 跳过它接着做别的租户，任务最后标成完成，这个租户的密文却还是旧主密钥加密的，删掉旧主密钥后就解不开。
+func waitTenantRestored(ctx context.Context, tenant string) error {
+	for {
+		restoring, err := tenancy.IsRestoring(ctx, tenant)
+		if err != nil || !restoring {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(rewrapRestoreWait):
+		}
+	}
+}
+
+// rewrapTenantField 按主键分段扫描（每段最多 rewrapScanRows 行），读出段里含信封的行，逐行重新加密后写回；
+// 业务密文不变，所以不需要知道信封绑定的对象。每批一个短事务，最多改写 rewrapBatch 行，段里没改完的下一批接着改。
 func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field envelope.Field, tenant string, status *RewrapStatus) error {
 	var after any
 	for {
-		var rows gdb.Result
+		var (
+			rows  gdb.Result
+			upper *gvar.Var
+		)
 		// 已删除的租户也要扫，直接按编号进入它的数据范围（不经「租户存在」检查）。
 		err := tenancy.Service().WithResolvedTenantContext(ctx, tenancy.ScopeInfo{Id: tenant}, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
-			query := tenantFieldModel(ctx, tx, field, tenant).Fields(field.Key, field.Column)
-			if field.JSON {
-				query = query.Where(field.Column+"::text LIKE ?", "%"+envelope.Prefix+"%")
-			} else {
-				query = query.WhereLike(field.Column, envelope.Prefix+"%")
-			}
-			if after != nil {
-				query = query.WhereGT(field.Key, after)
-			}
 			var err error
-			rows, err = query.OrderAsc(field.Key).Limit(rewrapBatch).All()
-			if err != nil || len(rows) == 0 {
+			if upper, err = rewrapScanUpper(ctx, tx, field, tenant, after); err != nil {
+				return err
+			}
+			rows, err = envelopeRowsModel(ctx, tx, field, tenant, after, upper).OrderAsc(field.Key).Limit(rewrapBatch).All()
+			if err != nil {
 				return err
 			}
 			for _, row := range rows {
@@ -188,13 +218,46 @@ func rewrapTenantField(ctx context.Context, rewrapper *envelope.Rewrapper, field
 		if err != nil {
 			return err
 		}
-		if len(rows) < rewrapBatch {
+		switch {
+		case len(rows) == rewrapBatch:
+			// 这一段里可能还有含信封的行，从改到的最后一行接着找。
+			after = rows[len(rows)-1][field.Key].Val()
+		case upper.IsNil():
+			// 这一段已经到了表尾。
 			return nil
+		default:
+			after = upper.Val()
 		}
-		after = rows[len(rows)-1][field.Key].Val()
 		_, _ = g.Redis().Do(ctx, "EXPIRE", rewrapLockKey, rewrapLockTTL)
 		saveRewrapStatus(ctx, status)
 	}
+}
+
+// rewrapScanUpper 返回这一段扫描的上界：主键大于 after 的第 rewrapScanRows 行的主键（按主键索引数行，不读表里的列）；
+// 剩下的行不到这么多时返回空，这一段扫到表尾。
+func rewrapScanUpper(ctx context.Context, tx gdb.TX, field envelope.Field, tenant string, after any) (*gvar.Var, error) {
+	query := tenantFieldModel(ctx, tx, field, tenant).Fields(field.Key)
+	if after != nil {
+		query = query.WhereGT(field.Key, after)
+	}
+	return query.OrderAsc(field.Key).Limit(rewrapScanRows-1, 1).Value()
+}
+
+// envelopeRowsModel 返回这一段（主键大于 after、不超过 upper；upper 为空时到表尾）里含信封的行的查询。
+func envelopeRowsModel(ctx context.Context, tx gdb.TX, field envelope.Field, tenant string, after any, upper *gvar.Var) *gdb.Model {
+	query := tenantFieldModel(ctx, tx, field, tenant).Fields(field.Key, field.Column)
+	if field.JSON {
+		query = query.Where(field.Column+"::text LIKE ?", "%"+envelope.Prefix+"%")
+	} else {
+		query = query.WhereLike(field.Column, envelope.Prefix+"%")
+	}
+	if after != nil {
+		query = query.WhereGT(field.Key, after)
+	}
+	if !upper.IsNil() {
+		query = query.WhereLTE(field.Key, upper.Val())
+	}
+	return query
 }
 
 // tenantFieldModel 返回一个字段所在表的查询：租户业务表带上租户条件。shared 下的表是按 tenant_id 分区的父表，

@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"sync"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	notificationservice "vogo/internal/service/notification"
+	"vogo/internal/test/bizfixture"
 )
 
 // fakeExpiryReminderSender 记录到期提醒的邮件和短信，代替真实的 SMTP 和短信服务商。
@@ -176,4 +178,45 @@ func TestTenantExpiryReminderEmailFailureKeepsInboxPostgres(t *testing.T) {
 	if len(sender.emails) != 1 {
 		t.Fatalf("the email must have been attempted once, got %v", sender.emails)
 	}
+}
+
+// 到期提醒的短信只有平台短信渠道启用、并且到期提醒模板（种子里是停用的，平台填好服务商模板后才启用）也启用时才发：
+// 渠道启用但模板停用时跳过短信；模板启用后带上模板编号和渠道配置；渠道停用后又跳过。防的是渠道或模板没准备好时
+// 照样去发，每天给每个到期租户的管理员发出必然失败的短信。
+func TestTenantExpiryReminderSMSNeedsTheChannelAndTemplatePostgres(t *testing.T) {
+	bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
+		channel := model.NotificationChannelInput{Channel: "sms", Status: consts.StatusEnabled, Provider: "http", Endpoint: "https://sms.example.invalid/send", Token: "test-channel-token"}
+		if err := notificationservice.NotificationCenter().SaveChannel(ctx, channel); err != nil {
+			return err
+		}
+		channels, err := loadExpiryReminderChannels(ctx)
+		if err != nil {
+			return err
+		}
+		if channels.SMS != nil {
+			return fmt.Errorf("the SMS reminder was enabled while its template is disabled: %+v", channels)
+		}
+		template, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: consts.DefaultTenantId, Code: TenantExpirySmsTemplateCode}).Value("id")
+		if err != nil || template.Int64() == 0 {
+			return fmt.Errorf("the seeded expiry reminder template is missing (err=%v)", err)
+		}
+		if _, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: consts.DefaultTenantId, Id: template.Int64()}).Data(do.SmsTemplate{Status: consts.StatusEnabled}).Update(); err != nil {
+			return err
+		}
+		channels, err = loadExpiryReminderChannels(ctx)
+		if err != nil {
+			return err
+		}
+		if channels.SMS == nil || channels.SMSTemplateId != template.Int64() || channels.SMS.Endpoint != channel.Endpoint {
+			return fmt.Errorf("the SMS reminder with an enabled channel and template = %+v, want template %d", channels, template.Int64())
+		}
+		channel.Status = consts.StatusDisabled
+		if err := notificationservice.NotificationCenter().SaveChannel(ctx, channel); err != nil {
+			return err
+		}
+		if channels, err = loadExpiryReminderChannels(ctx); err != nil || channels.SMS != nil {
+			return fmt.Errorf("the SMS reminder must be skipped once the channel is disabled, got %+v (err=%v)", channels, err)
+		}
+		return nil
+	})
 }

@@ -63,7 +63,7 @@ func persistDirectoryEmployeeTx(ctx context.Context, tx gdb.TX, source entity.Ad
 			return err
 		}
 	} else {
-		if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: row.EmployeeId, MergedIntoId: 0}).LockUpdate().Scan(&employee); err != nil {
+		if err := identityOptional(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: row.EmployeeId, MergedIntoId: 0}).LockUpdate().Scan(&employee)); err != nil {
 			return err
 		}
 		if employee.Id == 0 {
@@ -159,7 +159,7 @@ func markEmployeeMissingTx(ctx context.Context, tx gdb.TX, row entity.AdminExter
 		return err
 	}
 	var employee entity.AdminEmployee
-	if err := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: row.EmployeeId, MergedIntoId: 0}).LockUpdate().Scan(&employee); err != nil {
+	if err := identityOptional(dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: row.EmployeeId, MergedIntoId: 0}).LockUpdate().Scan(&employee)); err != nil {
 		return err
 	}
 	if employee.Id == 0 {

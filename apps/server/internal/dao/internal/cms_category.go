@@ -21,40 +21,42 @@ type CmsCategoryDao struct {
 
 // CmsCategoryColumns defines and stores column names for the table cms_category.
 type CmsCategoryColumns struct {
-	Id        string //
-	TenantId  string //
-	Pid       string //
-	Name      string //
-	Slug      string //
-	Type      string //
-	Status    string //
-	Sort      string //
-	Remark    string //
-	CreatedBy string //
-	UpdatedBy string //
-	DeletedBy string //
-	CreatedAt string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id         string //
+	TenantId   string //
+	Pid        string //
+	Name       string //
+	Slug       string //
+	Type       string //
+	Status     string //
+	Sort       string //
+	Remark     string //
+	CreatedBy  string //
+	UpdatedBy  string //
+	DeletedBy  string //
+	CreatedAt  string //
+	UpdatedAt  string //
+	DeletedAt  string //
+	PathStatus string // 有效状态：自己和分类链上全部上级都启用时为 1，否则为 2；门户文档中心只认这一列，分类新建、改状态、改上级、从回收站恢复时由 service 整枝重算
 }
 
 // cmsCategoryColumns holds the columns for the table cms_category.
 var cmsCategoryColumns = CmsCategoryColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	Pid:       "pid",
-	Name:      "name",
-	Slug:      "slug",
-	Type:      "type",
-	Status:    "status",
-	Sort:      "sort",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:         "id",
+	TenantId:   "tenant_id",
+	Pid:        "pid",
+	Name:       "name",
+	Slug:       "slug",
+	Type:       "type",
+	Status:     "status",
+	Sort:       "sort",
+	Remark:     "remark",
+	CreatedBy:  "created_by",
+	UpdatedBy:  "updated_by",
+	DeletedBy:  "deleted_by",
+	CreatedAt:  "created_at",
+	UpdatedAt:  "updated_at",
+	DeletedAt:  "deleted_at",
+	PathStatus: "path_status",
 }
 
 // NewCmsCategoryDao creates and returns a new DAO object for table data access.

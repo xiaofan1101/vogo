@@ -64,7 +64,7 @@ var firstPartyAPIRoutes = map[string]bool{
 	"POST /api/v1/member/profile/update": true, "POST /api/v1/member/password/change": true, "POST /api/v1/member/checkin": true,
 	"GET /api/v1/member/checkin/status": true, "GET /api/v1/member/points/logs": true, "GET /api/v1/member/balance/logs": true,
 	"GET /api/v1/member/notices": true, "POST /api/v1/member/notices/read": true, "GET /api/v1/member/menus": true,
-	"GET /api/v1/docs/tree": true, "GET /api/v1/docs/search": true, "GET /api/v1/docs/detail": true,
+	"GET /api/v1/docs/tree": true, "GET /api/v1/docs/documents": true, "GET /api/v1/docs/search": true, "GET /api/v1/docs/detail": true,
 }
 
 var memberOAuthGETCallback = regexp.MustCompile(`^/api/v1/member/oauth/callback/(wechat_open|wechat_mp|qq|douyin|alipay|github|google)/[1-9][0-9]{0,18}$`)

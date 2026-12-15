@@ -311,8 +311,9 @@ type ConfigCenterInstanceItem struct {
 }
 
 type ConfigCenterInstanceListOutput struct {
-	Items []ConfigCenterInstanceItem
-	Total int
+	Items       []ConfigCenterInstanceItem
+	Total       int
+	TotalCapped bool
 }
 
 type ConfigCenterClientIdentity struct {

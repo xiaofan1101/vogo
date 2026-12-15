@@ -230,6 +230,9 @@ CREATE TABLE shared.admin_user (
     mfa_recovery_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
     password_changed_at timestamp with time zone DEFAULT now() NOT NULL,
     password_history jsonb DEFAULT '[]'::jsonb NOT NULL,
+    inbox_cleared_at timestamp with time zone,
+    restore_renamed_from character varying(64),
+    restore_renamed_at timestamp with time zone,
     CONSTRAINT admin_user_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
@@ -237,7 +240,8 @@ CREATE TABLE shared.admin_user (
     CONSTRAINT chk_admin_user_mfa_last_used_step CHECK (mfa_last_used_step >= 0),
     CONSTRAINT chk_admin_user_mfa_recovery_codes CHECK (jsonb_typeof(mfa_recovery_codes) = 'array'),
     CONSTRAINT chk_admin_user_password_history CHECK (jsonb_typeof(password_history) = 'array'),
-    CONSTRAINT chk_admin_user_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id > 0)
+    CONSTRAINT chk_admin_user_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id > 0),
+    CONSTRAINT chk_admin_user_restore_renamed CHECK ((restore_renamed_from IS NULL) = (restore_renamed_at IS NULL))
 ) PARTITION BY LIST (tenant_id);
 -- shared.auth_session_version
 CREATE TABLE shared.auth_session_version (
@@ -320,10 +324,13 @@ CREATE TABLE shared.cms_category (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    path_status smallint DEFAULT 1 NOT NULL,
     CONSTRAINT cms_category_pkey PRIMARY KEY (tenant_id, id),
     CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
-    CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
+    CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2)),
+    CONSTRAINT chk_cms_category_path_status CHECK (path_status IN (1, 2) AND (status = 1 OR path_status = 2))
 ) PARTITION BY LIST (tenant_id);
+COMMENT ON COLUMN shared.cms_category.path_status IS '有效状态：自己和分类链上全部上级都启用时为 1，否则为 2；门户文档中心只认这一列，分类新建、改状态、改上级、从回收站恢复时由 service 整枝重算';
 -- shared.gen_codes
 CREATE TABLE shared.gen_codes (
     id bigint NOT NULL,
@@ -1716,6 +1723,9 @@ CREATE UNIQUE INDEX uk_agent_node_token_id ON shared.agent_node USING btree (ten
 CREATE INDEX idx_agent_node_environment_status ON shared.agent_node USING btree (tenant_id, runtime_environment_id, agent_type, status) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_node_machine ON shared.agent_node USING btree (tenant_id, runtime_environment_id, machine_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_node_last_seen ON shared.agent_node USING btree (tenant_id, last_seen_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_node_created ON shared.agent_node USING btree (tenant_id, created_at DESC) WHERE (deleted_at IS NULL);
+-- 诊断采样列表排除已删除节点（Service.DiagnosticList 的反连接），只收已删除的节点，很小。
+CREATE INDEX idx_agent_node_deleted ON shared.agent_node USING btree (tenant_id, id) WHERE (deleted_at IS NOT NULL);
 -- shared.agent_certificate_authority indexes
 CREATE UNIQUE INDEX uk_agent_certificate_authority_name ON shared.agent_certificate_authority USING btree (tenant_id, runtime_environment_id, name) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_agent_certificate_authority_fingerprint ON shared.agent_certificate_authority USING btree (tenant_id, fingerprint) WHERE (deleted_at IS NULL);
@@ -1727,6 +1737,8 @@ CREATE INDEX idx_agent_node_certificate_expiry ON shared.agent_node_certificate 
 -- shared.agent_diagnostic_sample indexes
 CREATE INDEX idx_agent_diagnostic_sample_node_time ON shared.agent_diagnostic_sample USING btree (tenant_id, node_id, collected_at DESC);
 CREATE INDEX idx_agent_diagnostic_sample_environment_time ON shared.agent_diagnostic_sample USING btree (tenant_id, runtime_environment_id, collected_at DESC);
+-- 诊断列表先按时间取一页编号，INCLUDE 的两列用来判断所属环境、节点是否已删除，不回表。
+CREATE INDEX idx_agent_diagnostic_sample_time ON shared.agent_diagnostic_sample USING btree (tenant_id, collected_at DESC, id DESC) INCLUDE (runtime_environment_id, node_id);
 -- shared.diagnostic_capture indexes
 CREATE INDEX idx_diagnostic_capture_tenant_created ON shared.diagnostic_capture USING btree (tenant_id, created_at DESC);
 -- shared.job_definition indexes
@@ -1748,6 +1760,8 @@ CREATE INDEX idx_job_execution_created ON shared.job_execution USING btree (tena
 CREATE UNIQUE INDEX uk_job_execution_shard ON shared.job_execution_shard USING btree (tenant_id, execution_id, shard_index);
 CREATE INDEX idx_job_execution_shard_status ON shared.job_execution_shard USING btree (tenant_id, status, updated_at);
 CREATE INDEX idx_job_execution_shard_agent ON shared.job_execution_shard USING btree (tenant_id, assigned_agent_id, status);
+-- 轮询派发取每个节点最近一个首选分片（MAX(id)），每个节点只读一条索引。
+CREATE INDEX idx_job_execution_shard_preferred ON shared.job_execution_shard USING btree (tenant_id, preferred_agent_id, id);
 -- shared.job_execution_attempt indexes
 CREATE UNIQUE INDEX uk_job_execution_attempt ON shared.job_execution_attempt USING btree (tenant_id, shard_id, attempt_no);
 CREATE INDEX idx_job_execution_attempt_available ON shared.job_execution_attempt USING btree (tenant_id, status, available_at);
@@ -1767,6 +1781,9 @@ CREATE INDEX idx_job_alert_event_dispatch ON shared.job_alert_event USING btree 
 CREATE INDEX idx_job_alert_event_execution ON shared.job_alert_event USING btree (tenant_id, execution_id, created_at DESC);
 CREATE INDEX idx_job_alert_event_rule ON shared.job_alert_event USING btree (tenant_id, rule_id, created_at DESC);
 CREATE INDEX idx_job_alert_event_job ON shared.job_alert_event USING btree (tenant_id, job_id, created_at DESC);
+CREATE INDEX idx_job_alert_event_created ON shared.job_alert_event USING btree (tenant_id, created_at DESC, id DESC);
+-- 派发告警按计划时间领取待发的和可重试的。
+CREATE INDEX idx_job_alert_event_claim ON shared.job_alert_event USING btree (tenant_id, scheduled_at, id) WHERE (status IN ('queued', 'failed'));
 -- shared.monitor_request_bucket indexes
 CREATE UNIQUE INDEX uk_monitor_request_bucket ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at, method, route, status_class);
 CREATE INDEX idx_monitor_request_bucket_range ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at DESC);
@@ -1776,7 +1793,11 @@ CREATE INDEX idx_monitor_alert_rule_status ON shared.monitor_alert_rule USING bt
 CREATE UNIQUE INDEX uk_monitor_alert_rule_name ON shared.monitor_alert_rule USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
 -- shared.monitor_alert_incident indexes
 CREATE UNIQUE INDEX uk_monitor_alert_incident_open ON shared.monitor_alert_incident USING btree (tenant_id, rule_id, dedupe_key) WHERE (status <> 'resolved');
-CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident USING btree (tenant_id, status, last_seen_at DESC);
+CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident USING btree (tenant_id, status, created_at, id);
+CREATE INDEX idx_monitor_alert_incident_created ON shared.monitor_alert_incident USING btree (tenant_id, created_at, id);
+CREATE INDEX idx_monitor_alert_incident_rule ON shared.monitor_alert_incident USING btree (tenant_id, rule_id, created_at, id);
+-- 告警事件列表按指标筛选（可再按状态），计数和翻页（sMonitor.AlertIncidentList）。
+CREATE INDEX idx_monitor_alert_incident_metric ON shared.monitor_alert_incident USING btree (tenant_id, metric, status, created_at, id);
 -- shared.monitor_alert_delivery indexes
 CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_delivery USING btree (tenant_id, status, scheduled_at);
 CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);
@@ -1811,6 +1832,10 @@ CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (tenant_id,
 CREATE INDEX idx_admin_user_valid_from ON shared.admin_user USING btree (tenant_id, valid_from);
 CREATE INDEX idx_admin_user_valid_until ON shared.admin_user USING btree (tenant_id, valid_until);
 CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_admin_user_sort ON shared.admin_user USING btree (tenant_id, sort, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_admin_user_restore_renamed ON shared.admin_user USING btree (tenant_id, sort, id) WHERE (restore_renamed_from IS NOT NULL AND deleted_at IS NULL);
+CREATE INDEX idx_admin_user_username_trgm ON shared.admin_user USING gin (username gin_trgm_ops);
+CREATE INDEX idx_admin_user_real_name_trgm ON shared.admin_user USING gin (real_name gin_trgm_ops);
 -- shared.admin_user_role indexes
 CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (tenant_id, role_id);
 CREATE INDEX idx_admin_user_role_user_id ON shared.admin_user_role USING btree (tenant_id, user_id);
@@ -1821,9 +1846,23 @@ CREATE INDEX idx_admin_user_data_scope_user_id ON shared.admin_user_data_scope U
 CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USING btree (tenant_id, user_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.cms_article indexes
 CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
+-- 门户文档中心：目录按分类数已发布文档（GROUP BY category_id），点开分类按排序号、发布时间取一页并数封顶总数，三条共用。
+CREATE INDEX idx_cms_article_public_doc ON shared.cms_article USING btree (tenant_id, category_id, sort, published_at DESC NULLS LAST, id DESC) WHERE ((deleted_at IS NULL) AND (status = 1) AND ((type)::text = 'doc'::text));
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, type, slug) WHERE (deleted_at IS NULL);
+-- 回收站列已删除的文章、文档；type 放最后，数总数只读索引。
+CREATE INDEX idx_cms_article_deleted_at ON shared.cms_article USING btree (tenant_id, deleted_at DESC, id DESC, type) WHERE (deleted_at IS NOT NULL);
+CREATE INDEX idx_cms_article_list ON shared.cms_article USING btree (tenant_id, type, sort, published_at DESC NULLS LAST, id DESC) WHERE (deleted_at IS NULL);
+-- 门户最新内容、站点地图按更新时间取已发布、有路径的内容（portalContentLatestTx、portalSitemapRowsTx），带上类型、路径、分类只扫索引。
+CREATE INDEX idx_cms_article_portal ON shared.cms_article USING btree (tenant_id, updated_at DESC NULLS LAST, id DESC) INCLUDE (type, slug, category_id) WHERE ((deleted_at IS NULL) AND (status = 1) AND ((slug)::text <> ''::text));
+-- 文章、文档按标题、摘要、正文搜索（OR），三列都要有 trigram 索引才能合并位图，缺一列就要全扫。
+CREATE INDEX idx_cms_article_title_trgm ON shared.cms_article USING gin (title gin_trgm_ops);
+CREATE INDEX idx_cms_article_summary_trgm ON shared.cms_article USING gin (summary gin_trgm_ops);
+CREATE INDEX idx_cms_article_content_trgm ON shared.cms_article USING gin (content gin_trgm_ops) WHERE (type = 'doc' AND deleted_at IS NULL);
 -- shared.cms_category indexes
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_cms_category_sort ON shared.cms_category USING btree (tenant_id, type, sort, id) WHERE (deleted_at IS NULL);
+-- 门户文档目录按层取分类（pid = 上级，按排序号）、判断一页分类有没有子分类，后台删分类前数子分类也用它。
+CREATE INDEX idx_cms_category_parent ON shared.cms_category USING btree (tenant_id, type, pid, sort, id) WHERE (deleted_at IS NULL);
 -- shared.gen_codes indexes
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment indexes
@@ -1832,10 +1871,14 @@ CREATE INDEX idx_sys_attachment_storage ON shared.sys_attachment USING btree (te
 CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (tenant_id, deleted_at) WHERE (deleted_at IS NOT NULL);
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
 CREATE INDEX idx_sys_attachment_name_trgm ON shared.sys_attachment USING gin (name gin_trgm_ops);
+CREATE INDEX idx_sys_attachment_creator ON shared.sys_attachment USING btree (tenant_id, created_by, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_sys_attachment_ext ON shared.sys_attachment USING btree (tenant_id, ext, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment_delete_queue indexes
 CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
 CREATE INDEX idx_sys_attachment_delete_queue_attachment ON shared.sys_attachment_delete_queue USING btree (tenant_id, attachment_id, id);
 CREATE INDEX idx_sys_attachment_delete_queue_retention ON shared.sys_attachment_delete_queue USING btree (tenant_id, processed_at, id) WHERE (status IN ('done', 'cancelled') AND processed_at IS NOT NULL);
+-- 领取待删文件：积压多时不用每领一条都把全部待领记录排序。
+CREATE INDEX idx_sys_attachment_delete_queue_waiting ON shared.sys_attachment_delete_queue USING btree (tenant_id, created_at) WHERE (status IN ('provisioning', 'pending', 'processing'));
 -- shared.sys_attachment_chunk_upload indexes
 CREATE UNIQUE INDEX uk_sys_attachment_chunk_upload_active_file ON shared.sys_attachment_chunk_upload USING btree (tenant_id, created_by, file_name, file_size, last_modified, head_sha256) WHERE (status IN ('uploading', 'merging'));
 CREATE INDEX idx_sys_attachment_chunk_upload_active_at ON shared.sys_attachment_chunk_upload USING btree (tenant_id, active_at);
@@ -1845,6 +1888,8 @@ CREATE UNIQUE INDEX uk_sys_attachment_chunk_part_chunk ON shared.sys_attachment_
 CREATE INDEX idx_sys_export_task_status ON shared.sys_export_task USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_export_task_expires ON shared.sys_export_task USING btree (tenant_id, status, expires_at, id) WHERE (deleted_at IS NULL AND (status = 'succeeded' OR (status = 'expired' AND attachment_id > 0)));
 CREATE INDEX idx_sys_export_task_attachment ON shared.sys_export_task USING btree (tenant_id, attachment_id) WHERE (attachment_id > 0);
+CREATE INDEX idx_sys_export_task_created ON shared.sys_export_task USING btree (tenant_id, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_sys_export_task_creator ON shared.sys_export_task USING btree (tenant_id, created_by, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
 -- shared.sys_config indexes
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_config_change_tenant_time ON shared.sys_config_change USING btree (tenant_id, created_at DESC, id DESC);
@@ -1872,8 +1917,10 @@ CREATE INDEX idx_config_release_namespace ON shared.config_release USING btree (
 CREATE INDEX idx_config_release_status ON shared.config_release USING btree (tenant_id, status, created_at DESC);
 CREATE UNIQUE INDEX uk_config_release_key ON shared.config_release USING btree (tenant_id, release_key);
 CREATE UNIQUE INDEX uk_config_release_version ON shared.config_release USING btree (tenant_id, namespace_id, version);
+CREATE INDEX idx_config_release_created ON shared.config_release USING btree (tenant_id, created_at DESC, id DESC);
 -- shared.config_instance indexes
-CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC);
+-- 客户端实例列表按最后心跳倒序翻页（Service.InstanceList：ORDER BY last_seen_at DESC, id DESC）。
+CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC, id DESC);
 CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
 -- shared.sys_cron indexes
 CREATE INDEX idx_sys_cron_due ON shared.sys_cron (tenant_id, next_trigger_at, id) WHERE status = 1 AND deleted_at IS NULL;
@@ -1896,7 +1943,11 @@ CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tena
 CREATE INDEX idx_sys_log_target_ids ON shared.sys_log USING gin (target_ids);
 CREATE INDEX idx_sys_log_finished ON shared.sys_log USING btree (tenant_id, finished_at, id) WHERE (finished_at IS NOT NULL);
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
-CREATE INDEX idx_sys_log_username_trgm ON shared.sys_log USING gin (username gin_trgm_ops);
+-- 操作日志按用户名搜，常同时按模块筛（text_params 里的模块编码）：模块放进同一个 GIN 索引（btree_gin），只按用户名搜也照样用它。
+-- 1000 万条的租户「模块 + 用户名」翻到第 1 万条从约 0.3 秒降到 60 毫秒，导出前数到 5 万条从约 0.3 秒降到 80 毫秒。
+CREATE INDEX idx_sys_log_username_trgm ON shared.sys_log USING gin (username gin_trgm_ops, ((text_params -> 'module') ->> 'key'));
+-- 监控页数慢请求（duration >= 后台配置的阈值），阈值可调所以不做成部分索引。
+CREATE INDEX idx_sys_log_duration ON shared.sys_log USING btree (tenant_id, duration);
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
@@ -1907,8 +1958,9 @@ CREATE INDEX idx_sys_login_log_username_trgm ON shared.sys_login_log USING gin (
 CREATE INDEX idx_sys_login_log_ip_trgm ON shared.sys_login_log USING gin (ip gin_trgm_ops);
 
 -- shared.tenant_member indexes
-CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id) WHERE (deleted_at IS NULL);
-CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id) WHERE (level_id IS NOT NULL AND deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id, created_at DESC, id DESC) WHERE (group_id IS NOT NULL);
+-- 按等级筛选翻页；不带 deleted_at 条件：删等级时要改回收站里的会员，永久删除前的引用检查也查已删除的会员。分组同理。
+CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id, created_at DESC, id DESC) WHERE (level_id IS NOT NULL);
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((phone)::text <> ''::text);
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text));
@@ -1919,19 +1971,39 @@ CREATE INDEX idx_tenant_member_nickname_trgm ON shared.tenant_member USING gin (
 CREATE INDEX idx_tenant_member_real_name_trgm ON shared.tenant_member USING gin (real_name gin_trgm_ops);
 CREATE INDEX idx_tenant_member_phone_trgm ON shared.tenant_member USING gin (phone gin_trgm_ops);
 CREATE INDEX idx_tenant_member_email_trgm ON shared.tenant_member USING gin (email gin_trgm_ops);
+-- 数据范围按会员创建人过滤（会员列表和积分、资金、签到、登录日志的范围子查询），后两列让「仅本人」直接按时间倒序取页。
+CREATE INDEX idx_tenant_member_created_by ON shared.tenant_member USING btree (tenant_id, created_by, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_created_at ON shared.tenant_member USING btree (tenant_id, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
+-- 删附件前查会员头像引用。
+CREATE INDEX idx_tenant_member_avatar ON shared.tenant_member USING btree (tenant_id, avatar_attachment_id) WHERE (avatar_attachment_id IS NOT NULL);
+-- 门户登录、找回密码按原样的账号查（导入的账号保留大小写），用不上 uk_tenant_member_username 的 lower(username)。
+CREATE INDEX idx_tenant_member_username ON shared.tenant_member USING btree (tenant_id, username);
+-- 回收站按删除时间列会员；清除过期删除会员时末列 anonymized_at 让已清除过的在索引里跳过、不回表。
+CREATE INDEX idx_tenant_member_deleted_at ON shared.tenant_member USING btree (tenant_id, deleted_at DESC, id DESC, anonymized_at) WHERE (deleted_at IS NOT NULL);
+-- 清除删除满保留年数的会员（cleanupExpiredDeletedMembers：deleted_at < 截止时间 AND anonymized_at IS NULL，按 deleted_at、id 取一批）：
+-- 只收还没清除的，已清除的会员越积越多也不用逐个跳过。
+CREATE INDEX idx_tenant_member_anonymize_pending ON shared.tenant_member USING btree (tenant_id, deleted_at, id) WHERE ((deleted_at IS NOT NULL) AND (anonymized_at IS NULL));
+-- 监控总览数活跃会员（last_login_at >= 范围起点）。
+CREATE INDEX idx_tenant_member_last_login ON shared.tenant_member USING btree (tenant_id, last_login_at) WHERE (deleted_at IS NULL);
+-- 按手机号找会员时去掉空格、横线等再比，表达式要和代码里的写法一字不差才用得上。
+CREATE INDEX idx_tenant_member_phone_normalized ON shared.tenant_member USING btree (tenant_id, regexp_replace((phone)::text, '[^+0-9]'::text, ''::text, 'g'::text));
+-- 回收站列已删除的会员、会员流水列表排除已删除会员（NOT EXISTS），只收已删除的会员。
+CREATE INDEX idx_tenant_member_deleted_id ON shared.tenant_member USING btree (tenant_id, id) WHERE (deleted_at IS NOT NULL);
 -- shared.tenant_member_level indexes
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
 CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
 CREATE INDEX idx_tenant_member_login_log_failure_window ON shared.tenant_member_login_log USING btree (tenant_id, username, created_at DESC) WHERE (NOT success);
 CREATE INDEX idx_tenant_member_login_log_failure_ip_window ON shared.tenant_member_login_log USING btree (tenant_id, ip, created_at DESC) WHERE (NOT success);
-CREATE INDEX idx_tenant_member_login_log_member_success ON shared.tenant_member_login_log USING btree (tenant_id, member_id, created_at DESC) WHERE success;
+-- 按会员查登录日志（数据范围、按会员筛选、清除删除会员的个人数据）要包含失败的登录。
+CREATE INDEX idx_tenant_member_login_log_member ON shared.tenant_member_login_log USING btree (tenant_id, member_id, created_at DESC);
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
 CREATE INDEX idx_tenant_member_login_log_username_trgm ON shared.tenant_member_login_log USING gin (username gin_trgm_ops);
 CREATE INDEX idx_tenant_member_login_log_ip_trgm ON shared.tenant_member_login_log USING gin (ip gin_trgm_ops);
 -- shared.tenant_member_points_log indexes
-CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (tenant_id, member_id);
+CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (tenant_id, member_id, created_at DESC);
 CREATE UNIQUE INDEX uk_member_points_request ON shared.tenant_member_points_log (tenant_id, request_id) WHERE request_id IS NOT NULL;
+CREATE INDEX idx_tenant_member_points_log_created ON shared.tenant_member_points_log USING btree (tenant_id, created_at, id);
 -- shared.tenant_member_group indexes
 CREATE UNIQUE INDEX uk_tenant_member_group_code ON shared.tenant_member_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
@@ -1943,11 +2015,14 @@ CREATE INDEX idx_tenant_member_group_menu_menu ON shared.tenant_member_group_men
 -- shared.tenant_member_balance_log indexes
 CREATE UNIQUE INDEX uk_tenant_member_balance_biz_no ON shared.tenant_member_balance_log USING btree (tenant_id, biz_no);
 CREATE INDEX idx_tenant_member_balance_log_member ON shared.tenant_member_balance_log USING btree (tenant_id, member_id, created_at DESC);
+CREATE INDEX idx_tenant_member_balance_log_created ON shared.tenant_member_balance_log USING btree (tenant_id, created_at, id);
 -- shared.tenant_member_checkin indexes
 CREATE UNIQUE INDEX uk_tenant_member_checkin_day ON shared.tenant_member_checkin USING btree (tenant_id, member_id, checkin_date);
-CREATE INDEX idx_tenant_member_checkin_date ON shared.tenant_member_checkin USING btree (tenant_id, checkin_date DESC);
+-- 签到列表按日期倒序翻页；带上 member_id，排除已删除会员时只扫索引。
+CREATE INDEX idx_tenant_member_checkin_date ON shared.tenant_member_checkin USING btree (tenant_id, checkin_date DESC, id DESC) INCLUDE (member_id);
 -- shared.tenant_member_notice indexes
 CREATE INDEX idx_tenant_member_notice_status ON shared.tenant_member_notice USING btree (tenant_id, status, published_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_notice_sort ON shared.tenant_member_notice USING btree (tenant_id, sort, created_at DESC) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_notice_recipient indexes
 CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC) WHERE (deleted_at IS NULL);
@@ -2279,6 +2354,9 @@ COMMENT ON COLUMN shared.admin_user.avatar_attachment_id IS '头像附件ID；NU
 COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
+COMMENT ON COLUMN shared.admin_user.restore_renamed_from IS '恢复租户备份时账号名和别的管理员撞上、被自动改名前的账号名；NULL 表示没有待处理的自动改名。管理员改了这个账号的账号名或在用户列表点「已处理」时清空';
+COMMENT ON COLUMN shared.admin_user.restore_renamed_at IS '恢复租户备份时自动改名的时间，和 restore_renamed_from 同时有值、同时清空';
+COMMENT ON COLUMN shared.admin_user.inbox_cleared_at IS '最近一次清空收件箱的时间：收件箱只显示消息时间（COALESCE(published_at, created_at)）晚于它的消息，清空不逐条改收件记录；只往后挪，NULL 表示没清空过；清空不计为修改账号';
 COMMENT ON COLUMN shared.admin_user.lock_screen_preferences IS '个人锁屏背景设置，NULL 表示沿用租户设置';
 COMMENT ON COLUMN shared.admin_user.preferences IS '个人偏好设置（外观、布局、语言等），只记与默认值不同的项；NULL 表示全部使用默认值';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
@@ -3598,6 +3676,8 @@ CREATE INDEX IF NOT EXISTS idx_member_identity_event_receipt ON shared.tenant_me
 CREATE INDEX IF NOT EXISTS idx_member_revoke_schedule ON shared.tenant_member_oauth_revoke_task(tenant_id,status,next_attempt_at,id);
 CREATE INDEX IF NOT EXISTS idx_member_sms_phone_generation ON shared.tenant_member_sms_challenge(tenant_id,phone_hash,purpose,generation DESC);
 CREATE INDEX IF NOT EXISTS idx_member_identity_provider ON shared.tenant_member_identity(tenant_id,last_provider_id,status,id);
+-- 门户「账号安全」列会员的登录方式；uk_member_identity_account 只收 active 的。
+CREATE INDEX idx_member_identity_member ON shared.tenant_member_identity USING btree (tenant_id, member_id);
 
 -- Member authentication menus: only the default tenant template is granted here.
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort,created_at,updated_at) VALUES
@@ -3710,7 +3790,9 @@ COMMENT ON COLUMN shared.admin_notice.source_kind IS '通知来源分类：公�
 COMMENT ON COLUMN shared.admin_notice.source_key IS '系统事件幂等标识，弱引用；允许源事件清理后失联';
 COMMENT ON COLUMN shared.admin_notice.delivery_settings IS '首次发布的渠道与短信模板变量配置；发布后修改不重复投递';
 CREATE UNIQUE INDEX admin_notice_source_once_idx ON shared.admin_notice(tenant_id,source_kind,source_key) WHERE source_key<>'';
-CREATE INDEX admin_notice_inbox_category_idx ON shared.admin_notice(tenant_id,source_kind,published_at DESC,id DESC) WHERE deleted_at IS NULL AND status=1;
+-- 收件箱按 COALESCE(published_at, created_at) 倒序分页，表达式要和代码一致；按分类筛选用这条，不筛用下面那条。
+CREATE INDEX idx_admin_notice_inbox_category ON shared.admin_notice USING btree (tenant_id, source_kind, (COALESCE(published_at, created_at)) DESC, id DESC) WHERE (deleted_at IS NULL AND status = 1);
+CREATE INDEX idx_admin_notice_inbox ON shared.admin_notice USING btree (tenant_id, (COALESCE(published_at, created_at)) DESC, id DESC) WHERE (deleted_at IS NULL AND status = 1);
 CREATE TABLE shared.notification_channel (
     id bigint NOT NULL,
     tenant_id character varying(32) NOT NULL,
@@ -3746,11 +3828,14 @@ CREATE TABLE shared.notification_delivery (
     PRIMARY KEY (tenant_id, id)
 ) PARTITION BY LIST (tenant_id);
 CREATE INDEX notification_delivery_claim_idx ON shared.notification_delivery(tenant_id,status,id);
-CREATE INDEX notification_delivery_retention_idx ON shared.notification_delivery(tenant_id,created_at,id) WHERE status IN ('sent','failed','unknown','cancelled');
+-- 投递记录列表按时间倒序分页（反向扫），保留期清理按时间正序取最旧的。
+CREATE INDEX idx_notification_delivery_created ON shared.notification_delivery USING btree (tenant_id, created_at, id);
 CREATE INDEX notification_delivery_lease_idx ON shared.notification_delivery(tenant_id,lease_until,id) WHERE status='sending';
 -- 模糊搜索（ILIKE '%关键字%'）用的 trigram 索引：普通索引用不上前后都带 % 的搜索，没有它只能把这个租户的行全扫一遍。
-CREATE INDEX idx_notification_delivery_title_trgm ON shared.notification_delivery USING gin (title gin_trgm_ops);
-CREATE INDEX idx_notification_delivery_user_name_trgm ON shared.notification_delivery USING gin (user_name gin_trgm_ops);
+-- 投递记录按关键字搜（title ILIKE 或 user_name ILIKE），常同时按渠道、状态筛：渠道、状态放进同一个 GIN 索引（btree_gin），
+-- 在索引里和关键字一起求交，不用取出全部关键字命中再逐行回表筛（1000 万条的租户从 2 秒降到 24 毫秒）。
+CREATE INDEX idx_notification_delivery_title_trgm ON shared.notification_delivery USING gin (title gin_trgm_ops, channel, status);
+CREATE INDEX idx_notification_delivery_user_name_trgm ON shared.notification_delivery USING gin (user_name gin_trgm_ops, channel, status);
 COMMENT ON TABLE shared.notification_channel IS '租户通知渠道配置，配置整体加密；通过专用功能权限管理';
 COMMENT ON TABLE shared.notification_delivery IS '通知外部投递历史及持久化队列；终态默认保留90天，按租户分批清理';
 COMMENT ON COLUMN shared.notification_channel.settings IS '加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显';
@@ -3957,6 +4042,8 @@ CREATE INDEX IF NOT EXISTS flow_instance_retention_idx ON shared.flow_instance(t
 CREATE INDEX idx_flow_instance_title_trgm ON shared.flow_instance USING gin (title gin_trgm_ops);
 CREATE INDEX idx_flow_instance_number_trgm ON shared.flow_instance USING gin (number gin_trgm_ops);
 CREATE INDEX idx_flow_instance_business_key_trgm ON shared.flow_instance USING gin (business_key gin_trgm_ops);
+-- 流程实例按部门数据范围列表。
+CREATE INDEX idx_flow_instance_dept ON shared.flow_instance USING btree (tenant_id, dept_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS flow_task_inbox_idx ON shared.flow_task(tenant_id,assignee_id,kind,status,id DESC);
 CREATE INDEX IF NOT EXISTS flow_task_due_idx ON shared.flow_task(tenant_id,due_at,id) WHERE status='pending' AND kind='approval';
 CREATE INDEX IF NOT EXISTS flow_event_history_idx ON shared.flow_event(tenant_id,instance_id,created_at,id);
@@ -4057,6 +4144,8 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 24000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2400,2401,24010,24011,2402,24020,24021);
 
 CREATE INDEX IF NOT EXISTS idx_identity_employee ON shared.admin_external_identity(tenant_id,employee_id);
+CREATE INDEX idx_admin_external_identity_username_trgm ON shared.admin_external_identity USING gin (username gin_trgm_ops);
+CREATE INDEX idx_admin_external_identity_display_name_trgm ON shared.admin_external_identity USING gin (display_name gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_identity_org_dept ON shared.admin_identity_org_unit(tenant_id,dept_id);
 
 CREATE TABLE shared.admin_employee (
@@ -4157,6 +4246,7 @@ CREATE TABLE shared.sys_gallery_image (
 ) PARTITION BY LIST (tenant_id);
 CREATE INDEX idx_sys_gallery_image_tenant_sort ON shared.sys_gallery_image USING btree (tenant_id, sort, id);
 CREATE UNIQUE INDEX uk_sys_gallery_image_attachment ON shared.sys_gallery_image USING btree (tenant_id, attachment_id);
+CREATE INDEX idx_sys_gallery_image_name_trgm ON shared.sys_gallery_image USING gin (name gin_trgm_ops);
 ALTER TABLE shared.sys_gallery_image ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_gallery_image ON shared.sys_gallery_image USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_gallery_image FORCE ROW LEVEL SECURITY;

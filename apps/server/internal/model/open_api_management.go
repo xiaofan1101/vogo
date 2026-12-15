@@ -58,5 +58,7 @@ type OpenAPIAccess struct {
 	TenantId, Code, Key     string
 	RegistrationId, TokenId int64
 	Public                  bool
+	// TenantRestoring 是租户在恢复数据（维护中）：读请求照常，但不写令牌的最近使用时间、配置中心的客户端实例这些附带记录。
+	TenantRestoring bool
 	OpenAPIScope
 }

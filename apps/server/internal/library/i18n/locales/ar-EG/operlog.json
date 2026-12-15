@@ -130,6 +130,7 @@
   "operlog.actions.reset-password": "إعادة تعيين كلمة المرور",
   "operlog.actions.resolve": "حل التنبيه",
   "operlog.actions.restore": "استعادة البيانات المحذوفة",
+  "operlog.actions.restore-rename-handled": "وضع علامة \"تمت المعالجة\" على إعادة التسمية عند الاستعادة",
   "operlog.actions.resume": "متابعة الرفع",
   "operlog.actions.retry": "إعادة المحاولة",
   "operlog.actions.review": "اعتماد",
@@ -243,5 +244,8 @@
   "operlog.actions.sync_local_key": "مزامنة المفتاح الرئيسي المحلي",
   "operlog.modules.server-center": "مركز Server",
   "operlog.actions.sync-master-keys": "مزامنة المفتاح الرئيسي المحلي",
-  "operlog.actions.scripts": "البرامج النصية المدمجة"
+  "operlog.actions.scripts": "البرامج النصية المدمجة",
+  "operlog.actions.restore-profile": "استعادة الملف من النسخة الاحتياطية",
+  "operlog.targets.tenant_member": "العضو",
+  "operlog.actions.restore-finished": "اكتملت الاستعادة من النسخة الاحتياطية"
 }

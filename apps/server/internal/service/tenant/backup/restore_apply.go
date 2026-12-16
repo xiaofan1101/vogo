@@ -2,13 +2,11 @@ package backup
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
@@ -58,14 +56,12 @@ func loadTenantRestoreTarget(ctx context.Context, tenantId string) (tenantRestor
 	return target, target.restoreRejection()
 }
 
-// tenantRestoreWrite 是恢复事务里要写回的数据：tables 是备份里要回滚的租户业务表（日志、会员表等不回滚的已经去掉），
-// backupAvatars 是备份里会员引用的头像附件（见 memberKeptRows），bothAdmins 是两边都有的管理员（见 restoreKeptRowsFor）。
+// tenantRestoreWrite 是恢复事务里要写回的数据：source 是打开并核对过的备份文件，flow 是流程实例的按批改写。
 type tenantRestoreWrite struct {
-	tenantId      string
-	tables        map[string]json.RawMessage
-	backupAvatars []int64
-	bothAdmins    []int64
-	syncMenus     func(context.Context, gdb.TX) error
+	tenantId  string
+	source    tenantRestoreSource
+	flow      restoreFlowRewrite
+	syncMenus func(context.Context, gdb.TX) error
 }
 
 // tenantRestoreResult 是恢复事务的结果：会话作废了的管理员（提交后清他们的在线会话缓存）、账号名撞上换了名字的管理员（记进操作日志）。
@@ -74,8 +70,8 @@ type tenantRestoreResult struct {
 	renamedAdmins []adminRename
 }
 
-// applyTenantRestoreTx 在恢复事务里写回数据：租户行（清掉删除状态）、分区、租户业务表（管理员的凭据换成恢复前的）、平台定位表，
-// 全部管理员的会话版本换新，最后按套餐同步菜单。订单、支付等平台维护的记录不动。
+// applyTenantRestoreTx 在恢复事务里写回数据：租户行（清掉删除状态）、分区、暂存表上的核对和改写（管理员的凭据换成恢复前的等），
+// 租户业务表，写回后的收尾核对，全部管理员的会话版本换新，最后按套餐同步菜单。订单、支付等平台维护的记录不动。
 func applyTenantRestoreTx(ctx context.Context, tx gdb.TX, write tenantRestoreWrite) (tenantRestoreResult, error) {
 	if err := restoreTenantMetadataTx(ctx, tx, write.tenantId); err != nil {
 		return tenantRestoreResult{}, err
@@ -87,18 +83,23 @@ func applyTenantRestoreTx(ctx context.Context, tx gdb.TX, write tenantRestoreWri
 	if err := tenancy.SetTenantScopeTx(ctx, tx, write.tenantId); err != nil {
 		return tenantRestoreResult{}, err
 	}
-	admins, err := prepareAdminRestoreTx(ctx, tx, write.tenantId, write.tables)
+	if err := loadBackupMemberAvatarsTx(ctx, tx, write.source.archive); err != nil {
+		return tenantRestoreResult{}, err
+	}
+	if err := stageRestoreTablesTx(ctx, tx, write.source.archive); err != nil {
+		return tenantRestoreResult{}, err
+	}
+	admins, err := prepareStagedRestoreTx(ctx, tx, write.tenantId)
 	if err != nil {
 		return tenantRestoreResult{}, err
 	}
-	write.bothAdmins = admins.both
 	if err := restoreTenantTablesTx(ctx, tx, write); err != nil {
 		return tenantRestoreResult{}, err
 	}
-	if err := restoreManagedAPILocatorsTx(ctx, tx, write.tenantId, write.tables); err != nil {
+	if err := finishRestoredTablesTx(ctx, tx, write.tenantId, time.Now()); err != nil {
 		return tenantRestoreResult{}, err
 	}
-	expired, err := expireAdminSessionsTx(ctx, tx, write.tenantId, admins.credentials)
+	expired, err := expireAdminSessionsTx(ctx, tx, write.tenantId)
 	if err != nil {
 		return tenantRestoreResult{}, err
 	}
@@ -106,65 +107,129 @@ func applyTenantRestoreTx(ctx context.Context, tx gdb.TX, write tenantRestoreWri
 }
 
 // restoreKeptRowsFor 返回一张回滚的表里保持现状的行：会员的行（memberKeptRows），和两边都有的管理员的企业身份源登录绑定
-// （admin_external_identity 里 user_id 是这些管理员的行；只在备份里有的管理员用备份里的绑定，只在现在有的随管理员一起回滚）。
-func restoreKeptRowsFor(table string, write tenantRestoreWrite) (restoreKeptRows, bool, error) {
+// （admin_external_identity 里 user_id 是这些管理员的行，见 prepareAdminRestoreTx；只在备份里有的管理员用备份里的绑定，
+// 只在现在有的随管理员一起回滚）。
+func restoreKeptRowsFor(table string) (restoreKeptRows, bool, error) {
 	if table == "admin_external_identity" {
-		return restoreKeptRows{condition: "COALESCE(user_id, 0) = ANY($2::bigint[])", args: []any{postgresBigintArray(write.bothAdmins)}}, true, nil
+		return restoreKeptRows{condition: "COALESCE(user_id, 0) IN (SELECT id FROM pg_temp.restore_both_admin)"}, true, nil
 	}
-	return memberKeptRows(table, write.backupAvatars)
+	return memberKeptRows(table)
 }
 
-// restoreTenantTablesTx 按租户表的顺序把备份里每张表的行写回：先删掉租户在这张表里的行，再按备份插入；备份里没有的表不动。
-// 表里保持现状的行（restoreKeptRowsFor：会员的行、管理员的登录绑定）不删，备份里的也不插入。日志表（consts.LogTables）只会带着恢复时系统新写的记录
-// （如流程取消事件）进来，不删现有的行，只追加。
+// restoreTenantTablesTx 按 manifest 的顺序把备份里每张租户表的行写回：先删掉租户在这张表里的行，再按备份插入；备份里没有的表、
+// 恢复时整表保持现状的表（restoreKeptTable：会员数据、日志等）不动，平台表（public）不写回。表里保持现状的行
+// （restoreKeptRowsFor：会员的行、管理员的登录绑定）不删，备份里的也不插入。暂存过的表（restoreStagedTables）整表从临时表插入，
+// 其余的按批从备份文件读、按批插入，内存里只有一批。
 func restoreTenantTablesTx(ctx context.Context, tx gdb.TX, write tenantRestoreWrite) error {
-	for _, table := range tenancy.TenantScopedTableNames() {
-		rawRows, ok := write.tables[table]
-		if !ok {
+	for _, table := range write.source.archive.manifest.Tables {
+		if table.Schema == "public" || !tenancy.IsTenantScopedTable(table.Name) || restoreKeptTable(table.Name) {
 			continue
 		}
-		qualified, err := tenancy.TenantQualifiedTable(table)
+		qualified, err := tenancy.TenantQualifiedTable(table.Name)
 		if err != nil {
 			return err
 		}
-		kept, hasKept, err := restoreKeptRowsFor(table, write)
+		if qualified != table.qualified() {
+			return backupArchiveInvalid()
+		}
+		target, err := newRestoreTableTarget(table.Name, qualified, write.tenantId)
 		if err != nil {
 			return err
 		}
-		args := append([]any{write.tenantId}, kept.args...)
-		keepClause := ""
-		if hasKept {
-			keepClause = fmt.Sprintf(" AND NOT (%s)", kept.condition)
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1%s", qualified, target.keepClause()), target.args...); err != nil {
+			return err
 		}
-		if !slices.Contains(consts.LogTables, table) {
-			if _, err := tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1%s", qualified, keepClause), args...); err != nil {
-				return err
-			}
-		}
-		if string(rawRows) == "[]" {
-			continue
-		}
-		if err := insertRestoreRowsTx(ctx, tx, qualified, rawRows, kept, hasKept, args); err != nil {
+		if err := restoreTableRowsTx(ctx, tx, write, table, target); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// insertRestoreRowsTx 插入备份里一张表的行；有保持现状的会员行时跳过备份里的这些行（args 是 $1 租户号和 kept 的参数）。
+// restoreTableTarget 是写回的一张表：args 是 $1 租户号和保持现状的行的参数。
+type restoreTableTarget struct {
+	table     string
+	qualified string
+	kept      restoreKeptRows
+	hasKept   bool
+	args      []any
+}
+
+func newRestoreTableTarget(table, qualified, tenantId string) (restoreTableTarget, error) {
+	kept, hasKept, err := restoreKeptRowsFor(table)
+	if err != nil {
+		return restoreTableTarget{}, err
+	}
+	return restoreTableTarget{table: table, qualified: qualified, kept: kept, hasKept: hasKept, args: append([]any{tenantId}, kept.args...)}, nil
+}
+
+func (t restoreTableTarget) keepClause() string {
+	if !t.hasKept {
+		return ""
+	}
+	return fmt.Sprintf(" AND NOT (%s)", t.kept.condition)
+}
+
+// restoreTableRowsTx 插入备份里一张表的行：暂存过的表从暂存表整表插入；其余的按批读、按批插入（流程实例、开放接口先按批改写）。
+func restoreTableRowsTx(ctx context.Context, tx gdb.TX, write tenantRestoreWrite, table backupManifestTable, target restoreTableTarget) error {
+	if isRestoreStaged(target.table) {
+		return insertStagedRestoreRowsTx(ctx, tx, target)
+	}
+	_, managedAPI := managedAPIRestoreTables[target.table]
+	if managedAPI {
+		if err := resetManagedAPILocatorsTx(ctx, tx, write.tenantId, target.table); err != nil {
+			return err
+		}
+	}
+	return write.source.archive.readTable(table, func(batch backupRowBatch) error {
+		switch {
+		case target.table == "flow_instance":
+			rows, events, err := write.flow.rewriteBatch(batch)
+			if err != nil {
+				return err
+			}
+			if err := insertRestoreRowsTx(ctx, tx, target, rows); err != nil {
+				return err
+			}
+			return insertFlowEventsTx(ctx, tx, events)
+		case managedAPI:
+			rows, decoded, err := rewriteManagedAPIBatch(ctx, target.table, batch)
+			if err != nil {
+				return err
+			}
+			if err := insertRestoreRowsTx(ctx, tx, target, rows); err != nil {
+				return err
+			}
+			return insertManagedAPILocatorsTx(ctx, tx, write.tenantId, target.table, decoded)
+		}
+		return insertRestoreRowsTx(ctx, tx, target, batch.jsonArray())
+	})
+}
+
+// insertStagedRestoreRowsTx 把暂存表里的行插进正式表；有保持现状的行时跳过这些行。
+func insertStagedRestoreRowsTx(ctx context.Context, tx gdb.TX, target restoreTableTarget) error {
+	query := fmt.Sprintf("INSERT INTO %s SELECT * FROM %s WHERE tenant_id = $1", target.qualified, restoreStage(target.table))
+	if target.hasKept {
+		query += fmt.Sprintf(" AND NOT (%s)", target.kept.condition)
+	}
+	_, err := tx.ExecContext(ctx, query, target.args...)
+	return err
+}
+
+// insertRestoreRowsTx 插入一批行（JSON 数组）；有保持现状的行时跳过备份里的这些行。
 // 备份是同一个租户的快照，行的 tenant_id 都是这个租户，过滤条件里写上它只是让 $1 有用处。
-func insertRestoreRowsTx(ctx context.Context, tx gdb.TX, qualified string, rawRows json.RawMessage, kept restoreKeptRows, hasKept bool, args []any) error {
-	if !hasKept {
+func insertRestoreRowsTx(ctx context.Context, tx gdb.TX, target restoreTableTarget, rows string) error {
+	if !target.hasKept {
 		_, err := tx.ExecContext(ctx, fmt.Sprintf(`
-			INSERT INTO %s
-			SELECT * FROM jsonb_populate_recordset(NULL::%s, $1::jsonb)
-		`, qualified, qualified), string(rawRows))
+			INSERT INTO %[1]s
+			SELECT * FROM jsonb_populate_recordset(NULL::%[1]s, $1::jsonb)
+		`, target.qualified), rows)
 		return err
 	}
 	_, err := tx.ExecContext(ctx, fmt.Sprintf(`
-		INSERT INTO %s
-		SELECT * FROM jsonb_populate_recordset(NULL::%s, $%d::jsonb)
-		 WHERE tenant_id = $1 AND NOT (%s)
-	`, qualified, qualified, len(args)+1, kept.condition), append(args, string(rawRows))...)
+		INSERT INTO %[1]s
+		SELECT * FROM jsonb_populate_recordset(NULL::%[1]s, $%[2]d::jsonb)
+		 WHERE tenant_id = $1 AND NOT (%[3]s)
+	`, target.qualified, len(target.args)+1, target.kept.condition), append(append([]any{}, target.args...), rows)...)
 	return err
 }

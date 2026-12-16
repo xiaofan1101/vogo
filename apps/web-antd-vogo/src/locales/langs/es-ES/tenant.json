@@ -92,9 +92,9 @@
         "status": "Estado",
         "remark": "Observaciones"
       },
-      "maintenanceHint": "Durante la restauración el inquilino es de solo lectura: desde que empieza hasta que termina o falla, se rechazan los cambios de sus administradores, del portal de miembros y de las API abiertas."
+      "maintenanceHint": "Antes de restaurar perfiles de miembros, pon el inquilino en mantenimiento en Gestión de inquilinos → Lista de inquilinos (solo lectura, sin cambios). Termina tú el mantenimiento después de la restauración."
     },
-    "restoreMaintenanceHint": "Durante la restauración el inquilino es de solo lectura: se rechazan los cambios de sus administradores, del portal de miembros y de las API abiertas. Termina automáticamente cuando la restauración finaliza o falla.",
+    "restoreMaintenanceHint": "Antes de restaurar, pon el inquilino en mantenimiento en Gestión de inquilinos → Lista de inquilinos (solo lectura, sin cambios). Termina tú el mantenimiento después de la restauración. Los inquilinos eliminados no lo necesitan.",
     "restoreQueued": "La restauración se ha enviado y se está ejecutando en segundo plano.",
     "restoreStart": "Iniciar restauración",
     "restoreRecords": "Historial de restauraciones",
@@ -226,7 +226,9 @@
       "backupExport": "Copia de seguridad exportada",
       "backupRestore": "Copia de seguridad restaurada",
       "backupDownload": "Copia de seguridad descargada",
-      "update": "Datos del inquilino editados"
+      "update": "Datos del inquilino editados",
+      "maintenance": "Iniciar o terminar mantenimiento",
+      "archive": "Archivo previo a la eliminación"
     },
     "contact": "Contacto",
     "daysExpired": "Caducado hace {days} días",
@@ -404,14 +406,37 @@
     "offlineHint": "Los pagos fuera de línea no usan terceros ni tienen devolución de llamada. Tras verificar los fondos, confirme el pedido en Pedidos de suscripción registrando el comprobante de cobro."
   },
   "maintenance": {
-    "notice": "Este inquilino está restaurando datos: solo lectura",
     "tag": "En mantenimiento",
-    "taskId": "Tarea de restauración",
+    "hint": "Este inquilino está en mantenimiento: puedes ver los datos, pero no añadirlos, cambiarlos ni eliminarlos. Todo vuelve a la normalidad al terminar el mantenimiento; inténtalo más tarde.",
+    "platformHint": "La plataforma está en mantenimiento: puedes ver los datos, pero no añadirlos, cambiarlos ni eliminarlos. Todo vuelve a la normalidad al terminar el mantenimiento; inténtalo más tarde.",
+    "platformDescription": "Mantenimiento de la plataforma: todos los inquilinos excepto el de la plataforma quedan en solo lectura",
     "startedAt": "Inicio",
     "startedBy": "Iniciado por",
-    "reasons": {
-      "restore": "Restauración del inquilino",
-      "member_restore": "Restauración de perfiles de miembros"
-    }
+    "enter": "Poner en mantenimiento",
+    "leave": "Terminar mantenimiento",
+    "enterConfirm": "¿Poner el inquilino «{name}» en mantenimiento? Durante el mantenimiento, su consola, su portal de miembros y su API abierta son de solo lectura. Las copias, restauraciones, archivos y eliminaciones requieren mantenimiento primero.",
+    "leaveConfirm": "¿Terminar el mantenimiento del inquilino «{name}»? Vuelve al uso normal. No se puede mientras haya una copia, un archivo o una restauración en curso.",
+    "enterSuccess": "Mantenimiento iniciado",
+    "leaveSuccess": "Mantenimiento terminado",
+    "platformEnter": "Mantenimiento de la plataforma",
+    "platformLeave": "Terminar mantenimiento de la plataforma",
+    "platformEnterConfirm": "¿Poner toda la plataforma en mantenimiento? Todos los inquilinos excepto el de la plataforma quedan en solo lectura hasta que lo termines.",
+    "platformLeaveConfirm": "¿Terminar el mantenimiento de la plataforma? Los inquilinos puestos en mantenimiento individualmente siguen en mantenimiento."
+  },
+  "deletion": {
+    "action": "Eliminar",
+    "title": "Eliminar inquilino",
+    "confirm": "¿Eliminar el inquilino «{name}»? Ya no se podrá usar. Sus datos se purgan a los 30 días y hasta entonces se pueden restaurar desde el archivo.",
+    "success": "Inquilino eliminado",
+    "archive": "Archivar",
+    "archiveConfirm": "¿Crear un archivo previo a la eliminación para el inquilino «{name}»? Se hace en segundo plano; al terminar se podrá eliminar.",
+    "archiveQueued": "Archivo iniciado; podrás eliminar cuando termine",
+    "archiving": "Archivando",
+    "archived": "Archivado",
+    "archiveFailed": "Error al archivar",
+    "needArchiveHint": "No hay un archivo utilizable: archiva primero; se podrá eliminar cuando termine",
+    "archivingHint": "Archivando; se podrá eliminar cuando termine",
+    "archiveFailedHint": "El archivo falló; vuelve a archivar antes de eliminar",
+    "taskRunningHint": "Hay una copia, un archivo o una restauración en curso para este inquilino; espera a que termine"
   }
 }

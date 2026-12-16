@@ -15,5 +15,5 @@ export function responseErrorReason(error: unknown): string | undefined {
   return typeof reason === 'string' ? reason : undefined;
 }
 
-/** 租户正在恢复数据（维护中），只能查看、不能修改（后端 tenancy.tenant_restoring）。 */
-export const TENANT_RESTORING_REASON = 'tenancy.tenant_restoring';
+/** 租户维护中，只能查看、不能修改（后端 tenancy.tenant_in_maintenance）。 */
+export const TENANT_MAINTENANCE_REASON = 'tenancy.tenant_in_maintenance';

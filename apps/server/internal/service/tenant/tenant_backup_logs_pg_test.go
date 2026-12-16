@@ -13,7 +13,6 @@ import (
 	"vogo/internal/library/tenancy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
-	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -40,7 +39,7 @@ func TestRestoreKeepsTheTenantsLogsPostgres(t *testing.T) {
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO tenant_member (id,tenant_id,user_id,username,points,balance,local_login_enabled) VALUES ($1,$2,'ab12345678',$3,10,100,false)`,
 		memberID, tenantID, fmt.Sprintf("restore_member_%d", memberID))
 	beforeBackup := writeTenantLogs(t, ctx, tenantID, memberID)
-	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "恢复前")
+	backup, err := exportTenantBackupNow(ctx, tenantID, "恢复前")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/fieldpolicy"
+	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/operlog"
 	"vogo/internal/library/pgmodel"
@@ -31,7 +32,6 @@ import (
 	systemaccess "vogo/internal/service/system/access"
 	systemconfig "vogo/internal/service/system/config"
 	"vogo/internal/service/system/menuseed"
-	tenantbackup "vogo/internal/service/tenant/backup"
 	tenantrenewal "vogo/internal/service/tenant/renewal"
 	tenantruntime "vogo/internal/service/tenant/runtime"
 	"vogo/utility/snowflake"
@@ -53,10 +53,20 @@ func tenantWithPackageModel(ctx context.Context) *gdb.Model {
 		WhereNull("t.deleted_at")
 }
 
+// tenantArchiveSQL 是列表里归档进度取的那条记录：这次维护开始之后最近一条删除前归档（维护之前的归档不算：那之后数据可能改过）。
+const tenantArchiveSQL = `FROM public.tenant_backup_record r
+	WHERE r.tenant_id = t.id AND r.type = 'archive' AND r.created_at >= tm.started_at
+	ORDER BY r.created_at DESC LIMIT 1`
+
+// tenantTaskRunningSQL 是「这个租户有排队或进行中的备份、归档或恢复」：有任务时不能解除维护、不能删除。
+const tenantTaskRunningSQL = `(EXISTS (SELECT 1 FROM public.tenant_backup_record b WHERE b.tenant_id = t.id AND b.type IN ('manual','archive') AND b.status IN ('queued','running'))
+	OR EXISTS (SELECT 1 FROM public.tenant_restore x WHERE x.tenant_id = t.id AND x.status IN ('queued','running'))
+	OR EXISTS (SELECT 1 FROM public.tenant_member_restore x WHERE x.tenant_id = t.id AND x.status IN ('queued','running')))`
+
 // List 获取租户分页列表
 func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
 	buildModel := func() *gdb.Model {
-		// 维护状态（恢复数据期间只能看）一个租户最多一条，连上它不改变行数。
+		// 维护状态一个租户最多一条，连上它不改变行数。
 		query := tenantWithPackageModel(ctx).LeftJoin("public."+dao.TenantMaintenance.Table()+" tm", "tm.tenant_id=t.id")
 		if req.Name != "" {
 			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.name ILIKE ?"), pgmodel.LikeContains(req.Name))
@@ -86,8 +96,12 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 		Fields(`t.id,t.name,t.package_id,
 			COALESCE(tp.name,'') AS package_name,t.contact_name,t.contact_phone,
 			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at,
-			COALESCE(tm.reason,'') AS maintenance_reason,COALESCE(tm.task_id,'') AS maintenance_task_id,
-			tm.started_at AS maintenance_started_at,COALESCE(tm.started_by_name,'') AS maintenance_started_by_name`).
+			tm.tenant_id IS NOT NULL AS maintenance,
+			tm.started_at AS maintenance_started_at,COALESCE(tm.started_by_name,'') AS maintenance_started_by_name,
+			COALESCE((SELECT CASE WHEN r.status IN ('queued','running') THEN 'archiving' WHEN r.status = 'success' THEN 'ready'
+				WHEN r.status = 'failed' THEN 'failed' ELSE '' END `+tenantArchiveSQL+`),'') AS archive_state,
+			COALESCE((SELECT CASE WHEN r.status = 'failed' THEN r.error ELSE '' END `+tenantArchiveSQL+`),'') AS archive_error,
+			`+tenantTaskRunningSQL+` AS task_running`).
 		Order("t.sort ASC,t.created_at DESC").
 		Page(req.Page, req.PageSize).
 		Scan(&result); err != nil {
@@ -96,13 +110,26 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	if result == nil {
 		result = []model.TenantItem{}
 	}
+	for i := range result {
+		if result[i].ArchiveError != "" {
+			result[i].ArchiveError = i18n.T(ctx, result[i].ArchiveError, nil)
+		}
+	}
 	if err := audituser.Fill(ctx, consts.DefaultTenantId, result, func(item *model.TenantItem) *model.AuditInfo {
 		return &item.AuditInfo
 	}); err != nil {
 		return nil, err
 	}
 
-	return &model.TenantListOutput{Items: result, Total: total}, nil
+	platform, err := tenancy.PlatformMaintenance(ctx)
+	if err != nil {
+		return nil, err
+	}
+	output := &model.TenantListOutput{Items: result, Total: total}
+	if platform != nil {
+		output.PlatformMaintenance = &model.PlatformMaintenanceInfo{StartedAt: platform.StartedAt, StartedByName: platform.StartedByName}
+	}
+	return output, nil
 }
 
 // Detail 获取租户详情
@@ -431,81 +458,6 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 		treePathMap[row.Id] = treePath
 	}
 
-	return nil
-}
-
-// Delete 删除租户（软删除）
-func (s *sTenant) Delete(ctx context.Context, ids []string) error {
-	if err := operlog.Require(ctx); err != nil {
-		return err
-	}
-	userId := bizctx.UserID(ctx)
-	now := time.Now()
-	purgeAfter := tenantArchivePurgeAfter(now)
-
-	// 先整体校验：批量里有平台租户、不存在或已删除的租户、待支付订单时一条都不删，避免前面的租户已经归档删除。
-	for _, id := range ids {
-		if err := tenantvalidation.RejectPlatformTenant(id, "tenant.platform_tenant_cannot_delete"); err != nil {
-			return err
-		}
-		if err := ensureTenantNotDeleted(ctx, id); err != nil {
-			return err
-		}
-		if err := ensureNoPendingOrders(ctx, id); err != nil {
-			return err
-		}
-	}
-	for _, id := range ids {
-		// 归档记录的备注存编码，备份列表按查看人的语言渲染。
-		archive, err := tenantbackup.TenantBackup().ExportArchive(ctx, id, "backup.archive_remark_before_delete")
-		if err != nil {
-			return fmt.Errorf("删除前归档失败: %w", err)
-		}
-		err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-			// 锁住租户行后再查一次：下单对租户行加共享锁，删除会等进行中的下单提交，看得到它创建的订单。
-			if _, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Fields("id").Where(do.Tenant{Id: id}).LockUpdate().Value(); err != nil && !pgmodel.IsNoRows(err) {
-				return err
-			}
-			if err := ensureNoPendingOrders(ctx, id); err != nil {
-				return err
-			}
-			tenantModel := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id})
-			result, err := tenantModel.Data(do.Tenant{
-				DeletedBy: userId, ArchiveStatus: "archived", ArchivedAt: gtime.New(now), PurgeAfter: gtime.New(purgeAfter),
-			}).Update()
-			if err != nil {
-				return err
-			}
-			rowsAffected, err := result.RowsAffected()
-			if err != nil {
-				return err
-			}
-			if rowsAffected != 1 {
-				return inputerror.Invalid("tenant.not_found_or_deleted")
-			}
-			result, err = tenantModel.Delete()
-			if err != nil {
-				return err
-			}
-			rowsAffected, err = result.RowsAffected()
-			if err != nil {
-				return err
-			}
-			if rowsAffected != 1 {
-				return inputerror.Invalid("tenant.delete_state_changed")
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		// 删除前自动归档的备份记在删除这一条里。
-		operlog.Record(ctx, "tenant", "delete", id, nil, map[string]interface{}{
-			"archiveStatus": "archived",
-			"purgeAfter":    purgeAfter,
-			"backupId":      archive.Id,
-		})
-	}
 	return nil
 }
 

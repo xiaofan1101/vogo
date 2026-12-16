@@ -2,7 +2,6 @@ package backup
 
 import (
 	"context"
-	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -10,7 +9,6 @@ import (
 
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
-	"vogo/internal/library/inputerror"
 	"vogo/internal/model"
 )
 
@@ -36,7 +34,7 @@ func sampleDataExportSummary(lang i18n.Lang) dataExportSummary {
 func TestDataExportReadmeFollowsTheExportLanguage(t *testing.T) {
 	en := renderDataExportReadme(sampleDataExportSummary(i18n.EnUS))
 	for _, want := range []string{"# Data export notes", "- Tenant: 星河｜教育 (t_acme)", "Exported at: 2026-12-05 08:00:00 (UTC)", "cannot be used for restoring",
-		"| File | Rows |", "| `tables/shared.admin_user.json` | 2 |", "| `shared.admin_user` | `password` | Sign-in password hash |",
+		"| File | Rows |", "| `tables/shared.admin_user.jsonl` | 2 |", "| `shared.admin_user` | `password` | Sign-in password hash |",
 		"Attachments not deleted: 3. Exported in full: 1, 2.0 KB (2048 bytes) in total.",
 		"| 7 | lost.txt | The file does not exist or cannot be read, so it was not exported. |"} {
 		if !strings.Contains(en, want) {
@@ -89,19 +87,6 @@ func TestTenantBackupItemsRenderSystemTextPerViewer(t *testing.T) {
 	localizeTenantBackupItem(ctx, &manual)
 	if manual.Remark != "backup.archive_remark_before_delete" {
 		t.Fatalf("人工备份的备注是用户填写的，不能翻译: %q", manual.Remark)
-	}
-}
-
-// 备份里人员与账号关联不完整时，恢复请求返回按编码创建的报错（不是服务器内部错误）。
-func TestEmployeeRestoreErrorsAreCoded(t *testing.T) {
-	tables := map[string]json.RawMessage{
-		"admin_user":              json.RawMessage(`[{"id":1}]`),
-		"admin_employee":          json.RawMessage(`[{"id":3,"primary_identity_id":null}]`),
-		"admin_external_identity": json.RawMessage(`[]`),
-	}
-	message, ok := inputerror.Message(validateEmployeeRestoreLinks(tables))
-	if !ok || message.Key != "backup.restore_employee_user_link_missing" {
-		t.Fatalf("报错 = %v %v", message, ok)
 	}
 }
 

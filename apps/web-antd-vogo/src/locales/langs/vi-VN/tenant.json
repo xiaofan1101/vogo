@@ -92,9 +92,9 @@
         "status": "Trạng thái",
         "remark": "Ghi chú"
       },
-      "maintenanceHint": "Trong lúc khôi phục, tenant chỉ được xem, không được sửa: từ khi bắt đầu chạy đến khi kết thúc (thành công hoặc thất bại), mọi thay đổi từ quản trị viên, cổng thành viên và API mở của tenant này đều bị từ chối."
+      "maintenanceHint": "Trước khi khôi phục hồ sơ thành viên, hãy chuyển tenant sang bảo trì ở Quản lý tenant → Danh sách tenant (chỉ xem, không sửa). Khôi phục xong thì tự kết thúc bảo trì."
     },
-    "restoreMaintenanceHint": "Trong lúc khôi phục, tenant chỉ được xem, không được sửa: mọi thay đổi từ quản trị viên, cổng thành viên và API mở của tenant này đều bị từ chối. Trạng thái này tự kết thúc khi khôi phục xong hoặc thất bại.",
+    "restoreMaintenanceHint": "Trước khi khôi phục, hãy chuyển tenant sang bảo trì ở Quản lý tenant → Danh sách tenant (chỉ xem, không sửa). Khôi phục xong thì tự kết thúc bảo trì. Tenant đã xóa thì không cần.",
     "restoreQueued": "Đã gửi yêu cầu khôi phục, đang chạy ở chế độ nền.",
     "restoreStart": "Bắt đầu khôi phục",
     "restoreRecords": "Lịch sử khôi phục",
@@ -226,7 +226,9 @@
       "backupExport": "Xuất bản sao lưu",
       "backupRestore": "Khôi phục bản sao lưu",
       "backupDownload": "Tải xuống bản sao lưu",
-      "update": "Sửa thông tin tenant"
+      "update": "Sửa thông tin tenant",
+      "maintenance": "Bắt đầu hoặc kết thúc bảo trì",
+      "archive": "Lưu trữ trước khi xóa"
     },
     "contact": "Người liên hệ",
     "daysExpired": "Đã hết hạn {days} ngày",
@@ -404,14 +406,37 @@
     "offlineHint": "Thu tiền ngoại tuyến không kết nối bên thứ ba và không có callback: sau khi nền tảng xác minh tiền đã về, hãy ghi nhận chứng từ thu tiền trong “Đơn hàng đăng ký gói” để xác nhận đã nhận tiền."
   },
   "maintenance": {
-    "notice": "Tenant đang khôi phục dữ liệu, chỉ được xem",
     "tag": "Đang bảo trì",
-    "taskId": "Tác vụ khôi phục",
+    "hint": "Tenant này đang bảo trì: bạn có thể xem dữ liệu nhưng không thể thêm, sửa hoặc xóa. Khi bảo trì kết thúc mọi thứ sẽ trở lại bình thường, vui lòng thử lại sau.",
+    "platformHint": "Nền tảng đang bảo trì: bạn có thể xem dữ liệu nhưng không thể thêm, sửa hoặc xóa. Khi bảo trì kết thúc mọi thứ sẽ trở lại bình thường, vui lòng thử lại sau.",
+    "platformDescription": "Bảo trì toàn nền tảng: mọi tenant trừ tenant nền tảng chỉ được xem",
     "startedAt": "Thời gian bắt đầu",
     "startedBy": "Người khởi tạo",
-    "reasons": {
-      "restore": "Khôi phục về tenant",
-      "member_restore": "Khôi phục hồ sơ thành viên"
-    }
+    "enter": "Chuyển sang bảo trì",
+    "leave": "Kết thúc bảo trì",
+    "enterConfirm": "Chuyển tenant “{name}” sang bảo trì? Trong thời gian bảo trì, trang quản trị, cổng thành viên và API mở chỉ được xem. Sao lưu, khôi phục, lưu trữ và xóa đều phải chuyển sang bảo trì trước.",
+    "leaveConfirm": "Kết thúc bảo trì cho tenant “{name}”? Tenant sẽ dùng lại bình thường. Không thể kết thúc khi đang sao lưu, lưu trữ hoặc khôi phục.",
+    "enterSuccess": "Đã chuyển sang bảo trì",
+    "leaveSuccess": "Đã kết thúc bảo trì",
+    "platformEnter": "Bảo trì toàn nền tảng",
+    "platformLeave": "Kết thúc bảo trì toàn nền tảng",
+    "platformEnterConfirm": "Chuyển toàn bộ nền tảng sang bảo trì? Mọi tenant trừ tenant nền tảng chỉ được xem cho đến khi bạn kết thúc.",
+    "platformLeaveConfirm": "Kết thúc bảo trì toàn nền tảng? Các tenant được chuyển sang bảo trì riêng vẫn tiếp tục bảo trì."
+  },
+  "deletion": {
+    "action": "Xóa",
+    "title": "Xóa tenant",
+    "confirm": "Xóa tenant “{name}”? Tenant sẽ không dùng được nữa. Dữ liệu bị xóa hẳn sau 30 ngày, trước đó có thể khôi phục từ bản lưu trữ.",
+    "success": "Đã xóa tenant",
+    "archive": "Lưu trữ",
+    "archiveConfirm": "Tạo bản lưu trữ trước khi xóa cho tenant “{name}”? Việc lưu trữ chạy nền; xong rồi mới xóa được.",
+    "archiveQueued": "Đã bắt đầu lưu trữ, xong là có thể xóa",
+    "archiving": "Đang lưu trữ",
+    "archived": "Đã lưu trữ",
+    "archiveFailed": "Lưu trữ thất bại",
+    "needArchiveHint": "Chưa có bản lưu trữ dùng được: hãy lưu trữ trước, xong rồi mới xóa được",
+    "archivingHint": "Đang lưu trữ, xong rồi mới xóa được",
+    "archiveFailedHint": "Lưu trữ thất bại, hãy lưu trữ lại trước khi xóa",
+    "taskRunningHint": "Tenant này đang sao lưu, lưu trữ hoặc khôi phục, vui lòng đợi xong"
   }
 }

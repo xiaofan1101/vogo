@@ -50,7 +50,7 @@ func (s *Service) Start(ctx context.Context) {
 func maintainNextTenants(ctx context.Context, cursor string) string {
 	var tenants []string
 	e := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		v, e := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).Where(tenancy.NotRestoringCondition("tenant.id")).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
+		v, e := pgmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).Where(tenancy.NotInMaintenanceCondition("tenant.id")).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
 		for _, x := range v {
 			tenants = append(tenants, x.String())
 		}

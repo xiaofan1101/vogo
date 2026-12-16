@@ -18,6 +18,10 @@ type TenantListReq struct {
 type TenantListRes struct {
 	Items []TenantItem `json:"items"`
 	Total int          `json:"total"`
+	// PlatformMaintenance 为 true 时平台整体维护中：平台租户以外的全部租户只能看、不能改；后两项是进入维护的时间和设维护的人。
+	PlatformMaintenance              bool   `json:"platformMaintenance"`
+	PlatformMaintenanceStartedAt     string `json:"platformMaintenanceStartedAt"`
+	PlatformMaintenanceStartedByName string `json:"platformMaintenanceStartedByName"`
 }
 
 // TenantItem 租户列表项
@@ -33,12 +37,16 @@ type TenantItem struct {
 	ExpireAt     string `json:"expireAt"`
 	Status       int    `json:"status"`
 	Sort         int    `json:"sort"`
-	// MaintenanceReason 是租户的维护状态（恢复数据期间只能看、不能改）：空表示不在维护中，restore 恢复回原租户，
-	// member_restore 从备份恢复会员资料；后面三项是对应的任务编号、进入维护的时间和发起人的账号名。
-	MaintenanceReason        string `json:"maintenanceReason"`
-	MaintenanceTaskId        string `json:"maintenanceTaskId"`
+	// Maintenance 为 true 时平台给这个租户单独设了维护（只能看、不能改；归档、删除只认这种维护）；后两项是进入维护的时间和设维护的人。
+	Maintenance              bool   `json:"maintenance"`
 	MaintenanceStartedAt     string `json:"maintenanceStartedAt"`
 	MaintenanceStartedByName string `json:"maintenanceStartedByName"`
+	// ArchiveState 是这次维护开始之后最近一次删除前归档：空表示还没有归档；archiving 排队或进行中；ready 已完成，可以删除；
+	// failed 失败，ArchiveError 是原因（按请求语言），可以重新归档。
+	ArchiveState string `json:"archiveState"`
+	ArchiveError string `json:"archiveError"`
+	// TaskRunning 为 true 时有排队或进行中的备份、归档或恢复：这时不能解除维护、不能删除。
+	TaskRunning bool `json:"taskRunning"`
 }
 
 // TenantDetailReq 租户详情请求
@@ -110,7 +118,27 @@ type TenantEditRes struct {
 	Provisioning  bool   `json:"provisioning,omitempty"`
 }
 
-// TenantDeleteReq 租户删除请求
+// TenantDeleteReq 租户删除请求：只能删除单独设了维护、并且这次维护开始之后归档完成的租户，删除立即执行。
+
+// TenantArchiveReq 删除前归档请求：租户要单独设了维护。接口只排归档就返回，后台备份任务做完后才能删除。
+type TenantArchiveReq struct {
+	g.Meta `path:"/archive" method:"post" tags:"租户管理" summary:"删除前归档" transaction:"service"`
+	Id     string `json:"id" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
+}
+
+// TenantArchiveRes 删除前归档响应：归档记录的编号
+type TenantArchiveRes struct {
+	BackupId string `json:"backupId"`
+}
+
+// TenantPlatformMaintenanceReq 平台整体进入维护（Maintenance 为 true）或解除：平台租户以外的全部租户只能看、不能改。
+type TenantPlatformMaintenanceReq struct {
+	g.Meta      `path:"/platform-maintenance" method:"post" tags:"租户管理" summary:"平台整体维护或解除" transaction:"service"`
+	Maintenance bool `json:"maintenance"`
+}
+
+// TenantPlatformMaintenanceRes 平台整体维护或解除响应
+type TenantPlatformMaintenanceRes struct{}
 type TenantDeleteReq struct {
 	g.Meta `path:"/delete" method:"post" tags:"租户管理" summary:"删除租户" transaction:"service"`
 	Ids    []string `json:"ids" v:"required|max-length:100|foreach|length:0,32#tenant.delete_selection_required|common.batch_limit||common.tenant_id_too_long"`
@@ -118,6 +146,16 @@ type TenantDeleteReq struct {
 
 // TenantDeleteRes 租户删除响应
 type TenantDeleteRes struct{}
+
+// TenantMaintenanceReq 把租户设为维护（Maintenance 为 true）或解除手动维护（false）：维护期间租户只能看、不能改；只有维护中的租户能删除。
+type TenantMaintenanceReq struct {
+	g.Meta      `path:"/maintenance" method:"post" tags:"租户管理" summary:"设为维护或解除维护" transaction:"service"`
+	Id          string `json:"id" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
+	Maintenance bool   `json:"maintenance"`
+}
+
+// TenantMaintenanceRes 设为维护或解除维护响应
+type TenantMaintenanceRes struct{}
 
 // TenantStatusReq 租户状态修改请求
 type TenantStatusReq struct {

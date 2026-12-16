@@ -188,14 +188,14 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	if got := backlog(); got != 2 {
 		t.Fatalf("backlog before the first pass is %d, want the two finished logs", got)
 	}
-	if sent := f.forwardKey(ctx, key, nil); sent != 2 {
+	if sent := f.forwardKey(ctx, key, tenancy.MaintenanceTenants{}); sent != 2 {
 		t.Fatalf("first pass sent %d, want the two finished logs after the effective time", sent)
 	}
 	want := []string{fmt.Sprintf("operation:%d", first), fmt.Sprintf("operation:%d", second)}
 	if got := receiver.received(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("received %v, want %v in order", got, want)
 	}
-	if sent := f.forwardKey(ctx, key, nil); sent != 0 {
+	if sent := f.forwardKey(ctx, key, tenancy.MaintenanceTenants{}); sent != 0 {
 		t.Fatalf("second pass sent %d, want nothing new", sent)
 	}
 
@@ -203,7 +203,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	receiver.mu.Lock()
 	receiver.failed = true
 	receiver.mu.Unlock()
-	if sent := f.forwardKey(ctx, key, nil); sent != 0 || !f.backingOff(target.Id) {
+	if sent := f.forwardKey(ctx, key, tenancy.MaintenanceTenants{}); sent != 0 || !f.backingOff(target.Id) {
 		t.Fatalf("a failing target sent %d, backing off %v", sent, f.backingOff(target.Id))
 	}
 	if got := backlog(); got != 1 {
@@ -213,7 +213,7 @@ func TestForwarderSendsEachFinishedLogOncePostgres(t *testing.T) {
 	receiver.failed = false
 	receiver.mu.Unlock()
 	f.backoff = map[int64]backoffState{}
-	if sent := f.forwardKey(ctx, key, nil); sent != 1 {
+	if sent := f.forwardKey(ctx, key, tenancy.MaintenanceTenants{}); sent != 1 {
 		t.Fatalf("after recovery sent %d, want the log that failed before", sent)
 	}
 	if got := receiver.received(); got[len(got)-1] != fmt.Sprintf("operation:%d", third) {

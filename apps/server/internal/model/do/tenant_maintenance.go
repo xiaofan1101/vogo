@@ -13,9 +13,7 @@ import (
 type TenantMaintenance struct {
 	g.Meta        `orm:"table:tenant_maintenance, do:true"`
 	TenantId      any         //
-	Reason        any         // 原因: restore 恢复回原租户/member_restore 从备份恢复会员资料
-	TaskId        any         // 对应的任务编号（tenant_restore.id 或 tenant_member_restore.id）
 	StartedAt     *gtime.Time // 进入维护的时间
-	StartedBy     any         // 发起恢复的平台用户
-	StartedByName any         // 发起恢复的平台用户的账号名
+	StartedBy     any         // 设为维护的平台用户
+	StartedByName any         // 设为维护的平台用户的账号名
 }

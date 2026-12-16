@@ -656,7 +656,7 @@
     "title": "Datenexport",
     "description": "Alle Daten und Anhänge dieses Mandanten werden in eine ZIP-Datei gepackt und heruntergeladen – zur Aufbewahrung oder zur Migration in ein anderes System.",
     "noticeTitle": "Hinweise zum Export",
-    "includes": "Enthalten: die Daten aller Geschäftstabellen dieses Mandanten (eine JSON-Datei pro Tabelle, aus einem Snapshot desselben Zeitpunkts), alle nicht gelöschten Anhangsdateien sowie eine README.md, die Zeilenzahlen je Tabelle, entfernte Spalten und fehlende Anhänge auflistet.",
+    "includes": "Enthalten: die Daten aller Geschäftstabellen dieses Mandanten (eine JSONL-Datei pro Tabelle, aus einem Snapshot desselben Zeitpunkts), alle nicht gelöschten Anhangsdateien sowie eine README.md, die Zeilenzahlen je Tabelle, entfernte Spalten und fehlende Anhänge auflistet.",
     "stripped": "Nicht enthalten: Anmeldepasswörter, Schlüssel der Zwei-Faktor-Authentifizierung, Token und API-Schlüssel, Anmeldedaten von Drittanbietern, Anbieterschlüssel in Konfigurationen und andere vertrauliche Informationen. Diese Spalten werden vollständig entfernt; Werte verschlüsselter Konfigurationseinträge werden geleert.",
     "notBackup": "Die Exportdatei dient zur Einsicht und Migration; sie ist keine Sicherung und kann nicht zur Wiederherstellung des Mandanten verwendet werden.",
     "retention": "Exportdateien werden {days} Tage aufbewahrt und danach automatisch gelöscht; exportieren Sie bei Bedarf erneut.",

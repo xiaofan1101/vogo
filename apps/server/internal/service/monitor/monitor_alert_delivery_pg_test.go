@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -9,7 +10,22 @@ import (
 
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
+	"vogo/utility/tenantdispatch"
 )
+
+// reachEveryTenantInOneRound 让这个测试里的一次投递调用（ProcessAlertDeliveries，或 EvaluateAlerts 最后的那次）处理到每个
+// 启用的租户。正式运行时每次最多同时投 monitorAlertDispatchConcurrency 个租户、按轮转往后排，测试库里留着别的包建的租户时
+// （同一个库先跑过别的包），测试刚建的租户这一次可能轮不到，测试就随库里的租户数失败。名额和轮转由 tenantdispatch 自己的测试
+// （TestStartRotatesWhenSlotsAreFull）覆盖，这里测的是投递本身。
+func reachEveryTenantInOneRound(t *testing.T) {
+	t.Helper()
+	previous := monitorAlertDispatcher
+	monitorAlertDispatcher = tenantdispatch.New("monitor alert test", math.MaxInt32)
+	t.Cleanup(func() {
+		monitorAlertDispatcher.Wait()
+		monitorAlertDispatcher = previous
+	})
+}
 
 func alertFixtureCleanup(t *testing.T, tenant string) {
 	t.Cleanup(func() {
@@ -35,6 +51,7 @@ func deliveryStatus(t *testing.T, id int64) string {
 func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
+	reachEveryTenantInOneRound(t)
 	ctx := context.Background()
 	stale, fresh := snowflake.GenID(), snowflake.GenID()
 	for id, updated := range map[int64]time.Time{stale: time.Now().Add(-time.Hour), fresh: time.Now()} {
@@ -59,6 +76,7 @@ func TestStaleSendingAlertDeliveriesAreRequeuedPostgres(t *testing.T) {
 func TestOneFailingAlertRuleDoesNotStopTheOthersPostgres(t *testing.T) {
 	tenant := pgtest.NewTenant(t)
 	alertFixtureCleanup(t, tenant)
+	reachEveryTenantInOneRound(t)
 	ctx := context.Background()
 	broken, healthy, delivery := snowflake.GenID(), snowflake.GenID(), snowflake.GenID()
 	// 立即触发但接收人密文损坏：创建告警事件时解密失败。

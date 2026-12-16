@@ -2,7 +2,6 @@
   "access.account_inactive": "帳號或身分來源狀態失效，請重新登入",
   "access.audit_unavailable": "稽核服務暫不可用，請稍後重試",
   "access.auth_origin_untrusted": "認證請求來源不受信任",
-  "access.config_unavailable": "系統設定暫時不可用，請稍後重試",
   "access.forbidden": "無操作權限",
   "access.initial_password_change_required": "請先修改初始密碼",
   "access.ip_blocked": "你的 IP 已被禁止存取",

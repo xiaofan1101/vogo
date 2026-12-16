@@ -92,9 +92,9 @@
         "status": "Status",
         "remark": "Anmerkung"
       },
-      "maintenanceHint": "Während der Wiederherstellung ist der Mandant schreibgeschützt: vom Start bis zum Abschluss oder Fehlschlag werden Änderungen durch seine Administratoren, das Mitgliederportal und offene APIs abgelehnt."
+      "maintenanceHint": "Versetzen Sie den Mandanten vor der Wiederherstellung von Mitgliederprofilen unter Mandantenverwaltung → Mandantenliste in Wartung (nur lesen, keine Änderungen). Beenden Sie die Wartung nach der Wiederherstellung selbst."
     },
-    "restoreMaintenanceHint": "Während der Wiederherstellung ist der Mandant schreibgeschützt: Änderungen durch seine Administratoren, das Mitgliederportal und offene APIs werden abgelehnt. Das endet automatisch, sobald die Wiederherstellung abgeschlossen ist oder fehlschlägt.",
+    "restoreMaintenanceHint": "Versetzen Sie den Mandanten vor der Wiederherstellung unter Mandantenverwaltung → Mandantenliste in Wartung (nur lesen, keine Änderungen). Beenden Sie die Wartung nach der Wiederherstellung selbst. Für gelöschte Mandanten ist das nicht nötig.",
     "restoreQueued": "Die Wiederherstellung wurde gestartet und läuft im Hintergrund.",
     "restoreStart": "Wiederherstellung starten",
     "restoreRecords": "Wiederherstellungsverlauf",
@@ -226,7 +226,9 @@
       "backupExport": "Sicherung exportiert",
       "backupRestore": "Sicherung wiederhergestellt",
       "backupDownload": "Sicherung heruntergeladen",
-      "update": "Mandantendaten bearbeitet"
+      "update": "Mandantendaten bearbeitet",
+      "maintenance": "Wartung starten oder beenden",
+      "archive": "Archiv vor dem Löschen"
     },
     "contact": "Kontaktperson",
     "daysExpired": "Seit {days} Tagen abgelaufen",
@@ -404,14 +406,37 @@
     "offlineHint": "Offline-Zahlungen sind nicht an Dritte angebunden und haben keinen Callback: Nachdem die Plattform den Zahlungseingang geprüft hat, wird die Zahlung unter „Abonnementbestellungen“ durch Erfassen des Zahlungsbelegs bestätigt."
   },
   "maintenance": {
-    "notice": "Für diesen Mandanten werden Daten wiederhergestellt – nur Lesezugriff",
     "tag": "In Wartung",
-    "taskId": "Wiederherstellungsauftrag",
+    "hint": "Dieser Mandant ist in Wartung: Sie können Daten ansehen, aber nicht hinzufügen, ändern oder löschen. Nach der Wartung ist alles wieder normal – bitte versuchen Sie es später erneut.",
+    "platformHint": "Die Plattform ist in Wartung: Sie können Daten ansehen, aber nicht hinzufügen, ändern oder löschen. Nach der Wartung ist alles wieder normal – bitte versuchen Sie es später erneut.",
+    "platformDescription": "Plattformwartung: Alle Mandanten außer dem Plattformmandanten sind nur lesbar",
     "startedAt": "Beginn",
     "startedBy": "Gestartet von",
-    "reasons": {
-      "restore": "Wiederherstellung des Mandanten",
-      "member_restore": "Wiederherstellung der Mitgliederprofile"
-    }
+    "enter": "In Wartung versetzen",
+    "leave": "Wartung beenden",
+    "enterConfirm": "Mandant „{name}“ in Wartung versetzen? Während der Wartung sind Verwaltung, Mitgliederportal und Open API nur lesbar. Sicherung, Wiederherstellung, Archivierung und Löschen erfordern zuerst eine Wartung.",
+    "leaveConfirm": "Wartung von Mandant „{name}“ beenden? Der Mandant kann danach normal genutzt werden. Solange eine Sicherung, Archivierung oder Wiederherstellung läuft, ist das nicht möglich.",
+    "enterSuccess": "In Wartung versetzt",
+    "leaveSuccess": "Wartung beendet",
+    "platformEnter": "Plattformwartung",
+    "platformLeave": "Plattformwartung beenden",
+    "platformEnterConfirm": "Die gesamte Plattform in Wartung versetzen? Alle Mandanten außer dem Plattformmandanten sind nur lesbar, bis Sie die Wartung beenden.",
+    "platformLeaveConfirm": "Plattformwartung beenden? Einzeln in Wartung versetzte Mandanten bleiben in Wartung."
+  },
+  "deletion": {
+    "action": "Löschen",
+    "title": "Mandant löschen",
+    "confirm": "Mandant „{name}“ löschen? Der Mandant kann danach nicht mehr genutzt werden. Die Daten werden nach 30 Tagen bereinigt und können bis dahin aus dem Archiv wiederhergestellt werden.",
+    "success": "Mandant gelöscht",
+    "archive": "Archivieren",
+    "archiveConfirm": "Ein Archiv vor dem Löschen für Mandant „{name}“ erstellen? Die Archivierung läuft im Hintergrund; danach kann gelöscht werden.",
+    "archiveQueued": "Archivierung gestartet – danach kann gelöscht werden",
+    "archiving": "Wird archiviert",
+    "archived": "Archiviert",
+    "archiveFailed": "Archivierung fehlgeschlagen",
+    "needArchiveHint": "Kein verwendbares Archiv: zuerst archivieren, nach Abschluss kann gelöscht werden",
+    "archivingHint": "Wird archiviert – nach Abschluss kann gelöscht werden",
+    "archiveFailedHint": "Archivierung fehlgeschlagen – vor dem Löschen erneut archivieren",
+    "taskRunningHint": "Für diesen Mandanten läuft eine Sicherung, Archivierung oder Wiederherstellung – bitte warten"
   }
 }

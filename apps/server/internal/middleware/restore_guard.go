@@ -6,10 +6,10 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 )
 
-// 租户恢复数据期间（维护中）只能看、不能改：后台管理员、会员门户、开放接口的写请求都拒绝，提示 tenancy.tenant_restoring。
+// 租户在维护中（平台给它单独设了维护，或平台整体维护）只能看、不能改：后台管理员、会员门户、开放接口的写请求都拒绝，提示 tenancy.tenant_in_maintenance。
 // 这里只判断「这次请求是不是写」，结果放进业务上下文（bizctx.WriteRequest）；拒绝发生在每个请求本来就读租户信息的地方：
 // 后台的请求事务在 TenantResolver，会员门户、开放接口和后台不走请求事务的接口在开租户事务的 tenancy.GetTenantScope，
-// 见 tenancy.RejectRestoringWrite。
+// 见 tenancy.RejectMaintenanceWrite。
 //
 // 写请求按 HTTP 方法判断：GET、HEAD 是读，其余都是写，下面两张表是例外。表里的键是路由登记的方法和模板。
 

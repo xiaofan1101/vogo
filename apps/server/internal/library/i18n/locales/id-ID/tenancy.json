@@ -6,5 +6,5 @@
   "tenancy.tenant_grace": "Tenant Anda sedang dalam masa tenggang. Segera perpanjang.",
   "tenancy.tenant_id_invalid": "ID tenant hanya boleh berisi huruf kecil, angka, dan garis bawah, dengan panjang 1 hingga 32 karakter.",
   "tenancy.tenant_mismatch": "ID tenant tidak cocok dengan kredensial masuk Anda.",
-  "tenancy.tenant_restoring": "Tenant sedang memulihkan data. Coba lagi nanti."
+  "tenancy.tenant_in_maintenance": "Tenant sedang pemeliharaan: data bisa dilihat tetapi tidak bisa diubah."
 }

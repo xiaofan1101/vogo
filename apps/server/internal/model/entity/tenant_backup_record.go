@@ -5,6 +5,7 @@
 package entity
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
@@ -32,5 +33,6 @@ type TenantBackupRecord struct {
 	StartedAt       *gtime.Time `json:"started_at"        orm:"started_at"        description:"最近一次执行开始时间"`
 	FinishedAt      *gtime.Time `json:"finished_at"       orm:"finished_at"       description:"最终完成时间"`
 	ExpiresAt       *gtime.Time `json:"expires_at"        orm:"expires_at"        description:"数据导出文件和下载资格的到期时间；仅 data_export 有值"`
+	Progress        *gjson.Json `json:"progress"          orm:"progress"          description:"人工备份、删除前归档的断点：做完的表和进行中的表写到哪一批（主键、行数、压缩片段的长度和校验状态），中断后接着做"`
 	StorageConfigId int64       `json:"storage_config_id" orm:"storage_config_id" description:"文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套"`
 }

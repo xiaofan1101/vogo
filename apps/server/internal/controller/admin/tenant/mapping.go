@@ -24,11 +24,17 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 			ContactName: item.ContactName, ContactPhone: item.ContactPhone,
 			Domain: item.Domain, ExpireAt: viewtime.Format(item.ExpireAt),
 			Status: item.Status, Sort: item.Sort,
-			MaintenanceReason: item.MaintenanceReason, MaintenanceTaskId: item.MaintenanceTaskId,
-			MaintenanceStartedAt: viewtime.Format(item.MaintenanceStartedAt), MaintenanceStartedByName: item.MaintenanceStartedByName,
+			Maintenance: item.Maintenance, MaintenanceStartedAt: viewtime.Format(item.MaintenanceStartedAt),
+			MaintenanceStartedByName: item.MaintenanceStartedByName,
+			ArchiveState:             item.ArchiveState, ArchiveError: item.ArchiveError, TaskRunning: item.TaskRunning,
 		}
 	}
-	return &v1.TenantListRes{Items: items, Total: output.Total}
+	res := &v1.TenantListRes{Items: items, Total: output.Total}
+	if platform := output.PlatformMaintenance; platform != nil {
+		res.PlatformMaintenance, res.PlatformMaintenanceStartedAt = true, viewtime.Format(platform.StartedAt)
+		res.PlatformMaintenanceStartedByName = platform.StartedByName
+	}
+	return res
 }
 
 func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes {
@@ -140,8 +146,6 @@ func tenantPublicConfigResponse(output *model.TenantPublicConfigOutput) *v1.Tena
 		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
 		RememberAccountEnabled: output.RememberAccountEnabled,
 		LoginCaptchaRequired:   output.LoginCaptchaRequired,
-		MaintenanceEnabled:     output.MaintenanceEnabled,
-		MaintenanceMessage:     output.MaintenanceMessage,
 	}
 }
 

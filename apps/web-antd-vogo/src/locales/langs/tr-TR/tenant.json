@@ -92,9 +92,9 @@
         "status": "Durum",
         "remark": "Not"
       },
-      "maintenanceHint": "Geri yükleme sırasında kiracı salt okunurdur: çalışma başladığından bitene veya başarısız olana kadar bu kiracının yöneticilerinden, üye portalından ve açık API’lerden gelen değişiklikler reddedilir."
+      "maintenanceHint": "Üye profillerini geri yüklemeden önce kiracıyı Kiracı Yönetimi → Kiracı Listesi’nden bakıma alın (salt okunur, değişiklik yok). Geri yükleme bitince bakımı kendiniz bitirin."
     },
-    "restoreMaintenanceHint": "Geri yükleme sırasında kiracı salt okunurdur: bu kiracının yöneticilerinden, üye portalından ve açık API’lerden gelen değişiklikler reddedilir. Geri yükleme bittiğinde veya başarısız olduğunda otomatik olarak sona erer.",
+    "restoreMaintenanceHint": "Geri yüklemeden önce kiracıyı Kiracı Yönetimi → Kiracı Listesi’nden bakıma alın (salt okunur, değişiklik yok). Geri yükleme bitince bakımı kendiniz bitirin. Silinmiş kiracılar için gerekmez.",
     "restoreQueued": "Geri yükleme gönderildi ve arka planda çalışıyor.",
     "restoreStart": "Geri yüklemeyi başlat",
     "restoreRecords": "Geri yükleme geçmişi",
@@ -226,7 +226,9 @@
       "backupExport": "Yedek dışa aktarıldı",
       "backupRestore": "Yedek geri yüklendi",
       "backupDownload": "Yedek indirildi",
-      "update": "Kiracı bilgileri düzenlendi"
+      "update": "Kiracı bilgileri düzenlendi",
+      "maintenance": "Bakıma al veya bitir",
+      "archive": "Silme öncesi arşiv"
     },
     "contact": "İletişim kişisi",
     "daysExpired": "{days} gün önce süresi doldu",
@@ -404,14 +406,37 @@
     "offlineHint": "Çevrimdışı tahsilat üçüncü tarafa bağlanmaz ve geri çağırması yoktur: platform ödemenin hesaba geçtiğini doğruladıktan sonra “Abonelik siparişleri” sayfasında tahsilat belgesini kaydederek tahsilatı onaylar."
   },
   "maintenance": {
-    "notice": "Kiracının verileri geri yükleniyor, yalnızca görüntülenebilir",
     "tag": "Bakımda",
-    "taskId": "Geri yükleme görevi",
+    "hint": "Bu kiracı bakımda: verileri görüntüleyebilirsiniz ancak ekleyemez, değiştiremez veya silemezsiniz. Bakım bitince her şey normale döner; lütfen daha sonra tekrar deneyin.",
+    "platformHint": "Platform bakımda: verileri görüntüleyebilirsiniz ancak ekleyemez, değiştiremez veya silemezsiniz. Bakım bitince her şey normale döner; lütfen daha sonra tekrar deneyin.",
+    "platformDescription": "Platform bakımı: platform kiracısı dışındaki tüm kiracılar salt okunur olur",
     "startedAt": "Başlangıç",
     "startedBy": "Başlatan",
-    "reasons": {
-      "restore": "Kiracıyı geri yükleme",
-      "member_restore": "Üye profillerini geri yükleme"
-    }
+    "enter": "Bakıma al",
+    "leave": "Bakımı bitir",
+    "enterConfirm": "“{name}” kiracısı bakıma alınsın mı? Bakım sırasında yönetim konsolu, üye portalı ve açık API salt okunurdur. Yedekleme, geri yükleme, arşivleme ve silme için önce bakım gerekir.",
+    "leaveConfirm": "“{name}” kiracısının bakımı bitirilsin mi? Kiracı normal kullanıma döner. Yedekleme, arşivleme veya geri yükleme sürerken bitirilemez.",
+    "enterSuccess": "Bakıma alındı",
+    "leaveSuccess": "Bakım bitirildi",
+    "platformEnter": "Platform bakımı",
+    "platformLeave": "Platform bakımını bitir",
+    "platformEnterConfirm": "Tüm platform bakıma alınsın mı? Siz bitirene kadar platform kiracısı dışındaki tüm kiracılar salt okunur olur.",
+    "platformLeaveConfirm": "Platform bakımı bitirilsin mi? Ayrıca bakıma alınan kiracılar bakımda kalır."
+  },
+  "deletion": {
+    "action": "Sil",
+    "title": "Kiracıyı sil",
+    "confirm": "“{name}” kiracısı silinsin mi? Artık kullanılamaz. Veriler 30 gün sonra temizlenir; o zamana kadar arşivden geri yüklenebilir.",
+    "success": "Kiracı silindi",
+    "archive": "Arşivle",
+    "archiveConfirm": "“{name}” kiracısı için silme öncesi arşiv oluşturulsun mu? Arşivleme arka planda yapılır; bitince silinebilir.",
+    "archiveQueued": "Arşivleme başladı; bitince silebilirsiniz",
+    "archiving": "Arşivleniyor",
+    "archived": "Arşivlendi",
+    "archiveFailed": "Arşivleme başarısız",
+    "needArchiveHint": "Kullanılabilir arşiv yok: önce arşivleyin, bitince silinebilir",
+    "archivingHint": "Arşivleniyor; bitince silinebilir",
+    "archiveFailedHint": "Arşivleme başarısız; silmeden önce yeniden arşivleyin",
+    "taskRunningHint": "Bu kiracıda yedekleme, arşivleme veya geri yükleme sürüyor; bitmesini bekleyin"
   }
 }

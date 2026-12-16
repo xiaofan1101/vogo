@@ -90,7 +90,7 @@
     "supported": "対応",
     "unsupported": "非対応",
     "viewAll": "すべて表示",
-    "restoreNotice": "テナントはデータを復元中のため、現在は閲覧のみで変更できません。"
+    "maintenanceNotice": "メンテナンス中のため閲覧のみで、変更はできません。メンテナンスが終わると元に戻ります。"
   },
   "auth": {
     "legacy": "旧アプリの移行用入口",

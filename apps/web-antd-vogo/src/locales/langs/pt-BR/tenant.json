@@ -92,9 +92,9 @@
         "status": "Status",
         "remark": "Observação"
       },
-      "maintenanceHint": "Durante a restauração o locatário fica somente leitura: do início da execução até concluir ou falhar, alterações dos administradores, do portal de membros e das APIs abertas são recusadas."
+      "maintenanceHint": "Antes de restaurar perfis de membros, coloque o locatário em manutenção em Gestão de locatários → Lista de locatários (somente leitura, sem alterações). Encerre você mesmo a manutenção depois da restauração."
     },
-    "restoreMaintenanceHint": "Durante a restauração o locatário fica somente leitura: alterações dos administradores, do portal de membros e das APIs abertas são recusadas. Isso termina automaticamente quando a restauração conclui ou falha.",
+    "restoreMaintenanceHint": "Antes de restaurar, coloque o locatário em manutenção em Gestão de locatários → Lista de locatários (somente leitura, sem alterações). Encerre você mesmo a manutenção depois da restauração. Locatários excluídos não precisam disso.",
     "restoreQueued": "A restauração foi enviada e está sendo executada em segundo plano.",
     "restoreStart": "Iniciar restauração",
     "restoreRecords": "Histórico de restaurações",
@@ -226,7 +226,9 @@
       "backupExport": "Exportou backup",
       "backupRestore": "Restaurou backup",
       "backupDownload": "Baixou backup",
-      "update": "Editou os dados do locatário"
+      "update": "Editou os dados do locatário",
+      "maintenance": "Iniciar ou encerrar manutenção",
+      "archive": "Arquivo anterior à exclusão"
     },
     "contact": "Contato",
     "daysExpired": "Expirou há {days} dias",
@@ -404,14 +406,37 @@
     "offlineHint": "Pagamentos offline não usam terceiros e não têm callback. Após verificar os fundos, confirme o pedido em Pedidos de assinatura registrando o comprovante de recebimento."
   },
   "maintenance": {
-    "notice": "Este locatário está restaurando dados: somente leitura",
     "tag": "Em manutenção",
-    "taskId": "Tarefa de restauração",
+    "hint": "Este locatário está em manutenção: você pode ver os dados, mas não adicionar, alterar ou excluir. Tudo volta ao normal quando a manutenção terminar; tente novamente mais tarde.",
+    "platformHint": "A plataforma está em manutenção: você pode ver os dados, mas não adicionar, alterar ou excluir. Tudo volta ao normal quando a manutenção terminar; tente novamente mais tarde.",
+    "platformDescription": "Manutenção da plataforma: todos os locatários, exceto o da plataforma, ficam somente leitura",
     "startedAt": "Início",
     "startedBy": "Iniciado por",
-    "reasons": {
-      "restore": "Restauração do locatário",
-      "member_restore": "Restauração de perfis de membros"
-    }
+    "enter": "Colocar em manutenção",
+    "leave": "Encerrar manutenção",
+    "enterConfirm": "Colocar o locatário “{name}” em manutenção? Durante a manutenção, o console, o portal de membros e a API aberta ficam somente leitura. Backup, restauração, arquivamento e exclusão exigem manutenção antes.",
+    "leaveConfirm": "Encerrar a manutenção do locatário “{name}”? O locatário volta ao uso normal. Não é possível enquanto houver backup, arquivamento ou restauração em andamento.",
+    "enterSuccess": "Manutenção iniciada",
+    "leaveSuccess": "Manutenção encerrada",
+    "platformEnter": "Manutenção da plataforma",
+    "platformLeave": "Encerrar manutenção da plataforma",
+    "platformEnterConfirm": "Colocar a plataforma inteira em manutenção? Todos os locatários, exceto o da plataforma, ficam somente leitura até você encerrar.",
+    "platformLeaveConfirm": "Encerrar a manutenção da plataforma? Locatários colocados em manutenção individualmente continuam em manutenção."
+  },
+  "deletion": {
+    "action": "Excluir",
+    "title": "Excluir locatário",
+    "confirm": "Excluir o locatário “{name}”? Ele não poderá mais ser usado. Os dados são apagados após 30 dias e até lá podem ser restaurados do arquivo.",
+    "success": "Locatário excluído",
+    "archive": "Arquivar",
+    "archiveConfirm": "Criar um arquivo anterior à exclusão para o locatário “{name}”? O arquivamento roda em segundo plano; depois de concluído, é possível excluir.",
+    "archiveQueued": "Arquivamento iniciado; você poderá excluir quando terminar",
+    "archiving": "Arquivando",
+    "archived": "Arquivado",
+    "archiveFailed": "Falha no arquivamento",
+    "needArchiveHint": "Não há arquivo utilizável: arquive primeiro; será possível excluir quando terminar",
+    "archivingHint": "Arquivando; será possível excluir quando terminar",
+    "archiveFailedHint": "O arquivamento falhou; arquive novamente antes de excluir",
+    "taskRunningHint": "Há um backup, arquivamento ou restauração em andamento para este locatário; aguarde terminar"
   }
 }

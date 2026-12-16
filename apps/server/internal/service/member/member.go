@@ -1479,9 +1479,9 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 			Scan(&profile); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
-		// 会员中心打开时读一次维护状态：租户在恢复数据时页面顶部显示提示条（只能看、不能改）。
-		restoring, err := tenancy.IsRestoringTx(ctx, tx, input.TenantId)
-		profile.TenantRestoring = restoring
+		// 会员中心打开时读一次维护状态：租户在维护中时页面顶部显示提示条（只能看、不能改）。
+		inMaintenance, err := tenancy.InMaintenanceTx(ctx, tx, input.TenantId)
+		profile.TenantInMaintenance = inMaintenance
 		return err
 	})
 	if err != nil {

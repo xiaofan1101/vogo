@@ -6,5 +6,5 @@
   "tenancy.tenant_grace": "Su inquilino está en el periodo de gracia. Renuévelo lo antes posible.",
   "tenancy.tenant_id_invalid": "El ID del inquilino solo puede contener letras minúsculas, dígitos y guiones bajos, y debe tener entre 1 y 32 caracteres.",
   "tenancy.tenant_mismatch": "El identificador del inquilino no coincide con sus credenciales de inicio de sesión.",
-  "tenancy.tenant_restoring": "Este inquilino está restaurando datos. Inténtelo de nuevo más tarde."
+  "tenancy.tenant_in_maintenance": "Este inquilino está en mantenimiento: puedes ver los datos, pero no cambiarlos."
 }

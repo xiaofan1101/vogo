@@ -45,6 +45,24 @@ func (c *cTenant) Delete(ctx context.Context, req *v1.TenantDeleteReq) (res *v1.
 	return &v1.TenantDeleteRes{}, err
 }
 
+// Archive 删除前归档
+func (c *cTenant) Archive(ctx context.Context, req *v1.TenantArchiveReq) (res *v1.TenantArchiveRes, err error) {
+	backupId, err := tenantservice.Tenant().Archive(ctx, req.Id)
+	return &v1.TenantArchiveRes{BackupId: backupId}, err
+}
+
+// SetPlatformMaintenance 平台整体维护或解除
+func (c *cTenant) SetPlatformMaintenance(ctx context.Context, req *v1.TenantPlatformMaintenanceReq) (res *v1.TenantPlatformMaintenanceRes, err error) {
+	err = tenantservice.Tenant().SetPlatformMaintenance(ctx, req.Maintenance)
+	return &v1.TenantPlatformMaintenanceRes{}, err
+}
+
+// SetMaintenance 设为维护或解除维护
+func (c *cTenant) SetMaintenance(ctx context.Context, req *v1.TenantMaintenanceReq) (res *v1.TenantMaintenanceRes, err error) {
+	err = tenantservice.Tenant().SetMaintenance(ctx, req.Id, req.Maintenance)
+	return &v1.TenantMaintenanceRes{}, err
+}
+
 // SetStatus 修改租户状态
 func (c *cTenant) SetStatus(ctx context.Context, req *v1.TenantStatusReq) (res *v1.TenantStatusRes, err error) {
 	err = tenantservice.Tenant().SetStatus(ctx, req.Id, req.Status)

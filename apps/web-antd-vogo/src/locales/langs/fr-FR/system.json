@@ -656,7 +656,7 @@
     "title": "Exportation des données",
     "description": "Regroupe toutes les données et pièces jointes de ce locataire dans un fichier zip à télécharger, pour archivage ou migration vers un autre système.",
     "noticeTitle": "À propos de l'exportation",
-    "includes": "Contenu : les données de chaque table métier de ce locataire (un fichier JSON par table, issues d'un même instantané), tous les fichiers joints non supprimés, ainsi qu'un fichier README.md indiquant le nombre de lignes de chaque table, les colonnes retirées et les pièces jointes manquantes.",
+    "includes": "Contenu : les données de chaque table métier de ce locataire (un fichier JSONL par table, issues d'un même instantané), tous les fichiers joints non supprimés, ainsi qu'un fichier README.md indiquant le nombre de lignes de chaque table, les colonnes retirées et les pièces jointes manquantes.",
     "stripped": "Non inclus : mots de passe de connexion, secrets d'authentification à deux facteurs, jetons et clés d'API, identifiants de connexion tiers, clés de fournisseurs dans les configurations et autres informations sensibles ; ces colonnes sont retirées entièrement et les valeurs des éléments de configuration chiffrés sont vidées.",
     "notBackup": "Le fichier exporté sert à la consultation et à la migration ; ce n'est pas une sauvegarde et il ne permet pas de restaurer le locataire.",
     "retention": "Les fichiers exportés sont conservés {days} jours puis supprimés automatiquement ; exportez à nouveau si nécessaire.",

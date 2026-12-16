@@ -118,7 +118,7 @@ func scanIdentityCandidates(ctx context.Context, cursor *string) ([]identityCand
 	var tenants []string
 	scanCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	rows, err := pgmodel.Public(scanCtx, dao.Tenant).Fields("id").WhereGT("id", *cursor).Where(do.Tenant{Status: 1}).Where(tenancy.NotRestoringCondition("tenant.id")).Order("id").Limit(20).Array()
+	rows, err := pgmodel.Public(scanCtx, dao.Tenant).Fields("id").WhereGT("id", *cursor).Where(do.Tenant{Status: 1}).Where(tenancy.NotInMaintenanceCondition("tenant.id")).Order("id").Limit(20).Array()
 	if err != nil {
 		return nil, err
 	}

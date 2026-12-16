@@ -1,12 +1,14 @@
 package config
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"vogo/internal/library/antivirus"
+	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 )
@@ -25,4 +27,9 @@ func TestPingClamdFailureIsShownInTheRequestLanguage(t *testing.T) {
 	if !strings.Contains(chinese, "原因：连接 clamd 失败：dial tcp "+address) {
 		t.Fatalf("中文提示 = %q", chinese)
 	}
+}
+
+// languageContext 是带界面语言的请求上下文。
+func languageContext(lang i18n.Lang) context.Context {
+	return bizctx.WithValues(context.Background(), bizctx.Values{Language: string(lang)})
 }

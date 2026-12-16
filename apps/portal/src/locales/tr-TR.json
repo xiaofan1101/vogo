@@ -90,7 +90,7 @@
     "supported": "Destekleniyor",
     "unsupported": "Desteklenmiyor",
     "viewAll": "Tümünü görüntüle",
-    "restoreNotice": "Kiracının verileri geri yükleniyor. Şimdilik yalnızca görüntüleyebilir, değişiklik yapamazsınız."
+    "maintenanceNotice": "Bakımda: görüntüleyebilirsiniz ancak değiştiremezsiniz. Bakım bitince her şey normale döner."
   },
   "auth": {
     "legacy": "Eski uygulama taşıma girişi",

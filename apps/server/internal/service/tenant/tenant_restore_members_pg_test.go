@@ -10,7 +10,6 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/library/tenancy"
-	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -73,7 +72,7 @@ func TestRestoreKeepsMembersAsTheyAreNowPostgres(t *testing.T) {
 			VALUES ($1,$2,$3,$4,'备份时的昵称',$5,10,100,$6,false)`, member.id, tenantID, memberUserID(), member.username, levelID, member.avatar)
 	}
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO admin_role (id,tenant_id,name,code) VALUES ($1,$2,'备份时的角色',$3)`, roleID, tenantID, fmt.Sprintf("rm_role_%d", suffix))
-	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "恢复前")
+	backup, err := exportTenantBackupNow(ctx, tenantID, "恢复前")
 	if err != nil {
 		t.Fatal(err)
 	}

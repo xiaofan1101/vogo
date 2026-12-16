@@ -84,6 +84,7 @@ var routeClasses = map[string]Class{
 	"POST /api/v1/admin/platform/package/sync":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/edit":      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/tenant/delete":    ClassAdminCostlyWrite,
+	"POST /api/v1/admin/platform/tenant/archive":   ClassAdminCostlyWrite,
 	"POST /api/v1/admin/identity-source/apply":     ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/gen/execute":      ClassAdminCostlyWrite,
 	"POST /api/v1/admin/platform/gen/sync-columns": ClassAdminCostlyWrite,

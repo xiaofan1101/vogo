@@ -2,7 +2,6 @@
   "access.account_inactive": "لم تعد حالة الحساب أو مصدر الهوية صالحة، يرجى تسجيل الدخول مجددًا",
   "access.audit_unavailable": "خدمة التدقيق غير متاحة مؤقتًا، يرجى إعادة المحاولة لاحقًا",
   "access.auth_origin_untrusted": "مصدر طلب المصادقة غير موثوق",
-  "access.config_unavailable": "إعدادات النظام غير متاحة مؤقتًا، يرجى إعادة المحاولة لاحقًا",
   "access.forbidden": "لا تملك صلاحية تنفيذ هذه العملية",
   "access.initial_password_change_required": "يرجى تغيير كلمة المرور الأولية أولًا",
   "access.ip_blocked": "عنوان IP الخاص بك محظور من الوصول",

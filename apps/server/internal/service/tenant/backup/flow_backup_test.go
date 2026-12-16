@@ -2,63 +2,32 @@ package backup
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+	"time"
 )
 
-func TestFlowRestorePreservesLargeIDsAndStopsActiveCopies(t *testing.T) {
-	tables := map[string]json.RawMessage{
-		"flow_definition": json.RawMessage(`[{"id":90071992547409931,"enabled":true}]`),
-		"flow_version":    json.RawMessage(`[{"id":90071992547409932,"definition_id":90071992547409931}]`),
-		"flow_instance":   json.RawMessage(`[{"id":90071992547409933,"tenant_id":"copy","status":"running"}]`),
-		"flow_task":       json.RawMessage(`[{"id":90071992547409934,"instance_id":90071992547409933,"status":"pending"}]`),
-	}
-	if e := prepareFlowRestore(tables); e != nil {
-		t.Fatal(e)
-	}
-	var rows []map[string]any
-	if e := json.Unmarshal(tables["flow_instance"], &rows); e != nil {
-		t.Fatal(e)
-	}
-	if rows[0]["status"] != "cancelled" || rows[0]["ended_at"] == nil {
-		t.Fatal("restored active flow was not stopped")
-	}
-	if !json.Valid(tables["flow_event"]) {
-		t.Fatal("missing restore audit")
-	}
-	// Inspect the JSON digits directly: float decoding would have rounded this ID.
-	if string(tables["flow_definition"]) != `[{"enabled":false,"id":90071992547409931}]` {
-		t.Fatalf("large ID changed: %s", tables["flow_definition"])
-	}
-}
-func TestFlowRestoreRejectsOwnershipOrphans(t *testing.T) {
-	if e := prepareFlowRestore(map[string]json.RawMessage{"flow_task": json.RawMessage(`[{"id":1,"instance_id":2}]`)}); e == nil {
-		t.Fatal("restored orphan task")
-	}
-}
-
-func TestFlowRestoreRemovedIdentitiesCannotCollideOrReauthorize(t *testing.T) {
-	tables := map[string]json.RawMessage{
-		"admin_user":           json.RawMessage(`[{"id":10},{"id":11}]`),
-		"admin_role":           json.RawMessage(`[{"id":20}]`),
-		"flow_definition":      json.RawMessage(`[{"id":1}]`),
-		"flow_definition_role": json.RawMessage(`[{"id":2,"definition_id":1,"role_id":0},{"id":3,"definition_id":1,"role_id":0},{"id":4,"definition_id":1,"role_id":20}]`),
-		"flow_instance":        json.RawMessage(`[{"id":5,"status":"approved"}]`),
-		"flow_task":            json.RawMessage(`[{"id":6,"instance_id":5,"assignee_id":0,"assignee_name":"原审批人甲","status":"approved"},{"id":7,"instance_id":5,"assignee_id":0,"assignee_name":"原审批人乙","status":"approved"}]`),
-		"flow_delegation":      json.RawMessage(`[{"id":8,"user_id":0,"delegate_id":0,"enabled":true},{"id":9,"user_id":10,"delegate_id":11,"enabled":true}]`),
-	}
-	if err := prepareFlowRestore(tables); err != nil {
+// 恢复时进行中的流程实例取消、补一条「恢复时取消」的流程事件；大于 2^53 的编号原样写回，不经过浮点数。
+func TestFlowRestoreStopsActiveInstancesAndKeepsLargeIDs(t *testing.T) {
+	flow := newRestoreFlowRewrite(time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC))
+	instances, events, err := flow.rewriteBatch(backupRowBatch{
+		[]byte(`{"id":90071992547409933,"tenant_id":"copy","status":"running"}`),
+		[]byte(`{"id":90071992547409935,"tenant_id":"copy","status":"approved"}`),
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	grants, _ := decodeRestoreRows(tables["flow_definition_role"])
-	delegations, _ := decodeRestoreRows(tables["flow_delegation"])
-	tasks, _ := decodeRestoreRows(tables["flow_task"])
-	if len(grants) != 1 || stringFromJSON(grants[0]["role_id"]) != "20" {
-		t.Fatal("restored invalid grant")
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(instances), &rows); err != nil {
+		t.Fatal(err)
 	}
-	if len(delegations) != 1 || delegations[0]["enabled"] != false {
-		t.Fatal("restored invalid or enabled delegation")
+	if rows[0]["status"] != "cancelled" || rows[0]["ended_at"] != "2026-12-16T08:00:00Z" || rows[1]["status"] != "approved" {
+		t.Fatalf("only active instances are cancelled: %s", instances)
 	}
-	if len(tasks) != 2 || stringFromJSON(tasks[0]["assignee_id"]) != "-6" || stringFromJSON(tasks[1]["assignee_id"]) != "-7" || tasks[0]["assignee_name"] != "原审批人甲" {
-		t.Fatal("historical assignees collided or names lost")
+	if !strings.Contains(instances, "90071992547409933") || !strings.Contains(instances, "90071992547409935") {
+		t.Fatalf("large IDs changed: %s", instances)
+	}
+	if len(events) != 1 || events[0]["action"] != "restore_cancelled" {
+		t.Fatalf("missing restore audit: %v", events)
 	}
 }

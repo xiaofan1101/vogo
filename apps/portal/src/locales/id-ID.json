@@ -90,7 +90,7 @@
     "supported": "Didukung",
     "unsupported": "Tidak didukung",
     "viewAll": "Lihat semua",
-    "restoreNotice": "Tenant sedang memulihkan data. Untuk sementara Anda hanya bisa melihat, tidak bisa mengubah."
+    "maintenanceNotice": "Sedang pemeliharaan: hanya bisa dilihat, tidak bisa diubah. Semuanya kembali normal setelah pemeliharaan selesai."
   },
   "auth": {
     "legacy": "Akses migrasi aplikasi lama",

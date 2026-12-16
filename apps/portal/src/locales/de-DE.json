@@ -90,7 +90,7 @@
     "supported": "Unterstützt",
     "unsupported": "Nicht unterstützt",
     "viewAll": "Alle anzeigen",
-    "restoreNotice": "Für diesen Mandanten werden gerade Daten wiederhergestellt. Sie können Inhalte ansehen, aber vorerst nichts ändern."
+    "maintenanceNotice": "Wartung: Sie können alles ansehen, aber nichts ändern. Nach der Wartung ist alles wieder normal."
   },
   "auth": {
     "legacy": "Zugang über die bisherige Anwendung (Migration)",

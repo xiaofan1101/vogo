@@ -3,7 +3,6 @@ package backup
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,13 +41,14 @@ func TestTenantBackupProcessKillAfterFileBeforeCommitPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	processcheck.Wait(t, 15*time.Second, "real export finished and acknowledgement is blocked", func() (bool, error) {
-		raw, err := os.ReadFile(first.Path)
-		if os.IsNotExist(err) {
+		if _, err := os.Stat(first.Path); os.IsNotExist(err) {
 			return false, nil
 		}
-		if err != nil || !json.Valid(raw) {
+		archive, err := openBackupArchive(first.Path, queued.tenantId)
+		if err != nil {
 			return false, err
 		}
+		_ = archive.Close()
 		value, err := g.DB().GetValue(ctx, `SELECT COUNT(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name=$1 AND wait_event_type='Lock'`, "backup-crash")
 		return err == nil && value.Int() > 0, err
 	})
@@ -77,9 +77,16 @@ func TestTenantBackupProcessKillAfterFileBeforeCommitPostgres(t *testing.T) {
 		t.Fatal("replacement worker changed or removed the crashed attempt's artifact")
 	}
 	complete, err := os.ReadFile(final.Path)
-	var snapshot tenantBackupSnapshot
-	if err != nil || json.Unmarshal(complete, &snapshot) != nil || snapshot.TenantId != queued.tenantId || len(snapshot.TenantTables) == 0 || int64(len(complete)) != final.Size {
-		t.Fatal("recovered archive is incomplete or belongs to another tenant")
+	if err != nil || int64(len(complete)) != final.Size {
+		t.Fatal("recovered archive is missing or its recorded size is wrong")
+	}
+	archive, err := openBackupArchive(final.Path, queued.tenantId)
+	if err != nil {
+		t.Fatalf("recovered archive is incomplete or belongs to another tenant: %v", err)
+	}
+	defer archive.Close()
+	if len(archive.manifest.Tables) == 0 {
+		t.Fatal("recovered archive lists no tables")
 	}
 	t.Logf("process_fault backup: SIGKILL after file sync before state commit, two replacement processes, natural_lease_seconds=30 recovery_ms=%d attempts=%d archive_bytes=%d", time.Since(killedAt).Milliseconds(), final.Attempts, len(complete))
 }
@@ -102,7 +109,7 @@ func TestTenantBackupProcessWorker(t *testing.T) {
 	defer cancel()
 	worker := &sTenantBackup{}
 	if mode == "controlled" {
-		job, err := worker.claimExportJob(ctx, "", "")
+		job, err := worker.claimExportJob(ctx)
 		if err != nil || job.id == "" {
 			t.Fatalf("claim backup: %v", err)
 		}

@@ -6,5 +6,5 @@
   "tenancy.tenant_grace": "Ihr Mandant befindet sich in der Kulanzfrist. Bitte verlängern Sie ihn bald.",
   "tenancy.tenant_id_invalid": "Die Mandanten-ID darf nur Kleinbuchstaben, Ziffern und Unterstriche enthalten und muss 1 bis 32 Zeichen lang sein.",
   "tenancy.tenant_mismatch": "Die Mandantenkennung stimmt nicht mit Ihren Anmeldedaten überein.",
-  "tenancy.tenant_restoring": "Für diesen Mandanten werden gerade Daten wiederhergestellt. Versuchen Sie es später erneut."
+  "tenancy.tenant_in_maintenance": "Der Mandant ist in Wartung: Daten können angesehen, aber nicht geändert werden."
 }

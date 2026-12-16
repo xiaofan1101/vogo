@@ -29,7 +29,7 @@ func renderDataExportReadme(summary dataExportSummary) string {
 	fmt.Fprintf(&b, "## %s\n\n", text("backup.export_readme_rows_title"))
 	writeMarkdownTableHeader(&b, []string{text("backup.export_readme_column_file"), text("backup.export_readme_column_rows")}, "| --- | ---: |")
 	for _, table := range summary.Tables {
-		fmt.Fprintf(&b, "| `tables/%s.json` | %d |\n", table.Name, table.Rows)
+		fmt.Fprintf(&b, "| `tables/%s.jsonl` | %d |\n", table.Name, table.Rows)
 	}
 
 	fmt.Fprintf(&b, "\n## %s\n\n%s\n\n", text("backup.export_readme_stripped_title"), text("backup.export_readme_stripped_intro"))

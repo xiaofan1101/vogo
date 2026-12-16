@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/model"
+	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -39,12 +40,27 @@ func newPackagedTenant(t *testing.T, ctx context.Context, prefix string) string 
 	return tenantID
 }
 
-// deleteTenantAndFindArchive 经正常的删除流程删除租户，返回删除前自动生成的归档编号。
-func deleteTenantAndFindArchive(t *testing.T, ctx context.Context, tenantID string) string {
+// deleteTenantNow 经正常的删除流程删除租户：设为维护、归档并把归档做完（测试不起后台任务）、删除。
+func deleteTenantNow(t *testing.T, ctx context.Context, tenantID string) {
 	t.Helper()
+	if err := Tenant().SetMaintenance(ctx, tenantID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Tenant().Archive(ctx, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	if err := tenantbackup.TenantBackup().ProcessExports(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if err := Tenant().Delete(ctx, []string{tenantID}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// deleteTenantAndFindArchive 经正常的删除流程删除租户，返回删除前自动生成的归档编号。
+func deleteTenantAndFindArchive(t *testing.T, ctx context.Context, tenantID string) string {
+	t.Helper()
+	deleteTenantNow(t, ctx, tenantID)
 	archiveID, err := g.DB().GetValue(ctx, "SELECT id FROM public.tenant_backup_record WHERE tenant_id=$1 AND type='archive' AND status='success'", tenantID)
 	if err != nil {
 		t.Fatal(err)

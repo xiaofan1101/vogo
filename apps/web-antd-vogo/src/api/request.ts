@@ -23,10 +23,10 @@ import {
   MFA_SETUP_REQUIRED_CODE,
   responseErrorCode,
   responseErrorReason,
-  TENANT_RESTORING_REASON,
+  TENANT_MAINTENANCE_REASON,
 } from '#/utils/response-error-code';
 import { rateLimitRetryAfterMs } from '#/utils/retry-after';
-import { setTenantRestoring, tenantRestoringReason } from '#/utils/tenant-restoring';
+import { setTenantMaintenance, tenantMaintenance } from '#/utils/tenant-maintenance';
 
 // 只传用到的变量：把整个 import.meta.env 传进去会让构建把全部 VITE_ 变量内联进产物。
 const { apiURL } = useAppConfig(
@@ -61,7 +61,7 @@ export function resolveResponseErrorMessage(msg: string, error: any, translate: 
   if (status >= 400 && bodyMessage === 'success') {
     return error?.response?.statusText || msg;
   }
-  // 服务端已按请求语言（Accept-Language）翻译好提示，直接显示；提示是数据（如管理员填写的维护提示）时原样显示。
+  // 服务端已按请求语言（Accept-Language）翻译好提示，直接显示；提示是数据（如第三方原文）时原样显示。
   const message = bodyMessage || msg;
   // 代理管理的报错附带诊断参考号，便于管理员按追踪编号查服务端日志。
   const requestUrl = error?.config?.url ?? error?.response?.config?.url ?? '';
@@ -159,9 +159,9 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
         void useAuthStore().requireMfaSetup();
         return;
       }
-      // 租户正在恢复数据：顶部提示条立即出现（打开页面时还没开始恢复的情况），报错照常提示。
-      if (responseErrorReason(error) === TENANT_RESTORING_REASON && !tenantRestoringReason.value) {
-        setTenantRestoring('unknown');
+      // 租户维护中：顶部中间的「维护中」立即出现（打开页面之后才进入维护的情况），报错照常提示。
+      if (responseErrorReason(error) === TENANT_MAINTENANCE_REASON && !tenantMaintenance.value) {
+        setTenantMaintenance('unknown');
       }
       if (!shouldNotify(error)) return;
       message.error(resolveResponseErrorMessage(msg, error));

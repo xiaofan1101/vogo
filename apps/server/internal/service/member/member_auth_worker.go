@@ -61,7 +61,7 @@ func (s *sMemberAuth) StartWorker(ctx context.Context) {
 				case <-ticker.C:
 					// Disabled tenants still need expiry cleanup and already-committed revocations.
 					var tenants []entity.Tenant
-					err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(tenancy.NotRestoringCondition("tenant.id")).WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
+					err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(tenancy.NotInMaintenanceCondition("tenant.id")).WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
 					if err != nil {
 						g.Log().Warningf(ctx, "会员认证任务租户读取失败 error=%s", safelog.DiagnosticError(err))
 						continue

@@ -82,7 +82,7 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 	processed, failed := 0, 0
 	for {
 		var tenants []expiryReminderTenant
-		err := pgmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Where(tenancy.NotRestoringCondition("tenant.id")).WhereGT("id", cursor).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Order("id").Limit(100).Scan(&tenants)
+		err := pgmodel.Public(ctx, dao.Tenant).Fields("id,name,expire_at").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Where(tenancy.NotInMaintenanceCondition("tenant.id")).WhereGT("id", cursor).WhereGT("expire_at", now).WhereLTE("expire_at", deadline).Order("id").Limit(100).Scan(&tenants)
 		if err != nil {
 			return inputerror.Wrap(err, "tenant.expiring_query_failed")
 		}

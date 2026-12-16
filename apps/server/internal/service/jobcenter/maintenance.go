@@ -102,7 +102,7 @@ func maintenanceTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(tenancy.NotRestoringCondition("tenant.id")).Order("id").Scan(&rows); err != nil {
+	if err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(tenancy.NotInMaintenanceCondition("tenant.id")).Order("id").Scan(&rows); err != nil {
 		return nil, err
 	}
 	result := make([]string, 0, len(rows))

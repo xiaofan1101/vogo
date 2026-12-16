@@ -92,9 +92,9 @@
         "status": "Stato",
         "remark": "Note"
       },
-      "maintenanceHint": "Durante il ripristino il tenant è in sola lettura: dall’avvio fino al termine o all’errore, le modifiche degli amministratori, del portale membri e delle API aperte vengono rifiutate."
+      "maintenanceHint": "Prima di ripristinare i profili membri, metti il tenant in manutenzione in Gestione tenant → Elenco tenant (sola lettura, nessuna modifica). Al termine del ripristino termina tu la manutenzione."
     },
-    "restoreMaintenanceHint": "Durante il ripristino il tenant è in sola lettura: le modifiche degli amministratori, del portale membri e delle API aperte vengono rifiutate. Termina automaticamente quando il ripristino finisce o non riesce.",
+    "restoreMaintenanceHint": "Prima del ripristino, metti il tenant in manutenzione in Gestione tenant → Elenco tenant (sola lettura, nessuna modifica). Al termine del ripristino termina tu la manutenzione. Per i tenant eliminati non serve.",
     "restoreQueued": "Il ripristino è stato avviato ed è in esecuzione in background.",
     "restoreStart": "Avvia ripristino",
     "restoreRecords": "Storico dei ripristini",
@@ -226,7 +226,9 @@
       "backupExport": "Backup esportato",
       "backupRestore": "Backup ripristinato",
       "backupDownload": "Backup scaricato",
-      "update": "Dati del tenant modificati"
+      "update": "Dati del tenant modificati",
+      "maintenance": "Avvia o termina manutenzione",
+      "archive": "Archivio prima dell’eliminazione"
     },
     "contact": "Referente",
     "daysExpired": "Scaduto da {days} giorni",
@@ -404,14 +406,37 @@
     "offlineHint": "Gli incassi offline non usano servizi di terze parti e non hanno callback: dopo aver verificato l'accredito, la piattaforma conferma l'incasso registrando la ricevuta in \"Ordini di abbonamento\"."
   },
   "maintenance": {
-    "notice": "Ripristino dei dati del tenant in corso: sola lettura",
     "tag": "In manutenzione",
-    "taskId": "Attività di ripristino",
+    "hint": "Questo tenant è in manutenzione: puoi visualizzare i dati, ma non aggiungerli, modificarli o eliminarli. Al termine della manutenzione torna tutto normale; riprova più tardi.",
+    "platformHint": "La piattaforma è in manutenzione: puoi visualizzare i dati, ma non aggiungerli, modificarli o eliminarli. Al termine della manutenzione torna tutto normale; riprova più tardi.",
+    "platformDescription": "Manutenzione della piattaforma: tutti i tenant tranne quello della piattaforma diventano di sola lettura",
     "startedAt": "Inizio",
     "startedBy": "Avviato da",
-    "reasons": {
-      "restore": "Ripristino del tenant",
-      "member_restore": "Ripristino dei profili dei membri"
-    }
+    "enter": "Metti in manutenzione",
+    "leave": "Termina manutenzione",
+    "enterConfirm": "Mettere il tenant «{name}» in manutenzione? Durante la manutenzione console, portale membri e API aperta sono di sola lettura. Backup, ripristino, archiviazione ed eliminazione richiedono prima la manutenzione.",
+    "leaveConfirm": "Terminare la manutenzione del tenant «{name}»? Il tenant torna all’uso normale. Non è possibile mentre è in corso un backup, un’archiviazione o un ripristino.",
+    "enterSuccess": "Manutenzione avviata",
+    "leaveSuccess": "Manutenzione terminata",
+    "platformEnter": "Manutenzione della piattaforma",
+    "platformLeave": "Termina manutenzione della piattaforma",
+    "platformEnterConfirm": "Mettere l’intera piattaforma in manutenzione? Tutti i tenant tranne quello della piattaforma restano di sola lettura finché non la termini.",
+    "platformLeaveConfirm": "Terminare la manutenzione della piattaforma? I tenant messi in manutenzione singolarmente restano in manutenzione."
+  },
+  "deletion": {
+    "action": "Elimina",
+    "title": "Elimina tenant",
+    "confirm": "Eliminare il tenant «{name}»? Non potrà più essere usato. I dati vengono cancellati dopo 30 giorni e fino ad allora si possono ripristinare dall’archivio.",
+    "success": "Tenant eliminato",
+    "archive": "Archivia",
+    "archiveConfirm": "Creare un archivio prima dell’eliminazione per il tenant «{name}»? L’archiviazione avviene in background; al termine si può eliminare.",
+    "archiveQueued": "Archiviazione avviata; potrai eliminare al termine",
+    "archiving": "Archiviazione in corso",
+    "archived": "Archiviato",
+    "archiveFailed": "Archiviazione non riuscita",
+    "needArchiveHint": "Nessun archivio utilizzabile: archivia prima; si potrà eliminare al termine",
+    "archivingHint": "Archiviazione in corso; si potrà eliminare al termine",
+    "archiveFailedHint": "L’archiviazione non è riuscita; archivia di nuovo prima di eliminare",
+    "taskRunningHint": "Per questo tenant è in corso un backup, un’archiviazione o un ripristino; attendi che finisca"
   }
 }

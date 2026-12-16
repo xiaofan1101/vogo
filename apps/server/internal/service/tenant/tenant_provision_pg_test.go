@@ -38,6 +38,12 @@ func createTenantNow(t *testing.T, ctx context.Context, input *model.TenantEditI
 	if err = Tenant().ProcessProvisions(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// 备份、恢复要先设维护，做完不自动解除：测试结束时解除，不留下维护中的租户（重新加密、存储迁移会一直等它解除）。
+	t.Cleanup(func() {
+		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", output.Id); err != nil {
+			t.Errorf("end maintenance: %v", err)
+		}
+	})
 	return output
 }
 
@@ -665,9 +671,7 @@ func TestReprovisioningAPurgedTenantStartsFromScratchPostgres(t *testing.T) {
 	memberID := snowflake.GenID()
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO tenant_member (id,tenant_id,user_id,username,local_login_enabled) VALUES ($1,$2,'ab12345678',$3,false)`,
 		memberID, tenantID, fmt.Sprintf("old_member_%d", memberID))
-	if err := Tenant().Delete(ctx, []string{tenantID}); err != nil {
-		t.Fatal(err)
-	}
+	deleteTenantNow(t, ctx, tenantID)
 	archive, err := g.DB().GetValue(ctx, "SELECT id FROM public.tenant_backup_record WHERE tenant_id=$1 AND type='archive' AND status='success'", tenantID)
 	if err != nil || archive.IsEmpty() {
 		t.Fatalf("deleting the tenant must leave a finished archive: %v", err)

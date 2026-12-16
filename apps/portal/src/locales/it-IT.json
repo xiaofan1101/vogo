@@ -90,7 +90,7 @@
     "supported": "Supportato",
     "unsupported": "Non supportato",
     "viewAll": "Visualizza tutto",
-    "restoreNotice": "È in corso il ripristino dei dati del tenant. Puoi consultare i contenuti ma per ora non puoi modificarli."
+    "maintenanceNotice": "In manutenzione: puoi visualizzare ma non modificare. Al termine della manutenzione torna tutto normale."
   },
   "auth": {
     "legacy": "Accesso per la migrazione dalla vecchia applicazione",

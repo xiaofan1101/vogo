@@ -38,7 +38,7 @@ func TestRestoringABackupWhoseFileIsGoneIsAClientErrorPostgres(t *testing.T) {
 	ctx := platformRequestContext()
 	cleanupTenantBackupRecords(t, tenantID)
 	backupID := fmt.Sprint(snowflake.GenID())
-	missing := filepath.Join(t.TempDir(), tenantID+"-missing.json")
+	missing := filepath.Join(t.TempDir(), tenantID+"-missing.zip")
 	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver) VALUES ($1,$2,'manual','success',$3,'local')`,
 		backupID, tenantID, missing); err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func TestArchiveFailuresKeepTheirClientErrorCodePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := TenantBackup().ExportArchive(ctx, tenantID, "backup.archive_remark_before_delete")
+	_, err := exportBackupNow(ctx, tenantID, "backup.archive_remark_before_delete")
 	if e := bizfixture.ExpectClientError(err, "tenant.not_found"); e != nil {
 		t.Fatal(e)
 	}

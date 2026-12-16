@@ -123,7 +123,7 @@ vi.mock('../avatar-refresh', () => ({ useAvatarRefresh: vi.fn() }));
 vi.mock('../encryption-notice.vue', () => ({
   default: defineComponent({ render: () => null }),
 }));
-vi.mock('../restore-notice.vue', () => ({
+vi.mock('../maintenance-notice.vue', () => ({
   default: defineComponent({ render: () => null }),
 }));
 vi.mock('../lock-screen-background', () => ({ useLockScreenBackground: () => undefined }));

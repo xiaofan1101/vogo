@@ -362,11 +362,11 @@ return err
   - 存编码的列搜索用 `fieldpolicy.TranslatedKeywordSQL(ctx, "name", i18n.SeedKeys("<领域>"), keyword)`；
   - 写入时按字段检查用 `systemaccess.EnsureFieldWritable`。
 - 跨租户、跨部门和平台管理必须有明确权限码及后端校验，不能依赖前端隐藏。
-- **恢复数据期间只读（维护中）**：租户在恢复数据时（`public.tenant_maintenance` 有它的记录，见[租户备份](../features/tenant/tenant-backup.md#恢复期间租户只能看维护状态)），这个租户的写请求统一拒绝，提示 `tenancy.tenant_restoring`，不在各接口里各写一遍：
+- **维护期间只读（维护中）**：租户在维护中时（平台单独给它设了维护，`public.tenant_maintenance` 有它的记录；或平台整体维护，`public.platform_maintenance` 有记录且不是平台租户，见[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)），这个租户的写请求统一拒绝，提示 `tenancy.tenant_in_maintenance`，不在各接口里各写一遍：
   - 写请求按 HTTP 方法判断，全局中间件 `BusinessContext` 把结果标进业务上下文（`bizctx.WriteRequest`）：GET、HEAD 是读，其余都是写。例外登记在 `middleware/restore_guard.go`：登录、退出、登录过程中的验证和再验证、第三方平台推来的授权撤销通知、用 POST 提交的只读接口不按写对待（`restoreAllowedWrites`）；会写数据的 GET 按写对待（`restoreWriteGETRoutes`，现在只有查询分片上传进度，它会接手中断的合并）。新增这类接口要登记进去，`restore_guard_test.go` 检查登记的都是真实路由。
-  - 拒绝放在每个请求本来就读租户信息的地方，维护状态用 `tenancy.RestoringColumn` 在同一条查询里带出，不另外查库：后台的请求事务在 `TenantResolver`；会员门户、开放接口和 `transaction:"service"` 的接口改数据前都要经 `WithTenantContext` 开租户事务，在 `GetTenantScope`（`tenancy.RejectRestoringWrite`）。平台租户发起的请求（平台管理员操作这个租户）不拒绝。新的写路径不绕开 `WithTenantContext` 直接 `SetTenantScopeTx`。
+  - 拒绝放在每个请求本来就读租户信息的地方，维护状态用 `tenancy.MaintenanceColumn` 在同一条查询里带出，不另外查库：后台的请求事务在 `TenantResolver`；会员门户、开放接口和 `transaction:"service"` 的接口改数据前都要经 `WithTenantContext` 开租户事务，在 `GetTenantScope`（`tenancy.RejectMaintenanceWrite`）。平台租户发起的请求（平台管理员操作这个租户）不拒绝。新的写路径不绕开 `WithTenantContext` 直接 `SetTenantScopeTx`。
   - 登录照常，但登录过程中顺带建数据的地方另外拦：第三方、扫码登录完成时的注册（`memberCreatePasswordlessTx`）注册前查一次维护状态。
-  - 读请求顺带写的记录（开放接口令牌的最近使用时间、配置中心的客户端实例）在维护期间不写：恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
+  - 读请求顺带写的记录（开放接口令牌的最近使用时间、配置中心的客户端实例）在维护期间不写：维护期间可能正在恢复，恢复事务锁着这些行，写要等恢复提交，读请求会跟着卡住。新增这类「读时顺带写」的逻辑照此跳过。
 
 ## 6. 报错与给人看的文字
 
@@ -449,7 +449,7 @@ return err
 - 项目没有消息队列。异步一律是「数据库队列表 + 轮询 worker」：业务事务里写入队列行，worker 在事务外投递；领取任务用 `FOR UPDATE SKIP LOCKED`。参考 `notification_delivery`、`sys_export_task`。
 - 常驻 worker 写成 `Start(ctx)` + `sync.Once` 起一个 goroutine，内部 `time.NewTicker` 循环并响应 `ctx.Done()`（`service/notification/notification_worker.go`）；在 `internal/cmd/boot.go` 里按顺序启动。按租户公平调度用 `utility/tenantdispatch`，重任务名额用 `utility/tenantslots`。
 - 队列表要有保留期和分批清理，见[数据库开发规范](database.md)。
-- 会写租户数据的后台任务跳过恢复数据中（维护中）的租户，解除后下一轮自动继续：逐个租户处理的用 `tenancy.Service().ListWritableTenantScopes`（`ListTenantScopes` 不排除，接口里统计、核对时用它）；自己查 `public.tenant` 选租户的在条件里加 `tenancy.NotRestoringCondition("tenant.id")`；一轮里要反复判断的先读一次 `tenancy.RestoringTenantIds`，动手前单独判断用 `tenancy.IsRestoring`。跳过会把一次性的全量扫描误标成完成的（存储迁移、重新加密）不能跳过：停在这个租户前面、等恢复结束再接着做。逐个后台任务的处理见[租户备份](../features/tenant/tenant-backup.md#恢复期间租户只能看维护状态)。
+- 会写租户数据的后台任务跳过维护中的租户，解除后下一轮自动继续：逐个租户处理的用 `tenancy.Service().ListWritableTenantScopes`（`ListTenantScopes` 不排除，接口里统计、核对时用它）；自己查 `public.tenant` 选租户的在条件里加 `tenancy.NotInMaintenanceCondition("tenant.id")`（租户号列要带表名，不带时子查询里的 `tenant_id` 指向维护表自己）；一轮里要反复判断的先读一次 `tenancy.LoadMaintenanceTenants`（用 `.Has` 判断），动手前单独判断用 `tenancy.InMaintenance`。跳过会把一次性的全量扫描误标成完成的（存储迁移、重新加密）不能跳过：停在这个租户前面、等维护结束再接着做。逐个后台任务的处理见[租户备份](../features/tenant/tenant-backup.md#维护期间租户只能看维护状态)。
 
 ## 11. 配置
 
@@ -467,7 +467,7 @@ return err
 | 包 | 用途 |
 | --- | --- |
 | `library/bizctx` | 可信业务上下文：租户、用户、trace、语言 |
-| `library/tenancy` | 租户事务、RLS、表白名单、`AfterCommit`、语句超时、恢复数据期间的维护状态 |
+| `library/tenancy` | 租户事务、RLS、表白名单、`AfterCommit`、语句超时、维护状态（维护期间只读） |
 | `library/pgmodel` | 带 schema 的模型（`Public`、`PublicTX`）、影响行数检查、分批删除 |
 | `library/inputerror` | 按编码创建报错 |
 | `library/i18n` | 按编码翻译、内置数据编码、存表文字 |

@@ -6,13 +6,17 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { formatDateTime } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 
 import { getTenantPackageListApi } from '#/api/tenant/package';
 import {
+  archiveTenantApi,
+  deleteTenantApi,
   getTenantListApi,
   getTenantRenewRecordsApi,
   renewTenantApi,
+  setPlatformMaintenanceApi,
+  setTenantMaintenanceApi,
   setTenantStatusApi,
 } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
@@ -24,7 +28,12 @@ import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
-import { maintenanceDetail, maintenanceLabel } from './maintenance';
+import {
+  canArchive,
+  canToggleMaintenance,
+  deleteBlockedReason,
+  maintenanceDetail,
+} from './maintenance';
 import TenantProvisioningPanel from './provisioning-panel.vue';
 import TenantPurgedList from './purged-tenants.vue';
 import TenantResetAdminPassword from './reset-admin-password.vue';
@@ -33,6 +42,8 @@ defineOptions({ name: 'TenantList' });
 
 const loading = ref(false);
 const dataSource = ref<TenantApi.Item[]>([]);
+/** 平台整体维护：平台租户以外的全部租户只能查看、不能修改；不在维护中时为空。 */
+const platformMaintenance = ref<{ startedAt: string; startedByName: string }>();
 const editOpen = ref(false);
 const editRecord = ref<TenantApi.Item | undefined>();
 /** 重新开通的已清除租户：新增表单预填它的租户号和名称。 */
@@ -147,6 +158,12 @@ async function loadData() {
     });
     dataSource.value = data.items;
     pagination.total = data.total;
+    platformMaintenance.value = data.platformMaintenance
+      ? {
+          startedAt: data.platformMaintenanceStartedAt,
+          startedByName: data.platformMaintenanceStartedByName,
+        }
+      : undefined;
   } finally {
     loading.value = false;
   }
@@ -235,6 +252,71 @@ async function handleToggleStatus(record: TenantApi.Item) {
   } catch {
     // Keep the original status when the request fails.
   }
+}
+
+/** 设为维护或解除维护：维护期间租户只能查看、不能修改；备份、恢复、归档、删除都要先设维护。 */
+function handleToggleMaintenance(record: TenantApi.Item) {
+  const entering = !record.maintenance;
+  Modal.confirm({
+    content: $t(entering ? 'tenant.maintenance.enterConfirm' : 'tenant.maintenance.leaveConfirm', {
+      name: record.name,
+    }),
+    title: $t(entering ? 'tenant.maintenance.enter' : 'tenant.maintenance.leave'),
+    async onOk() {
+      await setTenantMaintenanceApi(record.id, entering);
+      message.success(
+        $t(entering ? 'tenant.maintenance.enterSuccess' : 'tenant.maintenance.leaveSuccess'),
+      );
+      await loadData();
+    },
+  });
+}
+
+/** 平台整体进入维护或解除：平台租户以外的全部租户只能查看、不能修改。 */
+function handleTogglePlatformMaintenance() {
+  const entering = !platformMaintenance.value;
+  Modal.confirm({
+    content: $t(
+      entering
+        ? 'tenant.maintenance.platformEnterConfirm'
+        : 'tenant.maintenance.platformLeaveConfirm',
+    ),
+    title: $t(entering ? 'tenant.maintenance.platformEnter' : 'tenant.maintenance.platformLeave'),
+    async onOk() {
+      await setPlatformMaintenanceApi(entering);
+      message.success(
+        $t(entering ? 'tenant.maintenance.enterSuccess' : 'tenant.maintenance.leaveSuccess'),
+      );
+      await loadData();
+    },
+  });
+}
+
+/** 删除前归档：只排归档就返回，后台做完后列表显示「已归档」，这时才能删除。 */
+function handleArchive(record: TenantApi.Item) {
+  Modal.confirm({
+    content: $t('tenant.deletion.archiveConfirm', { name: record.name }),
+    title: $t('tenant.deletion.archive'),
+    async onOk() {
+      await archiveTenantApi(record.id);
+      message.success($t('tenant.deletion.archiveQueued'));
+      await loadData();
+    },
+  });
+}
+
+/** 删除租户：这次维护期间归档完成后才能删，删除立即执行；删除后 30 天清除数据，期间可以从归档恢复。 */
+function handleDelete(record: TenantApi.Item) {
+  Modal.confirm({
+    content: $t('tenant.deletion.confirm', { name: record.name }),
+    okButtonProps: { danger: true },
+    title: $t('tenant.deletion.title'),
+    async onOk() {
+      await deleteTenantApi([record.id]);
+      message.success($t('tenant.deletion.success'));
+      await loadData();
+    },
+  });
 }
 
 function handleSuccess() {
@@ -327,6 +409,30 @@ useFieldAccess('tenant');
       <a-button v-access:code="'tenant:edit'" type="primary" @click="handleAdd">
         {{ $t('tenant.list.create') }}
       </a-button>
+      <a-tooltip
+        :title="
+          platformMaintenance
+            ? maintenanceDetail({
+                maintenanceStartedAt: platformMaintenance.startedAt,
+                maintenanceStartedByName: platformMaintenance.startedByName,
+              })
+            : $t('tenant.maintenance.platformDescription')
+        "
+      >
+        <a-button
+          v-access:code="'tenant:status'"
+          :danger="!platformMaintenance"
+          class="ms-2"
+          data-test="platform-maintenance-toggle"
+          @click="handleTogglePlatformMaintenance"
+        >
+          {{
+            platformMaintenance
+              ? $t('tenant.maintenance.platformLeave')
+              : $t('tenant.maintenance.platformEnter')
+          }}
+        </a-button>
+      </a-tooltip>
       <a-button v-access:code="'tenant:edit'" class="ms-2" @click="purgedOpen = true">
         {{ $t('tenant.list.purgedTenants') }}
       </a-button>
@@ -398,12 +504,30 @@ useFieldAccess('tenant');
           <a-tag :color="statusMap[record.status as number]?.color">
             {{ statusMap[record.status as number]?.text }}
           </a-tag>
-          <a-tooltip
-            v-if="record.maintenanceReason"
-            :title="maintenanceDetail(record as TenantApi.Item)"
-          >
+          <a-tooltip v-if="record.maintenance" :title="maintenanceDetail(record as TenantApi.Item)">
             <a-tag class="mt-1" color="orange" data-test="tenant-maintenance">
-              {{ maintenanceLabel(record as TenantApi.Item) }}
+              {{ $t('tenant.maintenance.tag') }}
+            </a-tag>
+          </a-tooltip>
+          <a-tag
+            v-if="record.archiveState === 'archiving'"
+            class="mt-1"
+            color="processing"
+            data-test="tenant-archiving"
+          >
+            {{ $t('tenant.deletion.archiving') }}
+          </a-tag>
+          <a-tag
+            v-else-if="record.archiveState === 'ready'"
+            class="mt-1"
+            color="success"
+            data-test="tenant-archived"
+          >
+            {{ $t('tenant.deletion.archived') }}
+          </a-tag>
+          <a-tooltip v-else-if="record.archiveState === 'failed'" :title="record.archiveError">
+            <a-tag class="mt-1" color="red" data-test="tenant-archive-failed">
+              {{ $t('tenant.deletion.archiveFailed') }}
             </a-tag>
           </a-tooltip>
         </template>
@@ -438,6 +562,52 @@ useFieldAccess('tenant');
           >
             {{ record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled') }}
           </a-button>
+          <a-tooltip
+            v-if="record.id !== 'default'"
+            :title="
+              canToggleMaintenance(record as TenantApi.Item)
+                ? ''
+                : $t('tenant.deletion.taskRunningHint')
+            "
+          >
+            <a-button
+              v-access:code="'tenant:status'"
+              :disabled="!canToggleMaintenance(record as TenantApi.Item)"
+              data-test="tenant-maintenance-toggle"
+              size="small"
+              type="link"
+              @click="handleToggleMaintenance(record as TenantApi.Item)"
+            >
+              {{
+                record.maintenance ? $t('tenant.maintenance.leave') : $t('tenant.maintenance.enter')
+              }}
+            </a-button>
+          </a-tooltip>
+          <template v-if="record.maintenance">
+            <a-button
+              v-if="canArchive(record as TenantApi.Item)"
+              v-access:code="'tenant:delete'"
+              data-test="tenant-archive"
+              size="small"
+              type="link"
+              @click="handleArchive(record as TenantApi.Item)"
+            >
+              {{ $t('tenant.deletion.archive') }}
+            </a-button>
+            <a-tooltip :title="deleteBlockedReason(record as TenantApi.Item)">
+              <a-button
+                v-access:code="'tenant:delete'"
+                :disabled="Boolean(deleteBlockedReason(record as TenantApi.Item))"
+                danger
+                data-test="tenant-delete"
+                size="small"
+                type="link"
+                @click="handleDelete(record as TenantApi.Item)"
+              >
+                {{ $t('tenant.deletion.action') }}
+              </a-button>
+            </a-tooltip>
+          </template>
           <a-button
             v-if="record.id !== 'default'"
             v-access:code="'tenant:admin-password:reset'"

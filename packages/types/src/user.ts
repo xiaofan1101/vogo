@@ -21,10 +21,9 @@ interface UserInfo extends BasicUserInfo {
   tenantId: string;
 
   /**
-   * 租户在恢复数据（维护中，只能查看、不能修改）的原因：restore 恢复回原租户，member_restore 从备份恢复会员资料；
-   * 不在维护中时为空
+   * 维护范围（维护中只能查看、不能修改）：tenant 平台给这个租户单独设的维护，platform 平台整体维护；不在维护中时为空
    */
-  tenantMaintenanceReason?: string;
+  tenantMaintenance?: string;
 
   /**
    * 租户进入维护的时间，不在维护中时为空

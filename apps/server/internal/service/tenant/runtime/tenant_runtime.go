@@ -344,13 +344,6 @@ func (s *sTenantRuntime) PublicConfig(ctx context.Context, req *model.TenantPubl
 		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
 	applyPublicProfile(ctx, &result)
-	// 维护状态取生效值：平台租户以外先看平台的全局维护，再看租户自己的维护。
-	if maintenance, err := systemconfig.Config().MaintenanceStrict(ctx, result.TenantId); err != nil {
-		g.Log().Warningf(ctx, "加载租户维护状态失败 error=%s", safelog.DiagnosticError(err))
-	} else {
-		// 管理员填写的维护提示原样返回，没有填写时按请求语言返回默认提示。
-		result.MaintenanceEnabled, result.MaintenanceMessage = maintenance.Enabled, maintenance.DisplayMessage(ctx)
-	}
 	return &result, nil
 }
 

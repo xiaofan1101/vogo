@@ -160,7 +160,7 @@ func rewrapField(ctx context.Context, rewrapper *envelope.Rewrapper, field envel
 		tenants = []string{consts.DefaultTenantId}
 	}
 	for _, tenant := range tenants {
-		if err := waitTenantRestored(ctx, tenant); err != nil {
+		if err := waitTenantMaintenanceEnded(ctx, tenant); err != nil {
 			return err
 		}
 		if err := rewrapTenantField(ctx, rewrapper, field, tenant, status); err != nil {
@@ -170,21 +170,21 @@ func rewrapField(ctx context.Context, rewrapper *envelope.Rewrapper, field envel
 	return nil
 }
 
-// rewrapRestoreWait 是租户在恢复数据时重新加密每隔多久再看一次。
-const rewrapRestoreWait = 5 * time.Second
+// rewrapMaintenanceWait 是租户在维护中时重新加密每隔多久再看一次。
+const rewrapMaintenanceWait = 5 * time.Second
 
-// waitTenantRestored 在租户恢复数据（维护中）时等恢复结束再改写它的密文：恢复事务锁着它的行，现在改要等恢复提交；
+// waitTenantMaintenanceEnded 在租户维护中时等维护解除再改写它的密文（维护期间可能正在恢复）：恢复事务锁着它的行，现在改要等恢复提交；
 // 跳过它接着做别的租户，任务最后标成完成，这个租户的密文却还是旧主密钥加密的，删掉旧主密钥后就解不开。
-func waitTenantRestored(ctx context.Context, tenant string) error {
+func waitTenantMaintenanceEnded(ctx context.Context, tenant string) error {
 	for {
-		restoring, err := tenancy.IsRestoring(ctx, tenant)
-		if err != nil || !restoring {
+		inMaintenance, err := tenancy.InMaintenance(ctx, tenant)
+		if err != nil || !inMaintenance {
 			return err
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(rewrapRestoreWait):
+		case <-time.After(rewrapMaintenanceWait):
 		}
 	}
 }

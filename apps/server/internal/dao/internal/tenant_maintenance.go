@@ -22,18 +22,14 @@ type TenantMaintenanceDao struct {
 // TenantMaintenanceColumns defines and stores column names for the table tenant_maintenance.
 type TenantMaintenanceColumns struct {
 	TenantId      string //
-	Reason        string // 原因: restore 恢复回原租户/member_restore 从备份恢复会员资料
-	TaskId        string // 对应的任务编号（tenant_restore.id 或 tenant_member_restore.id）
 	StartedAt     string // 进入维护的时间
-	StartedBy     string // 发起恢复的平台用户
-	StartedByName string // 发起恢复的平台用户的账号名
+	StartedBy     string // 设为维护的平台用户
+	StartedByName string // 设为维护的平台用户的账号名
 }
 
 // tenantMaintenanceColumns holds the columns for the table tenant_maintenance.
 var tenantMaintenanceColumns = TenantMaintenanceColumns{
 	TenantId:      "tenant_id",
-	Reason:        "reason",
-	TaskId:        "task_id",
 	StartedAt:     "started_at",
 	StartedBy:     "started_by",
 	StartedByName: "started_by_name",

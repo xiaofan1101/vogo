@@ -2,7 +2,6 @@
   "access.account_inactive": "계정 또는 ID 소스가 더 이상 유효하지 않습니다. 다시 로그인하세요.",
   "access.audit_unavailable": "감사 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
   "access.auth_origin_untrusted": "인증 요청 출처를 신뢰할 수 없습니다.",
-  "access.config_unavailable": "시스템 설정을 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
   "access.forbidden": "작업 권한이 없습니다.",
   "access.initial_password_change_required": "먼저 초기 비밀번호를 변경하세요.",
   "access.ip_blocked": "현재 IP는 접근이 차단되었습니다.",

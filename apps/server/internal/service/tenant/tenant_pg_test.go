@@ -1,9 +1,11 @@
 package tenant
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
-	"os"
+	"io"
 	"testing"
 	"time"
 
@@ -21,59 +23,27 @@ const (
 	listedTenantSort = 7
 )
 
-// 删除租户前先同步生成一份删除前归档（type=archive），归档完成（success）之后才软删除租户，并把租户标为 archived、
-// 记下归档时间和 30 天后的清除时间。清除任务只清除有成功归档的租户：先删后归档或归档只排了队，租户就没有可恢复的副本。
-func TestTenantDeleteArchivesTheTenantBeforeSoftDeletePostgres(t *testing.T) {
-	tenantID := pgtest.NewTenant(t)
-	ctx := platformAdminContext()
-	t.Cleanup(func() {
-		if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant_backup_record WHERE tenant_id=$1", tenantID); err != nil {
-			t.Errorf("cleanup archive records: %v", err)
-		}
-	})
-
-	if err := Tenant().Delete(ctx, []string{tenantID}); err != nil {
-		t.Fatalf("deleting the tenant must archive and delete it: %v", err)
-	}
-	tenant, err := g.DB().GetOne(ctx, "SELECT archive_status, deleted_at, archived_at, purge_after FROM public.tenant WHERE id=$1", tenantID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if tenant["deleted_at"].IsNil() || tenant["archive_status"].String() != "archived" || tenant["archived_at"].IsNil() {
-		t.Errorf("the deleted tenant must be archived with its archive time, got %v", tenant.Map())
-	}
-	if retention := tenant["purge_after"].Time().Sub(tenant["archived_at"].Time()); (retention - tenantArchiveRetention).Abs() > time.Hour {
-		t.Errorf("the tenant must be purged 30 days after it is archived, got %s", retention)
-	}
-	archives, err := g.DB().GetAll(ctx, "SELECT type, status, path FROM public.tenant_backup_record WHERE tenant_id=$1", tenantID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(archives) != 1 || archives[0]["type"].String() != "archive" || archives[0]["status"].String() != "success" {
-		t.Fatalf("deleting the tenant must leave one finished archive backup, got %v", archives.List())
-	}
-	if archived := archivedTenantRow(t, archives[0]["path"].String()); archived.DeletedAt != nil || archived.ArchiveStatus != "active" {
-		t.Errorf("the archive must hold the tenant as it was before the deletion, got %+v", archived)
-	}
-}
-
-// archivedTenantRow 读出归档文件里的租户行。
+// archivedTenantRow 读出归档文件（zip）里的租户行：tables/public.tenant.jsonl 只有一行。
 func archivedTenantRow(t *testing.T, path string) (row struct {
 	DeletedAt     *string `json:"deleted_at"`
 	ArchiveStatus string  `json:"archive_status"`
 }) {
 	t.Helper()
-	raw, err := os.ReadFile(path)
+	archive, err := zip.OpenReader(path)
 	if err != nil {
-		t.Fatalf("read the archive file: %v", err)
+		t.Fatalf("open the archive file: %v", err)
 	}
-	var snapshot struct {
-		PublicTables map[string]json.RawMessage `json:"publicTables"`
-	}
-	if err := json.Unmarshal(raw, &snapshot); err != nil {
+	defer archive.Close()
+	stream, err := archive.Open("tables/public.tenant.jsonl")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(snapshot.PublicTables["tenant"], &row); err != nil {
+	defer stream.Close()
+	raw, err := io.ReadAll(stream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(bytes.TrimSuffix(raw, []byte("\n")), &row); err != nil {
 		t.Fatal(err)
 	}
 	return row

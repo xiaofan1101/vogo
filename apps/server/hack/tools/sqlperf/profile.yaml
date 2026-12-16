@@ -183,8 +183,10 @@ tables:
   tenant: {class: conf}
   # 创建中和创建失败的租户：建好就删，平时只有几行
   tenant_provision: {class: conf}
-  # 恢复数据期间的维护状态：一个租户最多一条，恢复结束就删，平时为空
+  # 租户的维护状态：一个租户最多一条，平台手动设、手动解除，平时为空或几条
   tenant_maintenance: {class: conf}
+  # 平台整体维护：最多一行，平时为空
+  platform_maintenance: {class: conf}
   tenant_package: {class: conf}
   sys_storage_config: {class: conf}
   sys_storage_migration: {class: conf}

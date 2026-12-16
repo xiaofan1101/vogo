@@ -92,9 +92,9 @@
         "status": "Status",
         "remark": "Remark"
       },
-      "maintenanceHint": "During the restore the tenant is read-only: from the start of the run until it finishes or fails, changes by this tenant's administrators, member portal and open APIs are rejected."
+      "maintenanceHint": "Before restoring member profiles, put the tenant under maintenance in Tenant Management → Tenant List (view-only, no changes). End the maintenance yourself after the restore."
     },
-    "restoreMaintenanceHint": "During the restore the tenant is read-only: changes by this tenant's administrators, member portal and open APIs are rejected. This ends automatically when the restore finishes or fails.",
+    "restoreMaintenanceHint": "Before restoring, put the tenant under maintenance in Tenant Management → Tenant List (view-only, no changes). End the maintenance yourself after the restore. Deleted tenants do not need it.",
     "restoreQueued": "The restore was submitted and is running in the background.",
     "restoreStart": "Start restore",
     "restoreRecords": "Restore history",
@@ -226,7 +226,9 @@
       "backupExport": "Exported backup",
       "backupRestore": "Restored backup",
       "backupDownload": "Downloaded backup",
-      "update": "Edited tenant details"
+      "update": "Edited tenant details",
+      "maintenance": "Start or end maintenance",
+      "archive": "Pre-deletion archive"
     },
     "contact": "Contact",
     "daysExpired": "Expired {days} days ago",
@@ -404,14 +406,37 @@
     "offlineHint": "Offline payments use no third party and have no callback. After verifying the funds, confirm the order in Subscription Orders by registering the receipt voucher."
   },
   "maintenance": {
-    "notice": "This tenant is restoring data and is read-only",
     "tag": "Under maintenance",
-    "taskId": "Restore task",
+    "hint": "This tenant is under maintenance: you can view data, but you cannot add, change or delete it. Everything goes back to normal when maintenance ends—please try again later.",
+    "platformHint": "The platform is under maintenance: you can view data, but you cannot add, change or delete it. Everything goes back to normal when maintenance ends—please try again later.",
+    "platformDescription": "Platform maintenance: every tenant except the platform tenant becomes view-only",
     "startedAt": "Started at",
     "startedBy": "Started by",
-    "reasons": {
-      "restore": "Restoring the tenant",
-      "member_restore": "Restoring member profiles"
-    }
+    "enter": "Start maintenance",
+    "leave": "End maintenance",
+    "enterConfirm": "Put tenant “{name}” under maintenance? During maintenance its admin console, member portal and open API are view-only. Backups, restores, archives and deletion all require maintenance first.",
+    "leaveConfirm": "End the maintenance of tenant “{name}”? The tenant goes back to normal use. It cannot end while a backup, archive or restore is in progress.",
+    "enterSuccess": "Maintenance started",
+    "leaveSuccess": "Maintenance ended",
+    "platformEnter": "Platform maintenance",
+    "platformLeave": "End platform maintenance",
+    "platformEnterConfirm": "Put the whole platform under maintenance? Every tenant except the platform tenant becomes view-only until you end it.",
+    "platformLeaveConfirm": "End platform maintenance? Tenants put under maintenance individually stay under maintenance."
+  },
+  "deletion": {
+    "action": "Delete",
+    "title": "Delete tenant",
+    "confirm": "Delete tenant “{name}”? The tenant can no longer be used. Its data is purged after 30 days; until then it can be restored from the archive.",
+    "success": "Tenant deleted",
+    "archive": "Archive",
+    "archiveConfirm": "Create a pre-deletion archive for tenant “{name}”? The archive runs in the background; the tenant can be deleted once it finishes.",
+    "archiveQueued": "Archiving started; you can delete the tenant when it finishes",
+    "archiving": "Archiving",
+    "archived": "Archived",
+    "archiveFailed": "Archive failed",
+    "needArchiveHint": "No usable archive: archive the tenant first; it can be deleted when the archive finishes",
+    "archivingHint": "Archiving; the tenant can be deleted when it finishes",
+    "archiveFailedHint": "The archive failed; archive again before deleting",
+    "taskRunningHint": "A backup, archive or restore is in progress for this tenant; wait until it ends"
   }
 }

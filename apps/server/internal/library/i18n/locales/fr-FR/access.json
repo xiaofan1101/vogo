@@ -2,7 +2,6 @@
   "access.account_inactive": "Votre compte ou votre source d'identité n'est plus valide. Reconnectez-vous.",
   "access.audit_unavailable": "Le service d'audit est temporairement indisponible. Réessayez plus tard.",
   "access.auth_origin_untrusted": "L'origine de la demande de connexion n'est pas fiable.",
-  "access.config_unavailable": "La configuration système est temporairement indisponible. Réessayez plus tard.",
   "access.forbidden": "Vous n'êtes pas autorisé à effectuer cette action.",
   "access.initial_password_change_required": "Modifiez d'abord votre mot de passe initial.",
   "access.ip_blocked": "L'accès depuis votre adresse IP est bloqué.",

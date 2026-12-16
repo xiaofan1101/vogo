@@ -38,7 +38,27 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 	previous := g.Cfg().GetAdapter()
 	g.Cfg().SetAdapter(adapter)
 	t.Cleanup(func() { g.Cfg().SetAdapter(previous) })
-	// 平台租户不能导出备份，用一个带账号的普通租户。
+	// 同一租户同时只能有一个排队或进行中的备份，每次排的任务各用一个新租户。
+	return ctx, func(kind string) tenantBackupExportJob {
+		t.Helper()
+		tenant := newBackupWorkerTenant(t, ctx)
+		job, err := (&sTenantBackup{}).createExportJob(ctx, tenantBackupExportOptions{tenantId: tenant, backupType: kind})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, err := pgmodel.Public(context.Background(), dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: job.id, TenantId: job.tenantId}).Delete()
+			if err != nil {
+				t.Error(err)
+			}
+		})
+		return job
+	}
+}
+
+// newBackupWorkerTenant 建一个带账号的普通租户（平台租户不能导出备份）。
+func newBackupWorkerTenant(t *testing.T, ctx context.Context) string {
+	t.Helper()
 	tenant := pgtest.NewTenant(t)
 	// admin_user 有租户行级安全策略，应用角色必须在该租户上下文里写入和清理。
 	if err := tenancy.Service().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
@@ -55,20 +75,7 @@ func tenantBackupWorkerFixture(t *testing.T) (context.Context, func(string) tena
 			t.Errorf("cleanup backup fixture account: %v", err)
 		}
 	})
-	return ctx, func(kind string) tenantBackupExportJob {
-		t.Helper()
-		job, err := (&sTenantBackup{}).createExportJob(ctx, tenantBackupExportOptions{tenantId: tenant, backupType: kind})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			_, err := pgmodel.Public(context.Background(), dao.TenantBackupRecord).Where(do.TenantBackupRecord{Id: job.id, TenantId: job.tenantId}).Delete()
-			if err != nil {
-				t.Error(err)
-			}
-		})
-		return job
-	}
+	return tenant
 }
 
 func backupTestExpireLease(t *testing.T, ctx context.Context, job tenantBackupExportJob) {
@@ -100,7 +107,7 @@ func TestTenantBackupClaimRecoveryFencingPostgres(t *testing.T) {
 	for range 2 {
 		go func() {
 			<-start
-			job, err := (&sTenantBackup{}).claimExportJob(ctx, "", "")
+			job, err := (&sTenantBackup{}).claimExportJob(ctx)
 			replies <- claimed{job, err}
 		}()
 	}
@@ -128,7 +135,7 @@ func TestTenantBackupClaimRecoveryFencingPostgres(t *testing.T) {
 		t.Fatalf("expired lease revived: %v", err)
 	}
 	// A new service instance simulates a restart: persisted state alone is enough.
-	second, err := (&sTenantBackup{}).claimExportJob(ctx, "", "")
+	second, err := (&sTenantBackup{}).claimExportJob(ctx)
 	if err != nil || second.id != first.id || second.attempt != 2 || second.lease == first.lease || second.path == first.path {
 		t.Fatalf("recovery failed: %+v %v", second, err)
 	}
@@ -148,17 +155,18 @@ func TestTenantBackupClaimRecoveryFencingPostgres(t *testing.T) {
 	if row.Status != "success" || row.Path != second.path || row.LeaseToken != "" || row.LeaseUntil != nil || row.Attempts != 2 {
 		t.Fatalf("invalid final state: %+v", row)
 	}
-	if next, err := (&sTenantBackup{}).claimExportJob(ctx, "", ""); err != nil || next.id != "" {
+	if next, err := (&sTenantBackup{}).claimExportJob(ctx); err != nil || next.id != "" {
 		t.Fatalf("completed backup was reclaimed: %+v %v", next, err)
 	}
 }
 
-func TestTenantBackupRetryLimitAndArchiveOwnershipPostgres(t *testing.T) {
+// 人工备份和删除前归档失败后按退避重试，最多 3 次；中断（租约过期）的删除前归档由后台任务接着做。
+func TestTenantBackupRetryLimitAndArchiveClaimPostgres(t *testing.T) {
 	ctx, create := tenantBackupWorkerFixture(t)
 	manual := create("manual")
 	worker := &sTenantBackup{}
 	for attempt := 1; attempt <= tenantBackupMaxAttempts; attempt++ {
-		job, err := worker.claimExportJob(ctx, "", "")
+		job, err := worker.claimExportJob(ctx)
 		if err != nil || job.id != manual.id || job.attempt != attempt {
 			t.Fatalf("claim attempt %d: %+v %v", attempt, job, err)
 		}
@@ -170,7 +178,7 @@ func TestTenantBackupRetryLimitAndArchiveOwnershipPostgres(t *testing.T) {
 			if row.Status != "queued" || row.NextAttemptAt == nil || !row.NextAttemptAt.Time.After(time.Now()) || row.FinishedAt != nil {
 				t.Fatalf("retry not scheduled: %+v", row)
 			}
-			if next, err := worker.claimExportJob(ctx, "", ""); err != nil || next.id != "" {
+			if next, err := worker.claimExportJob(ctx); err != nil || next.id != "" {
 				t.Fatalf("backoff ignored: %+v %v", next, err)
 			}
 			if _, err := g.DB().Exec(ctx, `UPDATE public.tenant_backup_record SET next_attempt_at=NOW()-INTERVAL '1 second' WHERE id=? AND tenant_id=?`, job.id, job.tenantId); err != nil {
@@ -181,47 +189,28 @@ func TestTenantBackupRetryLimitAndArchiveOwnershipPostgres(t *testing.T) {
 		}
 	}
 	exhausted := create("manual")
-	if _, err := worker.claimExportJob(ctx, "", ""); err != nil {
+	if _, err := worker.claimExportJob(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `UPDATE public.tenant_backup_record SET attempts=?, lease_until=NOW()-INTERVAL '1 second'
 		WHERE id=? AND tenant_id=? AND status='running'`, tenantBackupMaxAttempts, exhausted.id, exhausted.tenantId); err != nil {
 		t.Fatal(err)
 	}
-	if next, err := worker.claimExportJob(ctx, "", ""); err != nil || next.id != "" {
+	if next, err := worker.claimExportJob(ctx); err != nil || next.id != "" {
 		t.Fatalf("exhausted interrupted job claimed again: %+v %v", next, err)
 	}
 	if row := backupTestRecord(t, ctx, exhausted); row.Status != "failed" || row.FinishedAt == nil {
 		t.Fatalf("exhausted interrupted job not finalized: %+v", row)
 	}
 	archive := create("archive")
-	if next, err := worker.claimExportJob(ctx, "", ""); err != nil || next.id != "" {
-		t.Fatalf("background worker claimed archive: %+v %v", next, err)
-	}
-	if _, err := worker.claimExportJob(ctx, archive.id, "another-tenant"); !errors.Is(err, errTenantBackupLeaseLost) {
-		t.Fatalf("foreign tenant archive claimed: %v", err)
-	}
-	job, err := worker.claimExportJob(ctx, archive.id, archive.tenantId)
-	if err != nil {
-		t.Fatal(err)
+	job, err := worker.claimExportJob(ctx)
+	if err != nil || job.id != archive.id || job.attempt != 1 {
+		t.Fatalf("the background worker must claim a queued pre-deletion archive: %+v %v", job, err)
 	}
 	backupTestExpireLease(t, ctx, job)
-	if next, err := worker.claimExportJob(ctx, "", ""); err != nil || next.id != "" {
-		t.Fatalf("interrupted archive was resumed: %+v %v", next, err)
-	}
-	if row := backupTestRecord(t, ctx, job); row.Status != "failed" {
-		t.Fatalf("interrupted archive remains unobservable: %+v", row)
-	}
-	unclaimedArchive := create("archive")
-	if _, err := g.DB().Exec(ctx, `UPDATE public.tenant_backup_record SET created_at=NOW()-INTERVAL '31 minutes'
-		WHERE id=? AND tenant_id=? AND status='queued'`, unclaimedArchive.id, unclaimedArchive.tenantId); err != nil {
-		t.Fatal(err)
-	}
-	if next, err := worker.claimExportJob(ctx, "", ""); err != nil || next.id != "" {
-		t.Fatalf("unclaimed archive resumed in background: %+v %v", next, err)
-	}
-	if row := backupTestRecord(t, ctx, unclaimedArchive); row.Status != "failed" || row.FinishedAt == nil {
-		t.Fatalf("unclaimed archive never finalized: %+v", row)
+	resumed, err := worker.claimExportJob(ctx)
+	if err != nil || resumed.id != archive.id || resumed.attempt != 2 {
+		t.Fatalf("an interrupted pre-deletion archive must be resumed: %+v %v", resumed, err)
 	}
 }
 
@@ -247,7 +236,7 @@ func TestTenantBackupFinalizeFailureRecoversAndSnapshotIsCompletePostgres(t *tes
 	}
 	queued := create("manual")
 	worker := &sTenantBackup{}
-	first, err := worker.claimExportJob(ctx, "", "")
+	first, err := worker.claimExportJob(ctx)
 	if err != nil || first.id != queued.id {
 		t.Fatalf("claim: %v", err)
 	}
@@ -257,7 +246,7 @@ func TestTenantBackupFinalizeFailureRecoversAndSnapshotIsCompletePostgres(t *tes
 		t.Fatal("failed acknowledgement was ignored")
 	}
 	backupTestExpireLease(t, ctx, first)
-	recovered, err := (&sTenantBackup{}).claimExportJob(ctx, "", "")
+	recovered, err := (&sTenantBackup{}).claimExportJob(ctx)
 	if err != nil || recovered.attempt != 2 {
 		t.Fatalf("failed acknowledgement did not recover: %+v %v", recovered, err)
 	}
@@ -268,25 +257,12 @@ func TestTenantBackupFinalizeFailureRecoversAndSnapshotIsCompletePostgres(t *tes
 	if row.Status != "success" || row.Size <= 0 {
 		t.Fatalf("snapshot was not published: %+v", row)
 	}
-	raw, err := os.ReadFile(row.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var snapshot tenantBackupSnapshot
-	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		t.Fatal(err)
-	}
-	var users []struct {
-		TenantID string `json:"tenant_id"`
-	}
-	if err := json.Unmarshal(snapshot.TenantTables["admin_user"], &users); err != nil {
-		t.Fatal(err)
-	}
-	if snapshot.TenantId != recovered.tenantId || len(users) == 0 {
+	users := readArchiveTableRows(t, row.Path, recovered.tenantId, "shared.admin_user")
+	if len(users) == 0 {
 		t.Fatal("background snapshot lost tenant rows under RLS")
 	}
 	for _, user := range users {
-		if user.TenantID != recovered.tenantId {
+		if user["tenant_id"] != recovered.tenantId {
 			t.Fatal("backup contains another tenant")
 		}
 	}
@@ -295,9 +271,11 @@ func TestTenantBackupFinalizeFailureRecoversAndSnapshotIsCompletePostgres(t *tes
 func TestTenantBackupRejectsAmbientTransactionPostgres(t *testing.T) {
 	ctx, _ := tenantBackupWorkerFixture(t)
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		_, err := (&sTenantBackup{}).ExportArchive(ctx, "ambient_tenant", "must not start")
-		if err == nil {
-			return fmt.Errorf("backup ran inside an ambient transaction")
+		if _, err := (&sTenantBackup{}).QueueArchive(ctx, "ambient_tenant"); err == nil {
+			return fmt.Errorf("a pre-deletion archive was queued inside an ambient transaction")
+		}
+		if err := (&sTenantBackup{}).ProcessExports(ctx); err == nil {
+			return fmt.Errorf("backups ran inside an ambient transaction")
 		}
 		return nil
 	})
@@ -310,19 +288,19 @@ func TestTenantBackupInvalidPathCannotBlockQueuePostgres(t *testing.T) {
 	ctx, create := tenantBackupWorkerFixture(t)
 	invalid := create("manual")
 	valid := create("manual")
-	outside := filepath.Join(t.TempDir(), "outside-backup-root.json")
+	outside := filepath.Join(t.TempDir(), "outside-backup-root.zip")
 	if _, err := g.DB().Exec(ctx, `UPDATE public.tenant_backup_record SET path=?,created_at=NOW()-INTERVAL '1 minute'
 		WHERE id=? AND tenant_id=? AND status='queued'`, outside, invalid.id, invalid.tenantId); err != nil {
 		t.Fatal(err)
 	}
 	worker := &sTenantBackup{}
-	if _, err := worker.claimExportJob(ctx, "", ""); err == nil {
+	if _, err := worker.claimExportJob(ctx); err == nil {
 		t.Fatal("invalid persisted backup path was accepted")
 	}
 	if row := backupTestRecord(t, ctx, invalid); row.Status != "failed" || row.FinishedAt == nil || row.Error == "" {
 		t.Fatalf("invalid path remained claimable and blocked the queue: status=%s", row.Status)
 	}
-	if next, err := worker.claimExportJob(ctx, "", ""); err != nil || next.id != valid.id {
+	if next, err := worker.claimExportJob(ctx); err != nil || next.id != valid.id {
 		t.Fatalf("valid job behind invalid path cannot be claimed: %+v %v", next, err)
 	}
 	if _, err := os.Stat(outside); !os.IsNotExist(err) {

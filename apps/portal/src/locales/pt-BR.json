@@ -90,7 +90,7 @@
     "supported": "Incluído",
     "unsupported": "Não incluído",
     "viewAll": "Ver tudo",
-    "restoreNotice": "Este locatário está restaurando dados. Você pode ver o conteúdo, mas não pode fazer alterações por enquanto."
+    "maintenanceNotice": "Em manutenção: você pode ver, mas não alterar nada. Tudo volta ao normal quando a manutenção terminar."
   },
   "auth": {
     "legacy": "Migração do aplicativo anterior",

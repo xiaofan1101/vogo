@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 恢复数据期间放行的写接口和按写对待的 GET 都要是真实登记的路由：写错路径时放行的接口会被拒，按写对待的 GET 会照常执行。
+// 维护期间放行的写接口和按写对待的 GET 都要是真实登记的路由：写错路径时放行的接口会被拒，按写对待的 GET 会照常执行。
 func TestRestoreRouteExceptionsAreRegisteredRoutes(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "router", "admin-openapi.json"))
 	if err != nil {

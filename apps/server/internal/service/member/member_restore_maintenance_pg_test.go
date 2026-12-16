@@ -19,9 +19,9 @@ import (
 	"vogo/utility/snowflake"
 )
 
-// 租户在恢复数据（维护中）时会员门户只能看、不能改：改资料、注册（含第三方、扫码登录完成时顺带的注册）按 tenancy.tenant_restoring
+// 租户在维护中时会员门户只能看、不能改：改资料、注册（含第三方、扫码登录完成时顺带的注册）按 tenancy.tenant_in_maintenance
 // 拒绝，登录、读资料照常，会员中心读到维护状态显示提示条；别的租户不受影响。写请求由中间件按路由在业务上下文里标出。
-func TestMemberPortalIsReadOnlyWhileTheTenantIsRestoringPostgres(t *testing.T) {
+func TestMemberPortalIsReadOnlyWhileTheTenantIsInMaintenancePostgres(t *testing.T) {
 	tenantID, otherTenant := pgtest.NewTenant(t), pgtest.NewTenant(t)
 	t.Cleanup(func() {
 		for _, query := range []string{"DELETE FROM shared.tenant_member_login_log WHERE tenant_id=$1", "DELETE FROM shared.tenant_member WHERE tenant_id=$1",
@@ -57,13 +57,13 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsRestoringPostgres(t *testing.T) {
 		sessions[tenant] = model.MemberPortalAuthenticatedInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
 			SessionId: claims.SessionId, SessionVersion: claims.SessionVersion}
 	}
-	if _, err := g.DB().Exec(read, `INSERT INTO public.tenant_maintenance (tenant_id, reason, task_id) VALUES ($1, 'restore', '1')`, tenantID); err != nil {
+	if _, err := g.DB().Exec(read, `INSERT INTO public.tenant_maintenance (tenant_id, started_by_name) VALUES ($1, 'admin')`, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	expectRestoring := func(name string, err error) {
 		t.Helper()
-		if message, _ := inputerror.Message(err); message.Key != "tenancy.tenant_restoring" {
-			t.Fatalf("%s must be rejected while the tenant is restoring, got %v", name, err)
+		if message, _ := inputerror.Message(err); message.Key != "tenancy.tenant_in_maintenance" {
+			t.Fatalf("%s must be rejected while the tenant is in maintenance, got %v", name, err)
 		}
 	}
 	auth := sessions[tenantID]
@@ -76,11 +76,11 @@ func TestMemberPortalIsReadOnlyWhileTheTenantIsRestoringPostgres(t *testing.T) {
 	}))
 	profile, err := Member().PortalProfile(read, &model.MemberPortalProfileInput{TenantId: auth.TenantId, MemberId: auth.MemberId, Username: auth.Username,
 		SessionId: auth.SessionId, SessionVersion: auth.SessionVersion})
-	if err != nil || !profile.TenantRestoring {
+	if err != nil || !profile.TenantInMaintenance {
 		t.Fatalf("a logged-in member must still read the profile and see the maintenance, got %+v err=%v", profile, err)
 	}
 	if _, err := Member().PortalLogin(read, &model.MemberPortalLoginInput{TenantId: tenantID, Username: auth.Username, Password: password}); err != nil {
-		t.Fatalf("logging in must go on while the tenant is restoring: %v", err)
+		t.Fatalf("logging in must go on while the tenant is in maintenance: %v", err)
 	}
 	other := sessions[otherTenant]
 	if err := Member().PortalUpdateProfile(write, &model.MemberPortalUpdateProfileInput{MemberPortalAuthenticatedInput: other, Nickname: "别的租户"}); err != nil {

@@ -23,8 +23,6 @@ type PortalSiteConfigRes struct {
 	AdminEntryEnabled      bool   `json:"adminEntryEnabled"`
 	DefaultHomePath        string `json:"defaultHomePath"`
 	RememberAccountEnabled bool   `json:"rememberAccountEnabled"`
-	MaintenanceEnabled     bool   `json:"maintenanceEnabled"`
-	MaintenanceMessage     string `json:"maintenanceMessage"`
 	Template               string `json:"template" dc:"官网模板：clean / gradient / midnight"`
 }
 

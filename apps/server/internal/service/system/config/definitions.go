@@ -171,10 +171,6 @@ const (
 var definitions = slices.Concat([]Definition{
 	{Key: "site.adminEntryEnabled", Group: "basic", Kind: KindBool, Default: "true"},
 	{Key: "tenant.defaultHomePath", Group: "basic", Kind: KindString, Default: "/analytics", Required: true, check: checkHomePath},
-	{Key: TenantMaintenanceEnabledKey, Group: "basic", Kind: KindBool, Default: "false"},
-	{Key: TenantMaintenanceMessageKey, Group: "basic", Kind: KindText},
-	{Key: PlatformMaintenanceEnabledKey, Group: "basic", Kind: KindBool, Default: "false", Platform: true},
-	{Key: PlatformMaintenanceMessageKey, Group: "basic", Kind: KindText, Platform: true},
 	{Key: "system.timezone", Group: "basic", Kind: KindTimezone, Default: "Asia/Shanghai", Required: true, Platform: true, check: checkTimezone},
 	{Key: RequestMaxBodyMbKey, Group: "basic", Kind: KindNumber, Default: "8", Min: 1, Max: 100, Platform: true},
 

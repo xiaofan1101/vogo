@@ -1,6 +1,6 @@
 import { copy } from './copy';
 import { DEVICE_ID_HEADER, getDeviceId } from './device-id';
-import { setTenantRestoring, TENANT_RESTORING_REASON } from './site/restore-notice';
+import { setTenantInMaintenance, TENANT_MAINTENANCE_REASON } from './site/maintenance-notice';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
 const TENANT_ID = import.meta.env.VITE_TENANT_ID || '';
@@ -125,8 +125,8 @@ export interface MemberProfile {
   registerIp: string;
   /** 注销后账号保留的年数。 */
   deletedRetentionYears: number;
-  /** 租户正在恢复数据：只能查看、不能修改，页面顶部显示提示条。 */
-  tenantRestoring: boolean;
+  /** 租户维护中（平台给这个租户设了维护，或平台整体维护）：只能查看、不能修改，页面顶部显示提示条。 */
+  tenantInMaintenance: boolean;
 }
 
 export interface CheckinStatus {
@@ -271,8 +271,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     unauthorizedHandler?.();
   }
   const body = await readResponseBody(response);
-  if (body?.reason === TENANT_RESTORING_REASON) {
-    setTenantRestoring(true);
+  if (body?.reason === TENANT_MAINTENANCE_REASON) {
+    setTenantInMaintenance(true);
   }
   if (!response.ok || body?.code !== 0) {
     throw new ApiError(

@@ -1,8 +1,10 @@
 package backup
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,21 +29,37 @@ import (
 	systemattachment "vogo/internal/service/system/attachment"
 	systemconfig "vogo/internal/service/system/config"
 	systemstorage "vogo/internal/service/system/storage"
+	"vogo/internal/test/bizfixture"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
-// fakeS3 记录收到的 PUT 请求路径，回复 200。
+// fakeS3 记录收到的整个上传（PUT）的路径和分片上传的每一片，回复 200；分片上传按 S3 的格式回复编号、ETag 和合并结果。
 type fakeS3 struct {
-	mu   sync.Mutex
-	puts []string
+	mu        sync.Mutex
+	puts      []string
+	parts     []int64
+	completed int
 }
 
 func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodPut {
-		f.mu.Lock()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	query := r.URL.Query()
+	switch {
+	case r.Method == http.MethodPost && query.Has("uploads"):
+		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult><Bucket>backups</Bucket><Key>k</Key><UploadId>upload-1</UploadId></InitiateMultipartUploadResult>`)
+		return
+	case r.Method == http.MethodPut && query.Has("partNumber"):
+		size, _ := io.Copy(io.Discard, r.Body)
+		f.parts = append(f.parts, size)
+		w.Header().Set("ETag", `"etag-`+query.Get("partNumber")+`"`)
+	case r.Method == http.MethodPost && query.Has("uploadId"):
+		f.completed++
+		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><CompleteMultipartUploadResult><Location>l</Location><Bucket>backups</Bucket><Key>k</Key><ETag>"done"</ETag></CompleteMultipartUploadResult>`)
+		return
+	case r.Method == http.MethodPut:
 		f.puts = append(f.puts, r.URL.Path)
-		f.mu.Unlock()
 	}
 	w.WriteHeader(http.StatusOK)
 }
@@ -141,8 +159,8 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	}
 
 	// 待上传的备份文件放在测试临时目录：上传只读这个文件，不检查它在不在备份目录里。
-	local := filepath.Join(t.TempDir(), tenantId+"-test.json")
-	if err := os.WriteFile(local, []byte(`{}`), 0o600); err != nil {
+	local := filepath.Join(t.TempDir(), tenantId+"-test.zip")
+	if err := os.WriteFile(local, []byte("PK"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := syncTenantBackupObject(ctx, tenantId, local, job.storageConfigId)
@@ -164,6 +182,10 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 		t.Fatalf("改选存储后，旧备份仍从当初的存储下载, got %s", transfer.Url)
 	}
 
+	// 同一租户同时只能有一个排队的备份：先把上一份标成做完。
+	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant_backup_record SET status='success', finished_at=NOW() WHERE id=$1", job.id); err != nil {
+		t.Fatal(err)
+	}
 	chooseBackupStorage(t, ctx, 0)
 	localJob, err := TenantBackup().createExportJob(ctx, tenantBackupExportOptions{tenantId: tenantId, backupType: "manual"})
 	if err != nil {
@@ -171,5 +193,47 @@ func TestBackupsUseTheStorageChosenWhenCreatedPostgres(t *testing.T) {
 	}
 	if localRecord := loadBackupRecord(t, ctx, localJob.id); localRecord.StorageConfigId != 0 || localRecord.Driver != "local" {
 		t.Fatalf("选本地目录时只存本地, got storage=%d driver=%s", localRecord.StorageConfigId, localRecord.Driver)
+	}
+}
+
+// 超过存储一次 PUT 上限的备份文件分片上传：按分片大小切片依次上传，再合并；超过最多片数时上传前报文件太大。
+func TestLargeBackupsUseMultipartUploadPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	useLoopbackObjectStorageClient(t)
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: snowflake.GenID()})
+	store := &fakeS3{}
+	server := httptest.NewServer(store)
+	t.Cleanup(server.Close)
+	configId := createBackupS3Config(t, ctx, "分片上传", server.URL)
+	previousLimit, previousPart := tenantBackupSinglePutLimit, tenantBackupPartSize
+	tenantBackupSinglePutLimit = func(string) int64 { return 1000 }
+	tenantBackupPartSize = 1024
+	t.Cleanup(func() { tenantBackupSinglePutLimit, tenantBackupPartSize = previousLimit, previousPart })
+	tenantId := fmt.Sprintf("bkmp_%d", snowflake.GenID()%1_000_000_000)
+
+	local := filepath.Join(t.TempDir(), tenantId+"-test.zip")
+	if err := os.WriteFile(local, bytes.Repeat([]byte("z"), 2600), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncTenantBackupObject(ctx, tenantId, local, configId); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(store.parts) != "[1024 1024 552]" || store.completed != 1 || len(store.puts) != 0 {
+		t.Fatalf("a file over the single PUT limit must be uploaded in parts, got parts=%v completed=%d puts=%v", store.parts, store.completed, store.puts)
+	}
+
+	tenantBackupPartSize = 1 << 20
+	tooLarge := filepath.Join(t.TempDir(), tenantId+"-large.zip")
+	file, err := os.Create(tooLarge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Truncate(tenantBackupPartSize*tenantBackupMaxParts + 1); err != nil {
+		t.Fatal(err)
+	}
+	_ = file.Close()
+	_, err = syncTenantBackupObject(ctx, tenantId, tooLarge, configId)
+	if e := bizfixture.ExpectClientError(err, "storage.object_too_large"); e != nil {
+		t.Fatal(e)
 	}
 }

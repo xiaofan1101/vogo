@@ -14,32 +14,39 @@ import (
 	"vogo/internal/test/pgtest"
 )
 
-// 剔除的列整列不出现；密文配置项和配置发布快照里的密文值置空，其余值原样保留。
+// redactRow 剔除一行，返回剔除后的列。
+func redactRow(t *testing.T, qualified, line string) map[string]json.RawMessage {
+	t.Helper()
+	redacted, err := redactDataExportRow(qualified, []byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row map[string]json.RawMessage
+	if err := json.Unmarshal(redacted, &row); err != nil {
+		t.Fatal(err)
+	}
+	return row
+}
+
+// 剔除的列整列不出现；密文配置项和配置发布快照里的密文值置空，其余值原样保留；不涉及剔除的表原样写出。
 func TestDataExportRedactsSecretColumnsAndValues(t *testing.T) {
-	users, err := redactDataExportTable("shared.admin_user", json.RawMessage(`[{"id":1,"username":"a","password":"hash","mfa_secret":"s","mfa_recovery_codes":["x"],"email":"a@example.com"}]`))
-	if err != nil {
-		t.Fatal(err)
+	user := redactRow(t, "shared.admin_user", `{"id":1,"username":"a","password":"hash","mfa_secret":"s","mfa_recovery_codes":["x"],"email":"a@example.com"}`)
+	if user["password"] != nil || user["mfa_secret"] != nil || user["mfa_recovery_codes"] != nil || string(user["email"]) != `"a@example.com"` {
+		t.Fatalf("secret columns must be removed and business columns kept, got %v", user)
 	}
-	if len(users) != 1 || users[0]["password"] != nil || users[0]["mfa_secret"] != nil || users[0]["mfa_recovery_codes"] != nil || string(users[0]["email"]) != `"a@example.com"` {
-		t.Fatalf("secret columns must be removed and business columns kept, got %v", users)
+	secret := redactRow(t, "shared.config_item", `{"key":"db.password","value":"vogo:e1:cipher","is_secret":true}`)
+	plain := redactRow(t, "shared.config_item", `{"key":"name","value":"plain","is_secret":false}`)
+	if string(secret["value"]) != `""` || string(plain["value"]) != `"plain"` {
+		t.Fatalf("only secret config values are blanked, got %v %v", secret, plain)
 	}
-	items, err := redactDataExportTable("shared.config_item", json.RawMessage(`[{"key":"db.password","value":"vogo:e1:cipher","is_secret":true},{"key":"name","value":"plain","is_secret":false}]`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(items[0]["value"]) != `""` || string(items[1]["value"]) != `"plain"` {
-		t.Fatalf("only secret config values are blanked, got %v", items)
-	}
-	releases, err := redactDataExportTable("shared.config_release", json.RawMessage(`[{"id":1,"snapshot":{"db.password":{"value":"vogo:e1:cipher","valueType":"secret","secret":true},"name":{"value":"plain","valueType":"string","secret":false}}}]`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot := string(releases[0]["snapshot"])
+	release := redactRow(t, "shared.config_release", `{"id":1,"snapshot":{"db.password":{"value":"vogo:e1:cipher","valueType":"secret","secret":true},"name":{"value":"plain","valueType":"string","secret":false}}}`)
+	snapshot := string(release["snapshot"])
 	if strings.Contains(snapshot, "vogo:e1:") || !strings.Contains(snapshot, `"plain"`) {
 		t.Fatalf("secret values in release snapshots must be blanked, got %s", snapshot)
 	}
-	if rows, err := redactDataExportTable("public.tenant", json.RawMessage(`{"id":"t1","name":"租户"}`)); err != nil || len(rows) != 1 {
-		t.Fatalf("the tenant row object must be exported as a one-row array, got %v %v", rows, err)
+	tenant := `{"id":"t1","name":"租户"}`
+	if redacted, err := redactDataExportRow("public.tenant", []byte(tenant)); err != nil || string(redacted) != tenant {
+		t.Fatalf("tables without redaction must be written unchanged, got %s %v", redacted, err)
 	}
 }
 

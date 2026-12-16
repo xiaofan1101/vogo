@@ -1693,6 +1693,12 @@
     },
     {
       "classification": "internal",
+      "columns": ["id", "started_at", "started_by", "started_by_name"],
+      "owner": "",
+      "table": "platform_maintenance"
+    },
+    {
+      "classification": "internal",
       "columns": [],
       "owner": "",
       "table": "platform_member_oauth_app"
@@ -2171,6 +2177,7 @@
         "started_at",
         "finished_at",
         "expires_at",
+        "progress",
         "storage_config_id"
       ],
       "owner": "tenant:backup",
@@ -2227,7 +2234,7 @@
     },
     {
       "classification": "internal",
-      "columns": ["tenant_id", "reason", "task_id", "started_at", "started_by", "started_by_name"],
+      "columns": ["tenant_id", "started_at", "started_by", "started_by_name"],
       "owner": "",
       "table": "tenant_maintenance"
     },
@@ -25747,6 +25754,48 @@
           "writable": false
         },
         {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "archiveError",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "归档失败的原因",
+          "nameEn": "Archive error",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "archiveState",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "删除前归档的进度",
+          "nameEn": "Archive state",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "backupId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "备份",
+          "nameEn": "Backup id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
           "allowedModes": ["hidden", "readonly", "editable"],
           "code": "contactEmail",
           "column": "contact_email",
@@ -25837,18 +25886,18 @@
           "writable": true
         },
         {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "maintenanceReason",
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "maintenance",
           "column": "",
           "columnPath": [],
-          "defaultMode": "readonly",
+          "defaultMode": "editable",
           "fixedReason": "",
           "group": "business",
-          "name": "维护原因（恢复数据中）",
-          "nameEn": "Maintenance reason",
+          "name": "维护中",
+          "nameEn": "Maintenance",
           "output": true,
           "sensitive": false,
-          "writable": false
+          "writable": true
         },
         {
           "allowedModes": ["hidden", "readonly"],
@@ -25872,22 +25921,8 @@
           "defaultMode": "readonly",
           "fixedReason": "",
           "group": "business",
-          "name": "发起恢复的人",
+          "name": "设维护的人",
           "nameEn": "Maintenance started by name",
-          "output": true,
-          "sensitive": false,
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
-          "code": "maintenanceTaskId",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "维护对应的恢复任务",
-          "nameEn": "Maintenance task id",
           "output": true,
           "sensitive": false,
           "writable": false
@@ -25949,6 +25984,48 @@
           "output": true,
           "sensitive": false,
           "sources": ["tenant.packageId"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "platformMaintenance",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "平台整体维护中",
+          "nameEn": "Platform maintenance",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "platformMaintenanceStartedAt",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "平台整体维护开始时间",
+          "nameEn": "Platform maintenance started at",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "platformMaintenanceStartedByName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "设平台整体维护的人",
+          "nameEn": "Platform maintenance started by name",
+          "output": true,
+          "sensitive": false,
           "writable": false
         },
         {
@@ -26146,6 +26223,20 @@
           "group": "business",
           "name": "存储用量",
           "nameEn": "Storage usage",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "taskRunning",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "有进行中的备份、归档或恢复",
+          "nameEn": "Task running",
           "output": true,
           "sensitive": false,
           "writable": false
@@ -26877,6 +26968,20 @@
           "group": "fixed",
           "name": "路径",
           "nameEn": "Path",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "progress",
+          "column": "progress",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "进度",
+          "nameEn": "Progress",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -31408,6 +31513,8 @@
       "inputs": {},
       "operation": "TenantList",
       "outputs": {
+        "items[].archiveError": "tenant.archiveError",
+        "items[].archiveState": "tenant.archiveState",
         "items[].contactName": "tenant.contactName",
         "items[].contactPhone": "tenant.contactPhone",
         "items[].createdAt": "tenant.createdAt",
@@ -31415,18 +31522,21 @@
         "items[].createdByName": "tenant.createdByName",
         "items[].domain": "tenant.domain",
         "items[].expireAt": "tenant.expireAt",
-        "items[].maintenanceReason": "tenant.maintenanceReason",
+        "items[].maintenance": "tenant.maintenance",
         "items[].maintenanceStartedAt": "tenant.maintenanceStartedAt",
         "items[].maintenanceStartedByName": "tenant.maintenanceStartedByName",
-        "items[].maintenanceTaskId": "tenant.maintenanceTaskId",
         "items[].name": "tenant.name",
         "items[].packageId": "tenant.packageId",
         "items[].packageName": "tenant.packageName",
         "items[].sort": "tenant.sort",
         "items[].status": "tenant.status",
+        "items[].taskRunning": "tenant.taskRunning",
         "items[].updatedAt": "tenant.updatedAt",
         "items[].updatedBy": "tenant.updatedBy",
-        "items[].updatedByName": "tenant.updatedByName"
+        "items[].updatedByName": "tenant.updatedByName",
+        "platformMaintenance": "tenant.platformMaintenance",
+        "platformMaintenanceStartedAt": "tenant.platformMaintenanceStartedAt",
+        "platformMaintenanceStartedByName": "tenant.platformMaintenanceStartedByName"
       },
       "queries": {
         "contactName": "tenant.contactName",
@@ -33273,6 +33383,16 @@
       "recordKey": "id",
       "resource": "tenant:package"
     },
+    "POST /admin/platform/tenant/archive": {
+      "inputs": {},
+      "operation": "TenantArchive",
+      "outputs": {
+        "backupId": "tenant.backupId"
+      },
+      "queries": {},
+      "recordKey": "id",
+      "resource": "tenant"
+    },
     "POST /admin/platform/tenant/delete": {
       "inputs": {},
       "operation": "TenantDelete",
@@ -33303,6 +33423,26 @@
       },
       "queries": {},
       "recordKey": "id",
+      "resource": "tenant"
+    },
+    "POST /admin/platform/tenant/maintenance": {
+      "inputs": {
+        "maintenance": "tenant.maintenance"
+      },
+      "operation": "TenantMaintenance",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "id",
+      "resource": "tenant"
+    },
+    "POST /admin/platform/tenant/platform-maintenance": {
+      "inputs": {
+        "maintenance": "tenant.maintenance"
+      },
+      "operation": "TenantPlatformMaintenance",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "",
       "resource": "tenant"
     },
     "POST /admin/platform/tenant/quota": {

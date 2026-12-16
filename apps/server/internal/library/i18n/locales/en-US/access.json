@@ -2,7 +2,6 @@
   "access.account_inactive": "Your account or identity source is no longer valid. Sign in again.",
   "access.audit_unavailable": "The audit service is temporarily unavailable. Try again later.",
   "access.auth_origin_untrusted": "The sign-in request origin is not trusted.",
-  "access.config_unavailable": "The system configuration is temporarily unavailable. Try again later.",
   "access.forbidden": "You do not have permission to perform this action.",
   "access.initial_password_change_required": "Change your initial password first.",
   "access.ip_blocked": "Access from your IP address is blocked.",

@@ -92,9 +92,9 @@
         "status": "狀態",
         "remark": "備註"
       },
-      "maintenanceHint": "還原期間租戶只能檢視、不能修改：從開始執行到還原結束（成功或失敗），這個租戶的後台管理員、會員入口和開放介面的修改都會被拒絕。"
+      "maintenanceHint": "還原會員資料前要先在「租戶管理 → 租戶列表」把租戶設為維護（只能查看、不能修改），還原結束後由你手動解除維護。"
     },
-    "restoreMaintenanceHint": "還原期間租戶只能檢視、不能修改：這個租戶的後台管理員、會員入口和開放介面的修改都會被拒絕，還原結束（成功或失敗）後自動解除。",
+    "restoreMaintenanceHint": "還原前要先在「租戶管理 → 租戶列表」把租戶設為維護（只能查看、不能修改），還原結束後由你手動解除維護。已刪除的租戶不用設維護。",
     "restoreQueued": "已提交還原，正在背景執行",
     "restoreStart": "開始還原",
     "restoreRecords": "還原記錄",
@@ -226,7 +226,9 @@
       "backupExport": "匯出備份",
       "backupRestore": "還原備份",
       "backupDownload": "下載備份",
-      "update": "修改租戶資料"
+      "update": "修改租戶資料",
+      "maintenance": "設為維護或解除維護",
+      "archive": "刪除前歸檔"
     },
     "contact": "聯絡人",
     "daysExpired": "已過期 {days} 天",
@@ -404,14 +406,37 @@
     "offlineHint": "線下收款不串接第三方，也沒有回呼：平台核實入帳後，在「訂閱訂單」中登記收款憑證以確認收款。"
   },
   "maintenance": {
-    "notice": "租戶正在還原資料，只能檢視",
     "tag": "維護中",
-    "taskId": "還原任務",
+    "hint": "這個租戶正在維護：現在只能查看，不能新增、修改或刪除資料。維護結束後會自動恢復，請稍後再操作。",
+    "platformHint": "平台正在維護：現在只能查看，不能新增、修改或刪除資料。維護結束後會自動恢復，請稍後再操作。",
+    "platformDescription": "平台整體維護：平台租戶以外的全部租戶只能查看、不能修改",
     "startedAt": "開始時間",
     "startedBy": "發起人",
-    "reasons": {
-      "restore": "還原回原租戶",
-      "member_restore": "還原會員資料"
-    }
+    "enter": "設為維護",
+    "leave": "解除維護",
+    "enterConfirm": "把租戶「{name}」設為維護？維護期間這個租戶的後台、會員入口和開放介面都只能查看、不能修改。備份、還原、歸檔和刪除都要先設為維護。",
+    "leaveConfirm": "解除租戶「{name}」的維護？解除後租戶恢復正常使用。有進行中的備份、歸檔或還原時不能解除。",
+    "enterSuccess": "已設為維護",
+    "leaveSuccess": "已解除維護",
+    "platformEnter": "平台整體維護",
+    "platformLeave": "解除平台整體維護",
+    "platformEnterConfirm": "讓平台整體進入維護？平台租戶以外的全部租戶都只能查看、不能修改，直到你解除。",
+    "platformLeaveConfirm": "解除平台整體維護？單獨設了維護的租戶仍在維護中。"
+  },
+  "deletion": {
+    "action": "刪除",
+    "title": "刪除租戶",
+    "confirm": "刪除租戶「{name}」？刪除後租戶不能再使用，30 天後清除資料，在那之前可以從歸檔還原。",
+    "success": "租戶已刪除",
+    "archive": "歸檔",
+    "archiveConfirm": "為租戶「{name}」產生刪除前歸檔？歸檔在背景進行，完成後才能刪除。",
+    "archiveQueued": "已開始歸檔，完成後就可以刪除",
+    "archiving": "歸檔中",
+    "archived": "已歸檔",
+    "archiveFailed": "歸檔失敗",
+    "needArchiveHint": "沒有可用的歸檔：請先歸檔，歸檔完成後才能刪除",
+    "archivingHint": "正在歸檔，完成後才能刪除",
+    "archiveFailedHint": "歸檔失敗，請重新歸檔後再刪除",
+    "taskRunningHint": "這個租戶有進行中的備份、歸檔或還原，請等它結束"
   }
 }

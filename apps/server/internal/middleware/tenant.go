@@ -23,8 +23,8 @@ import (
 type tenantIsolationInfo struct {
 	Id     string `json:"id"`
 	Status int    `json:"status"`
-	// Restoring 是租户在恢复数据（维护中），和租户状态在同一条查询里带出。
-	Restoring bool `json:"restoring"`
+	// InMaintenance 是租户在维护中，和租户状态在同一条查询里带出。
+	InMaintenance bool `json:"in_maintenance"`
 }
 
 // TenantResolver 租户解析中间件
@@ -62,7 +62,7 @@ func TenantResolver(r *ghttp.Request) {
 	tenantColumns := dao.Tenant.Columns()
 	err := pgmodel.Public(ctx, dao.Tenant).
 		// 多个参数的 Fields 只保留表里有的列，会丢掉 EXISTS 表达式，所以拼成一个字符串。
-		Fields(tenantColumns.Id+","+tenantColumns.Status+","+tenancy.RestoringColumn("tenant.id")).
+		Fields(tenantColumns.Id+","+tenantColumns.Status+","+tenancy.MaintenanceColumn("tenant.id")).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
 		Scan(&tenant)
@@ -96,9 +96,9 @@ func TenantResolver(r *ghttp.Request) {
 			return
 		}
 	}
-	// 恢复数据期间（维护中）只能看、不能改：写请求一律拒绝，过期租户的只读白名单（续费、数据导出）也不放行。
+	// 维护期间只能看、不能改：写请求一律拒绝，过期租户的只读白名单（续费、数据导出）也不放行。
 	// 平台管理员操作这个租户时请求的租户是平台租户，不受影响。
-	if err := tenancy.RejectRestoringWrite(ctx, tenant.Restoring); err != nil {
+	if err := tenancy.RejectMaintenanceWrite(ctx, tenant.InMaintenance); err != nil {
 		r.SetError(err)
 		return
 	}

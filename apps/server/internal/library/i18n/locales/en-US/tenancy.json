@@ -6,5 +6,5 @@
   "tenancy.tenant_grace": "Your tenant is in the grace period. Renew it soon.",
   "tenancy.tenant_id_invalid": "The tenant ID can only contain lowercase letters, digits, and underscores, with 1 to 32 characters.",
   "tenancy.tenant_mismatch": "The tenant ID does not match your sign-in credentials.",
-  "tenancy.tenant_restoring": "This tenant is restoring data. Try again later."
+  "tenancy.tenant_in_maintenance": "This tenant is under maintenance: you can view data but cannot change it."
 }

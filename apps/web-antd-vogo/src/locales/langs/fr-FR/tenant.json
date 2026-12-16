@@ -92,9 +92,9 @@
         "status": "Statut",
         "remark": "Remarque"
       },
-      "maintenanceHint": "Pendant la restauration, le locataire est en lecture seule : du début de l’exécution jusqu’à la fin ou l’échec, les modifications de ses administrateurs, du portail membres et des API ouvertes sont refusées."
+      "maintenanceHint": "Avant de restaurer les profils membres, mettez le locataire en maintenance dans Gestion des locataires → Liste des locataires (lecture seule, aucune modification). Terminez vous-même la maintenance après la restauration."
     },
-    "restoreMaintenanceHint": "Pendant la restauration, le locataire est en lecture seule : les modifications de ses administrateurs, du portail membres et des API ouvertes sont refusées. Cela prend fin automatiquement quand la restauration se termine ou échoue.",
+    "restoreMaintenanceHint": "Avant la restauration, mettez le locataire en maintenance dans Gestion des locataires → Liste des locataires (lecture seule, aucune modification). Terminez vous-même la maintenance après la restauration. Ce n’est pas nécessaire pour un locataire supprimé.",
     "restoreQueued": "La restauration a été envoyée et s’exécute en arrière-plan.",
     "restoreStart": "Lancer la restauration",
     "restoreRecords": "Historique des restaurations",
@@ -226,7 +226,9 @@
       "backupExport": "Exportation d'une sauvegarde",
       "backupRestore": "Restauration d'une sauvegarde",
       "backupDownload": "Téléchargement d'une sauvegarde",
-      "update": "Modification des informations du locataire"
+      "update": "Modification des informations du locataire",
+      "maintenance": "Démarrer ou terminer la maintenance",
+      "archive": "Archive avant suppression"
     },
     "contact": "Contact",
     "daysExpired": "Expiré depuis {days} jours",
@@ -404,14 +406,37 @@
     "offlineHint": "L'encaissement hors ligne ne passe par aucun tiers et n'a pas de rappel : après avoir vérifié la réception des fonds, la plateforme confirme l'encaissement en enregistrant le justificatif dans « Commandes d'abonnement »."
   },
   "maintenance": {
-    "notice": "Ce locataire restaure ses données : lecture seule",
     "tag": "En maintenance",
-    "taskId": "Tâche de restauration",
+    "hint": "Ce locataire est en maintenance : vous pouvez consulter les données, mais pas en ajouter, modifier ou supprimer. Tout redevient normal à la fin de la maintenance, réessayez plus tard.",
+    "platformHint": "La plateforme est en maintenance : vous pouvez consulter les données, mais pas en ajouter, modifier ou supprimer. Tout redevient normal à la fin de la maintenance, réessayez plus tard.",
+    "platformDescription": "Maintenance de la plateforme : tous les locataires sauf celui de la plateforme passent en lecture seule",
     "startedAt": "Début",
     "startedBy": "Lancé par",
-    "reasons": {
-      "restore": "Restauration du locataire",
-      "member_restore": "Restauration des profils de membres"
-    }
+    "enter": "Mettre en maintenance",
+    "leave": "Terminer la maintenance",
+    "enterConfirm": "Mettre le locataire « {name} » en maintenance ? Pendant la maintenance, la console, le portail membre et l’API ouverte sont en lecture seule. Sauvegarde, restauration, archivage et suppression exigent d’abord la maintenance.",
+    "leaveConfirm": "Terminer la maintenance du locataire « {name} » ? Le locataire reprend un usage normal. Impossible tant qu’une sauvegarde, un archivage ou une restauration est en cours.",
+    "enterSuccess": "Maintenance démarrée",
+    "leaveSuccess": "Maintenance terminée",
+    "platformEnter": "Maintenance de la plateforme",
+    "platformLeave": "Terminer la maintenance de la plateforme",
+    "platformEnterConfirm": "Mettre toute la plateforme en maintenance ? Tous les locataires sauf celui de la plateforme passent en lecture seule jusqu’à ce que vous y mettiez fin.",
+    "platformLeaveConfirm": "Terminer la maintenance de la plateforme ? Les locataires mis en maintenance individuellement y restent."
+  },
+  "deletion": {
+    "action": "Supprimer",
+    "title": "Supprimer le locataire",
+    "confirm": "Supprimer le locataire « {name} » ? Il ne pourra plus être utilisé. Ses données sont purgées après 30 jours et peuvent être restaurées depuis l’archive d’ici là.",
+    "success": "Locataire supprimé",
+    "archive": "Archiver",
+    "archiveConfirm": "Créer une archive avant suppression pour le locataire « {name} » ? L’archivage se fait en arrière-plan ; la suppression est possible une fois terminé.",
+    "archiveQueued": "Archivage lancé ; vous pourrez supprimer une fois terminé",
+    "archiving": "Archivage en cours",
+    "archived": "Archivé",
+    "archiveFailed": "Échec de l’archivage",
+    "needArchiveHint": "Aucune archive utilisable : archivez d’abord, la suppression sera possible une fois terminé",
+    "archivingHint": "Archivage en cours ; suppression possible une fois terminé",
+    "archiveFailedHint": "L’archivage a échoué ; archivez à nouveau avant de supprimer",
+    "taskRunningHint": "Une sauvegarde, un archivage ou une restauration est en cours pour ce locataire ; attendez la fin"
   }
 }

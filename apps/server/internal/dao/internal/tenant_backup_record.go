@@ -43,6 +43,7 @@ type TenantBackupRecordColumns struct {
 	StartedAt       string // 最近一次执行开始时间
 	FinishedAt      string // 最终完成时间
 	ExpiresAt       string // 数据导出文件和下载资格的到期时间；仅 data_export 有值
+	Progress        string // 人工备份、删除前归档的断点：做完的表和进行中的表写到哪一批（主键、行数、压缩片段的长度和校验状态），中断后接着做
 	StorageConfigId string // 文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套
 }
 
@@ -70,6 +71,7 @@ var tenantBackupRecordColumns = TenantBackupRecordColumns{
 	StartedAt:       "started_at",
 	FinishedAt:      "finished_at",
 	ExpiresAt:       "expires_at",
+	Progress:        "progress",
 	StorageConfigId: "storage_config_id",
 }
 

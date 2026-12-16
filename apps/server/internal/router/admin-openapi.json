@@ -17602,8 +17602,8 @@
           "tenantId": {
             "type": "string"
           },
-          "tenantMaintenanceReason": {
-            "description": "租户在恢复数据时的原因：restore 恢复回原租户，member_restore 从备份恢复会员资料；不在维护中时为空",
+          "tenantMaintenance": {
+            "description": "维护范围：tenant 这个租户单独设的维护，platform 平台整体维护；不在维护中时为空",
             "type": "string"
           },
           "tenantMaintenanceStartedAt": {
@@ -23526,6 +23526,26 @@
         },
         "type": "object"
       },
+      "admin.tenant.TenantArchiveReq": {
+        "properties": {
+          "id": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.TenantArchiveRes": {
+        "properties": {
+          "backupId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.tenant.TenantBackupDownloadReq": {
         "properties": {
           "id": {
@@ -23997,6 +24017,12 @@
       },
       "admin.tenant.TenantItem": {
         "properties": {
+          "archiveError": {
+            "type": "string"
+          },
+          "archiveState": {
+            "type": "string"
+          },
           "contactName": {
             "type": "string"
           },
@@ -24021,16 +24047,13 @@
           "id": {
             "type": "string"
           },
-          "maintenanceReason": {
-            "type": "string"
+          "maintenance": {
+            "type": "boolean"
           },
           "maintenanceStartedAt": {
             "type": "string"
           },
           "maintenanceStartedByName": {
-            "type": "string"
-          },
-          "maintenanceTaskId": {
             "type": "string"
           },
           "name": {
@@ -24049,6 +24072,9 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "taskRunning": {
+            "type": "boolean"
           },
           "updatedAt": {
             "type": "string"
@@ -24108,11 +24134,39 @@
             },
             "type": "array"
           },
+          "platformMaintenance": {
+            "type": "boolean"
+          },
+          "platformMaintenanceStartedAt": {
+            "type": "string"
+          },
+          "platformMaintenanceStartedByName": {
+            "type": "string"
+          },
           "total": {
             "format": "int32",
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "admin.tenant.TenantMaintenanceReq": {
+        "properties": {
+          "id": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "maintenance": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.tenant.TenantMaintenanceRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.tenant.TenantMemberRestoreCreateReq": {
@@ -24710,6 +24764,18 @@
         },
         "type": "object"
       },
+      "admin.tenant.TenantPlatformMaintenanceReq": {
+        "properties": {
+          "maintenance": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.tenant.TenantPlatformMaintenanceRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.tenant.TenantProvisionCancelReq": {
         "properties": {
           "id": {
@@ -24835,12 +24901,6 @@
           },
           "logoDark": {
             "description": "暗色 Logo，空表示使用 Logo",
-            "type": "string"
-          },
-          "maintenanceEnabled": {
-            "type": "boolean"
-          },
-          "maintenanceMessage": {
             "type": "string"
           },
           "name": {
@@ -25733,12 +25793,6 @@
           },
           "logo": {
             "description": "Logo，空表示使用内置 Logo",
-            "type": "string"
-          },
-          "maintenanceEnabled": {
-            "type": "boolean"
-          },
-          "maintenanceMessage": {
             "type": "string"
           },
           "name": {
@@ -27526,8 +27580,8 @@
           "tenantId": {
             "type": "string"
           },
-          "tenantRestoring": {
-            "description": "租户正在恢复数据：只能查看、不能修改",
+          "tenantInMaintenance": {
+            "description": "租户维护中：只能查看、不能修改",
             "type": "boolean"
           },
           "userId": {
@@ -64974,6 +65028,97 @@
         "x-response-type": "TenantAdminListRes"
       }
     },
+    "/api/v1/admin/platform/tenant/archive": {
+      "post": {
+        "operationId": "TenantArchive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.TenantArchiveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantArchiveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除前归档",
+        "tags": [
+          "租户管理"
+        ],
+        "x-permission": "tenant:delete",
+        "x-request-type": "TenantArchiveReq",
+        "x-response-type": "TenantArchiveRes"
+      }
+    },
     "/api/v1/admin/platform/tenant/delete": {
       "post": {
         "operationId": "TenantDelete",
@@ -65397,6 +65542,187 @@
         "x-permission": "tenant:list",
         "x-request-type": "TenantListReq",
         "x-response-type": "TenantListRes"
+      }
+    },
+    "/api/v1/admin/platform/tenant/maintenance": {
+      "post": {
+        "operationId": "TenantMaintenance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.TenantMaintenanceReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantMaintenanceRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "设为维护或解除维护",
+        "tags": [
+          "租户管理"
+        ],
+        "x-permission": "tenant:status",
+        "x-request-type": "TenantMaintenanceReq",
+        "x-response-type": "TenantMaintenanceRes"
+      }
+    },
+    "/api/v1/admin/platform/tenant/platform-maintenance": {
+      "post": {
+        "operationId": "TenantPlatformMaintenance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.tenant.TenantPlatformMaintenanceReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.tenant.TenantPlatformMaintenanceRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "平台整体维护或解除",
+        "tags": [
+          "租户管理"
+        ],
+        "x-permission": "tenant:status",
+        "x-request-type": "TenantPlatformMaintenanceReq",
+        "x-response-type": "TenantPlatformMaintenanceRes"
       }
     },
     "/api/v1/admin/platform/tenant/provision/cancel": {

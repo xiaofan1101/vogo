@@ -14,16 +14,28 @@ export namespace TenantApi {
     expireAt: string;
     status: number;
     sort: number;
-    /**
-     * 维护状态（恢复数据期间只能查看、不能修改）：空表示不在维护中，restore 恢复回原租户，member_restore 从备份恢复会员资料
-     */
-    maintenanceReason: '' | 'member_restore' | 'restore';
-    /** 维护对应的恢复任务编号 */
-    maintenanceTaskId: string;
+    /** 平台给这个租户单独设了维护（只能查看、不能修改；归档、删除只认这种维护） */
+    maintenance: boolean;
     /** 进入维护的时间 */
     maintenanceStartedAt: string;
-    /** 发起恢复的平台用户的账号名 */
+    /** 设维护的平台用户的账号名 */
     maintenanceStartedByName: string;
+    /**
+     * 这次维护开始之后最近一次删除前归档：空表示还没有归档；archiving 排队或进行中；ready 已完成，可以删除；
+     * failed 失败，archiveError 是原因，可以重新归档
+     */
+    archiveState: '' | 'archiving' | 'failed' | 'ready';
+    archiveError: string;
+    /** 有排队或进行中的备份、归档或恢复：这时不能解除维护、不能删除 */
+    taskRunning: boolean;
+  }
+  /** 租户列表：platformMaintenance 为 true 时平台整体维护中，后两项是进入维护的时间和设维护的人 */
+  export interface ListResult {
+    items: Item[];
+    total: number;
+    platformMaintenance: boolean;
+    platformMaintenanceStartedAt: string;
+    platformMaintenanceStartedByName: string;
   }
   export interface Detail {
     id: string;
@@ -155,12 +167,9 @@ export namespace TenantApi {
 
 /** 获取租户列表 */
 export async function getTenantListApi(params: TenantApi.ListParams) {
-  return requestClient.get<{ items: TenantApi.Item[]; total: number }>(
-    '/admin/platform/tenant/list',
-    {
-      params,
-    },
-  );
+  return requestClient.get<TenantApi.ListResult>('/admin/platform/tenant/list', {
+    params,
+  });
 }
 
 /** 获取租户详情 */
@@ -200,9 +209,24 @@ export async function cancelTenantProvisionApi(id: string) {
   return requestClient.post('/admin/platform/tenant/provision/cancel', { id });
 }
 
-/** 删除租户 */
+/** 删除租户：只能删除单独设了维护、并且这次维护开始之后归档完成的租户，删除立即执行 */
 export async function deleteTenantApi(ids: string[]) {
   return requestClient.post('/admin/platform/tenant/delete', { ids });
+}
+
+/** 删除前归档：租户要单独设了维护；接口只排归档就返回，归档完成后才能删除 */
+export async function archiveTenantApi(id: string) {
+  return requestClient.post<{ backupId: string }>('/admin/platform/tenant/archive', { id });
+}
+
+/** 平台整体进入维护或解除：平台租户以外的全部租户只能查看、不能修改 */
+export async function setPlatformMaintenanceApi(maintenance: boolean) {
+  return requestClient.post('/admin/platform/tenant/platform-maintenance', { maintenance });
+}
+
+/** 把租户设为维护（只能查看、不能修改）或解除维护 */
+export async function setTenantMaintenanceApi(id: string, maintenance: boolean) {
+  return requestClient.post('/admin/platform/tenant/maintenance', { id, maintenance });
 }
 
 /** 设置租户状态 */

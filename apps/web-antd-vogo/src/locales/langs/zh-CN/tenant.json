@@ -92,9 +92,9 @@
         "status": "状态",
         "remark": "备注"
       },
-      "maintenanceHint": "恢复期间租户只能查看、不能修改：从开始执行到恢复结束（成功或失败），这个租户的后台管理员、会员门户和开放接口的修改都会被拒绝。"
+      "maintenanceHint": "恢复会员资料前要先在「租户管理 → 租户列表」把租户设为维护（只能查看、不能修改），恢复结束后由你手动解除维护。"
     },
-    "restoreMaintenanceHint": "恢复期间租户只能查看、不能修改：这个租户的后台管理员、会员门户和开放接口的修改都会被拒绝，恢复结束（成功或失败）后自动解除。",
+    "restoreMaintenanceHint": "恢复前要先在「租户管理 → 租户列表」把租户设为维护（只能查看、不能修改），恢复结束后由你手动解除维护。已删除的租户不用设维护。",
     "restoreQueued": "已提交恢复，正在后台执行",
     "restoreStart": "开始恢复",
     "restoreRecords": "恢复记录",
@@ -226,7 +226,9 @@
       "backupExport": "导出备份",
       "backupRestore": "恢复备份",
       "backupDownload": "下载备份",
-      "update": "修改租户资料"
+      "update": "修改租户资料",
+      "maintenance": "设为维护或解除维护",
+      "archive": "删除前归档"
     },
     "contact": "联系人",
     "daysExpired": "已过期 {days} 天",
@@ -404,14 +406,37 @@
     "offlineHint": "线下收款不对接第三方，也没有回调：平台核实到账后，在“订阅订单”中登记收款凭证确认收款。"
   },
   "maintenance": {
-    "notice": "租户正在恢复数据，只能查看",
     "tag": "维护中",
-    "taskId": "恢复任务",
+    "hint": "这个租户正在维护：现在只能查看，不能新增、修改或删除数据。维护结束后会自动恢复，请稍后再操作。",
+    "platformHint": "平台正在维护：现在只能查看，不能新增、修改或删除数据。维护结束后会自动恢复，请稍后再操作。",
+    "platformDescription": "平台整体维护：平台租户以外的全部租户只能查看、不能修改",
     "startedAt": "开始时间",
     "startedBy": "发起人",
-    "reasons": {
-      "restore": "恢复回原租户",
-      "member_restore": "恢复会员资料"
-    }
+    "enter": "设为维护",
+    "leave": "解除维护",
+    "enterConfirm": "把租户「{name}」设为维护？维护期间这个租户的后台、会员门户和开放接口都只能查看、不能修改。备份、恢复、归档和删除都要先设为维护。",
+    "leaveConfirm": "解除租户「{name}」的维护？解除后租户恢复正常使用。有进行中的备份、归档或恢复时不能解除。",
+    "enterSuccess": "已设为维护",
+    "leaveSuccess": "已解除维护",
+    "platformEnter": "平台整体维护",
+    "platformLeave": "解除平台整体维护",
+    "platformEnterConfirm": "让平台整体进入维护？平台租户以外的全部租户都只能查看、不能修改，直到你解除。",
+    "platformLeaveConfirm": "解除平台整体维护？单独设了维护的租户仍在维护中。"
+  },
+  "deletion": {
+    "action": "删除",
+    "title": "删除租户",
+    "confirm": "删除租户「{name}」？删除后租户不能再使用，30 天后清除数据，在那之前可以从归档恢复。",
+    "success": "租户已删除",
+    "archive": "归档",
+    "archiveConfirm": "为租户「{name}」生成删除前归档？归档在后台进行，完成后才能删除。",
+    "archiveQueued": "已开始归档，完成后就可以删除",
+    "archiving": "归档中",
+    "archived": "已归档",
+    "archiveFailed": "归档失败",
+    "needArchiveHint": "没有可用的归档：请先归档，归档完成后才能删除",
+    "archivingHint": "正在归档，完成后才能删除",
+    "archiveFailedHint": "归档失败，请重新归档后再删除",
+    "taskRunningHint": "这个租户有进行中的备份、归档或恢复，请等它结束"
   }
 }

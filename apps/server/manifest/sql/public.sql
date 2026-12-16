@@ -133,10 +133,12 @@ CREATE TABLE public.tenant_backup_record (
     started_at timestamp with time zone,
     finished_at timestamp with time zone,
     expires_at timestamp with time zone,
+    progress jsonb DEFAULT '{}'::jsonb NOT NULL,
     storage_config_id bigint,
     CONSTRAINT tenant_backup_record_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_backup_attempts CHECK (attempts >= 0),
     CONSTRAINT chk_tenant_backup_type CHECK (type IN ('manual', 'archive', 'data_export')),
+    CONSTRAINT chk_tenant_backup_progress CHECK (jsonb_typeof(progress) = 'object'),
     CONSTRAINT chk_tenant_backup_status CHECK (status IN ('queued', 'running', 'success', 'failed', 'expired')),
     CONSTRAINT chk_tenant_backup_data_export_expiry CHECK ((type = 'data_export') = (expires_at IS NOT NULL)),
     CONSTRAINT chk_tenant_backup_expired_status CHECK (status <> 'expired' OR type = 'data_export'),
@@ -263,13 +265,19 @@ CREATE TABLE public.tenant_restore (
 -- public.tenant_maintenance
 CREATE TABLE public.tenant_maintenance (
     tenant_id character varying(32) NOT NULL,
-    reason character varying(16) NOT NULL,
-    task_id character varying(32) NOT NULL,
     started_at timestamp with time zone DEFAULT now() NOT NULL,
     started_by bigint DEFAULT 0 NOT NULL,
     started_by_name character varying(64) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_maintenance_pkey PRIMARY KEY (tenant_id),
-    CONSTRAINT chk_tenant_maintenance_reason CHECK (reason IN ('restore', 'member_restore'))
+    CONSTRAINT tenant_maintenance_pkey PRIMARY KEY (tenant_id)
+);
+-- public.platform_maintenance
+CREATE TABLE public.platform_maintenance (
+    id boolean DEFAULT true NOT NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_by bigint DEFAULT 0 NOT NULL,
+    started_by_name character varying(64) DEFAULT ''::character varying NOT NULL,
+    CONSTRAINT platform_maintenance_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_platform_maintenance_single CHECK (id)
 );
 -- public.tenant_order
 CREATE TABLE public.tenant_order (
@@ -437,7 +445,8 @@ CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
 CREATE INDEX idx_tenant_archive_purge ON public.tenant USING btree (purge_after, id) WHERE (deleted_at IS NOT NULL AND archive_status IN ('archived', 'purging') AND purge_after IS NOT NULL);
 CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
 -- public.tenant_backup_record indexes
-CREATE INDEX idx_tenant_backup_queue ON public.tenant_backup_record (next_attempt_at, created_at, id) WHERE status = 'queued' AND type = 'manual';
+CREATE INDEX idx_tenant_backup_queue ON public.tenant_backup_record (next_attempt_at, created_at, id) WHERE status = 'queued' AND type IN ('manual', 'archive');
+CREATE UNIQUE INDEX uk_tenant_backup_unfinished ON public.tenant_backup_record (tenant_id) WHERE type IN ('manual', 'archive') AND status IN ('queued', 'running');
 CREATE INDEX idx_tenant_backup_lease ON public.tenant_backup_record (lease_until, id) WHERE status = 'running';
 CREATE INDEX idx_tenant_backup_created ON public.tenant_backup_record USING btree (created_at);
 CREATE INDEX idx_tenant_backup_status_created ON public.tenant_backup_record USING btree (status, created_at DESC);
@@ -548,12 +557,15 @@ COMMENT ON COLUMN public.tenant_restore.error IS '失败或等待重试的原因
 COMMENT ON COLUMN public.tenant_restore.text_params IS 'error 的参数';
 COMMENT ON COLUMN public.tenant_restore.renamed_admins IS '恢复后账号名撞上、换了名字的管理员：[{id, from, to}]';
 COMMENT ON COLUMN public.tenant_restore.created_by_name IS '发起人的账号名，写恢复完成的操作日志用';
-COMMENT ON TABLE public.tenant_maintenance IS '租户维护状态：恢复数据期间租户只能看、不能改，一个租户最多一条，恢复结束（成功或最终失败）时删除';
-COMMENT ON COLUMN public.tenant_maintenance.reason IS '原因: restore 恢复回原租户/member_restore 从备份恢复会员资料';
-COMMENT ON COLUMN public.tenant_maintenance.task_id IS '对应的任务编号（tenant_restore.id 或 tenant_member_restore.id）';
+COMMENT ON TABLE public.tenant_maintenance IS '租户维护状态：平台在租户列表手动设为维护，维护期间租户只能看、不能改；备份、归档、恢复、删除都要先设维护。一个租户最多一条，平台手动解除或随租户删除';
 COMMENT ON COLUMN public.tenant_maintenance.started_at IS '进入维护的时间';
-COMMENT ON COLUMN public.tenant_maintenance.started_by IS '发起恢复的平台用户';
-COMMENT ON COLUMN public.tenant_maintenance.started_by_name IS '发起恢复的平台用户的账号名';
+COMMENT ON COLUMN public.tenant_maintenance.started_by IS '设为维护的平台用户';
+COMMENT ON COLUMN public.tenant_maintenance.started_by_name IS '设为维护的平台用户的账号名';
+COMMENT ON TABLE public.platform_maintenance IS '平台整体维护：有这一行时平台租户以外的全部租户只能看、不能改，平台手动解除';
+COMMENT ON COLUMN public.platform_maintenance.id IS '固定为 true，保证只有一行';
+COMMENT ON COLUMN public.platform_maintenance.started_at IS '进入维护的时间';
+COMMENT ON COLUMN public.platform_maintenance.started_by IS '设为维护的平台用户';
+COMMENT ON COLUMN public.platform_maintenance.started_by_name IS '设为维护的平台用户的账号名';
 COMMENT ON TABLE public.tenant_backup_record IS '租户备份记录表';
 COMMENT ON COLUMN public.tenant_backup_record.attempts IS '已领取执行次数，恢复重试也计入';
 COMMENT ON COLUMN public.tenant_backup_record.lease_token IS '当前执行租约标识，防止过期执行者覆盖结果';
@@ -567,6 +579,7 @@ COMMENT ON COLUMN public.tenant_backup_record.expires_at IS '数据导出文件�
 COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss/cos/us3，非 local 时与 storage_config_id 对应的存储配置一致';
 COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
 COMMENT ON COLUMN public.tenant_backup_record.storage_config_id IS '文件同步到的平台存储配置（sys_storage_config.id）；NULL 表示只存本地备份目录。创建时按系统配置的备份存放位置记下，之后的上传、下载和清理都用这一套';
+COMMENT ON COLUMN public.tenant_backup_record.progress IS '人工备份、删除前归档的断点：做完的表和进行中的表写到哪一批（主键、行数、压缩片段的长度和校验状态），中断后接着做';
 COMMENT ON COLUMN public.tenant_backup_record.language IS '发起数据导出的人的界面语言（zh-CN、en-US、zh-TW 等，见 i18n.Languages），导出包里的说明文件按这个语言生成；备份和归档用默认语言';
 COMMENT ON TABLE public.tenant_contract IS '租户合同表';
 COMMENT ON COLUMN public.tenant_contract.status IS '状态: draft草稿 reviewing审核中 approved已通过 rejected已驳回 signed已签署 archived已归档';

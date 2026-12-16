@@ -34,8 +34,6 @@ const base = {
   loginSlogan: '',
   logo: '',
   logoDark: '',
-  maintenanceEnabled: false,
-  maintenanceMessage: '',
   name: 'Nova',
   primaryColor: '',
   rememberAccountEnabled: true,

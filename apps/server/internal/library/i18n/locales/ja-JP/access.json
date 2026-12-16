@@ -2,7 +2,6 @@
   "access.account_inactive": "アカウントまたは ID ソースのステータスが無効になりました。もう一度ログインしてください",
   "access.audit_unavailable": "監査サービスは一時的に利用できません。しばらくしてからもう一度お試しください",
   "access.auth_origin_untrusted": "認証リクエストの送信元が信頼されていません",
-  "access.config_unavailable": "システム設定は一時的に利用できません。しばらくしてからもう一度お試しください",
   "access.forbidden": "操作権限がありません",
   "access.initial_password_change_required": "先に初期パスワードを変更してください",
   "access.ip_blocked": "あなたの IP からのアクセスは禁止されています",

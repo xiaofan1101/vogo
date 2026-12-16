@@ -715,8 +715,7 @@ VALUES
   (9000000000123000001, 'vogo_test', 'brand', '系统名称', 'brand.systemName', '租户测试-系统名称', 'string', 1, 1, '', 9000000000106000001, 9000000000106000001),
   (9000000000123000002, 'vogo_test', 'footer', '版权所有方', 'footer.copyrightOwner', '租户测试-版权所有方', 'string', 1, 1, '', 9000000000106000001, 9000000000106000001),
   (9000000000123000003, 'vogo_test', 'footer', '客服电话', 'footer.servicePhone', '400-000-0000', 'string', 1, 3, '', 9000000000106000001, 9000000000106000001),
-  (9000000000123000004, 'vogo_test', 'brand', '登录页标语', 'brand.loginSlogan', '租户测试-' || repeat('语', 250), 'string', 1, 7, '', 9000000000106000001, 9000000000106000001),
-  (9000000000123000005, 'vogo_test', 'basic', '维护提示文案', 'system.maintenance.message', '租户测试-系统维护中（维护开关未打开，只是文案）', 'textarea', 1, 4, '', 9000000000106000001, 9000000000106000001);
+  (9000000000123000004, 'vogo_test', 'brand', '登录页标语', 'brand.loginSlogan', '租户测试-' || repeat('语', 250), 'string', 1, 7, '', 9000000000106000001, 9000000000106000001);
 
 -- 变更记录：old_value 为 NULL 表示改之前用的是默认值，new_value 为 NULL 表示恢复默认
 INSERT INTO shared.sys_config_change (id, tenant_id, config_key, old_value, new_value, created_by, created_at)

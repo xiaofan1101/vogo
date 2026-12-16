@@ -147,7 +147,7 @@ function handleMemberRestore(record: TenantBackupApi.Item) {
 
 async function handleDownload(record: TenantBackupApi.Item) {
   const blob = await downloadTenantBackupApi(record.id);
-  const fileName = record.fileName || `${record.id}.json`;
+  const fileName = record.fileName || `${record.id}.zip`;
   await saveStoredFileDownload(blob, fileName);
 }
 

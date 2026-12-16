@@ -191,7 +191,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		}
 	}
 
-	// 租户后台打开页面时读一次维护状态，在维护中时页面顶部显示「只能查看」的提示条。
+	// 后台打开页面时读一次维护状态，在维护中时页面顶部中间显示「维护中」，悬停提示只能查看、不能修改。
 	maintenance, err := tenancy.Maintenance(ctx, tenantId)
 	if err != nil {
 		return nil, err
@@ -217,9 +217,20 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		MfaSetupRequired: systemcredential.AccountMfaSetupRequired(user.IdentitySourceId, user.MfaEnabledAt, func() bool {
 			return systemconfig.Config().RuntimeBoolForTenant(ctx, tenantId, systemconfig.AdminMfaRequiredKey, false)
 		}),
-		TenantMaintenanceReason:    maintenance.Reason,
+		TenantMaintenance:          maintenanceScope(maintenance),
 		TenantMaintenanceStartedAt: maintenance.StartedAt,
 	}, nil
+}
+
+// maintenanceScope 是页面初始化返回的维护范围：tenant 这个租户单独设的维护，platform 平台整体维护，不在维护中时为空。
+func maintenanceScope(state *tenancy.MaintenanceState) string {
+	switch {
+	case state.StartedAt == nil:
+		return ""
+	case state.Platform:
+		return "platform"
+	}
+	return "tenant"
 }
 
 // List 获取用户分页列表

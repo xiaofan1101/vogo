@@ -16,6 +16,14 @@ type TenantListInput struct {
 type TenantListOutput struct {
 	Items []TenantItem
 	Total int
+	// PlatformMaintenance 是平台整体维护的状态，不在维护中时为 nil。
+	PlatformMaintenance *PlatformMaintenanceInfo
+}
+
+// PlatformMaintenanceInfo 是平台整体维护：进入维护的时间和设维护的人。
+type PlatformMaintenanceInfo struct {
+	StartedAt     *gtime.Time
+	StartedByName string
 }
 
 type TenantItem struct {
@@ -30,11 +38,15 @@ type TenantItem struct {
 	ExpireAt     *gtime.Time `json:"expire_at"`
 	Status       int         `json:"status"`
 	Sort         int         `json:"sort"`
-	// 维护状态（恢复数据期间只能看、不能改）：MaintenanceReason 为空表示不在维护中，restore 是恢复回原租户，member_restore 是从备份恢复会员资料。
-	MaintenanceReason        string      `json:"maintenance_reason"`
-	MaintenanceTaskId        string      `json:"maintenance_task_id"`
+	// 维护状态（维护期间只能看、不能改）：Maintenance 是平台给这个租户单独设了维护，后两项是进入维护的时间和设维护的人。
+	Maintenance              bool        `json:"maintenance"`
 	MaintenanceStartedAt     *gtime.Time `json:"maintenance_started_at"`
 	MaintenanceStartedByName string      `json:"maintenance_started_by_name"`
+	// 删除前归档的进度（见 api TenantItem.ArchiveState）：ArchiveError 是原因的编码，返回前按请求语言翻译。
+	ArchiveState string `json:"archive_state"`
+	ArchiveError string `json:"archive_error"`
+	// TaskRunning 是有排队或进行中的备份、归档或恢复。
+	TaskRunning bool `json:"task_running"`
 }
 
 type TenantDetailOutput struct {
@@ -81,8 +93,6 @@ type TenantPublicConfigOutput struct {
 	RememberAccountEnabled bool
 	// LoginCaptchaRequired 表示后台登录每次都要图形验证码，登录页一打开就显示验证码。
 	LoginCaptchaRequired bool
-	MaintenanceEnabled   bool
-	MaintenanceMessage   string
 	Template             string
 	LogoDark             string
 	Favicon              string

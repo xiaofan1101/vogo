@@ -2,7 +2,6 @@
   "access.account_inactive": "L'account o la fonte di identità non è più valido. Accedere di nuovo.",
   "access.audit_unavailable": "Il servizio di audit non è temporaneamente disponibile. Riprovare più tardi.",
   "access.auth_origin_untrusted": "L'origine della richiesta di accesso non è attendibile.",
-  "access.config_unavailable": "La configurazione di sistema non è temporaneamente disponibile. Riprovare più tardi.",
   "access.forbidden": "Non si dispone dell'autorizzazione per eseguire questa operazione.",
   "access.initial_password_change_required": "Cambiare prima la password iniziale.",
   "access.ip_blocked": "L'accesso da questo indirizzo IP è bloccato.",

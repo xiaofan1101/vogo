@@ -1,7 +1,6 @@
 package backup
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -16,7 +15,7 @@ func TestTenantBackupFileNameUsesSafeTenantIdTimestampAndUniqueJobId(t *testing.
 
 		name, err := tenantBackupFileName("tenant_a", "12345", now)
 		t.AssertNil(err)
-		t.Assert(name, "tenant_a-20260517101112-12345.json")
+		t.Assert(name, "tenant_a-20260517101112-12345.zip")
 		other, err := tenantBackupFileName("tenant_a", "12346", now)
 		t.AssertNil(err)
 		t.AssertNE(name, other)
@@ -34,7 +33,7 @@ func TestTenantBackupPathStaysUnderTenantDirectory(t *testing.T) {
 
 		path, err := tenantBackupPath("/var/vogo/backups", "tenant_a", "12345", now)
 		t.AssertNil(err)
-		t.Assert(path, "/var/vogo/backups/tenant_a/tenant_a-20260517101112-12345.json")
+		t.Assert(path, "/var/vogo/backups/tenant_a/tenant_a-20260517101112-12345.zip")
 
 		_, err = tenantBackupPath("/var/vogo/backups", "bad/tenant", "12345", now)
 		t.AssertNE(err, nil)
@@ -43,22 +42,22 @@ func TestTenantBackupPathStaysUnderTenantDirectory(t *testing.T) {
 
 func TestTenantBackupDownloadPathMustStayUnderRoot(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		path, err := validateTenantBackupDownloadPath("/var/vogo/backups", "/var/vogo/backups/tenant_a/backup.json")
+		path, err := validateTenantBackupDownloadPath("/var/vogo/backups", "/var/vogo/backups/tenant_a/backup.zip")
 		t.AssertNil(err)
-		t.Assert(path, "/var/vogo/backups/tenant_a/backup.json")
+		t.Assert(path, "/var/vogo/backups/tenant_a/backup.zip")
 
-		_, err = validateTenantBackupDownloadPath("/var/vogo/backups", "/var/vogo/other/backup.json")
+		_, err = validateTenantBackupDownloadPath("/var/vogo/backups", "/var/vogo/other/backup.zip")
 		t.AssertNE(err, nil)
 	})
 }
 
 func TestTenantBackupObjectKeyIsTenantScoped(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		key, err := tenantBackupObjectKey("tenant_a", "/var/vogo/backups/tenant_a/tenant_a-20260517101112.json")
+		key, err := tenantBackupObjectKey("tenant_a", "/var/vogo/backups/tenant_a/tenant_a-20260517101112.zip")
 		t.AssertNil(err)
-		t.Assert(key, "tenant-backups/tenant_a/tenant_a-20260517101112.json")
+		t.Assert(key, "tenant-backups/tenant_a/tenant_a-20260517101112.zip")
 
-		_, err = tenantBackupObjectKey("../tenant", "/var/vogo/backups/tenant_a/backup.json")
+		_, err = tenantBackupObjectKey("../tenant", "/var/vogo/backups/tenant_a/backup.zip")
 		t.AssertNE(err, nil)
 	})
 }
@@ -67,22 +66,5 @@ func TestTenantBackupObjectKeyIsTenantScoped(t *testing.T) {
 func TestTenantBackupCoversSiteSettings(t *testing.T) {
 	if !tenancy.IsTenantScopedTable("sys_config") {
 		t.Fatal("tenant backup must export sys_config so site template, SEO and sections survive restore")
-	}
-}
-
-func TestTenantRestoreValidatesDictDataNaturalTypeReference(t *testing.T) {
-	missingParent := map[string]json.RawMessage{
-		"sys_dict_type": json.RawMessage(`[]`),
-		"sys_dict_data": json.RawMessage(`[{"id":1,"tenant_id":"tenant_a","dict_type":"gender","deleted_at":null}]`),
-	}
-	if err := validateTenantRestoreNaturalReferences(missingParent); err == nil {
-		t.Fatal("restore must reject dictionary data whose type is absent from the snapshot")
-	}
-	valid := map[string]json.RawMessage{
-		"sys_dict_type": json.RawMessage(`[{"id":2,"tenant_id":"tenant_a","type":"gender","deleted_at":null}]`),
-		"sys_dict_data": missingParent["sys_dict_data"],
-	}
-	if err := validateTenantRestoreNaturalReferences(valid); err != nil {
-		t.Fatalf("valid dictionary snapshot was rejected: %v", err)
 	}
 }

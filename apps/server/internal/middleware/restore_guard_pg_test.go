@@ -65,37 +65,65 @@ func restoreGuardRequest(t *testing.T, method, url, tenantID string) middlewareR
 	return result
 }
 
-// 租户在恢复数据（维护中）时后台只能看、不能改：这个租户的写请求按 tenancy.tenant_restoring 拒绝，读请求和解锁这类放行的接口照常，
+// 租户在维护中时后台只能看、不能改：这个租户的写请求按 tenancy.tenant_in_maintenance 拒绝，读请求和解锁这类放行的接口照常，
 // 别的租户不受影响；解除维护后写请求马上恢复（每个请求读租户信息时一起带出维护状态，不缓存）。
-func TestTenantResolverRejectsWritesWhileRestoringPostgres(t *testing.T) {
+func TestTenantResolverRejectsWritesWhileInMaintenancePostgres(t *testing.T) {
 	configureAdminAuth(t)
-	restoring, other := pgtest.NewTenant(t), pgtest.NewTenant(t)
+	inMaintenance, other := pgtest.NewTenant(t), pgtest.NewTenant(t)
 	ctx := context.Background()
-	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_maintenance (tenant_id, reason, task_id) VALUES ($1, 'restore', '1')`, restoring); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_maintenance (tenant_id, started_by_name) VALUES ($1, 'admin')`, inMaintenance); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", restoring)
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", inMaintenance)
 	})
 	url := serveRestoreGuard(t)
 
-	if got := restoreGuardRequest(t, http.MethodGet, url+"/record", restoring); got.status != http.StatusOK || got.body != "ok" {
-		t.Fatalf("reads must go on while the tenant is restoring: %d %q", got.status, got.body)
+	if got := restoreGuardRequest(t, http.MethodGet, url+"/record", inMaintenance); got.status != http.StatusOK || got.body != "ok" {
+		t.Fatalf("reads must go on while the tenant is in maintenance: %d %q", got.status, got.body)
 	}
-	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", restoring); got.Code != consts.CodeNoPermission || got.Reason != "tenancy.tenant_restoring" {
-		t.Fatalf("a write must be rejected while the tenant is restoring: %d %q", got.status, got.body)
+	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", inMaintenance); got.Code != consts.CodeNoPermission || got.Reason != "tenancy.tenant_in_maintenance" {
+		t.Fatalf("a write must be rejected while the tenant is in maintenance: %d %q", got.status, got.body)
 	}
-	if got := restoreGuardRequest(t, http.MethodPost, url+"/auth/unlock", restoring); got.body != "ok" {
-		t.Fatalf("unlocking the screen must go on while the tenant is restoring: %d %q", got.status, got.body)
+	if got := restoreGuardRequest(t, http.MethodPost, url+"/auth/unlock", inMaintenance); got.body != "ok" {
+		t.Fatalf("unlocking the screen must go on while the tenant is in maintenance: %d %q", got.status, got.body)
 	}
 	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", other); got.body != "ok" {
 		t.Fatalf("another tenant's writes must not be affected: %d %q", got.status, got.body)
 	}
 
-	if _, err := g.DB().Exec(ctx, "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", restoring); err != nil {
+	if _, err := g.DB().Exec(ctx, "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", inMaintenance); err != nil {
 		t.Fatal(err)
 	}
-	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", restoring); got.body != "ok" {
+	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", inMaintenance); got.body != "ok" {
 		t.Fatalf("writes must work again as soon as the maintenance ends: %d %q", got.status, got.body)
+	}
+}
+
+// 平台整体维护时平台租户以外的全部租户只能看、不能改，平台租户照常写（平台管理员要能解除维护）；解除后写请求马上恢复。
+func TestTenantResolverRejectsWritesDuringPlatformMaintenancePostgres(t *testing.T) {
+	configureAdminAuth(t)
+	tenantID := pgtest.NewTenant(t)
+	ctx := context.Background()
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.platform_maintenance (id, started_by_name) VALUES (true, 'admin')`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = g.DB().Exec(context.Background(), "DELETE FROM public.platform_maintenance") })
+	url := serveRestoreGuard(t)
+
+	if got := restoreGuardRequest(t, http.MethodGet, url+"/record", tenantID); got.body != "ok" {
+		t.Fatalf("reads must go on during platform maintenance: %d %q", got.status, got.body)
+	}
+	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", tenantID); got.Reason != "tenancy.tenant_in_maintenance" {
+		t.Fatalf("a tenant's write must be rejected during platform maintenance: %d %q", got.status, got.body)
+	}
+	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", consts.DefaultTenantId); got.body != "ok" {
+		t.Fatalf("the platform tenant must stay writable during platform maintenance: %d %q", got.status, got.body)
+	}
+	if _, err := g.DB().Exec(ctx, "DELETE FROM public.platform_maintenance"); err != nil {
+		t.Fatal(err)
+	}
+	if got := restoreGuardRequest(t, http.MethodPost, url+"/record", tenantID); got.body != "ok" {
+		t.Fatalf("writes must work again as soon as the platform maintenance ends: %d %q", got.status, got.body)
 	}
 }

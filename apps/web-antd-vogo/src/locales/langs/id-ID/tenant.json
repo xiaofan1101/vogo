@@ -92,9 +92,9 @@
         "status": "Status",
         "remark": "Catatan"
       },
-      "maintenanceHint": "Selama pemulihan, tenant hanya bisa dilihat dan tidak bisa diubah: sejak mulai berjalan sampai selesai atau gagal, perubahan dari administrator, portal anggota, dan API terbuka tenant ini ditolak."
+      "maintenanceHint": "Sebelum memulihkan profil anggota, ubah tenant ke pemeliharaan di Manajemen Tenant → Daftar Tenant (hanya lihat, tanpa perubahan). Akhiri pemeliharaan sendiri setelah pemulihan selesai."
     },
-    "restoreMaintenanceHint": "Selama pemulihan, tenant hanya bisa dilihat dan tidak bisa diubah: perubahan dari administrator, portal anggota, dan API terbuka tenant ini ditolak. Ini berakhir otomatis saat pemulihan selesai atau gagal.",
+    "restoreMaintenanceHint": "Sebelum memulihkan, ubah tenant ke pemeliharaan di Manajemen Tenant → Daftar Tenant (hanya lihat, tanpa perubahan). Akhiri pemeliharaan sendiri setelah pemulihan selesai. Tenant yang sudah dihapus tidak perlu.",
     "restoreQueued": "Pemulihan telah dikirim dan sedang berjalan di latar belakang.",
     "restoreStart": "Mulai pemulihan",
     "restoreRecords": "Riwayat pemulihan",
@@ -226,7 +226,9 @@
       "backupExport": "Mengekspor cadangan",
       "backupRestore": "Memulihkan cadangan",
       "backupDownload": "Mengunduh cadangan",
-      "update": "Mengubah informasi tenant"
+      "update": "Mengubah informasi tenant",
+      "maintenance": "Mulai atau akhiri pemeliharaan",
+      "archive": "Arsip sebelum penghapusan"
     },
     "contact": "Kontak",
     "daysExpired": "Kedaluwarsa {days} hari",
@@ -404,14 +406,37 @@
     "offlineHint": "Pembayaran offline tidak terhubung dengan pihak ketiga dan tidak memiliki callback: setelah platform memverifikasi dana masuk, konfirmasi penerimaan dengan mencatat bukti penerimaan di “Pesanan langganan”."
   },
   "maintenance": {
-    "notice": "Tenant sedang memulihkan data, hanya bisa dilihat",
     "tag": "Dalam pemeliharaan",
-    "taskId": "Tugas pemulihan",
+    "hint": "Tenant ini sedang pemeliharaan: Anda bisa melihat data, tetapi tidak bisa menambah, mengubah, atau menghapusnya. Semuanya kembali normal setelah pemeliharaan selesai; coba lagi nanti.",
+    "platformHint": "Platform sedang pemeliharaan: Anda bisa melihat data, tetapi tidak bisa menambah, mengubah, atau menghapusnya. Semuanya kembali normal setelah pemeliharaan selesai; coba lagi nanti.",
+    "platformDescription": "Pemeliharaan platform: semua tenant kecuali tenant platform hanya bisa dilihat",
     "startedAt": "Mulai",
     "startedBy": "Dimulai oleh",
-    "reasons": {
-      "restore": "Memulihkan tenant",
-      "member_restore": "Memulihkan profil anggota"
-    }
+    "enter": "Ubah ke pemeliharaan",
+    "leave": "Akhiri pemeliharaan",
+    "enterConfirm": "Ubah tenant “{name}” ke pemeliharaan? Selama pemeliharaan, konsol admin, portal anggota, dan API terbuka hanya bisa dilihat. Pencadangan, pemulihan, pengarsipan, dan penghapusan harus diubah ke pemeliharaan dulu.",
+    "leaveConfirm": "Akhiri pemeliharaan tenant “{name}”? Tenant kembali digunakan seperti biasa. Tidak bisa diakhiri saat pencadangan, pengarsipan, atau pemulihan berjalan.",
+    "enterSuccess": "Pemeliharaan dimulai",
+    "leaveSuccess": "Pemeliharaan diakhiri",
+    "platformEnter": "Pemeliharaan platform",
+    "platformLeave": "Akhiri pemeliharaan platform",
+    "platformEnterConfirm": "Ubah seluruh platform ke pemeliharaan? Semua tenant kecuali tenant platform hanya bisa dilihat sampai Anda mengakhirinya.",
+    "platformLeaveConfirm": "Akhiri pemeliharaan platform? Tenant yang diubah ke pemeliharaan secara terpisah tetap dalam pemeliharaan."
+  },
+  "deletion": {
+    "action": "Hapus",
+    "title": "Hapus tenant",
+    "confirm": "Hapus tenant “{name}”? Tenant tidak bisa digunakan lagi. Data dibersihkan setelah 30 hari dan sampai saat itu bisa dipulihkan dari arsip.",
+    "success": "Tenant dihapus",
+    "archive": "Arsipkan",
+    "archiveConfirm": "Buat arsip sebelum penghapusan untuk tenant “{name}”? Pengarsipan berjalan di latar belakang; setelah selesai tenant bisa dihapus.",
+    "archiveQueued": "Pengarsipan dimulai; tenant bisa dihapus setelah selesai",
+    "archiving": "Sedang diarsipkan",
+    "archived": "Sudah diarsipkan",
+    "archiveFailed": "Pengarsipan gagal",
+    "needArchiveHint": "Belum ada arsip yang bisa dipakai: arsipkan dulu, setelah selesai baru bisa dihapus",
+    "archivingHint": "Sedang diarsipkan; bisa dihapus setelah selesai",
+    "archiveFailedHint": "Pengarsipan gagal; arsipkan lagi sebelum menghapus",
+    "taskRunningHint": "Ada pencadangan, pengarsipan, atau pemulihan yang berjalan untuk tenant ini; tunggu sampai selesai"
   }
 }

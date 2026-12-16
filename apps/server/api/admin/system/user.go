@@ -25,8 +25,8 @@ type GetUserInfoRes struct {
 	MustChangePassword bool     `json:"mustChangePassword"`
 	PasswordExpired    bool     `json:"passwordExpired" dc:"本地密码超过有效天数，需先修改密码"`
 	MfaSetupRequired   bool     `json:"mfaSetupRequired" dc:"租户要求开启二次验证而账号尚未绑定，需先到个人中心绑定"`
-	// TenantMaintenanceReason 不为空时租户在恢复数据（维护中），只能查看、不能修改：restore 恢复回原租户，member_restore 从备份恢复会员资料。
-	TenantMaintenanceReason    string `json:"tenantMaintenanceReason" dc:"租户在恢复数据时的原因：restore 恢复回原租户，member_restore 从备份恢复会员资料；不在维护中时为空"`
+	// TenantMaintenance 不为空时租户在维护中，只能查看、不能修改：tenant 平台给这个租户设的维护，platform 平台整体维护。
+	TenantMaintenance          string `json:"tenantMaintenance" dc:"维护范围：tenant 这个租户单独设的维护，platform 平台整体维护；不在维护中时为空"`
 	TenantMaintenanceStartedAt string `json:"tenantMaintenanceStartedAt" dc:"租户进入维护的时间，不在维护中时为空"`
 }
 

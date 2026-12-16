@@ -108,7 +108,7 @@ func TestMemberProfileRestoreRestoresProfilesAndRecordsSkipsPostgres(t *testing.
 		insertRestoreMember(t, tenantID, m(n), fmt.Sprintf("rm%d_%d", n, base), fmt.Sprintf("1390%06d%d", base%1_000_000, n), "备份时的昵称", level, nil)
 	}
 	insertRestoreMember(t, otherTenant, m(1), fmt.Sprintf("other_%d", base), "", "别的租户的昵称", nil, nil)
-	backup, err := TenantBackup().ExportArchive(ctx, tenantID, "会员资料恢复测试")
+	backup, err := exportBackupNow(ctx, tenantID, "会员资料恢复测试")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestMemberProfileRestoreResumesBatchesWithoutRepeatingPostgres(t *testing.T
 		members = append(members, id)
 		insertRestoreMember(t, tenantID, id, fmt.Sprintf("rb%d_%d", n, base), "", "备份时的昵称", nil, nil)
 	}
-	backup, err := TenantBackup().ExportArchive(ctx, tenantID, "分批测试")
+	backup, err := exportBackupNow(ctx, tenantID, "分批测试")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestMemberProfileRestoreResumesBatchesWithoutRepeatingPostgres(t *testing.T
 		t.Fatal(err)
 	}
 	_, err = TenantBackup().CreateMemberRestore(ctx, &model.TenantMemberRestoreCreateInput{BackupId: backup.Id, Scope: memberRestoreScopeChanged})
-	if e := bizfixture.ExpectClientError(err, "backup.restore_in_progress"); e != nil {
+	if e := bizfixture.ExpectClientError(err, tenantTaskInProgressKey); e != nil {
 		t.Fatal(e)
 	}
 
@@ -292,7 +292,7 @@ func TestMemberProfileRestoreResumesBatchesWithoutRepeatingPostgres(t *testing.T
 func TestMemberProfileRestoreFailsAfterTheAttemptLimitPostgres(t *testing.T) {
 	tenantID := newMemberRestoreTenant(t)
 	ctx := memberRestoreContext()
-	backup, err := TenantBackup().ExportArchive(ctx, tenantID, "次数上限")
+	backup, err := exportBackupNow(ctx, tenantID, "次数上限")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestMemberProfileRestoreFailsAfterTheAttemptLimitPostgres(t *testing.T) {
 func TestMemberProfileRestoreRejectsAPurgedTenantPostgres(t *testing.T) {
 	tenantID := newMemberRestoreTenant(t)
 	ctx := memberRestoreContext()
-	backup, err := TenantBackup().ExportArchive(ctx, tenantID, "清除前")
+	backup, err := exportBackupNow(ctx, tenantID, "清除前")
 	if err != nil {
 		t.Fatal(err)
 	}

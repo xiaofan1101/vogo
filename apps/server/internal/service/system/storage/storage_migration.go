@@ -340,10 +340,10 @@ func processStorageMigration(ctx context.Context, migration entity.SysStorageMig
 		if scope.Id < migration.CursorTenantId {
 			continue
 		}
-		// 租户在恢复数据（维护中）时这一批停在它前面：游标不越过它，恢复结束后下一轮从它接着迁移。跳过它接着做后面的租户会把
+		// 租户在维护中时这一批停在它前面：游标不越过它，解除维护后下一轮从它接着迁移。跳过它接着做后面的租户会把
 		// 游标推过去，最后整个迁移标成完成，它的附件就留在了源存储。
-		restoring, err := tenancy.IsRestoring(ctx, scope.Id)
-		if err != nil || restoring {
+		inMaintenance, err := tenancy.InMaintenance(ctx, scope.Id)
+		if err != nil || inMaintenance {
 			return err
 		}
 		afterId := int64(0)

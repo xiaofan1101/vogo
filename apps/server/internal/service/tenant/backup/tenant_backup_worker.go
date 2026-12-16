@@ -21,8 +21,8 @@ import (
 	"vogo/internal/library/i18n"
 	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/resourceguard"
 	"vogo/internal/library/safelog"
-	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )
 
@@ -31,7 +31,6 @@ const (
 	tenantBackupMaxAttempts   = 3
 	tenantBackupLeaseDuration = 30 * time.Second
 	tenantBackupHeartbeat     = 10 * time.Second
-	tenantBackupJobTimeout    = 30 * time.Minute
 )
 
 var errTenantBackupLeaseLost = errors.New("备份任务租约已失效")
@@ -60,9 +59,42 @@ func (s *sTenantBackup) Start(ctx context.Context) {
 	})
 }
 
-// exportWorker 领取并执行人工备份。
+// exportWorker 每 2 秒处理一轮人工备份和删除前归档（ProcessExports）。
 func (s *sTenantBackup) exportWorker(ctx context.Context) {
-	s.runExportWorker(ctx, func(ctx context.Context) (tenantBackupExportJob, error) { return s.claimExportJob(ctx, "", "") })
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		if err := s.ProcessExports(ctx); err != nil && ctx.Err() == nil {
+			g.Log().Errorf(ctx, "租户备份任务执行失败 error=%s", safelog.DiagnosticError(err))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// ProcessExports 把现在能领到的人工备份和删除前归档逐个执行完再返回：后台任务每轮调用它；不起后台任务的测试和接口巡检在发起备份、
+// 删除租户后调用它。一次尝试失败时记录已按重试规则改好（等退避时间到了再领），接着做下一个，最后一起返回这一轮的失败。
+func (s *sTenantBackup) ProcessExports(ctx context.Context) error {
+	var failures []error
+	for ctx.Err() == nil {
+		if !heavyTaskAllowed(ctx) {
+			break
+		}
+		job, err := s.claimExportJob(ctx)
+		if err != nil {
+			return joinTaskFailures(append(failures, err))
+		}
+		if job.id == "" {
+			break
+		}
+		if _, err := s.executeExportJob(ctx, job); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return joinTaskFailures(failures)
 }
 
 func (s *sTenantBackup) runExportWorker(ctx context.Context, claim func(context.Context) (tenantBackupExportJob, error)) {
@@ -74,7 +106,11 @@ func (s *sTenantBackup) runExportWorker(ctx context.Context, claim func(context.
 			return
 		default:
 		}
-		job, err := claim(ctx)
+		var job tenantBackupExportJob
+		var err error
+		if heavyTaskAllowed(ctx) {
+			job, err = claim(ctx)
+		}
 		if err == nil && job.id != "" {
 			_, err = s.executeExportJob(ctx, job)
 		}
@@ -99,35 +135,25 @@ func ensureBackupOutsideTransaction(ctx context.Context) error {
 	return nil
 }
 
-// A nonempty id is used only by synchronous pre-deletion archives. Background
-// workers never execute or resume a tenant deletion.
-func (s *sTenantBackup) claimExportJob(ctx context.Context, id, tenant string) (job tenantBackupExportJob, err error) {
+// claimExportJob 领取一条排队到期或租约过期的人工备份或删除前归档；没有时返回空任务。
+func (s *sTenantBackup) claimExportJob(ctx context.Context) (job tenantBackupExportJob, err error) {
 	if err = ensureBackupOutsideTransaction(ctx); err != nil {
 		return job, err
 	}
 	var rejected error
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if id == "" {
-			if err := failExpiredBackupAttemptsTx(ctx, tx); err != nil {
-				return err
-			}
-		}
-		query := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
-			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id").
-			WhereLT("attempts", tenantBackupMaxAttempts)
-		if id != "" {
-			query = query.Where(do.TenantBackupRecord{Id: id, TenantId: tenant, Type: "archive", Status: "queued"})
-		} else {
-			query = query.Where("type", "manual").Where("(status = 'queued' AND next_attempt_at <= NOW()) OR (status = 'running' AND lease_until <= NOW())")
+		if err := failExpiredBackupAttemptsTx(ctx, tx); err != nil {
+			return err
 		}
 		var row entity.TenantBackupRecord
-		if err := query.Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
+		if err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id,progress").
+			WhereLT("attempts", tenantBackupMaxAttempts).WhereIn("type", []string{"manual", "archive"}).
+			Where("(status = 'queued' AND next_attempt_at <= NOW()) OR (status = 'running' AND lease_until <= NOW())").
+			Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}
 		if row.Id == "" {
-			if id != "" {
-				return errTenantBackupLeaseLost
-			}
 			return nil
 		}
 		var err error
@@ -170,14 +196,14 @@ func startTenantBackupAttemptTx(ctx context.Context, tx gdb.TX, row entity.Tenan
 	if err = tenantBackupChangedOne(result, err); err != nil {
 		return job, nil, err
 	}
-	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, storageConfigId: row.StorageConfigId, kind: row.Type, attempt: row.Attempts + 1, lease: token, language: i18n.Lang(row.Language)}
+	job = tenantBackupExportJob{id: row.Id, tenantId: row.TenantId, path: path, driver: row.Driver, storageConfigId: row.StorageConfigId, kind: row.Type, attempt: row.Attempts + 1, lease: token, language: i18n.Lang(row.Language), progress: row.Progress.String()}
 	return job, nil, nil
 }
 
 func failExpiredBackupAttemptsTx(ctx context.Context, tx gdb.TX) error {
 	var rows []entity.TenantBackupRecord
 	err := pgmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).Fields("id,tenant_id,type,status").
-		Where("(status='running' AND lease_until<=NOW() AND (type='archive' OR attempts>=?)) OR (type='archive' AND status='queued' AND created_at < NOW() - INTERVAL '30 minutes')", tenantBackupMaxAttempts).
+		Where("status='running' AND lease_until<=NOW() AND attempts>=?", tenantBackupMaxAttempts).
 		Order("lease_until,id").Limit(100).LockUpdateSkipLocked().Scan(&rows)
 	if err != nil {
 		return err
@@ -229,8 +255,8 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 		return 0, err
 	}
 	ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: job.tenantId})
-	workCtx, cancel := context.WithTimeout(ctx, tenantBackupJobTimeout)
-	defer cancel()
+	// 不设总时长上限，卡死按进展判断（backup_heartbeat.go）。
+	workCtx := withBackupHeartbeat(ctx, newBackupHeartbeat())
 	result, workErr := withTenantBackupLease(workCtx, tenantBackupHeartbeat, func(ctx context.Context) error {
 		return s.renewExportLease(ctx, job)
 	}, func(ctx context.Context) (tenantBackupAttemptResult, error) {
@@ -244,6 +270,12 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer finishCancel()
 	finishErr := s.finishExportJob(finishCtx, job, result, workErr)
+	if finishErr == nil && job.kind != tenantDataExportType && (workErr == nil || job.attempt >= tenantBackupMaxAttempts) {
+		// 成功或最终失败后片段用不上了；还会重试时留着，下一次从断点接着做。
+		if err := os.RemoveAll(backupPartsDir(job)); err != nil {
+			g.Log().Warningf(finishCtx, "删除备份片段失败 backupId=%s error=%s", job.id, safelog.DiagnosticError(err))
+		}
+	}
 	if finishErr != nil {
 		// Leave the lease in place; its expiry makes an unacknowledged attempt
 		// recoverable. Never delete an artifact after an ambiguous commit outcome.
@@ -264,12 +296,14 @@ func joinTenantBackupErrors(first, second error) error {
 	return errors.Join(first, second)
 }
 
-// writeExportArtifact 按记录类型生成本次尝试的文件：备份是可恢复的 JSON 快照，数据导出是剔除密钥后的 zip。
+// writeExportArtifact 按记录类型生成本次尝试的文件：人工备份和删除前归档是可恢复的 zip（manifest 加每张表一个文件，按批断点续做），
+// 数据导出是剔除密钥后的 zip（同一个快照里一次做完）。
+// 每次尝试写自己的文件（O_EXCL），只经带租约条件的更新发布。
 func (s *sTenantBackup) writeExportArtifact(ctx context.Context, job tenantBackupExportJob, now time.Time) (int64, error) {
 	if job.kind == tenantDataExportType {
 		return writeTenantDataExport(ctx, job.tenantId, job.path, now, job.language)
 	}
-	return s.exportToPath(ctx, job.tenantId, job.path, now)
+	return s.writeTenantBackupResumable(ctx, job, now)
 }
 
 func (s *sTenantBackup) finishExportJob(ctx context.Context, job tenantBackupExportJob, output tenantBackupAttemptResult, workErr error) error {
@@ -294,14 +328,27 @@ func (s *sTenantBackup) finishExportJob(ctx context.Context, job tenantBackupExp
 	})
 }
 
-// exportJobOutcome 决定一次尝试结束后的状态：人工备份和数据导出失败后自动重试，最多 3 次；删除前归档不重试。
-// text 是写进记录的说明的编码（具体报错只记日志），列表按查看人的语言渲染。
+// heavyTaskAllowed 判断现在能不能开始一个备份、归档、恢复或导出：内存用得太多时这一轮不开工，记一条日志，下一轮再看。
+func heavyTaskAllowed(ctx context.Context) bool {
+	if resourceguard.HeavyTaskAllowed() {
+		return true
+	}
+	g.Log().Warning(ctx, "进程内存用得太多，这一轮不开始新的备份、归档、恢复或导出")
+	return false
+}
+
+// exportJobOutcome 决定一次尝试结束后的状态：人工备份、删除前归档和数据导出失败后自动重试，最多 3 次。
+// text 是写进记录的说明的编码（具体报错只记日志），列表按查看人的语言渲染；磁盘空间不足时写明原因。
 func exportJobOutcome(job tenantBackupExportJob, workErr error) (status, text string) {
 	if workErr == nil {
 		return "success", ""
 	}
-	retry := job.kind != "archive" && job.attempt < tenantBackupMaxAttempts
+	retry := job.attempt < tenantBackupMaxAttempts
 	switch {
+	case errors.Is(workErr, resourceguard.ErrDiskSpaceLow) && retry:
+		return "queued", "backup.disk_space_low"
+	case errors.Is(workErr, resourceguard.ErrDiskSpaceLow):
+		return "failed", "backup.disk_space_low"
 	case job.kind == tenantDataExportType && retry:
 		return "queued", "backup.data_export_retrying"
 	case job.kind == tenantDataExportType:
@@ -313,7 +360,10 @@ func exportJobOutcome(job tenantBackupExportJob, workErr error) (status, text st
 	}
 }
 
+// withTenantBackupLease 执行 work，每 interval 续一次租约并检查有没有卡死（ctx 带的进展超过 tenantBackupStallTimeout 没有更新）：
+// 续约失败或卡死时取消 work，返回对应的报错。
 func withTenantBackupLease(ctx context.Context, interval time.Duration, renew func(context.Context) error, work func(context.Context) (tenantBackupAttemptResult, error)) (tenantBackupAttemptResult, error) {
+	heartbeat := backupHeartbeatFrom(ctx)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	done := make(chan error, 1)
@@ -326,6 +376,11 @@ func withTenantBackupLease(ctx context.Context, interval time.Duration, renew fu
 				done <- nil
 				return
 			case <-ticker.C:
+				if heartbeat.stalled() {
+					cancel()
+					done <- errTenantBackupStalled
+					return
+				}
 				bounded, stop := context.WithTimeout(ctx, interval/2)
 				err := renew(bounded)
 				stop()
@@ -370,42 +425,6 @@ func tenantBackupAttemptPath(base, id string, attempt int, token string) (string
 	if _, err = hex.DecodeString(token); err != nil {
 		return "", errors.New("备份租约标识无效")
 	}
-	// 备份是 JSON 快照，数据导出是 zip：尝试文件沿用初始路径的扩展名。
-	ext := ".json"
-	if filepath.Ext(base) == ".zip" {
-		ext = ".zip"
-	}
-	return filepath.Join(filepath.Dir(base), fmt.Sprintf("%s-attempt-%d-%s%s", id, attempt, token, ext)), nil
-}
-
-// Each lease owns a distinct artifact and publishes only through a fenced DB
-// update. O_EXCL prevents an accidental retry from truncating any existing file.
-func writeTenantBackupFile(ctx context.Context, path string, raw []byte) (size int64, err error) {
-	if err = ctx.Err(); err != nil {
-		return 0, err
-	}
-	if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return 0, err
-	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return 0, err
-	}
-	defer func() {
-		closeErr := file.Close()
-		if err == nil {
-			err = closeErr
-		}
-		if err != nil {
-			_ = os.Remove(path)
-		}
-	}()
-	n, err := file.Write(raw)
-	if err != nil {
-		return int64(n), err
-	}
-	if err = file.Sync(); err != nil {
-		return int64(n), err
-	}
-	return int64(n), ctx.Err()
+	// 备份和数据导出都是 zip。
+	return filepath.Join(filepath.Dir(base), fmt.Sprintf("%s-attempt-%d-%s.zip", id, attempt, token)), nil
 }

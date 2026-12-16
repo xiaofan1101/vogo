@@ -79,7 +79,7 @@ func (s *sNotificationCenter) run(ctx context.Context) {
 
 // activeNotificationTenants 返回启用的租户，按 ID 排序；调度器在其中轮转，名额长期占满时排在后面的租户也能轮到。
 func activeNotificationTenants(ctx context.Context) ([]string, error) {
-	values, err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Where(tenancy.NotRestoringCondition("tenant.id")).Order("id").Array()
+	values, err := pgmodel.Public(ctx, dao.Tenant).Fields("id").Where(do.Tenant{Status: consts.TenantStatusEnabled}).Where(tenancy.NotInMaintenanceCondition("tenant.id")).Order("id").Array()
 	if err != nil {
 		return nil, err
 	}

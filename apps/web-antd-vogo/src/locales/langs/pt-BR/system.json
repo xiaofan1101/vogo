@@ -656,7 +656,7 @@
     "title": "Exportação de dados",
     "description": "Empacote todos os dados e anexos deste locatário em um único arquivo zip para guardar ou migrar para outro sistema.",
     "noticeTitle": "Sobre a exportação",
-    "includes": "Incluído: os dados de todas as tabelas de negócio deste locatário (um arquivo JSON por tabela, obtidos de um único snapshot pontual), todos os arquivos anexos não excluídos e um README.md que lista a contagem de linhas, as colunas removidas e os anexos ausentes.",
+    "includes": "Incluído: os dados de todas as tabelas de negócio deste locatário (um arquivo JSONL por tabela, obtidos de um único snapshot pontual), todos os arquivos anexos não excluídos e um README.md que lista a contagem de linhas, as colunas removidas e os anexos ausentes.",
     "stripped": "Não incluído: senhas, segredos da autenticação de dois fatores, tokens e segredos de API, credenciais de login de terceiros, segredos de provedores nas configurações e outros valores sensíveis. Essas colunas são removidas por completo, e os valores de configuração criptografados ficam em branco.",
     "notBackup": "A exportação serve para leitura e migração. Ela não é um backup e não pode ser usada para restaurar o locatário.",
     "retention": "Os arquivos de exportação são mantidos por {days} dias e depois excluídos automaticamente. Exporte novamente se precisar de uma nova cópia.",

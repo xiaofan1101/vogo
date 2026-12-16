@@ -36,7 +36,7 @@ const (
 	memberRestoreMaxMembers = 1000
 	// memberRestoreMaxSkips 是保留的跳过明细条数，按处理顺序保留前 1000 条，计数不受影响。
 	memberRestoreMaxSkips = 1000
-	// memberRestoreUnfinishedIndex 保证同一租户同时只有一个排队或进行中的会员资料恢复（和恢复回原租户的互斥见 lockTenantRestoreTx）。
+	// memberRestoreUnfinishedIndex 保证同一租户同时只有一个排队或进行中的会员资料恢复（和恢复回原租户的互斥见 lockTenantTaskStartTx）。
 	memberRestoreUnfinishedIndex = "uk_tenant_member_restore_unfinished"
 	// memberRestoreCreateRoute 是发起恢复的接口，写进会员改动的操作日志。
 	memberRestoreCreateRoute = "/admin/platform/backup/member-restore/create"
@@ -77,9 +77,9 @@ func (s *sTenantBackup) CreateMemberRestore(ctx context.Context, in *model.Tenan
 		return nil, inputerror.Invalid("backup.file_not_found")
 	}
 	id := strconv.FormatInt(snowflake.GenID(), 10)
-	// 同一租户同时只能有一个恢复：恢复回原租户和会员资料恢复互斥，发起时拿租户的恢复锁再核对（lockTenantRestoreTx），部分唯一索引兜底。
+	// 租户要在维护中，同一租户同时只能有一个备份、归档或恢复：发起时拿租户的任务锁再核对（lockTenantTaskStartTx），部分唯一索引兜底。
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if err := lockTenantRestoreTx(ctx, tx, record.TenantId); err != nil {
+		if err := lockTenantTaskStartTx(ctx, tx, record.TenantId); err != nil {
 			return err
 		}
 		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantMemberRestore).Data(do.TenantMemberRestore{
@@ -89,7 +89,7 @@ func (s *sTenantBackup) CreateMemberRestore(ctx context.Context, in *model.Tenan
 		return err
 	})
 	if isUniqueConflict(err, memberRestoreUnfinishedIndex) {
-		return nil, inputerror.Invalid(restoreInProgressKey)
+		return nil, inputerror.Invalid(tenantTaskInProgressKey)
 	}
 	if err != nil {
 		return nil, err

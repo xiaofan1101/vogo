@@ -190,18 +190,18 @@ func SetTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId string) error {
 }
 
 // GetTenantScope 读出租户（不存在、已删除的拒绝）。WithTenantContext 开租户事务前都经过这里，会员门户、开放接口和后台
-// 不走请求事务的接口改租户数据都要先开租户事务，所以租户在恢复数据（维护中）时的写请求也在这里拒绝（见 rejectRestoringScope），
+// 不走请求事务的接口改租户数据都要先开租户事务，所以租户在维护中时的写请求也在这里拒绝（见 rejectMaintenanceScope），
 // 是否在维护中和租户行在同一条查询里带出。
 func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (ScopeInfo, error) {
 	tenantId = bizctx.NormalizeTenantID(tenantId)
 	tenantColumns := dao.Tenant.Columns()
 	var scope struct {
 		ScopeInfo
-		Restoring bool `json:"restoring"`
+		InMaintenance bool `json:"in_maintenance"`
 	}
 	err := pgmodel.Public(ctx, dao.Tenant).
 		// 多个参数的 Fields 只保留表里有的列，会丢掉 EXISTS 表达式，所以拼成一个字符串。
-		Fields(tenantColumns.Id+","+RestoringColumn("tenant.id")).
+		Fields(tenantColumns.Id+","+MaintenanceColumn("tenant.id")).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
 		Scan(&scope)
@@ -211,20 +211,20 @@ func (s *sTenantScope) GetTenantScope(ctx context.Context, tenantId string) (Sco
 	if scope.Id == "" {
 		return ScopeInfo{}, inputerror.Invalid("tenant.not_found")
 	}
-	if err := rejectRestoringScope(ctx, scope.Restoring); err != nil {
+	if err := rejectMaintenanceScope(ctx, scope.InMaintenance); err != nil {
 		return ScopeInfo{}, err
 	}
 	return scope.ScopeInfo, nil
 }
 
-// rejectRestoringScope 拒绝租户维护中的写请求，平台租户发起的请求除外：平台管理员对这个租户的平台操作（改套餐、重置管理员密码等）照常，
+// rejectMaintenanceScope 拒绝租户维护中的写请求，平台租户发起的请求除外：平台管理员对这个租户的平台操作（改套餐、重置管理员密码等）照常，
 // 请求的租户是平台租户（后台的 TenantResolver 已按登录凭据设置）。会员门户、开放接口的请求不会是平台租户：平台租户不能恢复备份，
 // 不会进入维护。
-func rejectRestoringScope(ctx context.Context, restoring bool) error {
+func rejectMaintenanceScope(ctx context.Context, inMaintenance bool) error {
 	if bizctx.TenantID(ctx) == consts.DefaultTenantId {
 		return nil
 	}
-	return RejectRestoringWrite(ctx, restoring)
+	return RejectMaintenanceWrite(ctx, inMaintenance)
 }
 
 // QualifiedTable 校验租户存在后返回租户业务表的限定名。
@@ -291,7 +291,7 @@ func (s *sTenantScope) listTenantScopes(ctx context.Context, enabledOnly, writab
 		scopeModel = scopeModel.Where(do.Tenant{Status: 1})
 	}
 	if writableOnly {
-		scopeModel = scopeModel.Where(NotRestoringCondition("tenant.id"))
+		scopeModel = scopeModel.Where(NotInMaintenanceCondition("tenant.id"))
 	}
 	err := scopeModel.Order("id ASC").Scan(&scopes)
 	if err != nil {

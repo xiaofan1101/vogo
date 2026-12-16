@@ -45,6 +45,7 @@ const canViewActivities = computed(() => hasAccessByCodes(['monitor:oper-log:lis
 const ACTIVITY_LABEL_KEYS: Record<string, string> = {
   'tenant:create': 'create',
   'tenant:delete': 'delete',
+  'tenant:maintenance': 'maintenance',
   'tenant:update': 'update',
   'tenant:quota': 'quota',
   'tenant:renew': 'renew',

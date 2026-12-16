@@ -19,7 +19,6 @@ import (
 	"vogo/internal/service/system/credential"
 	systemsession "vogo/internal/service/system/session"
 	systemuser "vogo/internal/service/system/user"
-	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -62,7 +61,7 @@ func TestRestoreKeepsAdminCredentialsAndSignsAdminsOutPostgres(t *testing.T) {
 		removedID, tenantID, fmt.Sprintf("removed_%d", removedID), oldHash)
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO admin_employee (id,tenant_id,user_id) VALUES ($1,$2,$3)`, snowflake.GenID(), tenantID, removedID)
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO admin_role (id,tenant_id,name,code) VALUES ($1,$2,'备份时的角色',$3)`, roleID, tenantID, fmt.Sprintf("radm_role_%d", roleID))
-	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "恢复前")
+	backup, err := exportTenantBackupNow(ctx, tenantID, "恢复前")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +161,7 @@ func TestRestoreKeepsAdminUsernamesAndRenamesCollidingAdminsPostgres(t *testing.
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO admin_user (id,tenant_id,username,password,must_change_password) VALUES ($1,$2,'ops',$3,false)`,
 		leaverID, tenantID, hash(leaverPassword))
 	execTenantSQL(t, ctx, tenantID, `INSERT INTO admin_employee (id,tenant_id,user_id) VALUES ($1,$2,$3)`, snowflake.GenID(), tenantID, leaverID)
-	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "恢复前")
+	backup, err := exportTenantBackupNow(ctx, tenantID, "恢复前")
 	if err != nil {
 		t.Fatal(err)
 	}

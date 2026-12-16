@@ -19,8 +19,6 @@ export namespace TenantPublicApi {
     /** 页脚信息：版权所有方（未设置时为系统名称）和备案号。 */
     copyrightOwner: string;
     icp: string;
-    maintenanceEnabled: boolean;
-    maintenanceMessage: string;
     rememberAccountEnabled: boolean;
     /** 租户要求每次后台登录都填图形验证码，登录页一打开就显示 */
     loginCaptchaRequired?: boolean;

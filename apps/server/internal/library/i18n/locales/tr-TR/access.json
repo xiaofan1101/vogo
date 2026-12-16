@@ -2,7 +2,6 @@
   "access.account_inactive": "Hesabınız veya kimlik kaynağınız artık geçerli değil. Yeniden giriş yapın.",
   "access.audit_unavailable": "Denetim hizmeti geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
   "access.auth_origin_untrusted": "Giriş isteğinin kaynağı güvenilir değil.",
-  "access.config_unavailable": "Sistem yapılandırması geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
   "access.forbidden": "Bu işlemi yapma yetkiniz yok.",
   "access.initial_password_change_required": "Önce ilk parolanızı değiştirin.",
   "access.ip_blocked": "IP adresinizden erişim engellendi.",

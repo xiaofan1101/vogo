@@ -125,6 +125,7 @@ func TestMonitorAlertTestEmailCountsTowardTheTenantBudgetPostgres(t *testing.T) 
 // 修复前监控告警投递不查发信额度，也不复查接收人：额度用满或接收人已不是本租户用户时照样发出。
 func TestMonitorAlertEmailDeliveriesAreScreenedPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
+	reachEveryTenantInOneRound(t)
 	outsider := insertQueuedMonitorEmail(t, tenant.id, "outsider@example.net")
 	if err := Monitor().ProcessAlertDeliveries(context.Background()); err != nil {
 		t.Fatal(err)
@@ -182,6 +183,7 @@ func TestMonitorAlertRuleWithNegativeIdIsCreatedWithAServerIdPostgres(t *testing
 // 修复前租户停用后，规则照常评估，排队中的告警照常对外投递。
 func TestDisabledTenantsAreNotEvaluatedOrDeliveredPostgres(t *testing.T) {
 	tenant := newMonitorAlertTenant(t)
+	reachEveryTenantInOneRound(t)
 	ctx := context.Background()
 	rule := snowflake.GenID()
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.monitor_alert_rule (id,tenant_id,name,metric,comparator,threshold,window_minutes,consecutive_hits,cooldown_seconds,receivers,status,sort)

@@ -102,44 +102,29 @@ var tenantDataExportAllowedColumns = map[string]map[string]string{
 	"shared.tenant_member_sms_challenge":     {"key_version": "加密密钥版本号"},
 }
 
-// redactDataExportTable 把快照里一张表的 JSON 解成行，删去剔除清单里的列，并把密文配置值置空。
-// 快照里租户本身是一个对象，这里统一成一行的数组。
-func redactDataExportTable(qualified string, raw json.RawMessage) ([]map[string]json.RawMessage, error) {
-	rows, err := decodeDataExportRows(raw)
-	if err != nil {
+// redactDataExportRow 剔除一行里的密钥列（tenantDataExportStrippedColumns），把密文配置项的值置空，返回写进导出文件的一行。
+// 两者都不涉及的表原样返回，不解析。
+func redactDataExportRow(qualified string, line []byte) ([]byte, error) {
+	stripped := tenantDataExportStrippedColumns[qualified]
+	if len(stripped) == 0 && !dataExportRedactsValues(qualified) {
+		return line, nil
+	}
+	var row map[string]json.RawMessage
+	if err := json.Unmarshal(line, &row); err != nil {
 		return nil, fmt.Errorf("解析 %s 失败: %w", qualified, err)
 	}
-	stripped := tenantDataExportStrippedColumns[qualified]
-	redacted := make([]map[string]json.RawMessage, 0, len(rows))
-	for _, row := range rows {
-		next := make(map[string]json.RawMessage, len(row))
-		for column, value := range row {
-			if _, drop := stripped[column]; !drop {
-				next[column] = value
-			}
-		}
-		if err := redactDataExportSecretValues(qualified, next); err != nil {
-			return nil, fmt.Errorf("处理 %s 失败: %w", qualified, err)
-		}
-		redacted = append(redacted, next)
+	for column := range stripped {
+		delete(row, column)
 	}
-	return redacted, nil
+	if err := redactDataExportSecretValues(qualified, row); err != nil {
+		return nil, fmt.Errorf("处理 %s 失败: %w", qualified, err)
+	}
+	return json.Marshal(row)
 }
 
-func decodeDataExportRows(raw json.RawMessage) ([]map[string]json.RawMessage, error) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) > 0 && trimmed[0] == '{' {
-		var row map[string]json.RawMessage
-		if err := json.Unmarshal(trimmed, &row); err != nil {
-			return nil, err
-		}
-		return []map[string]json.RawMessage{row}, nil
-	}
-	var rows []map[string]json.RawMessage
-	if err := json.Unmarshal(trimmed, &rows); err != nil {
-		return nil, err
-	}
-	return rows, nil
+// dataExportRedactsValues 判断一张表有没有要置空的密文值（redactDataExportSecretValues）。
+func dataExportRedactsValues(qualified string) bool {
+	return qualified == "shared.config_item" || qualified == "shared.config_release"
 }
 
 var dataExportBlankValue = json.RawMessage(`""`)

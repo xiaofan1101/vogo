@@ -36,7 +36,6 @@ func Bind(group *ghttp.RouterGroup) {
 			group.Middleware(middleware.AdminRateLimit)
 			group.Middleware(middleware.OperLog)
 			group.Middleware(middleware.TenantResolver)
-			group.Middleware(middleware.MaintenanceGuard)
 			group.Middleware(middleware.AccountGuard)
 			group.Middleware(middleware.Permission)
 			group.Middleware(middleware.FieldPermission)

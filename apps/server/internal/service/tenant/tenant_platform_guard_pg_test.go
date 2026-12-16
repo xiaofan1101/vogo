@@ -300,34 +300,3 @@ func TestPackageDeleteWaitsForAnInFlightOrderPostgres(t *testing.T) {
 		t.Fatal("a package with a pending order must not be deleted")
 	}
 }
-
-// 修复前删除有待支付订单的租户不受限制：客户随后付款，钱到了渠道，回调时租户已删除，订单无法履约。
-// 现在要先关闭订单（关闭时会先关掉渠道交易）。
-func TestTenantWithPendingOrdersCannotBeDeletedPostgres(t *testing.T) {
-	tenant := pgtest.NewTenant(t)
-	useLocalBackupDirectory(t)
-	ctx := platformAdminContext()
-	pkg := fmt.Sprint(snowflake.GenID())
-	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
-		t.Fatal(err)
-	}
-	order := fmt.Sprint(snowflake.GenID())
-	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_order (id,tenant_id,package_id,order_no,amount_cents,currency,months,status) VALUES ($1,$2,$3,$1,100,'CNY',1,1)", order, tenant, pkg); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_order WHERE id=$1", order)
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_backup_record WHERE tenant_id=$1", tenant)
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", pkg)
-	})
-	if err := Tenant().Delete(ctx, []string{tenant}); err == nil || !strings.Contains(err.Error(), "待支付") {
-		t.Fatalf("a tenant with pending orders must not be deleted, got %v", err)
-	}
-	deleted, err := g.DB().GetValue(ctx, "SELECT deleted_at IS NOT NULL FROM public.tenant WHERE id=$1", tenant)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if deleted.Bool() {
-		t.Fatal("the tenant must stay active")
-	}
-}

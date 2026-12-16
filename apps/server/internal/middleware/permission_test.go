@@ -20,7 +20,6 @@ import (
 
 	"vogo/api/admin/system"
 	recyclecatalog "vogo/internal/library/recyclecatalog"
-	systemconfig "vogo/internal/service/system/config"
 )
 
 func TestPermissionCodesForRoute(t *testing.T) {
@@ -336,35 +335,6 @@ func TestMfaSetupExemptRoutes(t *testing.T) {
 		t.Assert(isMfaSetupExemptRoute(http.MethodPost, "/admin/user/mfa/reset"), false)
 		t.Assert(isMfaSetupExemptRoute(http.MethodGet, "/admin/user/list"), false)
 	})
-}
-
-// 租户维护时管理员仍要能打开系统参数关掉维护；全局维护只有平台能关，租户只保留页面初始化和退出。
-func TestMaintenanceAllowsOnlyWhatEachModeNeeds(t *testing.T) {
-	tenantMaintenance := systemconfig.Maintenance{Enabled: true, Message: "租户维护中"}
-	globalMaintenance := systemconfig.Maintenance{Enabled: true, Global: true, Message: "平台升级中"}
-	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		if !maintenanceAllows(tenantMaintenance, method, "/admin/config/settings") {
-			t.Fatalf("%s /admin/config/settings must stay reachable during tenant maintenance", method)
-		}
-		if maintenanceAllows(globalMaintenance, method, "/admin/config/settings") {
-			t.Fatalf("%s /admin/config/settings must be blocked during global maintenance", method)
-		}
-	}
-	for _, state := range []systemconfig.Maintenance{tenantMaintenance, globalMaintenance} {
-		if !maintenanceAllows(state, http.MethodGet, "/admin/user/info") || !maintenanceAllows(state, http.MethodPost, "/admin/auth/logout") {
-			t.Fatalf("pages must still load and users must still log out during maintenance %+v", state)
-		}
-		// 必须先改初始密码的管理员不改密就进不了系统参数，也就关不掉租户维护。
-		if !maintenanceAllows(state, http.MethodPost, "/admin/user/change-password") {
-			t.Fatalf("a forced password change must stay possible during maintenance %+v", state)
-		}
-		if maintenanceAllows(state, http.MethodPost, "/admin/user/edit") {
-			t.Fatalf("ordinary writes must stay blocked during maintenance %+v", state)
-		}
-	}
-	if !maintenanceAllows(systemconfig.Maintenance{}, http.MethodPost, "/admin/user/edit") {
-		t.Fatal("requests must pass when there is no maintenance")
-	}
 }
 
 // 修复前环境和集群的增删改要求“管理配置应用”（config-center:app:manage），而菜单和权限目录把它们写在

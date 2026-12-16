@@ -8,7 +8,6 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
-	tenantbackup "vogo/internal/service/tenant/backup"
 	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
@@ -39,7 +38,7 @@ func TestRestoreReissuesManagedAPILocatorsDisabledPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "开放接口恢复前")
+	backup, err := exportTenantBackupNow(ctx, tenantID, "开放接口恢复前")
 	if err != nil {
 		t.Fatal(err)
 	}

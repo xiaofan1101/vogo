@@ -12,6 +12,7 @@ import (
 	"vogo/internal/library/datadir"
 	"vogo/internal/library/diagnostics"
 	"vogo/internal/library/observability"
+	"vogo/internal/library/resourceguard"
 	"vogo/internal/library/safelog"
 	"vogo/internal/middleware"
 	"vogo/internal/router"
@@ -86,6 +87,8 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	// 按机器或容器的内存设 Go 的内存软上限，后台重任务开工前也按它看内存够不够（resourceguard）。
+	resourceguard.Init(ctx)
 	if err := startBackgroundServices(ctx); err != nil {
 		return err
 	}

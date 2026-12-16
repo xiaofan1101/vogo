@@ -90,7 +90,7 @@
     "supported": "지원",
     "unsupported": "지원 안 함",
     "viewAll": "전체 보기",
-    "restoreNotice": "테넌트가 데이터를 복원하는 중이라 지금은 조회만 가능하고 수정할 수 없습니다."
+    "maintenanceNotice": "유지 관리 중이라 조회만 할 수 있고 수정할 수 없습니다. 유지 관리가 끝나면 원래대로 돌아옵니다."
   },
   "auth": {
     "legacy": "기존 애플리케이션 이전 입구",

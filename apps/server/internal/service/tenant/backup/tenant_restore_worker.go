@@ -33,11 +33,11 @@ import (
 
 // 恢复回原租户的后台任务：领取、租约、重试和中断接手照后台建租户（tenant_provision_worker.go）和会员资料恢复的写法。
 //   - 领取：排队到期或租约过期的任务 FOR UPDATE SKIP LOCKED，多台 Server 同时领时一个任务只被一台领到；换新租约、次数加一。
-//   - 执行：写回在一个事务里做完（restoreFromPath），事务提交前核对租约还是自己的，同时记下成功、解除维护；后台任务的上下文
+//   - 执行：写回在一个事务里做完（restoreFromPath），事务提交前核对租约还是自己的，同时记下成功；后台任务的上下文
 //     不是 HTTP 请求，没有单条语句 30 秒的上限。执行期间每 15 秒续一次 60 秒的租约。
-//   - 中断：执行的 Server 退出时写回事务回滚，任务留在 running，租约过期后别的 Server 接手从头再做，维护一直保持。
+//   - 中断：执行的 Server 退出时写回事务回滚，任务留在 running，租约过期后别的 Server 接手从头再做。维护由平台手动设、手动解除，恢复不进出维护。
 //   - 失败：备份或租户已经不能用（给人看的报错，如备份文件不在了、数据已清除、域名被占）直接失败；其余报错按 10 秒、30 秒
-//     推后重试，第 3 次仍失败（或第 3 次也被中断）时失败。失败时解除维护。
+//     推后重试，第 3 次仍失败（或第 3 次也被中断）时失败。
 
 const (
 	// tenantRestoreMaxAttempts 是一个任务最多领取几次。
@@ -70,9 +70,8 @@ type tenantRestoreRun struct {
 	createdByName                 string
 }
 
-// tenantRestoreWorker 随备份的后台任务启动：先清一次卡住的维护，再每 2 秒检查一次排队，发起恢复时立即检查。
+// tenantRestoreWorker 随备份的后台任务启动：每 2 秒检查一次排队，发起恢复时立即检查。
 func (s *sTenantBackup) tenantRestoreWorker(ctx context.Context) {
-	releaseStaleMaintenanceAtStart(ctx)
 	ticker := time.NewTicker(tenantRestorePollInterval)
 	defer ticker.Stop()
 	for {
@@ -103,10 +102,10 @@ func (s *sTenantBackup) ProcessRestores(ctx context.Context) error {
 		return errors.New("恢复回原租户必须在事务之外执行")
 	}
 	var failures []error
-	for ctx.Err() == nil {
+	for ctx.Err() == nil && heavyTaskAllowed(ctx) {
 		run, ok, err := claimTenantRestore(ctx)
 		if err != nil {
-			return joinRestoreFailures(append(failures, err))
+			return joinTaskFailures(append(failures, err))
 		}
 		if !ok {
 			break
@@ -115,11 +114,11 @@ func (s *sTenantBackup) ProcessRestores(ctx context.Context) error {
 			failures = append(failures, err)
 		}
 	}
-	return joinRestoreFailures(failures)
+	return joinTaskFailures(failures)
 }
 
-// joinRestoreFailures 合并这一轮的失败；只有一个时原样返回，调用方还能取到它的编码。
-func joinRestoreFailures(failures []error) error {
+// joinTaskFailures 合并后台任务这一轮的失败；只有一个时原样返回，调用方还能取到它的编码。
+func joinTaskFailures(failures []error) error {
 	if len(failures) == 1 {
 		return failures[0]
 	}
@@ -127,7 +126,7 @@ func joinRestoreFailures(failures []error) error {
 }
 
 // claimTenantRestore 领一个恢复任务：排队且到了下次尝试时间，或运行中但租约已过期（执行它的 Server 中途退出了）。
-// 已被中断 3 次的标为失败并解除维护，不再领。
+// 已被中断 3 次的标为失败，不再领。
 func claimTenantRestore(ctx context.Context) (run tenantRestoreRun, ok bool, err error) {
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		for {
@@ -165,15 +164,12 @@ func claimTenantRestore(ctx context.Context) (run tenantRestoreRun, ok bool, err
 	return run, ok && err == nil, err
 }
 
-// failInterruptedTenantRestoreTx 把多次中断的任务标为失败并解除维护。
-func failInterruptedTenantRestoreTx(ctx context.Context, tx gdb.TX, row entity.TenantRestore) error {
-	if err := pgmodel.RequireOne(tx.Exec(`UPDATE public.tenant_restore
+// failInterruptedTenantRestoreTx 把多次中断的任务标为失败。维护是平台手动设的，不在这里解除。
+func failInterruptedTenantRestoreTx(_ context.Context, tx gdb.TX, row entity.TenantRestore) error {
+	return pgmodel.RequireOne(tx.Exec(`UPDATE public.tenant_restore
 		SET status = ?, lease_token = '', lease_until = NULL, error = ?, text_params = '{}', finished_at = NOW(), updated_at = NOW()
 		WHERE id = ? AND status = ? AND attempts = ?`,
-		tenantRestoreFailed, "backup.restore_interrupted_limit", row.Id, row.Status, row.Attempts)); err != nil {
-		return err
-	}
-	return releaseMaintenanceTx(ctx, tx, row.TenantId, row.Id)
+		tenantRestoreFailed, "backup.restore_interrupted_limit", row.Id, row.Status, row.Attempts))
 }
 
 // runTenantRestore 执行领到的恢复；失败时按原因决定推后重试还是标为失败。写进租户数据的操作人是发起恢复的平台用户，和在请求里做时一样。
@@ -198,7 +194,7 @@ func (s *sTenantBackup) runTenantRestore(ctx context.Context, run tenantRestoreR
 	return err
 }
 
-// executeTenantRestore 核对备份后写回数据，执行期间续租约；写回事务提交前核对租约、记下成功并解除维护（finishTenantRestoreTx）。
+// executeTenantRestore 核对备份后写回数据，执行期间续租约；写回事务提交前核对租约、记下成功（finishTenantRestoreTx）。
 func (s *sTenantBackup) executeTenantRestore(ctx context.Context, run tenantRestoreRun) ([]adminRename, error) {
 	record, err := loadTenantBackupRecordInShortTransaction(ctx, run.backupId)
 	if err != nil {
@@ -274,7 +270,7 @@ func renewTenantRestoreLease(ctx context.Context, run tenantRestoreRun) (bool, e
 	return affected == 1, err
 }
 
-// finishTenantRestoreTx 在写回事务里记下成功、换了账号名的管理员，并解除维护；租约已不是自己的时报 errTenantRestoreLeaseLost，
+// finishTenantRestoreTx 在写回事务里记下成功、换了账号名的管理员；租约已不是自己的时报 errTenantRestoreLeaseLost，
 // 整个写回回滚。
 func finishTenantRestoreTx(ctx context.Context, tx gdb.TX, run tenantRestoreRun, renamed []adminRename) error {
 	if renamed == nil {
@@ -294,7 +290,7 @@ func finishTenantRestoreTx(ctx context.Context, tx gdb.TX, run tenantRestoreRun,
 	if affected, err := result.RowsAffected(); err != nil || affected != 1 {
 		return errors.Join(errTenantRestoreLeaseLost, err)
 	}
-	return releaseMaintenanceTx(ctx, tx, run.tenantId, run.id)
+	return nil
 }
 
 // afterTenantRestored 是恢复提交后的收尾：恢复覆盖了租户的系统参数和字典，相关缓存要重新读取；在平台租户的操作日志里记一条
@@ -332,8 +328,8 @@ func recordTenantRestoreLog(ctx context.Context, run tenantRestoreRun, renamed [
 	return err
 }
 
-// recordTenantRestoreFailure 记下一次失败：备份或租户已经不能用（给人看的报错）和第 3 次失败标为失败并解除维护，其余回到排队，
-// 按 10 秒、30 秒推后再试，维护保持。失败原因存编码和参数，列表按查看人的语言显示。只改自己领到的那一次。
+// recordTenantRestoreFailure 记下一次失败：备份或租户已经不能用（给人看的报错）和第 3 次失败标为失败，其余回到排队，
+// 按 10 秒、30 秒推后再试。失败原因存编码和参数，列表按查看人的语言显示。只改自己领到的那一次。
 func recordTenantRestoreFailure(ctx context.Context, run tenantRestoreRun, cause error) error {
 	message := safelog.PublicMessage(cause, tenantRestoreErrorLimit)
 	status, delay := tenantRestoreRetryPlan(run.attempt, inputerror.IsClientError(cause))
@@ -349,10 +345,8 @@ func recordTenantRestoreFailure(ctx context.Context, run tenantRestoreRun, cause
 		if err != nil {
 			return err
 		}
-		if affected, err := result.RowsAffected(); err != nil || affected != 1 || status != tenantRestoreFailed {
-			return err
-		}
-		return releaseMaintenanceTx(ctx, tx, run.tenantId, run.id)
+		_, err = result.RowsAffected()
+		return err
 	})
 }
 

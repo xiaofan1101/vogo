@@ -2,7 +2,6 @@
   "access.account_inactive": "Trạng thái tài khoản hoặc nguồn danh tính đã hết hiệu lực. Vui lòng đăng nhập lại.",
   "access.audit_unavailable": "Dịch vụ kiểm toán tạm thời không khả dụng. Vui lòng thử lại sau.",
   "access.auth_origin_untrusted": "Nguồn gốc yêu cầu xác thực không được tin cậy.",
-  "access.config_unavailable": "Cấu hình hệ thống tạm thời không khả dụng. Vui lòng thử lại sau.",
   "access.forbidden": "Bạn không có quyền thực hiện thao tác này.",
   "access.initial_password_change_required": "Vui lòng đổi mật khẩu ban đầu trước.",
   "access.ip_blocked": "IP của bạn đã bị chặn truy cập.",

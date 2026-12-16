@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue';
 
 import { copy } from './copy';
 import { useMember } from './member/use-member';
-import { tenantRestoring } from './site/restore-notice';
+import { tenantInMaintenance } from './site/maintenance-notice';
 import { useSite } from './site/use-site';
 import { templateRegistry } from './templates/registry';
 
@@ -26,12 +26,12 @@ onMounted(() => {
 
 <template>
   <div
-    v-if="tenantRestoring"
-    class="portal-restore-notice"
-    data-test="portal-restore-notice"
+    v-if="tenantInMaintenance"
+    class="portal-maintenance-notice"
+    data-test="portal-maintenance-notice"
     role="status"
   >
-    {{ copy.restoreNotice }}
+    {{ copy.maintenanceNotice }}
   </div>
   <component :is="Layout" v-if="ready">
     <RouterView />
@@ -40,8 +40,8 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 租户恢复数据期间的提示条：在页面最上方，不挡住页面内容。 */
-.portal-restore-notice {
+/* 租户维护期间的提示条：在页面最上方，不挡住页面内容。 */
+.portal-maintenance-notice {
   padding: 8px 16px;
   font-size: 14px;
   line-height: 1.5;

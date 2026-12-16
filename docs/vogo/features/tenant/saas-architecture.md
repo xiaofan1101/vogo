@@ -16,7 +16,7 @@
 ### 后端
 
 - 路由入口是 `apps/server/internal/router/routes.go`（全局中间件）；公开接口在子包 `router/api`，后台管理接口（`/admin/*`）在子包 `router/admin`，按模块分文件。
-- 认证链路：`AdminAuth -> TenantResolver -> MaintenanceGuard -> AccountGuard -> Permission -> OperLog`。
+- 认证链路：`AdminAuth -> TenantResolver -> AccountGuard -> Permission -> OperLog`（租户维护中的写请求在 `TenantResolver` 里拒绝）。
 - JWT claims 位于 `apps/server/internal/library/token/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
 - 租户解析位于 `apps/server/internal/middleware/tenant.go`：
   - private 模式使用默认租户；

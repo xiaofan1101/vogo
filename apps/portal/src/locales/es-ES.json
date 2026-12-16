@@ -90,7 +90,7 @@
     "supported": "Incluido",
     "unsupported": "No incluido",
     "viewAll": "Ver todo",
-    "restoreNotice": "Este inquilino está restaurando datos. Puede ver el contenido, pero por ahora no puede hacer cambios."
+    "maintenanceNotice": "En mantenimiento: puedes ver, pero no cambiar nada. Todo vuelve a la normalidad al terminar el mantenimiento."
   },
   "auth": {
     "legacy": "Aplicación anterior",

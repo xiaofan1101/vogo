@@ -58,7 +58,7 @@ func TestBackupRejectsThePlatformTenantPostgres(t *testing.T) {
 	}
 	id := fmt.Sprint(snowflake.GenID())
 	// 备份只能恢复回它所属的租户：属于平台租户的备份记录（例如直接写进库的）恢复时拒绝。
-	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver) VALUES ($1,$2,'manual','success','/nonexistent/backup.json','local')`, id, consts.DefaultTenantId); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_backup_record (id,tenant_id,type,status,path,driver) VALUES ($1,$2,'manual','success','/nonexistent/backup.zip','local')`, id, consts.DefaultTenantId); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -95,7 +95,7 @@ func TestSameTenantRestoreFollowsTheCurrentPackagePostgres(t *testing.T) {
 	tenantID := fmt.Sprintf("restore_%d", snowflake.GenID()%1_000_000_000)
 	createTenantNow(t, ctx, &model.TenantEditInput{Id: tenantID, Name: "恢复租户", ContactName: "联系人", PackageId: fullID,
 		ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: 1})
-	backup, err := tenantbackup.TenantBackup().ExportArchive(ctx, tenantID, "恢复前")
+	backup, err := exportTenantBackupNow(ctx, tenantID, "恢复前")
 	if err != nil {
 		t.Fatal(err)
 	}

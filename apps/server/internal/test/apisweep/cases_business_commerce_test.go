@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/library/inputerror"
 	"vogo/internal/service/system/exporttask"
 	tenantservice "vogo/internal/service/tenant"
 	tenantbackup "vogo/internal/service/tenant/backup"
@@ -91,13 +92,64 @@ func bizNewTenantAdmin(c *caseCtx) string {
 	return c.value("SELECT id FROM shared.admin_user WHERE tenant_id = $1 AND username = $2", testTenant, username)
 }
 
-// bizArchivedBackupID 删除一个临时租户（删除前同步归档出真实的备份文件），返回归档记录的编号：
-// 测试数据里的备份都没有真实文件，下载、恢复要用这条。
-func bizArchivedBackupID(c *caseCtx) string {
+// bizMaintain 把租户设为维护：备份、归档、恢复、删除都要先设维护。
+func bizMaintain(c *caseCtx, tenantID string) {
+	c.call("POST /admin/platform/tenant/maintenance", c.env().platform, request{body: map[string]any{"id": tenantID, "maintenance": true}})
+}
+
+// bizMaintainedTempTenant 新建一个临时租户并设为维护，返回租户号。
+func bizMaintainedTempTenant(c *caseCtx) string {
 	tenantID := bizNewTempTenant(c)
-	c.call("POST /admin/platform/tenant/delete", c.env().platform, request{body: map[string]any{"ids": []any{tenantID}}})
+	bizMaintain(c, tenantID)
+	return tenantID
+}
+
+// bizArchiveTenant 给维护中的租户排删除前归档并马上做完（巡检不起后台任务）。不看这一轮的报错：别的用例可能排了注定失败的备份，
+// 它们的失败不是这次归档的；归档没做完时，用到它的删除、下载用例会记为没调通。
+func bizArchiveTenant(c *caseCtx, tenantID string) {
+	c.call("POST /admin/platform/tenant/archive", c.env().platform, request{body: map[string]any{"id": tenantID}})
+	_ = tenantbackup.TenantBackup().ProcessExports(context.Background())
+}
+
+// bizDeleteTargets 是删除用例准备删除的临时租户：归档做完后不解除维护（删除要在这次维护开始后归档做完，删除时维护随租户删掉）。
+var bizDeleteTargets sync.Map
+
+// bizEndSweepMaintenance 解除巡检设的维护（巡检只给临时租户设维护），有任务还没做完的租户和准备删除的租户留着。不留下维护中的
+// 租户：重新加密扫到维护中的租户会停在它前面，删除历史主密钥就一直报还有密文在用；恢复做完也不再自动解除维护。
+// 用例里调别的接口时也会触发那个接口调通后的钩子，所以归档、备份、恢复的钩子都会调到这里。
+func bizEndSweepMaintenance() error {
+	ctx := context.Background()
+	tenants, err := g.DB().GetArray(ctx, "SELECT tenant_id FROM public.tenant_maintenance ORDER BY tenant_id")
+	if err != nil {
+		return err
+	}
+	for _, tenantID := range tenants {
+		if _, deleting := bizDeleteTargets.Load(tenantID.String()); deleting {
+			continue
+		}
+		if err := tenantbackup.TenantBackup().SetManualMaintenance(ctx, tenantID.String(), false); err != nil && !bizTaskInProgress(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+// bizTaskInProgress 判断报错是不是「租户还有任务没做完，不能解除维护」。
+func bizTaskInProgress(err error) bool {
+	message, ok := inputerror.Message(err)
+	return ok && message.Key == "backup.tenant_task_in_progress"
+}
+
+// bizArchivedBackupID 给一个维护中的临时租户做完删除前归档（归档出真实的备份文件），解除维护，返回归档记录的编号：
+// 测试数据里的备份都没有真实文件，下载要用这条。
+func bizArchivedBackupID(c *caseCtx) string {
+	tenantID := bizMaintainedTempTenant(c)
+	bizArchiveTenant(c, tenantID)
 	res := c.call("GET /admin/platform/backup/list", c.env().platform, request{
 		query: bizPageQuery(map[string]any{"tenantId": tenantID, "type": "archive"})})
+	if err := bizEndSweepMaintenance(); err != nil {
+		g.Log().Warningf(context.Background(), "接口巡检解除维护失败: %v", err)
+	}
 	return bizFirstField(res, "id")
 }
 
@@ -105,6 +157,15 @@ func init() {
 	registerAfterSuccess(map[string]func() error{
 		"POST /admin/platform/tenant/edit": func() error {
 			return tenantservice.Tenant().ProcessProvisions(context.Background())
+		},
+		// 归档、人工备份只排后台任务：调通后做完，再解除巡检设的维护。不看这一轮的报错（理由见 bizArchiveTenant）。
+		"POST /admin/platform/tenant/archive": func() error {
+			_ = tenantbackup.TenantBackup().ProcessExports(context.Background())
+			return bizEndSweepMaintenance()
+		},
+		"POST /admin/platform/backup/export": func() error {
+			_ = tenantbackup.TenantBackup().ProcessExports(context.Background())
+			return bizEndSweepMaintenance()
 		},
 	})
 	registerCases(map[string]caseFunc{
@@ -176,16 +237,39 @@ func init() {
 		"POST /admin/platform/tenant/admin-password/reset": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"tenantId": testTenant, "userId": bizNewTenantAdmin(c), "clearIpAllowlist": false}
 		},
-		// 每种填法都删一个刚建的临时租户：归档用例调过删除接口后，「原样存回」填法也会调它，不能落到已删除的租户上。
+		// 每种填法都删一个刚建、设为维护、归档做完的临时租户（删除要先归档，删除立即执行）：「原样存回」填法也会调它，
+		// 不能落到已删除的租户上。
 		"POST /admin/platform/tenant/delete": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"ids": []any{bizNewTempTenant(c)}}
+			tenantID := bizMaintainedTempTenant(c)
+			bizDeleteTargets.Store(tenantID, true)
+			bizArchiveTenant(c, tenantID)
+			req.body = map[string]any{"ids": []any{tenantID}}
+		},
+		"POST /admin/platform/tenant/archive": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"id": bizMaintainedTempTenant(c)}
+		},
+		// 人工备份要在维护期间做：用一个设为维护的临时租户，不让测试租户进入维护（之后的接口还要写它）。
+		"POST /admin/platform/backup/export": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"tenantId": bizMaintainedTempTenant(c), "remark": "接口巡检人工备份"}
+		},
+		// 平台整体维护：先进入，这次调用再解除。不留在平台整体维护里：之后的接口还要写测试租户。
+		"POST /admin/platform/tenant/platform-maintenance": func(c *caseCtx, req *request) {
+			c.call("POST /admin/platform/tenant/platform-maintenance", c.env().platform, request{body: map[string]any{"maintenance": true}})
+			req.body = map[string]any{"maintenance": false}
+		},
+		// 设为维护、解除维护：先把刚建的临时租户设为维护，这次调用再解除。不让测试租户进入维护（之后的接口还要写它），也不留下
+		// 维护中的租户：重新加密扫到维护中的租户会停在它前面，删除历史主密钥就一直报还有密文在用。
+		"POST /admin/platform/tenant/maintenance": func(c *caseCtx, req *request) {
+			req.body = map[string]any{"id": bizMaintainedTempTenant(c), "maintenance": false}
 		},
 		"GET /admin/platform/backup/download": func(c *caseCtx, req *request) {
 			req.query["id"] = bizArchivedBackupID(c)
 		},
-		// 恢复后台 worker 做完的人工备份，恢复回原租户（临时租户还在）。
+		// 恢复后台 worker 做完的人工备份，恢复回原租户（临时租户还在）：先把它设为维护，恢复做完后解除（见 cases_business_restore_test.go）。
 		"POST /admin/platform/backup/restore": func(c *caseCtx, req *request) {
-			req.body = map[string]any{"id": bizPrepareBackupJobs(c).backupID}
+			jobs := bizPrepareBackupJobs(c)
+			bizMaintain(c, jobs.backupTenantID)
+			req.body = map[string]any{"id": jobs.backupID}
 		},
 		// 从备份恢复会员资料：读阶段的列表、详情用 bizMemberRestoreID 先做完的一个任务，写阶段再发起一个（上一个已经做完，
 		// 同一租户同时只能有一个排队或进行中的任务）。
@@ -197,7 +281,9 @@ func init() {
 		},
 		"POST /admin/platform/backup/member-restore/create": func(c *caseCtx, req *request) {
 			bizMemberRestoreID(c)
-			req.body = map[string]any{"backupId": bizPrepareBackupJobs(c).backupID, "scope": "changed"}
+			jobs := bizPrepareBackupJobs(c)
+			bizMaintain(c, jobs.backupTenantID)
+			req.body = map[string]any{"backupId": jobs.backupID, "scope": "changed"}
 		},
 	})
 }
@@ -206,8 +292,9 @@ func init() {
 
 // bizBackupJobResults 是一次跑完的备份类后台任务：本租户的全量数据导出、一个临时租户的人工备份。
 type bizBackupJobResults struct {
-	dataExportID string
-	backupID     string
+	dataExportID   string
+	backupID       string
+	backupTenantID string
 }
 
 // bizBackupJobs 只做一次：备份和数据导出的后台 worker 在一个进程里只能启动一次（sync.Once），所以两件事一起排队、
@@ -223,15 +310,20 @@ func bizPrepareBackupJobs(c *caseCtx) bizBackupJobResults {
 	bizBackupJobs.once.Do(func() {
 		res := c.call("POST /admin/data-export/create", c.env().tenant, request{})
 		bizBackupJobs.results.dataExportID = bizText(bizDataOf(res)["id"])
+		// 人工备份要在维护期间做：备份做完后解除维护，恢复的用例各自再设。
+		bizBackupJobs.results.backupTenantID = bizMaintainedTempTenant(c)
 		res = c.call("POST /admin/platform/backup/export", c.env().platform, request{body: map[string]any{
-			"tenantId": bizNewTempTenant(c), "remark": "接口巡检人工备份"}})
+			"tenantId": bizBackupJobs.results.backupTenantID, "remark": "接口巡检人工备份"}})
 		bizBackupJobs.results.backupID = bizText(bizDataOf(res)["id"])
 		bizRunBackupWorkers(c, bizBackupJobs.results.dataExportID, bizBackupJobs.results.backupID)
+		if err := bizEndSweepMaintenance(); err != nil {
+			g.Log().Warningf(context.Background(), "接口巡检解除维护失败: %v", err)
+		}
 	})
 	return bizBackupJobs.results
 }
 
-// bizMemberRestore 只做一次：发起一个「资料和现在不同的全部会员」的会员资料恢复，并直接把它做完。
+// bizMemberRestore 只做一次：把备份的临时租户设为维护，发起一个「资料和现在不同的全部会员」的会员资料恢复，直接把它做完，再解除维护。
 var bizMemberRestore struct {
 	once sync.Once
 	id   string
@@ -239,14 +331,19 @@ var bizMemberRestore struct {
 
 func bizMemberRestoreID(c *caseCtx) string {
 	bizMemberRestore.once.Do(func() {
+		jobs := bizPrepareBackupJobs(c)
+		bizMaintain(c, jobs.backupTenantID)
 		res := c.call("POST /admin/platform/backup/member-restore/create", c.env().platform, request{body: map[string]any{
-			"backupId": bizPrepareBackupJobs(c).backupID, "scope": "changed"}})
+			"backupId": jobs.backupID, "scope": "changed"}})
 		bizMemberRestore.id = bizText(bizDataOf(res)["id"])
 		for {
 			processed, err := tenantbackup.TenantBackup().ProcessMemberRestore(context.Background())
 			if err != nil || !processed {
 				break
 			}
+		}
+		if err := bizEndSweepMaintenance(); err != nil {
+			g.Log().Warningf(context.Background(), "接口巡检解除维护失败: %v", err)
 		}
 	})
 	return bizMemberRestore.id

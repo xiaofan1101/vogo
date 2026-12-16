@@ -656,7 +656,7 @@
     "title": "Esportazione dati",
     "description": "Raccoglie tutti i dati e gli allegati di questo tenant in un unico file zip da scaricare, per conservarli o migrarli verso un altro sistema.",
     "noticeTitle": "Informazioni sull'esportazione",
-    "includes": "Contenuto: i dati di ogni tabella di business del tenant (un file JSON per tabella, da uno snapshot dello stesso istante), tutti i file allegati non eliminati e un file README.md che elenca il numero di righe di ogni tabella, le colonne escluse e gli allegati mancanti.",
+    "includes": "Contenuto: i dati di ogni tabella di business del tenant (un file JSONL per tabella, da uno snapshot dello stesso istante), tutti i file allegati non eliminati e un file README.md che elenca il numero di righe di ogni tabella, le colonne escluse e gli allegati mancanti.",
     "stripped": "Non inclusi: password di accesso, chiavi dell'autenticazione a due fattori, token e chiavi API, credenziali di accesso di terze parti, chiavi dei fornitori nelle varie configurazioni e altre informazioni sensibili; queste colonne vengono escluse per intero e i valori delle voci di configurazione cifrate vengono svuotati.",
     "notBackup": "Il file esportato serve per la consultazione e la migrazione: non è un backup e non può essere usato per ripristinare il tenant.",
     "retention": "I file esportati vengono conservati per {days} giorni e poi eliminati automaticamente; se necessario, eseguire una nuova esportazione.",

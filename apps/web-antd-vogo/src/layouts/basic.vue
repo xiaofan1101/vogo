@@ -30,7 +30,7 @@ import { autoLockMinutes, useAutoLock } from './auto-lock';
 import { useAvatarRefresh } from './avatar-refresh';
 import EncryptionNotice from './encryption-notice.vue';
 import { useLockScreenBackground } from './lock-screen-background';
-import RestoreNotice from './restore-notice.vue';
+import MaintenanceNotice from './maintenance-notice.vue';
 
 defineOptions({ name: 'BasicLayout' });
 
@@ -159,9 +159,9 @@ watch(
 
 <template>
   <BasicLayout @clear-preferences-and-logout="handleLogout" @logout="handleLogout">
-    <!-- 顶栏右侧第一个位置（在搜索等按钮之前）：租户正在恢复数据时提示只能查看；平台未配置加密主密钥时提示并带跳转。 -->
+    <!-- 维护中时顶部正中显示「维护中」（组件自己固定在顶栏中间）；平台未配置加密主密钥时在顶栏右侧第一个位置提示并带跳转。 -->
     <template #header-right-0>
-      <RestoreNotice />
+      <MaintenanceNotice />
       <EncryptionNotice />
     </template>
     <template #user-dropdown>

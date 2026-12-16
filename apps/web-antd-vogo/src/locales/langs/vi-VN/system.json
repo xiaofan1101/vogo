@@ -656,7 +656,7 @@
     "title": "Xuất dữ liệu",
     "description": "Đóng gói toàn bộ dữ liệu và tệp đính kèm của tenant này thành một tệp zip để tải xuống, dùng để lưu giữ hoặc di chuyển sang hệ thống khác.",
     "noticeTitle": "Mô tả bản xuất",
-    "includes": "Bao gồm: dữ liệu của các bảng nghiệp vụ của tenant này (mỗi bảng một tệp JSON, lấy từ ảnh chụp tại cùng một thời điểm), toàn bộ tệp đính kèm chưa bị xóa, và một tệp mô tả README.md liệt kê số hàng của từng bảng, các cột bị loại bỏ và tệp đính kèm bị thiếu.",
+    "includes": "Bao gồm: dữ liệu của các bảng nghiệp vụ của tenant này (mỗi bảng một tệp JSONL, lấy từ ảnh chụp tại cùng một thời điểm), toàn bộ tệp đính kèm chưa bị xóa, và một tệp mô tả README.md liệt kê số hàng của từng bảng, các cột bị loại bỏ và tệp đính kèm bị thiếu.",
     "stripped": "Không bao gồm: mật khẩu đăng nhập, khóa xác thực hai yếu tố, token và khóa API, thông tin xác thực đăng nhập bên thứ ba, khóa của nhà cung cấp trong các cấu hình và các thông tin nhạy cảm khác, các cột này bị loại bỏ toàn bộ; giá trị của các mục cấu hình mã hóa được để trống.",
     "notBackup": "Tệp xuất dùng để xem và di chuyển, không phải bản sao lưu, không thể dùng để khôi phục tenant.",
     "retention": "Tệp xuất được giữ {days} ngày, hết hạn sẽ tự động xóa, khi cần hãy xuất lại.",

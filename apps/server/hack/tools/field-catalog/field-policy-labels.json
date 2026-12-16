@@ -618,8 +618,13 @@
   "skipped_count": "跳过的项数",
   "total_count": "要处理的会员数",
   "column": "列",
-  "maintenance_reason": "维护原因（恢复数据中）",
-  "maintenance_task_id": "维护对应的恢复任务",
   "maintenance_started_at": "进入维护时间",
-  "maintenance_started_by_name": "发起恢复的人"
+  "maintenance_started_by_name": "设维护的人",
+  "maintenance": "维护中",
+  "archive_state": "删除前归档的进度",
+  "archive_error": "归档失败的原因",
+  "task_running": "有进行中的备份、归档或恢复",
+  "platform_maintenance": "平台整体维护中",
+  "platform_maintenance_started_at": "平台整体维护开始时间",
+  "platform_maintenance_started_by_name": "设平台整体维护的人"
 }

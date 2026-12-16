@@ -27,28 +27,26 @@ const (
 	tenantRestoreRunning = "running"
 	tenantRestoreSuccess = "success"
 	tenantRestoreFailed  = "failed"
-	// tenantRestoreUnfinishedIndex 保证同一租户同时只有一个排队或进行中的恢复回原租户；和会员资料恢复的互斥见 lockTenantRestoreTx。
+	// tenantRestoreUnfinishedIndex 保证同一租户同时只有一个排队或进行中的恢复回原租户；和别的任务的互斥见 lockTenantTaskStartTx。
 	tenantRestoreUnfinishedIndex = "uk_tenant_restore_unfinished"
 )
 
-// createTenantRestore 登记一个恢复任务并让租户进入维护，在一个独立的短事务里提交，返回任务编号。同一租户已有恢复
-// （恢复回原租户或会员资料恢复）时报 backup.restore_in_progress。
+// createTenantRestore 登记一个恢复任务，在一个独立的短事务里提交，返回任务编号。租户要先由平台手动设为维护
+// （backup.requires_maintenance）；同一租户已有备份、归档或恢复时报 backup.tenant_task_in_progress。
 func createTenantRestore(ctx context.Context, tenantId, backupId string) (string, error) {
 	id := strconv.FormatInt(snowflake.GenID(), 10)
 	userId, username := bizctx.UserID(ctx), bizctx.Username(ctx)
 	err := g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		if err := lockTenantRestoreTx(ctx, tx, tenantId); err != nil {
+		if err := lockTenantTaskStartTx(ctx, tx, tenantId); err != nil {
 			return err
 		}
-		if _, err := pgmodel.PublicTX(ctx, tx, dao.TenantRestore).Data(do.TenantRestore{
+		_, err := pgmodel.PublicTX(ctx, tx, dao.TenantRestore).Data(do.TenantRestore{
 			Id: id, TenantId: tenantId, BackupId: backupId, CreatedBy: userId, CreatedByName: username,
-		}).Insert(); err != nil {
-			return err
-		}
-		return enterMaintenanceTx(ctx, tx, tenantId, maintenanceReasonRestore, id, userId, username)
+		}).Insert()
+		return err
 	})
-	if isUniqueConflict(err, tenantRestoreUnfinishedIndex) || isUniqueConflict(err, "tenant_maintenance_pkey") {
-		return "", inputerror.Invalid(restoreInProgressKey)
+	if isUniqueConflict(err, tenantRestoreUnfinishedIndex) {
+		return "", inputerror.Invalid(tenantTaskInProgressKey)
 	}
 	return id, err
 }

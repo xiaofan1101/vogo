@@ -305,7 +305,7 @@ func TestRateLimitClassifiesByTheMatchedRouteMethod(t *testing.T) {
 }
 
 // HTTP 请求的上下文带有语句超时标记，豁免的平台维护接口不带。
-func TestRequestStatementTimeoutMarksRequestsExceptExemptRoutes(t *testing.T) {
+func TestRequestStatementTimeoutMarksEveryRequest(t *testing.T) {
 	useRateStore(t, &stubRateStore{})
 	base := startRateLimitServer(t)
 
@@ -313,10 +313,11 @@ func TestRequestStatementTimeoutMarksRequestsExceptExemptRoutes(t *testing.T) {
 	if data, _ := envelope.Data.(map[string]any); data["marked"] != true {
 		t.Fatalf("an admin request must carry the statement timeout, got %v", envelope.Data)
 	}
+	// 删除租户只排删除前归档，归档在后台任务里做，请求不再豁免语句超时。
 	request, _ := http.NewRequest(http.MethodPost, base+"/api/v1/admin/platform/tenant/delete", nil)
 	_, envelope = rateLimitDo(t, request)
-	if data, _ := envelope.Data.(map[string]any); data["marked"] != false {
-		t.Fatalf("an exempt maintenance route must not carry the statement timeout, got %v", envelope.Data)
+	if data, _ := envelope.Data.(map[string]any); data["marked"] != true {
+		t.Fatalf("deleting a tenant must carry the statement timeout, got %v", envelope.Data)
 	}
 }
 

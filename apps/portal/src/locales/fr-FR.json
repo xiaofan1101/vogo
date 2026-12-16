@@ -90,7 +90,7 @@
     "supported": "Inclus",
     "unsupported": "Non inclus",
     "viewAll": "Tout voir",
-    "restoreNotice": "Ce locataire est en cours de restauration des données. Vous pouvez consulter le contenu, mais pas le modifier pour le moment."
+    "maintenanceNotice": "Maintenance en cours : vous pouvez consulter mais pas modifier. Tout redevient normal à la fin de la maintenance."
   },
   "auth": {
     "legacy": "Accès de migration de l'ancienne application",

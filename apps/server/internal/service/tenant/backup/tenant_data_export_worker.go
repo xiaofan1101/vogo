@@ -8,6 +8,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/library/pgmodel"
+	"vogo/internal/library/tenancy"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 )
@@ -45,6 +46,8 @@ func (s *sTenantBackup) claimDataExportJob(ctx context.Context) (job tenantBacku
 			Fields("id,tenant_id,type,status,path,driver,attempts,storage_config_id,language").
 			Where("type", tenantDataExportType).WhereLT("attempts", tenantBackupMaxAttempts).
 			Where("(status = 'queued' AND next_attempt_at <= NOW()) OR (status = 'running' AND lease_until <= NOW())").
+			// 2026-12-16 维护人定：维护期间不导出。排队的导出等维护结束再做（建导出是租户的写请求，维护期间本来就建不了）。
+			Where(tenancy.NotInMaintenanceCondition("tenant_backup_record.tenant_id")).
 			Order("next_attempt_at,created_at,id").Limit(1).LockUpdateSkipLocked().Scan(&row); err != nil && !pgmodel.IsNoRows(err) {
 			return err
 		}

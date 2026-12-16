@@ -1,8 +1,10 @@
 package backup
 
 import (
+	"archive/zip"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,7 +12,7 @@ import (
 )
 
 func TestTenantBackupAttemptArtifactsCannotOverwriteAnotherAttempt(t *testing.T) {
-	base := filepath.Join(t.TempDir(), "tenant", "123.json")
+	base := filepath.Join(t.TempDir(), "tenant", "123.zip")
 	first, err := tenantBackupAttemptPath(base, "123", 1, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 	if err != nil {
 		t.Fatal(err)
@@ -22,18 +24,31 @@ func TestTenantBackupAttemptArtifactsCannotOverwriteAnotherAttempt(t *testing.T)
 	if first == second || filepath.Dir(first) != filepath.Dir(base) {
 		t.Fatal("attempt paths must be isolated within the tenant directory")
 	}
-	if _, err = writeTenantBackupFile(context.Background(), first, []byte("first snapshot")); err != nil {
+	write := func(path, content string) error {
+		_, err := writeBackupArchiveFile(context.Background(), path, time.Now(), func(archive *backupArchiveWriter) error {
+			return archive.writeEntry("content.txt", []byte(content))
+		})
+		return err
+	}
+	if err = write(first, "first snapshot"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = writeTenantBackupFile(context.Background(), first, []byte("stale overwrite")); !errors.Is(err, os.ErrExist) {
+	if err = write(first, "stale overwrite"); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("existing artifact must not be overwritten: %v", err)
 	}
-	if _, err = writeTenantBackupFile(context.Background(), second, []byte("second snapshot")); err != nil {
+	if err = write(second, "second snapshot"); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(first)
-	if err != nil || string(data) != "first snapshot" {
-		t.Fatalf("stale attempt changed another artifact: %q %v", data, err)
+	if data := readZipEntry(t, first, "content.txt"); data != "first snapshot" {
+		t.Fatalf("stale attempt changed another artifact: %q", data)
+	}
+	// 写到一半出错的尝试不留半成品。
+	failed := filepath.Join(filepath.Dir(base), "failed.zip")
+	if _, err = writeBackupArchiveFile(context.Background(), failed, time.Now(), func(*backupArchiveWriter) error { return errors.New("snapshot failed") }); err == nil {
+		t.Fatal("a failed attempt must report its error")
+	}
+	if _, err := os.Stat(failed); !os.IsNotExist(err) {
+		t.Fatalf("a failed attempt must remove its partial file: %v", err)
 	}
 	if _, err = tenantBackupAttemptPath(base, "../escape", 1, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); err == nil {
 		t.Fatal("invalid job id accepted")
@@ -66,5 +81,54 @@ func TestTenantBackupWorkFailureAndShutdownRemainObservable(t *testing.T) {
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("shutdown cancellation disappeared: %v", err)
+	}
+}
+
+func readZipEntry(t *testing.T, path, name string) string {
+	t.Helper()
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer archive.Close()
+	stream, err := archive.Open(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	data, err := io.ReadAll(stream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// 卡死检测：进展超过 tenantBackupStallTimeout 没有更新时取消这次尝试，报 errTenantBackupStalled；一直有进展时不打断。
+func TestTenantBackupStallCancelsOnlyStuckWork(t *testing.T) {
+	previous := tenantBackupStallTimeout
+	tenantBackupStallTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { tenantBackupStallTimeout = previous })
+	renew := func(context.Context) error { return nil }
+
+	stuck := withBackupHeartbeat(context.Background(), newBackupHeartbeat())
+	_, err := withTenantBackupLease(stuck, 5*time.Millisecond, renew, func(ctx context.Context) (tenantBackupAttemptResult, error) {
+		<-ctx.Done()
+		return tenantBackupAttemptResult{}, ctx.Err()
+	})
+	if !errors.Is(err, errTenantBackupStalled) {
+		t.Fatalf("work without progress must be cancelled as stalled, got %v", err)
+	}
+
+	progress := newBackupHeartbeat()
+	busy := withBackupHeartbeat(context.Background(), progress)
+	_, err = withTenantBackupLease(busy, 5*time.Millisecond, renew, func(ctx context.Context) (tenantBackupAttemptResult, error) {
+		for deadline := time.Now().Add(100 * time.Millisecond); time.Now().Before(deadline); {
+			progress.mark()
+			time.Sleep(2 * time.Millisecond)
+		}
+		return tenantBackupAttemptResult{}, ctx.Err()
+	})
+	if err != nil {
+		t.Fatalf("work that keeps making progress must not be cancelled, got %v", err)
 	}
 }

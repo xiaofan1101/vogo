@@ -551,9 +551,9 @@ type UserInfoOutput struct {
 	PasswordExpired bool
 	// MfaSetupRequired 表示租户要求开启二次验证而账号尚未绑定。
 	MfaSetupRequired bool
-	// TenantMaintenanceReason 是租户在恢复数据（维护中，只能看、不能改）的原因：restore 恢复回原租户，member_restore 从备份恢复会员资料；
-	// 不在维护中时为空。TenantMaintenanceStartedAt 是进入维护的时间。
-	TenantMaintenanceReason    string
+	// TenantMaintenance 是维护范围（维护中只能看、不能改）：tenant 平台给这个租户设的维护，platform 平台整体维护，不在维护中时为空；
+	// TenantMaintenanceStartedAt 是进入维护的时间。
+	TenantMaintenance          string
 	TenantMaintenanceStartedAt *gtime.Time
 }
 

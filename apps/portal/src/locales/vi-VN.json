@@ -90,7 +90,7 @@
     "supported": "Hỗ trợ",
     "unsupported": "Không hỗ trợ",
     "viewAll": "Xem tất cả",
-    "restoreNotice": "Tenant đang khôi phục dữ liệu. Hiện chỉ có thể xem, chưa thể thay đổi."
+    "maintenanceNotice": "Đang bảo trì: chỉ được xem, không thể sửa. Bảo trì xong mọi thứ sẽ trở lại bình thường."
   },
   "auth": {
     "legacy": "Lối vào di chuyển ứng dụng cũ",

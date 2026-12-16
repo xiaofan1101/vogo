@@ -7,15 +7,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/gogf/gf/v2/frame/g"
+
 	"vogo/internal/consts"
 	"vogo/internal/library/bizctx"
 	"vogo/internal/library/i18n"
+	"vogo/internal/library/resourceguard"
 	"vogo/internal/model"
+	"vogo/internal/test/pgtest"
 	"vogo/utility/snowflake"
 )
 
@@ -174,7 +179,7 @@ func TestDataExportRejectsCallersWithHiddenFieldsPostgres(t *testing.T) {
 	requireErrorContains(t, err, "隐藏字段")
 }
 
-// 导出文件是一个 zip：说明文件、每张表一个 JSON 文件和全部附件原文件；密码哈希、MFA 密钥和令牌哈希不出现在任何文件里，
+// 导出文件是一个 zip：说明文件、每张表一个 JSONL 文件和全部附件原文件；密码哈希、MFA 密钥和令牌哈希不出现在任何文件里，
 // 丢失的附件不影响导出，在说明文件里列出。
 func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testing.T) {
 	f := newDataExportFixture(t)
@@ -206,14 +211,16 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 			t.Fatalf("README must mention %q:\n%s", want, readme)
 		}
 	}
-	for _, name := range []string{"tables/public.tenant.json", "tables/public.tenant_order.json", "tables/shared.admin_user.json", "tables/shared.sys_attachment.json"} {
-		var rows []map[string]any
-		if err := json.Unmarshal(entries[name], &rows); err != nil {
-			t.Fatalf("%s must be a JSON array: %v", name, err)
+	for _, name := range []string{"tables/public.tenant.jsonl", "tables/public.tenant_order.jsonl", "tables/shared.admin_user.jsonl", "tables/shared.sys_attachment.jsonl"} {
+		if _, ok := entries[name]; !ok {
+			t.Fatalf("%s is missing (entries %v)", name, entryNames(entries))
 		}
+		jsonLines(t, name, entries[name])
 	}
-	var users []map[string]any
-	_ = json.Unmarshal(entries["tables/shared.admin_user.json"], &users)
+	if tenants := jsonLines(t, "tables/public.tenant.jsonl", entries["tables/public.tenant.jsonl"]); len(tenants) != 1 || tenants[0]["id"] != f.tenant {
+		t.Fatalf("the tenant row must be exported once, got %v", tenants)
+	}
+	users := jsonLines(t, "tables/shared.admin_user.jsonl", entries["tables/shared.admin_user.jsonl"])
 	if len(users) != 2 {
 		t.Fatalf("both tenant users must be exported, got %d", len(users))
 	}
@@ -240,6 +247,26 @@ func TestDataExportArchiveContainsTablesAttachmentsAndNoSecretsPostgres(t *testi
 			}
 		}
 	}
+}
+
+// jsonLines 把一个 JSONL 文件解成行：每行一个 JSON 对象，最后一行也以换行结尾。
+func jsonLines(t *testing.T, name string, data []byte) []map[string]any {
+	t.Helper()
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		t.Fatalf("%s must end with a newline", name)
+	}
+	var rows []map[string]any
+	for _, line := range bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n")) {
+		if len(line) == 0 {
+			continue
+		}
+		var row map[string]any
+		if err := json.Unmarshal(line, &row); err != nil {
+			t.Fatalf("each line of %s must be a JSON object: %v", name, err)
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 // 发起导出的人用英文界面：记录记下 en-US，后台生成的说明文件是英文；失败原因按查看人的语言读出。
@@ -325,4 +352,52 @@ func entryNames(entries map[string][]byte) []string {
 		names = append(names, name)
 	}
 	return names
+}
+
+// 2026-12-16 维护人定：维护期间不导出。排队的导出在本租户维护期间不领取，维护解除后照常做完；别的租户在维护不影响。
+// 修复前领取条件里的租户号列没带表名，指向了维护表自己：任何一个租户在维护，所有租户的导出都不领取。
+func TestDataExportWaitsOnlyWhileItsOwnTenantIsInMaintenancePostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	other := pgtest.NewTenant(t)
+	for _, tenant := range []string{other, f.tenant} {
+		t.Cleanup(func() {
+			if _, err := g.DB().Exec(context.Background(), "DELETE FROM public.tenant_maintenance WHERE tenant_id=$1", tenant); err != nil {
+				t.Errorf("end maintenance: %v", err)
+			}
+		})
+	}
+	if err := TenantBackup().SetManualMaintenance(f.ctx, other, true); err != nil {
+		t.Fatal(err)
+	}
+	id := dataExportCreate(t, owner)
+	if err := TenantBackup().SetManualMaintenance(f.ctx, f.tenant, true); err != nil {
+		t.Fatal(err)
+	}
+	if job, err := (&sTenantBackup{}).claimDataExportJob(f.ctx); err != nil || job.id != "" {
+		t.Fatalf("an export must wait while its tenant is in maintenance, claimed %q err=%v", job.id, err)
+	}
+	if err := TenantBackup().SetManualMaintenance(f.ctx, f.tenant, false); err != nil {
+		t.Fatal(err)
+	}
+	f.runQueuedExport(t, id)
+}
+
+// 磁盘剩余空间不够时数据导出停下，记 backup.disk_space_low 等下一次重试。
+func TestDataExportStopsWhenTheDiskIsAlmostFullPostgres(t *testing.T) {
+	f := newDataExportFixture(t)
+	owner := f.user(t, f.tenant, dataExportAllCodes, `["*"]`)
+	id := dataExportCreate(t, owner)
+	previous := resourceguard.DiskMinFreeBytes
+	resourceguard.DiskMinFreeBytes = math.MaxUint64
+	t.Cleanup(func() { resourceguard.DiskMinFreeBytes = previous })
+	worker := &sTenantBackup{}
+	job, err := worker.claimDataExportJob(f.ctx)
+	if err != nil || job.id != id {
+		t.Fatalf("claimed %q err=%v, want %q", job.id, err, id)
+	}
+	_, _ = worker.executeExportJob(f.ctx, job)
+	if status, _, reason, _ := backupRecordState(t, id); status != "queued" || reason != "backup.disk_space_low" {
+		t.Fatalf("a data export must stop when the disk is almost full, got status=%s reason=%q", status, reason)
+	}
 }

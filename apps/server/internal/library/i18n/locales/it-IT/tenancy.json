@@ -6,5 +6,5 @@
   "tenancy.tenant_grace": "Il tenant è nel periodo di tolleranza. Rinnovarlo al più presto.",
   "tenancy.tenant_id_invalid": "L'ID del tenant può contenere solo lettere minuscole, cifre e trattini bassi e deve avere da 1 a 32 caratteri.",
   "tenancy.tenant_mismatch": "L'ID del tenant non corrisponde alle credenziali di accesso.",
-  "tenancy.tenant_restoring": "È in corso il ripristino dei dati del tenant. Riprovare più tardi."
+  "tenancy.tenant_in_maintenance": "Questo tenant è in manutenzione: puoi visualizzare i dati ma non modificarli."
 }

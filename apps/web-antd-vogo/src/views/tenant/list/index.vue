@@ -455,9 +455,11 @@ useFieldAccess('tenant');
       @change="handleTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <!-- 租户ID：等宽字体，要复制时直接选中文字 -->
+        <!-- 租户ID：系统生成，等宽字体显示，带复制按钮 -->
         <template v-if="column.dataIndex === 'id'">
-          <span class="font-mono" :title="record.id">{{ record.id }}</span>
+          <a-typography-text class="font-mono" copyable :title="record.id">{{
+            record.id
+          }}</a-typography-text>
         </template>
 
         <!-- 域名：没绑定时显示破折号 -->

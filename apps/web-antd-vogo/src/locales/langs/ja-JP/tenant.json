@@ -306,7 +306,6 @@
     "renewTitle": "テナントの契約更新",
     "remarkPlaceholder": "備考を入力してください",
     "sortPlaceholder": "並び順を入力してください",
-    "tenantIdPlaceholder": "空欄の場合は自動生成",
     "tabBasic": "基本情報",
     "tabDomain": "ドメイン",
     "title": "テナント管理",

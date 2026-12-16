@@ -10,7 +10,7 @@ func TestNormalizeGroupsStatementsThatDifferOnlyInListsAndPaging(t *testing.T) {
 		{`SELECT * FROM "a" WHERE "id" IN ($1,$2,$3) LIMIT 20 OFFSET 40`, `SELECT * FROM "a" WHERE "id" IN ($4) LIMIT 10 OFFSET 0`},
 		{`INSERT INTO "a"("x","y") VALUES($1,$2),($3,$4)`, "INSERT INTO \"a\"(\"x\",\"y\")\n VALUES($1,$2)"},
 		{`INSERT INTO "a"("x") VALUES($1),($2)`, `INSERT INTO "a"("x") VALUES($7)`},
-		{`SELECT 1 FROM t_0123456789abcdef.sys_log WHERE id IN (1, 2)`, `SELECT 1 FROM t_fedcba9876543210.sys_log WHERE id IN (3)`},
+		{`SET LOCAL search_path TO "tenant_default", shared, public, pg_temp`, `SET LOCAL search_path TO "tenant_vogo_test", shared, public, pg_temp`},
 	}
 	for _, c := range cases {
 		if a, b := Normalize(c[0]), Normalize(c[1]); a != b {
@@ -19,6 +19,10 @@ func TestNormalizeGroupsStatementsThatDifferOnlyInListsAndPaging(t *testing.T) {
 	}
 	if Normalize(`SELECT * FROM "a" WHERE "x"=$1`) == Normalize(`SELECT * FROM "a" WHERE "y"=$1`) {
 		t.Error("statements on different columns must stay different shapes")
+	}
+	// 表名也以 tenant_ 开头，只有 search_path 里的租户 schema 名归一，表名不动。
+	if Normalize(`SELECT "tenant_member"."id" FROM "tenant_member"`) == Normalize(`SELECT "tenant_order"."id" FROM "tenant_order"`) {
+		t.Error("tables whose names start with tenant_ must stay different shapes")
 	}
 }
 

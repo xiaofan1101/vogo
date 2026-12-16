@@ -2,8 +2,6 @@ package tenancy
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -18,8 +16,8 @@ import (
 // 运行账号只能调用这些函数。
 
 const (
-	tenantSchemaPrefix     = "t_"
-	tenantSchemaHashLength = 16
+	// tenantSchemaPrefix 加租户号是租户分区所在的 schema 名。租户号最长 32 位，加前缀不超过 PostgreSQL 标识符的 63 位。
+	tenantSchemaPrefix = "tenant_"
 
 	createTenantPartitionsSQL = "SELECT public.vogo_create_tenant_partitions($1)"
 	dropTenantPartitionSQL    = "SELECT public.vogo_drop_tenant_partition($1, $2)"
@@ -30,7 +28,7 @@ const (
 		WHERE p.relnamespace = to_regnamespace($1) AND parent.relnamespace = 'shared'::regnamespace
 		ORDER BY parent.relname`
 
-	// sqlStateDuplicateObject 是分区函数发现 schema 名或分区表名已被别的租户占用（租户号哈希前缀相撞）时报的错误码。
+	// sqlStateDuplicateObject 是分区函数发现同名 schema 已被占用（注释不是 vogo tenant <租户号>）或分区表名已被占用时报的错误码。
 	sqlStateDuplicateObject = "42P07"
 	// sqlStateLockNotAvailable 是分区函数拿不到父表的锁、等满 lock_timeout 后放弃时报的错误码。
 	sqlStateLockNotAvailable = "55P03"
@@ -39,12 +37,11 @@ const (
 // ErrTenantPartitionBusy 表示删分区时拿不到父表的锁（有长查询正在用这张表），这次没删，下次再试。
 var ErrTenantPartitionBusy = errors.New("tenant partition is busy")
 
-// TenantSchema 返回租户分区所在的 schema：t_ + 租户号 sha256 的前 16 位十六进制。与 tenant_partitions.sql 里
-// vogo_create_tenant_partitions 的算法相同（tenant_partition_pg_test.go 核对）。名字只是标签：分区函数按分区实际装的
-// 租户号认分区，哈希前缀相撞时建分区报错，不会让两个租户共用一个 schema。
+// TenantSchema 返回租户分区所在的 schema：tenant_ + 租户号，如 tenant_default。与 tenant_partitions.sql 里
+// vogo_ensure_tenant_partitions 的写法相同（tenant_partition_pg_test.go 核对）。租户号唯一，两个租户不会同名；
+// 分区函数按 schema 注释和分区实际装的租户号认分区，同名 schema 已被别的用途占用时建分区报错，不会混用。
 func TenantSchema(tenantId string) string {
-	sum := sha256.Sum256([]byte(tenantId))
-	return tenantSchemaPrefix + hex.EncodeToString(sum[:])[:tenantSchemaHashLength]
+	return tenantSchemaPrefix + tenantId
 }
 
 // tenantSearchPathSQL 把请求事务的表解析固定到本租户的分区：不写 schema 的租户表名先找本租户 schema 里的分区，

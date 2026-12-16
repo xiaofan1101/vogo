@@ -23959,6 +23959,7 @@
             "type": "integer"
           },
           "id": {
+            "description": "更新、重新开通时的租户号；创建时不传，由系统生成",
             "maxLength": 32,
             "type": "string"
           },

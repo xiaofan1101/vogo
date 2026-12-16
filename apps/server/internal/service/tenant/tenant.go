@@ -37,7 +37,11 @@ import (
 	"vogo/utility/snowflake"
 )
 
-type sTenant struct{}
+// sTenant 的 newTenantId 是新增租户时生成租户号的函数，为空时用 generateTenantId。对外的 Tenant() 不设它；本包测试
+// 另建一个设了它的实例，用自己指定的租户号新增租户（tenant_provision_pg_test.go 的 createAs）。
+type sTenant struct {
+	newTenantId func() (string, error)
+}
 
 var tenantService = &sTenant{}
 
@@ -246,13 +250,14 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		return nil, err
 	}
 
-	// 判断是创建还是更新：查询数据库看 Id 是否已存在
+	// 不带 Id 是新增，租户号由系统生成；带 Id 是编辑这个没删除的租户，或「重新开通」这个数据已清除的租户。
+	// 新增不能自己指定租户号：带了不存在的 Id 报租户不存在，不会用它新建。
 	isUpdate := false
 	currentPackageId := ""
 	purged := false
 	if req.Id != "" {
-		// 删除租户是软删除，彻底清除后这一行也保留：编号和已删除的租户相同时既不能编辑也不能新建；数据已清除的租户
-		// 只能用「重新开通」以原编号开通一个全新的租户。
+		// 删除租户是软删除，彻底清除后这一行也保留：已删除的租户不能编辑；数据已清除的租户只能用「重新开通」
+		// 以原租户号开通一个全新的租户。
 		current, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Fields("id,package_id,deleted_at,archive_status").Where(do.Tenant{Id: req.Id}).One()
 		if err != nil {
 			return nil, err
@@ -262,12 +267,10 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 		switch {
 		case req.Reprovision && !purged:
 			return nil, inputerror.Invalid("tenant.reprovision_not_purged")
-		case purged && !req.Reprovision:
-			return nil, inputerror.Invalid("tenant.id_used_by_purged_tenant")
-		case deleted && !purged:
-			return nil, inputerror.Invalid("tenant.id_used_by_deleted_tenant")
+		case !req.Reprovision && (current.IsEmpty() || deleted):
+			return nil, inputerror.Invalid("tenant.not_found")
 		}
-		isUpdate = !current.IsEmpty() && !deleted
+		isUpdate = !req.Reprovision
 		currentPackageId = current["package_id"].String()
 	} else if req.Reprovision {
 		return nil, inputerror.Invalid("tenant.reprovision_not_purged")

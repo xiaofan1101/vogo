@@ -306,7 +306,6 @@
     "renewTitle": "테넌트 갱신",
     "remarkPlaceholder": "비고를 입력하세요",
     "sortPlaceholder": "정렬 순서를 입력하세요",
-    "tenantIdPlaceholder": "비워 두면 자동 생성",
     "tabBasic": "기본 정보",
     "tabDomain": "도메인",
     "title": "테넌트 관리",

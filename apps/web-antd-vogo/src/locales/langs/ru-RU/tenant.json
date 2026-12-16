@@ -306,7 +306,6 @@
     "renewTitle": "Продление арендатора",
     "remarkPlaceholder": "Введите примечание",
     "sortPlaceholder": "Введите порядок",
-    "tenantIdPlaceholder": "Если пусто, создаётся автоматически",
     "tabBasic": "Основные сведения",
     "tabDomain": "Домен",
     "title": "Управление арендаторами",

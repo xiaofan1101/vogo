@@ -31,7 +31,7 @@ import (
 // createTenantNow 走新增租户的逻辑把租户排进后台创建，再把排队的建租户处理完：测试不起后台任务，处理完租户才建好。
 func createTenantNow(t *testing.T, ctx context.Context, input *model.TenantEditInput) *model.TenantEditOutput {
 	t.Helper()
-	output, err := Tenant().Edit(ctx, input)
+	output, err := createAs(ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +45,28 @@ func createTenantNow(t *testing.T, ctx context.Context, input *model.TenantEditI
 		}
 	})
 	return output
+}
+
+// createAs 用 input.Id 当作系统生成的租户号新增租户，只给本包测试用：对外的 Tenant() 总是自己生成租户号，请求里带的
+// Id 只用来编辑和重新开通（重新开通照旧交给 Tenant()）。这里另建一个设了生成函数的服务实例，不改 Tenant() 的。
+func createAs(ctx context.Context, input *model.TenantEditInput) (*model.TenantEditOutput, error) {
+	if input.Reprovision || input.Id == "" {
+		return Tenant().Edit(ctx, input)
+	}
+	return createWithGeneratedIds(ctx, input, input.Id)
+}
+
+// createWithGeneratedIds 新增租户，生成租户号时依次给出 ids（用完重复最后一个）。
+func createWithGeneratedIds(ctx context.Context, input *model.TenantEditInput, ids ...string) (*model.TenantEditOutput, error) {
+	req := *input
+	req.Id = ""
+	next := 0
+	service := &sTenant{newTenantId: func() (string, error) {
+		id := ids[min(next, len(ids)-1)]
+		next++
+		return id, nil
+	}}
+	return service.Edit(ctx, &req)
 }
 
 // newProvisionPackage 建一个带「用户管理列表」菜单的启用套餐，返回编号。
@@ -73,7 +95,7 @@ func provisionInput(tenantID, packageID string) *model.TenantEditInput {
 // queueProvision 把一个租户排进后台创建但不处理，测试结束时删掉还在排队的行。
 func queueProvision(t *testing.T, ctx context.Context, input *model.TenantEditInput) *model.TenantEditOutput {
 	t.Helper()
-	output, err := Tenant().Edit(ctx, input)
+	output, err := createAs(ctx, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,16 +215,16 @@ func TestTenantCreateRejectsIdsAndDomainsHeldByQueuedTenantsPostgres(t *testing.
 		}
 		queued := provisionInput(newProvisionTenantID("held"), pkg)
 		queued.Domain = queued.Id + ".provision.test"
-		if _, err = Tenant().Edit(ctx, queued); err != nil {
+		if _, err = createAs(ctx, queued); err != nil {
 			return err
 		}
 		sameID := provisionInput(queued.Id, pkg)
-		if _, err = Tenant().Edit(ctx, sameID); !hasReason(err, "tenant.id_taken") {
+		if _, err = createAs(ctx, sameID); !hasReason(err, "tenant.id_generation_failed") {
 			return fmt.Errorf("a tenant id held by a queued tenant must be rejected, got %v", err)
 		}
 		sameDomain := provisionInput(newProvisionTenantID("held"), pkg)
 		sameDomain.Domain = strings.ToUpper(queued.Domain)
-		if _, err = Tenant().Edit(ctx, sameDomain); !hasReason(err, "tenant.domain_taken") {
+		if _, err = createAs(ctx, sameDomain); !hasReason(err, "tenant.domain_taken") {
 			return fmt.Errorf("a domain held by a queued tenant must be rejected, got %v", err)
 		}
 		if err = TenantPackage().Delete(ctx, []string{pkg}); !hasReason(err, "tenant.package_has_tenants") {
@@ -220,12 +242,35 @@ func TestTenantCreateRejectsIdsAndDomainsHeldByQueuedTenantsPostgres(t *testing.
 	})
 }
 
+// 生成的租户号撞上租户或创建中的租户时重新生成，用没被占用的那个；一直撞上时报「没能生成可用的租户编号」（管理员没有
+// 选过编号，提示联系研发），不会排进去。
+func TestTenantCreateRegeneratesTakenIdsPostgres(t *testing.T) {
+	pgtest.RequireDB(t)
+	ctx := platformAdminContext()
+	pkg := newProvisionPackage(t, ctx)
+	taken := queueProvision(t, ctx, provisionInput(newProvisionTenantID("gen"), pkg)).Id
+	fresh := newProvisionTenantID("gen")
+	output, err := createWithGeneratedIds(ctx, provisionInput("", pkg), taken, fresh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_provision WHERE tenant_id=$1", output.Id)
+	})
+	if output.Id != fresh {
+		t.Fatalf("a taken generated id must be regenerated, got %q want %q", output.Id, fresh)
+	}
+	_, err = createWithGeneratedIds(ctx, provisionInput("", pkg), taken)
+	requireReason(t, err, "tenant.id_generation_failed")
+}
+
 func hasReason(err error, want string) bool {
 	message, ok := inputerror.Message(err)
 	return ok && message.Key == want
 }
 
-// 两个人同时用同一个新租户号新增：两边开头的检查都查不到，后排队的一方等先排队的一方提交后撞上主键，返回可以告诉操作人的编码。
+// 两个人同时新增、生成到同一个租户号：两边开头的检查都查不到，后排队的一方等先排队的一方提交后撞上主键。管理员没有选过
+// 编号，报「没能生成可用的租户编号」提示联系研发。
 func TestConcurrentTenantCreateWithSameIdIsRejectedPostgres(t *testing.T) {
 	pgtest.RequireDB(t)
 	ctx := platformAdminContext()
@@ -245,7 +290,7 @@ func TestConcurrentTenantCreateWithSameIdIsRejectedPostgres(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := Tenant().Edit(ctx, provisionInput(tenantID, pkg))
+		_, err := createAs(ctx, provisionInput(tenantID, pkg))
 		done <- err
 	}()
 	select {
@@ -257,7 +302,7 @@ func TestConcurrentTenantCreateWithSameIdIsRejectedPostgres(t *testing.T) {
 	if err = first.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	requireReason(t, <-done, "tenant.id_taken")
+	requireReason(t, <-done, "tenant.id_generation_failed")
 }
 
 // 排队之后、建好之前租户号或域名被用掉（比如已删除的租户恢复后用回原来的域名）：处理时撞上冲突直接标为创建失败，失败原因按查看人的语言显示。
@@ -280,7 +325,7 @@ func TestTenantProvisionFailsOnConflictsFoundWhileBuildingPostgres(t *testing.T)
 	if err := Tenant().ProcessProvisions(ctx); err == nil {
 		t.Fatal("conflicting provisions must report their failures")
 	}
-	for tenantID, reason := range map[string]string{idTaken: "tenant.id_taken", domainTaken: "tenant.domain_taken"} {
+	for tenantID, reason := range map[string]string{idTaken: "tenant.id_generation_failed", domainTaken: "tenant.domain_taken"} {
 		if row := readProvision(t, tenantID); row == nil || row.State != tenantProvisionFailed || row.Attempts != 1 || row.Error != reason {
 			t.Errorf("%s: a conflict is permanent and must fail at once with %s, got %+v", tenantID, reason, row)
 		}
@@ -298,7 +343,7 @@ func TestTenantProvisionFailsOnConflictsFoundWhileBuildingPostgres(t *testing.T)
 		switch item.Id {
 		case idTaken:
 			found++
-			if item.State != tenantProvisionFailed || item.Error != i18n.Text(i18n.EnUS, "tenant.id_taken", nil) || item.CreatedAt == nil {
+			if item.State != tenantProvisionFailed || item.Error != i18n.Text(i18n.EnUS, "tenant.id_generation_failed", nil) || item.CreatedAt == nil {
 				t.Errorf("the failure reason must be shown in the viewer's language, got %+v", item)
 			}
 		case domainTaken:
@@ -448,7 +493,7 @@ func TestTenantProvisionCancelAndListFollowTheStatePostgres(t *testing.T) {
 			return fmt.Errorf("only the running provision must be left, got %q", left.String())
 		}
 		// 取消后租户号放开，可以再新增。
-		if _, err = Tenant().Edit(ctx, provisionInput(ids[tenantProvisionPending], pkg)); err != nil {
+		if _, err = createAs(ctx, provisionInput(ids[tenantProvisionPending], pkg)); err != nil {
 			return fmt.Errorf("a cancelled tenant id must be usable again: %v", err)
 		}
 		return nil
@@ -599,19 +644,19 @@ func TestTenantCreateQuotasAreValidatedLikeTheQuotaAPIPostgres(t *testing.T) {
 		negative, users := int64(-1), int64(5)
 		input := provisionInput(newProvisionTenantID("quota"), pkg)
 		input.Quotas = []model.TenantQuotaParam{{Key: "max_users", Value: &negative}}
-		if _, err = Tenant().Edit(ctx, input); !hasReason(err, "tenant.quota_negative") {
+		if _, err = createAs(ctx, input); !hasReason(err, "tenant.quota_negative") {
 			return fmt.Errorf("a negative quota must be rejected, got %v", err)
 		}
 		if err = bizfixture.SetActorPermissions(ctx, tx, f, 1, []string{"tenant:edit"}); err != nil {
 			return err
 		}
 		input.Quotas = []model.TenantQuotaParam{{Key: "max_users", Value: &users}}
-		if _, err = Tenant().Edit(ctx, input); !hasReason(err, "tenant.quota_forbidden") {
+		if _, err = createAs(ctx, input); !hasReason(err, "tenant.quota_forbidden") {
 			return fmt.Errorf("setting quotas without tenant:quota must be rejected, got %v", err)
 		}
 		// 没填值的配额项用默认值，不算设置配额。
 		input.Quotas = []model.TenantQuotaParam{{Key: "max_users"}}
-		if _, err = Tenant().Edit(ctx, input); err != nil {
+		if _, err = createAs(ctx, input); err != nil {
 			return fmt.Errorf("quota items left at their defaults need no quota permission: %v", err)
 		}
 		return nil
@@ -755,6 +800,9 @@ func TestReprovisionOnlyAppliesToPurgedTenantsPostgres(t *testing.T) {
 	changed := newProvisionTenantID("changed")
 	insertPurged(changed)
 	queueProvision(t, ctx, reprovision(changed))
+	// 同一个已清除的租户已在重新开通中：管理员选的是这个原租户号，报「已被占用」。
+	_, err = Tenant().Edit(ctx, reprovision(changed))
+	requireReason(t, err, "tenant.id_taken")
 	if _, err = g.DB().Exec(ctx, `UPDATE public.tenant SET deleted_at=NULL, archive_status='active', archived_at=NULL, purge_after=NULL
 		WHERE id=$1`, changed); err != nil {
 		t.Fatal(err)

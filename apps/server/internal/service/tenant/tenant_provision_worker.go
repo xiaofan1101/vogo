@@ -51,6 +51,7 @@ var tenantProvisionBackoff = []time.Duration{10 * time.Second, 30 * time.Second}
 // 租户恢复回原租户后用回原来的域名）、租户号的分区 schema 和已有租户相撞、套餐被删除或停用。
 var tenantProvisionPermanentErrors = map[string]bool{
 	"tenant.id_taken":                     true,
+	tenantIdGenerationFailed:              true,
 	"tenant.domain_taken":                 true,
 	"tenant.id_unavailable":               true,
 	"tenant.package_not_found_or_deleted": true,
@@ -251,6 +252,7 @@ func removePurgedTenantTx(ctx context.Context, tx gdb.TX, tenantId string) error
 }
 
 // insertProvisionedTenantTx 写入租户行。排队时已查过租户号和域名，排队之后别的路径先用掉了才会撞上唯一约束。
+// 新增的租户号是系统生成的，撞上了提示联系研发；重新开通的是管理员选的原租户号，报「已被占用」。
 func insertProvisionedTenantTx(ctx context.Context, tx gdb.TX, job entity.TenantProvision) error {
 	_, err := pgmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 		Id: job.TenantId, Name: job.Name, PackageId: job.PackageId, ContactName: job.ContactName,
@@ -258,8 +260,12 @@ func insertProvisionedTenantTx(ctx context.Context, tx gdb.TX, job entity.Tenant
 		ExpireAt: job.ExpireAt, GraceDays: job.GraceDays, Status: job.Status, Sort: job.Sort,
 		Remark: job.Remark, CreatedBy: job.CreatedBy,
 	}).Insert()
-	if isTenantIdConflict(err) {
+	if isTenantIdConflict(err) && job.Reprovision {
 		return inputerror.Invalid("tenant.id_taken")
+	}
+	if isTenantIdConflict(err) {
+		g.Log().Errorf(ctx, "后台建租户时系统生成的租户号已被别的租户占用 tenant=%s", job.TenantId)
+		return inputerror.Invalid(tenantIdGenerationFailed)
 	}
 	if tenantvalidation.IsDomainConflict(err) {
 		return inputerror.Invalid("tenant.domain_taken")

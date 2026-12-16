@@ -306,7 +306,6 @@
     "renewTitle": "租户续费",
     "remarkPlaceholder": "请输入备注",
     "sortPlaceholder": "请输入排序",
-    "tenantIdPlaceholder": "留空自动生成",
     "tabBasic": "基本信息",
     "tabDomain": "域名",
     "title": "租户管理",

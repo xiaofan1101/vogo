@@ -308,7 +308,6 @@
     "sortPlaceholder": "Enter a sort order",
     "tabBasic": "Basic Information",
     "tabDomain": "Domain",
-    "tenantIdPlaceholder": "Leave blank to generate automatically",
     "title": "Tenant Management",
     "total": "{total} items",
     "useCustom": "Custom",

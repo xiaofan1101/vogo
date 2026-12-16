@@ -107,6 +107,7 @@ type TenantPublicConfigOutput struct {
 }
 
 type TenantEditInput struct {
+	// Id 为空是新增（租户号由系统生成）；不为空是编辑这个租户，或和 Reprovision 一起重新开通这个数据已清除的租户。
 	Id           string `json:"id"`
 	Name         string `json:"name"`
 	PackageId    string `json:"packageId"`

@@ -306,7 +306,6 @@
     "renewTitle": "租戶續費",
     "remarkPlaceholder": "請輸入備註",
     "sortPlaceholder": "請輸入排序",
-    "tenantIdPlaceholder": "留空則自動產生",
     "tabBasic": "基本資訊",
     "tabDomain": "網域",
     "title": "租戶管理",

@@ -16,11 +16,10 @@ import (
 	"vogo/internal/test/bizfixture"
 )
 
-// 修复前创建租户只查未删除的租户：手填的编号和已删除的租户相同时走到新建，插入撞主键，页面只显示「服务器内部错误」。
-// 删除是软删除，彻底清除后这一行也保留，所以归档中和已清除的编号都不能用普通新增再用，要返回可以告诉操作人的编码；
-// 已清除的另外提示用「重新开通」。
-func TestCreatingTenantWithDeletedTenantIdIsRejectedPostgres(t *testing.T) {
-	for archiveStatus, want := range map[string]string{"archived": "tenant.id_used_by_deleted_tenant", "purged": "tenant.id_used_by_purged_tenant"} {
+// 新增租户的租户号由系统生成，请求里带的 Id 只用来编辑已有的租户：带了不存在、已删除（归档中、已清除）的租户号时
+// 报「租户不存在」，不会用它新建，也不会排进后台创建。已清除的租户要用「重新开通」。
+func TestTenantEditWithUnknownOrDeletedIdIsRejectedPostgres(t *testing.T) {
+	for _, archiveStatus := range []string{"missing", "archived", "purged"} {
 		t.Run(archiveStatus, func(t *testing.T) {
 			bizfixture.With(t, func(ctx context.Context, tx gdb.TX, f bizfixture.Fixture) error {
 				ctx = bizctx.WithValues(ctx, bizctx.Values{TenantID: consts.DefaultTenantId, UserID: f.Actor})
@@ -28,18 +27,24 @@ func TestCreatingTenantWithDeletedTenantIdIsRejectedPostgres(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				deleted, err := insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled)
-				if err != nil {
-					return err
+				tenantID := newProvisionTenantID("unknown")
+				if archiveStatus != "missing" {
+					if tenantID, err = insertGuardTenantTx(ctx, tx, pkg, consts.TenantStatusEnabled); err != nil {
+						return err
+					}
+					if _, err = tx.ExecContext(ctx, `UPDATE public.tenant SET deleted_at=NOW(), archive_status=$2, archived_at=NOW(),
+						purge_after=NOW()+INTERVAL '30 days' WHERE id=$1`, tenantID, archiveStatus); err != nil {
+						return err
+					}
 				}
-				if _, err = tx.ExecContext(ctx, `UPDATE public.tenant SET deleted_at=NOW(), archive_status=$2, archived_at=NOW(),
-					purge_after=NOW()+INTERVAL '30 days' WHERE id=$1`, deleted, archiveStatus); err != nil {
-					return err
-				}
-				_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: deleted, Name: "重建租户", ContactName: "联系人", PackageId: pkg,
+				_, err = Tenant().Edit(ctx, &model.TenantEditInput{Id: tenantID, Name: "自定义租户号", ContactName: "联系人", PackageId: pkg,
 					ExpireAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339), GraceDays: 7, Status: consts.TenantStatusEnabled})
-				if reason, _, ok := inputerror.ClientText(ctx, err); !ok || reason != want {
-					return fmt.Errorf("creating a tenant with a deleted tenant's id must return %s, got %v", want, err)
+				if reason, _, ok := inputerror.ClientText(ctx, err); !ok || reason != "tenant.not_found" {
+					return fmt.Errorf("editing with an unknown or deleted tenant id must return tenant.not_found, got %v", err)
+				}
+				queued, err := tx.GetValue(`SELECT count(*) FROM public.tenant_provision WHERE tenant_id=$1`, tenantID)
+				if err != nil || queued.Int() != 0 {
+					return fmt.Errorf("an unknown tenant id must not be queued for creation: %v %v", queued, err)
 				}
 				return nil
 			})

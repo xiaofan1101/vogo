@@ -180,9 +180,11 @@ describe('creating a tenant', () => {
     expect(document.querySelector('.ant-modal')?.textContent).toContain(
       'tenant.list.reprovisionHint',
     );
-    const id = input('tenant.list.tenantIdPlaceholder');
-    expect(id.value).toBe('t_old');
-    expect(id.disabled).toBe(true);
+    // 原租户号只读显示、可以复制，不能改。
+    const id = document.querySelector('[data-field="tenant-id"]');
+    expect(id?.textContent).toContain('t_old');
+    expect(id?.querySelector('.ant-typography-copy')).not.toBeNull();
+    expect(id?.querySelector('input')).toBeNull();
     expect(input('tenant.list.validateName').value).toBe('Old tenant');
     await fillNewTenant('');
     document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
@@ -205,10 +207,13 @@ describe('creating a tenant', () => {
       provisioning: true,
     });
     await mountNewTenant();
+    // 新增时租户号由系统生成：不显示租户号，也不提交。
+    expect(document.querySelector('[data-field="tenant-id"]')).toBeNull();
     await fillNewTenant();
     document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
     await flush();
 
     expect(api.edit.mock.calls[0]![0]).not.toHaveProperty('reprovision', true);
+    expect(api.edit.mock.calls[0]![0].id).toBeUndefined();
   });
 });

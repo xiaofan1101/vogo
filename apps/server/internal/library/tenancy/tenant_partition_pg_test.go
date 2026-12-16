@@ -42,7 +42,7 @@ func TestTenantTransactionsUseTheTenantsOwnPartitionPostgres(t *testing.T) {
 	}
 }
 
-// 建分区可以重复调用（已建好的只同步）；租户号的哈希前缀撞上别的租户的 schema 时报「租户编号不可用」，不会混用别人的 schema。
+// 建分区可以重复调用（已建好的只同步）；同名 schema 已被别的用途占用（注释对不上）时报「租户编号不可用」，不会混用别人的 schema。
 func TestEnsureTenantPartitionsIsRepeatableAndRejectsATakenSchemaPostgres(t *testing.T) {
 	tenantID := pgtest.NewTenant(t)
 	ctx := context.Background()
@@ -54,7 +54,7 @@ func TestEnsureTenantPartitionsIsRepeatableAndRejectsATakenSchemaPostgres(t *tes
 
 	collision := tenantID + "_x"
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		// 造一个同名 schema 冒充「别的租户已经占了这个哈希前缀」。
+		// 造一个同名 schema、注释写成别的租户，冒充「这个 schema 名已被占用」。
 		if _, err := tx.Exec(`CREATE SCHEMA "` + TenantSchema(collision) + `"`); err != nil {
 			return err
 		}

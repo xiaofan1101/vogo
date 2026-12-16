@@ -587,9 +587,9 @@ func assertRestrictedLoginRole(t *testing.T, role string) {
 
 func resetAndMigrate(t *testing.T, db *sql.DB) {
 	t.Helper()
-	// 租户分区在各租户自己的 schema（t_<哈希>）里。先逐个删租户 schema（每个一条语句、一个事务），再删 shared 和 public：
+	// 租户分区在各租户自己的 schema（tenant_<租户号>，注释是 vogo tenant <租户号>）里。先逐个删租户 schema（每个一条语句、一个事务），再删 shared 和 public：
 	// 一次删光要同时锁住所有分区和它们的索引，锁表是整个实例共用的，租户多了会报 out of shared memory。
-	rows, err := db.Query(`SELECT nspname FROM pg_namespace WHERE nspname ~ '^t_[0-9a-f]{16}$'`)
+	rows, err := db.Query(`SELECT nspname FROM pg_namespace WHERE obj_description(oid, 'pg_namespace') LIKE 'vogo tenant %'`)
 	if err != nil {
 		t.Fatalf("list tenant schemas failed: %v", err)
 	}

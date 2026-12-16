@@ -2,12 +2,14 @@ package tenant
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
-	"fmt"
+	"math/big"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/grand"
 	"github.com/lib/pq"
@@ -43,8 +45,15 @@ const (
 	tenantProvisionListLimit = 200
 	// tenantAdminPasswordLength 是新租户管理员初始密码的长度。
 	tenantAdminPasswordLength = 12
-	// generatedTenantIdLength 是留空租户号时随机生成的部分的长度（t_ 之后）。
-	generatedTenantIdLength = 8
+	// tenantIdAlphabet 是系统生成租户号用的字符：小写字母和数字，去掉容易看错的 0、o、1、l、i，共 31 个。
+	tenantIdAlphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+	// generatedTenantIdLength 是系统生成的租户号长度：31^10 ≈ 8.2 × 10^14 种。请求头 X-Tenant-Id 带着租户号，
+	// 越长越难被人逐个猜出别的租户的租户号。
+	generatedTenantIdLength = 10
+	// tenantIdAttempts 是生成的租户号撞上已有租户号时最多生成的次数，用完还撞就报「没能生成可用的租户编号」。
+	tenantIdAttempts = 5
+	// tenantIdGenerationFailed 是系统生成的租户号用不了时给平台管理员看的编码：管理员没有选过编号，提示他联系研发。
+	tenantIdGenerationFailed = "tenant.id_generation_failed"
 	// tenantQuotaCode 是调整租户配额的权限码（配额接口的权限码），新增时一起设置配额也要它。
 	tenantQuotaCode = "tenant:quota"
 	// tenantArchivePurged 是数据已清除的租户的归档状态（public.tenant.archive_status）：只剩租户行和备份，可以重新开通。
@@ -53,13 +62,19 @@ const (
 	tenantPurgedPageSizeMax = 100
 )
 
-// enqueueTenantProvision 校验新增租户的输入并排进后台创建，返回只显示这一次的管理员初始密码。租户号和域名在租户表和
-// 创建中的租户里都不能已被占用：创建中的先占住，提交后到建好之前别人不能再用。reprovision 表示用数据已清除的租户的
-// 原租户号重新开通（调用方已核对过），租户表里那一行旧的不算占用，后台建租户时删掉它再从零建。
+// enqueueTenantProvision 校验新增租户的输入并排进后台创建，返回只显示这一次的管理员初始密码。新增的租户号由系统生成，
+// 不用请求里的；租户号和域名在租户表和创建中的租户里都不能已被占用：创建中的先占住，提交后到建好之前别人不能再用。
+// reprovision 表示用数据已清除的租户的原租户号（req.Id）重新开通（调用方已核对过），租户表里那一行旧的不算占用，
+// 后台建租户时删掉它再从零建。
 func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantEditInput, expireAt *gtime.Time, userId int64, reprovision bool) (*model.TenantEditOutput, error) {
 	tenantId := req.Id
-	if tenantId == "" {
-		tenantId = fmt.Sprintf("t_%s", strings.ToLower(grand.S(generatedTenantIdLength)))
+	if !reprovision {
+		var err error
+		if tenantId, err = s.allocateTenantId(ctx); err != nil {
+			return nil, err
+		}
+	} else if err := ensureReprovisionIdFree(ctx, tenantId); err != nil {
+		return nil, err
 	}
 	if err := tenantvalidation.ValidateTenantId(tenantId); err != nil {
 		return nil, err
@@ -80,9 +95,6 @@ func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantE
 	if err := ensureTenantPackageAssignable(ctx, req.PackageId, true); err != nil {
 		return nil, err
 	}
-	if err := ensureTenantIdFree(ctx, tenantId, reprovision); err != nil {
-		return nil, err
-	}
 	if err := ensureTenantDomainFree(ctx, req.Domain); err != nil {
 		return nil, err
 	}
@@ -100,7 +112,7 @@ func (s *sTenant) enqueueTenantProvision(ctx context.Context, req *model.TenantE
 		AdminMustChangePassword: systemconfig.Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", false),
 		CreatedBy:               userId, State: tenantProvisionPending,
 	}).Insert()
-	if err = tenantProvisionConflict(err); err != nil {
+	if err = tenantProvisionConflict(ctx, err, reprovision); err != nil {
 		return nil, err
 	}
 	action := "create"
@@ -148,26 +160,65 @@ func tenantCreateQuotaOverrides(ctx context.Context, quotas []model.TenantQuotaP
 	return overrides, nil
 }
 
-// ensureTenantIdFree 确认租户号没被租户（含已删除、已清除的）和创建中的租户占用；重新开通时不看租户表（那一行是
-// 已清除的旧租户），只看创建中的租户。
-func ensureTenantIdFree(ctx context.Context, tenantId string, reprovision bool) error {
-	used := 0
-	if !reprovision {
-		var err error
-		if used, err = pgmodel.Public(ctx, dao.Tenant).Unscoped().Where(do.Tenant{Id: tenantId}).Count(); err != nil {
-			return err
+// generateTenantId 用 crypto/rand 生成一个 generatedTenantIdLength 位的租户号（字符见 tenantIdAlphabet）。
+func generateTenantId() (string, error) {
+	size := big.NewInt(int64(len(tenantIdAlphabet)))
+	id := make([]byte, generatedTenantIdLength)
+	for i := range id {
+		n, err := rand.Int(rand.Reader, size)
+		if err != nil {
+			return "", err
+		}
+		id[i] = tenantIdAlphabet[n.Int64()]
+	}
+	return string(id), nil
+}
+
+// allocateTenantId 生成一个没被租户和创建中的租户占用的租户号，撞上了重新生成，最多 tenantIdAttempts 次；
+// 次次都撞上说明生成或去重出了问题，记 Error 日志、提示管理员联系研发。两个人同时生成到同一个租户号时，开头的检查
+// 都查不到，后排队的一方在插入时撞上主键（tenantProvisionConflict）。
+func (s *sTenant) allocateTenantId(ctx context.Context) (string, error) {
+	generate := s.newTenantId
+	if generate == nil {
+		generate = generateTenantId
+	}
+	for range tenantIdAttempts {
+		tenantId, err := generate()
+		if err != nil {
+			return "", err
+		}
+		used, err := tenantIdUsed(ctx, tenantId, false)
+		if err != nil || !used {
+			return tenantId, err
 		}
 	}
-	if used == 0 {
-		var err error
-		if used, err = pgmodel.Public(ctx, dao.TenantProvision).Where(do.TenantProvision{TenantId: tenantId}).Count(); err != nil {
-			return err
-		}
+	g.Log().Errorf(ctx, "新增租户没能生成可用的租户号：连续生成 %d 次都已被占用", tenantIdAttempts)
+	return "", inputerror.Invalid(tenantIdGenerationFailed)
+}
+
+// ensureReprovisionIdFree 确认重新开通用的原租户号没被别的创建中的租户占用。
+func ensureReprovisionIdFree(ctx context.Context, tenantId string) error {
+	used, err := tenantIdUsed(ctx, tenantId, true)
+	if err != nil {
+		return err
 	}
-	if used > 0 {
+	if used {
 		return inputerror.Invalid("tenant.id_taken")
 	}
 	return nil
+}
+
+// tenantIdUsed 查租户号是否被租户（含已删除、已清除的）或创建中的租户占用；重新开通时不看租户表（那一行是
+// 已清除的旧租户），只看创建中的租户。
+func tenantIdUsed(ctx context.Context, tenantId string, reprovision bool) (bool, error) {
+	if !reprovision {
+		used, err := pgmodel.Public(ctx, dao.Tenant).Unscoped().Where(do.Tenant{Id: tenantId}).Count()
+		if err != nil || used > 0 {
+			return used > 0, err
+		}
+	}
+	used, err := pgmodel.Public(ctx, dao.TenantProvision).Where(do.TenantProvision{TenantId: tenantId}).Count()
+	return used > 0, err
 }
 
 // ensureTenantDomainFree 确认域名（不区分大小写）没被未删除的租户和创建中的租户占用；不绑定域名时不检查。
@@ -202,14 +253,19 @@ func ensureProvisionDomainFree(ctx context.Context, domain string) error {
 	return nil
 }
 
-// tenantProvisionConflict 把排队时撞上的唯一约束换成给操作人看的报错：两个人同时提交同一个租户号或域名，开头的检查都
-// 查不到，后插入的一方等先插入的一方提交后在这里失败。
-func tenantProvisionConflict(err error) error {
+// tenantProvisionConflict 把排队时撞上的唯一约束换成给操作人看的报错：两个排队的租户号相同或域名相同时，开头的检查
+// 都查不到，后插入的一方等先插入的一方提交后在这里失败。租户号相同时，重新开通是两个人同时重新开通同一个租户（报
+// 「已被占用」）；新增是系统生成的租户号恰好相同，管理员没有选过编号，记 Error 日志、提示联系研发。
+func tenantProvisionConflict(ctx context.Context, err error, reprovision bool) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
 		switch pqErr.Constraint {
 		case "tenant_provision_pkey":
-			return inputerror.Invalid("tenant.id_taken")
+			if reprovision {
+				return inputerror.Invalid("tenant.id_taken")
+			}
+			g.Log().Error(ctx, "新增租户排队时系统生成的租户号撞上了别的创建中的租户")
+			return inputerror.Invalid(tenantIdGenerationFailed)
 		case "uk_tenant_provision_domain":
 			return inputerror.Invalid("tenant.domain_taken")
 		}

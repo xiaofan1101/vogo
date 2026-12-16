@@ -37,24 +37,26 @@ const (
 )
 
 var (
-	whitespace        = regexp.MustCompile(`\s+`)
-	placeholderList   = regexp.MustCompile(`\$\d+(\s*,\s*\$\d+)+`)
-	singleTupleList   = regexp.MustCompile(`\(\$\d+\)(\s*,\s*\(\$\d+\))+`)
-	tupleList         = regexp.MustCompile(`(\(\$\))(\s*,\s*\(\$\))+`)
-	numberList        = regexp.MustCompile(`(?i)\bIN\s*\(\s*-?\d+(\s*,\s*-?\d+)*\s*\)`)
-	limitNumber       = regexp.MustCompile(`(?i)\b(LIMIT|OFFSET)\s+\d+`)
-	tenantSchemaName  = regexp.MustCompile(`\bt_[0-9a-f]{16}\b`)
+	whitespace      = regexp.MustCompile(`\s+`)
+	placeholderList = regexp.MustCompile(`\$\d+(\s*,\s*\$\d+)+`)
+	singleTupleList = regexp.MustCompile(`\(\$\d+\)(\s*,\s*\(\$\d+\))+`)
+	tupleList       = regexp.MustCompile(`(\(\$\))(\s*,\s*\(\$\))+`)
+	numberList      = regexp.MustCompile(`(?i)\bIN\s*\(\s*-?\d+(\s*,\s*-?\d+)*\s*\)`)
+	limitNumber     = regexp.MustCompile(`(?i)\b(LIMIT|OFFSET)\s+\d+`)
+	// tenantSearchPath 只认租户事务设 search_path 的那一句里的租户 schema 名（业务代码只在这里出现它）。不按 tenant_ 前缀
+	// 全文替换：很多表名也以 tenant_ 开头（tenant_member、tenant_order），会被误当成 schema 名。
+	tenantSearchPath  = regexp.MustCompile(`(?i)(\bsearch_path\s+TO\s+)"tenant_[a-z0-9_]{1,32}"`)
 	singlePlaceholder = regexp.MustCompile(`\$\d+`)
 )
 
-// Normalize 把一条 SQL 归成形状：去掉多余空白，IN 列表、批量 VALUES、LIMIT/OFFSET 数值、租户 schema 名归一。
+// Normalize 把一条 SQL 归成形状：去掉多余空白，IN 列表、批量 VALUES、LIMIT/OFFSET 数值、search_path 里的租户 schema 名归一。
 func Normalize(sql string) string {
 	s := strings.TrimSpace(whitespace.ReplaceAllString(sql, " "))
 	s = placeholderList.ReplaceAllString(s, "$$")
 	s = singleTupleList.ReplaceAllString(s, "($$)")
 	s = numberList.ReplaceAllString(s, "IN (#)")
 	s = limitNumber.ReplaceAllString(s, "$1 #")
-	s = tenantSchemaName.ReplaceAllString(s, "t_#")
+	s = tenantSearchPath.ReplaceAllString(s, `${1}"tenant_#"`)
 	s = singlePlaceholder.ReplaceAllString(s, "$$")
 	return tupleList.ReplaceAllString(s, "$1")
 }

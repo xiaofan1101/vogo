@@ -49,11 +49,8 @@ func CreateTenantPartitions(ctx context.Context, tenantID string) error {
 // 只能经 vogo_drop_tenant_partition 逐张表删）。分区的数据跟着删掉。每张分区一条语句、一个事务：一次删光要同时锁住
 // 这个租户的全部分区、索引和父表，锁表是整个实例共用的，和别的连接叠加时会报 out of shared memory。
 func DropTenantPartitions(ctx context.Context, tenantID string) error {
-	schema, err := g.DB().GetValue(ctx, "SELECT 't_' || left(encode(sha256(convert_to($1, 'UTF8')), 'hex'), 16)", tenantID)
-	if err != nil {
-		return err
-	}
-	return dropTenantSchema(ctx, schema.String())
+	// 与 tenancy.TenantSchema 相同；pgtest 不引用 tenancy（tenancy 的测试引用 pgtest）。
+	return dropTenantSchema(ctx, "tenant_"+tenantID)
 }
 
 func dropTenantSchema(ctx context.Context, schema string) error {
@@ -72,10 +69,11 @@ func dropTenantSchema(ctx context.Context, schema string) error {
 }
 
 // dropOrphanTenantPartitions 删掉租户行已被测试删掉、分区还留着的租户 schema：很多测试清理时只删 public.tenant 的行。
+// 按分区函数写的 schema 注释（vogo tenant <租户号>）认租户 schema，不按名字前缀：tenant_ 开头的也可能是别的东西。
 // pgtest.Main 在每个测试包跑完后调用，测试库里不会越积越多的分区（每个租户 104 张表）。
 func dropOrphanTenantPartitions(ctx context.Context) error {
 	schemas, err := g.DB().GetArray(ctx, `SELECT n.nspname FROM pg_namespace n
-		WHERE n.nspname ~ '^t_[0-9a-f]{16}$'
+		WHERE obj_description(n.oid, 'pg_namespace') LIKE 'vogo tenant %'
 		  AND NOT EXISTS (SELECT 1 FROM public.tenant t WHERE 'vogo tenant ' || t.id = obj_description(n.oid, 'pg_namespace'))
 		ORDER BY n.nspname`)
 	if err != nil {

@@ -33,7 +33,7 @@
 ### 数据库
 
 - `public.tenant` 记录租户元数据。
-- 租户业务表的父表都在 `shared` schema，按 `tenant_id` 列表分区，每个租户一个分区：租户的分区放在它自己的 schema `t_<租户号 sha256 的前 16 位>` 里，表名与父表相同。租户事务的 `search_path` 先找本租户的 schema，不写 schema 的表名直接落到本租户的分区；父表启用并强制 RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离；分区不启用 RLS（分区里只有本租户的行，启用后关键字搜索等用不上索引），业务代码不写租户 schema 名。分区由 `tenant_partitions.sql` 的数据库函数建删，细则见[数据库开发规范](../../development/database.md)「租户分区」。
+- 租户业务表的父表都在 `shared` schema，按 `tenant_id` 列表分区，每个租户一个分区：租户的分区放在它自己的 schema `tenant_<租户号>` 里，表名与父表相同。租户事务的 `search_path` 先找本租户的 schema，不写 schema 的表名直接落到本租户的分区；父表启用并强制 RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离；分区不启用 RLS（分区里只有本租户的行，启用后关键字搜索等用不上索引），业务代码不写租户 schema 名。分区由 `tenant_partitions.sql` 的数据库函数建删，细则见[数据库开发规范](../../development/database.md)「租户分区」。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
 - 单租户配额覆盖存在 `public.tenant` 的三列上：`quota_max_users`、`quota_max_storage`（0 表示不限，为空用套餐的值），以及后台限流倍率 `quota_rate_limit_scale`。全站请求限流（`internal/library/ratelimit`）对后台按“租户 + 账号”和“租户”两级计数，租户额度 = 每账号额度 × 倍率；倍率不来自套餐，未配置时为 10（约十个管理员同时满额操作），平台在租户编辑的“配额设置”里可改为 1–1000。倍率在每个服务进程缓存 60 秒（最多 1 万个租户），保存配额后本进程立即失效、其他实例最多晚 60 秒生效；读取失败时按默认倍率计数。
 - Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
@@ -50,15 +50,15 @@
 
 | 租户 | 作用 | 数据位置 | 权限定位 |
 | --- | --- | --- | --- |
-| `default` | 平台运营方 | 自己的分区（`t_37a8eec1ce19687d`）+ public 全局表 | 可管理租户、套餐、代码生成、平台统计 |
-| 普通租户 | 标准 SaaS 租户 | 自己的分区（`t_<哈希>` schema）+ RLS | 管理自己租户内用户、角色、菜单、系统配置和业务数据 |
+| `default` | 平台运营方 | 自己的分区（`tenant_default`）+ public 全局表 | 可管理租户、套餐、代码生成、平台统计 |
+| 普通租户 | 标准 SaaS 租户 | 自己的分区（`tenant_<租户号>` schema）+ RLS | 管理自己租户内用户、角色、菜单、系统配置和业务数据 |
 | private 模式 | 私有化部署 | 默认租户 | 单租户部署，忽略外部租户选择 |
 
 ### 创建租户流程
 
 建租户在后台任务里做，不在网页请求里：建一个租户要给每张租户业务表建分区并挂到父表上，耗时约 8.5 毫秒 × 已有租户数，放在请求里租户多了会撞上请求的 30 秒语句上限。排队在 `apps/server/internal/service/tenant/tenant_provision.go`，后台任务在 `tenant_provision_worker.go`：
 
-1. 平台管理员提交租户信息、套餐，可以同时填配额覆盖值（校验和配额接口一样，填了值要有 `tenant:quota` 权限）。后端照常校验，另外要求租户号、域名既不在 `public.tenant`、也不在创建中的租户（`public.tenant_provision`）里。
+1. 平台管理员提交租户名称等资料、套餐，可以同时填配额覆盖值（校验和配额接口一样，填了值要有 `tenant:quota` 权限）；租户号不能填（2026-12-16 用户定），由系统用 `crypto/rand` 生成 10 位小写字母和数字（去掉容易看错的 0、o、1、l、i，31 个字符，31¹⁰ ≈ 8.2 × 10¹⁴ 种）。请求里带的租户号只用来编辑已有租户和重新开通，带了不存在的报 `tenant.not_found`。后端照常校验，生成的租户号撞上 `public.tenant` 或创建中的租户（`public.tenant_provision`）时重新生成，最多 5 次，5 次都撞上、或两人同时新增生成到同一个号在排队时撞上主键，记 Error 日志并报 `tenant.id_generation_failed`（「系统没能生成可用的租户编号，请联系研发处理。」）；域名也不能在这两处已被占用。
 2. 生成管理员初始密码，只存 bcrypt 哈希；把全部输入写进 `public.tenant_provision`（排队，租户号和域名先占住），记操作日志，立即返回租户号和只显示这一次的初始密码。
 3. 后台任务（每 2 秒检查一次，新增、重试时立即检查；多台 Server 时一行只被一台领到）领到这一行，在一个事务里：写入 `public.tenant` 和新增时填的配额覆盖值；给新租户建好每张租户业务表的分区（`tenancy.EnsureTenantPartitionsTx`）；切换到新租户上下文（本租户 schema、`shared` 和 `public` 的 `search_path` + `app.tenant_id`）；创建默认运行环境、租户管理员账号和员工；按套餐菜单初始化租户菜单、角色和角色菜单关系（内置租户管理员角色对员工邮箱、手机号（字段目录里默认隐藏）可见可编辑，没有隐藏字段）；删掉排队的这一行。租户出现在租户列表里时已经全部建好。
 4. 租户号、域名排队后被别的路径用掉这类确定性失败直接标为创建失败；锁等待超时、连接断开等按 10 秒、30 秒退避重试，第 3 次仍失败标为创建失败。租户列表上方列出创建中和创建失败的租户和失败原因，失败的可以重试，排队中和失败的可以取消。

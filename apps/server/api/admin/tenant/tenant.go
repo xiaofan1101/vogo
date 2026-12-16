@@ -87,12 +87,12 @@ type TenantQuotaInfo struct {
 }
 
 // TenantEditReq 租户编辑请求（创建/更新）
-// 创建时 Id 为空或填写自定义ID；更新时 Id 必须为已存在的租户ID
-// 通过查询数据库判断 Id 是否已存在来区分创建和更新。
+// 创建时不传 Id，租户号由系统生成（10 位小写字母和数字）；更新时 Id 必须为已存在、没删除的租户号，传了不存在的
+// 租户号报「租户不存在」，不会用它新建。重新开通时 Id 是数据已清除的租户的原租户号。
 // 到期时间、状态和配额只在创建时使用：更新时到期走续费接口、状态走改状态接口、配额走配额接口。平台租户 default 没有套餐。
 type TenantEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"租户管理" summary:"创建或更新租户"`
-	Id           string `json:"id" v:"max-length:32#common.tenant_id_too_long"`
+	Id           string `json:"id" v:"max-length:32#common.tenant_id_too_long" dc:"更新、重新开通时的租户号；创建时不传，由系统生成"`
 	Name         string `json:"name" v:"required|max-length:100#tenant.name_required|tenant.name_too_long"`
 	PackageId    string `json:"packageId" v:"max-length:32#tenant.package_id_too_long"`
 	ContactName  string `json:"contactName" v:"required|max-length:50#tenant.contact_name_required|tenant.contact_name_too_long"`

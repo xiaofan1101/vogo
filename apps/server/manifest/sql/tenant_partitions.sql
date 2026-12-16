@@ -1,7 +1,7 @@
 -- ============================================
 -- Vogo 租户分区函数
 -- 说明: shared 下的租户业务表都是按 tenant_id 列表分区的父表，每个租户一个分区。租户 X 的分区放在它自己的 schema
---       t_<租户号 sha256 的前 16 位> 里，表名、索引名和父表相同；Server 在租户事务里把 search_path 设成
+--       tenant_<租户号> 里（如 tenant_default），表名、索引名和父表相同；Server 在租户事务里把 search_path 设成
 --       「本租户 schema, shared, public, pg_temp」，不写 schema 的表名直接落到本租户的分区上。
 --       运行账号没有建表权限，建租户、恢复租户、清除租户时由 Server 调用本文件的函数，函数以属主（执行本文件的
 --       建表账号）的身份建分区、删分区。
@@ -104,9 +104,9 @@ DECLARE
     candidate regclass;
     created integer := 0;
 BEGIN
-    -- schema 名只是标签（与 Server 的 tenancy.TenantSchema 算法相同），认分区一律按分区实际装的租户号；
-    -- 不同租户号的哈希前缀撞上时，schema 注释对不上，直接报错，不会混用别的租户的 schema。
-    tenant_schema := 't_' || left(encode(sha256(convert_to(p_tenant_id, 'UTF8')), 'hex'), 16);
+    -- schema 名是 tenant_ 加租户号（与 Server 的 tenancy.TenantSchema 相同），认分区一律按分区实际装的租户号；
+    -- 同名 schema 已被别的用途占用时（注释不是 vogo tenant <租户号>），直接报错，不会混用不属于这个租户的 schema。
+    tenant_schema := 'tenant_' || p_tenant_id;
     IF to_regnamespace(tenant_schema) IS NULL THEN
         EXECUTE format('CREATE SCHEMA %I', tenant_schema);
         EXECUTE format('COMMENT ON SCHEMA %I IS %L', tenant_schema, schema_comment);
@@ -227,7 +227,7 @@ BEGIN
         RAISE EXCEPTION 'tenant % is not ready for purge', p_tenant_id USING ERRCODE = '55000';
     END IF;
     -- 按 schema 和表名找候选，核对它所在的 schema 是这个租户的（注释对得上）、它是这张父表上装这个租户号的分区，不只按名字删。
-    tenant_schema := 't_' || left(encode(sha256(convert_to(p_tenant_id, 'UTF8')), 'hex'), 16);
+    tenant_schema := 'tenant_' || p_tenant_id;
     IF obj_description(to_regnamespace(tenant_schema), 'pg_namespace') IS DISTINCT FROM 'vogo tenant ' || p_tenant_id THEN
         RETURN false;
     END IF;

@@ -73,6 +73,7 @@ export namespace TenantApi {
     contactName?: string;
   }
   export interface EditParams {
+    /** 编辑、重新开通时的租户号；新增时不传，由系统生成。 */
     id?: string;
     name: string;
     packageId: string;

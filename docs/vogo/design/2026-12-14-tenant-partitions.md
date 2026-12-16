@@ -8,7 +8,7 @@
 | --- | --- |
 | 父表 | shared 下的租户业务表，如 `shared.admin_user`。按 `tenant_id` 列表分区（`PARTITION BY LIST (tenant_id)`），自己不存数据，表结构、索引、约束只写在它上面。 |
 | 分区 | 父表下面装某一个租户的行的那张真表。租户 X 的分区在它自己的 schema 里，表名、索引名和父表相同。 |
-| 租户 schema | `t_` 加租户号 sha256 的前 16 位，如 `acme` 的是 `t_822b33ad87c148a0`，平台租户 `default` 的是 `t_37a8eec1ce19687d`。schema 注释写 `vogo tenant <租户号>`。 |
+| 租户 schema | `tenant_` 加租户号，如 `acme` 的是 `tenant_acme`，平台租户 `default` 的是 `tenant_default`。schema 注释写 `vogo tenant <租户号>`。（当时定的是 `t_` 加租户号 sha256 的前 16 位，如 `t_37a8eec1ce19687d`；2026-12-16 用户改为 `tenant_` + 租户号，见第二节。） |
 | 分区函数 | `manifest/sql/tenant_partitions.sql` 里的数据库函数：建分区 `vogo_create_tenant_partitions`、删分区 `vogo_drop_tenant_partition`、给运维的同步存储过程 `vogo_sync_tenant_partitions`。 |
 | 建表账号 | 执行 `public.sql`、`tenant_partitions.sql`、`shared.sql` 的账号（线上是 Archery 等平台用的账号），所有表和分区函数都归它所有。 |
 
@@ -20,7 +20,7 @@
 | 分区方式 | 每个租户一个分区，建租户时自动建，以后不用搬数据、不涉及停机 | 用户提出，用户定（方案 C） |
 | 租户规模 | 几千以内 | 用户定 |
 | 分区放哪、查询怎么找到 | 每个租户一个 schema，表名与父表相同；租户事务的 `search_path` 先找本租户的 schema，不写 schema 的表名直接落到本租户的分区（方案 C2） | 我提，用户定（「按 C2 改」） |
-| schema 名 | `t_` + 租户号 sha256 的前 16 位 | 用户定 t_ 开头和用 sha256，16 位是我定的（见第五节） |
+| schema 名 | `t_` + 租户号 sha256 的前 16 位 | 用户定 t_ 开头和用 sha256，16 位是我定的（见第五节）。2026-12-16 用户改为 `tenant_` + 租户号：`t_` 加哈希在数据库工具里看着像临时表，也看不出是哪个租户 |
 | 函数单独一个文件 | `manifest/sql/tenant_partitions.sql` | 用户定 |
 | 分区的授权、策略 | 照抄父表，由分区函数同步；函数里不写账号名，运维改了运行账号名也能用 | 我拟的，你没有单独表态 |
 | 清除租户 | 不再分批删行，逐张表删掉这个租户的分区，最后删空 schema | 我拟的，你没有单独表态 |
@@ -30,7 +30,7 @@
 
 1. **初始化**：建表账号依次执行 `public.sql`、`tenant_partitions.sql`、`shared.sql`。`shared.sql` 建完表后调用分区函数给平台租户 `default` 建分区，种子数据经父表写进这些分区。运维再执行 `roles.sql`，给运行账号授予两个分区函数的执行权限，并把已建好分区的授权同步一次。
 2. **建租户**：Server 在建租户的事务里写入 `public.tenant` 后调用 `vogo_create_tenant_partitions`（`tenancy.EnsureTenantPartitionsTx`），给 104 张父表各建一个分区，然后才写租户管理员、菜单、角色。恢复租户时也调用它，只补齐租户建好之后新增的表的分区（2026-12-15 维护人定备份只能恢复回原租户，不再有恢复成新租户）。2026-12-15 起建租户不在网页请求里做（维护人选定，分区方式不变）：建一个租户的耗时随已有租户数增长（1000 个租户时 8.5 秒），请求里单条语句最多 30 秒，约 3500 个租户时就会超时。新增租户的请求只把输入写进 `public.tenant_provision` 就返回，由后台任务在一个事务里做完上面这些并删掉排队的行，见[数据库开发规范](../development/database.md)「租户分区」。
-3. **日常读写**：`tenancy.SetTenantScopeTx` 把 `search_path` 设成 `t_<本租户>, shared, public, pg_temp`（临时表排在最后，遮不住业务表）。dao 和不写 schema 的 SQL 直接落到本租户的分区，不经父表。写了 `shared.` 的 SQL 经父表，必须带 `tenant_id` 条件。
+3. **日常读写**：`tenancy.SetTenantScopeTx` 把 `search_path` 设成 `tenant_<本租户号>, shared, public, pg_temp`（临时表排在最后，遮不住业务表）。dao 和不写 schema 的 SQL 直接落到本租户的分区，不经父表。写了 `shared.` 的 SQL 经父表，必须带 `tenant_id` 条件。
 4. **清除租户**：归档清除任务按数据库目录里这个租户实际有的分区，逐张表调用 `vogo_drop_tenant_partition`（`tenancy.DropTenantPartition`），每张表一个短事务，拿不到锁 0.5 秒就跳过、下一批再删，删完最后一张时删掉空 schema；平台表仍分批删行。分区和平台表的行都清完才标成已清除。
 5. **改表结构**：只对父表执行，数据库自动改所有分区。新增表、索引、策略或改了授权后，建表账号执行 `CALL public.vogo_sync_tenant_partitions();`，给在用的和已删除还没清除的租户补分区并同步。
 
@@ -65,9 +65,11 @@ C2 不经父表，不写租户条件也只涉及本租户的表：规划 0.03–
 
 ## 五、schema 名的长度和撞名
 
-- 保留 16 位十六进制（64 位）：3000 个租户里自然撞上一次的概率约 3000² ÷ 2⁶⁵ ≈ 2.4 × 10⁻¹³；故意凑一对相撞的租户号要试约 2³² ≈ 43 亿次。
-- 撞上也不会混用：建分区按分区实际装的租户号认分区，schema 注释对不上时报错（后台提示「这个租户编号不可用，请换一个编号」，编码 `tenant.id_unavailable`）；删分区也按租户号和 schema 注释认，不按名字删。
-- 换成 sha256 不改变碰撞概率（只保留前几位时，碰撞只取决于保留的位数），是为了不再用 md5。
+2026-12-16 用户把 schema 名改为 `tenant_` + 租户号，下面是改后的情况；当时按 `t_` + sha256 前 16 位算的撞名概率（3000 个租户约 2.4 × 10⁻¹³）不再适用。
+
+- 长度：租户号最长 32 位（`^[a-z0-9_]{1,32}$`），加 `tenant_` 最长 39 位，在 PostgreSQL 标识符上限 63 位以内。
+- 撞名：租户号唯一，两个租户的 schema 不会同名。同名 schema 已被别的用途占用时，建分区核对 schema 注释（`vogo tenant <租户号>`）对不上就报错（后台提示「这个租户编号在数据库里已被占用，请联系研发处理。」，编码 `tenant.id_unavailable`；租户号由系统生成，管理员换不了编号），不会混用；删分区也按租户号和 schema 注释认，不按名字删。
+- 和表名重叠：很多表名也以 `tenant_` 开头（`tenant_member`、`tenant_order`），租户号 `order` 的 schema `tenant_order` 和表 `public.tenant_order` 同名。schema 和表不在一个命名空间，数据库照常解析；但代码和测试不能只按 `tenant_` 前缀认 schema 名：测试辅助按 schema 注释找租户 schema，`sqlrecord` 只归一 `search_path` 那一句里的 schema 名，`repocheck` 只拦 `TenantSchema(`、自己拼 `tenant_` 前缀和内置租户的 schema 名。
 
 ## 六、运维要做的
 

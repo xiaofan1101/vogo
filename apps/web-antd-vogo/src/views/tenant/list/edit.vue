@@ -371,13 +371,12 @@ async function handleOk() {
                 />
               </a-form-item>
             </a-col>
-            <a-col :sm="12" :xs="24">
-              <a-form-item :label="$t('tenant.common.tenantId')" name="id">
-                <a-input
-                  v-model:value="formState.id"
-                  :disabled="isEditing || isReprovisioning"
-                  :placeholder="$t('tenant.list.tenantIdPlaceholder')"
-                />
+            <!-- 租户ID由系统生成，新增时不显示；编辑、重新开通时只读显示，可以复制 -->
+            <a-col v-if="formState.id" :sm="12" :xs="24">
+              <a-form-item :label="$t('tenant.common.tenantId')">
+                <a-typography-text class="font-mono" copyable data-field="tenant-id">
+                  {{ formState.id }}
+                </a-typography-text>
               </a-form-item>
             </a-col>
             <a-col v-if="!isPlatformTenant" :sm="12" :xs="24">

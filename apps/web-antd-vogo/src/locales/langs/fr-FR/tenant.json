@@ -306,7 +306,6 @@
     "renewTitle": "Renouveler le locataire",
     "remarkPlaceholder": "Veuillez saisir les remarques",
     "sortPlaceholder": "Veuillez saisir l'ordre",
-    "tenantIdPlaceholder": "Laissez vide pour le générer automatiquement",
     "tabBasic": "Informations de base",
     "tabDomain": "Domaine",
     "title": "Gestion des locataires",

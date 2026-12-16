@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -30,10 +28,9 @@ const (
 
 func smallTenantID(i int) string { return fmt.Sprintf("perf_small_%d", i) }
 
-// tenantSchema 与 tenancy.TenantSchema 的算法相同。
+// tenantSchema 与 tenancy.TenantSchema 相同：tenant_ 加租户号。
 func tenantSchema(tenantID string) string {
-	sum := sha256.Sum256([]byte(tenantID))
-	return "t_" + hex.EncodeToString(sum[:])[:16]
+	return "tenant_" + tenantID
 }
 
 var disposableName = regexp.MustCompile(`^vogo_deleted_test_[a-z0-9_]+$`)

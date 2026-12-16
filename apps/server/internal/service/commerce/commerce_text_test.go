@@ -22,17 +22,6 @@ func TestDefaultOrderSubjectUsesTheCreatorLanguage(t *testing.T) {
 	}
 }
 
-func TestOrderPaidRenewalRemarkUsesDefaultLanguageForCallbacks(t *testing.T) {
-	ctx := commerceTextContext(i18n.EnUS)
-	if got := orderPaidRenewalRemark(ctx, "ORD1", true); got != "Order paid: ORD1" {
-		t.Fatalf("后台登记收款的备注 = %q", got)
-	}
-	// 支付回调的请求来自支付平台，不按它带的语言写。
-	if got := orderPaidRenewalRemark(ctx, "ORD1", false); got != "订单支付: ORD1" {
-		t.Fatalf("支付回调的备注 = %q", got)
-	}
-}
-
 func TestRenewalRequestNoticeRendersPerViewerLanguage(t *testing.T) {
 	text := renewalRequestedNotice("t1", "甲公司", model.TenantRenewalCreateOutput{Months: 3, OrderNo: "ORD1", AmountCents: 12345})
 	stored := text.StoredParams().MustToJsonString()

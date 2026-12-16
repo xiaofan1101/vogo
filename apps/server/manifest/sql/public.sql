@@ -390,12 +390,14 @@ CREATE TABLE public.tenant_refund (
 CREATE TABLE public.tenant_renewal_record (
     id character varying(32) NOT NULL,
     tenant_id character varying(32) NOT NULL,
-    months integer NOT NULL,
+    source character varying(16) NOT NULL,
+    order_no character varying(64) DEFAULT ''::character varying NOT NULL,
     old_expire_at timestamp with time zone,
     new_expire_at timestamp with time zone NOT NULL,
     operator_id bigint,
     remark text,
     created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT chk_tenant_renewal_source CHECK (source IN ('platform', 'order')),
     CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
 );
 -- public.tenant_provision
@@ -612,7 +614,8 @@ COMMENT ON COLUMN public.tenant_refund.next_query_at IS '下一次允许查询�
 COMMENT ON COLUMN public.tenant_refund.last_query_at IS '最近一次查询渠道退款状态的时间';
 COMMENT ON COLUMN public.tenant_refund.last_error_code IS '最近查询错误分类，不保存渠道原始敏感响应';
 COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';
-COMMENT ON COLUMN public.tenant_renewal_record.months IS '续费月数';
+COMMENT ON COLUMN public.tenant_renewal_record.source IS '来源：platform 平台续费、order 续费订单付款';
+COMMENT ON COLUMN public.tenant_renewal_record.order_no IS '付款续费的订单号，平台续费为空';
 COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期时间';
 COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
 COMMENT ON TABLE public.tenant_provision IS '创建中和创建失败的租户：新增租户的请求只写这一行，后台任务在一个事务里建好租户（租户行、分区、默认运行环境、管理员、员工、角色菜单）并删掉这一行';

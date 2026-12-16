@@ -2683,7 +2683,8 @@
       "columns": [
         "id",
         "tenant_id",
-        "months",
+        "source",
+        "order_no",
         "old_expire_at",
         "new_expire_at",
         "operator_id",
@@ -25929,20 +25930,6 @@
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
-          "code": "months",
-          "column": "",
-          "columnPath": [],
-          "defaultMode": "editable",
-          "fixedReason": "",
-          "group": "business",
-          "name": "月数",
-          "nameEn": "Months",
-          "output": false,
-          "sensitive": false,
-          "writable": true
-        },
-        {
-          "allowedModes": ["hidden", "readonly", "editable"],
           "code": "name",
           "column": "name",
           "columnPath": [],
@@ -28968,21 +28955,6 @@
       "fields": [
         {
           "allowedModes": ["hidden", "readonly"],
-          "code": "months",
-          "column": "months",
-          "columnPath": [],
-          "defaultMode": "readonly",
-          "fixedReason": "",
-          "group": "business",
-          "name": "月数",
-          "nameEn": "Months",
-          "output": true,
-          "sensitive": false,
-          "sources": [],
-          "writable": false
-        },
-        {
-          "allowedModes": ["hidden", "readonly"],
           "code": "newExpireAt",
           "column": "new_expire_at",
           "columnPath": [],
@@ -29028,6 +29000,36 @@
         },
         {
           "allowedModes": ["hidden", "readonly"],
+          "code": "operatorName",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "操作人名称",
+          "nameEn": "Operator name",
+          "output": true,
+          "sensitive": false,
+          "sources": ["tenant:renew-record.operatorId"],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "orderNo",
+          "column": "order_no",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "订单号",
+          "nameEn": "Order no",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
           "code": "remark",
           "column": "remark",
           "columnPath": [],
@@ -29036,6 +29038,21 @@
           "group": "business",
           "name": "备注",
           "nameEn": "Remark",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "source",
+          "column": "source",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "来源",
+          "nameEn": "Source",
           "output": true,
           "sensitive": false,
           "sources": [],
@@ -31552,11 +31569,13 @@
       "operation": "TenantRenewRecordList",
       "outputs": {
         "items[].createdAt": "tenant:renew-record.createdAt",
-        "items[].months": "tenant:renew-record.months",
         "items[].newExpireAt": "tenant:renew-record.newExpireAt",
         "items[].oldExpireAt": "tenant:renew-record.oldExpireAt",
         "items[].operatorId": "tenant:renew-record.operatorId",
-        "items[].remark": "tenant:renew-record.remark"
+        "items[].operatorName": "tenant:renew-record.operatorName",
+        "items[].orderNo": "tenant:renew-record.orderNo",
+        "items[].remark": "tenant:renew-record.remark",
+        "items[].source": "tenant:renew-record.source"
       },
       "queries": {},
       "recordKey": "",
@@ -33457,7 +33476,7 @@
     },
     "POST /admin/platform/tenant/renew": {
       "inputs": {
-        "months": "tenant.months",
+        "expireAt": "tenant.expireAt",
         "remark": "tenant.remark"
       },
       "operation": "TenantRenew",

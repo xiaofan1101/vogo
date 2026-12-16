@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Paket Anda saat ini sudah tidak ada. Hubungi platform untuk memperpanjang.",
   "commerce.renewal_pending_exists": "Anda sudah memiliki pengajuan perpanjangan yang belum dibayar. Bayar atau batalkan pengajuan tersebut sebelum mengajukan lagi.",
   "commerce.renewal_pending_exists_with_order": "Anda sudah memiliki pengajuan perpanjangan yang belum dibayar (pesanan {orderNo}). Bayar atau batalkan pengajuan tersebut sebelum mengajukan lagi.",
-  "commerce.renewal_remark_order_paid": "Pesanan dibayar: {orderNo}",
   "commerce.signature_required": "Tanda tangan wajib diisi.",
   "commerce.signature_too_long": "Tanda tangan tidak boleh lebih dari 64 karakter.",
   "commerce.subject_too_long": "Judul pesanan tidak boleh lebih dari 200 karakter.",

@@ -109,7 +109,7 @@ func tenantStatsResponse(output *model.TenantStatsOutput) *v1.TenantStatsRes {
 }
 
 func tenantRenewInput(req *v1.TenantRenewReq) *model.TenantRenewInput {
-	return &model.TenantRenewInput{Id: req.Id, Months: req.Months, Remark: req.Remark}
+	return &model.TenantRenewInput{Id: req.Id, ExpireAt: req.ExpireAt, Remark: req.Remark}
 }
 
 func tenantRenewResponse(output *model.TenantRenewOutput) *v1.TenantRenewRes {
@@ -124,9 +124,9 @@ func tenantRenewRecordListResponse(output *model.TenantRenewRecordListOutput) *v
 	items := make([]v1.TenantRenewRecordItem, len(output.Items))
 	for i, item := range output.Items {
 		items[i] = v1.TenantRenewRecordItem{
-			Id: item.Id, TenantId: item.TenantId, Months: item.Months,
+			Id: item.Id, TenantId: item.TenantId, Source: item.Source, OrderNo: item.OrderNo,
 			OldExpireAt: item.OldExpireAt, NewExpireAt: item.NewExpireAt,
-			OperatorId: item.OperatorId, Remark: item.Remark, CreatedAt: item.CreatedAt,
+			OperatorId: item.OperatorId, OperatorName: item.OperatorName, Remark: item.Remark, CreatedAt: item.CreatedAt,
 		}
 	}
 	return &v1.TenantRenewRecordListRes{Items: items, Total: output.Total}

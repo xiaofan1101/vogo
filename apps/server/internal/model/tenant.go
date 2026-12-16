@@ -183,9 +183,9 @@ type TenantStatsOutput struct {
 }
 
 type TenantRenewInput struct {
-	Id     string `json:"id"`
-	Months int    `json:"months"`
-	Remark string `json:"remark"`
+	Id       string `json:"id"`
+	ExpireAt string `json:"expire_at"`
+	Remark   string `json:"remark"`
 }
 
 type TenantRenewOutput struct {
@@ -204,14 +204,16 @@ type TenantRenewRecordListOutput struct {
 }
 
 type TenantRenewRecordItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenant_id"`
-	Months      int    `json:"months"`
-	OldExpireAt string `json:"old_expire_at"`
-	NewExpireAt string `json:"new_expire_at"`
-	OperatorId  int64  `json:"operator_id"`
-	Remark      string `json:"remark"`
-	CreatedAt   string `json:"created_at"`
+	Id           string `json:"id"`
+	TenantId     string `json:"tenant_id"`
+	Source       string `json:"source"`
+	OrderNo      string `json:"order_no"`
+	OldExpireAt  string `json:"old_expire_at"`
+	NewExpireAt  string `json:"new_expire_at"`
+	OperatorId   int64  `json:"operator_id"`
+	OperatorName string `json:"operator_name"`
+	Remark       string `json:"remark"`
+	CreatedAt    string `json:"created_at"`
 }
 
 type TenantPackageListInput struct {

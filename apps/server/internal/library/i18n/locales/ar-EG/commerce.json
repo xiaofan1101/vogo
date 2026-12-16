@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "الباقة الحالية لم تعد موجودة، يرجى التواصل مع المنصة للتجديد",
   "commerce.renewal_pending_exists": "يوجد بالفعل طلب تجديد بانتظار الدفع، يرجى إتمام الدفع أو إلغاؤه قبل تقديم طلب جديد",
   "commerce.renewal_pending_exists_with_order": "يوجد بالفعل طلب تجديد بانتظار الدفع (رقم الطلب {orderNo})، يرجى إتمام الدفع أو إلغاؤه قبل تقديم طلب جديد",
-  "commerce.renewal_remark_order_paid": "دفع الطلب: {orderNo}",
   "commerce.signature_required": "التوقيع مطلوب",
   "commerce.signature_too_long": "لا يمكن أن يتجاوز التوقيع 64 حرفًا",
   "commerce.subject_too_long": "لا يمكن أن يتجاوز عنوان الطلب 200 حرف",

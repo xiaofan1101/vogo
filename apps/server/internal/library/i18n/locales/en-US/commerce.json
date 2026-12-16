@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Your current plan no longer exists. Contact the platform to renew.",
   "commerce.renewal_pending_exists": "You already have an unpaid renewal request. Pay for it or cancel it before applying again.",
   "commerce.renewal_pending_exists_with_order": "You already have an unpaid renewal request (order {orderNo}). Pay for it or cancel it before applying again.",
-  "commerce.renewal_remark_order_paid": "Order paid: {orderNo}",
   "commerce.signature_required": "The signature is required.",
   "commerce.signature_too_long": "The signature cannot exceed 64 characters.",
   "commerce.subject_too_long": "The order title cannot exceed 200 characters.",

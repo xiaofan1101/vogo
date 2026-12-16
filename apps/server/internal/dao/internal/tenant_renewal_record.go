@@ -23,7 +23,8 @@ type TenantRenewalRecordDao struct {
 type TenantRenewalRecordColumns struct {
 	Id          string //
 	TenantId    string //
-	Months      string // 续费月数
+	Source      string // 来源：platform 平台续费、order 续费订单付款
+	OrderNo     string // 付款续费的订单号，平台续费为空
 	OldExpireAt string // 续费前到期时间
 	NewExpireAt string // 续费后到期时间
 	OperatorId  string //
@@ -35,7 +36,8 @@ type TenantRenewalRecordColumns struct {
 var tenantRenewalRecordColumns = TenantRenewalRecordColumns{
 	Id:          "id",
 	TenantId:    "tenant_id",
-	Months:      "months",
+	Source:      "source",
+	OrderNo:     "order_no",
 	OldExpireAt: "old_expire_at",
 	NewExpireAt: "new_expire_at",
 	OperatorId:  "operator_id",

@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "現在のプランは既に存在しません。プラットフォームに更新を依頼してください",
   "commerce.renewal_pending_exists": "支払い待ちの更新申請が既にあります。先に支払いを完了するか、キャンセルしてから申請してください",
   "commerce.renewal_pending_exists_with_order": "支払い待ちの更新申請（注文番号 {orderNo}）が既にあります。先に支払いを完了するか、キャンセルしてから申請してください",
-  "commerce.renewal_remark_order_paid": "注文の支払い: {orderNo}",
   "commerce.signature_required": "署名は必須です",
   "commerce.signature_too_long": "署名は64文字以内で入力してください",
   "commerce.subject_too_long": "注文タイトルは200文字以内で入力してください",

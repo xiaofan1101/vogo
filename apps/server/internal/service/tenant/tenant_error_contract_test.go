@@ -29,7 +29,7 @@ func TestTenantUserFacingValidationErrorsKeepBusinessCode(t *testing.T) {
 			return Tenant().SetStatus(request, "default", consts.TenantStatusEnabled)
 		}},
 		{name: "renew default tenant", err: func() error {
-			_, err := Tenant().Renew(request, &model.TenantRenewInput{Id: "default", Months: 1})
+			_, err := Tenant().Renew(request, &model.TenantRenewInput{Id: "default", ExpireAt: time.Now().AddDate(0, 1, 0).Format(time.RFC3339)})
 			return err
 		}},
 		{name: "invalid renew months", err: func() error {

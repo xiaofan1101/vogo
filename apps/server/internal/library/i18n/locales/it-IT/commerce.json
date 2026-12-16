@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Il piano corrente non esiste più. Contattare la piattaforma per il rinnovo.",
   "commerce.renewal_pending_exists": "Esiste già una richiesta di rinnovo non pagata. Completare il pagamento o annullarla prima di presentare una nuova richiesta.",
   "commerce.renewal_pending_exists_with_order": "Esiste già una richiesta di rinnovo non pagata (ordine {orderNo}). Completare il pagamento o annullarla prima di presentare una nuova richiesta.",
-  "commerce.renewal_remark_order_paid": "Ordine pagato: {orderNo}",
   "commerce.signature_required": "La firma è obbligatoria.",
   "commerce.signature_too_long": "La firma non può superare 64 caratteri.",
   "commerce.subject_too_long": "Il titolo dell'ordine non può superare 200 caratteri.",

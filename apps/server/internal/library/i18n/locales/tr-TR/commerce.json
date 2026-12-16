@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Mevcut planınız artık yok. Yenileme için platformla iletişime geçin.",
   "commerce.renewal_pending_exists": "Ödeme bekleyen bir yenileme talebiniz zaten var. Yeniden talepte bulunmadan önce ödemeyi tamamlayın veya talebi iptal edin.",
   "commerce.renewal_pending_exists_with_order": "Ödeme bekleyen bir yenileme talebiniz zaten var (sipariş numarası: {orderNo}). Yeniden talepte bulunmadan önce ödemeyi tamamlayın veya talebi iptal edin.",
-  "commerce.renewal_remark_order_paid": "Sipariş ödendi: {orderNo}",
   "commerce.signature_required": "İmza gereklidir.",
   "commerce.signature_too_long": "İmza en fazla 64 karakter olabilir.",
   "commerce.subject_too_long": "Sipariş başlığı en fazla 200 karakter olabilir.",

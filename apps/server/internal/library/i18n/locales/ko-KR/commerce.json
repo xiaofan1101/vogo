@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "현재 요금제가 더 이상 존재하지 않습니다. 플랫폼에 갱신을 요청하세요.",
   "commerce.renewal_pending_exists": "결제 대기 중인 갱신 신청이 이미 있습니다. 먼저 결제를 완료하거나 취소한 후 다시 신청하세요.",
   "commerce.renewal_pending_exists_with_order": "결제 대기 중인 갱신 신청(주문 번호 {orderNo})이 이미 있습니다. 먼저 결제를 완료하거나 취소한 후 다시 신청하세요.",
-  "commerce.renewal_remark_order_paid": "주문 결제: {orderNo}",
   "commerce.signature_required": "서명은 필수입니다.",
   "commerce.signature_too_long": "서명은 64자를 초과할 수 없습니다.",
   "commerce.subject_too_long": "주문 제목은 200자를 초과할 수 없습니다.",

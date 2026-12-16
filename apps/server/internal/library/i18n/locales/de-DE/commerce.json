@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Ihr aktueller Tarif existiert nicht mehr. Bitte wenden Sie sich zur Verlängerung an die Plattform.",
   "commerce.renewal_pending_exists": "Es gibt bereits einen unbezahlten Verlängerungsantrag. Bitte bezahlen oder stornieren Sie ihn, bevor Sie einen neuen Antrag stellen.",
   "commerce.renewal_pending_exists_with_order": "Es gibt bereits einen unbezahlten Verlängerungsantrag (Bestellnummer {orderNo}). Bitte bezahlen oder stornieren Sie ihn, bevor Sie einen neuen Antrag stellen.",
-  "commerce.renewal_remark_order_paid": "Bestellung bezahlt: {orderNo}",
   "commerce.signature_required": "Die Signatur ist erforderlich.",
   "commerce.signature_too_long": "Die Signatur darf höchstens 64 Zeichen lang sein.",
   "commerce.subject_too_long": "Der Bestelltitel darf höchstens 200 Zeichen lang sein.",

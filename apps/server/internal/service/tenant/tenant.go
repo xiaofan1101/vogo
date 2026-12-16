@@ -484,8 +484,9 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 	return err
 }
 
-// Renew 租户续费，并把已过期/停用租户恢复为启用。到期时间在事务内加行锁读取后计算，与支付续期（同样加锁）串行，
-// 不会用旧值覆盖对方刚续上的时长。租户的套餐必须仍然存在，否则配额无法计算。
+// Renew 租户续费到指定的到期时间，并把已过期/停用租户恢复为启用。当前到期时间在事务内加行锁读取后再核对，
+// 与支付续期（同样加锁）串行：对方刚续上的时长已晚于这次的目标时，按「不能缩短」拒绝，不会用旧值覆盖。
+// 租户的套餐必须仍然存在，否则配额无法计算。
 func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
 	if err := operlog.Require(ctx); err != nil {
 		return nil, err
@@ -494,11 +495,15 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 		return nil, err
 	}
 
+	newExpireAt, err := tenantrenewal.ParseTenantTime(req.ExpireAt)
+	if err != nil {
+		return nil, err
+	}
+	newExpireAt = newExpireAt.UTC()
 	userId := bizctx.UserID(ctx)
 	now := time.Now().UTC()
 	var oldExpireAtText string
-	var newExpireAt time.Time
-	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var row struct {
 			Id        string      `json:"id"`
 			PackageId string      `json:"package_id"`
@@ -515,8 +520,11 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			return err
 		}
 		oldExpireAtText = formatTenantGTime(row.ExpireAt)
-		var err error
-		if newExpireAt, err = tenantrenewal.CalculateRenewExpireAt(oldExpireAtText, req.Months, now); err != nil {
+		base, err := tenantrenewal.RenewBase(oldExpireAtText, now)
+		if err != nil {
+			return err
+		}
+		if err = tenantrenewal.ValidateRenewTarget(base, newExpireAt); err != nil {
 			return err
 		}
 		type renewTenantData struct {
@@ -536,7 +544,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 		}
 
 		_, err = pgmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
-			Id: fmt.Sprintf("%d", snowflake.GenID()), TenantId: req.Id, Months: req.Months,
+			Id: fmt.Sprintf("%d", snowflake.GenID()), TenantId: req.Id, Source: consts.TenantRenewalSourcePlatform,
 			OldExpireAt: row.ExpireAt, NewExpireAt: gtime.New(newExpireAt), OperatorId: userId, Remark: req.Remark,
 		}).Insert()
 		return err
@@ -546,7 +554,6 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 	}
 	operlog.Record(ctx, "tenant", "renew", req.Id, map[string]interface{}{"expireAt": oldExpireAtText}, map[string]interface{}{
 		"expireAt": newExpireAt.Format(time.RFC3339),
-		"months":   req.Months,
 	})
 
 	return &model.TenantRenewOutput{ExpireAt: newExpireAt.Format(time.RFC3339)}, nil
@@ -567,11 +574,23 @@ func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecord
 		return nil, err
 	}
 	items := make([]model.TenantRenewRecordItem, 0, len(rows))
-	for _, row := range rows {
+	// 操作人都是平台用户（平台续费的操作人、后台登记收款的确认人）；支付回调自动续上的没有操作人。
+	// 用户表按租户上下文查，放进平台租户的事务里（请求外调用时连接没有租户 search_path）。
+	operators := make([]model.AuditInfo, len(rows))
+	for index, row := range rows {
+		operators[index].CreatedBy = row.OperatorId
+	}
+	if err = tenancy.Service().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		return audituser.FillTx(ctx, tx, consts.DefaultTenantId, operators, func(info *model.AuditInfo) *model.AuditInfo { return info })
+	}); err != nil {
+		return nil, err
+	}
+	for index, row := range rows {
 		items = append(items, model.TenantRenewRecordItem{
-			Id: row.Id, TenantId: row.TenantId, Months: row.Months,
+			Id: row.Id, TenantId: row.TenantId, Source: row.Source, OrderNo: row.OrderNo,
 			OldExpireAt: formatTenantGTime(row.OldExpireAt), NewExpireAt: formatTenantGTime(row.NewExpireAt),
-			OperatorId: row.OperatorId, Remark: row.Remark, CreatedAt: formatTenantGTime(row.CreatedAt),
+			OperatorId: row.OperatorId, OperatorName: operators[index].CreatedByName,
+			Remark: row.Remark, CreatedAt: formatTenantGTime(row.CreatedAt),
 		})
 	}
 	return &model.TenantRenewRecordListOutput{Items: items, Total: total}, nil

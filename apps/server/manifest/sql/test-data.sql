@@ -3303,13 +3303,13 @@ VALUES
    now() - interval '12 hours', now() - interval '12 hours', NULL, NULL, NULL, NULL);
 
 -- 续费记录（007）：两条对应已支付订单，一条手工续费，22 条历史记录（翻页）
-INSERT INTO public.tenant_renewal_record (id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
+INSERT INTO public.tenant_renewal_record (id, tenant_id, source, order_no, old_expire_at, new_expire_at, operator_id, remark, created_at)
 VALUES
-  ('9000000000007000001', 'vogo_test', 3, now() + interval '9 months', now() + interval '12 months', 1, '订单支付: ORD20261101080000VOGOTEST900003', now() - interval '40 days'),
-  ('9000000000007000002', 'vogo_test', 3, now() + interval '6 months', now() + interval '9 months', 1, '订单支付: ORD20261015080000VOGOTEST900004', now() - interval '58 days'),
-  ('9000000000007000003', 'vogo_test', 1, NULL, now() + interval '6 months', 1, '租户测试-平台手工续费（原到期时间为空）', now() - interval '90 days');
-INSERT INTO public.tenant_renewal_record (id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
-SELECT (9000000000007000100 + g)::text, 'vogo_test', 1, now() - (g + 1) * interval '1 month', now() - g * interval '1 month', 1,
+  ('9000000000007000001', 'vogo_test', 'order', 'ORD20261101080000VOGOTEST900003', now() + interval '9 months', now() + interval '12 months', 1, '', now() - interval '40 days'),
+  ('9000000000007000002', 'vogo_test', 'order', 'ORD20261015080000VOGOTEST900004', now() + interval '6 months', now() + interval '9 months', 1, '', now() - interval '58 days'),
+  ('9000000000007000003', 'vogo_test', 'platform', '', NULL, now() + interval '6 months', 1, '租户测试-平台手工续费（原到期时间为空）', now() - interval '90 days');
+INSERT INTO public.tenant_renewal_record (id, tenant_id, source, order_no, old_expire_at, new_expire_at, operator_id, remark, created_at)
+SELECT (9000000000007000100 + g)::text, 'vogo_test', 'platform', '', now() - (g + 1) * interval '1 month', now() - g * interval '1 month', 1,
        '租户测试-历史续费' || lpad(g::text, 2, '0'), now() - (100 + g * 30) * interval '1 day'
   FROM generate_series(1, 22) g;
 

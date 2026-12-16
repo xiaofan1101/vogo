@@ -195,12 +195,13 @@ type TenantStatsRes struct {
 	StorageUsage int64 `json:"storageUsage"`
 }
 
-// TenantRenewReq 租户续费请求
+// TenantRenewReq 租户续费请求：直接给续费后的到期时间，要晚于当前到期时间（已过期或长期有效的晚于现在），
+// 最多续到起算时刻 10 年后的当天。
 type TenantRenewReq struct {
-	g.Meta `path:"/renew" method:"post" tags:"租户管理" summary:"租户续费"`
-	Id     string `json:"id" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
-	Months int    `json:"months" v:"required|min:1|max:120#tenant.renew_months_required|tenant.renew_months_too_small|tenant.renew_months_too_large"`
-	Remark string `json:"remark" v:"max-length:500#common.remark_too_long"`
+	g.Meta   `path:"/renew" method:"post" tags:"租户管理" summary:"租户续费"`
+	Id       string `json:"id" v:"required|max-length:32#common.tenant_id_required|common.tenant_id_too_long"`
+	ExpireAt string `json:"expireAt" v:"required#tenant.renew_expire_at_required" dc:"续费后的到期时间，带 Z 或时区偏移的 RFC 3339"`
+	Remark   string `json:"remark" v:"max-length:500#common.remark_too_long"`
 }
 
 // TenantRenewRes 租户续费响应
@@ -224,12 +225,14 @@ type TenantRenewRecordListRes struct {
 
 // TenantRenewRecordItem 续费记录项
 type TenantRenewRecordItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenantId"`
-	Months      int    `json:"months"`
-	OldExpireAt string `json:"oldExpireAt"`
-	NewExpireAt string `json:"newExpireAt"`
-	OperatorId  int64  `json:"operatorId,string"`
-	Remark      string `json:"remark"`
-	CreatedAt   string `json:"createdAt"`
+	Id           string `json:"id"`
+	TenantId     string `json:"tenantId"`
+	Source       string `json:"source" dc:"platform 平台续费、order 续费订单付款"`
+	OrderNo      string `json:"orderNo" dc:"付款续费的订单号，平台续费为空"`
+	OldExpireAt  string `json:"oldExpireAt" dc:"续费前的到期时间，空表示原来长期有效"`
+	NewExpireAt  string `json:"newExpireAt"`
+	OperatorId   int64  `json:"operatorId,string"`
+	OperatorName string `json:"operatorName" dc:"操作人显示名：姓名 (账号)，没有姓名时是账号；支付回调自动续费没有操作人"`
+	Remark       string `json:"remark"`
+	CreatedAt    string `json:"createdAt"`
 }

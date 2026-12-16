@@ -157,10 +157,16 @@ export namespace TenantApi {
   export interface RenewRecord {
     id: string;
     tenantId: string;
-    months: number;
+    /** platform 平台续费、order 续费订单付款 */
+    source: 'order' | 'platform';
+    /** 付款续费的订单号，平台续费为空 */
+    orderNo: string;
+    /** 续费前的到期时间，空表示原来长期有效 */
     oldExpireAt: string;
     newExpireAt: string;
     operatorId: string;
+    /** 操作人显示名；支付回调自动续费没有操作人 */
+    operatorName: string;
     remark: string;
     createdAt: string;
   }
@@ -258,11 +264,11 @@ export async function getTenantStatsApi(id: string) {
   });
 }
 
-/** 租户续费 */
-export async function renewTenantApi(id: string, months: number, remark?: string) {
+/** 租户续费：expireAt 是续费后的到期时间，带时区偏移的 RFC 3339 */
+export async function renewTenantApi(id: string, expireAt: string, remark?: string) {
   return requestClient.post<TenantApi.RenewResult>('/admin/platform/tenant/renew', {
+    expireAt,
     id,
-    months,
     remark,
   });
 }

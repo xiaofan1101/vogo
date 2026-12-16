@@ -12,7 +12,8 @@ import (
 type TenantRenewalRecord struct {
 	Id          string      `json:"id"            orm:"id"            description:""`
 	TenantId    string      `json:"tenant_id"     orm:"tenant_id"     description:""`
-	Months      int         `json:"months"        orm:"months"        description:"续费月数"`
+	Source      string      `json:"source"        orm:"source"        description:"来源：platform 平台续费、order 续费订单付款"`
+	OrderNo     string      `json:"order_no"      orm:"order_no"      description:"付款续费的订单号，平台续费为空"`
 	OldExpireAt *gtime.Time `json:"old_expire_at" orm:"old_expire_at" description:"续费前到期时间"`
 	NewExpireAt *gtime.Time `json:"new_expire_at" orm:"new_expire_at" description:"续费后到期时间"`
 	OperatorId  int64       `json:"operator_id"   orm:"operator_id"   description:""`

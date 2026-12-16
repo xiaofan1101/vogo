@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "แพ็กเกจปัจจุบันไม่มีอยู่แล้ว กรุณาติดต่อแพลตฟอร์มเพื่อต่ออายุ",
   "commerce.renewal_pending_exists": "มีคำขอต่ออายุที่รอชำระเงินอยู่แล้ว กรุณาชำระเงินหรือยกเลิกคำขอนั้นก่อนยื่นคำขอใหม่",
   "commerce.renewal_pending_exists_with_order": "มีคำขอต่ออายุที่รอชำระเงินอยู่แล้ว (หมายเลขคำสั่งซื้อ {orderNo}) กรุณาชำระเงินหรือยกเลิกคำขอนั้นก่อนยื่นคำขอใหม่",
-  "commerce.renewal_remark_order_paid": "ชำระเงินคำสั่งซื้อแล้ว: {orderNo}",
   "commerce.signature_required": "ต้องระบุลายเซ็น",
   "commerce.signature_too_long": "ลายเซ็นต้องไม่เกิน 64 อักขระ",
   "commerce.subject_too_long": "หัวข้อคำสั่งซื้อต้องไม่เกิน 200 อักขระ",

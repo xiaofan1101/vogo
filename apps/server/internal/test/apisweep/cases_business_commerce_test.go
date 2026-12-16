@@ -177,6 +177,15 @@ func init() {
 				req.body["packageId"] = bizTestPackageID(c)
 			}
 		},
+		// 续费要晚于租户当前的到期时间（已过期的晚于现在）：自动填法填的是现在，读出到期时间再往后续一个月。
+		"POST /admin/platform/tenant/renew": func(c *caseCtx, req *request) {
+			res := c.call("GET /admin/platform/tenant/detail", c.env().platform, request{query: map[string]any{"id": bizText(req.body["id"])}})
+			base := time.Now()
+			if expireAt, err := time.Parse(time.RFC3339, bizText(bizDataOf(res)["expireAt"])); err == nil && expireAt.After(base) {
+				base = expireAt
+			}
+			req.body["expireAt"] = base.AddDate(0, 1, 0).Format(time.RFC3339)
+		},
 		"POST /admin/platform/package/delete": func(c *caseCtx, req *request) {
 			req.body = map[string]any{"ids": []any{bizUnusedPackage(c)}}
 		},

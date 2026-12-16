@@ -135,16 +135,6 @@ func normalizeCommerceSubject(ctx context.Context, subject, tenantName, packageN
 	return i18n.T(ctx, "commerce.order_subject_default", i18n.Params{"tenantName": tenantName, "packageName": packageName, "months": months})
 }
 
-// orderPaidRenewalRemark 是订单支付后写进续费记录的备注，写入后是数据。后台登记收款按登记人的请求语言写；
-// 支付回调来自支付平台，没有查看人的语言，用默认语言。
-func orderPaidRenewalRemark(ctx context.Context, orderNo string, manual bool) string {
-	lang := i18n.Default
-	if manual {
-		lang = i18n.FromContext(ctx)
-	}
-	return i18n.Text(lang, "commerce.renewal_remark_order_paid", i18n.Params{"orderNo": orderNo})
-}
-
 func paymentCallbackCanonicalString(payload paymentCallbackSignPayload) string {
 	return fmt.Sprintf(
 		"amountCents=%d&nonce=%s&orderId=%s&provider=%s&providerTradeNo=%s&timestamp=%s",
@@ -560,9 +550,10 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO public.tenant_renewal_record
-				(id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
-			VALUES ($1, $2, $3, NULLIF($4, '')::timestamptz, $5, $6, $7, $8)
-		`, fmt.Sprintf("%d", snowflake.GenID()), order.TenantId, order.Months, tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), orderPaidRenewalRemark(ctx, order.OrderNo, manual != nil), now); err != nil {
+				(id, tenant_id, source, order_no, old_expire_at, new_expire_at, operator_id, remark, created_at)
+			VALUES ($1, $2, $3, $4, NULLIF($5, '')::timestamptz, $6, $7, '', $8)
+		`, fmt.Sprintf("%d", snowflake.GenID()), order.TenantId, consts.TenantRenewalSourceOrder, order.OrderNo,
+			tenantRow.ExpireAt, newExpireAt, bizctx.UserID(ctx), now); err != nil {
 			return err
 		}
 		result.Status = commerceOrderStatusPaid

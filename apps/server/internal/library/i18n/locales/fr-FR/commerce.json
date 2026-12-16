@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Votre forfait actuel n'existe plus. Contactez la plateforme pour le renouveler.",
   "commerce.renewal_pending_exists": "Vous avez déjà une demande de renouvellement en attente de paiement. Réglez-la ou annulez-la avant d'en soumettre une nouvelle.",
   "commerce.renewal_pending_exists_with_order": "Vous avez déjà une demande de renouvellement en attente de paiement (commande {orderNo}). Réglez-la ou annulez-la avant d'en soumettre une nouvelle.",
-  "commerce.renewal_remark_order_paid": "Commande payée : {orderNo}",
   "commerce.signature_required": "La signature est obligatoire.",
   "commerce.signature_too_long": "La signature ne peut pas dépasser 64 caractères.",
   "commerce.subject_too_long": "Le titre de la commande ne peut pas dépasser 200 caractères.",

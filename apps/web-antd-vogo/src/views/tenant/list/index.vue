@@ -13,8 +13,6 @@ import {
   archiveTenantApi,
   deleteTenantApi,
   getTenantListApi,
-  getTenantRenewRecordsApi,
-  renewTenantApi,
   setPlatformMaintenanceApi,
   setTenantMaintenanceApi,
   setTenantStatusApi,
@@ -23,7 +21,6 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
-import { renderDateTimeCell } from '#/utils/date-time-cell';
 import { interfaceNow, parseInterfaceTime } from '#/utils/interface-time';
 
 import TenantDetail from '../detail/index.vue';
@@ -36,6 +33,7 @@ import {
 } from './maintenance';
 import TenantProvisioningPanel from './provisioning-panel.vue';
 import TenantPurgedList from './purged-tenants.vue';
+import TenantRenew from './renew-tenant.vue';
 import TenantResetAdminPassword from './reset-admin-password.vue';
 
 defineOptions({ name: 'TenantList' });
@@ -54,12 +52,7 @@ const detailTenantId = ref<string>();
 const renewOpen = ref(false);
 const resetAdminOpen = ref(false);
 const resetAdminTenant = ref<TenantApi.Item>();
-const renewRecord = ref<TenantApi.Item>();
-const renewRecords = ref<TenantApi.RenewRecord[]>([]);
-const renewForm = reactive({
-  months: 12,
-  remark: '',
-});
+const renewTenant = ref<TenantApi.Item>();
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
 /** 新增或编辑租户成功后加一，创建中的租户列表随之重新读取。 */
 const provisionRefreshKey = ref(0);
@@ -94,28 +87,6 @@ const columns = computed(() => [
   { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
   ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 330 },
-]);
-
-const renewColumns = computed(() => [
-  { dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'oldExpireAt',
-    title: $t('tenant.list.oldExpireAt'),
-    width: 180,
-  },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'newExpireAt',
-    title: $t('tenant.list.newExpireAt'),
-    width: 180,
-  },
-  {
-    customRender: renderDateTimeCell,
-    dataIndex: 'createdAt',
-    title: $t('tenant.common.time'),
-    width: 180,
-  },
 ]);
 
 /**
@@ -213,26 +184,14 @@ function handleDetail(record: TenantApi.Item) {
   detailOpen.value = true;
 }
 
-async function handleRenew(record: TenantApi.Item) {
-  renewRecord.value = record;
-  renewForm.months = 12;
-  renewForm.remark = '';
+function handleRenew(record: TenantApi.Item) {
+  renewTenant.value = record;
   renewOpen.value = true;
-  const res = await getTenantRenewRecordsApi(record.id, 1, 5);
-  renewRecords.value = res.items;
 }
 
 function handleResetAdminPassword(record: TenantApi.Item) {
   resetAdminTenant.value = record;
   resetAdminOpen.value = true;
-}
-
-async function handleRenewSubmit() {
-  if (!renewRecord.value) return;
-  await renewTenantApi(renewRecord.value.id, renewForm.months, renewForm.remark);
-  message.success($t('tenant.list.renewSuccess'));
-  renewOpen.value = false;
-  await loadData();
 }
 
 function handleDetailEdit(detail: any) {
@@ -637,27 +596,6 @@ useFieldAccess('tenant');
       @edit="handleDetailEdit"
       @status-change="loadData"
     />
-    <a-modal v-model:open="renewOpen" :title="$t('tenant.list.renewTitle')" @ok="handleRenewSubmit">
-      <a-form :label-col="{ span: 5 }">
-        <a-form-item :label="$t('tenant.common.tenant')">
-          <a-input :value="renewRecord?.name" disabled />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.list.renewMonths')" required>
-          <a-input-number v-model:value="renewForm.months" :min="1" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="renewForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-      <a-divider>{{ $t('tenant.list.renewRecords') }}</a-divider>
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="renewColumns"
-        :data-source="renewRecords"
-        :pagination="false"
-        row-key="id"
-        size="small"
-      />
-    </a-modal>
+    <TenantRenew v-model:open="renewOpen" :tenant="renewTenant" @success="loadData" />
   </BusinessDataView>
 </template>

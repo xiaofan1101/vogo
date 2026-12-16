@@ -344,6 +344,7 @@
   "tenant_count": "租户数量",
   "add_only": "仅新增授权",
   "operator_id": "操作人",
+  "operator_name": "操作人名称",
   "provider_trade_no": "服务商交易号",
   "callback_id": "回调标识",
   "raw_payload": "交易原始内容",

@@ -15,6 +15,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/library/bizctx"
+	"vogo/internal/library/inputerror"
 	"vogo/internal/library/pgmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -172,24 +173,14 @@ func TestMissingPackageQuotaFailsClosedPostgres(t *testing.T) {
 	})
 }
 
-// 修复前续费在事务外读到期时间、不加锁：与支付续期并发时，按旧值计算并覆盖，已付费的时长丢失。
-func TestRenewComputesFromTheLockedExpiryPostgres(t *testing.T) {
-	tenant := pgtest.NewTenant(t)
+// 修复前续费在事务外读到期时间、不加锁：与支付续期并发时，按旧值核对并覆盖，已付费的时长丢失。
+// 现在续费在行锁后核对：支付已续到更晚时，这次续到更早的目标按「不能缩短」拒绝，付费续上的到期时间不变。
+func TestRenewChecksTheLockedExpiryPostgres(t *testing.T) {
 	ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
 	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
-	pkg := fmt.Sprint(snowflake.GenID())
-	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1", tenant)
-		_, _ = g.DB().Exec(context.Background(), "UPDATE public.tenant SET expire_at=NULL, package_id=NULL WHERE id=$1", tenant)
-		_, _ = g.DB().Exec(context.Background(), "DELETE FROM public.tenant_package WHERE id=$1", pkg)
-	})
-	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET expire_at=$2, package_id=$3 WHERE id=$1", tenant, start, pkg); err != nil {
-		t.Fatal(err)
-	}
+	tenant := renewableTenant(t, start)
 	paid := start.AddDate(1, 0, 0)
+	target := start.AddDate(0, 6, 0)
 	payment, err := g.DB().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -202,22 +193,71 @@ func TestRenewComputesFromTheLockedExpiryPostgres(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := Tenant().Renew(ctx, &model.TenantRenewInput{Id: tenant, Months: 1})
+		_, err := Tenant().Renew(ctx, &model.TenantRenewInput{Id: tenant, ExpireAt: target.Format(time.RFC3339)})
 		done <- err
 	}()
 	time.Sleep(300 * time.Millisecond)
 	if err = payment.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if err = <-done; err != nil {
-		t.Fatal(err)
+	if message, ok := inputerror.Message(<-done); !ok || message.Key != "tenant.renew_expire_at_not_after_current" {
+		t.Fatalf("renewing to %s after the payment extended to %s must be rejected, got %v", target, paid, message.Key)
 	}
 	value, err := g.DB().GetValue(ctx, "SELECT expire_at FROM public.tenant WHERE id=$1", tenant)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := value.GTime().Time.UTC(), paid.AddDate(0, 1, 0); !got.Equal(want) {
-		t.Fatalf("renewal must extend the paid expiry %s, got %s", want, got)
+	if got := value.GTime().Time.UTC(); !got.Equal(paid) {
+		t.Fatalf("the paid expiry %s must be kept, got %s", paid, got)
+	}
+}
+
+// renewableTenant 建一个有套餐、到期时间为 expireAt 的测试租户，可以续费；测试结束清掉续费记录和套餐。
+func renewableTenant(t *testing.T, expireAt time.Time) string {
+	t.Helper()
+	tenant := pgtest.NewTenant(t)
+	ctx := context.Background()
+	pkg := fmt.Sprint(snowflake.GenID())
+	if _, err := g.DB().Exec(ctx, "INSERT INTO public.tenant_package (id,name,code,status) VALUES ($1,$1,$1,1)", pkg); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant_renewal_record WHERE tenant_id=$1", tenant)
+		_, _ = g.DB().Exec(ctx, "UPDATE public.tenant SET expire_at=NULL, package_id=NULL WHERE id=$1", tenant)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM public.tenant_package WHERE id=$1", pkg)
+	})
+	if _, err := g.DB().Exec(ctx, "UPDATE public.tenant SET expire_at=$2, package_id=$3 WHERE id=$1", tenant, expireAt, pkg); err != nil {
+		t.Fatal(err)
+	}
+	return tenant
+}
+
+// 续费记录要分清平台续费和订单付款续费：订单号单独返回，不拼进备注；操作人返回名字，支付回调续上的没有操作人。
+func TestRenewRecordsShowSourceAndOperatorPostgres(t *testing.T) {
+	ctx := withOperationLog(bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: 1}))
+	tenant := renewableTenant(t, time.Now().UTC().Add(24*time.Hour).Truncate(time.Second))
+	target := time.Now().UTC().AddDate(0, 2, 0).Truncate(time.Second)
+	if _, err := Tenant().Renew(ctx, &model.TenantRenewInput{Id: tenant, ExpireAt: target.Format(time.RFC3339), Remark: "manual"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO public.tenant_renewal_record (id, tenant_id, source, order_no, new_expire_at, created_at)
+		VALUES ($1, $2, 'order', 'ORD1', $3, now() + interval '1 second')`, fmt.Sprint(snowflake.GenID()), tenant, target.AddDate(0, 1, 0)); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := Tenant().RenewRecords(ctx, &model.TenantRenewRecordListInput{TenantId: tenant, Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Items) != 2 {
+		t.Fatalf("want 2 renewal records, got %+v", output.Items)
+	}
+	paid, platform := output.Items[0], output.Items[1]
+	if paid.Source != consts.TenantRenewalSourceOrder || paid.OrderNo != "ORD1" || paid.OperatorName != "" || paid.Remark != "" {
+		t.Errorf("order renewal = %+v", paid)
+	}
+	if platform.Source != consts.TenantRenewalSourcePlatform || platform.OrderNo != "" || platform.OperatorName != "Admin (admin)" || platform.Remark != "manual" {
+		t.Errorf("platform renewal = %+v", platform)
 	}
 }
 

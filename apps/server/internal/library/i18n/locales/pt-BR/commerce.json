@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Seu plano atual não existe mais. Entre em contato com a plataforma para renovar.",
   "commerce.renewal_pending_exists": "Você já tem uma solicitação de renovação pendente de pagamento. Pague-a ou cancele-a antes de solicitar novamente.",
   "commerce.renewal_pending_exists_with_order": "Você já tem uma solicitação de renovação pendente de pagamento (pedido {orderNo}). Pague-a ou cancele-a antes de solicitar novamente.",
-  "commerce.renewal_remark_order_paid": "Pedido pago: {orderNo}",
   "commerce.signature_required": "A assinatura é obrigatória.",
   "commerce.signature_too_long": "A assinatura não pode exceder 64 caracteres.",
   "commerce.subject_too_long": "O título do pedido não pode exceder 200 caracteres.",

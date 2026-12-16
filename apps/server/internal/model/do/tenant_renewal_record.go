@@ -14,7 +14,8 @@ type TenantRenewalRecord struct {
 	g.Meta      `orm:"table:tenant_renewal_record, do:true"`
 	Id          any         //
 	TenantId    any         //
-	Months      any         // 续费月数
+	Source      any         // 来源：platform 平台续费、order 续费订单付款
+	OrderNo     any         // 付款续费的订单号，平台续费为空
 	OldExpireAt *gtime.Time // 续费前到期时间
 	NewExpireAt *gtime.Time // 续费后到期时间
 	OperatorId  any         //

@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "目前方案已不存在，請聯絡平台續費",
   "commerce.renewal_pending_exists": "已有一筆待付款的續費申請，請先完成付款或取消後再申請",
   "commerce.renewal_pending_exists_with_order": "已有一筆待付款的續費申請（訂單編號 {orderNo}），請先完成付款或取消後再申請",
-  "commerce.renewal_remark_order_paid": "訂單付款: {orderNo}",
   "commerce.signature_required": "簽章不能為空",
   "commerce.signature_too_long": "簽章不能超過64個字元",
   "commerce.subject_too_long": "訂單標題不能超過200個字元",

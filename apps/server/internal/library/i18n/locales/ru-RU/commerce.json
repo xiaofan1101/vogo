@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Ваш текущий тариф больше не существует. Обратитесь к платформе для продления.",
   "commerce.renewal_pending_exists": "У вас уже есть неоплаченный запрос на продление. Оплатите или отмените его, прежде чем подавать новый.",
   "commerce.renewal_pending_exists_with_order": "У вас уже есть неоплаченный запрос на продление (заказ {orderNo}). Оплатите или отмените его, прежде чем подавать новый.",
-  "commerce.renewal_remark_order_paid": "Заказ оплачен: {orderNo}",
   "commerce.signature_required": "Укажите подпись.",
   "commerce.signature_too_long": "Подпись не может быть длиннее 64 символов.",
   "commerce.subject_too_long": "Заголовок заказа не может быть длиннее 200 символов.",

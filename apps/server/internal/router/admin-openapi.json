@@ -25051,20 +25051,29 @@
           "id": {
             "type": "string"
           },
-          "months": {
-            "format": "int32",
-            "type": "integer"
-          },
           "newExpireAt": {
             "type": "string"
           },
           "oldExpireAt": {
+            "description": "续费前的到期时间，空表示原来长期有效",
             "type": "string"
           },
           "operatorId": {
             "type": "string"
           },
+          "operatorName": {
+            "description": "操作人显示名：姓名 (账号)，没有姓名时是账号；支付回调自动续费没有操作人",
+            "type": "string"
+          },
+          "orderNo": {
+            "description": "付款续费的订单号，平台续费为空",
+            "type": "string"
+          },
           "remark": {
+            "type": "string"
+          },
+          "source": {
+            "description": "platform 平台续费、order 续费订单付款",
             "type": "string"
           },
           "tenantId": {
@@ -25115,15 +25124,13 @@
       },
       "admin.tenant.TenantRenewReq": {
         "properties": {
+          "expireAt": {
+            "description": "续费后的到期时间，带 Z 或时区偏移的 RFC 3339",
+            "type": "string"
+          },
           "id": {
             "maxLength": 32,
             "type": "string"
-          },
-          "months": {
-            "format": "int32",
-            "maximum": 120,
-            "minimum": 1,
-            "type": "integer"
           },
           "remark": {
             "maxLength": 500,
@@ -25131,8 +25138,8 @@
           }
         },
         "required": [
-          "id",
-          "months"
+          "expireAt",
+          "id"
         ],
         "type": "object"
       },

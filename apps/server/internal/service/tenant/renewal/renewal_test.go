@@ -33,3 +33,58 @@ func TestParseTenantTimeAcceptsOnlyRFC3339(t *testing.T) {
 		}
 	}
 }
+
+func TestRenewBaseStartsFromTheLaterOfExpiryAndNow(t *testing.T) {
+	now := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	future := now.AddDate(0, 3, 0)
+	tests := []struct {
+		name    string
+		current string
+		want    time.Time
+	}{
+		{name: "not expired yet", current: future.Format(time.RFC3339), want: future},
+		{name: "already expired", current: now.AddDate(0, -1, 0).Format(time.RFC3339), want: now},
+		{name: "never expires", current: "", want: now},
+	}
+	for _, test := range tests {
+		got, err := RenewBase(test.current, now)
+		if err != nil || !got.Equal(test.want) {
+			t.Errorf("%s: RenewBase = %v, %v; want %v", test.name, got, err, test.want)
+		}
+	}
+}
+
+func TestValidateRenewTargetRejectsShorteningAndFarDates(t *testing.T) {
+	base := time.Date(2027, 9, 16, 8, 16, 7, 0, time.UTC)
+	// 页面按天选、取界面时区当天最后一秒：任何时区里选「10 年后那天」都要放行。
+	lastDayIn := func(offsetHours int) time.Time {
+		local := base.In(time.FixedZone("", offsetHours*3600)).AddDate(RenewMaxYears, 0, 0)
+		return time.Date(local.Year(), local.Month(), local.Day(), 23, 59, 59, 0, local.Location())
+	}
+	tests := []struct {
+		name   string
+		target time.Time
+		key    string
+	}{
+		{name: "one second later", target: base.Add(time.Second)},
+		{name: "end of the tenth year day (UTC+14)", target: lastDayIn(14)},
+		{name: "end of the tenth year day (UTC+8)", target: lastDayIn(8)},
+		{name: "end of the tenth year day (UTC-12)", target: lastDayIn(-12)},
+		{name: "empty", target: time.Time{}, key: "tenant.renew_expire_at_required"},
+		{name: "same as current", target: base, key: "tenant.renew_expire_at_not_after_current"},
+		{name: "earlier than current", target: base.AddDate(0, -1, 0), key: "tenant.renew_expire_at_not_after_current"},
+		{name: "the day after the tenth year", target: base.AddDate(RenewMaxYears, 0, 1).Add(time.Second), key: "tenant.renew_expire_at_too_far"},
+	}
+	for _, test := range tests {
+		err := ValidateRenewTarget(base, test.target)
+		if test.key == "" {
+			if err != nil {
+				t.Errorf("%s: unexpected error %v", test.name, err)
+			}
+			continue
+		}
+		if message, ok := inputerror.Message(err); !ok || message.Key != test.key {
+			t.Errorf("%s: error key = %q, want %q; err=%v", test.name, message.Key, test.key, err)
+		}
+	}
+}

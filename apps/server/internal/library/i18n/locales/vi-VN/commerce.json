@@ -143,7 +143,6 @@
   "commerce.renewal_package_missing": "Gói hiện tại không còn tồn tại. Vui lòng liên hệ nền tảng để gia hạn.",
   "commerce.renewal_pending_exists": "Đã có một yêu cầu gia hạn đang chờ thanh toán. Vui lòng thanh toán hoặc hủy yêu cầu đó trước rồi mới yêu cầu lại.",
   "commerce.renewal_pending_exists_with_order": "Đã có một yêu cầu gia hạn đang chờ thanh toán (mã đơn hàng {orderNo}). Vui lòng thanh toán hoặc hủy yêu cầu đó trước rồi mới yêu cầu lại.",
-  "commerce.renewal_remark_order_paid": "Thanh toán đơn hàng: {orderNo}",
   "commerce.signature_required": "Chữ ký không được để trống.",
   "commerce.signature_too_long": "Chữ ký không được vượt quá 64 ký tự.",
   "commerce.subject_too_long": "Tiêu đề đơn hàng không được vượt quá 200 ký tự.",

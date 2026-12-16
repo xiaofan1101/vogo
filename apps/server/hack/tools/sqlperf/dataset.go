@@ -113,6 +113,50 @@ func reuseBigDB(ctx context.Context, opt options, n int64, version string, adopt
 	return true, nil
 }
 
+// bigDBCheckFailed 是 requireCurrentBigDB 报错的开头，说明是开工前的核对没过、这一步什么都还没做。
+const bigDBCheckFailed = "开工前核对大库"
+
+// requireCurrentBigDB 在 check、bench、scenario 开工前核对大库是按现在的初始化 SQL 和 profile.yaml 装的（2026-12-16 维护人定）。
+// 只有 prepare 会比版本，跳过它单跑这几步时，SQL 在旧结构上执行会报缺表、缺列，报告里多出一批看着像代码问题的红项，新加的
+// 查询也测不到；所以对不上时先停下，说明要先跑 prepare。
+func requireCurrentBigDB(ctx context.Context, opt options) error {
+	version, err := datasetVersion(opt)
+	if err != nil {
+		return fmt.Errorf("%s：%w", bigDBCheckFailed, err)
+	}
+	exists, err := databaseExists(ctx, opt, bigDB)
+	if err != nil {
+		return fmt.Errorf("%s：%w", bigDBCheckFailed, err)
+	}
+	var mark *datasetMark
+	if exists {
+		db, err := openDB(opt, bigDB, 1)
+		if err != nil {
+			return fmt.Errorf("%s：%w", bigDBCheckFailed, err)
+		}
+		defer db.Close()
+		if mark, err = readDatasetMark(ctx, db); err != nil {
+			return fmt.Errorf("%s：%w", bigDBCheckFailed, err)
+		}
+	}
+	if err := checkDatasetMark(mark, version); err != nil {
+		return fmt.Errorf("%s：%w", bigDBCheckFailed, err)
+	}
+	return nil
+}
+
+// checkDatasetMark 判断装数记录能不能用来测现在的代码：没有记录（没装、装到一半）或版本对不上都不行。
+func checkDatasetMark(mark *datasetMark, version string) error {
+	switch {
+	case mark == nil:
+		return fmt.Errorf("%s 不在或没有装数记录（可能装到一半）：先跑 sqlperf.sh tool prepare", bigDB)
+	case mark.Version != version:
+		return fmt.Errorf("%s 装数以后初始化 SQL 或 profile.yaml 改过，旧结构测不了新代码：先跑 sqlperf.sh tool prepare"+
+			"（只差不影响数据的结构、已在大库上照样补好并核对过的用 -remark 记版本，否则 -force 重装）", bigDB)
+	}
+	return nil
+}
+
 // scenarioDB 是场景测试用的大库副本：保留期清理会删行、维护会加列加索引、最后还会清除大租户，都在副本上做，大库保持原样。
 const scenarioDB = "vogo_deleted_test_sqlperf_scenario"
 

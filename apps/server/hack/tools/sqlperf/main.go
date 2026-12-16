@@ -53,9 +53,17 @@ func main() {
 	logf("%s 完成，用时 %s", flag.Arg(0), time.Since(started).Round(time.Second))
 }
 
+// bigDBCommands 是在大库（或它的副本）上测的子命令：开工前都核对大库的版本（见 requireCurrentBigDB）。
+var bigDBCommands = map[string]bool{"check": true, "bench": true, "scenario": true}
+
 func run(ctx context.Context, opt options, command string, args []string) error {
 	if err := os.MkdirAll(opt.out, 0o755); err != nil {
 		return err
+	}
+	if bigDBCommands[command] {
+		if err := requireCurrentBigDB(ctx, opt); err != nil {
+			return err
+		}
 	}
 	switch command {
 	case "prepare":

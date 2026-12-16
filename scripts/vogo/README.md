@@ -232,7 +232,7 @@ CI 在两个前端生产构建后运行 `scripts/vogo/ci/test-embedded-frontends
 不碰开发用的 `vogo-postgres` 和开发库。`all [N]` 依次采集完整连库测试发出的 SQL、按档位基数 N（默认 1000 万）造数据、跑三层测试、出报告，
 结果写到 `apps/server/temp/sqlperf/report.md`；采集时同时记录覆盖率（`test-postgres.sh` 设了 `VOGO_TEST_COVER_DIR` 就给每一步加
 `-coverpkg=vogo/internal/... -coverprofile`），报告列出连库测试没执行过的数据库调用点（CI 用 `callsites -strict` 对照 `callsites-allow.yaml` 检查，有就失败），并带上接口巡检（逐个调用全部接口）的汇总；
-1000 万档的大库装好后保留复用（同档位、同一版初始化 SQL 时 `prepare` 直接复用，改动数据的场景测试在副本上跑），
+1000 万档的大库装好后保留复用（同档位、同一版初始化 SQL 时 `prepare` 直接复用；版本对不上时 `prepare`、`check`、`bench`、`scenario` 都停下，补好结构并核对后用 `tool prepare -n N -remark` 记版本，否则 `-force` 重装；改动数据的场景测试在副本上跑），
 `destroy` 会连它一起删掉容器和数据卷。设计、档位、合格线见
 [SQL 大数据量性能测试](../../docs/vogo/design/2026-12-14-sql-performance-test.md)。
 
